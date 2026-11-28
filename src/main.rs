@@ -763,24 +763,12 @@ pub(crate) enum Commands {
         rest: Vec<String>,
     },
 
-    /// Update the trailers of a range of work commits to what is stamped today
+    /// Work commits' trailers: `update RANGE` rewrites them to what is stamped today
     #[command(long_about = "\
-        Rewrite a range of work commits' trailers to what is stamped today,\n\
-        only their descriptions changing, each tree checked unchanged.\n\n\
-        `ochid:` becomes the partner's bare change id, an older 8 or 32\n\
-        character id or a SHA naming one agent commit made its 12, and\n\
-        `orepo:` above it names the agent repo by its `origin`'s canonical\n\
-        URL, or `file:///` for a local one. An older commit's `ocid:` and\n\
-        `pcid:`, which named commits by SHA, go. A trailer naming nothing that\n\
-        resolves, a `lost` or a partner gone, is left as it is, and a trailer\n\
-        `vc-x1` does not stamp is kept.\n\n\
-        --update is required, the one thing this does so far, and so is\n\
-        RANGE, a revset taken as written, `main..@-` a cycle's and `..@-` a\n\
-        whole history, no base being assumed, `--range` retired for it. A commit in jj's immutable(),\n\
-        `main@origin` among them, is refused without --ignore-immutable, and\n\
-        a mutable one is rewritten. --dry-run prints each\n\
-        description. The work repo alone changes, an agent commit's trailers\n\
-        being change ids, which a rewrite keeps.")]
+        A range of work commits' trailers, its verbs each a subcommand:\n\
+        `update RANGE` rewrites them to what is stamped today, the one verb\n\
+        so far. `trailers --update RANGE` and `--range` are retired, refused\n\
+        naming it.")]
     Trailers(trailers::TrailersArgs),
 }
 

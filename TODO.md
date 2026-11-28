@@ -34,8 +34,6 @@ acquaint, acted on, and reset to `_None._` by the reader.
   at a directory holding a jj user (`[user] name` and `email` in `.config/jj/config.toml`), so
   `init`'s symlink lands there: `HOME=<scratch>/home XDG_CONFIG_HOME=<scratch>/home/.config
   scripts/cycle-rehearsal.sh <scratch>/run`.
-- **vc-x2 is seeded from vc-x1**'s `## Waiting` condition looks met and is wink's to promote or
-  not, asked at two openings and not answered (2026-11-25, 2026-11-27).
 - Wink's test workspaces `~/tmp/tv-0-85-25-5-1ead2` and `~/tmp/tv0-85-26-9-37bc`, with their
   symlinks in `~/.claude/projects/` and bare repos in `~/tmp/remotes`, are **feat: the new cycle
   flow**'s hand test, wink's to run outside the agent's sandbox: `vc-x1-dev repo delete -s b
@@ -94,8 +92,9 @@ No command takes a required flag:
 - `commit --title --body` stays as is, two flags.
 - `move-bookmark` and `delete-bookmark` become `bookmark`'s verbs, each value a positional: `bookmark
   create NAME [REV]`, `bookmark move NAME TARGET`, `bookmark delete NAME`, and `bookmark rename OLD
-  NEW`, the new verb. The old names are refused naming the new form, and `delete` deletes where it
-  does today.
+  NEW`, the new verb. The old names are refused naming the new form, and `delete` is local, with
+  `--push` deleting on `origin` too.
+- `trailers --update RANGE` becomes the verb `trailers update RANGE`, the flag refused naming it.
 - The agent-files, `CONTRIBUTING.md`, the README, the scripts, and the acceptance tests follow.
 
 #### Acceptance check
@@ -133,10 +132,16 @@ and `p` in a plain repo, or the per-command default a rung recorded.
   - `rename` is local, `jj bookmark rename` in each repo the scope covers. A published bookmark's
     remote side is a push of the new name and a delete of the old, so it is `--push`'s and takes
     approval like any push.
-  - Left in Todo, the agent's pick, to keep this cycle to the commands' shape: `delete` stopping
-    removing the bookmark on `origin`, which changes the Land's cleanup the agent-files describe, and
-    `commit --no-advance` becoming `--no-move`. They go back to `## Todo` as their own entry at the
-    closing.
+  - Left in Todo, the agent's pick, to keep this cycle to the commands' shape: `commit
+    --no-advance` becoming `--no-move`. It goes back to `## Todo` as its own entry at the closing.
+  - Taken in after the docs rung (wink, 2026-11-28): `delete` local by default and `--push` to
+    delete on `origin` too, as the Todo said, so every verb but a `--push` is local, matching
+    `rename`. `--skip` is dropped, refused naming the forms: `--skip remote` is the bare `delete`
+    now, and `--skip local`, a remote deleted with the local kept, had no user, the Land's step 4
+    already finding the local gone. The Land's own cleanup calls the code with its side, unchanged.
+- `trailers update RANGE` (wink, 2026-11-28, from the finding in **feat: merge and trailers take
+  their values as positionals**): `--update` was a required flag taking no value, the one thing the
+  command does, so it becomes a verb, as `bookmark` and `repo` have, with room for a second.
 - An agent-files change: AGENTS.md's "Each names its scope, `-s`, as every command that writes
   does" and every `-s` example change with it, so the docs rung adopts the draft `v0.3.1-20`
   locally.
@@ -147,6 +152,8 @@ and `p` in a plain repo, or the per-command default a rung recorded.
     locally without its step-5 stop, wink's review of them coming before the closing, and a rung
     reworked while local if that review asks.
   - It does not cover: the closing, any push, draft or publish, and the Land, each still wink's.
+  - Extended (wink, 2026-11-28, "add both rungs, review before closing") to the two rungs inserted
+    after the docs rung, on the same terms.
 - A rung per kind of change, not one per command: the scope default is one change in the shared
   args, the bookmark verbs one new command, and the positionals one pattern applied per command,
   split by kind so each review is a size that reads.
@@ -275,6 +282,28 @@ adopted locally as the agent-files draft `v0.3.1-20`.
   is required". That rung changed the flags' short help and missed these. Fixed here, since the
   rung is local and this is the rung that sweeps the text.
 
+##### feat: trailers takes update RANGE
+
+`trailers --update RANGE` is a required flag that takes no value. It becomes the verb `trailers
+update RANGE`, and `--update` and `--range` are refused naming it.
+
+* `trailers` is a noun with one verb, `update`, as `bookmark` and `repo` are, with room for a
+  second, a read-only `check` the obvious one. The Land's pass calls the same code, unchanged.
+* The old forms are swallowed whole by a hidden tail on `trailers`, as the retired `open` and
+  `land` commands are, so `trailers --update main..@- --dry-run`, whatever rides with it, is
+  refused naming `trailers update RANGE` rather than clap's unexpected argument. A bare `trailers`
+  asks for the verb.
+  - This replaces the last rung's hidden `--range`, an hour old, so the retirement skips its middle
+    form.
+* The long help moved to the verb, and the README, `agent-data/jj.md`, the notes, and the Todo
+  entries that name the command name `trailers update`.
+
+##### feat: bookmark delete reaches origin only with --push
+
+`bookmark delete` deletes on `origin` without a `--push`, the one verb that publishes unasked. It
+becomes local, `--push` deleting on `origin` too, `--skip` refused naming the forms, and the
+agent-files' Land step and the README follow.
+
 ##### feat: every required argument is a positional closing
 
 Closing out the cycle.
@@ -330,21 +359,6 @@ and promotes what is met ([Opening](AGENTS.md#opening)).
   - Waits on: **Cycles in a shared repo, by fork and pull request** opening, since the need
     arises there.
   - Place when unblocked: directly after it.
-- **vc-x2 is seeded from vc-x1.** (wink + agent, 2026-11-10) A test vc-x2, seeded from a rehearsal
-  without history, its first commit naming vc-x1's final SHA by hand, with `lookup` tried in it and
-  what vc-x2 needs filed as `## Todo` entries: a `seeded-from:` trailer and `lookup` following it,
-  adopt taking a renamed config, an agent across several work-repos, the push-time check, and the
-  xtask move. It was the rung **chore: a test vc-x2 reaches vc-x1's history**, cut at the closing.
-  Then vc-x2 itself: a `git archive` of vc-x1's landed `main` made the new
-  root of `winksaville/vc-x2`, with a fresh `vc-x2.agent-session`, both adopted, and a continuation
-  note in vc-x2's `TODO.md` handing the work to vc-x2's own session. The decisions toward it are in
-  **chore: complete vc-x1, ready for vc-x2**'s record, found by `git log --grep` on its title, its
-  landmark's `## Closed` holding them. **vc-x2: the agent-repo stays on main, agent branches set
-  aside** is vc-x2's Todo, and the cycle command it had was done in vc-x1 by **feat: improve vc-x1
-  cycle flow**.
-  - Waits on: **feat: improve vc-x1 cycle flow** closed, its rehearsal of a single-step and a
-    ladder cycle running clean.
-  - Place when unblocked: first.
 
 ## Todo
 
@@ -986,7 +1000,7 @@ it, which now names `vc-x1 commit`:
 - The count is per agent commit, one `ochid:` per work commit it covers, so a local cycle's Land makes
   one agent commit naming them all.
 - A trailer `vc-x1` does not stamp is kept on a rewrite, so `custom.md` may add its own.
-- `vc-x1 trailers --update` moves a range of commits to today's form, and a Land refreshes the links
+- `vc-x1 trailers update` moves a range of commits to today's form, and a Land refreshes the links
   by the same pass.
 
 ##### Why: work commits link by URL
@@ -1131,7 +1145,7 @@ A squash after the push rewrites the commit the links point at, wink's finding (
 
 - `vc-x1 push -s b` commits the agent `@` and pushes it, then rewrites every unpublished work commit's
   `ocid:` to that commit's SHA and its `pcid:` to its parent's, oldest first, each tree checked
-  unchanged, as `vc-x1 trailers --update` does, and then publishes the bookmark, one command doing all
+  unchanged, as `vc-x1 trailers update` does, and then publishes the bookmark, one command doing all
   of it. It replaces "each agent commit's SHA is carried by exactly one work commit, the last it
   names" in the cycle **feat: close, land, and push compose with testing**.
 - `v0.3.1-1` writes it as the three commands that do it today, `commit -s a --covers`, `trailers
@@ -1812,7 +1826,7 @@ By `vc-x1-dev`, on repos made by `init --test-repo <path>/<repo-name>`, in a tab
     a project developing on `main` and releasing on `stable` could never take `main` off.
   - The check is per agent commit, the agent's: rungs keep `xxxx`, so a search for it would refuse
     every push. Each group of commits naming one agent commit needs one real `ocid:`.
-  - Other commands read the same set, `trailers --update`'s refusal first, which names the trunk
+  - Other commands read the same set, `trailers update`'s refusal first, which names the trunk
     today.
   - `--yes` is no human check, an agent typing it as easily, so the agent passes it only when wink
     says so for that push. **Only push publishes** has the mechanism as open.
@@ -1926,7 +1940,7 @@ vc-x1 works from the line's `@-`, `push` moving its bookmark there and `commit -
 (wink + agent, 2026-11-04) The Land of **feat: test repos, vc-dr-apply, and the v0.3.1-(0,1,2)
 agent-files** took three commands, `land`, `push -s b --bookmark main`, and `delete-bookmark`, where
 `land -s b --onto main --push` does all three, and its close-out four more, `commit --closing`,
-`commit -s a --covers`, `trailers --update`, and `push -s b`, where `commit --closing ... --land
+`commit -s a --covers`, `trailers update`, and `push -s b`, where `commit --closing ... --land
 --push` does them and the Land too. The agent followed `jj.md`'s numbered Land list, which names
 `land --push` only as "steps 2 and 3 as one" and not its deleting the topic on `origin`. The
 agent-files draft `v0.3.1-3`, wink's call.

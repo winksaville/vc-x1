@@ -18,7 +18,7 @@ example 2 an unpublished commit to fold into, then regenerate the transcripts.
 
 ### trailers rewrites a range in one transaction
 
-(wink + agent, 2026-11-06) `trailers --update` describes one commit at a time, each describe
+(wink + agent, 2026-11-06) `trailers update` describes one commit at a time, each describe
 rebasing every descendant, so a whole history is quadratic: 35m41s for vc-x1's 683 commits in the
 rehearsal of **chore: complete vc-x1, ready for vc-x2**. One jj transaction that rewrites the range
 oldest first, each commit's new parents the rewritten ones, is linear. It was filed rather than

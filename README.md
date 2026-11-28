@@ -160,7 +160,7 @@ vc-x1 squash-push [-s a] [--bookmark NAME]  # Squash @ into @-, advance a bookma
 vc-x1 commit --title T --body B            # Commit both working copies as a rung's pair
 vc-x1 cycle plan start|commit, ladder|status|close|squash|land|push  # Run a cycle's stages
 vc-x1 rung next|stop|commit                # Start, leave, or commit a cycle's rung
-vc-x1 trailers --update RANGE              # Rewrite a range's trailers to what is stamped today
+vc-x1 trailers update RANGE                # Rewrite a range's trailers to what is stamped today
 vc-x1 squash [--title T --body B]          # Fold the working copies into the pair
 vc-x1 merge TARGET FROM...                 # Add sources to a target's parents, keeping its change
 vc-x1 bookmark create|move|rename|delete ...  # Make, move, rename, or delete a bookmark
@@ -802,7 +802,7 @@ repo is the workspace's other side, or `--other-repo` for one side. Reports stat
 
 Every `ochid` on a commit is checked, in any form. An `orepo` is checked too, offline, from the two
 repos and what they know of their remotes, and one naming the wrong repo is an `err` that [`trailers
---update`](#trailers) repairs: it must name the other repo's `origin`. A work commit whose agent
+update`](#trailers) repairs: it must name the other repo's `origin`. A work commit whose agent
 partner is committed but not yet on a remote is a `note`, not an error, since that is normal before
 a push. An older commit's `ocid` and `pcid` lines are not checked at all, since they name SHAs a
 squash may change and the `ochid` is the link.
@@ -1962,13 +1962,13 @@ committed with a warning, its change id kept, so the work commit's trailer still
 `-s a --covers <REVSET>` makes the agent commit that a cycle's rungs share: one `ochid:` per work
 commit the revset names, oldest first, the revset taken as written in the work repo with no base
 assumed. Every commit it names must name the agent `@` already, or nothing is made. Then `vc-x1
-trailers --update` stamps each rung's `orepo:` and the 12-character `ochid:` where an older form
+trailers update` stamps each rung's `orepo:` and the 12-character `ochid:` where an older form
 stood, and `vc-x1 push -s b` publishes both. No trailer holds a SHA, so the links stay valid through a
 rebase or a fold:
 
 ```
 vc-x1 commit -s a --covers 'main..@-' --title "<cycle title>" --body "<body>"
-vc-x1 trailers --update
+vc-x1 trailers update 'main..@-'
 vc-x1 push -s b
 ```
 
@@ -2373,12 +2373,13 @@ vc-x1 rung commit -s b --title "fix: c" --body @c.txt --bookmark --land main --p
 
 Rewrite a range of work commits' trailers to what is stamped today ([Cross-repo
 Linking](#cross-repo-linking-with-git-trailers)), only their descriptions changing, each tree checked
-unchanged. It is how a cycle or a test repo moves to a new protocol, and a Land runs the same pass.
+unchanged. `update` is its one verb so far. It is how a cycle or a test repo moves to a new
+protocol, and a Land runs the same pass.
 
 ```bash
-vc-x1 trailers --update main..@- --dry-run   # print each description, a cycle's
-vc-x1 trailers --update main..@-             # rewrite them
-vc-x1 trailers --update ..@- --ignore-immutable  # a whole history, main@origin's included
+vc-x1 trailers update main..@- --dry-run   # print each description, a cycle's
+vc-x1 trailers update main..@-             # rewrite them
+vc-x1 trailers update ..@- --ignore-immutable  # a whole history, main@origin's included
 ```
 
 Each `ochid:` becomes the 12-character change id, an older 8 or 32-character id or a SHA naming one
@@ -2387,9 +2388,10 @@ trailer holds a SHA, so the range need not go oldest first and there is no casca
 `ochid:` has no partner to link and is only named in the summary. A trailer naming nothing that
 resolves, a `lost` or an old short id, is left as it is, with no guessing. A trailer `vc-x1` does not
 stamp is kept, below the ones it does. The range, RANGE, is required and taken as written, since no
-base is assumed, and the retired `--range` is refused naming it. A commit in jj's `immutable()`,
-`main@origin` among them, is refused without `--ignore-immutable`, as jj refuses it, and a mutable
-one, a cycle's bookmark pushed for a backup among them, is rewritten.
+base is assumed. The retired `trailers --update RANGE` and `--range` are refused naming `trailers
+update RANGE`. A commit in jj's `immutable()`, `main@origin` among them, is refused without
+`--ignore-immutable`, as jj refuses it, and a mutable one, a cycle's bookmark pushed for a backup
+among them, is rewritten.
 
 ### squash
 
@@ -2735,7 +2737,7 @@ instead.
 Earlier forms stay valid: `ochid: /.claude/<id>` and `ochid: /<id>`, where `/` is the workspace root and
 `/.claude` always means the agent repo, and `ochid: <repo-url>#<id>`. `check desc` reports a URL form
 naming another repo, and `fix-desc` reports it without rewriting it, since a renamed repo would
-otherwise have all its history rewritten. [`trailers --update`](#trailers) moves commits to today's form.
+otherwise have all its history rewritten. [`trailers update`](#trailers) moves commits to today's form.
 
 For full details see:
 - [Git trailer convention](./notes/chores/chores-01.md#git-trailer-convention)

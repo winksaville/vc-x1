@@ -1,4 +1,4 @@
-//! The `trailers` subcommand: rewrite a range of work commits' trailers
+//! `vc-x1 trailers update RANGE`: rewrite a range of work commits' trailers
 //! to what `vc-x1` stamps today, only their descriptions changing.
 //!
 //! - `ochid:` becomes the partner's bare change id, so a label or URL
@@ -19,7 +19,7 @@
 
 use std::path::PathBuf;
 
-use clap::Args;
+use clap::{Args, Subcommand};
 use log::{debug, info, warn};
 
 use crate::context::Context;
@@ -31,22 +31,56 @@ use crate::options_flags::dry_run::DryRunFlag;
 use crate::pair::Pair;
 use crate::subcommand::SubcommandRunner;
 
+/// `trailers` and its verb, `update`, the only one so far.
+#[derive(Args, Debug)]
+pub struct TrailersArgs {
+    #[command(subcommand)]
+    pub command: Option<TrailersCommand>,
+
+    /// Retired: `trailers --update RANGE` and `--range`, now `trailers
+    /// update RANGE`, swallowed whole so any old invocation is refused
+    /// naming it.
+    #[arg(
+        value_name = "RETIRED",
+        hide = true,
+        trailing_var_arg = true,
+        allow_hyphen_values = true,
+        num_args = 0..
+    )]
+    pub retired: Vec<String>,
+}
+
+/// The `trailers` subcommands.
+#[derive(Subcommand, Debug)]
+pub enum TrailersCommand {
+    /// Update a range's trailers to what is stamped today
+    #[command(long_about = "\
+        Rewrite a range of work commits' trailers to what is stamped today,\n\
+        only their descriptions changing, each tree checked unchanged.\n\n\
+        `ochid:` becomes the partner's bare change id, an older 8 or 32\n\
+        character id or a SHA naming one agent commit made its 12, and\n\
+        `orepo:` above it names the agent repo by its `origin`'s canonical\n\
+        URL, or `file:///` for a local one. An older commit's `ocid:` and\n\
+        `pcid:`, which named commits by SHA, go. A trailer naming nothing that\n\
+        resolves, a `lost` or a partner gone, is left as it is, and a trailer\n\
+        `vc-x1` does not stamp is kept.\n\n\
+        RANGE is required, a revset taken as written, `main..@-` a cycle's\n\
+        and `..@-` a whole history, no base being assumed. A commit in jj's\n\
+        immutable(), `main@origin` among them, is refused without\n\
+        --ignore-immutable, and a mutable one is rewritten. --dry-run prints\n\
+        each description. The work repo alone changes, an agent commit's\n\
+        trailers being change ids, which a rewrite keeps.")]
+    Update(UpdateArgs),
+}
+
 /// Update the trailers of a range of work commits to what is stamped
 /// today, only their descriptions changing.
 #[derive(Args, Debug)]
-pub struct TrailersArgs {
-    /// Rewrite the trailers, the one thing this does so far
-    #[arg(long, required = true)]
-    pub update: bool,
-
+pub struct UpdateArgs {
     /// The commits, a revset taken as written, `main..@-` a cycle's
     /// and `..@-` a whole history. Required: no base is assumed
     #[arg(value_name = "RANGE")]
     pub range: String,
-
-    /// Retired: the range, now the positional RANGE, refused naming it.
-    #[arg(long = "range", value_name = "RETIRED", hide = true)]
-    pub retired_range: Option<String>,
 
     /// Rewrite a commit in jj's `immutable()`, `main@origin` among
     /// them, which is refused without it, a dry run excepted
@@ -63,6 +97,33 @@ pub struct TrailersArgs {
     pub dry_run: DryRunFlag,
 }
 
+impl TrailersArgs {
+    /// Run the verb asked for, and refuse anything else naming
+    /// `trailers update RANGE`.
+    pub fn dispatch(&self, ctx: &mut Context) -> std::process::ExitCode {
+        match &self.command {
+            Some(TrailersCommand::Update(args)) => args.dispatch(ctx),
+            None => {
+                log::error!("{}", retired_refusal(&self.retired));
+                std::process::ExitCode::FAILURE
+            }
+        }
+    }
+}
+
+/// The refusal for `trailers` with no verb, the retired `--update` and
+/// `--range` forms among it, naming `trailers update RANGE`.
+fn retired_refusal(retired: &[String]) -> String {
+    if retired.is_empty() {
+        "trailers: a verb is required: `trailers update RANGE`".to_string()
+    } else {
+        format!(
+            "trailers {}: retired, the verb and its range a positional now: `trailers update RANGE`",
+            retired.join(" ")
+        )
+    }
+}
+
 /// Inputs to the trailers op, flat, owned, clap-free.
 #[derive(Debug)]
 pub struct TrailersParams {
@@ -72,16 +133,11 @@ pub struct TrailersParams {
     pub dry_run: bool,
 }
 
-impl SubcommandRunner for TrailersArgs {
+impl SubcommandRunner for UpdateArgs {
     type Params = TrailersParams;
 
     /// Resolve the workspace's pair.
     fn to_params(&self) -> Result<Self::Params, String> {
-        crate::options_flags::retired_flag::refuse_any(
-            "trailers",
-            &[("--range", self.retired_range.is_some())],
-            "--update RANGE",
-        )?;
         Ok(TrailersParams {
             pair: crate::pair::resolve_pair(self.repo.as_deref()).map_err(|e| e.to_string())?,
             range: self.range.clone(),
@@ -90,7 +146,7 @@ impl SubcommandRunner for TrailersArgs {
         })
     }
 
-    /// Run the `trailers` op.
+    /// Run the `trailers update` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
         trailers(ctx, params)
     }
@@ -307,10 +363,11 @@ mod tests {
         }
     }
 
-    /// RANGE is a required positional, and the retired `--range` is
-    /// refused naming it.
+    /// `update` is the verb and RANGE its required positional, and the
+    /// retired `--update` and `--range` forms, whatever rides with them,
+    /// parse into the swallowed tail, refused naming the verb.
     #[test]
-    fn the_range_is_a_positional() {
+    fn update_is_the_verb_and_the_old_forms_are_refused() {
         use crate::{Cli, Commands};
         use clap::Parser;
         let parse = |argv: &[&str]| match Cli::try_parse_from(argv) {
@@ -321,18 +378,33 @@ mod tests {
             Ok(_) => panic!("expected trailers"),
             Err(e) => Err(e.to_string()),
         };
-        let a = parse(&["vc-x1", "trailers", "--update", "main..@-"]).expect("parses");
-        assert_eq!(a.range, "main..@-");
-        let err = parse(&["vc-x1", "trailers", "--update"]).unwrap_err();
+        let a = parse(&["vc-x1", "trailers", "update", "main..@-", "--dry-run"]).expect("parses");
+        match a.command {
+            Some(TrailersCommand::Update(u)) => {
+                assert_eq!(u.range, "main..@-");
+                assert!(u.dry_run.value);
+            }
+            None => panic!("expected update"),
+        }
+        let err = parse(&["vc-x1", "trailers", "update"]).unwrap_err();
         assert!(err.contains("<RANGE>"), "{err}");
-        let err = parse(&["vc-x1", "trailers", "--update", "--range", "main..@-"]).unwrap_err();
-        assert!(
-            err.contains("<RANGE>"),
-            "the old form whole names the positional: {err}"
-        );
-        let a = parse(&["vc-x1", "trailers", "--update", "x", "--range", "main..@-"]).unwrap();
-        let err = a.to_params().unwrap_err();
-        assert!(err.contains("`trailers --update RANGE`"), "{err}");
+        for old in [
+            &["vc-x1", "trailers", "--update", "main..@-"][..],
+            &[
+                "vc-x1",
+                "trailers",
+                "--update",
+                "--range",
+                "main..@-",
+                "--dry-run",
+            ],
+            &["vc-x1", "trailers"],
+        ] {
+            let a = parse(old).unwrap_or_else(|e| panic!("{old:?} parses: {e}"));
+            assert!(a.command.is_none(), "{old:?}");
+            let err = retired_refusal(&a.retired);
+            assert!(err.contains("`trailers update RANGE`"), "{old:?}: {err}");
+        }
     }
 
     /// Old forms become the bare change id below `orepo:`, the agent `@`

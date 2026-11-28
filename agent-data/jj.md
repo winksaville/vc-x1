@@ -97,7 +97,7 @@ squash folds into the commit an `ochid:` names and never that commit away. An ol
 `orepo:`.
 
 A trailer `vc-x1` does not stamp is kept on a rewrite, so `custom.md` may add its own. `vc-x1
-trailers --update` moves a range of commits to today's form, and a Land runs the same pass over its
+trailers update` moves a range of commits to today's form, and a Land runs the same pass over its
 cycle.
 
 Use `vc-x1 chid -s work,agent -L` to capture the change IDs (first line work-repo, second agent

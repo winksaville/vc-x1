@@ -10,6 +10,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 3 (done) [feat: merge and trailers take their values as positionals](TODO.md#feat-merge-and-trailers-take-their-values-as-positionals)
 - 4 (done) [feat: lookup, clone, agent-session, and plan start take positionals](TODO.md#feat-lookup-clone-agent-session-and-plan-start-take-positionals)
 - 5 (done) [docs: the agent-files and docs follow the positionals](TODO.md#docs-the-agent-files-and-docs-follow-the-positionals)
+- 6 (done) [feat: trailers takes update RANGE](TODO.md#feat-trailers-takes-update-range)
+- [feat: bookmark delete reaches origin only with --push](TODO.md#feat-bookmark-delete-reaches-origin-only-with---push)
 - [feat: every required argument is a positional closing](TODO.md#feat-every-required-argument-is-a-positional-closing)
 
 ## The TOC
