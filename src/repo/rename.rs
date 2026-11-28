@@ -222,8 +222,10 @@ impl Forge for Gh {
 
 /// Ask GitHub about each GitHub remote the plan renames: one already
 /// under its new name, as a stopped run leaves it, is marked done, a
-/// new name another repo holds is refused, as is an old name GitHub
-/// does not know. GitHub's names are compared without case, as it
+/// new name another repo holds is refused, or a redirect to another
+/// repo, as is an old name GitHub does not know. A new name that is a
+/// redirect to the repo itself, left by renaming it from that name, is
+/// free. GitHub's names are compared without case, as it
 /// compares them.
 fn check_github(plan: &mut Plan, forge: &dyn Forge) -> Result<(), Box<dyn std::error::Error>> {
     let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
@@ -233,14 +235,22 @@ fn check_github(plan: &mut Plan, forge: &dyn Forge) -> Result<(), Box<dyn std::e
         };
         match forge.resolve(from)? {
             Some(now) if same(&now, to) => *done = true,
-            Some(now) if same(&now, from) => {
-                if let Some(other) = forge.resolve(to)? {
-                    plan.refusals.push(format!(
-                        "{}'s new GitHub name {to} is taken, by {other}",
-                        p.label
-                    ));
-                }
-            }
+            Some(now) if same(&now, from) => match forge.resolve(to)? {
+                None => {}
+                // The new name answers as this repo: a redirect GitHub
+                // kept when the repo was renamed from it, so the name is
+                // free and the rename takes it back.
+                Some(other) if same(&other, from) => {}
+                Some(other) if same(&other, to) => plan.refusals.push(format!(
+                    "{}'s new GitHub name {to} is taken, by {other}",
+                    p.label
+                )),
+                Some(other) => plan.refusals.push(format!(
+                    "{}'s new GitHub name {to} is a redirect to {other}, left when it was renamed, \
+                     and taking it would break {other}'s old links",
+                    p.label
+                )),
+            },
             Some(now) => plan.refusals.push(format!(
                 "{}'s GitHub repo {from} is {now} now, renamed outside this command: set the \
                  origin to it first",
@@ -1521,6 +1531,35 @@ mod tests {
         check_github(&mut plan, &fake(vec![])).expect("asked");
         assert!(
             plan.refusals[0].contains("not found"),
+            "{:?}",
+            plan.refusals
+        );
+    }
+
+    /// A new name that answers as the repo being renamed is the
+    /// redirect GitHub kept when the repo was renamed from it, so it is
+    /// free and the rename takes it back, and a redirect to another
+    /// repo is refused, named as one.
+    #[test]
+    fn a_redirect_to_itself_is_free_and_to_another_is_refused() {
+        let mut plan = github_plan();
+        let f = fake(vec![("o/ws", "o/ws"), ("o/ws2", "o/ws")]);
+        check_github(&mut plan, &f).expect("asked");
+        assert!(plan.refusals.is_empty(), "{:?}", plan.refusals);
+        apply("rename", &plan, &f).expect("applied");
+        assert_eq!(
+            *f.renamed.borrow(),
+            vec![("o/ws".to_string(), "ws2".to_string())]
+        );
+
+        let mut plan = github_plan();
+        check_github(
+            &mut plan,
+            &fake(vec![("o/ws", "o/ws"), ("o/ws2", "o/other")]),
+        )
+        .expect("asked");
+        assert!(
+            plan.refusals[0].contains("is a redirect to o/other"),
             "{:?}",
             plan.refusals
         );

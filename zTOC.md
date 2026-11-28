@@ -5,7 +5,7 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 ## Ladder
 
 - 0 (done) [feat: repo commands take the whole workspace opening](TODO.md#feat-repo-commands-take-the-whole-workspace-opening)
-- [fix: repo rename takes back its redirect name](TODO.md#fix-repo-rename-takes-back-its-redirect-name)
+- 1 (done) [fix: repo rename takes back its redirect name](TODO.md#fix-repo-rename-takes-back-its-redirect-name)
 - [fix: bookmark verbs resolve after the snapshot](TODO.md#fix-bookmark-verbs-resolve-after-the-snapshot)
 - [feat: rename reads the side from the path](TODO.md#feat-rename-reads-the-side-from-the-path)
 - [feat: repo commands take -s b or p alone](TODO.md#feat-repo-commands-take--s-b-or-p-alone)

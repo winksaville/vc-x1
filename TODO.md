@@ -120,6 +120,16 @@ Todo entry moved into this block.
 `repo rename` reads a GitHub name that is its own repo's redirect as taken. A new name answering as
 the repo itself is free, and one that is a redirect to another repo is refused, named as a redirect.
 
+* `check_github` asked GitHub for the new name and read any answer as taken. `gh repo view` follows
+  a rename's redirect, so the answer is the name's holder only when it is the new name itself.
+  - The answer the repo being renamed: its own redirect, so free, GitHub letting a repo take back
+    an earlier name and dropping the redirect.
+  - The answer another repo: a redirect left by renaming that repo, refused, named as a redirect,
+    since taking the name breaks that repo's old links. Not a holder, so it could be allowed, but
+    a rename that breaks someone's links is worth a refusal and a reason.
+* Found by wink's test of `t31-gh-pub2`, whose agent repo was renamed to `.agentsession` and back,
+  and tested by it, the rename back done by the fix. The fake's test covers both answers.
+
 ##### fix: bookmark verbs resolve after the snapshot
 
 `bookmark create`, `move`, and `rename` resolve their target before the session snapshots the
@@ -129,6 +139,15 @@ working copy, so a bookmark lands on a superseded `@`. Each snapshots first.
 
 `repo rename -s a` says what the path already does. `rename` takes the agent side when CURRENT is
 the agent repo's directory, and the workspace when it is the root.
+
+- Found by wink's test at rung 1 (2026-11-28): on the agent side NEW is the directory, and the
+  GitHub name follows by `derive_agent_repo`'s rule, a dot-led NEW a suffix on the work repo's name
+  and any other whole, so NEW `t32-gh-pub2.agent-session` became the directory as well as the
+  GitHub name, and `clone` made that directory. Two changes, wink's:
+  - The plan's first line names both, the agent directory and the GitHub repo it derives, so the
+    derived name is not read past.
+  - A NEW that is not dot-led but opens with the work repo's name and a `.`, the GitHub form typed
+    as the directory, is refused, suggesting the dot-led form that gives that GitHub name.
 
 ##### feat: repo commands take -s b or p alone
 
@@ -201,6 +220,24 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
+
+### fix: target/ stops growing a build directory per build state
+
+(wink + agent, 2026-11-28, found when the disk filled at **feat: repo commands take the whole
+workspace**'s first rung) `target/debug/build/vc-x1` held 2151 hashed directories, 33G of a 63G
+`target/`, dating from 2026-11-13, and the root filesystem reached 100%, so a full validation
+failed writing its log. One validation on a clean `target/` made 34 of them, 698M.
+
+- We think the cause is `build.rs`'s `rerun-if-env-changed` on `XTASK_BUILD_COMMIT` and
+  `XTASK_BUILD_STATE`: every commit and every edit changes one, the build-script units rebuild under
+  a new hash, and cargo never removes the old ones, so each rung's bump, `.dirty`, and install adds
+  a set.
+- **Solution**, open: the provenance reaches the binary without changing a unit's hash, a file the
+  build script reads rather than an env it reruns on, or an `include_str!` of one written by xtask,
+  or xtask prunes the stale directories after a build.
+- **Acceptance check**: ten builds across ten commits and dirty states leave the directory count
+  under `target/debug/build/vc-x1` what one build leaves, and `vc-x1 -V` still names each build's
+  commit and state.
 
 ### The help lists subcommands and options in alphabetical order
 
