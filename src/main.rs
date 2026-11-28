@@ -1,4 +1,5 @@
 mod agent_files;
+mod bookmark;
 mod bot_session;
 mod build_cmd;
 mod check;
@@ -13,7 +14,6 @@ mod config_md;
 mod config_schema;
 mod context;
 mod cycle;
-mod delete_bookmark;
 mod deprecated;
 mod desc;
 mod desc_helpers;
@@ -32,7 +32,6 @@ mod logging;
 mod lookup;
 mod md_fence;
 mod merge;
-mod move_bookmark;
 mod open;
 mod options_flags;
 mod pair;
@@ -688,33 +687,33 @@ pub(crate) enum Commands {
         Reported: a conflicted result.")]
     Merge(merge::MergeArgs),
 
-    /// Point an existing bookmark at one commit, locally, with -s
+    /// Make, move, rename, or delete a bookmark, a verb per subcommand
     #[command(long_about = "\
-        Point one existing local bookmark at one commit, `jj bookmark set\n\
-        <bookmark> -r <target>`, the repositioning a bookmark needs before\n\
-        it is pushed, since push only sets the line's bookmark to @-.\n\
-        Nothing is pushed.\n\n\
-        --bookmark names a bookmark that must exist, none being created, and\n\
-        --target a revset of exactly one commit, a bookmark or a rev. A move\n\
-        backward or sideways is refused unless --allow-backwards, as jj\n\
-        refuses it, and a bookmark already at the target is left alone.\n\n\
-        -s is required: `w` the work repo, `a` the agent repo or `b` both with\n\
-        --yes, the same name in each and the target resolved in each, every\n\
-        repo checked before any moves. `p` takes the repo from -R, required,\n\
-        as it is, with no workspace checks, so careful use is yours.")]
-    MoveBookmark(move_bookmark::MoveBookmarkArgs),
+        A bookmark's verbs, each a subcommand and each value a positional:\n\
+        `create NAME [REV]` makes one, `move NAME TARGET` points one at\n\
+        another commit, `rename OLD NEW` gives one a new name, and `delete\n\
+        NAME` removes one, locally and on `origin`. All but `delete`, and\n\
+        `rename --push`, are local.\n\n\
+        -s is optional, `w` in either side of a dual workspace, the work\n\
+        repo being where a cycle's bookmarks live, and `p` elsewhere, -R\n\
+        naming the repo. A move or rename in the agent repo takes --yes.")]
+    Bookmark(bookmark::BookmarkArgs),
 
-    /// Delete a bookmark locally and on origin, with -s
-    #[command(long_about = "\
-        Delete one bookmark locally and on `origin`, the disposal a cycle's\n\
-        bookmark gets at Land, `jj bookmark delete` and its push in one\n\
-        invocation. The remote goes first, so a failed push leaves the local\n\
-        bookmark, and a side already gone is no error, so a rerun finishes\n\
-        the job. The commits stay, and the commit it was at is printed.\n\n\
-        --skip local deletes only the remote, --skip remote only the local.\n\
-        -s is required: `w` the work repo, `a` the agent repo, `b` both, and\n\
-        `p` the repo -R names, as it is.")]
-    DeleteBookmark(delete_bookmark::DeleteBookmarkArgs),
+    /// Retired: `move-bookmark`, now `bookmark move NAME TARGET`.
+    #[command(name = "move-bookmark", hide = true, disable_help_flag = true)]
+    MoveBookmarkOld {
+        /// Swallowed so the fix-it shows for any invocation.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
+        rest: Vec<String>,
+    },
+
+    /// Retired: `delete-bookmark`, now `bookmark delete NAME`.
+    #[command(name = "delete-bookmark", hide = true, disable_help_flag = true)]
+    DeleteBookmarkOld {
+        /// Swallowed so the fix-it shows for any invocation.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
+        rest: Vec<String>,
+    },
 
     /// Retired: `open`, now `cycle plan`, refused naming it.
     #[command(name = "open", hide = true, disable_help_flag = true)]
@@ -1038,8 +1037,21 @@ fn main() -> ExitCode {
         Commands::Commit(args) => args.dispatch(&mut ctx),
         Commands::Squash(args) => args.dispatch(&mut ctx),
         Commands::Merge(args) => args.dispatch(&mut ctx),
-        Commands::MoveBookmark(args) => args.dispatch(&mut ctx),
-        Commands::DeleteBookmark(args) => args.dispatch(&mut ctx),
+        Commands::Bookmark(args) => args.dispatch(&mut ctx),
+        Commands::MoveBookmarkOld { .. } => {
+            error!(
+                "move-bookmark: retired, a bookmark's verbs being `vc-x1 bookmark`'s: `vc-x1 \
+                 bookmark move NAME TARGET`, the name and the target positionals."
+            );
+            ExitCode::FAILURE
+        }
+        Commands::DeleteBookmarkOld { .. } => {
+            error!(
+                "delete-bookmark: retired, a bookmark's verbs being `vc-x1 bookmark`'s: `vc-x1 \
+                 bookmark delete NAME`, the name a positional."
+            );
+            ExitCode::FAILURE
+        }
         Commands::OpenOld { .. } => {
             error!(
                 "open: retired, a cycle's acts being `vc-x1 cycle`'s: `vc-x1 cycle plan start --title \
@@ -1074,6 +1086,23 @@ mod tests {
         assert!(matches!(open.command, Some(Commands::OpenOld { .. })));
         let land = Cli::try_parse_from(["vc-x1", "land", "-s", "b", "--onto", "main"]).expect("p");
         assert!(matches!(land.command, Some(Commands::LandOld { .. })));
+    }
+
+    /// `move-bookmark` and `delete-bookmark` are retired: each still
+    /// parses, hidden, with any arguments, for its refusal to name
+    /// `bookmark`'s verb.
+    #[test]
+    fn the_hyphenated_bookmark_commands_are_retired() {
+        let mv =
+            Cli::try_parse_from(["vc-x1", "move-bookmark", "--bookmark", "b", "--target", "@"])
+                .expect("parses");
+        assert!(matches!(mv.command, Some(Commands::MoveBookmarkOld { .. })));
+        let del = Cli::try_parse_from(["vc-x1", "delete-bookmark", "--bookmark", "b", "-s", "w"])
+            .expect("parses");
+        assert!(matches!(
+            del.command,
+            Some(Commands::DeleteBookmarkOld { .. })
+        ));
     }
 
     #[test]

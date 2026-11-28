@@ -1313,8 +1313,8 @@ pub fn resolve_scoped_repos(
 /// behind the command reports the path.
 ///
 /// `dual` is the sides a dual workspace defaults to, `b` for most, and
-/// `w` for a command that does not offer `b` bare, `merge` and
-/// `move-bookmark`.
+/// `w` for `merge`, which offers no `b`, and `bookmark`'s verbs, the
+/// work repo being where a cycle's bookmarks live.
 pub fn default_repo_scope(repo: Option<&Path>, dual: &[Side]) -> RepoScope {
     let start = match repo {
         Some(p) => p.canonicalize().ok(),

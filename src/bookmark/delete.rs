@@ -1,5 +1,5 @@
-//! The `delete-bookmark` subcommand: delete one bookmark locally and
-//! on `origin`, the disposal a cycle's bookmark gets at Land, in one
+//! `vc-x1 bookmark delete NAME`: delete one bookmark locally and on
+//! `origin`, the disposal a cycle's bookmark gets at Land, in one
 //! invocation rather than `jj bookmark delete` and a `jj git push`.
 //!
 //! - The remote goes first, then the local, so a push that fails
@@ -10,8 +10,9 @@
 //! - The commits stay: jj keeps a commit visible after its bookmark is
 //!   gone, so a deletion is undone by recreating the bookmark at the
 //!   commit it prints.
-//! - `-s w` deletes in the work repo, `-s a` in the agent repo, `-s b`
-//!   in both, and `-s p` in the repo `-R` names, as it is.
+//! - `-s w`, the default in a dual workspace, deletes in the work repo,
+//!   `-s a` in the agent repo, `-s b` in both, and `-s p` in the repo
+//!   `-R` names, as it is.
 //! - A failure restores the repo from a `jj op` snapshot when the
 //!   remote was untouched.
 
@@ -20,15 +21,17 @@ use std::path::{Path, PathBuf};
 use clap::Args;
 use log::{debug, info, warn};
 
+use super::{BOOKMARK_SCOPE_DEFAULT, bookmark_repos};
 use crate::context::Context;
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
-use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
-    ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, Side, repo_scope_parser,
+    ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, repo_scope_parser,
 };
-use crate::pair::resolve_pair;
 use crate::subcommand::SubcommandRunner;
+
+/// What a bookmark verb's messages are named by.
+const LABEL: &str = "bookmark delete";
 
 /// Which side of a bookmark `--skip` leaves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -41,9 +44,9 @@ pub enum Keep {
 
 /// Delete a bookmark locally and on `origin`.
 #[derive(Args, Debug)]
-pub struct DeleteBookmarkArgs {
+pub struct DeleteArgs {
     /// The bookmark to delete
-    #[arg(long, value_name = "NAME", required = true)]
+    #[arg(value_name = "NAME")]
     pub bookmark: String,
 
     /// Keep one side: `local` deletes only the remote, `remote` only
@@ -57,13 +60,13 @@ pub struct DeleteBookmarkArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repos
+    /// Which repos, `w` the default in a dual workspace
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(ALL_REPO_SCOPES),
-        help = format!("Which repos: {REPO_SCOPE_FORMS}, `p` with -R {SCOPE_DEFAULT}")
+        help = format!("Which repos: {REPO_SCOPE_FORMS}, `p` with -R {BOOKMARK_SCOPE_DEFAULT}")
     )]
     pub scope: Option<RepoScope>,
 
@@ -72,7 +75,7 @@ pub struct DeleteBookmarkArgs {
     pub dry_run: DryRunFlag,
 }
 
-/// Inputs to the delete-bookmark op, flat, owned, clap-free.
+/// Inputs to the `bookmark delete` op, flat, owned, clap-free.
 #[derive(Debug)]
 pub struct DeleteBookmarkParams {
     pub repos: Vec<PathBuf>,
@@ -81,37 +84,13 @@ pub struct DeleteBookmarkParams {
     pub dry_run: bool,
 }
 
-impl TryFrom<&DeleteBookmarkArgs> for DeleteBookmarkParams {
+impl TryFrom<&DeleteArgs> for DeleteBookmarkParams {
     type Error = String;
 
-    /// Resolve the scope to its repos: `-R` as it is for `-s p`, the
-    /// pair's sides for `-s w|a|b`.
-    fn try_from(a: &DeleteBookmarkArgs) -> Result<Self, String> {
-        let scope =
-            crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "delete-bookmark");
-        let repos = match &scope {
-            RepoScope::Por => match &a.repo {
-                Some(repo) => vec![repo.clone()],
-                None => {
-                    return Err("delete-bookmark -s p: -R is required, the repo to delete \
-                                the bookmark in"
-                        .into());
-                }
-            },
-            RepoScope::Sides(sides) => {
-                let pair = resolve_pair(a.repo.as_deref()).map_err(|e| e.to_string())?;
-                sides
-                    .0
-                    .iter()
-                    .map(|side| match side {
-                        Side::Work => pair.work.clone(),
-                        Side::Bot => pair.agent.clone(),
-                    })
-                    .collect()
-            }
-        };
+    /// Resolve the scope to its repos ([`bookmark_repos`]).
+    fn try_from(a: &DeleteArgs) -> Result<Self, String> {
         Ok(DeleteBookmarkParams {
-            repos,
+            repos: bookmark_repos(a.scope.as_ref(), a.repo.as_deref(), LABEL, None)?,
             bookmark: a.bookmark.clone(),
             skip: a.skip,
             dry_run: a.dry_run.value,
@@ -119,17 +98,17 @@ impl TryFrom<&DeleteBookmarkArgs> for DeleteBookmarkParams {
     }
 }
 
-impl SubcommandRunner for DeleteBookmarkArgs {
+impl SubcommandRunner for DeleteArgs {
     type Params = DeleteBookmarkParams;
 
-    /// Delegate to the `TryFrom<&DeleteBookmarkArgs>` impl above.
+    /// Delegate to the `TryFrom<&DeleteArgs>` impl above.
     fn to_params(&self) -> Result<Self::Params, String> {
         DeleteBookmarkParams::try_from(self)
     }
 
-    /// Run the `delete-bookmark` op.
+    /// Run the `bookmark delete` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        debug!("delete-bookmark: enter {params:?}");
+        debug!("{LABEL}: enter {params:?}");
         for repo in &params.repos {
             delete_bookmark(ctx, repo, &params.bookmark, params.skip, params.dry_run)?;
         }
@@ -163,7 +142,7 @@ pub fn delete_bookmark(
     );
     if !del_remote && !del_local {
         warn!(
-            "delete-bookmark: '{name}' has nothing to delete in {}, as asked",
+            "{LABEL}: '{name}' has nothing to delete in {}, as asked",
             repo.display()
         );
         return Ok(());
@@ -171,10 +150,10 @@ pub fn delete_bookmark(
     let at = at.unwrap_or_default();
     let dry = if dry_run { "[dry-run] " } else { "" };
     if del_remote {
-        info!("delete-bookmark: {dry}delete '{name}' on origin, at {at}");
+        info!("{LABEL}: {dry}delete '{name}' on origin, at {at}");
     }
     if del_local {
-        info!("delete-bookmark: {dry}delete '{name}' locally, at {at}");
+        info!("{LABEL}: {dry}delete '{name}' locally, at {at}");
     }
     if dry_run {
         return Ok(());
@@ -185,7 +164,7 @@ pub fn delete_bookmark(
     if del_local {
         ctx.session(repo)?.bookmark_delete(name)?;
     }
-    info!("delete-bookmark: done, `jj bookmark set {name} -r {at}` would bring it back");
+    info!("{LABEL}: done, `jj bookmark set {name} -r {at}` would bring it back");
     Ok(())
 }
 
@@ -214,7 +193,7 @@ mod tests {
     /// side already gone is no error, and a dry run changes nothing.
     #[test]
     fn a_bookmark_is_deleted_locally_and_on_origin() {
-        let fx = Fixture::new("delete-bookmark");
+        let fx = Fixture::new("bm-delete");
         published(&fx, "both");
         delete_bookmark(&mut test_ctx(), &fx.work, "both", None, true).expect("dry run");
         assert_eq!(

@@ -192,6 +192,27 @@ the scope used printed, and the tests and scripts that pass `-s` keep passing it
 They become `bookmark move NAME TARGET` and `bookmark delete NAME`, beside the new `bookmark create
 NAME [REV]` and `bookmark rename OLD NEW`, the old names refused naming the new form.
 
+* Two hyphenated commands become one noun and its verbs, as `repo`, `cycle`, and `rung` are.
+  - `src/bookmark.rs` holds the group and `bookmark_repos`, the one scope resolution the four
+    share, which `move-bookmark` and `delete-bookmark` each had a copy of. `-s p` still takes its
+    repo from `-R`, required, as it is.
+  - Each value is a positional, `create NAME [REV]` with REV `@` by default, as jj's own.
+  - `move-bookmark` and `delete-bookmark` parse, hidden, with any arguments, and are refused
+    naming the verb, as `open` and `land` were. The fix-its that named them, in `cycle land`'s
+    refusals and `push`'s, name the verbs now.
+* The four verbs default to `w` in a dual workspace, a refinement of the cycle's `b`: a cycle's
+  bookmarks live in the work repo, the agent repo needing none, so `b` would make, move, or delete
+  agent bookmarks nobody asked for.
+* `rename` is local unless `--push`, as the plan said.
+  - Where OLD is published and `--push` is not given, it is said to stay on `origin` under its old
+    name.
+  - With `--push` the order is NEW made locally, NEW pushed, OLD deleted on `origin`, OLD deleted
+    locally, so a failed push leaves OLD where it was and the message names the step it stopped
+    at.
+  - `rename` in the agent repo takes `--yes`, as `move` does, renaming its `main` being as
+    disruptive as moving it. `create` and `delete` take none, as `delete-bookmark` took none.
+* `delete` deletes where it did, locally and on `origin`, the Todo's change to that left for later.
+
 ##### feat: merge and trailers take their values as positionals
 
 `merge` and `trailers` take their required values as flags. Each becomes a positional, `merge

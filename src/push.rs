@@ -301,7 +301,7 @@ fn publish_elsewhere(
         Some(name) if jj::local_bookmark_exists(repo, name)? => {
             return Err(format!(
                 "push: bookmark '{name}' is not at -r '{rev}': push publishes a name where it \
-                 is, or a new one created there, and `vc-x1 move-bookmark` moves one"
+                 is, or a new one created there, and `vc-x1 bookmark move` moves one"
             )
             .into());
         }

@@ -1708,11 +1708,11 @@ fn finish_land(
     if let Some(source) = &source
         && l.skip.is_none()
     {
-        crate::delete_bookmark::delete_bookmark(
+        crate::bookmark::delete::delete_bookmark(
             ctx,
             work,
             source,
-            Some(crate::delete_bookmark::Keep::Remote),
+            Some(crate::bookmark::delete::Keep::Remote),
             l.running.dry_run,
         )?;
     }
@@ -2047,11 +2047,11 @@ fn push(ctx: &mut Context, p: &PushCycle) -> Result<(), Box<dyn std::error::Erro
     }
     if stale {
         info!("{label}: the cycle's bookmark '{slug}' is still on origin, and is deleted there");
-        crate::delete_bookmark::delete_bookmark(
+        crate::bookmark::delete::delete_bookmark(
             ctx,
             work,
             &slug,
-            Some(crate::delete_bookmark::Keep::Local),
+            Some(crate::bookmark::delete::Keep::Local),
             r.dry_run,
         )?;
     }
