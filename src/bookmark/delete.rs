@@ -1,12 +1,15 @@
-//! `vc-x1 bookmark delete NAME`: delete one bookmark locally and on
-//! `origin`, the disposal a cycle's bookmark gets at Land, in one
-//! invocation rather than `jj bookmark delete` and a `jj git push`.
+//! `vc-x1 bookmark delete NAME`: delete one bookmark locally, and with
+//! `--push` on `origin` too, the disposal a cycle's bookmark gets at
+//! Land, in one invocation rather than `jj bookmark delete` and a `jj
+//! git push`.
 //!
-//! - The remote goes first, then the local, so a push that fails
-//!   leaves the local bookmark, and a rerun finishes the job: a side
-//!   already gone is no error.
-//! - `--skip local` deletes the remote only, `--skip remote` the local
-//!   only.
+//! - Local by default, as every bookmark verb is but a `--push`: a
+//!   published bookmark stays on `origin`, and is said so.
+//! - With `--push` the remote goes first, then the local, so a push
+//!   that fails leaves the local bookmark, and a rerun finishes the job:
+//!   a side already gone is no error, so `--push` on a bookmark whose
+//!   local is gone deletes the remote alone.
+//! - The retired `--skip` is refused naming the two forms.
 //! - The commits stay: jj keeps a commit visible after its bookmark is
 //!   gone, so a deletion is undone by recreating the bookmark at the
 //!   commit it prints.
@@ -33,8 +36,9 @@ use crate::subcommand::SubcommandRunner;
 /// What a bookmark verb's messages are named by.
 const LABEL: &str = "bookmark delete";
 
-/// Which side of a bookmark `--skip` leaves.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+/// Which side of a bookmark a deletion leaves, the CLI's local delete
+/// keeping the remote and the Land's cleanup choosing either.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Keep {
     /// The local bookmark is kept, only `origin`'s deleted.
     Local,
@@ -42,17 +46,21 @@ pub enum Keep {
     Remote,
 }
 
-/// Delete a bookmark locally and on `origin`.
+/// Delete a bookmark locally, and on `origin` with `--push`.
 #[derive(Args, Debug)]
 pub struct DeleteArgs {
     /// The bookmark to delete
     #[arg(value_name = "NAME")]
     pub bookmark: String,
 
-    /// Keep one side: `local` deletes only the remote, `remote` only
-    /// the local
-    #[arg(long, value_enum, value_name = "SIDE")]
-    pub skip: Option<Keep>,
+    /// Delete it on `origin` too, a publish
+    #[arg(long)]
+    pub push: bool,
+
+    /// Retired: `--skip local|remote`, now `--push` or not, refused
+    /// naming the forms.
+    #[arg(long = "skip", value_name = "RETIRED", hide = true)]
+    pub retired_skip: Option<String>,
 
     /// Where: a path in the workspace for `-s w|a|b`, or the repo
     /// itself for `-s p`, required there [default: the current
@@ -87,12 +95,20 @@ pub struct DeleteBookmarkParams {
 impl TryFrom<&DeleteArgs> for DeleteBookmarkParams {
     type Error = String;
 
-    /// Resolve the scope to its repos ([`bookmark_repos`]).
+    /// Refuse the retired `--skip`, and resolve the scope to its repos
+    /// ([`bookmark_repos`]), a delete without `--push` keeping the
+    /// remote.
     fn try_from(a: &DeleteArgs) -> Result<Self, String> {
+        if let Some(side) = &a.retired_skip {
+            return Err(format!(
+                "{LABEL} --skip {side}: retired, a delete being local unless `--push`: `{LABEL} \
+                 NAME` deletes it locally, and `{LABEL} NAME --push` on origin too"
+            ));
+        }
         Ok(DeleteBookmarkParams {
             repos: bookmark_repos(a.scope.as_ref(), a.repo.as_deref(), LABEL, None)?,
             bookmark: a.bookmark.clone(),
-            skip: a.skip,
+            skip: if a.push { None } else { Some(Keep::Remote) },
             dry_run: a.dry_run.value,
         })
     }
@@ -140,11 +156,19 @@ pub fn delete_bookmark(
         remote.is_some() && skip != Some(Keep::Remote),
         local && skip != Some(Keep::Local),
     );
+    let kept_remote = remote.is_some() && skip == Some(Keep::Remote);
     if !del_remote && !del_local {
-        warn!(
-            "{LABEL}: '{name}' has nothing to delete in {}, as asked",
-            repo.display()
-        );
+        if kept_remote {
+            warn!(
+                "{LABEL}: '{name}' is on origin alone in {}, and `--push` deletes it there",
+                repo.display()
+            );
+        } else {
+            warn!(
+                "{LABEL}: '{name}' has nothing to delete in {}, as asked",
+                repo.display()
+            );
+        }
         return Ok(());
     }
     let at = at.unwrap_or_default();
@@ -154,6 +178,9 @@ pub fn delete_bookmark(
     }
     if del_local {
         info!("{LABEL}: {dry}delete '{name}' locally, at {at}");
+    }
+    if kept_remote {
+        info!("{LABEL}: '{name}' stays on origin, and `--push` deletes it there");
     }
     if dry_run {
         return Ok(());
@@ -189,8 +216,8 @@ mod tests {
         assert_eq!(state(&fx.work, name), (true, true));
     }
 
-    /// Both sides go by default, `--skip` keeps the one it names, a
-    /// side already gone is no error, and a dry run changes nothing.
+    /// Both sides go with no side kept, one side kept leaves it, a side
+    /// already gone is no error, and a dry run changes nothing.
     #[test]
     fn a_bookmark_is_deleted_locally_and_on_origin() {
         let fx = Fixture::new("bm-delete");
@@ -226,5 +253,45 @@ mod tests {
         )
         .expect("local deleted");
         assert_eq!(state(&fx.work, "keep-remote"), (false, true));
+    }
+
+    /// The CLI deletes locally, and on origin with `--push`, the
+    /// retired `--skip` refused naming the forms.
+    #[test]
+    fn the_cli_is_local_unless_push() {
+        use crate::{Cli, Commands};
+        use clap::Parser;
+        let fx = Fixture::new("bm-delete-cli");
+        let params = |argv: &[&str]| {
+            let mut a = match Cli::try_parse_from(argv) {
+                Ok(Cli {
+                    command:
+                        Some(Commands::Bookmark(crate::bookmark::BookmarkArgs {
+                            command: crate::bookmark::BookmarkCommand::Delete(a),
+                        })),
+                    ..
+                }) => a,
+                other => panic!("expected bookmark delete: {other:?}"),
+            };
+            a.repo = Some(fx.work.clone());
+            DeleteBookmarkParams::try_from(&a)
+        };
+        let local = params(&["vc-x1", "bookmark", "delete", "b"]).expect("local");
+        assert_eq!(local.skip, Some(Keep::Remote));
+        let both = params(&["vc-x1", "bookmark", "delete", "b", "--push"]).expect("both");
+        assert_eq!(both.skip, None);
+        let err = params(&["vc-x1", "bookmark", "delete", "b", "--skip", "local"]).unwrap_err();
+        assert!(err.contains("`bookmark delete NAME --push`"), "{err}");
+
+        published(&fx, "pub");
+        let mut ctx = test_ctx();
+        delete_bookmark(&mut ctx, &fx.work, "pub", local.skip, false).expect("local");
+        assert_eq!(state(&fx.work, "pub"), (false, true), "origin keeps it");
+        delete_bookmark(&mut ctx, &fx.work, "pub", both.skip, false).expect("--push");
+        assert_eq!(
+            state(&fx.work, "pub"),
+            (false, false),
+            "the remote alone, the local gone"
+        );
     }
 }

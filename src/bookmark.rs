@@ -1,15 +1,15 @@
 //! `vc-x1 bookmark`: a bookmark's verbs, a noun and its verbs as
 //! `repo`, `cycle`, and `rung` are, each value a positional. `create`
 //! makes one, `move` points one at another commit, `rename` gives one a
-//! new name, and `delete` removes one, locally and on `origin`.
+//! new name, and `delete` removes one.
 //!
 //! - The scope defaults to `w` in either side of a dual workspace, the
 //!   work repo being where a cycle's bookmarks live, the agent repo
 //!   needing none, and to `p` elsewhere, `-R` naming the repo.
 //! - A verb that moves or renames a bookmark in the agent repo takes
 //!   `--yes`, since its `main` is otherwise push's agent half's to set.
-//! - Only `delete`, and `rename --push`, reach `origin`. The rest are
-//!   local, publishing being `push`'s.
+//! - Each is local, and only `--push`, on `rename` and `delete`,
+//!   reaches `origin`, a publish being asked for on the line.
 
 pub mod create;
 pub mod delete;
@@ -51,14 +51,16 @@ pub enum BookmarkCommand {
         repo checked before any is made, and `p` the repo -R names, as it\n\
         is.")]
     Create(create::CreateArgs),
-    /// Delete a bookmark locally and on origin
+    /// Delete a bookmark locally, and on origin with --push
     #[command(long_about = "\
-        Delete one bookmark locally and on `origin`, the disposal a cycle's\n\
-        bookmark gets at Land, `jj bookmark delete` and its push in one\n\
-        invocation. The remote goes first, so a failed push leaves the local\n\
+        Delete one bookmark locally, as `jj bookmark delete` does, a\n\
+        published one staying on `origin`, and said so. With --push it is\n\
+        deleted on `origin` too, the disposal a cycle's bookmark gets at\n\
+        Land: the remote goes first, so a failed push leaves the local\n\
         bookmark, and a side already gone is no error, so a rerun finishes\n\
-        the job. The commits stay, and the commit it was at is printed.\n\n\
-        --skip local deletes only the remote, --skip remote only the local.\n\
+        the job, and a bookmark whose local is gone has its remote deleted\n\
+        alone. The commits stay, and the commit it was at is printed.\n\
+        --skip is retired, refused naming the two forms.\n\n\
         -s is optional: `w` the work repo, its default in a dual workspace,\n\
         `a` the agent repo, `b` both, and `p` the repo -R names, as it is.")]
     Delete(delete::DeleteArgs),

@@ -304,6 +304,17 @@ update RANGE`, and `--update` and `--range` are refused naming it.
 becomes local, `--push` deleting on `origin` too, `--skip` refused naming the forms, and the
 agent-files' Land step and the README follow.
 
+* Every bookmark verb is local now, and `--push`, on `rename` and `delete`, is the one way to
+  `origin`, so a command that publishes says so on its line.
+  - A published bookmark deleted without `--push` is said to stay on `origin`, and one on `origin`
+    alone is said to need `--push`, as `rename` says of its OLD.
+* `--skip` goes, refused naming the two forms (wink, 2026-11-28). With `--push` a side already gone
+  is no error, so `delete NAME --push` after the Land's local delete deletes the remote alone, which
+  is the Land's step 4, `--skip local` having changed nothing there.
+* `delete_bookmark` keeps its side parameter, the CLI mapping `--push` to both sides and its
+  absence to the local alone, so `cycle land`, which calls it with the side its own `--skip` chose,
+  is unchanged. Its hint for a topic left on `origin` names `--push`.
+
 ##### feat: every required argument is a positional closing
 
 Closing out the cycle.

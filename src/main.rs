@@ -696,8 +696,8 @@ pub(crate) enum Commands {
         A bookmark's verbs, each a subcommand and each value a positional:\n\
         `create NAME [REV]` makes one, `move NAME TARGET` points one at\n\
         another commit, `rename OLD NEW` gives one a new name, and `delete\n\
-        NAME` removes one, locally and on `origin`. All but `delete`, and\n\
-        `rename --push`, are local.\n\n\
+        NAME` removes one. Each is local, and `--push` on `rename` and\n\
+        `delete` reaches `origin` too.\n\n\
         -s is optional, `w` in either side of a dual workspace, the work\n\
         repo being where a cycle's bookmarks live, and `p` elsewhere, -R\n\
         naming the repo. A move or rename in the agent repo takes --yes.")]

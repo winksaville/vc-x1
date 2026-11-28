@@ -622,7 +622,7 @@ pub(crate) fn run(
             if jj::remote_bookmark_targets(repo, "origin")?.contains_key(t) && keep.is_some() {
                 info!(
                     "{label}: '{t}' is still on origin, and `vc-x1 bookmark delete {t} -s {} \
-                     --skip local` deletes it",
+                     --push` deletes it",
                     if pair.is_some() { "w" } else { "p" }
                 );
             }

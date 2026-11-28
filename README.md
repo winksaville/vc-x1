@@ -2462,8 +2462,9 @@ A bookmark's verbs, each a subcommand and each value a positional: `create`, `mo
 `delete`. `-s` is `w` by default in either side of a dual workspace, the work repo being where a
 cycle's bookmarks live and the agent repo needing none, and `p` elsewhere. `-s p` takes the repo
 from `-R`, required, as it is, with none of the workspace's checks, so it acts in either side of a
-dual workspace or in any jj repo, and careful use is yours. `move-bookmark` and `delete-bookmark`
-are retired, each refused naming its verb.
+dual workspace or in any jj repo, and careful use is yours. Each verb is local, and only `--push`,
+on `rename` and `delete`, reaches `origin`. `move-bookmark` and `delete-bookmark` are retired, each
+refused naming its verb.
 
 ```bash
 vc-x1 bookmark create feature                 # a new bookmark at @
@@ -2475,9 +2476,8 @@ vc-x1 bookmark move main @- -s b --yes        # main in both repos
 vc-x1 bookmark move main @- -s p -R ../other  # any repo, unchecked
 vc-x1 bookmark rename old new                 # locally, a published old left on origin
 vc-x1 bookmark rename old new --push          # and on origin, new pushed and old deleted there
-vc-x1 bookmark delete feat-a-cycle            # local and on origin
-vc-x1 bookmark delete feat-a-cycle --skip local   # origin only
-vc-x1 bookmark delete feat-a-cycle --skip remote  # local only
+vc-x1 bookmark delete feat-a-cycle            # locally, a published one left on origin
+vc-x1 bookmark delete feat-a-cycle --push     # and on origin
 vc-x1 bookmark delete old -s p -R ../other --dry-run  # print, delete nothing
 ```
 
@@ -2493,10 +2493,12 @@ vc-x1 bookmark delete old -s p -R ../other --dry-run  # print, delete nothing
   does, OLD missing or NEW in use refused. A published OLD stays on `origin` under its old name, and
   is said so, unless `--push`, which pushes NEW and then deletes OLD there, a publish taking its own
   approval.
-- `delete NAME` deletes one bookmark locally and on `origin`, the disposal a cycle's bookmark gets
-  at Land, `jj bookmark delete` and its push in one invocation. The remote goes first, so a failed
-  push leaves the local bookmark, and a side already gone is no error, so a rerun finishes the job.
-  The commits stay, and the commit the bookmark was at is printed so it can be recreated.
+- `delete NAME` deletes one bookmark locally, as `jj bookmark delete` does, a published one staying
+  on `origin`, and said so. `--push` deletes it on `origin` too, the disposal a cycle's bookmark gets
+  at Land: the remote goes first, so a failed push leaves the local bookmark, and a side already
+  gone is no error, so a rerun finishes the job, and a bookmark whose local is gone has its remote
+  deleted alone. The commits stay, and the commit the bookmark was at is printed so it can be
+  recreated. The retired `--skip` is refused naming the two forms.
 - `move` and `rename` in the agent repo, `-s a` or `-s b`, take `--yes`, since the agent repo's
   `main` is otherwise set by push's agent half. With `-s b` each verb acts in both repos, the same
   name in each and the target resolved in each, every repo checked before any changes.

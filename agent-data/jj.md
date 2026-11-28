@@ -176,7 +176,7 @@ before it and silence after ([At rest](../AGENTS.md#at-rest)):
    3 as one, and `cycle close --land <target> -s b --push` the closing too.
    The agent publishes only with the user's permission, and otherwise the user does after the
    session, by `vc-x1 squash-push -s b` ([At rest](../AGENTS.md#at-rest)).
-4. Remote bookmark: `vc-x1 bookmark delete <bookmark> -s w --skip local`, when the topic
+4. Remote bookmark: `vc-x1 bookmark delete <bookmark> -s w --push`, when the topic
    was ever pushed.
 5. Install: the install task's release build, its `-V` the smoke check, so the plain name is
    replaced only by what is on the target ([Tasks](../CONTRIBUTING.md#tasks)).
