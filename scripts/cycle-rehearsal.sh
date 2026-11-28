@@ -169,7 +169,7 @@ run "$VC" commit -s b --title "chore: the record's skeleton" --body "The skeleto
 check "the skeleton is on main" "$(title main)" "chore: the record's skeleton"
 
 step "Cycle 1: single-step, nothing committed before the closing"
-run "$VC" cycle plan start --title "feat: one commit"
+run "$VC" cycle plan start "feat: one commit"
 check "open made the bookmark" "$(bookmarks)" "feat-one-commit main "
 check_has "open wrote the scaffold" "$(cat TODO.md)" "### feat: one commit"
 check "open wrote the ladder" "$(ladder | head -1)" \
@@ -185,7 +185,7 @@ check_landed "cycle 1" feat-one-commit
 
 step "Cycle 2: single-step, its opening committed first"
 base=$(cid main)
-run "$VC" cycle plan start --title "fix: opened first"
+run "$VC" cycle plan start "fix: opened first"
 tries "rung next before the plan is committed" "$VC" rung next
 run "$VC" cycle plan commit -s b
 check "the opening is committed" "$(title @-)" "fix: opened first opening"
@@ -203,7 +203,7 @@ check_landed "cycle 2" fix-opened-first
 
 step "Cycle 3: a ladder, closed as a trapezoid"
 base=$(cid main)
-run "$VC" cycle plan start --title "feat: a ladder cycle"
+run "$VC" cycle plan start "feat: a ladder cycle"
 check_has "open moved the Todo entry" "$(sed -n '/^## In Progress$/,/^## Todo$/p' TODO.md)" \
     "The ladder's problem, moved into the record by the open."
 # Plan two work rungs: a heading each, above the closing's.
@@ -278,7 +278,7 @@ check_landed "cycle 3" feat-a-ladder-cycle
 
 step "Cycle 4: a single-step, the plan, one rung, and close --squash"
 base=$(cid main)
-run "$VC" cycle plan start --title "fix: one rung"
+run "$VC" cycle plan start "fix: one rung"
 sed -i 's/^##### fix: one rung closing$/##### fix: the one rung\n\nThe rung.\n\n&/' TODO.md
 run "$VC" cycle plan commit -s b
 run "$VC" rung next
@@ -315,7 +315,7 @@ check_landed "cycle 5" feat-no-cycle
 
 step "Cycle 6: a trapezoid closed, then converted by close --squash"
 base=$(cid main)
-run "$VC" cycle plan start --title "feat: converted"
+run "$VC" cycle plan start "feat: converted"
 sed -i 's/^##### feat: converted closing$/##### feat: the converted rung\n\nThe rung.\n\n&/' TODO.md
 run "$VC" cycle plan commit -s b
 run "$VC" rung next
@@ -335,7 +335,7 @@ check_landed "cycle 6" feat-converted
 
 step "Cycle 7: a ladder made one commit by cycle close --squash"
 base=$(cid main)
-run "$VC" cycle plan start --title "feat: squashed ladder"
+run "$VC" cycle plan start "feat: squashed ladder"
 sed -i 's/^##### feat: squashed ladder closing$/##### feat: its rung\n\nIts intent.\n\n&/' TODO.md
 run "$VC" cycle plan commit -s b
 opening=$(jjw log -r @- --no-graph -T 'change_id.short(12)')

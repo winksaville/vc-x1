@@ -78,7 +78,6 @@ fn setup_peer_push(tag: &str) -> PeerPush {
             fx.cmd()
                 .current_dir(&fx.base)
                 .arg("clone")
-                .arg("--from")
                 .arg(&work_remote)
                 .arg("--name")
                 .arg(name),

@@ -257,8 +257,12 @@ pub enum PlanCommand {
 pub struct PlanStartArgs {
     /// The bare cycle title, a Conventional Commit: the bookmark is its
     /// slug, and the record is written under it
-    #[arg(long, value_name = "STR")]
+    #[arg(value_name = "TITLE")]
     pub title: Option<String>,
+
+    /// Retired: the title, now the positional TITLE, refused naming it.
+    #[arg(long = "title", value_name = "RETIRED", hide = true)]
+    pub retired_title: Option<String>,
 
     /// Make the bookmark alone and write no record
     #[arg(long)]
@@ -676,16 +680,21 @@ fn plan_params(a: &PlanArgs) -> Result<CycleParams, String> {
 
 /// `cycle plan start`'s params.
 fn plan_start_params(a: &PlanStartArgs) -> Result<CycleParams, String> {
+    crate::options_flags::retired_flag::refuse_any(
+        "cycle plan start",
+        &[("--title", a.retired_title.is_some())],
+        "\"<TITLE>\"",
+    )?;
     let (running, agent) = a.at.running()?;
     if a.title.is_none() && a.at.bookmark.is_none() {
-        return Err("cycle plan start: --title or --bookmark names the bookmark".into());
+        return Err("cycle plan start: TITLE or --bookmark names the bookmark".into());
     }
     if a.ver.as_deref().is_some_and(|v| v.trim().is_empty()) {
         return Err("cycle plan start: --ver is blank".into());
     }
     let bookmark = crate::open::bookmark_name(a.at.bookmark.as_deref(), a.title.as_deref())?;
     if let Some(t) = &a.title {
-        crate::commit::refuse_suffixed(t, "cycle plan --title")
+        crate::commit::refuse_suffixed(t, "cycle plan start TITLE")
             .map_err(|e| e.replacen("commit ", "", 1))?;
     }
     Ok(CycleParams::Open(OpenCycle {
@@ -2098,7 +2107,7 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
                     .filter(|b| remote.get(b.as_str()) != jj::cid_of(work, b).ok().as_ref())
                     .collect();
                 out.push(match unpublished.as_slice() {
-                    [] => "next: `cycle plan start --title \"<title>\"` opens one".to_string(),
+                    [] => "next: `cycle plan start \"<title>\"` opens one".to_string(),
                     names => format!(
                         "next: `cycle push -s <SCOPE>` publishes {}, landed here and not on \
                          origin",
@@ -2110,7 +2119,7 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
                     ),
                 });
             }
-            _ => out.push("next: `cycle plan start --title \"<title>\"` opens one".to_string()),
+            _ => out.push("next: `cycle plan start \"<title>\"` opens one".to_string()),
         }
         return Ok(out);
     };
@@ -2335,11 +2344,8 @@ mod tests {
         assert!(err.contains("--open"), "the stage flags are gone: {err}");
         let fx = Fixture::new("cycle-stage");
         let err = params(&fx.work, &["plan", "start"]).unwrap_err();
-        assert!(
-            err.contains("--title") && err.contains("--bookmark"),
-            "{err}"
-        );
-        let err = params(&fx.work, &["plan", "start", "--title", "feat: x opening"]).unwrap_err();
+        assert!(err.contains("TITLE") && err.contains("--bookmark"), "{err}");
+        let err = params(&fx.work, &["plan", "start", "feat: x opening"]).unwrap_err();
         assert!(
             err.contains("opening") && err.contains("cycle plan"),
             "{err}"
@@ -2353,15 +2359,11 @@ mod tests {
     fn open_makes_the_bookmark_and_the_record() {
         let fx = Fixture::new("cycle-open");
         write_record(&fx);
-        run(
-            &fx.work,
-            &["plan", "start", "--title", "feat: a cycle", "--dry-run"],
-        )
-        .expect("a dry run");
+        run(&fx.work, &["plan", "start", "feat: a cycle", "--dry-run"]).expect("a dry run");
         assert_eq!(bookmarks_at(&fx.work), "", "a dry run makes none");
         assert_eq!(fs::read_to_string(fx.work.join("TODO.md")).unwrap(), TODO);
 
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         assert_eq!(bookmarks_at(&fx.work), "feat-a-cycle");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         assert!(todo.contains("## In Progress\n\nThe record's home.\n\n### feat: a cycle\n"));
@@ -2387,8 +2389,8 @@ mod tests {
     fn open_refuses_before_anything_is_made() {
         let fx = Fixture::new("cycle-open-refused");
         write_record(&fx);
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
-        let err = run(&fx.work, &["plan", "start", "--title", "fix: another"]).unwrap_err();
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
+        let err = run(&fx.work, &["plan", "start", "fix: another"]).unwrap_err();
         assert!(err.contains("in progress"), "{err}");
         assert_eq!(bookmarks_at(&fx.work), "feat-a-cycle", "no second bookmark");
 
@@ -2398,7 +2400,7 @@ mod tests {
             &fx.work,
             &["bookmark", "create", "feat-a-cycle", "-r", "main"],
         );
-        let err = run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).unwrap_err();
+        let err = run(&fx.work, &["plan", "start", "feat: a cycle"]).unwrap_err();
         assert!(err.contains("exists"), "{err}");
         assert_eq!(fs::read_to_string(fx.work.join("TODO.md")).unwrap(), TODO);
     }
@@ -2414,11 +2416,7 @@ mod tests {
         let skeleton = |name: &str| fs::read_to_string(fx.work.join(name)).unwrap();
         assert_eq!(skeleton("TODO.md"), record::TODO_SKELETON, "init's");
         assert_eq!(skeleton("zTOC.md"), record::LADDER_SKELETON, "init's");
-        run(
-            &fx.work,
-            &["plan", "start", "--title", "feat: a cycle", "--no-record"],
-        )
-        .expect("alone");
+        run(&fx.work, &["plan", "start", "feat: a cycle", "--no-record"]).expect("alone");
         assert_eq!(bookmarks_at(&fx.work), "feat-a-cycle");
         assert_eq!(
             skeleton("TODO.md"),
@@ -2427,7 +2425,7 @@ mod tests {
         );
 
         let fx = Fixture::new("cycle-open-skeleton");
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("planned");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("planned");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         assert!(
             todo.contains("## In Progress\n\n### feat: a cycle\n")
@@ -2448,13 +2446,9 @@ mod tests {
         let fx = Fixture::new("cycle-open-neither");
         fs::remove_file(fx.work.join("TODO.md")).expect("remove init's");
         fs::remove_file(fx.work.join("zTOC.md")).expect("remove init's");
-        run(
-            &fx.work,
-            &["plan", "start", "--title", "feat: a cycle", "--dry-run"],
-        )
-        .expect("a dry run");
+        run(&fx.work, &["plan", "start", "feat: a cycle", "--dry-run"]).expect("a dry run");
         assert!(!fx.work.join("TODO.md").exists(), "a dry run writes none");
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("planned");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("planned");
         assert!(
             fs::read_to_string(fx.work.join("TODO.md"))
                 .unwrap()
@@ -2465,7 +2459,7 @@ mod tests {
         let fx = Fixture::new("cycle-open-one-missing");
         fs::write(fx.work.join("TODO.md"), TODO).expect("write");
         fs::remove_file(fx.work.join("zTOC.md")).expect("remove init's");
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("planned");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("planned");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         assert!(
             todo.contains("The record's home."),
@@ -2480,11 +2474,7 @@ mod tests {
 
         let fx = Fixture::new("cycle-open-no-record");
         write_record(&fx);
-        run(
-            &fx.work,
-            &["plan", "start", "--title", "feat: a cycle", "--no-record"],
-        )
-        .expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle", "--no-record"]).expect("opened");
         assert_eq!(bookmarks_at(&fx.work), "feat-a-cycle");
         assert_eq!(fs::read_to_string(fx.work.join("TODO.md")).unwrap(), TODO);
 
@@ -2502,7 +2492,7 @@ mod tests {
     fn ladder_is_made_from_the_headings_and_the_commits() {
         let fx = Fixture::new("cycle-ladder");
         write_record(&fx);
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         let planned = todo.replace(
             "##### feat: a cycle closing",
@@ -2557,7 +2547,7 @@ mod tests {
         let err = run(&fx.work, &["ladder"]).unwrap_err();
         assert!(err.contains("no cycle in progress"), "{err}");
 
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         commit(&fx.work, &[]).expect("the opening");
         jj_ok(&fx.work, &["bookmark", "rename", "feat-a-cycle", "mine"]);
         let err = run(&fx.work, &["ladder"]).unwrap_err();
@@ -2580,7 +2570,7 @@ mod tests {
     fn planned(tag: &str) -> Fixture {
         let fx = Fixture::new(tag);
         write_record(&fx);
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         let planned = todo.replace(
             "##### feat: a cycle closing",
@@ -2773,7 +2763,7 @@ mod tests {
         fs::write(por.work.join("zTOC.md"), ZTOC).expect("write");
         let err = commit(&por.work, &["-s", "b"]).unwrap_err();
         assert!(err.contains("plain repo"), "{err}");
-        run(&por.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&por.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         commit(&por.work, &["-s", "p"]).expect("the opening");
         let desc = description(&por.work, "@-");
         assert!(desc.starts_with("feat: a cycle opening\n"), "{desc}");
@@ -2850,7 +2840,7 @@ mod tests {
     fn a_cycle_with_no_commit_closes_as_one_commit() {
         let fx = Fixture::new("cycle-close-none");
         write_record(&fx);
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         fs::write(fx.work.join("work.txt"), "the work\n").expect("write");
         let err = run(&fx.work, &["close", "--squash"]).unwrap_err();
         assert!(
@@ -2905,7 +2895,7 @@ mod tests {
     fn a_cycle_of_one_commit_closes_into_it() {
         let fx = Fixture::new("cycle-close-one");
         write_record(&fx);
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         commit(&fx.work, &[]).expect("the opening");
         let opening = jj_ok(
             &fx.work,
@@ -3123,7 +3113,7 @@ mod tests {
     fn a_single_step_cycle_closes_lands_and_publishes() {
         let fx = Fixture::new("cycle-land-single");
         write_record(&fx);
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         fs::write(fx.work.join("work.txt"), "the work\n").expect("write");
         run(
             &fx.work,
@@ -3519,14 +3509,7 @@ mod tests {
         .expect("write");
         run(
             &fx.work,
-            &[
-                "plan",
-                "start",
-                "--title",
-                "feat: a cycle",
-                "--ver",
-                "1.0.0-0",
-            ],
+            &["plan", "start", "feat: a cycle", "--ver", "1.0.0-0"],
         )
         .expect("planned");
         assert_eq!(
@@ -3544,14 +3527,7 @@ mod tests {
     fn plan_start_ver_makes_nothing_when_the_bump_cannot_run() {
         let fx = Fixture::new("cycle-plan-ver-none");
         write_record(&fx);
-        let start = [
-            "plan",
-            "start",
-            "--title",
-            "feat: a cycle",
-            "--ver",
-            "1.0.0",
-        ];
+        let start = ["plan", "start", "feat: a cycle", "--ver", "1.0.0"];
         let err = run(&fx.work, &start).unwrap_err();
         assert!(
             err.starts_with("cycle plan start --ver: the config has no `[version] bump`"),

@@ -1,16 +1,16 @@
 //! `lookup` subcommand: resolve a line in either repo of a dual
 //! workspace to the window of lines in the other repo.
 //!
-//! This is the command's edge: the `-s SCOPE --line FILE:LINE`
-//! arguments parsed, the file placed on one side of the workspace,
+//! This is the command's edge: the `-s SCOPE FILE:LINE` arguments
+//! parsed, the file placed on one side of the workspace,
 //! and the line checked to exist. The window itself is what
 //! `notes/transcript-write.md > What the lookup command needs`
 //! specifies, and the placement is what every later step starts
 //! from.
 //!
-//! - `LookupArgs`: clap surface, `--line FILE:LINE`, `-s` for the
-//!   side, `-R` for the workspace root, and the retired `[SCOPE]
-//!   FILE:LINE` positionals kept hidden to be refused.
+//! - `LookupArgs`: clap surface, the positional `FILE:LINE`, `-s` for
+//!   the side, `-R` for the workspace root, and the retired `--line`
+//!   and older `SCOPE FILE:LINE` kept hidden to be refused.
 //! - `LookupParams`: clap-free, the side when named, the file as
 //!   given, and the line.
 //! - `locate`: the placement, a `Located` naming the side, the
@@ -49,20 +49,19 @@ const DEFAULT_CONTEXT: usize = 3;
 /// CLI args for `lookup`.
 #[derive(Args, Debug)]
 pub struct LookupArgs {
-    /// Retired: `[SCOPE] FILE:LINE`, now `-s` and `--line`, refused
-    /// naming them.
-    #[arg(value_name = "RETIRED", hide = true, num_args = 0..=2)]
-    pub retired: Vec<String>,
-
     /// The line to look up, `FILE:LINE`, the form editors, compilers,
     /// and grep print
-    #[arg(
-        long = "line",
-        value_name = "FILE:LINE",
-        value_hint = ValueHint::FilePath,
-        required_unless_present = "retired"
-    )]
-    pub line: Option<String>,
+    #[arg(value_name = "FILE:LINE", value_hint = ValueHint::FilePath)]
+    pub line: String,
+
+    /// Retired: the line of the older `SCOPE FILE:LINE`, now `-s SCOPE
+    /// FILE:LINE`, refused naming it.
+    #[arg(value_name = "RETIRED", hide = true)]
+    pub retired_second: Option<String>,
+
+    /// Retired: the line, now the positional FILE:LINE, refused naming it.
+    #[arg(long = "line", value_name = "RETIRED", hide = true)]
+    pub retired_line: Option<String>,
 
     /// The side the line is on, `work` or `agent` [default: inferred
     /// from the file's path]
@@ -110,20 +109,18 @@ pub struct LookupParams {
 impl TryFrom<&LookupArgs> for LookupParams {
     type Error = String;
 
-    /// The retired positionals refused naming `-s` and `--line`, then
-    /// the line parsed.
+    /// The retired forms refused naming the positional, `--line` and
+    /// the older `SCOPE FILE:LINE`, then the line parsed.
     fn try_from(a: &LookupArgs) -> Result<Self, String> {
-        match a.retired.as_slice() {
-            [] => {}
-            [target] => return Err(refusal("lookup", target, "--line")),
-            [scope, target, ..] => {
-                return Err(refusal("lookup", &format!("{scope} --line {target}"), "-s"));
-            }
+        crate::options_flags::retired_flag::refuse_any(
+            "lookup",
+            &[("--line", a.retired_line.is_some())],
+            "FILE:LINE",
+        )?;
+        if let Some(target) = &a.retired_second {
+            return Err(refusal("lookup", &format!("{} {target}", a.line), "-s"));
         }
-        let Some(target) = &a.line else {
-            return Err("lookup: --line FILE:LINE names the line to look up".into());
-        };
-        let (file, line) = parse_file_line(target)?;
+        let (file, line) = parse_file_line(&a.line)?;
         if a.tolerance < 0 {
             return Err("lookup: --tolerance is a number of seconds, so not negative".into());
         }
@@ -746,44 +743,44 @@ mod tests {
         }
     }
 
-    /// `--line` is the line, and `-r`, `--tolerance`, and `-R` ride
-    /// along.
+    /// The positional FILE:LINE is the line, and `-r`, `--tolerance`,
+    /// and `-R` ride along.
     #[test]
-    fn the_line_is_a_flag() {
-        let p = params(&["t", "--line", "TODO.md:3"]).unwrap();
+    fn the_line_is_a_positional() {
+        let p = params(&["t", "TODO.md:3"]).unwrap();
         assert_eq!(p.side, None);
         assert_eq!(p.file, PathBuf::from("TODO.md"));
         assert_eq!(p.line, 3);
         assert_eq!(p.root, None);
         assert_eq!(p.rev, None);
         assert_eq!(p.tolerance_secs, DEFAULT_TOLERANCE_SECS);
-        let p = params(&["t", "--line", "TODO.md:3", "-r", "main", "--tolerance", "5"]).unwrap();
+        let p = params(&["t", "TODO.md:3", "-r", "main", "--tolerance", "5"]).unwrap();
         assert_eq!(p.rev.as_deref(), Some("main"));
         assert_eq!(p.tolerance_secs, 5);
-        assert!(params(&["t", "--line", "TODO.md:3", "--tolerance=-5"]).is_err());
-        assert!(T::try_parse_from(["t"]).is_err(), "--line is required");
+        assert!(params(&["t", "TODO.md:3", "--tolerance=-5"]).is_err());
+        assert!(T::try_parse_from(["t"]).is_err(), "FILE:LINE is required");
     }
 
     /// `-s` names the side, one side alone.
     #[test]
     fn the_side_is_a_flag_and_one_side() {
-        let p = params(&["t", "-s", "agent", "--line", "s.jsonl:9"]).unwrap();
+        let p = params(&["t", "-s", "agent", "s.jsonl:9"]).unwrap();
         assert_eq!(p.side, Some(Side::Bot));
         assert_eq!(p.file, PathBuf::from("s.jsonl"));
-        let p = params(&["t", "-s", "work", "--line", "TODO.md:1", "-R", "/x"]).unwrap();
+        let p = params(&["t", "-s", "work", "TODO.md:1", "-R", "/x"]).unwrap();
         assert_eq!(p.side, Some(Side::Work));
         assert_eq!(p.root, Some(PathBuf::from("/x")));
-        assert!(T::try_parse_from(["t", "--line", "TODO.md:1", "-s", "both"]).is_err());
+        assert!(T::try_parse_from(["t", "TODO.md:1", "-s", "both"]).is_err());
     }
 
-    /// The retired positionals parse, hidden, and are refused naming
-    /// `--line`, and `-s` with it when the scope was given.
+    /// The retired `--line` and the older `SCOPE FILE:LINE` parse,
+    /// hidden, and are refused naming the positional form.
     #[test]
-    fn the_retired_positionals_are_refused_naming_their_flags() {
-        let err = params(&["t", "TODO.md:3"]).unwrap_err();
-        assert!(err.ends_with("`--line TODO.md:3`"), "{err}");
+    fn the_retired_forms_are_refused_naming_the_positional() {
+        let err = params(&["t", "x", "--line", "TODO.md:3"]).unwrap_err();
+        assert!(err.contains("`lookup FILE:LINE`"), "{err}");
         let err = params(&["t", "agent", "s.jsonl:9"]).unwrap_err();
-        assert!(err.ends_with("`-s agent --line s.jsonl:9`"), "{err}");
+        assert!(err.ends_with("`-s agent s.jsonl:9`"), "{err}");
     }
 
     /// A dual workspace with one three-line file on each side.

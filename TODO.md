@@ -238,6 +238,24 @@ TARGET FROM` and `trailers RANGE`, the flag refused naming it.
 The four that clap reads as optional and refuse without their value take it as a positional, the
 flag refused naming it.
 
+* `lookup FILE:LINE`, `clone FROM`, `agent-session FILE`, and `cycle plan start [TITLE]`.
+  - Three of them were positionals once, retired into flags under "every argument is a flag", so
+    this undoes that where the value reads one way, the v0.3.1 draft's allowance.
+  - Each was optional to clap, `required_unless_present` the retired positional, and refused at
+    run time without its value. Each is now plainly required, but `plan start`, whose TITLE is
+    optional, since `--bookmark` alone makes a bookmark with no record, and the run-time check of
+    one of the two stays.
+* Two retirements unwind, each told its fix:
+  - The flag, `--line`, `--from`, `--file`, and `--title`, is kept hidden and refused naming the
+    positional (`options_flags/retired_flag.rs`), as the last rung's.
+  - The older two-word forms, `lookup SCOPE FILE:LINE` and `clone FROM NAME`, keep a hidden
+    second positional, refused naming `-s` and `--name` as before, where clap would say
+    unexpected argument.
+* `clone`'s `--name` stays a flag, being optional, and `rung commit --title` and `cycle close
+  --title` stay flags, being optional and defaulted.
+* The hints that named the old forms, `cycle status`'s next step and `open`'s retired fix-it, the
+  rehearsal script, and the CLI and completion tests, name the positionals.
+
 ##### docs: the agent-files and docs follow the positionals
 
 The agent-files' rule and examples, the Land's `delete-bookmark` among them, `CONTRIBUTING.md`,

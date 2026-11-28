@@ -37,13 +37,13 @@ const GIST_CHAR_CAP: usize = 100;
 /// Clap-derived args for `agent-session`.
 #[derive(Args, Debug)]
 pub struct BotSessionArgs {
-    /// Retired: the file, now `--file`, refused naming it.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired: Option<String>,
-
     /// Session transcript .jsonl file to display
-    #[arg(long, value_name = "PATH", required_unless_present = "retired")]
-    pub file: Option<PathBuf>,
+    #[arg(value_name = "FILE")]
+    pub file: PathBuf,
+
+    /// Retired: the file, now the positional FILE, refused naming it.
+    #[arg(long = "file", value_name = "RETIRED", hide = true)]
+    pub retired_file: Option<PathBuf>,
 
     /// List the trailing summary line [default: on]
     #[arg(
@@ -387,19 +387,15 @@ impl TryFrom<&BotSessionArgs> for BotSessionParams {
     type Error = String;
 
     /// Convert clap-derived `BotSessionArgs` into the flat
-    /// `BotSessionParams`, and fails on the retired positional, a
-    /// missing `--file`, or a malformed `--lines` spec.
+    /// `BotSessionParams`, and fails on the retired `--file` or a
+    /// malformed `--lines` spec.
     fn try_from(a: &BotSessionArgs) -> Result<Self, String> {
-        if let Some(value) = &a.retired {
-            return Err(crate::options_flags::retired_positional::refusal(
-                "agent-session",
-                value,
-                "--file",
-            ));
-        }
-        let Some(file) = &a.file else {
-            return Err("agent-session: --file PATH names the transcript to display".into());
-        };
+        crate::options_flags::retired_flag::refuse_any(
+            "agent-session",
+            &[("--file", a.retired_file.is_some())],
+            "FILE",
+        )?;
+        let file = &a.file;
         let lines = match &a.lines {
             Some(s) => Some(parse_lines_spec(s)?),
             None => None,

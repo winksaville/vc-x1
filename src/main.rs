@@ -1054,7 +1054,7 @@ fn main() -> ExitCode {
         }
         Commands::OpenOld { .. } => {
             error!(
-                "open: retired, a cycle's acts being `vc-x1 cycle`'s: `vc-x1 cycle plan start --title \
+                "open: retired, a cycle's acts being `vc-x1 cycle`'s: `vc-x1 cycle plan start \
                  \"<cycle title>\"` makes the bookmark and the record, and `--no-record` the \
                  bookmark alone."
             );

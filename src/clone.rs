@@ -35,11 +35,6 @@ use crate::url::{Target, agent_url, derive_agent_repo, derive_name, parse_target
 /// CLI args for `vc-x1 clone`.
 #[derive(Args, Debug)]
 pub struct CloneArgs {
-    /// Retired: `TARGET [NAME]`, now `--from` and `--name`, refused
-    /// naming them.
-    #[arg(value_name = "RETIRED", hide = true, num_args = 0..=2)]
-    pub retired: Vec<String>,
-
     /// Source to clone: URL or local path.
     ///
     /// - URL: `git@host:owner/name(.git)?`, `https://...(.git)?`
@@ -48,16 +43,19 @@ pub struct CloneArgs {
     ///   owner/name shorthand, so pass `./owner/name` or a URL.
     /// - Local path: `./X`, `../X`, `/X`, `~/X`, `~`, `.`, `..`
     ///   (passed directly to `git clone`)
-    #[arg(
-        long = "from",
-        value_name = "URL|PATH",
-        value_hint = ValueHint::AnyPath,
-        required_unless_present = "retired",
-        verbatim_doc_comment
-    )]
-    pub target: Option<String>,
+    #[arg(value_name = "FROM", value_hint = ValueHint::AnyPath, verbatim_doc_comment)]
+    pub target: String,
 
-    /// Destination dir name in cwd [default: derived from --from]
+    /// Retired: the name of the older `FROM NAME`, now `--name`,
+    /// refused naming it.
+    #[arg(value_name = "RETIRED", hide = true)]
+    pub retired_name: Option<String>,
+
+    /// Retired: the source, now the positional FROM, refused naming it.
+    #[arg(long = "from", value_name = "RETIRED", hide = true)]
+    pub retired_from: Option<String>,
+
+    /// Destination dir name in cwd [default: derived from FROM]
     #[arg(long = "name", value_name = "NAME")]
     pub name: Option<String>,
 
@@ -74,7 +72,7 @@ pub struct CloneArgs {
 
 /// Inputs to the clone op, flat, owned, clap-free.
 ///
-/// - `target`: `--from`, the source (URL or local path).
+/// - `target`: FROM, the source (URL or local path).
 /// - `name`: optional `--name` override for the destination dir.
 /// - `por`: `-s` resolved, `true` for `por`, a plain single repo,
 ///   `false` for `both` (default), a dual workspace.
@@ -91,9 +89,7 @@ impl From<&CloneArgs> for CloneParams {
     /// (total: every field copies straight over).
     fn from(a: &CloneArgs) -> Self {
         Self {
-            // OK: clap requires --from unless the retired positionals
-            // were given, and `to_params` refuses those first
-            target: a.target.clone().unwrap_or_default(),
+            target: a.target.clone(),
             name: a.name.clone(),
             por: a.por.is_por(),
             dry_run: a.dry_run.value,
@@ -104,15 +100,20 @@ impl From<&CloneArgs> for CloneParams {
 impl SubcommandRunner for CloneArgs {
     type Params = CloneParams;
 
-    /// Refuse the retired positionals and `--por`, else delegate to
+    /// Refuse the retired `--from`, the older `FROM NAME`, and `--por`,
+    /// else delegate to
     /// the `From<&CloneArgs>` impl above.
     fn to_params(&self) -> Result<Self::Params, String> {
-        crate::options_flags::retired_positional::refuse_two(
+        crate::options_flags::retired_flag::refuse_any(
             "clone",
-            &self.retired,
-            "--from",
-            "--name",
+            &[("--from", self.retired_from.is_some())],
+            "FROM [--name NAME]",
         )?;
+        if let Some(name) = &self.retired_name {
+            return Err(crate::options_flags::retired_positional::refusal(
+                "clone", name, "--name",
+            ));
+        }
         self.por.check("clone")?;
         Ok(CloneParams::from(self))
     }
@@ -312,8 +313,8 @@ mod tests {
 
     #[test]
     fn defaults() {
-        let args = parse(&["vc-x1", "clone", "--from", "owner/repo"]);
-        assert_eq!(args.target.as_deref(), Some("owner/repo"));
+        let args = parse(&["vc-x1", "clone", "owner/repo"]);
+        assert_eq!(args.target, "owner/repo");
         assert!(args.name.is_none());
         assert!(!args.por.is_por());
         assert!(!args.dry_run.value);
@@ -321,8 +322,8 @@ mod tests {
 
     #[test]
     fn with_name() {
-        let args = parse(&["vc-x1", "clone", "--from", "owner/repo", "--name", "my-dir"]);
-        assert_eq!(args.target.as_deref(), Some("owner/repo"));
+        let args = parse(&["vc-x1", "clone", "owner/repo", "--name", "my-dir"]);
+        assert_eq!(args.target, "owner/repo");
         assert_eq!(args.name.as_deref(), Some("my-dir"));
     }
 
@@ -331,7 +332,6 @@ mod tests {
         let args = parse(&[
             "vc-x1",
             "clone",
-            "--from",
             "owner/repo",
             "--name",
             "my-dir",
@@ -339,7 +339,7 @@ mod tests {
             "por",
             "--dry-run",
         ]);
-        assert_eq!(args.target.as_deref(), Some("owner/repo"));
+        assert_eq!(args.target, "owner/repo");
         assert_eq!(args.name.as_deref(), Some("my-dir"));
         assert!(args.por.is_por());
         assert!(args.dry_run.value);
@@ -348,25 +348,30 @@ mod tests {
     #[test]
     fn missing_target() {
         let err = parse_err(&["vc-x1", "clone"]);
-        assert!(err.contains("--from"), "{err}");
+        assert!(err.contains("<FROM>"), "{err}");
     }
 
     #[test]
     fn por_scope() {
-        let args = parse(&["vc-x1", "clone", "--from", "owner/repo", "-s", "por"]);
+        let args = parse(&["vc-x1", "clone", "owner/repo", "-s", "por"]);
         assert!(args.por.is_por());
     }
 
-    /// The retired positionals and `--por` parse, hidden, and are
-    /// refused naming their flags.
+    /// The retired `--from`, the older `FROM NAME`, and `--por` parse,
+    /// hidden, and are refused naming their forms.
     #[test]
-    fn the_retired_forms_are_refused_naming_their_flags() {
+    fn the_retired_forms_are_refused_naming_their_forms() {
         let err = parse(&["vc-x1", "clone", "./b.git", "cl"])
             .to_params()
             .err();
         let err = err.expect("refused");
-        assert!(err.ends_with("`--from ./b.git --name cl`"), "{err}");
-        let err = parse(&["vc-x1", "clone", "--from", "./b.git", "--por"])
+        assert!(err.ends_with("`--name cl`"), "{err}");
+        let err = parse(&["vc-x1", "clone", "x", "--from", "./b.git"])
+            .to_params()
+            .err();
+        let err = err.expect("refused");
+        assert!(err.contains("`clone FROM [--name NAME]`"), "{err}");
+        let err = parse(&["vc-x1", "clone", "./b.git", "--por"])
             .to_params()
             .err();
         let err = err.expect("refused");
@@ -375,14 +380,14 @@ mod tests {
 
     #[test]
     fn target_path_form_accepted() {
-        let args = parse(&["vc-x1", "clone", "--from", "/tmp/foo.git"]);
-        assert_eq!(args.target.as_deref(), Some("/tmp/foo.git"));
+        let args = parse(&["vc-x1", "clone", "/tmp/foo.git"]);
+        assert_eq!(args.target, "/tmp/foo.git");
     }
 
     #[test]
     fn target_relative_path_form_accepted() {
-        let args = parse(&["vc-x1", "clone", "--from", "./bare.git"]);
-        assert_eq!(args.target.as_deref(), Some("./bare.git"));
+        let args = parse(&["vc-x1", "clone", "./bare.git"]);
+        assert_eq!(args.target, "./bare.git");
     }
 
     // Unit tests for derive_name / derive_agent_repo / agent_url
