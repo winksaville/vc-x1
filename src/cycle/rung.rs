@@ -32,6 +32,7 @@ use super::{
 };
 use crate::context::Context;
 use crate::jj;
+use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{RepoScope, repo_scope_parser};
 use crate::subcommand::SubcommandRunner;
 
@@ -67,8 +68,8 @@ pub enum RungCommand {
         the pair, each half stamped with the other's change id. The ladder\n\
         is rewritten into the commit, the rung `(done)` and none current,\n\
         so the next rung starts by `rung next`, and the cycle's bookmark is\n\
-        the one advanced. A work rung gives --body, the text or @PATH. -s is required: `b`\n\
-        the pair, `w` the work half alone, `p` a plain repo's commit. --push\n\
+        the one advanced. A work rung gives --body, the text or @PATH. -s, `b` with an agent\n\
+        repo and `p` without by default: `b` the pair, `w` the work half alone, `p` a plain repo's commit. --push\n\
         publishes the rung on the cycle's bookmark, a draft. With `[version]\n\
         file` and `pattern` in the config, a commit that changes no line of\n\
         the file starting with the pattern is refused, and --same-version\n\
@@ -105,7 +106,7 @@ pub struct NextArgs {
 /// `rung commit`'s arguments.
 #[derive(Args, Debug)]
 pub struct CommitArgs {
-    /// Which repos, required: `b|both` a dual workspace's pair,
+    /// Which repos: `b|both` a dual workspace's pair,
     /// `w|work` the work half with the agent half left to push, and
     /// `p|por` a plain repo
     #[arg(
@@ -113,9 +114,9 @@ pub struct CommitArgs {
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "both", "por"]),
-        help = "Which repos, required: `w|work`, `b|both`, or `p|por`"
+        help = format!("Which repos: `w|work`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// The commit's body, the problem and its solution, or @PATH to
     /// read it from a file
@@ -202,7 +203,11 @@ impl TryFrom<&RungArgs> for RungParams {
                 }
                 let land = match &c.land {
                     Some(dest) => Some(LandCycle {
-                        agent: publish_scope(&c.scope, agent.clone(), "rung commit --land")?,
+                        agent: publish_scope(
+                            c.scope.as_ref(),
+                            agent.clone(),
+                            "rung commit --land",
+                        )?,
                         running: running.clone(),
                         dest: dest.clone(),
                         merge: false,
@@ -217,7 +222,7 @@ impl TryFrom<&RungArgs> for RungParams {
                 let rung = rung_params(
                     running,
                     agent,
-                    &c.scope,
+                    c.scope.as_ref(),
                     c.title.as_deref(),
                     c.body.as_deref(),
                     // With a Land the push is the Land's, the target's.

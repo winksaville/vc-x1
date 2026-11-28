@@ -48,16 +48,15 @@ pub struct DeleteArgs {
     #[arg(long)]
     pub yes: bool,
 
-    /// The workspace's shape, required: `b|both` a dual workspace,
+    /// The workspace's shape, read from the workspace when not given: `b|both` a dual workspace,
     /// `p|por` a plain repo
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["both", "por"]),
-        required = true
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// Print what it would remove, and remove nothing
     #[command(flatten)]
@@ -76,11 +75,13 @@ pub struct DeleteParams {
 
 impl From<&DeleteArgs> for DeleteParams {
     fn from(a: &DeleteArgs) -> Self {
+        let scope =
+            crate::common::scope_or_default(a.scope.as_ref(), a.path.as_deref(), "repo delete");
         DeleteParams {
             path: a.path.clone(),
             local_repos: a.local_repos,
             yes: a.yes,
-            dual: matches!(a.scope, RepoScope::Sides(_)),
+            dual: matches!(scope, RepoScope::Sides(_)),
             dry_run: a.dry_run.value,
         }
     }
@@ -92,7 +93,7 @@ impl SubcommandRunner for DeleteArgs {
     /// Refuse a one-side scope, which would otherwise read as `-s b`
     /// and delete both repos, then convert.
     fn to_params(&self) -> Result<Self::Params, String> {
-        if let RepoScope::Sides(s) = &self.scope
+        if let Some(RepoScope::Sides(s)) = &self.scope
             && s.0.len() == 1
         {
             return Err(

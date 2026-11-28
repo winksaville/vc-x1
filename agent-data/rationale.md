@@ -372,6 +372,12 @@ the rung's commit clearing it, and no commit's tree claims work not yet begun.
 A local commit can be reworked and a push cannot easily be taken back, so the safe act is the one done
 by doing nothing, and publishing has one place to gate.
 
+**The scope has a default and the agent names it anyway** (wink, 2026-11-28, **feat: every required
+argument is a positional**) because typing `-s b` on nearly every write was the cost of a rule
+whose point, a write never landing on a repo nobody named, a default serves as well when it never
+reaches past the repo it runs in and says what it chose. The agent still names it, so a command in
+the transcript shows its shape without the reader working out where it ran.
+
 #### A cycle is local by default
 
 Local is the default because the Land is where the decision is, so one approval belongs there.

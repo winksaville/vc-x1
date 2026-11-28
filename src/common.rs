@@ -1233,7 +1233,7 @@ fn scope_letter(scope: &Scope) -> &'static str {
     }
 }
 
-/// Resolve a command's required `-s` and optional `-R` into the
+/// Resolve a command's `-s`, given or defaulted, and optional `-R` into the
 /// repos it acts on, in scope order ([`RepoScope`]). `-R` is only
 /// ever where, and the cwd without it. The write commands' resolver,
 /// and every repo command's once the sweep reaches it.
@@ -1244,7 +1244,7 @@ fn scope_letter(scope: &Scope) -> &'static str {
 ///   error naming `-s p`.
 /// - `Por`: the start is the repo itself, which must be no side of
 ///   a dual workspace: a plain commit on a side is an unpaired
-///   commit, which is what the required `-s` exists to prevent, so
+///   commit, which is what `-s` exists to prevent, so
 ///   the error names the side and the scope to use. A repo under a
 ///   workspace's tree that is neither side is plain.
 pub fn resolve_scoped_repos(
@@ -1301,6 +1301,75 @@ pub fn resolve_scoped_repos(
             Ok(vec![start])
         }
     }
+}
+
+/// The scope a command takes when `-s` is not given: `b` when it runs
+/// in either side of a dual workspace, and `p` anywhere else, a plain
+/// repo, a single-repo workspace, or a repo nested in a workspace's
+/// tree that is neither side, so a default never reaches past the repo
+/// the command is run in. The start is `-R`'s path, else the cwd.
+///
+/// A start that cannot be read defaults to `p`, and the resolver
+/// behind the command reports the path.
+///
+/// `dual` is the sides a dual workspace defaults to, `b` for most, and
+/// `w` for `merge`, which offers no `b`, and `bookmark`'s verbs, the
+/// work repo being where a cycle's bookmarks live.
+pub fn default_repo_scope(repo: Option<&Path>, dual: &[Side]) -> RepoScope {
+    let start = match repo {
+        Some(p) => p.canonicalize().ok(),
+        None => std::env::current_dir().ok(),
+    };
+    let Some(start) = start else {
+        return RepoScope::Por;
+    };
+    let Some(root) = find_workspace_root_from(&start) else {
+        return RepoScope::Por;
+    };
+    let Ok(Some(bot)) = configured_bot_dir(&root) else {
+        return RepoScope::Por;
+    };
+    // The repo the start is in, the nearest directory up holding a
+    // `.jj` or `.git`, is the side the command acts from.
+    let Some(enclosing) = start
+        .ancestors()
+        .find(|d| d.join(".jj").exists() || d.join(".git").exists())
+    else {
+        return RepoScope::Por;
+    };
+    let same = |p: &Path| p.canonicalize().is_ok_and(|p| p == enclosing);
+    if same(&root) || same(&bot) {
+        RepoScope::Sides(Scope(dual.to_vec()))
+    } else {
+        RepoScope::Por
+    }
+}
+
+/// The scope `-s` names, or the default when it is not given
+/// ([`default_repo_scope`]), the default said by `info!` under the
+/// command's name so a default is never silent.
+pub fn scope_or_default(given: Option<&RepoScope>, repo: Option<&Path>, cmd: &str) -> RepoScope {
+    scope_or_default_dual(given, repo, cmd, &[Side::Work, Side::Bot])
+}
+
+/// [`scope_or_default`] with the sides a dual workspace defaults to
+/// given ([`default_repo_scope`]).
+pub fn scope_or_default_dual(
+    given: Option<&RepoScope>,
+    repo: Option<&Path>,
+    cmd: &str,
+    dual: &[Side],
+) -> RepoScope {
+    if let Some(s) = given {
+        return s.clone();
+    }
+    let s = default_repo_scope(repo, dual);
+    let letter = match &s {
+        RepoScope::Sides(sides) => scope_letter(sides),
+        RepoScope::Por => "p",
+    };
+    info!("{cmd}: -s {letter}, the default");
+    s
 }
 
 /// Resolved shared params for the read-only commit-query subcommands

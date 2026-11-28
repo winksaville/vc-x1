@@ -3,7 +3,7 @@
 The known list of the cycle **chore: complete vc-x1, ready for vc-x2**: every commit in vc-x1's
 history whose link to its partner cannot be made to resolve, with why. `vc-x1 validate-desc` over a
 fresh clone reports an `err` or a `miss` for these and for nothing else, and the same after a
-whole-history `vc-x1 trailers --update`, which vc-x1's history has not been given. Each is named by
+whole-history `vc-x1 trailers update`, which vc-x1's history has not been given. Each is named by
 its change id, which a rewrite keeps.
 
 Found by the rehearsals of 2026-11-06, in a fresh clone of the rehearsal's remotes, and checked on
@@ -82,6 +82,6 @@ commits their `pcid:` lines alone.
 
 ## Older id forms
 
-Not on the list, since they resolve: an 8 or 32 character change id. `trailers --update` makes a
+Not on the list, since they resolve: an 8 or 32 character change id. `trailers update` makes a
 work commit's into its 12, and `validate-desc` gives an agent commit's a note, the agent-repo never
 being rewritten. Six agent commits carry one, and five work commits did before the rewrite.

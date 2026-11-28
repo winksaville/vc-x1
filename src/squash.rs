@@ -39,6 +39,7 @@ use crate::context::Context;
 use crate::desc_helpers::{read_body, repo_url_for, with_trailer, with_trailers};
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
+use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, Scope, repo_scope_parser,
 };
@@ -58,17 +59,16 @@ pub struct SquashArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which sides, required: `b|both`, `w|work`, `a|agent` of the
+    /// Which sides: `b|both`, `w|work`, `a|agent` of the
     /// pair, or `p|por` a plain repo
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(ALL_REPO_SCOPES),
-        required = true,
-        help = format!("Which sides, required: {REPO_SCOPE_FORMS}")
+        help = format!("Which sides: {REPO_SCOPE_FORMS} {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// A new title for the pair's descriptions, with --body
     #[arg(long, value_name = "STR", requires = "body")]
@@ -126,9 +126,10 @@ impl TryFrom<&SquashArgs> for SquashParams {
             }
             _ => None,
         };
-        let target = match &a.scope {
+        let scope = crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "squash");
+        let target = match &scope {
             RepoScope::Por => {
-                let repos = crate::common::resolve_scoped_repos(&a.scope, a.repo.as_deref())
+                let repos = crate::common::resolve_scoped_repos(&scope, a.repo.as_deref())
                     .map_err(|e| e.to_string())?;
                 match repos.as_slice() {
                     [repo] => Target::Por(repo.clone()),
@@ -586,11 +587,10 @@ mod tests {
         squash(&mut test_ctx(), &params).map_err(|e| e.to_string())
     }
 
-    /// `-s` is required, and `--title` and `--body` come together.
+    /// `-s` is optional, and `--title` and `--body` come together.
     #[test]
-    fn scope_is_required_and_the_description_comes_whole() {
-        let err = parse(&["vc-x1", "squash"]).unwrap_err();
-        assert!(err.contains("--scope"), "{err}");
+    fn scope_is_optional_and_the_description_comes_whole() {
+        parse(&["vc-x1", "squash"]).expect("-s is optional");
         let err = parse(&["vc-x1", "squash", "-s", "b", "--title", "t"]).unwrap_err();
         assert!(err.contains("--body"), "{err}");
         let err = parse(&["vc-x1", "squash", "-s", "b", "--body", "b"]).unwrap_err();

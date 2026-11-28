@@ -40,10 +40,10 @@ fn path_arguments_complete() {
 
     let cases: &[(&[&str], &str)] = &[
         (&["init", "sr"], "src/"),
-        (&["clone", "--from", "sr"], "src/"),
+        (&["clone", "sr"], "src/"),
         (&["symlink", "--target", "sr"], "src/"),
-        (&["lookup", "--line", "no"], "notes.md"),
-        (&["lookup", "-s", "work", "--line", "no"], "notes.md"),
+        (&["lookup", "no"], "notes.md"),
+        (&["lookup", "-s", "work", "no"], "notes.md"),
         (&["init", "x", "--config", "no"], "notes.md"),
         (&["init", "x", "--test-repo", "sr"], "src/"),
         (&["config", "--file", "no"], "notes.md"),

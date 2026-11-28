@@ -49,13 +49,21 @@ use crate::subcommand::SubcommandRunner;
 #[derive(Args, Debug)]
 pub struct MergeArgs {
     /// The commit whose parents grow, any commit, typically @
-    #[arg(long, value_name = "REV", required = true)]
+    #[arg(value_name = "TARGET")]
     pub target: String,
 
-    /// A source, a revset of one or more commits added to the
-    /// target's parents in the order given; repeat for more
-    #[arg(long = "from", value_name = "REVSET", required = true)]
+    /// The sources, each a revset of one or more commits added to the
+    /// target's parents in the order given
+    #[arg(value_name = "FROM", required = true, num_args = 1..)]
     pub from: Vec<String>,
+
+    /// Retired: the target, now the positional TARGET, refused naming it.
+    #[arg(long = "target", value_name = "RETIRED", hide = true)]
+    pub retired_target: Option<String>,
+
+    /// Retired: a source, now the positional FROM, refused naming it.
+    #[arg(long = "from", value_name = "RETIRED", hide = true)]
+    pub retired_from: Vec<String>,
 
     /// Merge into a target in jj's `immutable()`, as `jj` allows it
     #[arg(long)]
@@ -66,19 +74,18 @@ pub struct MergeArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repo, required: `w|work` or `p|por`; the agent repo
+    /// Which repo, `w` by default in a dual workspace: `w|work` or `p|por`; the agent repo
     /// never holds a merge
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "por"]),
-        required = true,
-        help = "Which repo, required: `w|work` or `p|por`",
-        long_help = "Which repo, required: `w|work` the work repo, or `p|por` a plain repo. `a` \
+        help = "Which repo: `w|work` or `p|por` [default: `w` in either side of a dual workspace, `p` elsewhere]",
+        long_help = "Which repo, `w` by default in either side of a dual workspace and `p` elsewhere: `w|work` the work repo, or `p|por` a plain repo. `a` \
                      and `b` are refused, since the agent repo never holds a merge"
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// Print the parents it would give, and change nothing
     #[command(flatten)]
@@ -99,9 +106,23 @@ impl TryFrom<&MergeArgs> for MergeParams {
 
     /// Resolve the scope to the one repo, refusing the agent side.
     fn try_from(a: &MergeArgs) -> Result<Self, String> {
-        let repo = match &a.scope {
+        crate::options_flags::retired_flag::refuse_any(
+            "merge",
+            &[
+                ("--target", a.retired_target.is_some()),
+                ("--from", !a.retired_from.is_empty()),
+            ],
+            "TARGET FROM...",
+        )?;
+        let scope = crate::common::scope_or_default_dual(
+            a.scope.as_ref(),
+            a.repo.as_deref(),
+            "merge",
+            &[crate::options_flags::scope::Side::Work],
+        );
+        let repo = match &scope {
             RepoScope::Por => {
-                let repos = crate::common::resolve_scoped_repos(&a.scope, a.repo.as_deref())
+                let repos = crate::common::resolve_scoped_repos(&scope, a.repo.as_deref())
                     .map_err(|e| e.to_string())?;
                 match repos.as_slice() {
                     [repo] => repo.clone(),
@@ -346,22 +367,36 @@ mod tests {
         id
     }
 
-    /// `-s`, `--target`, and `--from` are required, and the agent side
-    /// is refused.
+    /// TARGET and one FROM or more are required positionals and `-s` is
+    /// not, the retired `--target` and `--from` are refused naming them,
+    /// and the agent side is refused.
     #[test]
-    fn scope_target_and_from_are_required_and_the_agent_side_is_refused() {
+    fn target_and_from_are_required_and_the_agent_side_is_refused() {
+        let a = parse(&["vc-x1", "merge", "@", "main", "side"]).expect("-s optional");
+        assert!(a.scope.is_none());
+        assert_eq!(a.target, "@");
+        assert_eq!(a.from, ["main", "side"]);
+        for argv in [&["vc-x1", "merge"][..], &["vc-x1", "merge", "@"]] {
+            let err = parse(argv).unwrap_err();
+            assert!(err.contains("required"), "{argv:?}: {err}");
+        }
+        // The old form whole is clap's missing positionals, the usage
+        // naming them, and mixed with them the refusal naming the form.
         let err = parse(&["vc-x1", "merge", "--target", "@", "--from", "main"]).unwrap_err();
-        assert!(err.contains("--scope"), "{err}");
-        let err = parse(&["vc-x1", "merge", "-s", "w", "--from", "main"]).unwrap_err();
-        assert!(err.contains("--target"), "{err}");
-        let err = parse(&["vc-x1", "merge", "-s", "w", "--target", "@"]).unwrap_err();
-        assert!(err.contains("--from"), "{err}");
+        assert!(err.contains("<TARGET> <FROM>..."), "{err}");
         let fx = Fixture::new("merge-agent");
+        for (flags, named) in [
+            (&["@", "x", "--target", "@"][..], "--target"),
+            (&["@", "x", "--from", "main"], "--from"),
+        ] {
+            let mut a = parse(&[&["vc-x1", "merge", "-s", "w"][..], flags].concat()).unwrap();
+            a.repo = Some(fx.work.clone());
+            let err = MergeParams::try_from(&a).unwrap_err();
+            assert!(err.starts_with(&format!("merge {named}: retired")), "{err}");
+            assert!(err.contains("`merge TARGET FROM...`"), "{err}");
+        }
         for scope in ["a", "b"] {
-            let mut a = parse(&[
-                "vc-x1", "merge", "-s", scope, "--target", "@", "--from", "main",
-            ])
-            .unwrap();
+            let mut a = parse(&["vc-x1", "merge", "-s", scope, "@", "main"]).unwrap();
             a.repo = Some(fx.work.clone());
             let err = MergeParams::try_from(&a).unwrap_err();
             assert!(err.contains("linear journal"), "{scope}: {err}");

@@ -751,6 +751,61 @@ fn resolve_scoped_repos_por_refuses_a_side_and_takes_a_plain_repo() {
     std::fs::remove_dir_all(&base).ok();
 }
 
+/// The default scope, `-s` not given: `b` from anywhere in either side
+/// of a dual workspace, `w` where the command's dual default is `w`,
+/// and `p` from a repo nested in the workspace's tree that is neither
+/// side, a single-repo workspace, a plain directory, and a path that
+/// does not exist, so a default never reaches past the repo it runs in.
+#[test]
+fn default_repo_scope_is_b_in_a_side_and_p_elsewhere() {
+    let base = ws_tempdir("default-scope");
+    let root = base.join("ws");
+    let bot = root.join(".claude");
+    let src = root.join("src");
+    let nested = root.join("tmp").join("nested");
+    let solo = base.join("solo");
+    let plain = base.join("plain");
+    for d in [&bot, &src, &nested, &solo, &plain] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    for d in [&root, &bot, &nested, &solo, &plain] {
+        std::fs::create_dir_all(d.join(".jj")).unwrap();
+    }
+    std::fs::write(root.join(VC_CONFIG_FILE), WORK_DUAL).unwrap();
+    std::fs::write(
+        bot.join(VC_CONFIG_FILE),
+        "[repos]\nwork = \"..\"\nagent = \".\"\n",
+    )
+    .unwrap();
+    std::fs::write(solo.join(VC_CONFIG_FILE), WORK_ONLY).unwrap();
+
+    let both = [Side::Work, Side::Bot];
+    for start in [&root, &bot, &src] {
+        assert_eq!(
+            default_repo_scope(Some(start), &both),
+            RepoScope::Sides(Scope(both.to_vec())),
+            "from {start:?}"
+        );
+    }
+    assert_eq!(
+        default_repo_scope(Some(&root), &[Side::Work]),
+        RepoScope::Sides(Scope(vec![Side::Work]))
+    );
+    for start in [&nested, &solo, &plain, &base.join("missing")] {
+        assert_eq!(
+            default_repo_scope(Some(start), &both),
+            RepoScope::Por,
+            "from {start:?}"
+        );
+    }
+    assert_eq!(
+        scope_or_default(Some(&RepoScope::Por), Some(&root), "t"),
+        RepoScope::Por,
+        "a given scope is kept"
+    );
+    std::fs::remove_dir_all(&base).ok();
+}
+
 /// `scope_to_repos`: work-only with POR -> cwd `.`.
 #[test]
 fn scope_to_repos_work_por() {

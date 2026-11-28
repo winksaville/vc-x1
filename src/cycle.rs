@@ -33,6 +33,7 @@ use crate::context::Context;
 use crate::jj;
 use crate::open::OpenParams;
 use crate::options_flags::dry_run::DryRunFlag;
+use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{RepoScope, repo_scope_parser};
 use crate::subcommand::SubcommandRunner;
 
@@ -115,7 +116,8 @@ pub enum CycleCommand {
         does, on the trapezoid's TARGET when bare, `--land <TARGET>` for\n\
         --linear and --squash, its checks made before the closing is, and\n\
         --push then publishes the target. Without --land, --push is the\n\
-        draft push of the cycle's bookmark. -s is required: `b` the pair, `w`\n\
+        draft push of the cycle's bookmark. -s, `b` with an agent repo and\n\
+        `p` without by default: `b` the pair, `w`\n\
         the work half alone, refused by --squash, `p` a plain repo's commit.\n\
         With `[version] file` and `pattern` in the config, a closing that\n\
         changes no line of the file starting with the pattern is refused, and\n\
@@ -134,7 +136,7 @@ pub enum CycleCommand {
         the cycle's last commit, made from an empty @ and then landed, a\n\
         conflicted one undone and left to you, --title and --body its own.\n\
         --push publishes the target and deletes the cycle's bookmark on\n\
-        origin. -s is required, `b` or `p`.")]
+        origin. -s is `b` or `p`, the workspace's by default.")]
     Land(LandArgs),
 
     /// Publish what the cycle's state calls for
@@ -143,7 +145,7 @@ pub enum CycleCommand {
         closed and not landed, is a draft, and its bookmark is pushed. A\n\
         cycle landed here publishes the target its landmark is on and\n\
         deletes the cycle's bookmark on origin, and with nothing to publish\n\
-        it says so. -s is required, `b` or `p`.")]
+        it says so. -s is `b` or `p`, the workspace's by default.")]
     Push(PushArgs),
 }
 
@@ -194,10 +196,10 @@ impl Where {
     }
 }
 
-/// Which repos a stage that writes takes, required.
+/// Which repos a stage that writes takes, `b` by default in a dual workspace.
 #[derive(Args, Debug)]
 pub struct Scope {
-    /// Which repos, required: `b|both` a dual workspace's pair, `w|work`
+    /// Which repos: `b|both` a dual workspace's pair, `w|work`
     /// the work half with the agent half left to push, and `p|por` a
     /// plain repo
     #[arg(
@@ -205,9 +207,9 @@ pub struct Scope {
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "both", "por"]),
-        help = "Which repos, required: `w|work`, `b|both`, or `p|por`"
+        help = format!("Which repos: `w|work`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 }
 
 /// `cycle plan`'s arguments.
@@ -256,8 +258,12 @@ pub enum PlanCommand {
 pub struct PlanStartArgs {
     /// The bare cycle title, a Conventional Commit: the bookmark is its
     /// slug, and the record is written under it
-    #[arg(long, value_name = "STR")]
+    #[arg(value_name = "TITLE")]
     pub title: Option<String>,
+
+    /// Retired: the title, now the positional TITLE, refused naming it.
+    #[arg(long = "title", value_name = "RETIRED", hide = true)]
+    pub retired_title: Option<String>,
 
     /// Make the bookmark alone and write no record
     #[arg(long)]
@@ -275,7 +281,7 @@ pub struct PlanStartArgs {
 /// `cycle plan commit`'s arguments.
 #[derive(Args, Debug)]
 pub struct PlanCommitArgs {
-    /// Which repos, required: `b|both` a dual workspace's pair,
+    /// Which repos: `b|both` a dual workspace's pair,
     /// `w|work` the work half with the agent half left to push, and
     /// `p|por` a plain repo
     #[arg(
@@ -283,9 +289,9 @@ pub struct PlanCommitArgs {
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "both", "por"]),
-        help = "Which repos, required: `w|work`, `b|both`, or `p|por`"
+        help = format!("Which repos: `w|work`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// The opening's body, or @PATH to read it from a file [default:
     /// `[opening] body`]
@@ -564,15 +570,34 @@ fn resolve_repos(repo: Option<&std::path::Path>) -> Result<(PathBuf, Option<Path
     }
 }
 
+/// A stage's `-s`, or its default when not given: `b` where there is
+/// an agent repo and `p` where there is none, said by `info!` so a
+/// default is never silent.
+fn stage_scope(scope: Option<&RepoScope>, agent: Option<&PathBuf>, label: &str) -> RepoScope {
+    if let Some(s) = scope {
+        return s.clone();
+    }
+    if agent.is_some() {
+        info!("{label}: -s b, the default");
+        use crate::options_flags::scope::{Scope as Sides, Side};
+        RepoScope::Sides(Sides(vec![Side::Work, Side::Bot]))
+    } else {
+        info!("{label}: -s p, the default");
+        RepoScope::Por
+    }
+}
+
 /// The agent repo a commit is made beside, and whether its commit is
-/// made now, by `-s`: refused when it asks for a pair where there is
-/// none or a plain commit where there is one.
+/// made now, by `-s`, its default [`stage_scope`]'s: refused when it
+/// asks for a pair where there is none or a plain commit where there
+/// is one.
 fn commit_scope(
-    scope: &RepoScope,
+    scope: Option<&RepoScope>,
     agent: Option<PathBuf>,
     label: &str,
 ) -> Result<Option<(PathBuf, bool)>, String> {
-    match (scope, agent) {
+    let scope = stage_scope(scope, agent.as_ref(), label);
+    match (&scope, agent) {
         (RepoScope::Por, None) => Ok(None),
         (RepoScope::Por, Some(_)) => Err(format!(
             "{label} -s p: this is a dual workspace, whose rung is a pair: -s b or -s w"
@@ -588,17 +613,18 @@ fn commit_scope(
 /// alone is refused, since it would publish trailers naming agent
 /// commits not yet published.
 fn publish_scope(
-    scope: &RepoScope,
+    scope: Option<&RepoScope>,
     agent: Option<PathBuf>,
     label: &str,
 ) -> Result<Option<PathBuf>, String> {
-    if matches!(scope, RepoScope::Sides(s) if !s.is_both()) {
+    let scope = stage_scope(scope, agent.as_ref(), label);
+    if matches!(&scope, RepoScope::Sides(s) if !s.is_both()) {
         return Err(format!(
             "{label} -s w: the work half alone would publish trailers naming agent commits its \
              agent half may not have published: -s b"
         ));
     }
-    Ok(commit_scope(scope, agent, label)?.map(|(a, _)| a))
+    Ok(commit_scope(Some(&scope), agent, label)?.map(|(a, _)| a))
 }
 
 /// A rung's commit's params, `rung commit`'s and `cycle close`'s alike,
@@ -607,7 +633,7 @@ fn publish_scope(
 fn rung_params(
     running: Running,
     agent: Option<PathBuf>,
-    scope: &RepoScope,
+    scope: Option<&RepoScope>,
     title: Option<&str>,
     body: Option<&str>,
     push: bool,
@@ -642,7 +668,7 @@ fn plan_params(a: &PlanArgs) -> Result<CycleParams, String> {
             Ok(CycleParams::PlanCommit(rung_params(
                 running,
                 agent,
-                &c.scope,
+                c.scope.as_ref(),
                 None,
                 c.body.as_deref(),
                 c.push,
@@ -655,16 +681,21 @@ fn plan_params(a: &PlanArgs) -> Result<CycleParams, String> {
 
 /// `cycle plan start`'s params.
 fn plan_start_params(a: &PlanStartArgs) -> Result<CycleParams, String> {
+    crate::options_flags::retired_flag::refuse_any(
+        "cycle plan start",
+        &[("--title", a.retired_title.is_some())],
+        "\"<TITLE>\"",
+    )?;
     let (running, agent) = a.at.running()?;
     if a.title.is_none() && a.at.bookmark.is_none() {
-        return Err("cycle plan start: --title or --bookmark names the bookmark".into());
+        return Err("cycle plan start: TITLE or --bookmark names the bookmark".into());
     }
     if a.ver.as_deref().is_some_and(|v| v.trim().is_empty()) {
         return Err("cycle plan start: --ver is blank".into());
     }
     let bookmark = crate::open::bookmark_name(a.at.bookmark.as_deref(), a.title.as_deref())?;
     if let Some(t) = &a.title {
-        crate::commit::refuse_suffixed(t, "cycle plan --title")
+        crate::commit::refuse_suffixed(t, "cycle plan start TITLE")
             .map_err(|e| e.replacen("commit ", "", 1))?;
     }
     Ok(CycleParams::Open(OpenCycle {
@@ -711,7 +742,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
             ));
         }
     }
-    if a.squash && matches!(&a.scope.scope, RepoScope::Sides(s) if !s.is_both()) {
+    if a.squash && matches!(a.scope.scope.as_ref(), Some(RepoScope::Sides(s)) if !s.is_both()) {
         return Err(format!(
             "{label} -s w: the agent side is re-pointed with the work side: -s b, or -s p for a \
              plain repo"
@@ -737,7 +768,11 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
                 (d, _) => d.to_string(),
             };
             Some(LandCycle {
-                agent: publish_scope(&a.scope.scope, agent.clone(), &format!("{label} --land"))?,
+                agent: publish_scope(
+                    a.scope.scope.as_ref(),
+                    agent.clone(),
+                    &format!("{label} --land"),
+                )?,
                 running: running.clone(),
                 dest,
                 merge: false,
@@ -753,7 +788,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
     let rung = rung_params(
         running,
         agent,
-        &a.scope.scope,
+        a.scope.scope.as_ref(),
         a.title.as_deref(),
         a.body.as_deref(),
         // With a Land the push is the Land's, the target's.
@@ -792,7 +827,7 @@ fn land_params(a: &LandArgs) -> Result<CycleParams, String> {
         None => None,
     };
     Ok(CycleParams::Land(LandCycle {
-        agent: publish_scope(&a.scope.scope, agent, "cycle land")?,
+        agent: publish_scope(a.scope.scope.as_ref(), agent, "cycle land")?,
         running,
         dest: a.target.clone(),
         merge: a.merge,
@@ -818,7 +853,7 @@ impl TryFrom<&CycleArgs> for CycleParams {
             CycleCommand::Push(p) => {
                 let (running, agent) = p.at.running()?;
                 Ok(CycleParams::Push(PushCycle {
-                    agent: publish_scope(&p.scope.scope, agent, "cycle push")?,
+                    agent: publish_scope(p.scope.scope.as_ref(), agent, "cycle push")?,
                     running,
                 }))
             }
@@ -1683,11 +1718,11 @@ fn finish_land(
     if let Some(source) = &source
         && l.skip.is_none()
     {
-        crate::delete_bookmark::delete_bookmark(
+        crate::bookmark::delete::delete_bookmark(
             ctx,
             work,
             source,
-            Some(crate::delete_bookmark::Keep::Remote),
+            Some(crate::bookmark::delete::Keep::Remote),
             l.running.dry_run,
         )?;
     }
@@ -2022,11 +2057,11 @@ fn push(ctx: &mut Context, p: &PushCycle) -> Result<(), Box<dyn std::error::Erro
     }
     if stale {
         info!("{label}: the cycle's bookmark '{slug}' is still on origin, and is deleted there");
-        crate::delete_bookmark::delete_bookmark(
+        crate::bookmark::delete::delete_bookmark(
             ctx,
             work,
             &slug,
-            Some(crate::delete_bookmark::Keep::Local),
+            Some(crate::bookmark::delete::Keep::Local),
             r.dry_run,
         )?;
     }
@@ -2073,7 +2108,7 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
                     .filter(|b| remote.get(b.as_str()) != jj::cid_of(work, b).ok().as_ref())
                     .collect();
                 out.push(match unpublished.as_slice() {
-                    [] => "next: `cycle plan start --title \"<title>\"` opens one".to_string(),
+                    [] => "next: `cycle plan start \"<title>\"` opens one".to_string(),
                     names => format!(
                         "next: `cycle push -s <SCOPE>` publishes {}, landed here and not on \
                          origin",
@@ -2085,7 +2120,7 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
                     ),
                 });
             }
-            _ => out.push("next: `cycle plan start --title \"<title>\"` opens one".to_string()),
+            _ => out.push("next: `cycle plan start \"<title>\"` opens one".to_string()),
         }
         return Ok(out);
     };
@@ -2310,11 +2345,8 @@ mod tests {
         assert!(err.contains("--open"), "the stage flags are gone: {err}");
         let fx = Fixture::new("cycle-stage");
         let err = params(&fx.work, &["plan", "start"]).unwrap_err();
-        assert!(
-            err.contains("--title") && err.contains("--bookmark"),
-            "{err}"
-        );
-        let err = params(&fx.work, &["plan", "start", "--title", "feat: x opening"]).unwrap_err();
+        assert!(err.contains("TITLE") && err.contains("--bookmark"), "{err}");
+        let err = params(&fx.work, &["plan", "start", "feat: x opening"]).unwrap_err();
         assert!(
             err.contains("opening") && err.contains("cycle plan"),
             "{err}"
@@ -2328,15 +2360,11 @@ mod tests {
     fn open_makes_the_bookmark_and_the_record() {
         let fx = Fixture::new("cycle-open");
         write_record(&fx);
-        run(
-            &fx.work,
-            &["plan", "start", "--title", "feat: a cycle", "--dry-run"],
-        )
-        .expect("a dry run");
+        run(&fx.work, &["plan", "start", "feat: a cycle", "--dry-run"]).expect("a dry run");
         assert_eq!(bookmarks_at(&fx.work), "", "a dry run makes none");
         assert_eq!(fs::read_to_string(fx.work.join("TODO.md")).unwrap(), TODO);
 
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         assert_eq!(bookmarks_at(&fx.work), "feat-a-cycle");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         assert!(todo.contains("## In Progress\n\nThe record's home.\n\n### feat: a cycle\n"));
@@ -2362,8 +2390,8 @@ mod tests {
     fn open_refuses_before_anything_is_made() {
         let fx = Fixture::new("cycle-open-refused");
         write_record(&fx);
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
-        let err = run(&fx.work, &["plan", "start", "--title", "fix: another"]).unwrap_err();
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
+        let err = run(&fx.work, &["plan", "start", "fix: another"]).unwrap_err();
         assert!(err.contains("in progress"), "{err}");
         assert_eq!(bookmarks_at(&fx.work), "feat-a-cycle", "no second bookmark");
 
@@ -2373,7 +2401,7 @@ mod tests {
             &fx.work,
             &["bookmark", "create", "feat-a-cycle", "-r", "main"],
         );
-        let err = run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).unwrap_err();
+        let err = run(&fx.work, &["plan", "start", "feat: a cycle"]).unwrap_err();
         assert!(err.contains("exists"), "{err}");
         assert_eq!(fs::read_to_string(fx.work.join("TODO.md")).unwrap(), TODO);
     }
@@ -2389,11 +2417,7 @@ mod tests {
         let skeleton = |name: &str| fs::read_to_string(fx.work.join(name)).unwrap();
         assert_eq!(skeleton("TODO.md"), record::TODO_SKELETON, "init's");
         assert_eq!(skeleton("zTOC.md"), record::LADDER_SKELETON, "init's");
-        run(
-            &fx.work,
-            &["plan", "start", "--title", "feat: a cycle", "--no-record"],
-        )
-        .expect("alone");
+        run(&fx.work, &["plan", "start", "feat: a cycle", "--no-record"]).expect("alone");
         assert_eq!(bookmarks_at(&fx.work), "feat-a-cycle");
         assert_eq!(
             skeleton("TODO.md"),
@@ -2402,7 +2426,7 @@ mod tests {
         );
 
         let fx = Fixture::new("cycle-open-skeleton");
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("planned");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("planned");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         assert!(
             todo.contains("## In Progress\n\n### feat: a cycle\n")
@@ -2423,13 +2447,9 @@ mod tests {
         let fx = Fixture::new("cycle-open-neither");
         fs::remove_file(fx.work.join("TODO.md")).expect("remove init's");
         fs::remove_file(fx.work.join("zTOC.md")).expect("remove init's");
-        run(
-            &fx.work,
-            &["plan", "start", "--title", "feat: a cycle", "--dry-run"],
-        )
-        .expect("a dry run");
+        run(&fx.work, &["plan", "start", "feat: a cycle", "--dry-run"]).expect("a dry run");
         assert!(!fx.work.join("TODO.md").exists(), "a dry run writes none");
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("planned");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("planned");
         assert!(
             fs::read_to_string(fx.work.join("TODO.md"))
                 .unwrap()
@@ -2440,7 +2460,7 @@ mod tests {
         let fx = Fixture::new("cycle-open-one-missing");
         fs::write(fx.work.join("TODO.md"), TODO).expect("write");
         fs::remove_file(fx.work.join("zTOC.md")).expect("remove init's");
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("planned");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("planned");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         assert!(
             todo.contains("The record's home."),
@@ -2455,11 +2475,7 @@ mod tests {
 
         let fx = Fixture::new("cycle-open-no-record");
         write_record(&fx);
-        run(
-            &fx.work,
-            &["plan", "start", "--title", "feat: a cycle", "--no-record"],
-        )
-        .expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle", "--no-record"]).expect("opened");
         assert_eq!(bookmarks_at(&fx.work), "feat-a-cycle");
         assert_eq!(fs::read_to_string(fx.work.join("TODO.md")).unwrap(), TODO);
 
@@ -2477,7 +2493,7 @@ mod tests {
     fn ladder_is_made_from_the_headings_and_the_commits() {
         let fx = Fixture::new("cycle-ladder");
         write_record(&fx);
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         let planned = todo.replace(
             "##### feat: a cycle closing",
@@ -2532,7 +2548,7 @@ mod tests {
         let err = run(&fx.work, &["ladder"]).unwrap_err();
         assert!(err.contains("no cycle in progress"), "{err}");
 
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         commit(&fx.work, &[]).expect("the opening");
         jj_ok(&fx.work, &["bookmark", "rename", "feat-a-cycle", "mine"]);
         let err = run(&fx.work, &["ladder"]).unwrap_err();
@@ -2555,7 +2571,7 @@ mod tests {
     fn planned(tag: &str) -> Fixture {
         let fx = Fixture::new(tag);
         write_record(&fx);
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         let planned = todo.replace(
             "##### feat: a cycle closing",
@@ -2706,16 +2722,15 @@ mod tests {
         );
     }
 
-    /// `-s` is required with the stages that write commits and taken
+    /// `-s` is optional with the stages that write commits and taken
     /// by no other, it is checked against the workspace, `w` makes the
     /// work half alone, and a plain repo's commit carries no trailer.
     #[test]
-    fn the_scope_is_required_and_fits_the_workspace() {
+    fn the_scope_is_optional_and_fits_the_workspace() {
         for stage in [vec!["close"], vec!["land", "main"], vec!["push"]] {
             let mut argv = vec!["vc-x1", "cycle"];
             argv.extend(&stage);
-            let err = parse(&argv).unwrap_err();
-            assert!(err.contains("--scope"), "{stage:?}: {err}");
+            parse(&argv).unwrap_or_else(|e| panic!("{stage:?}: -s is optional: {e}"));
         }
         let err = commit(Path::new("."), &["-s"]).unwrap_err();
         assert!(err.contains("--scope"), "rung commit: {err}");
@@ -2749,7 +2764,7 @@ mod tests {
         fs::write(por.work.join("zTOC.md"), ZTOC).expect("write");
         let err = commit(&por.work, &["-s", "b"]).unwrap_err();
         assert!(err.contains("plain repo"), "{err}");
-        run(&por.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&por.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         commit(&por.work, &["-s", "p"]).expect("the opening");
         let desc = description(&por.work, "@-");
         assert!(desc.starts_with("feat: a cycle opening\n"), "{desc}");
@@ -2826,7 +2841,7 @@ mod tests {
     fn a_cycle_with_no_commit_closes_as_one_commit() {
         let fx = Fixture::new("cycle-close-none");
         write_record(&fx);
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         fs::write(fx.work.join("work.txt"), "the work\n").expect("write");
         let err = run(&fx.work, &["close", "--squash"]).unwrap_err();
         assert!(
@@ -2881,7 +2896,7 @@ mod tests {
     fn a_cycle_of_one_commit_closes_into_it() {
         let fx = Fixture::new("cycle-close-one");
         write_record(&fx);
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         commit(&fx.work, &[]).expect("the opening");
         let opening = jj_ok(
             &fx.work,
@@ -3099,7 +3114,7 @@ mod tests {
     fn a_single_step_cycle_closes_lands_and_publishes() {
         let fx = Fixture::new("cycle-land-single");
         write_record(&fx);
-        run(&fx.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         fs::write(fx.work.join("work.txt"), "the work\n").expect("write");
         run(
             &fx.work,
@@ -3495,14 +3510,7 @@ mod tests {
         .expect("write");
         run(
             &fx.work,
-            &[
-                "plan",
-                "start",
-                "--title",
-                "feat: a cycle",
-                "--ver",
-                "1.0.0-0",
-            ],
+            &["plan", "start", "feat: a cycle", "--ver", "1.0.0-0"],
         )
         .expect("planned");
         assert_eq!(
@@ -3520,14 +3528,7 @@ mod tests {
     fn plan_start_ver_makes_nothing_when_the_bump_cannot_run() {
         let fx = Fixture::new("cycle-plan-ver-none");
         write_record(&fx);
-        let start = [
-            "plan",
-            "start",
-            "--title",
-            "feat: a cycle",
-            "--ver",
-            "1.0.0",
-        ];
+        let start = ["plan", "start", "feat: a cycle", "--ver", "1.0.0"];
         let err = run(&fx.work, &start).unwrap_err();
         assert!(
             err.starts_with("cycle plan start --ver: the config has no `[version] bump`"),
@@ -4159,8 +4160,7 @@ mod tests {
                 .expect("remote")
                 .contains_key(name)
         };
-        let err = params(&fx.work, &["push"]).unwrap_err();
-        assert!(err.contains("--scope"), "{err}");
+        params(&fx.work, &["push"]).expect("-s b, the default");
         let err = params(&fx.work, &["push", "-s", "w"]).unwrap_err();
         assert!(err.contains("-s b"), "{err}");
         let err = params(&fx.work, &["push", "-s", "b", "--title", "t"]).unwrap_err();

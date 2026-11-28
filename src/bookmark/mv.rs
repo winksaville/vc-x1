@@ -1,21 +1,21 @@
-//! The `move-bookmark` subcommand: point one existing local bookmark
-//! at one commit, locally, the repositioning a bookmark needs before
-//! it is pushed, since `push` only ever sets the line's bookmark to
-//! the work `@-`.
+//! `vc-x1 bookmark move NAME TARGET`: point one existing local
+//! bookmark at one commit, locally, the repositioning a bookmark needs
+//! before it is pushed, since `push` only ever sets the line's bookmark
+//! to the work `@-`.
 //!
-//! - The meaning is `jj bookmark set <bookmark> -r <target>`: the
-//!   bookmark must already exist, and the target is a revset naming
-//!   exactly one commit, a bookmark or a rev.
+//! - The meaning is `jj bookmark set <NAME> -r <TARGET>`: the bookmark
+//!   must already exist, and the target is a revset naming exactly one
+//!   commit, a bookmark or a rev.
 //! - A move along the bookmark's line, the target at or above where
 //!   it points, is the normal case. A move backward or sideways is
 //!   refused unless `--allow-backwards`, as `jj` refuses it, and a
 //!   bookmark already at the target is left as it is.
 //! - Nothing is pushed: publishing is `push`'s, with its approval.
-//! - `-s w` moves a bookmark in the work repo. `-s a` in the agent
-//!   repo and `-s b` in both take `--yes`, since the agent repo's
-//!   `main` is otherwise push's agent half's to set: the same name in
-//!   each, the target resolved in each, every repo checked before any
-//!   moves, and a failure part-way restoring the ones moved.
+//! - `-s w`, the default in a dual workspace, moves a bookmark in the
+//!   work repo. `-s a` in the agent repo and `-s b` in both take
+//!   `--yes` ([`bookmark_repos`]): the same name in each, the target
+//!   resolved in each, every repo checked before any moves, and a
+//!   failure part-way restoring the ones moved.
 //! - `-s p` takes the repo from `-R`, required, as it is, with none of
 //!   the workspace's checks, so it can move a bookmark in either side
 //!   of a dual workspace or in any jj repo. Careful use is the user's.
@@ -25,25 +25,29 @@ use std::path::{Path, PathBuf};
 use clap::Args;
 use log::{debug, info};
 
+use super::{BOOKMARK_SCOPE_DEFAULT, bookmark_repos, short};
 use crate::context::Context;
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::{
-    ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, Side, repo_scope_parser,
+    ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, repo_scope_parser,
 };
-use crate::pair::{Snapshot, resolve_pair};
+use crate::pair::Snapshot;
 use crate::subcommand::SubcommandRunner;
+
+/// What a bookmark verb's messages are named by.
+const LABEL: &str = "bookmark move";
 
 /// Point an existing bookmark at one commit, locally.
 #[derive(Args, Debug)]
-pub struct MoveBookmarkArgs {
+pub struct MoveArgs {
     /// The bookmark to move, which must already exist
-    #[arg(long, value_name = "NAME", required = true)]
+    #[arg(value_name = "NAME")]
     pub bookmark: String,
 
     /// Where it moves to, a revset of exactly one commit, a bookmark
     /// or a rev, resolved in each repo of the scope
-    #[arg(long, value_name = "REV", required = true)]
+    #[arg(value_name = "TARGET")]
     pub target: String,
 
     /// Move it backward or sideways, as `jj` allows it
@@ -56,19 +60,19 @@ pub struct MoveBookmarkArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repos, required: `w|work`, `a|agent` or `b|both` with
-    /// `--yes`, or `p|por` with `-R`
+    /// Which repos: `w|work`, `a|agent` or `b|both` with `--yes`, or
+    /// `p|por` with `-R`, `w` the default in a dual workspace
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(ALL_REPO_SCOPES),
-        required = true,
         help = format!(
-            "Which repos, required: {REPO_SCOPE_FORMS}, `a` and `b` with --yes, `p` with -R"
+            "Which repos: {REPO_SCOPE_FORMS}, `a` and `b` with --yes, `p` with -R \
+             {BOOKMARK_SCOPE_DEFAULT}"
         )
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// Move a bookmark in the agent repo, `-s a` or `-s b`
     #[arg(short = 'y', long)]
@@ -79,7 +83,7 @@ pub struct MoveBookmarkArgs {
     pub dry_run: DryRunFlag,
 }
 
-/// Inputs to the move-bookmark op, flat, owned, clap-free.
+/// Inputs to the `bookmark move` op, flat, owned, clap-free.
 #[derive(Debug)]
 pub struct MoveBookmarkParams {
     pub repos: Vec<PathBuf>,
@@ -89,39 +93,18 @@ pub struct MoveBookmarkParams {
     pub dry_run: bool,
 }
 
-impl TryFrom<&MoveBookmarkArgs> for MoveBookmarkParams {
+impl TryFrom<&MoveArgs> for MoveBookmarkParams {
     type Error = String;
 
-    /// Resolve the scope to its repos: `-R` as it is for `-s p`, the
-    /// pair's sides for `-s w|a|b`, the agent side only with `--yes`.
-    fn try_from(a: &MoveBookmarkArgs) -> Result<Self, String> {
-        let repos = match &a.scope {
-            RepoScope::Por => match &a.repo {
-                Some(repo) => vec![repo.clone()],
-                None => {
-                    return Err("move-bookmark -s p: -R is required, the repo to move the \
-                                bookmark in, taken as it is with no workspace checks"
-                        .into());
-                }
-            },
-            RepoScope::Sides(sides) => {
-                if sides.has_bot() && !a.yes {
-                    return Err("move-bookmark: -s a and -s b move a bookmark in the agent \
-                                repo, whose `main` is otherwise push's agent half's to set. \
-                                Pass --yes to move it"
-                        .into());
-                }
-                let pair = resolve_pair(a.repo.as_deref()).map_err(|e| e.to_string())?;
-                sides
-                    .0
-                    .iter()
-                    .map(|side| match side {
-                        Side::Work => pair.work.clone(),
-                        Side::Bot => pair.agent.clone(),
-                    })
-                    .collect()
-            }
-        };
+    /// Resolve the scope to its repos ([`bookmark_repos`]), the agent
+    /// side only with `--yes`.
+    fn try_from(a: &MoveArgs) -> Result<Self, String> {
+        let repos = bookmark_repos(
+            a.scope.as_ref(),
+            a.repo.as_deref(),
+            LABEL,
+            Some(("move a bookmark", a.yes)),
+        )?;
         Ok(MoveBookmarkParams {
             repos,
             bookmark: a.bookmark.clone(),
@@ -132,15 +115,15 @@ impl TryFrom<&MoveBookmarkArgs> for MoveBookmarkParams {
     }
 }
 
-impl SubcommandRunner for MoveBookmarkArgs {
+impl SubcommandRunner for MoveArgs {
     type Params = MoveBookmarkParams;
 
-    /// Delegate to the `TryFrom<&MoveBookmarkArgs>` impl above.
+    /// Delegate to the `TryFrom<&MoveArgs>` impl above.
     fn to_params(&self) -> Result<Self::Params, String> {
         MoveBookmarkParams::try_from(self)
     }
 
-    /// Run the `move-bookmark` op.
+    /// Run the `bookmark move` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
         move_bookmark(ctx, params)
     }
@@ -171,11 +154,6 @@ impl Move {
     }
 }
 
-/// The 12-character form of a commit id.
-fn short(id: &str) -> String {
-    id[..id.len().min(12)].to_string()
-}
-
 /// Check one repo's move, refusing a bookmark that does not exist, a
 /// target that is not one commit, and a backward or sideways move
 /// unless `allow_backwards`.
@@ -187,8 +165,8 @@ fn plan(
 ) -> Result<Move, Box<dyn std::error::Error>> {
     if !jj::local_bookmark_exists(repo, name)? {
         return Err(format!(
-            "move-bookmark: the bookmark '{name}' does not exist in {}, and move-bookmark \
-             creates none",
+            "{LABEL}: the bookmark '{name}' does not exist in {}, and a move creates none, \
+             `bookmark create` being for that",
             repo.display()
         )
         .into());
@@ -197,7 +175,7 @@ fn plan(
         [one] => one.clone(),
         other => {
             return Err(format!(
-                "move-bookmark: the target '{target}' names {} commits in {}, and a bookmark \
+                "{LABEL}: the target '{target}' names {} commits in {}, and a bookmark \
                  points at exactly one",
                 other.len(),
                 repo.display()
@@ -216,7 +194,7 @@ fn plan(
     let forward = !jj::matches(repo, &format!("{at} ~ ::{}", mv.to))?;
     if !mv.is_noop() && !forward && !allow_backwards {
         return Err(format!(
-            "move-bookmark: moving '{name}' from {} to {} in {} is backward or sideways, \
+            "{LABEL}: moving '{name}' from {} to {} in {} is backward or sideways, \
              leaving commits off its line. Pass --allow-backwards to move it anyway",
             mv.shown_from(),
             short(&mv.to),
@@ -234,7 +212,7 @@ pub fn move_bookmark(
     ctx: &mut Context,
     params: &MoveBookmarkParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    debug!("move-bookmark: enter {params:?}");
+    debug!("{LABEL}: enter {params:?}");
     let name = &params.bookmark;
     let mut moves = Vec::with_capacity(params.repos.len());
     for repo in &params.repos {
@@ -249,14 +227,14 @@ pub fn move_bookmark(
     for mv in &moves {
         if mv.is_noop() {
             info!(
-                "move-bookmark: '{name}' is already at {}, so nothing changes, in {}",
+                "{LABEL}: '{name}' is already at {}, so nothing changes, in {}",
                 short(&mv.to),
                 mv.repo.display()
             );
             continue;
         }
         info!(
-            "move-bookmark: {dry} '{name}' from {} to {}, locally, in {}",
+            "{LABEL}: {dry} '{name}' from {} to {}, locally, in {}",
             mv.shown_from(),
             short(&mv.to),
             mv.repo.display()
@@ -267,7 +245,7 @@ pub fn move_bookmark(
         let snapshot = Snapshot::take(&mv.repo)?;
         if let Err(e) = ctx.session(&mv.repo)?.bookmark_set(name, &mv.to) {
             for s in moved.iter().rev() {
-                s.restore("move-bookmark", e.as_ref());
+                s.restore(LABEL, e.as_ref());
             }
             return Err(e);
         }
@@ -284,13 +262,16 @@ mod tests {
     use clap::Parser;
     use std::fs;
 
-    fn parse(args: &[&str]) -> Result<MoveBookmarkArgs, String> {
+    fn parse(args: &[&str]) -> Result<MoveArgs, String> {
         match Cli::try_parse_from(args) {
             Ok(Cli {
-                command: Some(Commands::MoveBookmark(a)),
+                command:
+                    Some(Commands::Bookmark(crate::bookmark::BookmarkArgs {
+                        command: crate::bookmark::BookmarkCommand::Move(a),
+                    })),
                 ..
             }) => Ok(a),
-            Ok(_) => panic!("expected MoveBookmark"),
+            Ok(_) => panic!("expected bookmark move"),
             Err(e) => Err(e.to_string()),
         }
     }
@@ -322,23 +303,25 @@ mod tests {
         jj_ok(repo, &["commit", "-m", title]);
     }
 
-    /// `-s`, `--bookmark`, and `--target` are required.
+    /// NAME and TARGET are required positionals and `-s` is not,
+    /// its default `w` from either side of a dual workspace.
     #[test]
-    fn scope_bookmark_and_target_are_required() {
-        let err = parse(&[
-            "vc-x1",
-            "move-bookmark",
-            "--bookmark",
-            "b",
-            "--target",
-            "@-",
-        ])
-        .unwrap_err();
-        assert!(err.contains("--scope"), "{err}");
-        let err = parse(&["vc-x1", "move-bookmark", "-s", "w", "--target", "@-"]).unwrap_err();
-        assert!(err.contains("--bookmark"), "{err}");
-        let err = parse(&["vc-x1", "move-bookmark", "-s", "w", "--bookmark", "b"]).unwrap_err();
-        assert!(err.contains("--target"), "{err}");
+    fn name_and_target_are_required() {
+        let a = parse(&["vc-x1", "bookmark", "move", "b", "@-"]).expect("-s is optional");
+        assert_eq!((a.bookmark.as_str(), a.target.as_str()), ("b", "@-"));
+        assert!(a.scope.is_none());
+        for argv in [
+            &["vc-x1", "bookmark", "move"][..],
+            &["vc-x1", "bookmark", "move", "b"],
+        ] {
+            let err = parse(argv).unwrap_err();
+            assert!(err.contains("required"), "{argv:?}: {err}");
+        }
+        let fx = Fixture::new("mvbm-default");
+        for start in [&fx.work, &fx.bot] {
+            let p = resolve(&["vc-x1", "bookmark", "move", "main", "@-"], Some(start)).expect("w");
+            assert_eq!(p.repos, std::slice::from_ref(&fx.work), "from {start:?}");
+        }
     }
 
     /// `-s a` and `-s b` take `--yes`, and resolve to the agent repo
@@ -347,14 +330,7 @@ mod tests {
     #[test]
     fn the_scopes_resolve_with_their_guards() {
         let fx = Fixture::new("mvbm-scopes");
-        let base = [
-            "vc-x1",
-            "move-bookmark",
-            "--bookmark",
-            "main",
-            "--target",
-            "@-",
-        ];
+        let base = ["vc-x1", "bookmark", "move", "main", "@-"];
         let with = |extra: &[&'static str]| [&base[..], extra].concat();
 
         for scope in ["a", "b"] {

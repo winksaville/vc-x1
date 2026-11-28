@@ -244,13 +244,19 @@ fn cli_commit_records_its_run_in_both_repos() {
     assert_eq!(lines.len(), 1, "one run, one line: {lines:?}");
 }
 
-/// A bare `push` is refused: `-s` is required, and the retired
-/// description flags are errors naming themselves.
+/// A bare `push` outside any repo takes `-s p`, saying so, and finds
+/// no repo there, and the retired description flags are errors naming
+/// themselves.
 #[test]
-fn cli_push_requires_scope_and_refuses_the_retired_flags() {
+fn cli_push_defaults_its_scope_and_refuses_the_retired_flags() {
     let fx = CliFixture::new("push-flags");
     let out = run_err(fx.cmd().current_dir(&fx.base).arg("push"));
-    assert!(said(&out).contains("--scope"), "{}", said(&out));
+    assert!(
+        said(&out).contains("push: -s p, the default"),
+        "{}",
+        said(&out)
+    );
+    assert!(said(&out).contains("no Jujutsu repo"), "{}", said(&out));
     let out = run_err(
         fx.cmd()
             .current_dir(&fx.base)

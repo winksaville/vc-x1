@@ -463,15 +463,17 @@ pub(crate) fn run(
     // local`, which would delete only the remote, deletes nothing.
     let keep = match (skip, push) {
         (Some(Skip::Both), _) | (Some(Skip::Local), false) => None,
-        (Some(Skip::Local), true) => Some(Some(crate::delete_bookmark::Keep::Local)),
-        (Some(Skip::Remote), _) | (None, false) => Some(Some(crate::delete_bookmark::Keep::Remote)),
+        (Some(Skip::Local), true) => Some(Some(crate::bookmark::delete::Keep::Local)),
+        (Some(Skip::Remote), _) | (None, false) => {
+            Some(Some(crate::bookmark::delete::Keep::Remote))
+        }
         (None, true) => Some(None),
     };
     // Checks run in both modes, so a dry run refuses what a Land would.
     if jj::matches(repo, &format!("({target}) & conflicts()"))? {
         return Err(format!(
             "{label}: {what} is conflicted, so it is not landed: resolve it, then \
-             land it with `vc-x1 move-bookmark --bookmark {onto} --target {target}` and \
+             land it with `vc-x1 bookmark move {onto} {target}` and \
              `vc-x1 push`"
         )
         .into());
@@ -580,14 +582,14 @@ pub(crate) fn run(
     if let (Some(t), Some(keep)) = (topic, keep) {
         info!("{label}:{tag} delete '{t}'");
         if !dry {
-            crate::delete_bookmark::delete_bookmark(ctx, repo, t, keep, false)?;
+            crate::bookmark::delete::delete_bookmark(ctx, repo, t, keep, false)?;
         }
     }
     if let Some(keep) = keep {
         for b in intermediate {
             info!("{label}:{tag} delete '{b}', between '{onto}' and {what}");
             if !dry {
-                crate::delete_bookmark::delete_bookmark(ctx, repo, b, keep, false)?;
+                crate::bookmark::delete::delete_bookmark(ctx, repo, b, keep, false)?;
             }
         }
     }
@@ -619,8 +621,8 @@ pub(crate) fn run(
         for t in topic.iter().chain(intermediate) {
             if jj::remote_bookmark_targets(repo, "origin")?.contains_key(t) && keep.is_some() {
                 info!(
-                    "{label}: '{t}' is still on origin, and `vc-x1 delete-bookmark -s {} \
-                     --bookmark {t} --skip local` deletes it",
+                    "{label}: '{t}' is still on origin, and `vc-x1 bookmark delete {t} -s {} \
+                     --push` deletes it",
                     if pair.is_some() { "w" } else { "p" }
                 );
             }
@@ -1301,10 +1303,7 @@ mod tests {
         .expect_err("refused")
         .to_string();
         assert!(err.contains("the closing is conflicted"), "{err}");
-        assert!(
-            err.contains("vc-x1 move-bookmark --bookmark main --target @-"),
-            "{err}"
-        );
+        assert!(err.contains("vc-x1 bookmark move main @-"), "{err}");
         assert_eq!(commit_id(&fx.work, "main"), main, "main stays");
         assert_eq!(
             commit_id(&fx.work, "main@origin"),

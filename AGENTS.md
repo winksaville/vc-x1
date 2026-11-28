@@ -301,7 +301,7 @@ commit, `cycle close --squash` after `plan start` ([Cycle shape](#cycle-shape)).
 commit ([why](agent-data/rationale.md#opening)):
 
 1. Sync: sync both repos ([Sync](#sync)), whatever the cycle's form.
-2. Open: `vc-x1 cycle plan start --title "<bare cycle title>"` makes the bookmark on the work `@`,
+2. Open: `vc-x1 cycle plan start "<bare cycle title>"` makes the bookmark on the work `@`,
    kept local, first, so every edit of the cycle is on its branch. It then writes the record: what
    `## Closed` holds is deleted, the `## Todo` entry of that title is moved into the `## In
    Progress` scaffold ([The In Progress block](agent-data/notes.md#the-in-progress-block), the
@@ -377,8 +377,8 @@ rung by `rung commit`, and the end by `cycle close`, never by `jj commit`, and
 published only by a push ([why](agent-data/rationale.md#committing-vs-pushing)).
 
 - `cycle plan commit`, `rung commit`, `cycle close`, and `cycle land` stay on this
-  machine and need no approval. Each names its scope, `-s`, as every command that writes does: `b`
-  the pair, `w` the work half, and `p` a plain repo.
+  machine and need no approval. Each takes a scope, `-s`, `b` by default in a dual workspace, `p`
+  in a plain repo, and the agent names it anyway: `b` the pair, `w` the work half, `p` a plain repo.
 - `--push` on any of them publishes, exactly like `vc-x1 push`, as does `squash-push`. On a commit
   it is a draft push, of the cycle's bookmark, and with `--land` it is the publish, of the target.
 - With no cycle in progress, `rung commit --title "..." --body "..."` commits the work `@`
@@ -426,7 +426,7 @@ list, or deliberation ([why](agent-data/rationale.md#commit-description)).
 
 Pushing is by `vc-x1 cycle push -s b`, which publishes what the cycle's state calls for, a
 draft's bookmark or a Land made here, by a stage's `--push`, or by `vc-x1 push`, and the Land's
-bookmark moves are `cycle land`'s and `delete-bookmark`'s.
+bookmark moves are `cycle land`'s and `bookmark delete`'s.
 
 #### Before any push
 

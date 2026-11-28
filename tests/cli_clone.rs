@@ -29,7 +29,6 @@ fn clone_into_dot_slash_name_links_the_normalized_path() {
 
     let out = run_ok(fx.cmd().current_dir(&fx.base).args([
         "clone",
-        "--from",
         "./remote-work.git",
         "--name",
         "./cl",
@@ -100,7 +99,6 @@ fn clone_without_remote_agent_repo_names_it_from_the_agent_dir() {
 
     let out = run_ok(fx.cmd().current_dir(&fx.base).args([
         "clone",
-        "--from",
         "./remote-work.git",
         "--name",
         "./cl",

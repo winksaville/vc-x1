@@ -4,14 +4,15 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (done) [feat: repo rename renames a workspace opening](TODO.md#feat-repo-rename-renames-a-workspace-opening)
-- 1 (done) [feat: repo rename plans a rename](TODO.md#feat-repo-rename-plans-a-rename)
-- 2 (done) [feat: repo rename moves a workspace on this machine](TODO.md#feat-repo-rename-moves-a-workspace-on-this-machine)
-- 3 (done) [feat: repo rename -s a renames the agent side](TODO.md#feat-repo-rename--s-a-renames-the-agent-side)
-- 4 (done) [feat: repo move moves a workspace to another directory](TODO.md#feat-repo-move-moves-a-workspace-to-another-directory)
-- 5 (done) [feat: repo rename renames the GitHub repos](TODO.md#feat-repo-rename-renames-the-github-repos)
-- 6 (done) [feat: repo rename commits and pushes the config](TODO.md#feat-repo-rename-commits-and-pushes-the-config)
-- 7 (done) [feat: repo rename renames a workspace closing](TODO.md#feat-repo-rename-renames-a-workspace-closing)
+- 0 (done) [feat: every required argument is a positional opening](TODO.md#feat-every-required-argument-is-a-positional-opening)
+- 1 (done) [feat: a command's scope has a default](TODO.md#feat-a-commands-scope-has-a-default)
+- 2 (done) [feat: bookmark takes create, delete, move, and rename](TODO.md#feat-bookmark-takes-create-delete-move-and-rename)
+- 3 (done) [feat: merge and trailers take their values as positionals](TODO.md#feat-merge-and-trailers-take-their-values-as-positionals)
+- 4 (done) [feat: lookup, clone, agent-session, and plan start take positionals](TODO.md#feat-lookup-clone-agent-session-and-plan-start-take-positionals)
+- 5 (done) [docs: the agent-files and docs follow the positionals](TODO.md#docs-the-agent-files-and-docs-follow-the-positionals)
+- 6 (done) [feat: trailers takes update RANGE](TODO.md#feat-trailers-takes-update-range)
+- 7 (done) [feat: bookmark delete reaches origin only with --push](TODO.md#feat-bookmark-delete-reaches-origin-only-with---push)
+- 8 (done) [feat: every required argument is a positional closing](TODO.md#feat-every-required-argument-is-a-positional-closing)
 
 ## The TOC
 

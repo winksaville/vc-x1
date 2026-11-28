@@ -50,6 +50,7 @@ use crate::common::ForcedPush;
 use crate::context::Context;
 use crate::desc_helpers::extract_ochids;
 use crate::jj;
+use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, repo_scope_parser,
 };
@@ -63,7 +64,7 @@ use crate::subcommand::SubcommandRunner;
 /// Captures a repo's trailing working-copy writes into the last
 /// commit and publishes it. A push that would be forced, an
 /// already-pushed commit rewritten, asks first, and `--yes` answers.
-/// `-s` is required: `squash-push -s a` is the
+/// `-s`, `b` in a dual workspace by default: `squash-push -s a` is the
 /// agent repo's session tail folded and pushed, `-s w` or `-s b`
 /// the fold-and-publish that asks nothing, and `-s p` a plain repo.
 #[derive(Args, Debug)]
@@ -84,16 +85,15 @@ pub struct SquashPushArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repo(s), required
+    /// Which repo(s)
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(ALL_REPO_SCOPES),
-        required = true,
-        help = format!("Which repo(s), required: {REPO_SCOPE_FORMS}")
+        help = format!("Which repo(s): {REPO_SCOPE_FORMS} {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     #[command(flatten)]
     pub squash: SquashOption,
@@ -227,7 +227,8 @@ fn params_for(a: &SquashPushArgs, repo: PathBuf) -> Result<SquashPushParams, Str
 /// One `SquashPushParams` per repo `-s` and `-R` resolve to, in
 /// scope order, work before agent.
 fn params_for_args(a: &SquashPushArgs) -> Result<Vec<SquashPushParams>, String> {
-    crate::common::resolve_scoped_repos(&a.scope, a.repo.as_deref())
+    let scope = crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "squash-push");
+    crate::common::resolve_scoped_repos(&scope, a.repo.as_deref())
         .map_err(|e| e.to_string())?
         .into_iter()
         .map(|repo| params_for(a, repo))
@@ -724,16 +725,17 @@ mod tests {
         assert_eq!(args.bookmark, None);
         assert_eq!(args.repo, None);
         assert!(args.squash.value.is_none());
-        assert_eq!(args.scope, RepoScope::Sides(Scope(vec![Side::Bot])));
+        assert_eq!(args.scope, Some(RepoScope::Sides(Scope(vec![Side::Bot]))));
     }
 
-    /// `-s` is required: a bare invocation is refused, naming it.
+    /// Without `-s` the parse succeeds, the scope left to the default.
     #[test]
-    fn without_scope_errors() {
-        let err = parse_err(&["vc-x1", "squash-push"]);
-        assert!(err.contains("--scope"), "got: {err}");
-        let err = parse_err(&["vc-x1", "squash-push", "-R", ".claude"]);
-        assert!(err.contains("--scope"), "got: {err}");
+    fn without_scope_parses() {
+        assert_eq!(parse(&["vc-x1", "squash-push"]).scope, None);
+        assert_eq!(
+            parse(&["vc-x1", "squash-push", "-R", ".claude"]).scope,
+            None
+        );
     }
 
     /// The bookmark is `--bookmark`, and the retired positional parses,
@@ -778,7 +780,7 @@ mod tests {
         if let Some(Commands::SquashPush(args)) = cli.command {
             assert_eq!(args.bookmark.as_deref(), Some("dev-0.14.0"));
             assert_eq!(args.repo, Some(PathBuf::from(".claude")));
-            assert_eq!(args.scope, RepoScope::Por);
+            assert_eq!(args.scope, Some(RepoScope::Por));
             assert_eq!(args.squash.value, Some(squash_at()));
         } else {
             panic!("expected SquashPush");
@@ -826,7 +828,7 @@ mod tests {
             retired: None,
             bookmark: None,
             repo: Some(fx.work.clone()),
-            scope: RepoScope::Sides(Scope(vec![Side::Bot])),
+            scope: Some(RepoScope::Sides(Scope(vec![Side::Bot]))),
             squash: crate::options_flags::squash::SquashOption { value: None },
             yes: false,
             ask: false,
@@ -866,7 +868,7 @@ mod tests {
         let canon = |p: &PathBuf| p.canonicalize().expect("canonical");
         assert_eq!(repos, vec![canon(&fx.work), canon(&fx.bot)]);
 
-        args.scope = RepoScope::Por;
+        args.scope = Some(RepoScope::Por);
         args.repo = Some(fx.bot.clone());
         let err = params_for_args(&args).expect_err("por on the agent side");
         assert!(

@@ -1,4 +1,5 @@
 mod agent_files;
+mod bookmark;
 mod bot_session;
 mod build_cmd;
 mod check;
@@ -13,7 +14,6 @@ mod config_md;
 mod config_schema;
 mod context;
 mod cycle;
-mod delete_bookmark;
 mod deprecated;
 mod desc;
 mod desc_helpers;
@@ -32,7 +32,6 @@ mod logging;
 mod lookup;
 mod md_fence;
 mod merge;
-mod move_bookmark;
 mod open;
 mod options_flags;
 mod pair;
@@ -603,8 +602,9 @@ pub(crate) enum Commands {
         \x20          <bookmark>\n\
         \x20 - agent  publish main, the journal folded into a committed\n\
         \x20          partner unless it is already published\n\n\
-        -s is required: `b` both halves, `a` the agent half, `w` the work\n\
-        half, `p` a plain repo's @- on its bookmark. -R is optional and\n\
+        -s, `b` in a dual workspace and `p` elsewhere by default: `b` both\n\
+        halves, `a` the agent half, `w` the work half, `p` a plain repo's\n\
+        @- on its bookmark. -R is optional and\n\
         says where. --bookmark is the line's unless named, as a check or\n\
         as a new name created at @- and pushed tracked.\n\n\
         -r names another commit, already made, and a name alone goes out\n\
@@ -640,7 +640,8 @@ pub(crate) enum Commands {
         A cycle's opening, rungs, closing, and Land are `vc-x1 cycle`'s, which\n\
         makes its commits by this command's code. --opening, --closing, and\n\
         --land are retired, each refused naming its stage.\n\n\
-        -s is required: `b` makes both commits now, `w` the work half with\n\
+        -s, `b` in a dual workspace and `p` elsewhere by default: `b` makes\n\
+        both commits now, `w` the work half with\n\
         the agent half left to push, `a` the agent repo alone, unpaired, with\n\
         no trailer, and `p` a plain repo with no trailer. -R is optional and\n\
         says where. --body is the text, or @PATH to read it from a file.\n\n\
@@ -658,7 +659,8 @@ pub(crate) enum Commands {
         made. A review's fix in the work @ folds into\n\
         the work commit, and the journal into the agent commit, each\n\
         keeping its change id, so both trailers stay right.\n\n\
-        -s is required: `b` both sides, `w` the work side, `a` the agent\n\
+        -s, `b` in a dual workspace and `p` elsewhere by default: `b` both\n\
+        sides, `w` the work side, `a` the agent\n\
         side, `p` a plain repo's @ into its @-. A pending partner, made by\n\
         `commit -s w`, is left for push, as is a published partner's\n\
         journal. A draft, a published commit jj counts mutable, a cycle's\n\
@@ -682,39 +684,40 @@ pub(crate) enum Commands {
         an earlier merge, a root. A source already a parent is skipped, and\n\
         merging one at a time or all at once gives the same tree. `jj undo`\n\
         takes a merge back.\n\n\
-        -s is required: `w` the work repo or `p` a plain repo, the agent\n\
+        -s, `w` in a dual workspace and `p` elsewhere by default: `w` the\n\
+        work repo or `p` a plain repo, the agent\n\
         repo never holding a merge. Refused: a source at or below the target\n\
         and a target in jj's immutable(), unless --ignore-immutable.\n\
         Reported: a conflicted result.")]
     Merge(merge::MergeArgs),
 
-    /// Point an existing bookmark at one commit, locally, with -s
+    /// Make, move, rename, or delete a bookmark, a verb per subcommand
     #[command(long_about = "\
-        Point one existing local bookmark at one commit, `jj bookmark set\n\
-        <bookmark> -r <target>`, the repositioning a bookmark needs before\n\
-        it is pushed, since push only sets the line's bookmark to @-.\n\
-        Nothing is pushed.\n\n\
-        --bookmark names a bookmark that must exist, none being created, and\n\
-        --target a revset of exactly one commit, a bookmark or a rev. A move\n\
-        backward or sideways is refused unless --allow-backwards, as jj\n\
-        refuses it, and a bookmark already at the target is left alone.\n\n\
-        -s is required: `w` the work repo, `a` the agent repo or `b` both with\n\
-        --yes, the same name in each and the target resolved in each, every\n\
-        repo checked before any moves. `p` takes the repo from -R, required,\n\
-        as it is, with no workspace checks, so careful use is yours.")]
-    MoveBookmark(move_bookmark::MoveBookmarkArgs),
+        A bookmark's verbs, each a subcommand and each value a positional:\n\
+        `create NAME [REV]` makes one, `move NAME TARGET` points one at\n\
+        another commit, `rename OLD NEW` gives one a new name, and `delete\n\
+        NAME` removes one. Each is local, and `--push` on `rename` and\n\
+        `delete` reaches `origin` too.\n\n\
+        -s is optional, `w` in either side of a dual workspace, the work\n\
+        repo being where a cycle's bookmarks live, and `p` elsewhere, -R\n\
+        naming the repo. A move or rename in the agent repo takes --yes.")]
+    Bookmark(bookmark::BookmarkArgs),
 
-    /// Delete a bookmark locally and on origin, with -s
-    #[command(long_about = "\
-        Delete one bookmark locally and on `origin`, the disposal a cycle's\n\
-        bookmark gets at Land, `jj bookmark delete` and its push in one\n\
-        invocation. The remote goes first, so a failed push leaves the local\n\
-        bookmark, and a side already gone is no error, so a rerun finishes\n\
-        the job. The commits stay, and the commit it was at is printed.\n\n\
-        --skip local deletes only the remote, --skip remote only the local.\n\
-        -s is required: `w` the work repo, `a` the agent repo, `b` both, and\n\
-        `p` the repo -R names, as it is.")]
-    DeleteBookmark(delete_bookmark::DeleteBookmarkArgs),
+    /// Retired: `move-bookmark`, now `bookmark move NAME TARGET`.
+    #[command(name = "move-bookmark", hide = true, disable_help_flag = true)]
+    MoveBookmarkOld {
+        /// Swallowed so the fix-it shows for any invocation.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
+        rest: Vec<String>,
+    },
+
+    /// Retired: `delete-bookmark`, now `bookmark delete NAME`.
+    #[command(name = "delete-bookmark", hide = true, disable_help_flag = true)]
+    DeleteBookmarkOld {
+        /// Swallowed so the fix-it shows for any invocation.
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
+        rest: Vec<String>,
+    },
 
     /// Retired: `open`, now `cycle plan`, refused naming it.
     #[command(name = "open", hide = true, disable_help_flag = true)]
@@ -760,24 +763,12 @@ pub(crate) enum Commands {
         rest: Vec<String>,
     },
 
-    /// Update the trailers of a range of work commits to what is stamped today
+    /// Work commits' trailers: `update RANGE` rewrites them to what is stamped today
     #[command(long_about = "\
-        Rewrite a range of work commits' trailers to what is stamped today,\n\
-        only their descriptions changing, each tree checked unchanged.\n\n\
-        `ochid:` becomes the partner's bare change id, an older 8 or 32\n\
-        character id or a SHA naming one agent commit made its 12, and\n\
-        `orepo:` above it names the agent repo by its `origin`'s canonical\n\
-        URL, or `file:///` for a local one. An older commit's `ocid:` and\n\
-        `pcid:`, which named commits by SHA, go. A trailer naming nothing that\n\
-        resolves, a `lost` or a partner gone, is left as it is, and a trailer\n\
-        `vc-x1` does not stamp is kept.\n\n\
-        --update is required, the one thing this does so far, and so is\n\
-        --range, a revset taken as written, `main..@-` a cycle's and `..@-` a\n\
-        whole history, no base being assumed. A commit in jj's immutable(),\n\
-        `main@origin` among them, is refused without --ignore-immutable, and\n\
-        a mutable one is rewritten. --dry-run prints each\n\
-        description. The work repo alone changes, an agent commit's trailers\n\
-        being change ids, which a rewrite keeps.")]
+        A range of work commits' trailers, its verbs each a subcommand:\n\
+        `update RANGE` rewrites them to what is stamped today, the one verb\n\
+        so far. `trailers --update RANGE` and `--range` are retired, refused\n\
+        naming it.")]
     Trailers(trailers::TrailersArgs),
 }
 
@@ -1038,11 +1029,24 @@ fn main() -> ExitCode {
         Commands::Commit(args) => args.dispatch(&mut ctx),
         Commands::Squash(args) => args.dispatch(&mut ctx),
         Commands::Merge(args) => args.dispatch(&mut ctx),
-        Commands::MoveBookmark(args) => args.dispatch(&mut ctx),
-        Commands::DeleteBookmark(args) => args.dispatch(&mut ctx),
+        Commands::Bookmark(args) => args.dispatch(&mut ctx),
+        Commands::MoveBookmarkOld { .. } => {
+            error!(
+                "move-bookmark: retired, a bookmark's verbs being `vc-x1 bookmark`'s: `vc-x1 \
+                 bookmark move NAME TARGET`, the name and the target positionals."
+            );
+            ExitCode::FAILURE
+        }
+        Commands::DeleteBookmarkOld { .. } => {
+            error!(
+                "delete-bookmark: retired, a bookmark's verbs being `vc-x1 bookmark`'s: `vc-x1 \
+                 bookmark delete NAME`, the name a positional."
+            );
+            ExitCode::FAILURE
+        }
         Commands::OpenOld { .. } => {
             error!(
-                "open: retired, a cycle's acts being `vc-x1 cycle`'s: `vc-x1 cycle plan start --title \
+                "open: retired, a cycle's acts being `vc-x1 cycle`'s: `vc-x1 cycle plan start \
                  \"<cycle title>\"` makes the bookmark and the record, and `--no-record` the \
                  bookmark alone."
             );
@@ -1074,6 +1078,23 @@ mod tests {
         assert!(matches!(open.command, Some(Commands::OpenOld { .. })));
         let land = Cli::try_parse_from(["vc-x1", "land", "-s", "b", "--onto", "main"]).expect("p");
         assert!(matches!(land.command, Some(Commands::LandOld { .. })));
+    }
+
+    /// `move-bookmark` and `delete-bookmark` are retired: each still
+    /// parses, hidden, with any arguments, for its refusal to name
+    /// `bookmark`'s verb.
+    #[test]
+    fn the_hyphenated_bookmark_commands_are_retired() {
+        let mv =
+            Cli::try_parse_from(["vc-x1", "move-bookmark", "--bookmark", "b", "--target", "@"])
+                .expect("parses");
+        assert!(matches!(mv.command, Some(Commands::MoveBookmarkOld { .. })));
+        let del = Cli::try_parse_from(["vc-x1", "delete-bookmark", "--bookmark", "b", "-s", "w"])
+            .expect("parses");
+        assert!(matches!(
+            del.command,
+            Some(Commands::DeleteBookmarkOld { .. })
+        ));
     }
 
     #[test]

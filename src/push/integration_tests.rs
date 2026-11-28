@@ -334,7 +334,7 @@ fn push_refuses_what_names_no_one_commit_and_name() {
     let err = push(&mut test_ctx(), &params)
         .expect_err("not at REV")
         .to_string();
-    assert!(err.contains("`vc-x1 move-bookmark`"), "{err}");
+    assert!(err.contains("`vc-x1 bookmark move`"), "{err}");
 
     params.scope = RepoScope::Sides(Scope(vec![Side::Bot]));
     params.bookmark = None;

@@ -52,6 +52,7 @@ use log::{LevelFilter, debug, info, warn};
 use crate::common::resolve_scoped_repos;
 use crate::context::Context;
 use crate::jj;
+use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, repo_scope_parser,
 };
@@ -63,7 +64,7 @@ use crate::subcommand::SubcommandRunner;
 /// bookmark as needed, then reposition `@` onto it. On any failure
 /// the starting state of every repo is restored via `jj op restore`.
 ///
-/// Repo set is resolved from `-s`, required, and `-R`, optional,
+/// Repo set is resolved from `-s`, defaulted when not given, and `-R`, optional,
 /// by the resolver every scoped command shares:
 ///
 /// - `-s w|a|b`: the sides of the dual workspace `-R`, or the cwd,
@@ -115,17 +116,16 @@ pub struct SyncArgs {
     #[arg(short = 'R', long = "repo", value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repo(s) to sync, required: `w|work`, `a|agent`,
+    /// Which repo(s) to sync: `w|work`, `a|agent`,
     /// `b|both` of a dual workspace, or `p|por`, a plain repo.
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(ALL_REPO_SCOPES),
-        required = true,
-        help = format!("Which repo(s) to sync, required: {REPO_SCOPE_FORMS}")
+        help = format!("Which repo(s) to sync: {REPO_SCOPE_FORMS} {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 }
 
 /// Inputs to the sync op, flat, owned, clap-free.
@@ -140,7 +140,7 @@ pub struct SyncArgs {
 ///   `reposition_work`).
 /// - `dry_run`: `--dry-run`, look only (see `look_repos`).
 /// - `repo`: `-R/--repo`, where (None => the cwd).
-/// - `scope`: `-s`, which repos, required
+/// - `scope`: `-s`, which repos, its default resolved
 ///   ([`resolve_scoped_repos`]).
 pub struct SyncParams {
     pub quiet: bool,
@@ -163,7 +163,7 @@ impl From<&SyncArgs> for SyncParams {
             force: a.force,
             dry_run: a.dry_run,
             repo: a.repo.clone(),
-            scope: a.scope.clone(),
+            scope: crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "sync"),
         }
     }
 }
