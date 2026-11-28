@@ -64,7 +64,7 @@ use crate::subcommand::SubcommandRunner;
 /// Captures a repo's trailing working-copy writes into the last
 /// commit and publishes it. A push that would be forced, an
 /// already-pushed commit rewritten, asks first, and `--yes` answers.
-/// `-s` is required: `squash-push -s a` is the
+/// `-s`, `b` in a dual workspace by default: `squash-push -s a` is the
 /// agent repo's session tail folded and pushed, `-s w` or `-s b`
 /// the fold-and-publish that asks nothing, and `-s p` a plain repo.
 #[derive(Args, Debug)]

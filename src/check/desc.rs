@@ -5,8 +5,8 @@
 //! Read-only diagnostic; exits non-zero if any commit has issues.
 //! The bot's "did the ochid wiring stay consistent?" check.
 //!
-//! The first command under the scope rule: `-s` is required and
-//! says whose commits are checked, `w`, `a`, or `b` for both
+//! The first command under the scope rule: `-s`, `b` in a dual
+//! workspace by default, says whose commits are checked, `w`, `a`, or `b` for both
 //! directions, one table per side under its label, and `-R` is
 //! optional and says where. `-s p` is refused, since a plain repo
 //! has no other repo to check against.

@@ -141,8 +141,8 @@ vc-x1 desc [-r REVISION] [-n COMMITS]  # Show full description of a commit
 vc-x1 chid [-r REVISION] [-n COMMITS]  # Print changeID(s) for a revision
 vc-x1 show [-r REVISION] [-n COMMITS]  # Show commit details and diff summary
 vc-x1 status [-s SCOPE] [-R PATH]          # Working-copy status by scope, w|a|b|p, and the clean verdict (alias st)
-vc-x1 lookup [-s S] --line FILE:LINE     # The other repo's window for a line in this one
-vc-x1 agent-session --file F [OPTS]      # Display a session transcript as a conversation
+vc-x1 lookup [-s S] FILE:LINE            # The other repo's window for a line in this one
+vc-x1 agent-session FILE [OPTS]          # Display a session transcript as a conversation
 vc-x1 check desc [OPTS]                   # Check commit descriptions' trailers
 vc-x1 fix-desc [OPTS]                     # Fix commit descriptions (dry-run default)
 vc-x1 check todo [--file F]               # Check todo-file entry numbering
@@ -151,20 +151,20 @@ vc-x1 check config [OPTS]                 # Check the config files against the s
 vc-x1 check anchors [OPTS]                # Check a markdown file's own links
 vc-x1 check agent [OPTS]                  # Check the agent repo is published
 vc-x1 config [OPTS]                       # Print the settable config keys
-vc-x1 clone --from URL [--name N] [OPTS]  # Clone a project, dual or with -s por plain
+vc-x1 clone FROM [--name N] [OPTS]       # Clone a project, dual or with -s por plain
 vc-x1 init T [OPTS]                        # Create a project, dual or with -s por plain
 vc-x1 symlink [--target P] [OPTS]         # Create Claude Code project symlink
-vc-x1 repo delete|rename|move -s b ...    # Remove, rename, or move a workspace whole
+vc-x1 repo delete|rename|move ...         # Remove, rename, or move a workspace whole
 vc-x1 sync [OPTS]                          # Fetch + sync a repo, or both, to its remote
-vc-x1 squash-push -s a [--bookmark NAME]  # Squash @ into @-, advance a bookmark, push
-vc-x1 commit -s b --title T --body B       # Commit both working copies as a rung's pair
+vc-x1 squash-push [-s a] [--bookmark NAME]  # Squash @ into @-, advance a bookmark, push
+vc-x1 commit --title T --body B            # Commit both working copies as a rung's pair
 vc-x1 cycle plan start|commit, ladder|status|close|squash|land|push  # Run a cycle's stages
 vc-x1 rung next|stop|commit                # Start, leave, or commit a cycle's rung
-vc-x1 trailers --update [--range R]        # Rewrite a range's trailers to what is stamped today
-vc-x1 squash -s b [--title T --body B]     # Fold the working copies into the pair
-vc-x1 merge -s w --target T --from S...    # Add sources to a target's parents, keeping its change
-vc-x1 move-bookmark -s w --bookmark B --target T  # Point an existing bookmark at a commit, locally
-vc-x1 push -s b [-r REV] [--bookmark NAME] # Publish a rung's pair, or a name for a commit made
+vc-x1 trailers --update RANGE              # Rewrite a range's trailers to what is stamped today
+vc-x1 squash [--title T --body B]          # Fold the working copies into the pair
+vc-x1 merge TARGET FROM...                 # Add sources to a target's parents, keeping its change
+vc-x1 bookmark create|move|rename|delete ...  # Make, move, rename, or delete a bookmark
+vc-x1 push [-r REV] [--bookmark NAME]      # Publish a rung's pair, or a name for a commit made
 vc-x1 version                              # Report vc-x1, agent-files, jj-lib, jj, and jj-data versions
 vc-x1 agent-files version                  # Print the workspace's agent-files set version, bare
 vc-x1 agent-files diff [--from A] [--to B]  # Name the set files that differ between two copies of the set
@@ -406,17 +406,21 @@ remains single-repo.
 
 The write commands, and `status`, take `-s` as one of four scopes: `w|work` the work repo, `a|agent`
 the agent repo, `b|both` the pair, and `p|por` a Plain Old Repo, one repo with no pair, the one
-`-R` names. `-s` is required wherever a write command takes it, so none guesses which repos it
-acts on, and each takes the scopes that make sense for it, refusing the others with the reason.
+`-R` names. `-s` is optional, its default `b` when the command runs in either side of a dual
+workspace and `p` anywhere else, a plain repo nested in a workspace's tree among them, so a default
+never reaches past the repo it runs in, and the command says the scope it defaulted to. `merge` and
+`bookmark`'s verbs default to `w` in a dual workspace, and `repo`'s commands read the default from
+the workspace they are given. Each takes the scopes that make sense for it, refusing the others with
+the reason.
 
 Scopes: `w`=work, `a`=agent, `b`=both, `p`=por.
 
 | Command | Scopes | Why the subset |
 |---|---|---|
-| `sync`, `squash`, `squash-push`, `push`, `status`, `move-bookmark`, `delete-bookmark` | `w a b p` | |
+| `sync`, `squash`, `squash-push`, `push`, `status`, `bookmark` | `w a b p` | |
 | `check desc` | `w a b` | a plain repo has no other repo to check its descriptions against |
 | `commit` | `w a b p` | `a` refused with a REV, and on an agent `@` paired to a work commit |
-| `cycle` | `w b p` | required with `close`, `land`, and `push` and taken by no other stage, `w` refused with `land` and `push`, which could publish trailers naming agent commits left unpublished |
+| `cycle` | `w b p` | taken with `close`, `land`, and `push` and by no other stage, `w` refused with `land` and `push`, which could publish trailers naming agent commits left unpublished |
 | `merge` | `w p` | the agent repo never holds a merge |
 
 The rule: a scope is valid when what it publishes names nothing it leaves unpublished. A commit made
@@ -477,7 +481,7 @@ status: dirty: work @ has changes
 ### lookup
 
 Show the lines in the other repo that a line in this one relates to. `vc-x1 lookup [-s SCOPE]
---line FILE:LINE` takes a line as an editor, a compiler, or grep prints it, places the file on one
+FILE:LINE` takes a line as an editor, a compiler, or grep prints it, places the file on one
 side of the workspace, and resolves it to the window on the other side, work-to-transcript or
 transcript-to-work. The requirements are in [What the lookup command
 needs](notes/transcript-write.md#what-the-lookup-command-needs).
@@ -486,9 +490,9 @@ needs](notes/transcript-write.md#what-the-lookup-command-needs).
   file's path. Named, a `FILE` that does not exist relative to the current directory is taken
   relative to that side's repo root, so a repo-relative path works from anywhere once the side is
   said. A named side the path disagrees with is an error, never a hint.
-- `--line FILE:LINE` splits at its last colon, so a path holding a colon still parses, and the line
-  must exist in the file on disk. The old `[SCOPE] FILE:LINE` positionals are refused, naming `-s`
-  and `--line`.
+- `FILE:LINE` splits at its last colon, so a path holding a colon still parses, and the line must
+  exist in the file on disk. The retired `--line` is refused naming the positional, and the older
+  `SCOPE FILE:LINE` naming `-s`.
 - The workspace is `-R`/`--repo` when given, else found from the file.
 - `-r`/`--revision REV` reads the line from the file as of REV instead of from disk, for a line
   the working copy no longer holds, such as a cycle-record line the next opening deleted.
@@ -527,10 +531,10 @@ window  design.md:3-3
 ```
 
 ```
-vc-x1 lookup --line TODO.md:53                   # the side inferred from the path
+vc-x1 lookup TODO.md:53                   # the side inferred from the path
 vc-x1 lookup -s agent --line e355f8b2.jsonl:1200  # repo-relative under the agent repo
 vc-x1 lookup -s work --line TODO.md:53 -R ../proj # a workspace elsewhere
-vc-x1 lookup --line TODO.md:11 -r main-          # the line as of a revision
+vc-x1 lookup TODO.md:11 -r main-          # the line as of a revision
 ```
 
 ### agent-files
@@ -671,7 +675,8 @@ Display a Claude Code session transcript (`.claude/<uuid>.jsonl`) as a readable 
 transcript format is undocumented and evolves, so parsing is tolerant: unknown entry types are
 skipped and counted, and malformed lines (e.g. a live session's truncated last line) warn to
 stderr and never
-fail the run.
+fail the run. `vc-x1 agent-session FILE` names the transcript as a positional, and the retired
+`--file` is refused naming it.
 
 For what the transcript format looks like (entries, entry types, the `.`/`[]` field notation) and an
 example that walks a small sample through these commands, see
@@ -711,23 +716,23 @@ items = "headers,user,assistant,tool,summary"
 
 ```
 # Default conversation view
-vc-x1 agent-session --file .claude/<uuid>.jsonl
+vc-x1 agent-session .claude/<uuid>.jsonl
 
 # Everything: thinking, tool results, meta/system too
-vc-x1 agent-session --all --file F
+vc-x1 agent-session --all F
 
 # Prompts only: what was asked, nothing else
-vc-x1 agent-session --none --user --file F
+vc-x1 agent-session --none --user F
 
 # Default view minus tool calls and headers
-vc-x1 agent-session --no-tool --no-headers --file F
+vc-x1 agent-session --no-tool --no-headers F
 
 # Slices by source JSONL line (same unit in every view)
-vc-x1 agent-session --lines 40 --file F      # first 40 source lines
-vc-x1 agent-session --lines -15 --file F     # last 15 source lines
-vc-x1 agent-session --lines 100,20 --file F  # 20 lines from Index 100
-vc-x1 agent-session --lines 100,-20 --file F # 20 lines ending at Index 100
-vc-x1 agent-session --lines 0 --file F       # stats summary only
+vc-x1 agent-session --lines 40 F      # first 40 source lines
+vc-x1 agent-session --lines -15 F     # last 15 source lines
+vc-x1 agent-session --lines 100,20 F  # 20 lines from Index 100
+vc-x1 agent-session --lines 100,-20 F # 20 lines ending at Index 100
+vc-x1 agent-session --lines 0 F       # stats summary only
 ```
 
 | Flag | Description |
@@ -763,16 +768,16 @@ first line. `--fields`/`--unknown` ignore item flags, and `--raw` conflicts with
 
 ```
 # What does this format actually contain today?
-vc-x1 agent-session --fields --file F
+vc-x1 agent-session --fields F
 
 # What don't we model yet / what did Anthropic add?
-vc-x1 agent-session --unknown --file F
+vc-x1 agent-session --unknown F
 
 # Inspect one entry in full (source line 42)
-vc-x1 agent-session --raw --lines 42,1 --file F
+vc-x1 agent-session --raw --lines 42,1 F
 
 # Walk a region line by line, fields-table style
-vc-x1 agent-session --per-line --lines 40,5 --file F
+vc-x1 agent-session --per-line --lines 40,5 F
 ```
 
 ### check
@@ -787,8 +792,8 @@ lints, and tests, is the project's own task ([Build and install](#build-and-inst
 
 ### check desc
 
-Read-only scan of commit descriptions against the other repo. `-s` is required and says whose
-commits are checked: `w` the work repo's against the agent repo, `a` the reverse, `b` both
+Read-only scan of commit descriptions against the other repo. `-s`, `b` by default in a dual
+workspace, says whose commits are checked: `w` the work repo's against the agent repo, `a` the reverse, `b` both
 directions, one table per side under its label. `-R` is optional and says where, a path anywhere in
 the workspace, the cwd without it. `-s p` is refused, a plain repo having no other repo. The other
 repo is the workspace's other side, or `--other-repo` for one side. Reports status per commit:
@@ -1238,33 +1243,33 @@ Code symlink.
 
 ```
 # Clone using a full URL
-vc-x1 clone --from git@github.com:owner/my-project.git
-vc-x1 clone --from https://github.com/owner/my-project
+vc-x1 clone git@github.com:owner/my-project.git
+vc-x1 clone https://github.com/owner/my-project
 
 # A slashed source with no path prefix (`owner/my-project`) is
 # refused: it reads equally as a path and as the retired owner/name
 # shorthand.
 
 # Clone with a custom directory name
-vc-x1 clone --from https://github.com/owner/my-project --name my-local-name
+vc-x1 clone https://github.com/owner/my-project --name my-local-name
 
 # A plain repo, no agent repo
-vc-x1 clone --from https://github.com/owner/my-project -s por
+vc-x1 clone https://github.com/owner/my-project -s por
 
 # Preview without executing
-vc-x1 clone --from https://github.com/owner/my-project --dry-run
+vc-x1 clone https://github.com/owner/my-project --dry-run
 ```
 
 | Flag | Description |
 |------|-------------|
-| `--from <URL\|PATH>` | The source to clone, required |
-| `--name <NAME>` | Destination directory name in the current directory [default: derived from `--from`] |
+| `<FROM>` | The source to clone, a URL or a path, required |
+| `--name <NAME>` | Destination directory name in the current directory [default: derived from FROM] |
 | `-s, --scope <SCOPE>` | `both`, a dual workspace, or `por`, a plain repo [default: both] |
 | `--dry-run` | Show what would be done without executing |
 | `-v, --verbose` | Verbose output |
 
-The old `<TARGET> [NAME]` positionals are refused, naming `--from` and `--name`, and `--por` is
-refused, naming `--scope por`. Requires `jj` to be installed.
+The retired `--from` is refused naming the positional FROM, the older `FROM NAME` naming `--name`,
+and `--por` naming `--scope por`. Requires `jj` to be installed.
 
 ### init
 
@@ -1516,7 +1521,7 @@ vc-x1 repo delete -s b --local-repos --yes ~/tmp/my-test
 
 | Flag | Description |
 |------|-------------|
-| `-s, --scope <SCOPE>` | `b` a dual workspace, `p` a plain repo, required |
+| `-s, --scope <SCOPE>` | `b` a dual workspace, `p` a plain repo [default: read from the workspace PATH names] |
 | `--local-repos` | Also remove the bare repos the `origin`s are, paths on this machine |
 | `--yes` | Remove without asking |
 | `--dry-run` | Print the plan and remove nothing |
@@ -1565,7 +1570,7 @@ vc-x1 repo rename -s a --yes .agent-session .agentsession
 
 | Flag | Description |
 |------|-------------|
-| `-s, --scope <SCOPE>` | `b` or `w` the workspace whole, `a` the agent directory alone, `p` a plain repo, required |
+| `-s, --scope <SCOPE>` | `b` or `w` the workspace whole, `a` the agent directory alone, `p` a plain repo [default: read from the workspace CURRENT names] |
 | `--yes` | Rename without asking |
 | `--local` | Commit the edits and push nothing |
 | `--dry-run` | Print the plan and change nothing |
@@ -1735,7 +1740,7 @@ workspace root and resolves both repos by absolute path.
 
 | Flag | Description |
 |------|-------------|
-| `-s, --scope <SCOPE>` | Required: `w|work`, `a|agent`, `b|both` of a dual workspace, or `p|por`, a plain repo |
+| `-s, --scope <SCOPE>` | `w|work`, `a|agent`, `b|both` of a dual workspace, or `p|por`, a plain repo [default: `b` in either side of a dual workspace, `p` elsewhere] |
 | `-R, --repo <PATH>` | Where: a path in the workspace, or the plain repo [default: the cwd] |
 | `-q, --quiet` | Suppress all output, exit code signals result (for scripts) |
 | `--bookmark <NAME>` | Bookmark to sync in the work repo (bot repo always syncs `main`) [default: main] |
@@ -1815,8 +1820,8 @@ vc-x1 squash-push -s a --dry-run
 vc-x1 squash-push -s w --bookmark feature --yes
 ```
 
-`-s` is required and `-R` optional, as for every write command: `-s` says which repos, `-R` says
-where, a path anywhere in the workspace for `w|a|b` or the plain repo itself for `p`, and the cwd
+`-s` and `-R` are optional, as for every write command: `-s` says which repos, `b` by default in a
+dual workspace and `p` elsewhere, `-R` says where, a path anywhere in the workspace for `w|a|b` or the plain repo itself for `p`, and the cwd
 without it. See [Repo set resolution](#sync) under `sync`.
 
 A run that folds into an unpublished commit, as after a local Land, pushes a fast-forward:
@@ -1989,13 +1994,14 @@ rung: `plan start` and `plan commit`, the plan a phase of its own and its commit
 `rung next` and `rung commit` for each work rung, then `close`, its shape a trapezoid, `--linear`,
 or `--squash` one commit, then `land` and `push`, with `ladder` to rewrite the ladder and `status` to
 say where the cycle stands. A later stage chains as a flag, so `cycle close main -s b --land --push`
-closes, lands, and publishes in one invocation. `-s` is required with `close`, `land`, and `push`,
-as on every command that writes, and the other stages take none.
+closes, lands, and publishes in one invocation. `-s` is taken with `close`, `land`, and `push`, as on
+every command that writes, `b` by default with an agent repo and `p` without, and the other stages
+take none.
 
 ```bash
-vc-x1 cycle plan start --title "feat: a cycle" --ver 0.86.0-0  # the bookmark, the record, the version
-vc-x1 cycle plan start --title "feat: a cycle" --no-record     # the bookmark alone
-vc-x1 cycle plan start --title "feat: a cycle" --dry-run       # say each edit, make none
+vc-x1 cycle plan start "feat: a cycle" --ver 0.86.0-0  # the bookmark, the record, the version
+vc-x1 cycle plan start "feat: a cycle" --no-record     # the bookmark alone
+vc-x1 cycle plan start "feat: a cycle" --dry-run       # say each edit, make none
 vc-x1 cycle ladder                                      # the ladder, from the rung headings
 vc-x1 cycle plan commit -s b                            # the plan committed, the opening
 vc-x1 rung next --ver 0.86.0-1                          # start the first work rung
@@ -2163,7 +2169,7 @@ bookmark or its flags worked out:
   Several such bookmarks are refused, naming them.
 - Nothing to publish is said, and exits 0.
 
-`-s` is required, `b` or `p`, `w` alone being refused as it is for a Land.
+`-s` is `b` or `p`, the workspace's by default, `w` alone being refused as it is for a Land.
 
 The agent commit a Land makes carries the last commit's text and one `ochid:` per work commit
 naming the agent `@`, oldest first, none when every rung is a pair. The links the cycle's commits
@@ -2299,8 +2305,8 @@ trailer.
 - The cycle's bookmark is the one advanced, the slug of the title in `## In Progress` or
   `--bookmark`'s, so no other bookmark on the line moves.
 
-`-s` is required: `b` makes the pair, `w` the work half with the agent half left to `push`, and
-`p` a plain repo's commit. A scope the workspace does not fit, `p` in a dual workspace or `b` in a
+`-s`, `b` by default with an agent repo and `p` without: `b` makes the pair, `w` the work half with
+the agent half left to `push`, and `p` a plain repo's commit. A scope the workspace does not fit, `p` in a dual workspace or `b` in a
 plain repo, is refused. `--push` publishes the rung on the cycle's bookmark, a draft push. Refused
 before the ladder is written: a rung committed already, which [`squash`](#squash) continues, an
 empty work `@`, and a work rung with no body. `--dry-run` prints the descriptions and commits
@@ -2316,7 +2322,7 @@ A cycle of one commit is planned as any cycle, its plan's bookends and one work 
 commit by `cycle close --squash`:
 
 ```bash
-vc-x1 cycle plan start --title "fix: a typo" --ver 0.86.1-0  # the bookends, as for any cycle
+vc-x1 cycle plan start "fix: a typo" --ver 0.86.1-0  # the bookends, as for any cycle
 # one ##### heading under #### Rungs, between the bookends
 vc-x1 cycle plan commit -s b                                 # the opening
 vc-x1 rung next --ver 0.86.1-1                               # the one rung
@@ -2370,9 +2376,9 @@ Linking](#cross-repo-linking-with-git-trailers)), only their descriptions changi
 unchanged. It is how a cycle or a test repo moves to a new protocol, and a Land runs the same pass.
 
 ```bash
-vc-x1 trailers --update --range main..@- --dry-run   # print each description, a cycle's
-vc-x1 trailers --update --range main..@-             # rewrite them
-vc-x1 trailers --update --range ..@- --ignore-immutable  # a whole history, main@origin's included
+vc-x1 trailers --update main..@- --dry-run   # print each description, a cycle's
+vc-x1 trailers --update main..@-             # rewrite them
+vc-x1 trailers --update ..@- --ignore-immutable  # a whole history, main@origin's included
 ```
 
 Each `ochid:` becomes the 12-character change id, an older 8 or 32-character id or a SHA naming one
@@ -2380,10 +2386,10 @@ agent commit being expanded, with `orepo:` stamped above it and any `ocid:` and 
 trailer holds a SHA, so the range need not go oldest first and there is no cascade. A commit with no
 `ochid:` has no partner to link and is only named in the summary. A trailer naming nothing that
 resolves, a `lost` or an old short id, is left as it is, with no guessing. A trailer `vc-x1` does not
-stamp is kept, below the ones it does. `--range` is required and taken as written, since no base is
-assumed. A commit in jj's `immutable()`, `main@origin` among them, is refused without
-`--ignore-immutable`, as jj refuses it, and a mutable one, a cycle's bookmark pushed for a backup
-among them, is rewritten.
+stamp is kept, below the ones it does. The range, RANGE, is required and taken as written, since no
+base is assumed, and the retired `--range` is refused naming it. A commit in jj's `immutable()`,
+`main@origin` among them, is refused without `--ignore-immutable`, as jj refuses it, and a mutable
+one, a cycle's bookmark pushed for a backup among them, is rewritten.
 
 ### squash
 
@@ -2399,7 +2405,8 @@ vc-x1 squash -s b --title "feat: ..." --body @tmp/body.md   # and rewrite the de
 vc-x1 squash -s p -R ../other                        # a plain repo's @ into its @-
 ```
 
-`-s` is required and `-R` optional. The agent side goes by where the partner stands: committed by
+`-s` is `b` by default in a dual workspace and `p` elsewhere, and `-R` optional. The agent side goes
+by where the partner stands: committed by
 `commit -s b`, so the journal folds into it, or pending after `commit -s w`, so the journal already
 is the partner and push commits it. A published side goes by where it was published:
 
@@ -2425,18 +2432,20 @@ Add the sources named to one target commit's parents, after the ones it has, kee
 own change, description, and change id, so its trailer stays right. The target's tree becomes the
 merge of all its parents with its own change applied, `jj rebase -r <target> -o <p1> ... -o <s1>
 ...`. One target, empty or not, and N sources, with no assumption about where either lives: each
-`--from` is a revset of one or more commits, a bookmark, `main`, a change id, an earlier merge, a
-root, added oldest first. Merging sources one at a time and all at once give the same tree.
+FROM is a revset of one or more commits, a bookmark, `main`, a change id, an earlier merge, a root,
+added oldest first. Merging sources one at a time and all at once give the same tree.
 
 ```
-vc-x1 merge -s w --target @ --from A --from B          # two lines of work into @
-vc-x1 merge -s w --target @ --from C                   # one more, after A and B
-vc-x1 merge -s w --target X --from 'bookmarks(glob:"f-*")'  # every bookmark matching, at once
-vc-x1 merge -s w --target @ --from main --dry-run      # say what it would do
+vc-x1 merge @ A B                          # two lines of work into @
+vc-x1 merge @ C                            # one more, after A and B
+vc-x1 merge X 'bookmarks(glob:"f-*")'      # every bookmark matching, at once
+vc-x1 merge @ main --dry-run               # say what it would do
+vc-x1 merge -s p -R ../other @ main        # a plain repo
 ```
 
-`-s`, `--target`, and `--from` are required, `-s` being `w` or `p`, since the agent repo never
-holds a merge. A source that is already a parent is skipped, and a merge adding nothing changes
+TARGET and one FROM or more are required positionals, and the retired `--target` and `--from` are
+refused naming them. `-s` is `w` or `p`, since the agent repo never holds a merge, `w` by default in
+a dual workspace and `p` elsewhere. A source that is already a parent is skipped, and a merge adding nothing changes
 nothing. Removing a parent is not a merge: `jj undo` takes back the last one, and `jj rebase -r
 <target> -o ...` sets any parents. Refused: a source that is the target or below it, a cycle, and
 a target in jj's `immutable()`, under jj's aliases and yours, unless `--ignore-immutable`, as `jj`
@@ -2445,47 +2454,50 @@ takes approval like any other. Reported and allowed: a conflicted result, left a
 with `jj resolve --list` named. A source that is an ancestor of another, `main` below the last
 rung, is the no-fast-forward shape a closing is, so it is neither refused nor reported.
 
-### move-bookmark
+### bookmark
 
-Point one existing local bookmark at one commit, `jj bookmark set <bookmark> -r <target>`, the
-repositioning a bookmark needs before it is pushed, since `push` only sets the line's bookmark to
-`@-`. Nothing is pushed.
-
-```
-vc-x1 move-bookmark -s w --bookmark feature --target @-       # forward to the last commit
-vc-x1 move-bookmark -s w --bookmark main --target feature     # main to where feature is
-vc-x1 move-bookmark -s w --bookmark feature --target X --allow-backwards  # off its line
-vc-x1 move-bookmark -s w --bookmark feature --target @- --dry-run         # say what it would do
-vc-x1 move-bookmark -s b --bookmark main --target @- --yes                # main in both repos
-vc-x1 move-bookmark -s p -R ../other --bookmark main --target @-          # any repo, unchecked
-```
-
-`-s`, `--bookmark`, and `--target` are required. `-s w` moves the work repo's bookmark. `-s a`, the
-agent repo, and `-s b`, both, take `--yes`, since the agent repo's `main` is otherwise set by push's
-agent half: the same name in each, the target resolved in each, and every repo checked before any
-moves. `-s p` takes the repo from `-R`, required, as it is, with none of the workspace's checks, so
-it moves a bookmark in either side of a dual workspace or any jj repo, and careful use is yours.
-The bookmark must already exist, none being created, and the target is a revset of exactly one
-commit, a bookmark or a rev. A move backward or sideways, leaving
-commits off the bookmark's line, is refused unless `--allow-backwards`, as `jj` refuses it, and a
-bookmark already at the target is left as it is.
-
-### delete-bookmark
-
-Delete one bookmark locally and on `origin`, the disposal a cycle's bookmark gets at Land, `jj
-bookmark delete` and its push in one invocation. The remote goes first, so a failed push leaves the
-local bookmark, and a side already gone is no error, so a rerun finishes the job. The commits stay,
-and the commit the bookmark was at is printed so it can be recreated.
+A bookmark's verbs, each a subcommand and each value a positional: `create`, `move`, `rename`, and
+`delete`. `-s` is `w` by default in either side of a dual workspace, the work repo being where a
+cycle's bookmarks live and the agent repo needing none, and `p` elsewhere. `-s p` takes the repo
+from `-R`, required, as it is, with none of the workspace's checks, so it acts in either side of a
+dual workspace or in any jj repo, and careful use is yours. `move-bookmark` and `delete-bookmark`
+are retired, each refused naming its verb.
 
 ```bash
-vc-x1 delete-bookmark -s w --bookmark feat-a-cycle                # local and on origin
-vc-x1 delete-bookmark -s w --bookmark feat-a-cycle --skip local   # origin only
-vc-x1 delete-bookmark -s w --bookmark feat-a-cycle --skip remote  # local only
-vc-x1 delete-bookmark -s p -R ../other --bookmark old --dry-run   # print, delete nothing
+vc-x1 bookmark create feature                 # a new bookmark at @
+vc-x1 bookmark create feature @-              # at @-, a revset of exactly one commit
+vc-x1 bookmark move feature @-                # forward to the last commit
+vc-x1 bookmark move main feature              # main to where feature is
+vc-x1 bookmark move feature X --allow-backwards   # off its line
+vc-x1 bookmark move main @- -s b --yes        # main in both repos
+vc-x1 bookmark move main @- -s p -R ../other  # any repo, unchecked
+vc-x1 bookmark rename old new                 # locally, a published old left on origin
+vc-x1 bookmark rename old new --push          # and on origin, new pushed and old deleted there
+vc-x1 bookmark delete feat-a-cycle            # local and on origin
+vc-x1 bookmark delete feat-a-cycle --skip local   # origin only
+vc-x1 bookmark delete feat-a-cycle --skip remote  # local only
+vc-x1 bookmark delete old -s p -R ../other --dry-run  # print, delete nothing
 ```
 
-`-s` is required: `w` the work repo, `a` the agent repo, `b` both, and `p` the repo `-R` names, as
-it is.
+- `create NAME [REV]` makes a new local bookmark at REV, `@` by default, as `jj bookmark create`
+  does. A name in use is refused, `move` being for that. Nothing is pushed.
+- `move NAME TARGET` points an existing local bookmark at one commit, `jj bookmark set NAME -r
+  TARGET`, the repositioning a bookmark needs before it is pushed, since `push` only sets the line's
+  bookmark to `@-`. The target is a revset of exactly one commit, a bookmark or a rev. A move
+  backward or sideways, leaving commits off the bookmark's line, is refused unless
+  `--allow-backwards`, as `jj` refuses it, and a bookmark already at the target is left as it is.
+  Nothing is pushed.
+- `rename OLD NEW` gives a local bookmark a new name at the commit it is at, as `jj bookmark rename`
+  does, OLD missing or NEW in use refused. A published OLD stays on `origin` under its old name, and
+  is said so, unless `--push`, which pushes NEW and then deletes OLD there, a publish taking its own
+  approval.
+- `delete NAME` deletes one bookmark locally and on `origin`, the disposal a cycle's bookmark gets
+  at Land, `jj bookmark delete` and its push in one invocation. The remote goes first, so a failed
+  push leaves the local bookmark, and a side already gone is no error, so a rerun finishes the job.
+  The commits stay, and the commit the bookmark was at is printed so it can be recreated.
+- `move` and `rename` in the agent repo, `-s a` or `-s b`, take `--yes`, since the agent repo's
+  `main` is otherwise set by push's agent half. With `-s b` each verb acts in both repos, the same
+  name in each and the target resolved in each, every repo checked before any changes.
 
 ### push
 
@@ -2519,7 +2531,7 @@ push says so. What push refuses, with both repos as they were:
 - two bookmarks on the line and none named, or a named one not on the line
 - a `-r` of several commits, the working copy, which `commit` turns into a commit, or the root,
   which has nothing to publish, and a `-r` with no bookmark at it and none named, or with a
-  `--bookmark` that is elsewhere, which `move-bookmark` moves
+  `--bookmark` that is elsewhere, which `bookmark move` moves
 - `-r` with `-s a`, the agent half publishing the agent `main`
 - the old positional, naming `--bookmark` or `-r`, the one it was
 
@@ -2550,7 +2562,7 @@ caller asked, since jj-lib forces every push. See the protocol's
 
 | Flag | Description |
 |------|-------------|
-| `-s, --scope <SCOPE>` | Required: `b|both` the pair, `w|work` the work half, `a|agent` the agent half, `p|por` a plain repo |
+| `-s, --scope <SCOPE>` | `b|both` the pair, `w|work` the work half, `a|agent` the agent half, `p|por` a plain repo [default: `b` in either side of a dual workspace, `p` elsewhere] |
 | `-R, --repo <PATH>` | Where: a path in the workspace, or the plain repo [default: the cwd] |
 | `-r, --revision <REV>` | The commit to publish, one: `@-` the pair, any other a name alone [default: `@-`] |
 | `--bookmark <NAME>` | Its name on the remote: a bookmark on the line, one at REV, or a new name created there [default: the line's, or the one at REV] |

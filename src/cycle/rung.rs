@@ -68,8 +68,8 @@ pub enum RungCommand {
         the pair, each half stamped with the other's change id. The ladder\n\
         is rewritten into the commit, the rung `(done)` and none current,\n\
         so the next rung starts by `rung next`, and the cycle's bookmark is\n\
-        the one advanced. A work rung gives --body, the text or @PATH. -s is required: `b`\n\
-        the pair, `w` the work half alone, `p` a plain repo's commit. --push\n\
+        the one advanced. A work rung gives --body, the text or @PATH. -s, `b` with an agent\n\
+        repo and `p` without by default: `b` the pair, `w` the work half alone, `p` a plain repo's commit. --push\n\
         publishes the rung on the cycle's bookmark, a draft. With `[version]\n\
         file` and `pattern` in the config, a commit that changes no line of\n\
         the file starting with the pattern is refused, and --same-version\n\

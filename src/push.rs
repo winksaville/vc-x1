@@ -37,7 +37,7 @@
 //! for it, the bookmark at it or a new one: the pair's checks are the
 //! work `@-`'s.
 //!
-//! `-s` is required: `b` both halves, `a` the agent half, `w` the
+//! `-s`, `b` in a dual workspace and `p` elsewhere by default: `b` both halves, `a` the agent half, `w` the
 //! work half, and `p` a plain repo's `@-` on its bookmark, no
 //! trailer asked for.
 

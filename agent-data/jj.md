@@ -111,7 +111,7 @@ hand-write them into a commit body or `--title`/`--body`.
 `vc-x1 rung commit -s b --body "..."` commits both repos with the current rung's title and the body,
 the pair, stamps their trailers ([above](#cross-repo-linking-ochid-trailers)), rewrites the ladder
 into the commit, and stays on this machine, as `cycle plan commit` does for the opening. `-s` is
-required, and `-s w` commits the work repo alone, its trailer naming the agent `@`. `--push`
+`b` by default in a dual workspace, and `-s w` commits the work repo alone, its trailer naming the agent `@`. `--push`
 publishes what was committed, as `vc-x1 push` does, a draft push, and `vc-x1 show -s work -r @-` is
 the look at it before then. `vc-x1 commit -s b --title "..." --body "..."` is the same pair for work
 outside a cycle, where `-r` names a commit below `@`, described in place with its trailer stamped,
@@ -148,7 +148,7 @@ The mechanics behind [Cycles run on a bookmark](../AGENTS.md#cycles-run-on-a-boo
 holds the rule and when it applies, and this one holds the commands
 ([why](rationale.md#cycle-bookmarks-create-and-land)).
 
-**Create**, first at the cycle's plan: `vc-x1 cycle plan start --title "<bare cycle title>"` makes
+**Create**, first at the cycle's plan: `vc-x1 cycle plan start "<bare cycle title>"` makes
 the bookmark on the work `@`, named by the title's slug (the anchor algorithm in
 [Markdown anchor links](notes.md#markdown-anchor-links)), or `--bookmark <NAME>`, and kept local,
 then writes the cycle's record. It refuses a name in use, locally or on `origin`, and a cycle
@@ -176,7 +176,7 @@ before it and silence after ([At rest](../AGENTS.md#at-rest)):
    3 as one, and `cycle close --land <target> -s b --push` the closing too.
    The agent publishes only with the user's permission, and otherwise the user does after the
    session, by `vc-x1 squash-push -s b` ([At rest](../AGENTS.md#at-rest)).
-4. Remote bookmark: `vc-x1 delete-bookmark -s w --bookmark <bookmark> --skip local`, when the topic
+4. Remote bookmark: `vc-x1 bookmark delete <bookmark> -s w --skip local`, when the topic
    was ever pushed.
 5. Install: the install task's release build, its `-V` the smoke check, so the plain name is
    replaced only by what is on the target ([Tasks](../CONTRIBUTING.md#tasks)).

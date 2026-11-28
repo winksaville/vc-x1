@@ -259,7 +259,21 @@ flag refused naming it.
 ##### docs: the agent-files and docs follow the positionals
 
 The agent-files' rule and examples, the Land's `delete-bookmark` among them, `CONTRIBUTING.md`,
-the README, and the scripts name the positionals, the bookmark verbs, and the scope defaults, adopted locally as the agent-files draft `v0.3.1-20`.
+the README, and the scripts name the positionals, the bookmark verbs, and the scope defaults,
+adopted locally as the agent-files draft `v0.3.1-20`.
+
+* The agent-files change one rule's wording, AGENTS.md's "Each names its scope, `-s`", which now
+  says each takes one with its default and the agent names it anyway, its why in `rationale.md`
+  under **Committing vs pushing**. The examples name `cycle plan start "<title>"` and the Land's
+  `bookmark delete`.
+  - The draft is `v0.3.1-20`, the marker file renamed and `CONTRIBUTING.md`'s adoption list
+    dated.
+* The README's command list, scopes table, and each command's section follow: `bookmark` one
+  section in place of `move-bookmark` and `delete-bookmark`, and the `-s` rows naming the default.
+* Found here, about **feat: a command's scope has a default**: the long help of `push`, `commit`,
+  `squash`, `merge`, `rung commit`, and the cycle stages, and several module docs, still said "`-s`
+  is required". That rung changed the flags' short help and missed these. Fixed here, since the
+  rung is local and this is the rung that sweeps the text.
 
 ##### feat: every required argument is a positional closing
 

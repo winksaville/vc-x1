@@ -64,7 +64,7 @@ use crate::subcommand::SubcommandRunner;
 /// bookmark as needed, then reposition `@` onto it. On any failure
 /// the starting state of every repo is restored via `jj op restore`.
 ///
-/// Repo set is resolved from `-s`, required, and `-R`, optional,
+/// Repo set is resolved from `-s`, defaulted when not given, and `-R`, optional,
 /// by the resolver every scoped command shares:
 ///
 /// - `-s w|a|b`: the sides of the dual workspace `-R`, or the cwd,
@@ -140,7 +140,7 @@ pub struct SyncArgs {
 ///   `reposition_work`).
 /// - `dry_run`: `--dry-run`, look only (see `look_repos`).
 /// - `repo`: `-R/--repo`, where (None => the cwd).
-/// - `scope`: `-s`, which repos, required
+/// - `scope`: `-s`, which repos, its default resolved
 ///   ([`resolve_scoped_repos`]).
 pub struct SyncParams {
     pub quiet: bool,

@@ -1233,7 +1233,7 @@ fn scope_letter(scope: &Scope) -> &'static str {
     }
 }
 
-/// Resolve a command's required `-s` and optional `-R` into the
+/// Resolve a command's `-s`, given or defaulted, and optional `-R` into the
 /// repos it acts on, in scope order ([`RepoScope`]). `-R` is only
 /// ever where, and the cwd without it. The write commands' resolver,
 /// and every repo command's once the sweep reaches it.
@@ -1244,7 +1244,7 @@ fn scope_letter(scope: &Scope) -> &'static str {
 ///   error naming `-s p`.
 /// - `Por`: the start is the repo itself, which must be no side of
 ///   a dual workspace: a plain commit on a side is an unpaired
-///   commit, which is what the required `-s` exists to prevent, so
+///   commit, which is what `-s` exists to prevent, so
 ///   the error names the side and the scope to use. A repo under a
 ///   workspace's tree that is neither side is plain.
 pub fn resolve_scoped_repos(

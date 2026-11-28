@@ -116,7 +116,8 @@ pub enum CycleCommand {
         does, on the trapezoid's TARGET when bare, `--land <TARGET>` for\n\
         --linear and --squash, its checks made before the closing is, and\n\
         --push then publishes the target. Without --land, --push is the\n\
-        draft push of the cycle's bookmark. -s is required: `b` the pair, `w`\n\
+        draft push of the cycle's bookmark. -s, `b` with an agent repo and\n\
+        `p` without by default: `b` the pair, `w`\n\
         the work half alone, refused by --squash, `p` a plain repo's commit.\n\
         With `[version] file` and `pattern` in the config, a closing that\n\
         changes no line of the file starting with the pattern is refused, and\n\
@@ -135,7 +136,7 @@ pub enum CycleCommand {
         the cycle's last commit, made from an empty @ and then landed, a\n\
         conflicted one undone and left to you, --title and --body its own.\n\
         --push publishes the target and deletes the cycle's bookmark on\n\
-        origin. -s is required, `b` or `p`.")]
+        origin. -s is `b` or `p`, the workspace's by default.")]
     Land(LandArgs),
 
     /// Publish what the cycle's state calls for
@@ -144,7 +145,7 @@ pub enum CycleCommand {
         closed and not landed, is a draft, and its bookmark is pushed. A\n\
         cycle landed here publishes the target its landmark is on and\n\
         deletes the cycle's bookmark on origin, and with nothing to publish\n\
-        it says so. -s is required, `b` or `p`.")]
+        it says so. -s is `b` or `p`, the workspace's by default.")]
     Push(PushArgs),
 }
 

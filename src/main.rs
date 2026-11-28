@@ -602,8 +602,9 @@ pub(crate) enum Commands {
         \x20          <bookmark>\n\
         \x20 - agent  publish main, the journal folded into a committed\n\
         \x20          partner unless it is already published\n\n\
-        -s is required: `b` both halves, `a` the agent half, `w` the work\n\
-        half, `p` a plain repo's @- on its bookmark. -R is optional and\n\
+        -s, `b` in a dual workspace and `p` elsewhere by default: `b` both\n\
+        halves, `a` the agent half, `w` the work half, `p` a plain repo's\n\
+        @- on its bookmark. -R is optional and\n\
         says where. --bookmark is the line's unless named, as a check or\n\
         as a new name created at @- and pushed tracked.\n\n\
         -r names another commit, already made, and a name alone goes out\n\
@@ -639,7 +640,8 @@ pub(crate) enum Commands {
         A cycle's opening, rungs, closing, and Land are `vc-x1 cycle`'s, which\n\
         makes its commits by this command's code. --opening, --closing, and\n\
         --land are retired, each refused naming its stage.\n\n\
-        -s is required: `b` makes both commits now, `w` the work half with\n\
+        -s, `b` in a dual workspace and `p` elsewhere by default: `b` makes\n\
+        both commits now, `w` the work half with\n\
         the agent half left to push, `a` the agent repo alone, unpaired, with\n\
         no trailer, and `p` a plain repo with no trailer. -R is optional and\n\
         says where. --body is the text, or @PATH to read it from a file.\n\n\
@@ -657,7 +659,8 @@ pub(crate) enum Commands {
         made. A review's fix in the work @ folds into\n\
         the work commit, and the journal into the agent commit, each\n\
         keeping its change id, so both trailers stay right.\n\n\
-        -s is required: `b` both sides, `w` the work side, `a` the agent\n\
+        -s, `b` in a dual workspace and `p` elsewhere by default: `b` both\n\
+        sides, `w` the work side, `a` the agent\n\
         side, `p` a plain repo's @ into its @-. A pending partner, made by\n\
         `commit -s w`, is left for push, as is a published partner's\n\
         journal. A draft, a published commit jj counts mutable, a cycle's\n\
@@ -681,7 +684,8 @@ pub(crate) enum Commands {
         an earlier merge, a root. A source already a parent is skipped, and\n\
         merging one at a time or all at once gives the same tree. `jj undo`\n\
         takes a merge back.\n\n\
-        -s is required: `w` the work repo or `p` a plain repo, the agent\n\
+        -s, `w` in a dual workspace and `p` elsewhere by default: `w` the\n\
+        work repo or `p` a plain repo, the agent\n\
         repo never holding a merge. Refused: a source at or below the target\n\
         and a target in jj's immutable(), unless --ignore-immutable.\n\
         Reported: a conflicted result.")]
