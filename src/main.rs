@@ -771,8 +771,8 @@ pub(crate) enum Commands {
         resolves, a `lost` or a partner gone, is left as it is, and a trailer\n\
         `vc-x1` does not stamp is kept.\n\n\
         --update is required, the one thing this does so far, and so is\n\
-        --range, a revset taken as written, `main..@-` a cycle's and `..@-` a\n\
-        whole history, no base being assumed. A commit in jj's immutable(),\n\
+        RANGE, a revset taken as written, `main..@-` a cycle's and `..@-` a\n\
+        whole history, no base being assumed, `--range` retired for it. A commit in jj's immutable(),\n\
         `main@origin` among them, is refused without --ignore-immutable, and\n\
         a mutable one is rewritten. --dry-run prints each\n\
         description. The work repo alone changes, an agent commit's trailers\n\

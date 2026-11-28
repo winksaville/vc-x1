@@ -218,6 +218,21 @@ NAME [REV]` and `bookmark rename OLD NEW`, the old names refused naming the new 
 `merge` and `trailers` take their required values as flags. Each becomes a positional, `merge
 TARGET FROM` and `trailers RANGE`, the flag refused naming it.
 
+* `merge TARGET FROM...`, the sources one positional or more where `--from` was repeated, and
+  `trailers --update RANGE`.
+* A retired flag is kept, hidden, beside its positional, and refused naming the form,
+  `options_flags/retired_flag.rs` the mirror of `retired_positional.rs`.
+  - The positionals stay plainly required, so the usage line is honest. Making them required unless
+    a retired flag is given let the old form reach the refusal, and printed `[TARGET] [FROM]...`
+    as optional, and a usage override would name `vc-x1` under `vc-x1-dev`.
+  - So the old form whole, `merge --target @ --from main`, is clap's missing `<TARGET> <FROM>...`
+    with the new usage under it, which names the positionals as well, and the flag mixed with the
+    positionals is the refusal. The flags kept hidden is what makes the old form a missing
+    positional rather than clap's unexpected argument.
+* Found: `trailers --update` is a required flag that takes no value, "the one thing this does so
+  far", so the sweep's `--<flag> <V>` finds it not. Its fit is a verb, `trailers update RANGE`, as
+  `bookmark` and `repo` have, a change beyond this rung's plan, left for wink at the review.
+
 ##### feat: lookup, clone, agent-session, and plan start take positionals
 
 The four that clap reads as optional and refuse without their value take it as a positional, the

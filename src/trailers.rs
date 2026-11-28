@@ -41,8 +41,12 @@ pub struct TrailersArgs {
 
     /// The commits, a revset taken as written, `main..@-` a cycle's
     /// and `..@-` a whole history. Required: no base is assumed
-    #[arg(long, value_name = "REVSET", required = true)]
+    #[arg(value_name = "RANGE")]
     pub range: String,
+
+    /// Retired: the range, now the positional RANGE, refused naming it.
+    #[arg(long = "range", value_name = "RETIRED", hide = true)]
+    pub retired_range: Option<String>,
 
     /// Rewrite a commit in jj's `immutable()`, `main@origin` among
     /// them, which is refused without it, a dry run excepted
@@ -73,6 +77,11 @@ impl SubcommandRunner for TrailersArgs {
 
     /// Resolve the workspace's pair.
     fn to_params(&self) -> Result<Self::Params, String> {
+        crate::options_flags::retired_flag::refuse_any(
+            "trailers",
+            &[("--range", self.retired_range.is_some())],
+            "--update RANGE",
+        )?;
         Ok(TrailersParams {
             pair: crate::pair::resolve_pair(self.repo.as_deref()).map_err(|e| e.to_string())?,
             range: self.range.clone(),
@@ -296,6 +305,34 @@ mod tests {
             ignore_immutable: false,
             dry_run,
         }
+    }
+
+    /// RANGE is a required positional, and the retired `--range` is
+    /// refused naming it.
+    #[test]
+    fn the_range_is_a_positional() {
+        use crate::{Cli, Commands};
+        use clap::Parser;
+        let parse = |argv: &[&str]| match Cli::try_parse_from(argv) {
+            Ok(Cli {
+                command: Some(Commands::Trailers(a)),
+                ..
+            }) => Ok(a),
+            Ok(_) => panic!("expected trailers"),
+            Err(e) => Err(e.to_string()),
+        };
+        let a = parse(&["vc-x1", "trailers", "--update", "main..@-"]).expect("parses");
+        assert_eq!(a.range, "main..@-");
+        let err = parse(&["vc-x1", "trailers", "--update"]).unwrap_err();
+        assert!(err.contains("<RANGE>"), "{err}");
+        let err = parse(&["vc-x1", "trailers", "--update", "--range", "main..@-"]).unwrap_err();
+        assert!(
+            err.contains("<RANGE>"),
+            "the old form whole names the positional: {err}"
+        );
+        let a = parse(&["vc-x1", "trailers", "--update", "x", "--range", "main..@-"]).unwrap();
+        let err = a.to_params().unwrap_err();
+        assert!(err.contains("`trailers --update RANGE`"), "{err}");
     }
 
     /// Old forms become the bare change id below `orepo:`, the agent `@`

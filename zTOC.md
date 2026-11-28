@@ -7,7 +7,7 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 0 (done) [feat: every required argument is a positional opening](TODO.md#feat-every-required-argument-is-a-positional-opening)
 - 1 (done) [feat: a command's scope has a default](TODO.md#feat-a-commands-scope-has-a-default)
 - 2 (done) [feat: bookmark takes create, delete, move, and rename](TODO.md#feat-bookmark-takes-create-delete-move-and-rename)
-- [feat: merge and trailers take their values as positionals](TODO.md#feat-merge-and-trailers-take-their-values-as-positionals)
+- 3 (done) [feat: merge and trailers take their values as positionals](TODO.md#feat-merge-and-trailers-take-their-values-as-positionals)
 - [feat: lookup, clone, agent-session, and plan start take positionals](TODO.md#feat-lookup-clone-agent-session-and-plan-start-take-positionals)
 - [docs: the agent-files and docs follow the positionals](TODO.md#docs-the-agent-files-and-docs-follow-the-positionals)
 - [feat: every required argument is a positional closing](TODO.md#feat-every-required-argument-is-a-positional-closing)
