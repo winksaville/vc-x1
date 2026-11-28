@@ -10,15 +10,6 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-- **feat: every required argument is a positional** closes as a trapezoid on `main`, its Land and
-  publish wink's, not delegated (wink, 2026-11-28, "do not land on main"). Check by `vc-x1 sync -s
-  b --dry-run` whether `main` is at its landmark and published, and by `vc-x1 -V` whether the
-  release install reads `0.85.32`. Until it does, the plain `vc-x1` is `0.85.31` and takes the old
-  forms, `vc-x1-dev` the new.
-- Since that cycle the commands take the new forms the agent-files name: `cycle plan start
-  "<title>"`, `bookmark delete <bookmark> -s w --push`, `trailers update RANGE`, `merge TARGET
-  FROM...`, `lookup FILE:LINE`, `clone FROM`, and `agent-session FILE`, and `-s` is optional, the
-  agent still naming it.
 - The messages: our `m-13-3`, `m-14-1`, and `m-15-1` were pushed. `m-15-1` owes a line giving the
   sha-link of **feat: a clone per member, the remote as the mutex**, which `main@origin` now holds,
   wink's to say when, and `m-13` is io-uring-x1's to close.
@@ -55,7 +46,102 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### feat: repo commands take the whole workspace
+
+#### Problem
+
+(wink + agent, 2026-11-28, after **feat: every required argument is a positional**) `repo rename -s
+a` renamed the agent side and wrote both repos, the work repo's `.vc-config.md` and `.gitignore`
+edited, both committed and pushed, so its `-s` named which side's name changes where every other
+command's names which repos are written. The `repo` commands act on a workspace whole.
+
+A late finding about **feat: repo rename renames a workspace**, landmark `5a65776`: `repo rename`
+refused a GitHub name the repo's own redirect held. GitHub keeps a renamed repo's old name as a
+redirect to it, so renaming `t31-gh-pub2.agentsession` back to `t31-gh-pub2.agent-session`, its
+earlier name, looked the new name up, got the repo itself, and read it as taken.
+
+Found at this cycle's opening, about **feat: every required argument is a positional**, landmark
+`580dbf3`: `bookmark create`, `move`, and `rename` resolve their target's commit before the session
+snapshots the working copy. With edits jj has not seen, the snapshot rewrites `@`, and the bookmark
+is set at the superseded `@`, two commits sharing a change id. `cycle plan start`'s edits were such
+edits, and `bookmark rename` of the cycle's bookmark made the plan commit divergent.
+
+#### Solution
+
+`repo delete`, `rename`, and `move` act on a workspace whole, so:
+
+- Each takes `-s b` for a dual workspace or `p` for a plain repo, defaulted from the workspace it is
+  given, as today. `-s w` and `-s a` are refused, saying a repo command writes the workspace whole.
+- `rename` reads the side it renames from CURRENT: the workspace root renames the workspace, the
+  agent following, and the agent repo's directory the agent side alone, what `-s a` did.
+- A GitHub name that is the repo's own redirect is free to rename back to, and a redirect to another
+  repo is refused, named as one.
+- `bookmark create`, `move`, and `rename` snapshot the working copy before resolving their target.
+- The README's `repo` sections and scopes table, and the agent-files' examples, follow.
+
+#### Acceptance check
+
+In a fresh dual workspace made by `vc-x1-dev init`: `repo rename <agent dir> <name>` renames the agent
+side with no `-s`, and `repo rename <root> <name>` the workspace with the agent following; `-s w` and
+`-s a` on `repo delete`, `rename`, and `move` are each refused, naming that a repo command writes the
+workspace whole; a rename back to a repo's own redirect passes the GitHub check, by the fake's test;
+and `bookmark create`, `move`, and `rename` with unsnapshotted working-copy edits leave the bookmark
+on the snapshotted commit, with no divergent change.
+
+#### Deliberation
+
+- `repo`'s `-s` is `b` or `p` (wink, 2026-11-28): `rename -s a` wrote both repos, so `-s` named which
+  side's name changes, and everywhere else it names which repos are written.
+  - `w` and `a` are refused rather than taken as `b` (the agent's pick, "either error or allow", wink):
+    an alias would invite the same misreading, and the message says the reason.
+- The side `rename` renames comes from CURRENT (the agent's proposal): the path already said it, a
+  user renaming the agent side types the agent directory, and `-s a` said it twice. Nothing is lost,
+  since CURRENT at the agent directory is what `-s a` meant.
+- The redirect fix is the first rung (wink, 2026-11-28): found and tested by wink after the last
+  cycle's Land, set aside on `set-aside-redirect-fix` since the opening carries no code.
+- The bookmark snapshot bug is a rung here (wink, 2026-11-28, at the plan's review): this session's
+  own find, it bites the opening of every cycle whose plan is edited before its first jj command,
+  so it is fixed now though it is not `repo`'s subject.
+- Rung order: the redirect fix first, since its code is ready and tested, the snapshot fix next,
+  then the side from the path before the scope refusal, since the refusal's message names CURRENT as
+  the way to say the side.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: repo commands take the whole workspace opening
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### fix: repo rename takes back its redirect name
+
+`repo rename` reads a GitHub name that is its own repo's redirect as taken. A new name answering as
+the repo itself is free, and one that is a redirect to another repo is refused, named as a redirect.
+
+##### fix: bookmark verbs resolve after the snapshot
+
+`bookmark create`, `move`, and `rename` resolve their target before the session snapshots the
+working copy, so a bookmark lands on a superseded `@`. Each snapshots first.
+
+##### feat: rename reads the side from the path
+
+`repo rename -s a` says what the path already does. `rename` takes the agent side when CURRENT is
+the agent repo's directory, and the workspace when it is the root.
+
+##### feat: repo commands take -s b or p alone
+
+`repo`'s `-s w` and `-s a` name no repos the commands do not write. They are refused, saying a repo
+command writes the workspace whole and which side is said by CURRENT.
+
+##### docs: the repo commands' docs follow
+
+The README's `repo` sections, the scopes table, and the agent-files name `-s b|p` and the path.
+
+##### feat: repo commands take the whole workspace closing
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -5028,298 +5114,6 @@ own directory) are separate traversals over the same three values today, and fou
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### feat: every required argument is a positional
-
-#### Problem
-
-(wink, 2026-11-28, from **feat: repo rename renames a workspace**, whose `--to NEW` became the
-positional `NEW`) A value a command cannot run without is a flag today on most commands, `commit
---title T --body B`, `lookup --line FILE:LINE`, `agent-session --file F`, `clone --from URL`, so
-it is typed with its name every time and the usage line hides which arguments are the command's
-subject. The v0.3.1 draft already allows a positional where it reads one way.
-
-The survey at the opening, 0.85.31: `--scope` is a required flag on 18 commands, every one that
-writes, and five more take another required flag, `commit --title --body`, `merge --target
---from`, `move-bookmark --bookmark --target`, `delete-bookmark --bookmark`, and `trailers --range`.
-Four clap reads as optional and the command refuses without, `lookup --line`, `clone --from`,
-`agent-session --file`, and `cycle plan start --title`.
-
-Folded in at the opening (wink, 2026-11-28), the Todo **bookmark takes create, delete, and move**,
-moved here whole, since making `move-bookmark`'s values positionals and then renaming the command
-a cycle later is the same change twice:
-
-(wink + agent, 2026-10-30) `move-bookmark` and `delete-bookmark` become `vc-x1 bookmark
-create|delete|move`, and `commit --no-advance` becomes `--no-move`, the same word as the command.
-
-- Subcommands and not flags: each verb takes different options, so each gets help of its own and clap
-  refuses what does not apply. It matches `jj bookmark`, **Nest the validate and fix commands**, and
-  `agent-files copy|diff`. "Every argument is a flag" binds a command's arguments, not its verbs.
-- The retired names are refused, naming the new ones, as the retired flags are.
-- Only push publishes, in **agent-files(proposal): v0.3.1**: the verbs are local, so `delete` stops
-  removing the bookmark on `origin` and the remote side takes `--push`. `move-bookmark` is to be
-  checked for the same. This answers a Land's deletion of a published bookmark.
-
-#### Solution
-
-No command takes a required flag, `commit --title --body` aside:
-
-- `-s` is optional on the 18 commands that required it. Its default is `b` when the command runs in
-  either side of a dual workspace and `p` anywhere else, a plain repo nested in a workspace's tree
-  among them, so a default never reaches past the repo it runs in, and the command says the scope
-  it defaulted to. `merge` and `bookmark`'s verbs default to `w`, `repo`'s commands read it from the
-  workspace they name, and the cycle stages from whether there is an agent repo.
-- `vc-x1 bookmark create NAME [REV]`, `move NAME TARGET`, `rename OLD NEW`, and `delete NAME`
-  replace `move-bookmark` and `delete-bookmark`. Each is local, and `--push` on `rename` and
-  `delete` reaches `origin`. `delete`'s `--skip` is gone.
-- `trailers update RANGE` is a verb where `--update` was a required flag.
-- The required values are positionals: `merge TARGET FROM...`, `lookup FILE:LINE`, `clone FROM`,
-  `agent-session FILE`, and `cycle plan start [TITLE]`, TITLE optional beside `--bookmark`.
-- Every retired form, the old flags, the older two-word positionals of `lookup` and `clone`, the
-  hyphenated bookmark commands, and `trailers --update`, is refused naming what replaced it.
-- AGENTS.md's scope rule says each command takes `-s` with its default and the agent names it
-  anyway, its why in `rationale.md`, and the agent-files are the draft `v0.3.1-20`. The README,
-  `agent-data/jj.md`, the notes, the scripts, and the tests name the new forms.
-
-#### Acceptance check
-
-A sweep of every command's `--help`, `vc-x1 --help` walked to its leaves, finds no `--<flag> <V>`
-in a usage line, `commit`'s two aside, each retired flag is refused naming its positional,
-`bookmark create`, `delete`, `move`, and `rename` each run in a test workspace, `move-bookmark` and
-`delete-bookmark` refused naming them, and each
-command with a scope run without `-s` prints the scope its default chose, `b` in a dual workspace
-and `p` in a plain repo, or the per-command default a rung recorded.
-
-Passed at the closing: the sweep of 59 commands' usage lines finds `commit`'s two and no other
-required flag, with or without a value, the twelve retired forms are each refused naming their
-replacement, the four bookmark verbs ran in a plain repo from the CLI and against an origin in their
-fixture tests, and the defaults said themselves, `-s b` by `sync` and `-s w` by `bookmark` in this
-workspace and `-s p` in the plain repo.
-
-#### Deliberation
-
-- `--scope` stays a flag: it is a mode of every command that writes rather than any one command's
-  subject, and `-s b` reads as one where a bare `b` would not.
-- The scope gets a default, `b` everywhere to start, refined as the implementation teaches
-  (wink, 2026-11-28).
-  - Weighed first: `w`, with `b` for the few that act on the workspace whole, `init` named (wink),
-    and the agent's counter, `b` for the cycle stages too, since `w` there makes the default shape
-    N:1 and loses the per-rung agent history unless `-s b` is typed every time. Starting at `b`
-    matches the agent-files' default, a pair per rung, and moves no command's shape.
-  - A command that shows a better default in its implementation takes it, the reason recorded in
-    that rung's subsection.
-  - We think the scope was made required so a write never lands on a repo the user did not name.
-    Printing the scope used keeps that seen.
-  - A plain repo defaults to `p`, since there is no other side to name.
-- `commit --title --body` stays two flags (wink, 2026-11-28): neither value reads as the command's
-  subject over the other.
-  - Open, wink's: "both can be optional" was read as a remark, not a change. `commit -r REV` and
-    `rung commit` in a cycle already default the title, and `commit` outside one keeps both
-    required, as today.
-- The bookmark verbs are folded in (wink, 2026-11-28), from the Todo moved into the problem, with
-  `rename` added by wink and `create` kept from the Todo.
-  - Subcommands, not flags, as the Todo says, matching `jj bookmark` and `repo delete|rename|move`.
-  - `rename` is local, `jj bookmark rename` in each repo the scope covers. A published bookmark's
-    remote side is a push of the new name and a delete of the old, so it is `--push`'s and takes
-    approval like any push.
-  - Left in Todo, the agent's pick, to keep this cycle to the commands' shape: `commit
-    --no-advance` becoming `--no-move`. It goes back to `## Todo` as its own entry at the closing.
-  - Taken in after the docs rung (wink, 2026-11-28): `delete` local by default and `--push` to
-    delete on `origin` too, as the Todo said, so every verb but a `--push` is local, matching
-    `rename`. `--skip` is dropped, refused naming the forms: `--skip remote` is the bare `delete`
-    now, and `--skip local`, a remote deleted with the local kept, had no user, the Land's step 4
-    already finding the local gone. The Land's own cleanup calls the code with its side, unchanged.
-- `trailers update RANGE` (wink, 2026-11-28, from the finding in **feat: merge and trailers take
-  their values as positionals**): `--update` was a required flag taking no value, the one thing the
-  command does, so it becomes a verb, as `bookmark` and `repo` have, with room for a second.
-- An agent-files change: AGENTS.md's "Each names its scope, `-s`, as every command that writes
-  does" and every `-s` example change with it, so the docs rung adopts the draft `v0.3.1-20`
-  locally.
-- Rungs run delegated after the first (wink, 2026-11-28, "continue, complete up to but not
-  include closing, do not land on main"): a bend of the per-rung review, wink having asked earlier
-  to review each rung before it is done.
-  - It covers: the commits of the rungs after **feat: a command's scope has a default**, each made
-    locally without its step-5 stop, wink's review of them coming before the closing, and a rung
-    reworked while local if that review asks.
-  - It does not cover: the closing, any push, draft or publish, and the Land, each still wink's.
-  - Extended (wink, 2026-11-28, "add both rungs, review before closing") to the two rungs inserted
-    after the docs rung, on the same terms.
-- A rung per kind of change, not one per command: the scope default is one change in the shared
-  args, the bookmark verbs one new command, and the positionals one pattern applied per command,
-  split by kind so each review is a size that reads.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: every required argument is a positional opening
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### feat: a command's scope has a default
-
-`--scope` is required on 18 commands, so every write types it. It becomes optional, `b` by default
-in a dual workspace and `p` in a plain repo, any command found to want another default named here,
-the scope used printed, and the tests and scripts that pass `-s` keep passing it.
-
-* A default must not reach past the repo it runs in.
-  - The default is `b` only when the repo enclosing the start, the nearest directory up with a
-    `.jj` or `.git`, is the workspace's root or its agent repo, so a plain repo nested in a
-    workspace's tree, a single-repo workspace, and a path that cannot be read all take `p`. Taking
-    `b` from the workspace root alone would have sent a write from a nested repo to the outer pair.
-  - The start is `-R`'s path, or the cwd, except for `repo delete`, `rename`, and `move`, whose
-    positional path names the workspace and so is where the default is read.
-  - The cycle stages already resolve their agent repo, so their default is read from that, `b`
-    with one and `p` without, and no second lookup is made.
-* A default is never silent: `<command>: -s b, the default`, or `p`, is said by `info!` whenever
-  `-s` is not given, and every `-s` help names the default.
-* Two commands default to `w` in a dual workspace, the refinement the plan left room for:
-  - `merge`, which offers only `w` and `p`, the agent repo never holding a merge.
-  - `move-bookmark`, whose `a` and `b` take `--yes`, so a `b` default would ask for it on every
-    bare move.
-* `check desc` refuses `p`, so outside a dual workspace a bare one is still refused, now by its
-  `-s p` reason rather than clap's missing flag.
-* The parse tests that asserted `-s` required now assert it optional, and the two CLI tests for a
-  bare `push` and `sync` assert the `p` default's note outside any repo.
-
-##### feat: bookmark takes create, delete, move, and rename
-
-`move-bookmark` and `delete-bookmark` are two hyphenated commands taking their values as flags.
-They become `bookmark move NAME TARGET` and `bookmark delete NAME`, beside the new `bookmark create
-NAME [REV]` and `bookmark rename OLD NEW`, the old names refused naming the new form.
-
-* Two hyphenated commands become one noun and its verbs, as `repo`, `cycle`, and `rung` are.
-  - `src/bookmark.rs` holds the group and `bookmark_repos`, the one scope resolution the four
-    share, which `move-bookmark` and `delete-bookmark` each had a copy of. `-s p` still takes its
-    repo from `-R`, required, as it is.
-  - Each value is a positional, `create NAME [REV]` with REV `@` by default, as jj's own.
-  - `move-bookmark` and `delete-bookmark` parse, hidden, with any arguments, and are refused
-    naming the verb, as `open` and `land` were. The fix-its that named them, in `cycle land`'s
-    refusals and `push`'s, name the verbs now.
-* The four verbs default to `w` in a dual workspace, a refinement of the cycle's `b`: a cycle's
-  bookmarks live in the work repo, the agent repo needing none, so `b` would make, move, or delete
-  agent bookmarks nobody asked for.
-* `rename` is local unless `--push`, as the plan said.
-  - Where OLD is published and `--push` is not given, it is said to stay on `origin` under its old
-    name.
-  - With `--push` the order is NEW made locally, NEW pushed, OLD deleted on `origin`, OLD deleted
-    locally, so a failed push leaves OLD where it was and the message names the step it stopped
-    at.
-  - `rename` in the agent repo takes `--yes`, as `move` does, renaming its `main` being as
-    disruptive as moving it. `create` and `delete` take none, as `delete-bookmark` took none.
-* `delete` deletes where it did, locally and on `origin`, the Todo's change to that left for later.
-
-##### feat: merge and trailers take their values as positionals
-
-`merge` and `trailers` take their required values as flags. Each becomes a positional, `merge
-TARGET FROM` and `trailers RANGE`, the flag refused naming it.
-
-* `merge TARGET FROM...`, the sources one positional or more where `--from` was repeated, and
-  `trailers --update RANGE`.
-* A retired flag is kept, hidden, beside its positional, and refused naming the form,
-  `options_flags/retired_flag.rs` the mirror of `retired_positional.rs`.
-  - The positionals stay plainly required, so the usage line is honest. Making them required unless
-    a retired flag is given let the old form reach the refusal, and printed `[TARGET] [FROM]...`
-    as optional, and a usage override would name `vc-x1` under `vc-x1-dev`.
-  - So the old form whole, `merge --target @ --from main`, is clap's missing `<TARGET> <FROM>...`
-    with the new usage under it, which names the positionals as well, and the flag mixed with the
-    positionals is the refusal. The flags kept hidden is what makes the old form a missing
-    positional rather than clap's unexpected argument.
-* Found: `trailers --update` is a required flag that takes no value, "the one thing this does so
-  far", so the sweep's `--<flag> <V>` finds it not. Its fit is a verb, `trailers update RANGE`, as
-  `bookmark` and `repo` have, a change beyond this rung's plan, left for wink at the review.
-
-##### feat: lookup, clone, agent-session, and plan start take positionals
-
-The four that clap reads as optional and refuse without their value take it as a positional, the
-flag refused naming it.
-
-* `lookup FILE:LINE`, `clone FROM`, `agent-session FILE`, and `cycle plan start [TITLE]`.
-  - Three of them were positionals once, retired into flags under "every argument is a flag", so
-    this undoes that where the value reads one way, the v0.3.1 draft's allowance.
-  - Each was optional to clap, `required_unless_present` the retired positional, and refused at
-    run time without its value. Each is now plainly required, but `plan start`, whose TITLE is
-    optional, since `--bookmark` alone makes a bookmark with no record, and the run-time check of
-    one of the two stays.
-* Two retirements unwind, each told its fix:
-  - The flag, `--line`, `--from`, `--file`, and `--title`, is kept hidden and refused naming the
-    positional (`options_flags/retired_flag.rs`), as the last rung's.
-  - The older two-word forms, `lookup SCOPE FILE:LINE` and `clone FROM NAME`, keep a hidden
-    second positional, refused naming `-s` and `--name` as before, where clap would say
-    unexpected argument.
-* `clone`'s `--name` stays a flag, being optional, and `rung commit --title` and `cycle close
-  --title` stay flags, being optional and defaulted.
-* The hints that named the old forms, `cycle status`'s next step and `open`'s retired fix-it, the
-  rehearsal script, and the CLI and completion tests, name the positionals.
-
-##### docs: the agent-files and docs follow the positionals
-
-The agent-files' rule and examples, the Land's `delete-bookmark` among them, `CONTRIBUTING.md`,
-the README, and the scripts name the positionals, the bookmark verbs, and the scope defaults,
-adopted locally as the agent-files draft `v0.3.1-20`.
-
-* The agent-files change one rule's wording, AGENTS.md's "Each names its scope, `-s`", which now
-  says each takes one with its default and the agent names it anyway, its why in `rationale.md`
-  under **Committing vs pushing**. The examples name `cycle plan start "<title>"` and the Land's
-  `bookmark delete`.
-  - The draft is `v0.3.1-20`, the marker file renamed and `CONTRIBUTING.md`'s adoption list
-    dated.
-* The README's command list, scopes table, and each command's section follow: `bookmark` one
-  section in place of `move-bookmark` and `delete-bookmark`, and the `-s` rows naming the default.
-* Found here, about **feat: a command's scope has a default**: the long help of `push`, `commit`,
-  `squash`, `merge`, `rung commit`, and the cycle stages, and several module docs, still said "`-s`
-  is required". That rung changed the flags' short help and missed these. Fixed here, since the
-  rung is local and this is the rung that sweeps the text.
-
-##### feat: trailers takes update RANGE
-
-`trailers --update RANGE` is a required flag that takes no value. It becomes the verb `trailers
-update RANGE`, and `--update` and `--range` are refused naming it.
-
-* `trailers` is a noun with one verb, `update`, as `bookmark` and `repo` are, with room for a
-  second, a read-only `check` the obvious one. The Land's pass calls the same code, unchanged.
-* The old forms are swallowed whole by a hidden tail on `trailers`, as the retired `open` and
-  `land` commands are, so `trailers --update main..@- --dry-run`, whatever rides with it, is
-  refused naming `trailers update RANGE` rather than clap's unexpected argument. A bare `trailers`
-  asks for the verb.
-  - This replaces the last rung's hidden `--range`, an hour old, so the retirement skips its middle
-    form.
-* The long help moved to the verb, and the README, `agent-data/jj.md`, the notes, and the Todo
-  entries that name the command name `trailers update`.
-
-##### feat: bookmark delete reaches origin only with --push
-
-`bookmark delete` deletes on `origin` without a `--push`, the one verb that publishes unasked. It
-becomes local, `--push` deleting on `origin` too, `--skip` refused naming the forms, and the
-agent-files' Land step and the README follow.
-
-* Every bookmark verb is local now, and `--push`, on `rename` and `delete`, is the one way to
-  `origin`, so a command that publishes says so on its line.
-  - A published bookmark deleted without `--push` is said to stay on `origin`, and one on `origin`
-    alone is said to need `--push`, as `rename` says of its OLD.
-* `--skip` goes, refused naming the two forms (wink, 2026-11-28). With `--push` a side already gone
-  is no error, so `delete NAME --push` after the Land's local delete deletes the remote alone, which
-  is the Land's step 4, `--skip local` having changed nothing there.
-* `delete_bookmark` keeps its side parameter, the CLI mapping `--push` to both sides and its
-  absence to the local alone, so `cycle land`, which calls it with the side its own `--skip` chose,
-  is unchanged. Its hint for a topic left on `origin` names `--push`.
-
-##### feat: every required argument is a positional closing
-
-Closing out the cycle.
-
-* The plan grew by two rungs after the docs rung, `trailers update` and `bookmark delete --push`,
-  each a finding of an earlier rung that wink took into the cycle rather than a Todo, so the ladder
-  ended at seven work rungs where it opened with five.
-* The default scope began as `b` everywhere, wink's "refine it as we learn", and the implementation
-  refined it three ways, `w` for `merge` and the bookmark verbs, the path for `repo`, and the agent
-  repo for the cycle stages, each recorded in its rung.
-* A rung's sweep of text is its own risk: the scope rung changed the flags' short help and left the
-  long help saying `-s` is required, caught by the docs rung's search, which is the check a later
-  sweep of a flag's wording runs first.
-* `commit --no-advance` becoming `--no-move`, from the folded-in bookmark Todo, is filed in `##
-  Todo` as its own entry.
 
 # References
 

@@ -4,15 +4,13 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (done) [feat: every required argument is a positional opening](TODO.md#feat-every-required-argument-is-a-positional-opening)
-- 1 (done) [feat: a command's scope has a default](TODO.md#feat-a-commands-scope-has-a-default)
-- 2 (done) [feat: bookmark takes create, delete, move, and rename](TODO.md#feat-bookmark-takes-create-delete-move-and-rename)
-- 3 (done) [feat: merge and trailers take their values as positionals](TODO.md#feat-merge-and-trailers-take-their-values-as-positionals)
-- 4 (done) [feat: lookup, clone, agent-session, and plan start take positionals](TODO.md#feat-lookup-clone-agent-session-and-plan-start-take-positionals)
-- 5 (done) [docs: the agent-files and docs follow the positionals](TODO.md#docs-the-agent-files-and-docs-follow-the-positionals)
-- 6 (done) [feat: trailers takes update RANGE](TODO.md#feat-trailers-takes-update-range)
-- 7 (done) [feat: bookmark delete reaches origin only with --push](TODO.md#feat-bookmark-delete-reaches-origin-only-with---push)
-- 8 (done) [feat: every required argument is a positional closing](TODO.md#feat-every-required-argument-is-a-positional-closing)
+- 0 (done) [feat: repo commands take the whole workspace opening](TODO.md#feat-repo-commands-take-the-whole-workspace-opening)
+- [fix: repo rename takes back its redirect name](TODO.md#fix-repo-rename-takes-back-its-redirect-name)
+- [fix: bookmark verbs resolve after the snapshot](TODO.md#fix-bookmark-verbs-resolve-after-the-snapshot)
+- [feat: rename reads the side from the path](TODO.md#feat-rename-reads-the-side-from-the-path)
+- [feat: repo commands take -s b or p alone](TODO.md#feat-repo-commands-take--s-b-or-p-alone)
+- [docs: the repo commands' docs follow](TODO.md#docs-the-repo-commands-docs-follow)
+- [feat: repo commands take the whole workspace closing](TODO.md#feat-repo-commands-take-the-whole-workspace-closing)
 
 ## The TOC
 
