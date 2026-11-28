@@ -18,9 +18,9 @@ fn parse(args: &[&str]) -> Result<PushArgs, String> {
     }
 }
 
-/// `-s` is required and the other flags default off.
+/// `-s` parses, is optional, and the other flags default off.
 #[test]
-fn parse_defaults_and_scope_required() {
+fn parse_defaults_and_scope_optional() {
     let a = parse(&["test", "-s", "b"]).unwrap();
     assert!(a.bookmark.is_none());
     assert!(a.revision.is_none());
@@ -28,13 +28,12 @@ fn parse_defaults_and_scope_required() {
     assert!(a.repo.is_none());
     assert_eq!(
         a.scope,
-        RepoScope::Sides(Scope(vec![Side::Work, Side::Bot]))
+        Some(RepoScope::Sides(Scope(vec![Side::Work, Side::Bot])))
     );
     assert!(!a.step);
     assert!(!a.dry_run);
     assert!(!a.yes);
-    let err = parse(&["test"]).unwrap_err();
-    assert!(err.contains("--scope"), "{err}");
+    assert!(parse(&["test"]).unwrap().scope.is_none());
 }
 
 /// `-r` and `--bookmark` are flags, each its own param.
@@ -91,7 +90,7 @@ fn parse_switches_and_repo() {
         "--yes",
     ])
     .unwrap();
-    assert_eq!(a.scope, RepoScope::Por);
+    assert_eq!(a.scope, Some(RepoScope::Por));
     assert_eq!(a.repo, Some(PathBuf::from("../other")));
     assert!(a.step && a.dry_run && a.yes);
 }

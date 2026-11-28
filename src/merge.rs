@@ -66,19 +66,18 @@ pub struct MergeArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repo, required: `w|work` or `p|por`; the agent repo
+    /// Which repo, `w` by default in a dual workspace: `w|work` or `p|por`; the agent repo
     /// never holds a merge
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "por"]),
-        required = true,
-        help = "Which repo, required: `w|work` or `p|por`",
-        long_help = "Which repo, required: `w|work` the work repo, or `p|por` a plain repo. `a` \
+        help = "Which repo: `w|work` or `p|por` [default: `w` in either side of a dual workspace, `p` elsewhere]",
+        long_help = "Which repo, `w` by default in either side of a dual workspace and `p` elsewhere: `w|work` the work repo, or `p|por` a plain repo. `a` \
                      and `b` are refused, since the agent repo never holds a merge"
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// Print the parents it would give, and change nothing
     #[command(flatten)]
@@ -99,9 +98,15 @@ impl TryFrom<&MergeArgs> for MergeParams {
 
     /// Resolve the scope to the one repo, refusing the agent side.
     fn try_from(a: &MergeArgs) -> Result<Self, String> {
-        let repo = match &a.scope {
+        let scope = crate::common::scope_or_default_dual(
+            a.scope.as_ref(),
+            a.repo.as_deref(),
+            "merge",
+            &[crate::options_flags::scope::Side::Work],
+        );
+        let repo = match &scope {
             RepoScope::Por => {
-                let repos = crate::common::resolve_scoped_repos(&a.scope, a.repo.as_deref())
+                let repos = crate::common::resolve_scoped_repos(&scope, a.repo.as_deref())
                     .map_err(|e| e.to_string())?;
                 match repos.as_slice() {
                     [repo] => repo.clone(),
@@ -346,12 +351,12 @@ mod tests {
         id
     }
 
-    /// `-s`, `--target`, and `--from` are required, and the agent side
-    /// is refused.
+    /// `--target` and `--from` are required and `-s` is not, and the
+    /// agent side is refused.
     #[test]
-    fn scope_target_and_from_are_required_and_the_agent_side_is_refused() {
-        let err = parse(&["vc-x1", "merge", "--target", "@", "--from", "main"]).unwrap_err();
-        assert!(err.contains("--scope"), "{err}");
+    fn target_and_from_are_required_and_the_agent_side_is_refused() {
+        let a = parse(&["vc-x1", "merge", "--target", "@", "--from", "main"]).expect("-s optional");
+        assert!(a.scope.is_none());
         let err = parse(&["vc-x1", "merge", "-s", "w", "--from", "main"]).unwrap_err();
         assert!(err.contains("--target"), "{err}");
         let err = parse(&["vc-x1", "merge", "-s", "w", "--target", "@"]).unwrap_err();

@@ -19,24 +19,24 @@ fn parse_defaults() {
     assert!(!cli.args.dry_run);
     assert_eq!(cli.args.bookmark, "main");
     assert_eq!(cli.args.remote, "origin");
-    assert_eq!(cli.args.scope, RepoScope::Sides(Scope(vec![Side::Work])));
+    assert_eq!(
+        cli.args.scope,
+        Some(RepoScope::Sides(Scope(vec![Side::Work])))
+    );
 }
 
-/// Without `-s` the parse fails: sync never guesses which repos it
-/// acts on, and a bad value lists the four scopes.
+/// Without `-s` the parse succeeds, the scope left to the default,
+/// and a bad value lists the four scopes.
 #[test]
-fn parse_without_scope_errors() {
+fn parse_without_scope_defaults() {
     use clap::Parser;
     #[derive(Parser)]
     struct Cli {
         #[command(flatten)]
         args: SyncArgs,
     }
-    let err = match Cli::try_parse_from(["test"]) {
-        Ok(_) => panic!("a bare sync parsed"),
-        Err(e) => e.to_string(),
-    };
-    assert!(err.contains("--scope"), "{err}");
+    let cli = Cli::try_parse_from(["test"]).expect("-s is optional");
+    assert!(cli.args.scope.is_none());
     let err = match Cli::try_parse_from(["test", "-s", "x"]) {
         Ok(_) => panic!("-s x parsed"),
         Err(e) => e.to_string(),
@@ -125,7 +125,10 @@ fn parse_overrides() {
     .unwrap();
     assert_eq!(cli.args.bookmark, "dev");
     assert_eq!(cli.args.remote, "upstream");
-    assert_eq!(cli.args.scope, RepoScope::Sides(Scope(vec![Side::Work])));
+    assert_eq!(
+        cli.args.scope,
+        Some(RepoScope::Sides(Scope(vec![Side::Work])))
+    );
 }
 
 /// `--check` and `--no-check` are gone: a stale script invocation
@@ -152,7 +155,10 @@ fn parse_scope_work() {
         args: SyncArgs,
     }
     let cli = Cli::try_parse_from(["test", "--scope", "work"]).unwrap();
-    assert_eq!(cli.args.scope, RepoScope::Sides(Scope(vec![Side::Work])));
+    assert_eq!(
+        cli.args.scope,
+        Some(RepoScope::Sides(Scope(vec![Side::Work])))
+    );
 }
 
 /// `-s b` parses into both sides, work first.
@@ -167,7 +173,7 @@ fn parse_scope_both() {
     let cli = Cli::try_parse_from(["test", "-s", "b"]).unwrap();
     assert_eq!(
         cli.args.scope,
-        RepoScope::Sides(Scope(vec![Side::Work, Side::Bot]))
+        Some(RepoScope::Sides(Scope(vec![Side::Work, Side::Bot])))
     );
 }
 
@@ -182,7 +188,7 @@ fn parse_repo_flag() {
     }
     let cli = Cli::try_parse_from(["test", "-R", "./solo", "-s", "p"]).unwrap();
     assert_eq!(cli.args.repo, Some(PathBuf::from("./solo")));
-    assert_eq!(cli.args.scope, RepoScope::Por);
+    assert_eq!(cli.args.scope, Some(RepoScope::Por));
 }
 
 /// `-s` is the short form of `--scope`.
@@ -195,5 +201,8 @@ fn parse_scope_short_form() {
         args: SyncArgs,
     }
     let cli = Cli::try_parse_from(["test", "-s", "work"]).unwrap();
-    assert_eq!(cli.args.scope, RepoScope::Sides(Scope(vec![Side::Work])));
+    assert_eq!(
+        cli.args.scope,
+        Some(RepoScope::Sides(Scope(vec![Side::Work])))
+    );
 }

@@ -51,6 +51,7 @@ use crate::context::Context;
 use crate::desc_helpers::{Trailers, repo_url_for, with_trailer, with_trailers};
 use crate::jj::{self, Force};
 use crate::options_flags::retired_positional::refusal;
+use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, Scope, repo_scope_parser,
 };
@@ -92,17 +93,16 @@ pub struct PushArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repos, required: `b|both` publishes the pair, `w|work`
+    /// Which repos: `b|both` publishes the pair, `w|work`
     /// the work half, `a|agent` the agent half, `p|por` a plain repo
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(ALL_REPO_SCOPES),
-        required = true,
-        help = format!("Which repos, required: {REPO_SCOPE_FORMS}")
+        help = format!("Which repos: {REPO_SCOPE_FORMS} {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// Pause between every stage for an interactive approval gate.
     #[arg(long)]
@@ -151,7 +151,7 @@ impl From<&PushArgs> for PushParams {
             revision: a.revision.clone(),
             bookmark: a.bookmark.clone(),
             repo: a.repo.clone(),
-            scope: a.scope.clone(),
+            scope: crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "push"),
             step: a.step,
             dry_run: a.dry_run,
             yes: a.yes,

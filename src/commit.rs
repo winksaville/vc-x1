@@ -79,7 +79,9 @@ use crate::desc_helpers::{
 };
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
-use crate::options_flags::scope::{REPO_SCOPE_FORMS, RepoScope, Scope, Side, repo_scope_parser};
+use crate::options_flags::scope::{
+    REPO_SCOPE_FORMS, RepoScope, SCOPE_DEFAULT, Scope, Side, repo_scope_parser,
+};
 use crate::pair::{Pair, Snapshots, resolve_pair};
 use crate::subcommand::SubcommandRunner;
 
@@ -104,19 +106,19 @@ pub struct CommitArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repos, required: `b|both` makes both commits now,
-    /// `w|work` the work half with the agent half left to push,
-    /// `a|agent` the agent repo alone, unpaired unless `--covers`, and
-    /// `p|por` a plain repo's commit
+    /// Which repos: `b|both` makes both commits now, `w|work` the work
+    /// half with the agent half left to push, `a|agent` the agent repo
+    /// alone, unpaired unless `--covers`, and `p|por` a plain repo's
+    /// commit, the default `b` in either side of a dual workspace and
+    /// `p` elsewhere
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "agent", "both", "por"]),
-        required = true,
-        help = format!("Which repos, required: {REPO_SCOPE_FORMS}")
+        help = format!("Which repos: {REPO_SCOPE_FORMS} {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// Commit title, the Conventional Commit line
     #[arg(long, value_name = "STR", required = true)]
@@ -280,12 +282,13 @@ impl TryFrom<&CommitArgs> for CommitParams {
                 "commit", value, "-r",
             ));
         }
-        if a.covers.is_some() && !matches!(&a.scope, RepoScope::Sides(s) if s.is_bot_only()) {
+        let scope = crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "commit");
+        if a.covers.is_some() && !matches!(&scope, RepoScope::Sides(s) if s.is_bot_only()) {
             return Err(
                 "commit --covers: the work commits an agent commit covers, so it takes -s a".into(),
             );
         }
-        if a.rev.is_some() && matches!(&a.scope, RepoScope::Sides(s) if s.is_bot_only()) {
+        if a.rev.is_some() && matches!(&scope, RepoScope::Sides(s) if s.is_bot_only()) {
             return Err(
                 "commit -s a: -r is the work commit's, so the agent repo alone takes none".into(),
             );
@@ -299,9 +302,9 @@ impl TryFrom<&CommitArgs> for CommitParams {
         {
             return Err("commit: --title and --body must both be non-empty".into());
         }
-        let target = match &a.scope {
+        let target = match &scope {
             RepoScope::Por => {
-                let repos = crate::common::resolve_scoped_repos(&a.scope, a.repo.as_deref())
+                let repos = crate::common::resolve_scoped_repos(&scope, a.repo.as_deref())
                     .map_err(|e| e.to_string())?;
                 match repos.as_slice() {
                     [repo] => Target::Por(repo.clone()),
@@ -1213,12 +1216,12 @@ mod tests {
         jj_ok(repo, &["log", "-r", rev, "--no-graph", "-T", "commit_id"])
     }
 
-    /// `-s`, `--title`, and `--body` are required, and a blank
-    /// description is refused at params time.
+    /// `--title` and `--body` are required and `-s` is not, and a
+    /// blank description is refused at params time.
     #[test]
-    fn scope_title_and_body_are_required() {
-        let err = parse(&["vc-x1", "commit", "--title", "t", "--body", "b"]).unwrap_err();
-        assert!(err.contains("--scope"), "{err}");
+    fn title_and_body_are_required() {
+        let a = parse(&["vc-x1", "commit", "--title", "t", "--body", "b"]).expect("-s is optional");
+        assert!(a.scope.is_none());
         let err = parse(&["vc-x1", "commit", "-s", "b", "--body", "b"]).unwrap_err();
         assert!(err.contains("--title"), "{err}");
         let fx = Fixture::new("commit-blank");

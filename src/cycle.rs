@@ -33,6 +33,7 @@ use crate::context::Context;
 use crate::jj;
 use crate::open::OpenParams;
 use crate::options_flags::dry_run::DryRunFlag;
+use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{RepoScope, repo_scope_parser};
 use crate::subcommand::SubcommandRunner;
 
@@ -194,10 +195,10 @@ impl Where {
     }
 }
 
-/// Which repos a stage that writes takes, required.
+/// Which repos a stage that writes takes, `b` by default in a dual workspace.
 #[derive(Args, Debug)]
 pub struct Scope {
-    /// Which repos, required: `b|both` a dual workspace's pair, `w|work`
+    /// Which repos: `b|both` a dual workspace's pair, `w|work`
     /// the work half with the agent half left to push, and `p|por` a
     /// plain repo
     #[arg(
@@ -205,9 +206,9 @@ pub struct Scope {
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "both", "por"]),
-        help = "Which repos, required: `w|work`, `b|both`, or `p|por`"
+        help = format!("Which repos: `w|work`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 }
 
 /// `cycle plan`'s arguments.
@@ -275,7 +276,7 @@ pub struct PlanStartArgs {
 /// `cycle plan commit`'s arguments.
 #[derive(Args, Debug)]
 pub struct PlanCommitArgs {
-    /// Which repos, required: `b|both` a dual workspace's pair,
+    /// Which repos: `b|both` a dual workspace's pair,
     /// `w|work` the work half with the agent half left to push, and
     /// `p|por` a plain repo
     #[arg(
@@ -283,9 +284,9 @@ pub struct PlanCommitArgs {
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "both", "por"]),
-        help = "Which repos, required: `w|work`, `b|both`, or `p|por`"
+        help = format!("Which repos: `w|work`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// The opening's body, or @PATH to read it from a file [default:
     /// `[opening] body`]
@@ -564,15 +565,34 @@ fn resolve_repos(repo: Option<&std::path::Path>) -> Result<(PathBuf, Option<Path
     }
 }
 
+/// A stage's `-s`, or its default when not given: `b` where there is
+/// an agent repo and `p` where there is none, said by `info!` so a
+/// default is never silent.
+fn stage_scope(scope: Option<&RepoScope>, agent: Option<&PathBuf>, label: &str) -> RepoScope {
+    if let Some(s) = scope {
+        return s.clone();
+    }
+    if agent.is_some() {
+        info!("{label}: -s b, the default");
+        use crate::options_flags::scope::{Scope as Sides, Side};
+        RepoScope::Sides(Sides(vec![Side::Work, Side::Bot]))
+    } else {
+        info!("{label}: -s p, the default");
+        RepoScope::Por
+    }
+}
+
 /// The agent repo a commit is made beside, and whether its commit is
-/// made now, by `-s`: refused when it asks for a pair where there is
-/// none or a plain commit where there is one.
+/// made now, by `-s`, its default [`stage_scope`]'s: refused when it
+/// asks for a pair where there is none or a plain commit where there
+/// is one.
 fn commit_scope(
-    scope: &RepoScope,
+    scope: Option<&RepoScope>,
     agent: Option<PathBuf>,
     label: &str,
 ) -> Result<Option<(PathBuf, bool)>, String> {
-    match (scope, agent) {
+    let scope = stage_scope(scope, agent.as_ref(), label);
+    match (&scope, agent) {
         (RepoScope::Por, None) => Ok(None),
         (RepoScope::Por, Some(_)) => Err(format!(
             "{label} -s p: this is a dual workspace, whose rung is a pair: -s b or -s w"
@@ -588,17 +608,18 @@ fn commit_scope(
 /// alone is refused, since it would publish trailers naming agent
 /// commits not yet published.
 fn publish_scope(
-    scope: &RepoScope,
+    scope: Option<&RepoScope>,
     agent: Option<PathBuf>,
     label: &str,
 ) -> Result<Option<PathBuf>, String> {
-    if matches!(scope, RepoScope::Sides(s) if !s.is_both()) {
+    let scope = stage_scope(scope, agent.as_ref(), label);
+    if matches!(&scope, RepoScope::Sides(s) if !s.is_both()) {
         return Err(format!(
             "{label} -s w: the work half alone would publish trailers naming agent commits its \
              agent half may not have published: -s b"
         ));
     }
-    Ok(commit_scope(scope, agent, label)?.map(|(a, _)| a))
+    Ok(commit_scope(Some(&scope), agent, label)?.map(|(a, _)| a))
 }
 
 /// A rung's commit's params, `rung commit`'s and `cycle close`'s alike,
@@ -607,7 +628,7 @@ fn publish_scope(
 fn rung_params(
     running: Running,
     agent: Option<PathBuf>,
-    scope: &RepoScope,
+    scope: Option<&RepoScope>,
     title: Option<&str>,
     body: Option<&str>,
     push: bool,
@@ -642,7 +663,7 @@ fn plan_params(a: &PlanArgs) -> Result<CycleParams, String> {
             Ok(CycleParams::PlanCommit(rung_params(
                 running,
                 agent,
-                &c.scope,
+                c.scope.as_ref(),
                 None,
                 c.body.as_deref(),
                 c.push,
@@ -711,7 +732,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
             ));
         }
     }
-    if a.squash && matches!(&a.scope.scope, RepoScope::Sides(s) if !s.is_both()) {
+    if a.squash && matches!(a.scope.scope.as_ref(), Some(RepoScope::Sides(s)) if !s.is_both()) {
         return Err(format!(
             "{label} -s w: the agent side is re-pointed with the work side: -s b, or -s p for a \
              plain repo"
@@ -737,7 +758,11 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
                 (d, _) => d.to_string(),
             };
             Some(LandCycle {
-                agent: publish_scope(&a.scope.scope, agent.clone(), &format!("{label} --land"))?,
+                agent: publish_scope(
+                    a.scope.scope.as_ref(),
+                    agent.clone(),
+                    &format!("{label} --land"),
+                )?,
                 running: running.clone(),
                 dest,
                 merge: false,
@@ -753,7 +778,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
     let rung = rung_params(
         running,
         agent,
-        &a.scope.scope,
+        a.scope.scope.as_ref(),
         a.title.as_deref(),
         a.body.as_deref(),
         // With a Land the push is the Land's, the target's.
@@ -792,7 +817,7 @@ fn land_params(a: &LandArgs) -> Result<CycleParams, String> {
         None => None,
     };
     Ok(CycleParams::Land(LandCycle {
-        agent: publish_scope(&a.scope.scope, agent, "cycle land")?,
+        agent: publish_scope(a.scope.scope.as_ref(), agent, "cycle land")?,
         running,
         dest: a.target.clone(),
         merge: a.merge,
@@ -818,7 +843,7 @@ impl TryFrom<&CycleArgs> for CycleParams {
             CycleCommand::Push(p) => {
                 let (running, agent) = p.at.running()?;
                 Ok(CycleParams::Push(PushCycle {
-                    agent: publish_scope(&p.scope.scope, agent, "cycle push")?,
+                    agent: publish_scope(p.scope.scope.as_ref(), agent, "cycle push")?,
                     running,
                 }))
             }
@@ -2706,16 +2731,15 @@ mod tests {
         );
     }
 
-    /// `-s` is required with the stages that write commits and taken
+    /// `-s` is optional with the stages that write commits and taken
     /// by no other, it is checked against the workspace, `w` makes the
     /// work half alone, and a plain repo's commit carries no trailer.
     #[test]
-    fn the_scope_is_required_and_fits_the_workspace() {
+    fn the_scope_is_optional_and_fits_the_workspace() {
         for stage in [vec!["close"], vec!["land", "main"], vec!["push"]] {
             let mut argv = vec!["vc-x1", "cycle"];
             argv.extend(&stage);
-            let err = parse(&argv).unwrap_err();
-            assert!(err.contains("--scope"), "{stage:?}: {err}");
+            parse(&argv).unwrap_or_else(|e| panic!("{stage:?}: -s is optional: {e}"));
         }
         let err = commit(Path::new("."), &["-s"]).unwrap_err();
         assert!(err.contains("--scope"), "rung commit: {err}");
@@ -4159,8 +4183,7 @@ mod tests {
                 .expect("remote")
                 .contains_key(name)
         };
-        let err = params(&fx.work, &["push"]).unwrap_err();
-        assert!(err.contains("--scope"), "{err}");
+        params(&fx.work, &["push"]).expect("-s b, the default");
         let err = params(&fx.work, &["push", "-s", "w"]).unwrap_err();
         assert!(err.contains("-s b"), "{err}");
         let err = params(&fx.work, &["push", "-s", "b", "--title", "t"]).unwrap_err();

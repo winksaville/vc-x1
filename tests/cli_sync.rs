@@ -151,14 +151,18 @@ fn cli_sync_both_moves_main_and_at_after_peer_push() {
     assert_trb_synced(&p);
 }
 
-/// A bare `vc-x1 sync` is refused: `-s` is required, and the
-/// error names it.
+/// A bare `vc-x1 sync` outside any repo takes `-s p`, saying so, and
+/// fails there, a default never reaching past the directory it runs in.
 #[test]
-fn cli_sync_without_scope_is_refused() {
+fn cli_sync_without_scope_defaults_to_the_plain_repo() {
     let fx = CliFixture::new("sync-no-scope");
     let out = run_err(fx.cmd().current_dir(&fx.base).arg("sync"));
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("--scope"), "got: {stderr}");
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(said.contains("sync: -s p, the default"), "got: {said}");
 }
 
 /// `--check` and `--no-check` are gone: a stale script invocation

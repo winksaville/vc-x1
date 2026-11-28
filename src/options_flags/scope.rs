@@ -9,8 +9,10 @@
 //!   `b`, and the spelled-out `work,agent` / `agent,work`).
 //! - `RepoScope` is the write commands' scope, and status's: a
 //!   `Scope`, or `Por`, a plain repo with no pair, spelled `por` or
-//!   `p`. It is required where a write command takes it, so a write
-//!   command never guesses which repos it acts on. `-R/--repo` beside it is
+//!   `p`. A write command takes it optional, its default `b` in either
+//!   side of a dual workspace and `p` anywhere else, said when used
+//!   ([`scope_or_default`](crate::common::scope_or_default)), so a
+//!   default never reaches past the repo it runs in. `-R/--repo` beside it is
 //!   only ever where: the workspace for a `Scope`, the repo
 //!   itself for `Por`.
 
@@ -66,7 +68,8 @@ pub fn parse_scope(s: &str) -> Result<Scope, String> {
 /// The scope a write command acts on: one or both sides of a dual
 /// workspace, or a plain repo with no pair.
 ///
-/// Required where it is taken, so the command never guesses. The
+/// Optional where it is taken, the default
+/// [`default_repo_scope`](crate::common::default_repo_scope)'s. The
 /// resolver behind it is
 /// [`resolve_scoped_repos`](crate::common::resolve_scoped_repos).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,6 +80,9 @@ pub enum RepoScope {
     /// which is no side of any workspace.
     Por,
 }
+
+/// The default a command's `-s` help names.
+pub const SCOPE_DEFAULT: &str = "[default: `b` in either side of a dual workspace, `p` elsewhere]";
 
 /// The four scopes as the help and the errors list them.
 pub const REPO_SCOPE_FORMS: &str = "`w|work`, `a|agent`, `b|both`, or `p|por`";

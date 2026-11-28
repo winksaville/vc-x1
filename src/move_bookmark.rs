@@ -56,19 +56,18 @@ pub struct MoveBookmarkArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repos, required: `w|work`, `a|agent` or `b|both` with
+    /// Which repos, `w` by default in a dual workspace: `w|work`, `a|agent` or `b|both` with
     /// `--yes`, or `p|por` with `-R`
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(ALL_REPO_SCOPES),
-        required = true,
         help = format!(
-            "Which repos, required: {REPO_SCOPE_FORMS}, `a` and `b` with --yes, `p` with -R"
+            "Which repos: {REPO_SCOPE_FORMS}, `a` and `b` with --yes, `p` with -R [default: `w` in either side of a dual workspace, `p` elsewhere]"
         )
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// Move a bookmark in the agent repo, `-s a` or `-s b`
     #[arg(short = 'y', long)]
@@ -95,7 +94,13 @@ impl TryFrom<&MoveBookmarkArgs> for MoveBookmarkParams {
     /// Resolve the scope to its repos: `-R` as it is for `-s p`, the
     /// pair's sides for `-s w|a|b`, the agent side only with `--yes`.
     fn try_from(a: &MoveBookmarkArgs) -> Result<Self, String> {
-        let repos = match &a.scope {
+        let scope = crate::common::scope_or_default_dual(
+            a.scope.as_ref(),
+            a.repo.as_deref(),
+            "move-bookmark",
+            &[crate::options_flags::scope::Side::Work],
+        );
+        let repos = match &scope {
             RepoScope::Por => match &a.repo {
                 Some(repo) => vec![repo.clone()],
                 None => {
@@ -322,10 +327,10 @@ mod tests {
         jj_ok(repo, &["commit", "-m", title]);
     }
 
-    /// `-s`, `--bookmark`, and `--target` are required.
+    /// `--bookmark` and `--target` are required and `-s` is not.
     #[test]
-    fn scope_bookmark_and_target_are_required() {
-        let err = parse(&[
+    fn bookmark_and_target_are_required() {
+        let a = parse(&[
             "vc-x1",
             "move-bookmark",
             "--bookmark",
@@ -333,8 +338,8 @@ mod tests {
             "--target",
             "@-",
         ])
-        .unwrap_err();
-        assert!(err.contains("--scope"), "{err}");
+        .expect("-s is optional");
+        assert!(a.scope.is_none());
         let err = parse(&["vc-x1", "move-bookmark", "-s", "w", "--target", "@-"]).unwrap_err();
         assert!(err.contains("--bookmark"), "{err}");
         let err = parse(&["vc-x1", "move-bookmark", "-s", "w", "--bookmark", "b"]).unwrap_err();

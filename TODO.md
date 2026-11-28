@@ -140,6 +140,13 @@ and `p` in a plain repo, or the per-command default a rung recorded.
 - An agent-files change: AGENTS.md's "Each names its scope, `-s`, as every command that writes
   does" and every `-s` example change with it, so the docs rung adopts the draft `v0.3.1-20`
   locally.
+- Rungs run delegated after the first (wink, 2026-11-28, "continue, complete up to but not
+  include closing, do not land on main"): a bend of the per-rung review, wink having asked earlier
+  to review each rung before it is done.
+  - It covers: the commits of the rungs after **feat: a command's scope has a default**, each made
+    locally without its step-5 stop, wink's review of them coming before the closing, and a rung
+    reworked while local if that review asks.
+  - It does not cover: the closing, any push, draft or publish, and the Land, each still wink's.
 - A rung per kind of change, not one per command: the scope default is one change in the shared
   args, the bookmark verbs one new command, and the positionals one pattern applied per command,
   split by kind so each review is a size that reads.
@@ -158,6 +165,26 @@ Todo entry moved into this block.
 `--scope` is required on 18 commands, so every write types it. It becomes optional, `b` by default
 in a dual workspace and `p` in a plain repo, any command found to want another default named here,
 the scope used printed, and the tests and scripts that pass `-s` keep passing it.
+
+* A default must not reach past the repo it runs in.
+  - The default is `b` only when the repo enclosing the start, the nearest directory up with a
+    `.jj` or `.git`, is the workspace's root or its agent repo, so a plain repo nested in a
+    workspace's tree, a single-repo workspace, and a path that cannot be read all take `p`. Taking
+    `b` from the workspace root alone would have sent a write from a nested repo to the outer pair.
+  - The start is `-R`'s path, or the cwd, except for `repo delete`, `rename`, and `move`, whose
+    positional path names the workspace and so is where the default is read.
+  - The cycle stages already resolve their agent repo, so their default is read from that, `b`
+    with one and `p` without, and no second lookup is made.
+* A default is never silent: `<command>: -s b, the default`, or `p`, is said by `info!` whenever
+  `-s` is not given, and every `-s` help names the default.
+* Two commands default to `w` in a dual workspace, the refinement the plan left room for:
+  - `merge`, which offers only `w` and `p`, the agent repo never holding a merge.
+  - `move-bookmark`, whose `a` and `b` take `--yes`, so a `b` default would ask for it on every
+    bare move.
+* `check desc` refuses `p`, so outside a dual workspace a bare one is still refused, now by its
+  `-s p` reason rather than clap's missing flag.
+* The parse tests that asserted `-s` required now assert it optional, and the two CLI tests for a
+  bare `push` and `sync` assert the `p` default's note outside any repo.
 
 ##### feat: bookmark takes create, delete, move, and rename
 

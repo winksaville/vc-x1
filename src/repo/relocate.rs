@@ -40,16 +40,15 @@ pub struct MoveArgs {
     #[arg(long)]
     pub yes: bool,
 
-    /// The workspace's shape, required: `b|both` a dual workspace,
+    /// The workspace's shape, read from the workspace when not given: `b|both` a dual workspace,
     /// `w|work` the same, `p|por` a plain repo
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["both", "work", "por"]),
-        required = true
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// Print what it would move, and move nothing
     #[command(flatten)]
@@ -72,7 +71,7 @@ impl SubcommandRunner for MoveArgs {
     /// `-s w` is `-s b`, and `-s a` is refused, an agent-repo inside
     /// the work-repo moving with it.
     fn to_params(&self) -> Result<Self::Params, String> {
-        if let RepoScope::Sides(s) = &self.scope
+        if let Some(RepoScope::Sides(s)) = &self.scope
             && s.0 == [Side::Bot]
         {
             return Err(
@@ -83,7 +82,14 @@ impl SubcommandRunner for MoveArgs {
             current: self.current.clone(),
             dir: self.dir.clone(),
             yes: self.yes,
-            dual: matches!(self.scope, RepoScope::Sides(_)),
+            dual: matches!(
+                crate::common::scope_or_default(
+                    self.scope.as_ref(),
+                    Some(&self.current),
+                    "repo move"
+                ),
+                RepoScope::Sides(_)
+            ),
             dry_run: self.dry_run.value,
         })
     }

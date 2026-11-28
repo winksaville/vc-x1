@@ -52,6 +52,7 @@ use log::{LevelFilter, debug, info, warn};
 use crate::common::resolve_scoped_repos;
 use crate::context::Context;
 use crate::jj;
+use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, repo_scope_parser,
 };
@@ -115,17 +116,16 @@ pub struct SyncArgs {
     #[arg(short = 'R', long = "repo", value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repo(s) to sync, required: `w|work`, `a|agent`,
+    /// Which repo(s) to sync: `w|work`, `a|agent`,
     /// `b|both` of a dual workspace, or `p|por`, a plain repo.
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(ALL_REPO_SCOPES),
-        required = true,
-        help = format!("Which repo(s) to sync, required: {REPO_SCOPE_FORMS}")
+        help = format!("Which repo(s) to sync: {REPO_SCOPE_FORMS} {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 }
 
 /// Inputs to the sync op, flat, owned, clap-free.
@@ -163,7 +163,7 @@ impl From<&SyncArgs> for SyncParams {
             force: a.force,
             dry_run: a.dry_run,
             repo: a.repo.clone(),
-            scope: a.scope.clone(),
+            scope: crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "sync"),
         }
     }
 }

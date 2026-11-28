@@ -47,7 +47,7 @@ pub struct RenameArgs {
     #[arg(long)]
     pub local: bool,
 
-    /// The workspace's shape, required: `b|both` a dual workspace,
+    /// The workspace's shape, read from the workspace when not given: `b|both` a dual workspace,
     /// `w|work` the same, its agent side following the work name,
     /// `a|agent` the agent side alone, `p|por` a plain repo
     #[arg(
@@ -55,9 +55,8 @@ pub struct RenameArgs {
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["both", "work", "agent", "por"]),
-        required = true
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// Print what it would rename, and rename nothing
     #[command(flatten)]
@@ -80,13 +79,15 @@ pub struct RenameParams {
 
 impl From<&RenameArgs> for RenameParams {
     fn from(a: &RenameArgs) -> Self {
+        let scope =
+            crate::common::scope_or_default(a.scope.as_ref(), Some(&a.current), "repo rename");
         RenameParams {
             path: Some(a.current.clone()),
             to: a.to.clone(),
             yes: a.yes,
             local: a.local,
-            dual: matches!(a.scope, RepoScope::Sides(_)),
-            agent_only: matches!(&a.scope, RepoScope::Sides(s)
+            dual: matches!(scope, RepoScope::Sides(_)),
+            agent_only: matches!(&scope, RepoScope::Sides(s)
                 if s.0 == [crate::options_flags::scope::Side::Bot]),
             dry_run: a.dry_run.value,
         }

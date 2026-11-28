@@ -27,6 +27,7 @@ use crate::desc_helpers::{
     validate_ochid,
 };
 use crate::jj;
+use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{REPO_SCOPE_FORMS, RepoScope, repo_scope_parser, side_keyword};
 use crate::subcommand::SubcommandRunner;
 
@@ -53,7 +54,7 @@ pub struct CheckDescArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Whose commits are checked, required: `w|work`, `a|agent`, or
+    /// Whose commits are checked: `w|work`, `a|agent`, or
     /// `b|both`, each side against the other. `p|por` is refused,
     /// a plain repo having no other repo
     #[arg(
@@ -61,10 +62,9 @@ pub struct CheckDescArgs {
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "agent", "both"]),
-        required = true,
-        help = format!("Whose commits are checked, required: {REPO_SCOPE_FORMS}, `p` refused")
+        help = format!("Whose commits are checked: {REPO_SCOPE_FORMS}, `p` refused {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// Path to the other repo, for one side [default: the workspace's
     /// other side]
@@ -104,7 +104,9 @@ impl TryFrom<&CheckDescArgs> for CheckDescParams {
             a.retired_rev.as_deref(),
             a.retired_count.as_deref(),
         )?;
-        let sides = match &a.scope {
+        let scope =
+            crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "check desc");
+        let sides = match &scope {
             RepoScope::Sides(s) => s,
             RepoScope::Por => {
                 return Err(
@@ -114,7 +116,7 @@ impl TryFrom<&CheckDescArgs> for CheckDescParams {
                 );
             }
         };
-        let paths = crate::common::resolve_scoped_repos(&a.scope, a.repo.as_deref())
+        let paths = crate::common::resolve_scoped_repos(&scope, a.repo.as_deref())
             .map_err(|e| e.to_string())?;
         let repos = sides
             .0
@@ -450,12 +452,12 @@ mod tests {
         }
     }
 
-    /// `-s` is required, and `-s p` is refused at params time with
+    /// `-s` is optional, and `-s p` is refused at params time with
     /// the reason: a plain repo has nothing to check against.
     #[test]
-    fn scope_is_required_and_por_is_refused() {
-        let err = parse(&["vc-x1", "check", "desc"]).unwrap_err();
-        assert!(err.contains("--scope"), "{err}");
+    fn scope_is_optional_and_por_is_refused() {
+        let a = parse(&["vc-x1", "check", "desc"]).expect("-s is optional");
+        assert!(a.scope.is_none());
         let fx = FixturePor::new("vdesc-por-refused");
         let mut a = parse(&["vc-x1", "check", "desc", "-s", "p"]).expect("parses");
         a.repo = Some(fx.work.clone());
@@ -479,7 +481,7 @@ mod tests {
         assert_eq!(params.repos[1].1, fx.bot.canonicalize().expect("canonical"));
         check_desc(&ctx, &params).expect("a fresh workspace's trailers are valid");
 
-        a.scope = RepoScope::Sides(Scope(vec![Side::Bot]));
+        a.scope = Some(RepoScope::Sides(Scope(vec![Side::Bot])));
         let params = CheckDescParams::try_from(&a).expect("params");
         assert_eq!(params.repos.len(), 1);
         assert_eq!(params.repos[0].0, "agent");

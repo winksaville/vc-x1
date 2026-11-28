@@ -23,6 +23,7 @@ use log::{debug, info, warn};
 use crate::context::Context;
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
+use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, Side, repo_scope_parser,
 };
@@ -56,16 +57,15 @@ pub struct DeleteBookmarkArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repos, required
+    /// Which repos
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(ALL_REPO_SCOPES),
-        required = true,
-        help = format!("Which repos, required: {REPO_SCOPE_FORMS}, `p` with -R")
+        help = format!("Which repos: {REPO_SCOPE_FORMS}, `p` with -R {SCOPE_DEFAULT}")
     )]
-    pub scope: RepoScope,
+    pub scope: Option<RepoScope>,
 
     /// Print the deletions it would make, and change nothing
     #[command(flatten)]
@@ -87,7 +87,9 @@ impl TryFrom<&DeleteBookmarkArgs> for DeleteBookmarkParams {
     /// Resolve the scope to its repos: `-R` as it is for `-s p`, the
     /// pair's sides for `-s w|a|b`.
     fn try_from(a: &DeleteBookmarkArgs) -> Result<Self, String> {
-        let repos = match &a.scope {
+        let scope =
+            crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "delete-bookmark");
+        let repos = match &scope {
             RepoScope::Por => match &a.repo {
                 Some(repo) => vec![repo.clone()],
                 None => {
