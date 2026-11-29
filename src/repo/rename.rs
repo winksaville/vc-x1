@@ -11,6 +11,8 @@
 //!   derived from it unless `--remote` names it: the same name for the
 //!   work repo, and for the agent repo a dot-led directory a suffix on
 //!   the work repo's remote name, any other the whole name.
+//! - NEW left off, with `--remote`, keeps the directory and renames the
+//!   remote alone, the symlink untouched.
 //! - The new names: the work directory `<parent>/NEW`, the work
 //!   remote's last segment `NEW` or `--remote`'s, the agent remote that
 //!   name plus the suffix when `[remote] agent-repo` is the old remote
@@ -42,12 +44,14 @@ pub struct RenameArgs {
     pub current: PathBuf,
 
     /// The new local name, one directory name: the workspace's, or the
-    /// agent directory's. The remote's name is derived from it
-    #[arg(value_name = "NEW")]
-    pub to: String,
+    /// agent directory's. The remote's name is derived from it. Left off
+    /// with `--remote`, the directory is kept and the remote renamed alone
+    #[arg(value_name = "NEW", required_unless_present = "remote")]
+    pub to: Option<String>,
 
     /// The remote's new name, when it is not the one NEW gives: the
-    /// work repo's GitHub or bare repo name, or the agent repo's
+    /// work repo's GitHub or bare repo name, or the agent repo's. Without
+    /// NEW, the remote is renamed alone
     #[arg(long, value_name = "NAME")]
     pub remote: Option<String>,
 
@@ -80,7 +84,8 @@ pub struct RenameArgs {
 #[derive(Debug)]
 pub struct RenameParams {
     pub path: Option<PathBuf>,
-    pub to: String,
+    /// NEW, `None` with `--remote` alone, the directory kept.
+    pub to: Option<String>,
     /// `--remote`: the remote's new name, derived from `to` when `None`.
     pub remote: Option<String>,
     pub yes: bool,
@@ -176,6 +181,9 @@ pub struct ConfigEdit {
 /// Everything `rename` found and decided, before it changes anything.
 #[derive(Debug, Clone)]
 pub struct Plan {
+    /// The agent side alone, not the workspace, as CURRENT or `-s a`
+    /// says.
+    pub agent: bool,
     pub root: PathBuf,
     pub root_to: PathBuf,
     /// The work-repo first, then the agent-repo of a dual workspace.
@@ -495,13 +503,19 @@ fn plan_whole(
     cwd: &Path,
     projects: &Path,
 ) -> Result<Plan, Box<dyn std::error::Error>> {
-    let new = params.to.as_str();
-    if let Some(problem) = dir_name_problem(new) {
+    if let Some(new) = params.to.as_deref()
+        && let Some(problem) = dir_name_problem(new)
+    {
         return Err(format!("repo rename NEW: {problem}").into());
     }
     let Survey { root, repos, link } =
         delete::survey("rename", params.path.as_deref(), params.dual, cwd, projects)?;
     let old_dir = last_name(&root);
+    // NEW left off keeps the directory, the remote renamed alone.
+    let new = params.to.clone().unwrap_or_else(|| old_dir.clone());
+    let new = new.as_str();
+    let moves = new != old_dir;
+    let link = if moves { link } else { Link::Absent };
     let root_to = sibling(&root, new);
     let mut refusals: Vec<String> = Vec::new();
     let mut kept: Vec<String> = Vec::new();
@@ -583,7 +597,7 @@ fn plan_whole(
                 to: to.clone(),
             });
         }
-        let dir_to = if a.outside {
+        let dir_to = if a.outside && moves {
             let name = last_name(&a.path);
             match renamed_with_suffix(&name, &old_dir, new) {
                 Some(n) => {
@@ -626,7 +640,7 @@ fn plan_whole(
         };
         refusals.push(format!("{what}: {problem}"));
     }
-    if root_to == root {
+    if !moves && params.remote.is_none() {
         refusals.push(format!(
             "the workspace is named '{new}' already: nothing to rename"
         ));
@@ -664,7 +678,7 @@ fn plan_whole(
         }
     });
 
-    let link_to = if params.dual {
+    let link_to = if params.dual && moves {
         let name =
             crate::symlink::encode_path(root_to.to_str().ok_or_else(|| {
                 format!("repo rename: '{}' is not valid UTF-8", root_to.display())
@@ -691,6 +705,7 @@ fn plan_whole(
     }
 
     Ok(Plan {
+        agent: false,
         root,
         root_to,
         repos: plans,
@@ -787,8 +802,9 @@ fn plan_agent(
     cwd: &Path,
     projects: &Path,
 ) -> Result<Plan, Box<dyn std::error::Error>> {
-    let new = params.to.as_str();
-    if let Some(problem) = dir_name_problem(new) {
+    if let Some(new) = params.to.as_deref()
+        && let Some(problem) = dir_name_problem(new)
+    {
         return Err(format!("repo rename NEW: {problem}").into());
     }
     let path = agent_path_to_root(params.path.as_deref(), cwd).or_else(|| params.path.clone());
@@ -819,14 +835,21 @@ fn plan_agent(
         .find(|r| r.agent)
         .ok_or("repo rename -s a: the workspace's agent-repo is not there")?;
     let old_dir = last_name(&a.path);
+    // NEW left off keeps the directory, the remote renamed alone.
+    let new = params.to.clone().unwrap_or_else(|| old_dir.clone());
+    let new = new.as_str();
+    let moves = new != old_dir;
+    let link = if moves { link } else { Link::Absent };
     let dir_to = sibling(&a.path, new);
-    if let Some(note) = claude_dir_note(&a.path) {
+    if moves && let Some(note) = claude_dir_note(&a.path) {
         kept.push(note);
     }
-    if old_dir == new {
-        refusals.push(format!(
-            "the agent directory is named '{new}' already: nothing to rename"
-        ));
+    if !moves {
+        if params.remote.is_none() {
+            refusals.push(format!(
+                "the agent directory is named '{new}' already: nothing to rename"
+            ));
+        }
     } else if dir_to.symlink_metadata().is_ok() {
         refusals.push(format!("{} is there already", dir_to.display()));
     }
@@ -901,8 +924,10 @@ fn plan_agent(
             to: to.clone(),
         });
     }
-    edit_path_key(&root, "repos.agent", &old_dir, new, &mut configs)?;
-    if !a.outside {
+    if moves {
+        edit_path_key(&root, "repos.agent", &old_dir, new, &mut configs)?;
+    }
+    if moves && !a.outside {
         let gitignore = root.join(".gitignore");
         if let Ok(text) = std::fs::read_to_string(&gitignore) {
             let rel = a
@@ -943,7 +968,9 @@ fn plan_agent(
             ))),
             Link::Elsewhere(..) | Link::NotSymlink(_) => None,
         };
+    let link_to = if moves { link_to } else { None };
     Ok(Plan {
+        agent: true,
         root_to: root.clone(),
         root,
         repos: vec![RepoPlan {
@@ -952,11 +979,11 @@ fn plan_agent(
             url_to,
             remote,
             dir: a.path.clone(),
-            dir_to: Some(dir_to.clone()),
+            dir_to: moves.then(|| dir_to.clone()),
         }],
         link_to,
         link,
-        agent_to: Some(dir_to),
+        agent_to: Some(if moves { dir_to } else { a.path.clone() }),
         configs,
         ignores,
         kept,
@@ -1019,20 +1046,33 @@ impl Plan {
             .first()
             .map(|p| remote_phrase(&p.remote))
             .unwrap_or_default();
-        let head = match (self.root_to == self.root, self.repos.first()) {
-            (true, Some(a)) => format!(
-                "repo rename: the agent side of the workspace at '{}': the directory '{}' to \
-                 '{}'{remote}",
-                self.root.display(),
-                last_name(&a.dir),
-                a.dir_to.as_deref().map(last_name).unwrap_or_default() // OK: the agent side always plans its move
-            ),
-            _ => format!(
-                "repo rename: the workspace at '{}': the directory to '{}'{remote}",
+        let what = match (self.agent, self.repos.first()) {
+            (true, Some(a)) => match &a.dir_to {
+                Some(to) => format!(
+                    "the agent side of the workspace at '{}': the directory '{}' to '{}'",
+                    self.root.display(),
+                    last_name(&a.dir),
+                    last_name(to)
+                ),
+                None => format!(
+                    "the agent side of the workspace at '{}': the remote alone, the directory \
+                     '{}' kept",
+                    self.root.display(),
+                    last_name(&a.dir)
+                ),
+            },
+            _ if self.root_to != self.root => format!(
+                "the workspace at '{}': the directory to '{}'",
                 self.root.display(),
                 last_name(&self.root_to)
             ),
+            _ => format!(
+                "the workspace at '{}': the remote alone, the directory '{}' kept",
+                self.root.display(),
+                last_name(&self.root)
+            ),
         };
+        let head = format!("repo rename: {what}{remote}");
         let mut out = vec![head];
         for p in &self.repos {
             match &p.remote {
@@ -1172,7 +1212,10 @@ pub fn rename(
     let moved = if plan.root_to != plan.root {
         Some(&plan.root)
     } else {
-        plan.repos.first().map(|a| &a.dir)
+        plan.repos
+            .first()
+            .filter(|a| plan.agent && a.dir_to.is_some())
+            .map(|a| &a.dir)
     };
     if moved.is_some_and(|m| cwd.starts_with(m)) {
         info!(
@@ -1201,23 +1244,36 @@ fn commit_edits(
     params: &RenameParams,
     push: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let new = &params.to;
-    let (title, body) = if plan.root_to == plan.root {
-        (
+    let remote = params.remote.as_deref().unwrap_or_default(); // OK: read only for a remote-only rename, which has --remote
+    let (title, body) = match (plan.agent, params.to.as_deref()) {
+        (true, None) => (
+            format!("chore: rename the agent remote to {remote}"),
+            format!(
+                "The agent repo's remote is renamed to {remote} by vc-x1 repo\nrename, its \
+                 directory kept, and the config names it by its new name."
+            ),
+        ),
+        (false, None) => (
+            format!("chore: rename the work remote to {remote}"),
+            format!(
+                "The work repo's remote is renamed to {remote} by vc-x1 repo\nrename, its \
+                 directory kept, and the config names the remotes by their new names."
+            ),
+        ),
+        (true, Some(new)) => (
             format!("chore: rename the agent directory to {new}"),
             format!(
                 "The agent directory is renamed to {new} by vc-x1 repo rename,\nand the \
                  config and .gitignore follow it."
             ),
-        )
-    } else {
-        (
+        ),
+        (false, Some(new)) => (
             format!("chore: rename the workspace to {new}"),
             format!(
                 "The workspace is renamed to {new} by vc-x1 repo rename, and the\nconfig \
                  names its remotes by their new names."
             ),
-        )
+        ),
     };
     let target = if params.dual {
         crate::commit::Target::Pair {
@@ -1371,7 +1427,12 @@ pub fn apply(verb: &str, plan: &Plan, forge: &dyn Forge) -> Result<(), Box<dyn s
             Box::new(move || Ok(std::fs::rename(&plan.root, &plan.root_to)?)),
         ));
     }
-    if let Link::Ours(old) = &plan.link {
+    // A symlink kept where it is and re-pointed is one step, as the plan
+    // says it, its removal and its making together.
+    let repointed = matches!(&plan.link, Link::Ours(p) if plan.link_to.as_ref() == Some(p));
+    if let Link::Ours(old) = &plan.link
+        && !repointed
+    {
         steps.push((
             format!("remove the symlink {}", old.display()),
             Box::new(move || Ok(std::fs::remove_file(old)?)),
@@ -1379,9 +1440,17 @@ pub fn apply(verb: &str, plan: &Plan, forge: &dyn Forge) -> Result<(), Box<dyn s
     }
     if let (Some(link_to), Some(agent_to)) = (&plan.link_to, &plan.agent_to) {
         let dir = link_to.parent().map(Path::to_path_buf).unwrap_or_default(); // OK: a symlink path has a parent
+        let verb = if repointed { "point" } else { "make" };
         steps.push((
-            format!("make the symlink {}", link_to.display()),
+            format!(
+                "{verb} the symlink {} at {}",
+                link_to.display(),
+                agent_to.display()
+            ),
             Box::new(move || {
+                if repointed {
+                    std::fs::remove_file(link_to)?;
+                }
                 crate::symlink::SymLink::new(&plan.root_to, agent_to, &dir)?.create(false)?;
                 Ok(())
             }),
@@ -1648,6 +1717,7 @@ mod tests {
     /// A plan of one GitHub remote, `o/ws` to `o/ws2`, nothing local.
     fn github_plan() -> Plan {
         Plan {
+            agent: false,
             root: PathBuf::from("/w/ws"),
             root_to: PathBuf::from("/w/ws"),
             repos: vec![RepoPlan {

@@ -8,6 +8,7 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 1 (done) [fix: repo rename takes back its redirect name](TODO.md#fix-repo-rename-takes-back-its-redirect-name)
 - 2 (done) [fix: bookmark verbs resolve after the snapshot](TODO.md#fix-bookmark-verbs-resolve-after-the-snapshot)
 - 3 (done) [feat: rename reads the side from the path](TODO.md#feat-rename-reads-the-side-from-the-path)
+- 4 (done) [feat: rename renames the remote alone](TODO.md#feat-rename-renames-the-remote-alone)
 - [feat: repo commands take a dual workspace alone](TODO.md#feat-repo-commands-take-a-dual-workspace-alone)
 - [feat: check desc accepts a repo's former names](TODO.md#feat-check-desc-accepts-a-repos-former-names)
 - [docs: the repo commands' docs follow](TODO.md#docs-the-repo-commands-docs-follow)

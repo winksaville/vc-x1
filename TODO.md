@@ -75,7 +75,8 @@ edits, and `bookmark rename` of the cycle's bookmark made the plan commit diverg
 - `rename` reads the side it renames from CURRENT: the workspace root renames the workspace, the
   agent following, and the agent repo's directory the agent side alone, what `-s a` did.
 - `rename`'s NEW is the local name, the GitHub name derived from it, and `--remote NAME` sets the
-  GitHub name when it should differ, on either side. The plan names both.
+  GitHub name when it should differ, on either side. The plan names both. With `--remote` NEW may
+  be left off, the remote renamed alone.
 - A GitHub name that is the repo's own redirect is free to rename back to, and a redirect to another
   repo is refused, named as one.
 - `bookmark create`, `move`, and `rename` snapshot the working copy before resolving their target.
@@ -191,6 +192,33 @@ What it changed:
   out of Claude Code's sight. Found by wink's dry run of `zc-ring-x1`.
 * Every reader of the work repo's remote name, `init`, `clone`, and `rename`, takes it from the
   origin URL, so a work remote named apart from its directory is read as it is.
+
+##### feat: rename renames the remote alone
+
+`repo rename` cannot rename a remote and keep its directory: NEW is required, and NEW the name the
+directory has is refused. NEW becomes optional with `--remote`, `repo rename CURRENT --remote NAME`
+renaming the remote alone, the directory and the symlink kept, and CURRENT alone refused.
+
+- Found by wink's test (2026-11-29): `repo rename t31-gh-pub2 --remote t31-gh-pub2.work` wanted
+  NEW, and NEW the current name was refused, its plan's first line calling the workspace "the agent
+  side" with a directory renamed to ''. Rung 3 chose the first line's wording, and the commit's
+  title, by the root's not moving, true of a remote-only rename as well. The plan now says its side.
+- NEW left off says "the remote alone" more plainly than NEW repeated (wink).
+
+What it changed:
+
+* NEW is optional when `--remote` is given, the usage `repo rename <CURRENT> [NEW] --remote NAME`,
+  and CURRENT alone is refused by clap. NEW left off keeps the directory: no move, no symlink line,
+  and on the agent side no `[repos] agent` or `.gitignore` edit. The remote, its URL, and the
+  config's `[remote] agent-repo` are renamed as with NEW, and on the work side a dot-led agent
+  remote follows the work remote's new name.
+* The plan says its side, `agent`, set by the side's planner, rather than rung 3's reading of it
+  from the root's not moving. The first line, the commit's title, and the "`cd` there" message read
+  it, a remote-only rename's first line saying "the remote alone, the directory ... kept".
+* A NEW the directory has already is still refused without `--remote`, and with it is the
+  remote-only rename.
+* The run re-points a kept symlink in one step, "point the symlink ... at ...", as the plan says
+  it, rather than printing its removal and its making. Found by wink's run on `t31-gh-pub2`.
 
 ##### feat: repo commands take a dual workspace alone
 

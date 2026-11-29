@@ -234,6 +234,7 @@ pub fn plan(
     };
 
     Ok(Plan {
+        agent: false,
         root,
         root_to,
         repos: plans,
