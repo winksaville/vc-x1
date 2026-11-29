@@ -4,9 +4,17 @@
 //! - The workspace is found as `repo delete` finds it, by
 //!   [`delete::survey`], and taken whole: `-s b` a dual workspace,
 //!   `-s p` a plain repo.
+//! - The side is said by CURRENT: the workspace's root renames the
+//!   workspace, its agent following, and the agent directory the agent
+//!   side alone.
+//! - NEW is the local name, a directory's, and the remote's name is
+//!   derived from it unless `--remote` names it: the same name for the
+//!   work repo, and for the agent repo a dot-led directory a suffix on
+//!   the work repo's remote name, any other the whole name.
 //! - The new names: the work directory `<parent>/NEW`, the work
-//!   remote's last segment `NEW`, the agent remote `NEW<suffix>` when
-//!   `[remote] agent-repo` is the old remote name plus a suffix, an
+//!   remote's last segment `NEW` or `--remote`'s, the agent remote that
+//!   name plus the suffix when `[remote] agent-repo` is the old remote
+//!   name plus a suffix, an
 //!   agent directory outside the work-repo `NEW<suffix>` when it is the
 //!   old directory's name plus one, and the Claude Code symlink made
 //!   for the new root. A name that is not the old one's is kept and
@@ -28,15 +36,20 @@ use crate::subcommand::SubcommandRunner;
 /// Give a workspace a new name.
 #[derive(Args, Debug)]
 pub struct RenameArgs {
-    /// The workspace's root, `.` the one the current directory is,
-    /// or under `-s a` its agent directory
+    /// What is renamed: the workspace's root, `.` the one the current
+    /// directory is, or its agent directory, the agent side alone
     #[arg(value_name = "CURRENT", value_hint = ValueHint::DirPath)]
     pub current: PathBuf,
 
-    /// The new name, one directory name, and the remote's under it:
-    /// the workspace's, or under `-s a` the agent directory's
+    /// The new local name, one directory name: the workspace's, or the
+    /// agent directory's. The remote's name is derived from it
     #[arg(value_name = "NEW")]
     pub to: String,
+
+    /// The remote's new name, when it is not the one NEW gives: the
+    /// work repo's GitHub or bare repo name, or the agent repo's
+    #[arg(long, value_name = "NAME")]
+    pub remote: Option<String>,
 
     /// Rename without asking, for a run with no terminal
     #[arg(long)]
@@ -68,11 +81,14 @@ pub struct RenameArgs {
 pub struct RenameParams {
     pub path: Option<PathBuf>,
     pub to: String,
+    /// `--remote`: the remote's new name, derived from `to` when `None`.
+    pub remote: Option<String>,
     pub yes: bool,
     /// Commit the edits and do not push them.
     pub local: bool,
     pub dual: bool,
-    /// `-s a`: the agent side alone, its directory named `to`.
+    /// `-s a`: the agent side alone, its directory named `to`, as
+    /// CURRENT at the agent directory says without it.
     pub agent_only: bool,
     pub dry_run: bool,
 }
@@ -84,6 +100,7 @@ impl From<&RenameArgs> for RenameParams {
         RenameParams {
             path: Some(a.current.clone()),
             to: a.to.clone(),
+            remote: a.remote.clone(),
             yes: a.yes,
             local: a.local,
             dual: matches!(scope, RepoScope::Sides(_)),
@@ -453,7 +470,13 @@ pub fn plan(
     projects: &Path,
     forge: &dyn Forge,
 ) -> Result<Plan, Box<dyn std::error::Error>> {
-    let mut plan = if params.agent_only {
+    if let Some(name) = &params.remote
+        && let Some(problem) = dir_name_problem(name)
+    {
+        return Err(format!("repo rename --remote: {problem}").into());
+    }
+    let agent = params.agent_only || agent_path_to_root(params.path.as_deref(), cwd).is_some();
+    let mut plan = if agent {
         plan_agent(params, cwd, projects)?
     } else {
         plan_whole(params, cwd, projects)?
@@ -504,15 +527,23 @@ fn plan_whole(
     let mut plans: Vec<RepoPlan> = Vec::new();
     let work = repos.iter().find(|r| !r.agent);
     let mut work_name_from = old_dir.clone();
+    // The work remote's new name, NEW's unless `--remote` says, and the
+    // agent remote's derived from it, not from the directory.
+    let remote_to = params.remote.as_deref().unwrap_or(new);
     if let Some(w) = work {
         let RemotePlan {
             url_from,
             url_to,
             name_from,
             remote,
-        } = plan_remote(w, Some(new), &mut refusals)?;
+        } = plan_remote(w, Some(remote_to), &mut refusals)?;
         if url_from.is_some() {
             work_name_from = name_from;
+        } else if params.remote.is_some() {
+            refusals.push(format!(
+                "--remote: {} has no origin, so no remote to name",
+                w.label
+            ));
         }
         plans.push(RepoPlan {
             label: w.label.clone(),
@@ -532,7 +563,7 @@ fn plan_whole(
         };
         let agent_name_to = agent_name_from
             .as_deref()
-            .and_then(|n| renamed_with_suffix(n, &work_name_from, new));
+            .and_then(|n| renamed_with_suffix(n, &work_name_from, remote_to));
         if let (Some(from), None) = (&agent_name_from, &agent_name_to) {
             kept.push(format!(
                 "the agent remote '{from}', not '{work_name_from}' plus a suffix"
@@ -586,9 +617,14 @@ fn plan_whole(
     if plans
         .iter()
         .any(|p| matches!(p.remote, Remote::GitHub { .. }))
-        && let Some(problem) = github_name_problem(new)
+        && let Some(problem) = github_name_problem(remote_to)
     {
-        refusals.push(format!("NEW: {problem}"));
+        let what = if params.remote.is_some() {
+            "--remote"
+        } else {
+            "NEW"
+        };
+        refusals.push(format!("{what}: {problem}"));
     }
     if root_to == root {
         refusals.push(format!(
@@ -704,7 +740,45 @@ fn agent_remote_renamed(old: &str, work: &str, old_dir: &str, new_dir: &str) -> 
     })
 }
 
-/// Plan `-s a`: the agent directory renamed `params.to` where it is,
+/// Why `new`, an agent directory's new name, reads as its remote's name
+/// typed in its place, or `None` when it does not: not dot-led, and the
+/// work repo's remote name `work` plus `.`, the form the remote takes
+/// from a dot-led directory, so the directory would be named it too.
+fn remote_form_slip(new: &str, work: &str) -> Option<String> {
+    let suffix = new.strip_prefix(work)?.strip_prefix('.')?;
+    if new.starts_with('.') || suffix.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "NEW '{new}' names the agent directory and reads as its remote's name, the work repo's \
+         '{work}' plus a suffix: '.{suffix}' names the directory and gives the remote '{new}', \
+         or `--remote` names the remote with the directory named '{new}'"
+    ))
+}
+
+/// What moves out of Claude Code's sight when the agent directory `dir`
+/// is `.claude`, Claude Code's own project directory as well: the
+/// project settings it holds, which leave with the agent repo, or
+/// `None` when it is not `.claude` or holds none.
+fn claude_dir_note(dir: &Path) -> Option<String> {
+    if last_name(dir) != ".claude" {
+        return None;
+    }
+    let held: Vec<&str> = ["settings.json", "settings.local.json"]
+        .into_iter()
+        .filter(|f| dir.join(f).exists())
+        .collect();
+    if held.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "in mind: '.claude' is Claude Code's project directory too, and its {} move with the \
+         agent repo, so Claude Code no longer reads them as the project's settings",
+        held.join(" and ")
+    ))
+}
+
+/// Plan the agent side alone: the agent directory renamed `params.to` where it is,
 /// the work config's `[repos] agent` and the work `.gitignore` line
 /// following it, the agent remote renamed as `init` names it, and the
 /// symlink pointed at the new directory.
@@ -746,6 +820,9 @@ fn plan_agent(
         .ok_or("repo rename -s a: the workspace's agent-repo is not there")?;
     let old_dir = last_name(&a.path);
     let dir_to = sibling(&a.path, new);
+    if let Some(note) = claude_dir_note(&a.path) {
+        kept.push(note);
+    }
     if old_dir == new {
         refusals.push(format!(
             "the agent directory is named '{new}' already: nothing to rename"
@@ -765,13 +842,29 @@ fn plan_agent(
         (None, Some(u)) => Some(crate::url::derive_name(&u)?),
         (None, None) => None,
     };
-    let name_to = name_from
-        .as_deref()
-        .and_then(|n| agent_remote_renamed(n, &work_name, &old_dir, new));
-    if let (Some(from), None) = (&name_from, &name_to) {
+    let name_to = match &params.remote {
+        Some(r) => Some(r.clone()),
+        None => name_from
+            .as_deref()
+            .and_then(|n| agent_remote_renamed(n, &work_name, &old_dir, new)),
+    };
+    if params.remote.is_none()
+        && let (Some(from), None) = (&name_from, &name_to)
+    {
         kept.push(format!(
             "the agent remote '{from}', not the name '{old_dir}' gives"
         ));
+    }
+    if params.remote.is_some() && name_from.is_none() {
+        refusals.push(format!(
+            "--remote: {} has no origin, so no remote to name",
+            a.label
+        ));
+    }
+    if params.remote.is_none()
+        && let Some(slip) = remote_form_slip(new, &work_name)
+    {
+        refusals.push(slip);
     }
     let RemotePlan {
         url_from,
@@ -793,7 +886,12 @@ fn plan_agent(
         && let Some(n) = &name_to
         && let Some(problem) = github_name_problem(n)
     {
-        refusals.push(format!("NEW: the agent remote {problem}"));
+        let what = if params.remote.is_some() {
+            "--remote:"
+        } else {
+            "NEW: the agent remote"
+        };
+        refusals.push(format!("{what} {problem}"));
     }
     if let (Some(from), Some(to)) = (&configured, &name_to) {
         configs.push(ConfigEdit {
@@ -893,18 +991,44 @@ fn edit_path_key(
     Ok(())
 }
 
+/// The plan's first line's account of a repo's remote, its name before
+/// and after, so the name derived from NEW is said beside the directory.
+fn remote_phrase(remote: &Remote) -> String {
+    match remote {
+        Remote::GitHub {
+            from,
+            to,
+            done: false,
+        } => format!(", the GitHub repo '{from}' to '{to}'"),
+        Remote::GitHub { to, done: true, .. } => format!(", the GitHub repo '{to}' already"),
+        Remote::LocalBare { from, to } => {
+            format!(", the origin '{}' to '{}'", last_name(from), last_name(to))
+        }
+        Remote::None => ", no origin".to_string(),
+        Remote::Kept => ", the remote's name kept".to_string(),
+    }
+}
+
 impl Plan {
     /// The lines that say what is renamed and what is kept.
     pub fn lines(&self) -> Vec<String> {
+        // OK: a plan holds its work or agent repo, and with none the
+        // first line says nothing of a remote.
+        let remote = self
+            .repos
+            .first()
+            .map(|p| remote_phrase(&p.remote))
+            .unwrap_or_default();
         let head = match (self.root_to == self.root, self.repos.first()) {
             (true, Some(a)) => format!(
-                "repo rename: the agent side of the workspace at '{}', '{}' to '{}'",
+                "repo rename: the agent side of the workspace at '{}': the directory '{}' to \
+                 '{}'{remote}",
                 self.root.display(),
                 last_name(&a.dir),
-                a.dir_to.as_deref().map(last_name).unwrap_or_default() // OK: -s a always plans its move
+                a.dir_to.as_deref().map(last_name).unwrap_or_default() // OK: the agent side always plans its move
             ),
             _ => format!(
-                "repo rename: the workspace at '{}', to '{}'",
+                "repo rename: the workspace at '{}': the directory to '{}'{remote}",
                 self.root.display(),
                 last_name(&self.root_to)
             ),
@@ -972,7 +1096,11 @@ impl Plan {
                 self.root_to.display()
             ));
         }
+        // The symlink kept where it is and re-pointed, as the agent side's
+        // rename leaves it, is one line, not a removal and a making.
+        let repointed = matches!(&self.link, Link::Ours(p) if self.link_to.as_ref() == Some(p));
         match &self.link {
+            Link::Ours(_) if repointed => {}
             Link::Ours(p) => out.push(format!("  remove the symlink {}", p.display())),
             Link::Absent => {}
             Link::Elsewhere(p, t) => out.push(format!(
@@ -986,7 +1114,15 @@ impl Plan {
             )),
         }
         if let Some(to) = &self.link_to {
-            out.push(format!("  make the symlink {}", to.display()));
+            let verb = if repointed { "point" } else { "make" };
+            match &self.agent_to {
+                Some(at) => out.push(format!(
+                    "  {verb} the symlink {} at {}",
+                    to.display(),
+                    at.display()
+                )),
+                None => out.push(format!("  {verb} the symlink {}", to.display())),
+            }
         }
         match self.commit {
             Some(true) => {
@@ -1066,11 +1202,11 @@ fn commit_edits(
     push: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let new = &params.to;
-    let (title, body) = if params.agent_only {
+    let (title, body) = if plan.root_to == plan.root {
         (
             format!("chore: rename the agent directory to {new}"),
             format!(
-                "The agent directory is renamed to {new} by vc-x1 repo rename -s a,\nand the \
+                "The agent directory is renamed to {new} by vc-x1 repo rename,\nand the \
                  config and .gitignore follow it."
             ),
         )
@@ -1417,6 +1553,49 @@ mod tests {
         );
         assert_eq!(r("agent", "agent", ".b"), Some("ws.b".to_string()));
         assert_eq!(r("other", ".agent-session", ".a"), None);
+    }
+
+    /// An agent directory named `.claude` holding Claude Code's project
+    /// settings is noted, naming the files, and one holding none, or
+    /// named otherwise, is not.
+    #[test]
+    fn a_claude_agent_dir_notes_the_settings_it_takes() {
+        let base = crate::test_helpers::unique_base("rename-claude-note");
+        let claude = base.join(".claude");
+        let other = base.join(".agent-session");
+        for d in [&claude, &other] {
+            std::fs::create_dir_all(d).expect("mkdir");
+        }
+        assert_eq!(claude_dir_note(&claude), None, "no settings");
+        for d in [&claude, &other] {
+            std::fs::write(d.join("settings.local.json"), "{}").expect("write");
+        }
+        let note = claude_dir_note(&claude).expect("a note");
+        assert!(note.contains("its settings.local.json move"), "{note}");
+        assert_eq!(claude_dir_note(&other), None, "not .claude");
+        std::fs::remove_dir_all(&base).expect("cleanup");
+    }
+
+    /// An agent directory named in its remote's form, the work name
+    /// plus `.` and a suffix, is a slip naming the dot-led form, and a
+    /// dot-led name or any other is none.
+    #[test]
+    fn a_directory_in_the_remotes_form_is_a_slip() {
+        let slip = remote_form_slip("ws.agent-session", "ws").expect("a slip");
+        assert!(
+            slip.contains("'.agent-session' names the directory"),
+            "{slip}"
+        );
+        for new in [
+            ".agent-session",
+            "agent",
+            "ws.",
+            "ws",
+            "wsx.agent",
+            "other.ws.a",
+        ] {
+            assert_eq!(remote_form_slip(new, "ws"), None, "{new}");
+        }
     }
 
     /// A config path keeps everything but its last component.

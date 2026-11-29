@@ -70,8 +70,8 @@ edits, and `bookmark rename` of the cycle's bookmark made the plan commit diverg
 
 `repo delete`, `rename`, and `move` act on a workspace whole, so:
 
-- Each takes `-s b` for a dual workspace or `p` for a plain repo, defaulted from the workspace it is
-  given, as today. `-s w` and `-s a` are refused, saying a repo command writes the workspace whole.
+- Each takes a dual workspace alone, `-s b` its scope and its default. `-s w`, `-s a`, and `-s p`
+  are refused, and a plain repo with them, saying a repo command writes a dual workspace whole.
 - `rename` reads the side it renames from CURRENT: the workspace root renames the workspace, the
   agent following, and the agent repo's directory the agent side alone, what `-s a` did.
 - `rename`'s NEW is the local name, the GitHub name derived from it, and `--remote NAME` sets the
@@ -79,16 +79,19 @@ edits, and `bookmark rename` of the cycle's bookmark made the plan commit diverg
 - A GitHub name that is the repo's own redirect is free to rename back to, and a redirect to another
   repo is refused, named as one.
 - `bookmark create`, `move`, and `rename` snapshot the working copy before resolving their target.
+- `rename` records the remote name it leaves, and `check desc` takes an older commit's `orepo:`
+  naming a former name as a note, not a fault.
 - The README's `repo` sections and scopes table, and the agent-files' examples, follow.
 
 #### Acceptance check
 
 In a fresh dual workspace made by `vc-x1-dev init`: `repo rename <agent dir> <name>` renames the agent
 side with no `-s`, and `repo rename <root> <name>` the workspace with the agent following; `-s w` and
-`-s a` on `repo delete`, `rename`, and `move` are each refused, naming that a repo command writes the
-workspace whole; a rename back to a repo's own redirect passes the GitHub check, by the fake's test;
-and `bookmark create`, `move`, and `rename` with unsnapshotted working-copy edits leave the bookmark
-on the snapshotted commit, with no divergent change.
+`-s a` and `-s p` on `repo delete`, `rename`, and `move` are each refused, as is a plain repo, naming
+that a repo command writes a dual workspace whole; a rename back to a repo's own redirect passes the GitHub check, by the fake's test;
+`bookmark create`, `move`, and `rename` with unsnapshotted working-copy edits leave the bookmark
+on the snapshotted commit, with no divergent change; and after a rename, `check desc` on a commit
+whose `orepo:` names the old remote reports a note, not a fault.
 
 #### Deliberation
 
@@ -96,6 +99,9 @@ on the snapshotted commit, with no divergent change.
   side's name changes, and everywhere else it names which repos are written.
   - `w` and `a` are refused rather than taken as `b` (the agent's pick, "either error or allow", wink):
     an alias would invite the same misreading, and the message says the reason.
+  - `p` is refused too, so `b` alone (wink, at rung 2's review): a plain repo is to be read and not
+    written, **feat: a plain repo is read, a workspace is dual** in `## Todo`, and keeping `p` here
+    only for that cycle to remove it gains nothing.
 - The side `rename` renames comes from CURRENT (the agent's proposal): the path already said it, a
   user renaming the agent side types the agent directory, and `-s a` said it twice. Nothing is lost,
   since CURRENT at the agent directory is what `-s a` meant.
@@ -167,14 +173,45 @@ the agent repo's directory, and the workspace when it is the root.
   following the work's GitHub name, so every reader of the work repo's GitHub name is checked to
   take it from the remote, not the directory.
 
-##### feat: repo commands take -s b or p alone
+What it changed:
 
-`repo`'s `-s w` and `-s a` name no repos the commands do not write. They are refused, saying a repo
-command writes the workspace whole and which side is said by CURRENT.
+* CURRENT at the agent directory renames the agent side alone with no `-s`, CURRENT at the root the
+  workspace. `-s a` still says it, refused in the next rung.
+* `--remote NAME` names the remote, a GitHub repo or a bare one on this machine. On the work side
+  the agent remote's derived name follows it, not the directory. A `--remote` for a repo with no
+  origin is refused, and its name is checked as NEW is, a directory name and GitHub's.
+* The plan's first line names the directory and the remote, before and after, its origin's name
+  for a bare one, and the remote kept or none.
+* An agent NEW in its remote's form, the work repo's remote name plus `.` and a suffix, is refused
+  naming the dot-led form, unless `--remote` is given.
+* A symlink kept and re-pointed, as an agent-side rename leaves it, is one line, "point the symlink
+  ... at ...", not a removal and a making of the same path. A symlink line names its target.
+* An agent directory named `.claude` holding Claude Code's project settings, an older workspace's
+  layout, is noted in the plan: `settings.json` and `settings.local.json` leave with the agent repo,
+  out of Claude Code's sight. Found by wink's dry run of `zc-ring-x1`.
+* Every reader of the work repo's remote name, `init`, `clone`, and `rename`, takes it from the
+  origin URL, so a work remote named apart from its directory is read as it is.
+
+##### feat: repo commands take a dual workspace alone
+
+`repo`'s `-s w` and `-s a` name no repos the commands do not write, and `-s p` a plain repo, which is
+to be read and not written. Each is refused, as is a plain repo, saying a repo command writes a dual
+workspace whole and which side is said by CURRENT.
+
+##### feat: check desc accepts a repo's former names
+
+A GitHub rename leaves every older commit's `orepo:` naming the old URL, and `check desc` reports
+each as wrong, suggesting `trailers --update`, a rewrite of published history. `rename` records the
+name it leaves in the config, a list of former names per side, and `check desc` takes an `orepo:`
+naming one as a note, not a fault. `lookup` needs nothing, resolving by change id alone.
+
+- Found at rung 3's review (wink, 2026-11-28): wink asked whether the history's links survive a
+  rename. `lookup` was run on this repo's Initial Commit, whose `ochid: /.claude/...` predates the
+  agent directory's rename, and resolved it.
 
 ##### docs: the repo commands' docs follow
 
-The README's `repo` sections, the scopes table, and the agent-files name `-s b|p` and the path.
+The README's `repo` sections, the scopes table, and the agent-files name `-s b` and the path.
 
 ##### feat: repo commands take the whole workspace closing
 
@@ -256,6 +293,35 @@ failed writing its log. One validation on a clean `target/` made 34 of them, 698
 - **Acceptance check**: ten builds across ten commits and dirty states leave the directory count
   under `target/debug/build/vc-x1` what one build leaves, and `vc-x1 -V` still names each build's
   commit and state.
+
+### feat: a plain repo is read, a workspace is dual
+
+(wink + agent, 2026-11-28, found by wink's `vc-x1-dev init por1 --scope por` at **feat: repo
+commands take the whole workspace**'s rung 2) The single-repo workspace `init --scope por` makes, a
+`.vc-config.md` with `[repos] work` alone, has no protocol behind it: the agent-files' core is the
+dual-repo model, and its config's optional block offers `[squash-push]` and other tables that do not
+apply. `-s p` reaches every writing command, which carries most of the 54 `RepoScope::Por` arms
+across 29 files.
+
+- **Solution**, wink's:
+  - A plain repo is a jj repo with no `.vc-config.md` up the tree, and the read-only commands,
+    `list`, `show`, `desc`, `chid`, and their kind, default to `p` there, as today, no `-s` needed.
+  - `-s p` is the read-only commands' alone. In a dual workspace it reads the one repo as it is,
+    the config ignored. A writing command refuses `-s p` and refuses a plain repo, the `repo`
+    commands already doing so from **feat: repo commands take the whole workspace**, whose
+    refusal the rest reuse.
+  - A config with `[repos] work` alone is an error for every command but a read under `-s p`, its
+    message naming the ways out, the config deleted or an agent repo added. `init --scope por` is
+    retired.
+  - The error is raised in one place, `default_repo_scope` and `configured_bot_dir`, where a config
+    with no agent reads as `p` today.
+- **Also**: init's optional block comments its table headers, so a table of commented keys is not
+  an empty table, and init's summary names the work repo's directory, not its remote.
+- **Open**: whether a command adds an agent repo to a single-repo workspace, the error's other way
+  out. We think none does today.
+- **Acceptance check**: a read with no config defaults to `p` and runs; every writing command
+  refuses `-s p` and a plain repo, naming why; a work-only config is refused by every command but a
+  read under `-s p`; and `init --scope por` is refused as retired.
 
 ### The help lists subcommands and options in alphabetical order
 

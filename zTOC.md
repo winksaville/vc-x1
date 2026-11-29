@@ -7,8 +7,9 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 0 (done) [feat: repo commands take the whole workspace opening](TODO.md#feat-repo-commands-take-the-whole-workspace-opening)
 - 1 (done) [fix: repo rename takes back its redirect name](TODO.md#fix-repo-rename-takes-back-its-redirect-name)
 - 2 (done) [fix: bookmark verbs resolve after the snapshot](TODO.md#fix-bookmark-verbs-resolve-after-the-snapshot)
-- [feat: rename reads the side from the path](TODO.md#feat-rename-reads-the-side-from-the-path)
-- [feat: repo commands take -s b or p alone](TODO.md#feat-repo-commands-take--s-b-or-p-alone)
+- 3 (done) [feat: rename reads the side from the path](TODO.md#feat-rename-reads-the-side-from-the-path)
+- [feat: repo commands take a dual workspace alone](TODO.md#feat-repo-commands-take-a-dual-workspace-alone)
+- [feat: check desc accepts a repo's former names](TODO.md#feat-check-desc-accepts-a-repos-former-names)
 - [docs: the repo commands' docs follow](TODO.md#docs-the-repo-commands-docs-follow)
 - [feat: repo commands take the whole workspace closing](TODO.md#feat-repo-commands-take-the-whole-workspace-closing)
 
