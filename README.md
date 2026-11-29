@@ -409,8 +409,7 @@ the agent repo, `b|both` the pair, and `p|por` a Plain Old Repo, one repo with n
 `-R` names. `-s` is optional, its default `b` when the command runs in either side of a dual
 workspace and `p` anywhere else, a plain repo nested in a workspace's tree among them, so a default
 never reaches past the repo it runs in, and the command says the scope it defaulted to. `merge` and
-`bookmark`'s verbs default to `w` in a dual workspace, and `repo`'s commands read the default from
-the workspace they are given. Each takes the scopes that make sense for it, refusing the others with
+`bookmark`'s verbs default to `w` in a dual workspace, and `repo`'s commands take `b` alone. Each takes the scopes that make sense for it, refusing the others with
 the reason.
 
 Scopes: `w`=work, `a`=agent, `b`=both, `p`=por.
@@ -422,6 +421,7 @@ Scopes: `w`=work, `a`=agent, `b`=both, `p`=por.
 | `commit` | `w a b p` | `a` refused with a REV, and on an agent `@` paired to a work commit |
 | `cycle` | `w b p` | taken with `close`, `land`, and `push` and by no other stage, `w` refused with `land` and `push`, which could publish trailers naming agent commits left unpublished |
 | `merge` | `w p` | the agent repo never holds a merge |
+| `repo delete`, `rename`, `move` | `b` | each writes a dual workspace whole, `rename`'s side said by CURRENT, and a plain repo is read by vc-x1, not written; `-s` is hidden, one value telling the reader nothing |
 
 The rule: a scope is valid when what it publishes names nothing it leaves unpublished. A commit made
 by `commit -s b` carries an `ochid:` trailer naming its partner in the other repo, so publishing
@@ -1496,10 +1496,10 @@ inside it, and a PATH inside a workspace but not its root is refused.
 
 ```
 # See what would go, removing nothing
-vc-x1 repo delete -s b --dry-run ~/tmp/my-test
+vc-x1 repo delete --dry-run ~/tmp/my-test
 
 # Remove it, its bare remotes included, without asking
-vc-x1 repo delete -s b --local-repos --yes ~/tmp/my-test
+vc-x1 repo delete --local-repos --yes ~/tmp/my-test
 ```
 
 - What goes: the work-repo's directory, the agent-repo's when the config puts it outside, and the
@@ -1513,67 +1513,89 @@ vc-x1 repo delete -s b --local-repos --yes ~/tmp/my-test
   With it nothing survives, so they are listed as lost. The agent `@` holds the session's data and
   is listed, never refused.
 - The plan is printed first and asked about. `--yes` removes without asking, and with no terminal
-  and no `--yes` the run is refused. `-s b` names a dual workspace and `-s p` a plain repo, and a
-  scope the workspace does not match is refused.
+  and no `--yes` the run is refused. After it, one line says the outcome, and `-v` prints each step
+  as it runs.
+- A dual workspace alone, so `-s` is hidden: `-s b` is taken, `-s w`, `-s a`, and `-s p` are
+  refused with the reason, and a workspace with no agent repo is refused.
 - The order is the symlink, the origins, an agent-repo outside, and the work-repo last, so a run
   that stops leaves the workspace findable and a second run removes the rest.
 - Run from inside the workspace, it removes it and says the shell's directory went with it.
 
 | Flag | Description |
 |------|-------------|
-| `-s, --scope <SCOPE>` | `b` a dual workspace, `p` a plain repo [default: read from the workspace PATH names] |
 | `--local-repos` | Also remove the bare repos the `origin`s are, paths on this machine |
 | `--yes` | Remove without asking |
 | `--dry-run` | Print the plan and remove nothing |
-
-`-s w` and `-s a` are refused, a workspace being deleted whole.
+| `-v` | Print each step as it runs |
 
 ### repo rename
 
-Give a workspace a new name, its remote included, or under `-s a` its agent directory alone. The
-workspace is found as `repo delete` finds it, CURRENT its root, `.` the one the current directory is
-in, and under `-s a` its agent directory names it too.
+Give a workspace, or its agent side alone, a new name. CURRENT says which: the workspace's root, `.`
+the one the current directory is in, renames the workspace, its agent following, and its agent
+directory renames the agent side alone. The workspace is found as `repo delete` finds it.
 
 ```
 # See what would change, changing nothing
-vc-x1 repo rename -s b --dry-run ~/tmp/my-test my-test2
+vc-x1 repo rename --dry-run ~/tmp/my-test my-test2
 
 # Rename it, its GitHub repos or bare remotes included, without asking
-vc-x1 repo rename -s b --yes ~/tmp/my-test my-test2
+vc-x1 repo rename --yes ~/tmp/my-test my-test2
 
 # Rename the agent directory, and its remote with it
-vc-x1 repo rename -s a --yes .agent-session .agentsession
+vc-x1 repo rename --yes ~/tmp/my-test/.agent-session .agentsession
+
+# Rename the work remote alone, the directory kept
+vc-x1 repo rename ~/tmp/my-test --remote my-test.work
 ```
 
-- What is renamed: the work-repo's directory, the last segment of each `origin`, the agent remote
-  when its name is the old one plus a suffix, `my-test.agent-session` becoming
-  `my-test2.agent-session`, an agent directory outside the work-repo the same way, both `origin`
-  URLs, the config's `[remote] agent-repo` and `[repos]` paths, and the Claude Code symlink, made for
-  the new root.
-- `-s a` renames the agent directory where it is, its remote following as `init` names it, a
-  dot-led directory a suffix on the work name, and the work config's `[repos] agent`, the work
-  `.gitignore` line naming it, and the symlink with it.
+- Two names per side: NEW is the local name, a directory's, and the remote's name is derived from
+  it unless `--remote NAME` names it. With `--remote`, NEW may be left off, and the remote is renamed
+  alone, the directory and the symlink kept. Every name may be arbitrary, the two directories and
+  the two remotes each set by NEW and `--remote` on its side.
+- The names a rename is not given follow the base, the work directory's name: the work remote, the
+  agent remote, and an agent directory outside the work-repo, each the base or the base plus a
+  suffix, become NEW plus the same suffix, `my-test.agent-session` becoming
+  `my-test2.agent-session`. A name that is neither is its own, kept and listed. On the agent side a
+  dot-led directory is a suffix on the base, `.a` giving `my-test.a`, and any other is the whole
+  name.
+- An agent directory named in its remote's form, the base plus `.` and a suffix, is refused naming
+  the dot-led form, unless `--remote` is given. A `.claude` agent directory, an older workspace's,
+  is noted: Claude Code's `settings.json` and `settings.local.json` in it leave with the agent repo.
+- What else follows: both `origin` URLs, the config's `[remote] agent-repo` and `[repos]` paths, on
+  the agent side the work `.gitignore` line naming the directory, and the Claude Code symlink, made
+  for the new root or re-pointed at the new agent directory.
+- Former names: each `origin` URL a rename leaves is added to the work config's `[remote]
+  work-former` or `agent-former`, and `check desc` reads an older commit's `orepo:` naming one as a
+  former name, a note, so no published history is rewritten. `lookup` needs none of it, resolving
+  by change id. A rename made before these keys, or outside vc-x1, is added to the list by hand.
 - The remotes: a GitHub repo is renamed by `gh repo rename`, GitHub redirecting the old name, so
-  URLs already in published history still resolve. A bare repo on this machine is moved. A
-  workspace with no `origin` skips the step, and any other remote is refused.
-- The edits are committed in the renamed workspace, `chore: rename the workspace to NEW`, and
-  pushed when there is an origin. `--local` commits and pushes nothing.
+  URLs already in published history still resolve. A new name that is the repo's own redirect, left
+  when it was renamed from it, is free to take back, and a redirect to another repo is refused. A
+  bare repo on this machine is moved. A workspace with no `origin` skips the step, and any other
+  remote is refused.
+- The plan's first line names the directory and the remote, before and after. It is printed first
+  and asked about, and after it one line says the outcome, `-v` printing each step as it runs.
+- The edits are committed in the renamed workspace, `chore: rename the workspace to NEW`, or the
+  agent directory, the work remote, or the agent remote, and pushed when there is an origin.
+  `--local` commits and pushes nothing.
 - What stops it, before anything changes: uncommitted work or commits no remote bookmark reaches, a
   new directory, bare repo, GitHub name, or symlink already taken, a name GitHub would change, and
-  an `origin` it cannot rename. What keeps the old name, the family's names for the workspace and an
-  agent remote not named after it, is listed.
+  an `origin` it cannot rename. The family's names for the workspace are listed as kept.
 - The order is the remotes first, so a refusal there leaves the machine as it was, then the URLs,
   the configs, the directories, and the symlink, then the commit. A run stopped after a GitHub
   rename is run again: the plan says which repo GitHub has under the new name already, and goes on.
-- A session's own workspace is renamed after the session exits, its directory and symlink being
-  what move.
+- No Claude Code session should be running in the workspace: its transcript is written through the
+  symlink a rename moves, so a session's own workspace is renamed after the session exits.
+- A dual workspace alone, so `-s` is hidden: `-s b` is taken, `-s w`, `-s a`, and `-s p` are
+  refused, CURRENT saying the side, and a workspace with no agent repo is refused.
 
 | Flag | Description |
 |------|-------------|
-| `-s, --scope <SCOPE>` | `b` or `w` the workspace whole, `a` the agent directory alone, `p` a plain repo [default: read from the workspace CURRENT names] |
+| `--remote <NAME>` | The remote's new name, when it is not the one NEW gives; without NEW, the remote alone |
 | `--yes` | Rename without asking |
 | `--local` | Commit the edits and push nothing |
 | `--dry-run` | Print the plan and change nothing |
+| `-v` | Print each step as it runs |
 
 ### repo move
 
@@ -1581,7 +1603,7 @@ Move a workspace into another directory, its name kept.
 
 ```
 # Move it under ~/work, asking first
-vc-x1 repo move -s b ~/tmp/my-test ~/work
+vc-x1 repo move ~/tmp/my-test ~/work
 ```
 
 - What moves: the work-repo's directory, with the agent-repo inside it, and the Claude Code symlink,
@@ -1591,8 +1613,9 @@ vc-x1 repo move -s b ~/tmp/my-test ~/work
 - What stops it: DIR missing or no directory, DIR inside the workspace, the workspace in DIR
   already or its name taken there, DIR on another filesystem, and an agent-repo outside the
   work-repo, which is moved by hand.
-- `-s w` is `-s b`, and `-s a` is refused, the agent-repo moving with the workspace. The flags are
-  `rename`'s, `--local` aside.
+- A dual workspace alone, so `-s` is hidden: `-s b` is taken, `-s w`, `-s a`, and `-s p` are
+  refused, and a workspace with no agent repo is refused. The flags are `rename`'s, `--local` and
+  `--remote` aside.
 
 ### sync
 

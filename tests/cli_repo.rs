@@ -109,8 +109,8 @@ fn a_dry_run_names_every_part_and_removes_nothing() {
     all_there(&ws);
 }
 
-/// The scope must match the workspace, a path inside one is no root,
-/// and a directory with no config is no workspace.
+/// `-s p` is refused, a path inside a workspace is no root, and a
+/// directory with no config is no workspace.
 #[test]
 fn the_wrong_scope_and_a_non_root_are_refused() {
     let fx = CliFixture::new("delete-refusals");
@@ -123,7 +123,7 @@ fn the_wrong_scope_and_a_non_root_are_refused() {
         &["-s", "p", "--dry-run", root],
     )));
     assert!(
-        out.contains("is a dual workspace: `-s b` takes it"),
+        out.contains("a plain repo is read by vc-x1, not written"),
         "{out}"
     );
 
@@ -489,6 +489,23 @@ fn a_rename_moves_every_part_on_this_machine() {
     );
     let cfg = std::fs::read_to_string(root_to.join(".vc-config.md")).expect("config");
     assert!(cfg.contains("agent-repo = \"ws2.agent-session\""), "{cfg}");
+    let remotes = ws.remotes.canonicalize().expect("remotes");
+    for (key, old) in [
+        ("work-former", "ws.git"),
+        ("agent-former", "ws.agent-session.git"),
+    ] {
+        let line = format!("{key} = [\"file://{}\"]", remotes.join(old).display());
+        assert!(cfg.contains(&line), "{line}: {cfg}");
+    }
+    let out = text(&run_ok(
+        fx.cmd()
+            .args(["check", "desc", "-s", "b", "-r", "@-", "-n", "10"])
+            .current_dir(&root_to),
+    ));
+    assert!(
+        out.contains(" 0 issues"),
+        "init's commits name each repo by its old URL, a former name now: {out}"
+    );
     let out = text(&run_ok(
         fx.cmd().args(["status", "-s", "b"]).current_dir(&root_to),
     ));
@@ -506,37 +523,84 @@ fn a_rename_moves_every_part_on_this_machine() {
     assert!(out.contains("up to date"), "{out}");
 }
 
-/// A one-side scope is refused by delete, which would otherwise take
-/// it as `-s b` and delete both repos, while rename takes `-s w` as
-/// `-s b`.
+/// `-s b` is a repo command's one scope, so `-s` is hidden from its
+/// help: `b` is taken, `w`, `a`, and `p` are refused by each of
+/// delete, rename, and move, naming why, rename's naming
+/// CURRENT as the way to say the side, and a workspace with no agent
+/// repo is refused by each.
 #[test]
-fn one_side_scopes_mean_what_they_say() {
+fn b_is_the_one_scope_and_a_plain_workspace_is_refused() {
     let fx = CliFixture::new("repo-scopes");
     let ws = make_ws(&fx);
     let root = ws.root.to_str().expect("utf-8");
+    let dest = fx.path("elsewhere");
+    std::fs::create_dir_all(&dest).expect("mkdir");
+    let dest = dest.to_str().expect("utf-8");
 
-    for s in ["w", "a"] {
-        let out = text(&run_err(&mut delete(
-            &fx,
-            &fx.base,
-            &["-s", s, "--dry-run", root],
-        )));
-        assert!(out.contains("deleted whole, not one side"), "{out}");
+    for s in ["w", "a", "p"] {
+        let runs = [
+            (
+                "delete",
+                delete(&fx, &fx.base, &["-s", s, "--dry-run", root]),
+            ),
+            (
+                "rename",
+                rename(&fx, &fx.base, &["-s", s, "--dry-run", root, "ws2"]),
+            ),
+            (
+                "move",
+                relocate(&fx, &fx.base, &["-s", s, "--dry-run", root, dest]),
+            ),
+        ];
+        for (verb, mut cmd) in runs {
+            let out = text(&run_err(&mut cmd));
+            assert!(
+                out.contains(&format!(
+                    "repo {verb} -s {s}: a repo command writes a dual workspace whole"
+                )),
+                "{verb} -s {s}: {out}"
+            );
+            if verb == "rename" && s != "p" {
+                assert!(out.contains("said by CURRENT"), "{out}");
+            }
+        }
     }
     let out = text(&run_ok(&mut rename(
         &fx,
         &fx.base,
-        &["-s", "w", "--dry-run", root, "ws2"],
+        &["-s", "b", "--dry-run", root, "ws2"],
     )));
-    assert!(
-        out.contains("ws2.agent-session"),
-        "the agent side follows: {out}"
+    assert!(out.contains("ws2.agent-session"), "{out}");
+    for verb in ["delete", "rename", "move"] {
+        let out = text(&run_ok(fx.cmd().args(["repo", verb, "-h"])));
+        assert!(
+            !out.contains("--scope"),
+            "-s is hidden from {verb}'s help: {out}"
+        );
+    }
+
+    let plain = fx.path("plain");
+    run_ok(
+        fx.cmd()
+            .arg("init")
+            .arg(&plain)
+            .args(["--scope", "por", "--test-repo"])
+            .arg(fx.path("plain-remotes")),
     );
+    let plain = plain.to_str().expect("utf-8");
+    let runs = [
+        delete(&fx, &fx.base, &["--dry-run", plain]),
+        rename(&fx, &fx.base, &["--dry-run", plain, "plain2"]),
+        relocate(&fx, &fx.base, &["--dry-run", plain, dest]),
+    ];
+    for mut cmd in runs {
+        let out = text(&run_err(&mut cmd));
+        assert!(out.contains("has no agent repo"), "{out}");
+    }
     all_there(&ws);
 }
 
-/// `-s a` renames the agent directory in place, named by the root or
-/// by the agent directory itself: the work config's `repos.agent` and
+/// The agent directory as CURRENT renames it in place: the work config's `repos.agent` and
 /// `remote.agent-repo`, the work `.gitignore` line, the bare origin,
 /// its URL, and the symlink all follow, and the workspace syncs after.
 #[test]
@@ -549,7 +613,7 @@ fn a_rename_of_the_agent_side_alone() {
     let out = text(&run_ok(&mut rename(
         &fx,
         &fx.base,
-        &["-s", "a", "--dry-run", &agent_s, ".agentsession"],
+        &["--dry-run", &agent_s, ".agentsession"],
     )));
     assert!(out.contains("set the line /.agent-session in"), "{out}");
     assert!(!out.contains("move the work repo"), "{out}");
@@ -558,9 +622,13 @@ fn a_rename_of_the_agent_side_alone() {
     let out = text(&run_ok(&mut rename(
         &fx,
         &ws.root,
-        &["-s", "a", "--yes", ".", ".agentsession"],
+        &["-v", "--yes", ".agent-session", ".agentsession"],
     )));
     assert!(out.contains("rename: done"), "{out}");
+    assert!(
+        out.contains("rename: point the symlink") && !out.contains("remove the symlink"),
+        "each step under -v, the symlink re-pointed in one: {out}"
+    );
     let agent_to = ws.root.join(".agentsession");
     assert!(agent_to.is_dir() && !agent.exists(), "agent dir renamed");
     assert!(
@@ -582,9 +650,13 @@ fn a_rename_of_the_agent_side_alone() {
     let out = text(&run_ok(&mut rename(
         &fx,
         &ws.root,
-        &["-s", "a", "--yes", "--local", ".", ".agent-session"],
+        &["--yes", "--local", ".agentsession", ".agent-session"],
     )));
     assert!(out.contains("kept on this machine"), "{out}");
+    assert!(
+        !out.contains("repo rename: point the symlink"),
+        "no step is echoed without -v: {out}"
+    );
     let out = text(&run_ok(
         fx.cmd().args(["status", "-s", "b"]).current_dir(&ws.root),
     ));
@@ -602,6 +674,221 @@ fn a_rename_of_the_agent_side_alone() {
             .current_dir(&ws.root),
     ));
     assert!(out.contains("up to date"), "{out}");
+}
+
+/// CURRENT says the side with no `-s`, the agent directory the agent
+/// side alone; the first line names the directory and the remote both;
+/// a directory name in the remote's form is refused unless `--remote`
+/// names the remote; and `--remote` names the work remote, the agent
+/// remote following it rather than the directory.
+#[test]
+fn the_path_says_the_side_and_remote_names_the_remote() {
+    let fx = CliFixture::new("rename-side");
+    let ws = make_ws(&fx);
+    let agent = ws.root.join(".agent-session");
+    let agent_s = agent.to_str().expect("utf-8").to_string();
+    let root = ws.root.to_str().expect("utf-8").to_string();
+
+    let out = text(&run_ok(&mut rename(
+        &fx,
+        &fx.base,
+        &["--dry-run", &agent_s, ".agentsession"],
+    )));
+    let head = format!(
+        "the agent side of the workspace at '{}': the directory '.agent-session' to \
+         '.agentsession', the origin 'ws.agent-session.git' to 'ws.agentsession.git'",
+        ws.root.canonicalize().expect("root").display()
+    );
+    assert!(out.contains(&head), "{out}");
+    assert!(!out.contains("move the work repo"), "{out}");
+    let point = format!(
+        "point the symlink {} at {}",
+        ws.link.display(),
+        ws.root
+            .canonicalize()
+            .expect("root")
+            .join(".agentsession")
+            .display()
+    );
+    assert!(out.contains(&point), "{out}");
+    assert!(!out.contains("remove the symlink"), "{out}");
+
+    let out = text(&run_err(&mut rename(
+        &fx,
+        &fx.base,
+        &["--dry-run", &agent_s, "ws.agentsession"],
+    )));
+    assert!(
+        out.contains("reads as its remote's name") && out.contains("'.agentsession'"),
+        "{out}"
+    );
+    let out = text(&run_ok(&mut rename(
+        &fx,
+        &fx.base,
+        &[
+            "--dry-run",
+            &agent_s,
+            "ws.agentsession",
+            "--remote",
+            "ws.agentsession",
+        ],
+    )));
+    assert!(
+        out.contains("the directory '.agent-session' to 'ws.agentsession'"),
+        "{out}"
+    );
+
+    let out = text(&run_ok(&mut rename(
+        &fx,
+        &fx.base,
+        &["--dry-run", &root, "ws2", "--remote", "other"],
+    )));
+    assert!(
+        out.contains("the directory to 'ws2', the origin 'ws.git' to 'other.git'"),
+        "{out}"
+    );
+    assert!(
+        out.contains("ws2.agent-session.git") && out.contains("to \"ws2.agent-session\""),
+        "the agent remote follows the directory, not --remote: {out}"
+    );
+    let out = text(&run_err(&mut rename(
+        &fx,
+        &fx.base,
+        &["--dry-run", &root, "ws2", "--remote", "a/b"],
+    )));
+    assert!(out.contains("--remote:"), "{out}");
+    all_there(&ws);
+}
+
+/// `--remote` with NEW left off renames the remote alone, on either
+/// side: the directory and the symlink kept, the first line saying so,
+/// and on the work side the agent remote kept, the base it follows
+/// unchanged; CURRENT alone is
+/// refused; and the agent side's run renames its bare origin and the
+/// config's name for it, the workspace syncing after.
+#[test]
+fn the_remote_is_renamed_alone_without_new() {
+    let fx = CliFixture::new("rename-remote-alone");
+    let ws = make_ws(&fx);
+    let agent = ws.root.join(".agent-session");
+    let agent_s = agent.to_str().expect("utf-8").to_string();
+    let root = ws.root.to_str().expect("utf-8").to_string();
+    let shown = ws.root.canonicalize().expect("root");
+
+    let out = text(&run_err(&mut rename(&fx, &fx.base, &["--dry-run", &root])));
+    assert!(out.contains("required"), "{out}");
+
+    let out = text(&run_ok(&mut rename(
+        &fx,
+        &fx.base,
+        &["--dry-run", &root, "--remote", "other"],
+    )));
+    let head = format!(
+        "the workspace at '{}': the remote alone, the directory 'ws' kept, the origin 'ws.git' \
+         to 'other.git'",
+        shown.display()
+    );
+    assert!(out.contains(&head), "{out}");
+    assert!(
+        !out.contains("agent-session.git to"),
+        "the agent origin stays: {out}"
+    );
+    assert!(
+        !out.contains("agent-repo"),
+        "the agent remote's name stays: {out}"
+    );
+    assert!(!out.contains("move the work repo"), "{out}");
+    assert!(!out.contains("symlink"), "{out}");
+
+    let out = text(&run_ok(&mut rename(
+        &fx,
+        &fx.base,
+        &["--dry-run", &agent_s, "--remote", "ws.x"],
+    )));
+    let head = format!(
+        "the agent side of the workspace at '{}': the remote alone, the directory \
+         '.agent-session' kept, the origin 'ws.agent-session.git' to 'ws.x.git'",
+        shown.display()
+    );
+    assert!(out.contains(&head), "{out}");
+    for absent in ["set repos.agent", "set the line", "symlink", "move the"] {
+        assert!(!out.contains(absent), "{absent}: {out}");
+    }
+    all_there(&ws);
+
+    let out = text(&run_ok(&mut rename(
+        &fx,
+        &fx.base,
+        &["--yes", &agent_s, "--remote", "ws.x"],
+    )));
+    assert!(out.contains("rename: done"), "{out}");
+    assert!(agent.is_dir(), "the agent directory is kept");
+    assert!(ws.remotes.join("ws.x.git").is_dir(), "agent origin moved");
+    assert_eq!(std::fs::read_link(&ws.link).expect("symlink"), agent);
+    let cfg = std::fs::read_to_string(ws.root.join(".vc-config.md")).expect("config");
+    assert!(cfg.contains("agent-repo = \"ws.x\""), "{cfg}");
+    assert!(cfg.contains("agent = \".agent-session\""), "{cfg}");
+    let out = text(&run_ok(
+        fx.cmd()
+            .args(["sync", "-s", "b", "--dry-run"])
+            .current_dir(&ws.root),
+    ));
+    assert!(out.contains("up to date"), "{out}");
+}
+
+/// The names a rename is not given follow the work directory's name,
+/// not the work remote's: with the work remote renamed apart from its
+/// directory, `ws.work`, a rename of the workspace keeps each name's
+/// suffix, `ws2.work` and `ws2.agent-session`, and an agent-side
+/// rename's dot-led directory gives `ws.<suffix>`, not
+/// `ws.work.<suffix>`.
+#[test]
+fn unnamed_names_follow_the_work_directory() {
+    let fx = CliFixture::new("rename-base");
+    let ws = make_ws(&fx);
+    let root = ws.root.to_str().expect("utf-8").to_string();
+    let agent = ws.root.join(".agent-session");
+    let agent_s = agent.to_str().expect("utf-8").to_string();
+
+    run_ok(&mut rename(
+        &fx,
+        &fx.base,
+        &["--yes", &root, "--remote", "ws.work"],
+    ));
+    assert!(
+        ws.remotes.join("ws.work.git").is_dir(),
+        "work origin renamed"
+    );
+
+    let out = text(&run_ok(&mut rename(
+        &fx,
+        &fx.base,
+        &["--dry-run", &root, "ws2"],
+    )));
+    assert!(
+        out.contains("the origin 'ws.work.git' to 'ws2.work.git'"),
+        "the work remote keeps its suffix: {out}"
+    );
+    assert!(
+        out.contains("to \"ws2.agent-session\""),
+        "the agent remote follows the directory: {out}"
+    );
+    assert!(!out.contains("keep the agent remote"), "{out}");
+
+    let out = text(&run_ok(&mut rename(
+        &fx,
+        &fx.base,
+        &["--dry-run", &agent_s, ".a"],
+    )));
+    assert!(
+        out.contains("the origin 'ws.agent-session.git' to 'ws.a.git'"),
+        "the dot-led directory is a suffix on the directory's name: {out}"
+    );
+    assert!(
+        ws.root.is_dir() && agent.is_dir(),
+        "the dry runs move nothing"
+    );
+    assert!(ws.remotes.join("ws.work.git").is_dir(), "{:?}", ws.remotes);
 }
 
 /// `vc-x1 repo move <args>` from `dir`.

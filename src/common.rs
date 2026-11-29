@@ -1029,6 +1029,29 @@ pub fn configured_agent_repo(
     Ok(crate::toml_simple::toml_get(&cfg.map, "remote.agent-repo").cloned())
 }
 
+/// The config key holding a side's former remote URLs,
+/// `remote.work-former` or `remote.agent-former`.
+pub fn former_key(agent: bool) -> &'static str {
+    if agent {
+        "remote.agent-former"
+    } else {
+        "remote.work-former"
+    }
+}
+
+/// The former remote URLs the workspace config at `workspace_root`
+/// records for one side, oldest first, in the `orepo:` form, empty when
+/// it records none ([`former_key`]).
+pub fn configured_formers(
+    workspace_root: &Path,
+    agent: bool,
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let Some(cfg) = crate::config_md::load(workspace_root)? else {
+        return Ok(Vec::new());
+    };
+    Ok(crate::toml_simple::toml_get_list(&cfg.map, former_key(agent))?.unwrap_or_default())
+}
+
 /// Resolve the bot repo of a workspace that *requires* one.
 ///
 /// The dual-only sibling of [`bot_repo_path`] for operations that

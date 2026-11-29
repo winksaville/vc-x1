@@ -10,23 +10,23 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-- **feat: every required argument is a positional** closes as a trapezoid on `main`, its Land and
-  publish wink's, not delegated (wink, 2026-11-28, "do not land on main"). Check by `vc-x1 sync -s
-  b --dry-run` whether `main` is at its landmark and published, and by `vc-x1 -V` whether the
-  release install reads `0.85.32`. Until it does, the plain `vc-x1` is `0.85.31` and takes the old
-  forms, `vc-x1-dev` the new.
-- Since that cycle the commands take the new forms the agent-files name: `cycle plan start
-  "<title>"`, `bookmark delete <bookmark> -s w --push`, `trailers update RANGE`, `merge TARGET
-  FROM...`, `lookup FILE:LINE`, `clone FROM`, and `agent-session FILE`, and `-s` is optional, the
-  agent still naming it.
 - The messages: our `m-13-3`, `m-14-1`, and `m-15-1` were pushed. `m-15-1` owes a line giving the
   sha-link of **feat: a clone per member, the remote as the mutex**, which `main@origin` now holds,
   wink's to say when, and `m-13` is io-uring-x1's to close.
-- The rename cycle's test workspaces, left for wink (2026-11-28): on GitHub `winksaville/t31-gh-pub2`
-  and `t31-gh-pub2.agent-session`, public, and `t31-gh-priv2` and `t31-gh-priv2.agentsession`,
-  private, with `~/tmp/t31-gh-pub2` and `~/tmp/t31-gh-priv2`, and `~/tmp/t31-6-b` with its bare repos
-  in `~/tmp/remotes`. `repo delete -s b --local-repos --yes` removes the last, and the GitHub ones
-  are `gh repo delete`'s, delete never touching a URL remote.
+- After **feat: repo commands take the whole workspace**'s Land, check: `main` at its closing
+  merge on both sides, the cycle bookmark gone locally and on origin, and the installed `vc-x1 -V`
+  naming that commit.
+- The rename test workspaces, left for wink (2026-11-29): `~/tmp/t31-gh-pub2`, its directory
+  `t31-gh-pub2`, its remotes `winksaville/t31-gh-pub2.work` and `t31-gh-pub2.agent-session`, its
+  agent directory `.agent-session`. Its earlier renames predate the former keys, so `check desc`
+  there flags their commits until the old URLs are added to `[remote] work-former` and
+  `agent-former` by hand. Also `t31-gh-priv2` and `t31-gh-priv2.agentsession`, private, with
+  `~/tmp/t31-gh-priv2`, and `~/tmp/t31-6-b` with its bare repos in `~/tmp/remotes`: `repo delete
+  --local-repos --yes` removes the last, and the GitHub ones are `gh repo delete`'s.
+- `zc-ring-x1`'s agent directory is still `.claude`, wink's to rename with `repo rename
+  zc-ring-x1/.claude .agent-session`, no session open there. Its `.claude/settings.json` and
+  `settings.local.json` leave with the agent repo, so a new `zc-ring-x1/.claude/` for them, and its
+  `.gitignore` line, are wink's call, and `winksaville/zc-ring-x1.claude` is a former name to add.
 - Toward **agent-files(proposal): v0.3.1** (wink, 2026-11-27): the prep cycles first, each its own
   cycle under a Conventional title, then the proposal as one commit. The ones named:
   **feat: a workspace made by init --from is a set**, `custom.md` committed, vc-x1 the default and
@@ -115,6 +115,88 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
+
+### fix: target/ stops growing a build directory per build state
+
+(wink + agent, 2026-11-28, found when the disk filled at **feat: repo commands take the whole
+workspace**'s first rung) `target/debug/build/vc-x1` held 2151 hashed directories, 33G of a 63G
+`target/`, dating from 2026-11-13, and the root filesystem reached 100%, so a full validation
+failed writing its log. One validation on a clean `target/` made 34 of them, 698M.
+
+- We think the cause is `build.rs`'s `rerun-if-env-changed` on `XTASK_BUILD_COMMIT` and
+  `XTASK_BUILD_STATE`: every commit and every edit changes one, the build-script units rebuild under
+  a new hash, and cargo never removes the old ones, so each rung's bump, `.dirty`, and install adds
+  a set.
+- **Solution**, open: the provenance reaches the binary without changing a unit's hash, a file the
+  build script reads rather than an env it reruns on, or an `include_str!` of one written by xtask,
+  or xtask prunes the stale directories after a build.
+- **Acceptance check**: ten builds across ten commits and dirty states leave the directory count
+  under `target/debug/build/vc-x1` what one build leaves, and `vc-x1 -V` still names each build's
+  commit and state.
+
+### feat: a plain repo is read, a workspace is dual
+
+(wink + agent, 2026-11-28, found by wink's `vc-x1-dev init por1 --scope por` at **feat: repo
+commands take the whole workspace**'s rung 2) The single-repo workspace `init --scope por` makes, a
+`.vc-config.md` with `[repos] work` alone, has no protocol behind it: the agent-files' core is the
+dual-repo model, and its config's optional block offers `[squash-push]` and other tables that do not
+apply. `-s p` reaches every writing command, which carries most of the 54 `RepoScope::Por` arms
+across 29 files.
+
+- **Solution**, wink's:
+  - A plain repo is a jj repo with no `.vc-config.md` up the tree, and the read-only commands,
+    `list`, `show`, `desc`, `chid`, and their kind, default to `p` there, as today, no `-s` needed.
+  - `-s p` is the read-only commands' alone. In a dual workspace it reads the one repo as it is,
+    the config ignored. A writing command refuses `-s p` and refuses a plain repo, the `repo`
+    commands already doing so from **feat: repo commands take the whole workspace**, whose
+    refusal the rest reuse.
+  - A config with `[repos] work` alone is an error for every command but a read under `-s p`, its
+    message naming the ways out, the config deleted or an agent repo added. `init --scope por` is
+    retired.
+  - The error is raised in one place, `default_repo_scope` and `configured_bot_dir`, where a config
+    with no agent reads as `p` today.
+- **Also**: init's optional block comments its table headers, so a table of commented keys is not
+  an empty table, and init's summary names the work repo's directory, not its remote.
+- **Open**: whether a command adds an agent repo to a single-repo workspace, the error's other way
+  out. We think none does today.
+- **Acceptance check**: a read with no config defaults to `p` and runs; every writing command
+  refuses `-s p` and a plain repo, naming why; a work-only config is refused by every command but a
+  read under `-s p`; and `init --scope por` is refused as retired.
+
+### feat: a command run as a step reports to its caller
+
+(wink + agent, 2026-11-29, found by wink's `repo rename` of `t31-gh-pub2`'s agent side at **feat:
+repo commands take the whole workspace**'s rung 4) A composite command's output is the output of
+every command it runs: `repo rename` printed `commit agent: ...`, `push work: ...`, and
+`squash-push: ...` lines beneath its own, since `commit`, `push`, and `squash-push` log at `info!`
+as the commands they also are. `cycle close --land` and `cycle land` likely do the same.
+
+- **Solution**, open: a command run as a step reports to its caller, its own lines at `debug!`
+  (shown by `-v`) and its outcome returned, the caller printing one line for it. A quiet flag on the
+  step's params, or a log level scoped to the call.
+- **Principle**, to write where the code rules are: by default a command prints what changed and
+  what is the user's to decide, and under `-v` how it did it. A failure names its step whatever the
+  level.
+- **Acceptance check**: `repo rename` and `cycle land` with no `-v` print their plan and one line
+  per outcome, no nested command's lines; with `-v` they print as today.
+
+### feat: rename refuses while a session writes the workspace
+
+(wink + agent, 2026-11-28, at **feat: repo commands take the whole workspace**'s rung 3 review)
+Claude Code appends each session's transcript through
+`~/.claude/projects/<mangled-path>`, and a rename moves what that path reaches.
+
+- We think a whole-workspace rename under a live session loses or splits it: the mangled name
+  changes, the old symlink is removed, the rest of the transcript goes to a fresh directory under
+  the old name, the rename's commit misses that tail, and the session's own directory is gone.
+- We think an agent-side rename under one is likely fine: the symlink keeps its path and an open
+  file survives a move on one filesystem, the risk a write between the move and the re-point.
+- **First**, an experiment, so the guard is designed from facts: a session in a throwaway
+  workspace, renamed whole and agent-side from another shell, and where its next lines land.
+- **Solution**, open: `rename`, and `move` with it, refuses while a transcript under the agent
+  directory changed in the last minute or so, a heuristic, `--force` its override and `--yes` not;
+  or the session lock, [session-lock.md](agent-data/session-lock.md), when it is adopted.
+- Until then the rule is a person's: close every session in a workspace before renaming it.
 
 ### The help lists subcommands and options in alphabetical order
 
@@ -5029,297 +5111,350 @@ own directory) are separate traversals over the same three values today, and fou
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### feat: every required argument is a positional
+### feat: repo commands take the whole workspace
 
 #### Problem
 
-(wink, 2026-11-28, from **feat: repo rename renames a workspace**, whose `--to NEW` became the
-positional `NEW`) A value a command cannot run without is a flag today on most commands, `commit
---title T --body B`, `lookup --line FILE:LINE`, `agent-session --file F`, `clone --from URL`, so
-it is typed with its name every time and the usage line hides which arguments are the command's
-subject. The v0.3.1 draft already allows a positional where it reads one way.
+(wink + agent, 2026-11-28, after **feat: every required argument is a positional**) `repo rename -s
+a` renamed the agent side and wrote both repos, the work repo's `.vc-config.md` and `.gitignore`
+edited, both committed and pushed, so its `-s` named which side's name changes where every other
+command's names which repos are written. The `repo` commands act on a workspace whole.
 
-The survey at the opening, 0.85.31: `--scope` is a required flag on 18 commands, every one that
-writes, and five more take another required flag, `commit --title --body`, `merge --target
---from`, `move-bookmark --bookmark --target`, `delete-bookmark --bookmark`, and `trailers --range`.
-Four clap reads as optional and the command refuses without, `lookup --line`, `clone --from`,
-`agent-session --file`, and `cycle plan start --title`.
+A late finding about **feat: repo rename renames a workspace**, landmark `5a65776`: `repo rename`
+refused a GitHub name the repo's own redirect held. GitHub keeps a renamed repo's old name as a
+redirect to it, so renaming `t31-gh-pub2.agentsession` back to `t31-gh-pub2.agent-session`, its
+earlier name, looked the new name up, got the repo itself, and read it as taken.
 
-Folded in at the opening (wink, 2026-11-28), the Todo **bookmark takes create, delete, and move**,
-moved here whole, since making `move-bookmark`'s values positionals and then renaming the command
-a cycle later is the same change twice:
-
-(wink + agent, 2026-10-30) `move-bookmark` and `delete-bookmark` become `vc-x1 bookmark
-create|delete|move`, and `commit --no-advance` becomes `--no-move`, the same word as the command.
-
-- Subcommands and not flags: each verb takes different options, so each gets help of its own and clap
-  refuses what does not apply. It matches `jj bookmark`, **Nest the validate and fix commands**, and
-  `agent-files copy|diff`. "Every argument is a flag" binds a command's arguments, not its verbs.
-- The retired names are refused, naming the new ones, as the retired flags are.
-- Only push publishes, in **agent-files(proposal): v0.3.1**: the verbs are local, so `delete` stops
-  removing the bookmark on `origin` and the remote side takes `--push`. `move-bookmark` is to be
-  checked for the same. This answers a Land's deletion of a published bookmark.
+Found at this cycle's opening, about **feat: every required argument is a positional**, landmark
+`580dbf3`: `bookmark create`, `move`, and `rename` resolve their target's commit before the session
+snapshots the working copy. With edits jj has not seen, the snapshot rewrites `@`, and the bookmark
+is set at the superseded `@`, two commits sharing a change id. `cycle plan start`'s edits were such
+edits, and `bookmark rename` of the cycle's bookmark made the plan commit divergent.
 
 #### Solution
 
-No command takes a required flag, `commit --title --body` aside:
+`repo delete`, `rename`, and `move` act on a dual workspace whole, and `rename` names both of a
+side's names:
 
-- `-s` is optional on the 18 commands that required it. Its default is `b` when the command runs in
-  either side of a dual workspace and `p` anywhere else, a plain repo nested in a workspace's tree
-  among them, so a default never reaches past the repo it runs in, and the command says the scope
-  it defaulted to. `merge` and `bookmark`'s verbs default to `w`, `repo`'s commands read it from the
-  workspace they name, and the cycle stages from whether there is an agent repo.
-- `vc-x1 bookmark create NAME [REV]`, `move NAME TARGET`, `rename OLD NEW`, and `delete NAME`
-  replace `move-bookmark` and `delete-bookmark`. Each is local, and `--push` on `rename` and
-  `delete` reaches `origin`. `delete`'s `--skip` is gone.
-- `trailers update RANGE` is a verb where `--update` was a required flag.
-- The required values are positionals: `merge TARGET FROM...`, `lookup FILE:LINE`, `clone FROM`,
-  `agent-session FILE`, and `cycle plan start [TITLE]`, TITLE optional beside `--bookmark`.
-- Every retired form, the old flags, the older two-word positionals of `lookup` and `clone`, the
-  hyphenated bookmark commands, and `trailers --update`, is refused naming what replaced it.
-- AGENTS.md's scope rule says each command takes `-s` with its default and the agent names it
-  anyway, its why in `rationale.md`, and the agent-files are the draft `v0.3.1-20`. The README,
-  `agent-data/jj.md`, the notes, the scripts, and the tests name the new forms.
+- Each takes a dual workspace alone. `-s` is hidden, `b` its one value: `-s b` is taken, `-s w`,
+  `-s a`, and `-s p` are refused with one message naming why, and a workspace with no agent repo is
+  refused.
+- `rename` reads its side from CURRENT, the workspace's root or its agent directory.
+- Two names per side: NEW is the local name, a directory's, and `--remote NAME` the remote's when
+  it is not the one NEW gives. With `--remote` NEW may be left off, renaming the remote alone. Every
+  name may be arbitrary.
+- The names a rename is not given follow the base, the work directory's name, when they are it or
+  it plus a suffix, and are kept and listed otherwise. A dot-led agent directory is a suffix on the
+  base.
+- The plan's first line names the directory and the remote, a kept symlink is re-pointed in one
+  step, an agent directory typed in its remote's form is refused, and a `.claude` agent directory
+  notes the Claude Code settings that leave with it.
+- A GitHub name that is the repo's own redirect is free to take back, and a redirect to another
+  repo is refused, named as one.
+- Each origin URL a rename leaves is recorded in the work config's `[remote] work-former` or
+  `agent-former`, and `check desc` reads an older `orepo:` naming one as a former name, a note, so
+  no published history is rewritten.
+- `bookmark create`, `move`, and `rename` snapshot the working copy before resolving their target.
+- After the `[y/N]` the `repo` commands print each step under `-v` alone.
+- The README's `repo` sections and scopes table, `rename`'s help, and `vc-config.md` follow.
 
 #### Acceptance check
 
-A sweep of every command's `--help`, `vc-x1 --help` walked to its leaves, finds no `--<flag> <V>`
-in a usage line, `commit`'s two aside, each retired flag is refused naming its positional,
-`bookmark create`, `delete`, `move`, and `rename` each run in a test workspace, `move-bookmark` and
-`delete-bookmark` refused naming them, and each
-command with a scope run without `-s` prints the scope its default chose, `b` in a dual workspace
-and `p` in a plain repo, or the per-command default a rung recorded.
+In a fresh dual workspace made by `vc-x1-dev init`: `repo rename <agent dir> <name>` renames the agent
+side with no `-s`, and `repo rename <root> <name>` the workspace with the agent following; `-s w` and
+`-s a` and `-s p` on `repo delete`, `rename`, and `move` are each refused, as is a plain repo, naming
+that a repo command writes a dual workspace whole; a rename back to a repo's own redirect passes the GitHub check, by the fake's test;
+`bookmark create`, `move`, and `rename` with unsnapshotted working-copy edits leave the bookmark
+on the snapshotted commit, with no divergent change; and after a rename, `check desc` on a commit
+whose `orepo:` names the old remote reports a note, not a fault.
 
-Passed at the closing: the sweep of 59 commands' usage lines finds `commit`'s two and no other
-required flag, with or without a value, the twelve retired forms are each refused naming their
-replacement, the four bookmark verbs ran in a plain repo from the CLI and against an origin in their
-fixture tests, and the defaults said themselves, `-s b` by `sync` and `-s w` by `bookmark` in this
-workspace and `-s p` in the plain repo.
+Result: passed at the closing (2026-11-29), by hand with `vc-x1-dev 0.85.33-9` in a scratch
+workspace and a scratch `HOME`: the agent side renamed from its directory and the workspace from its
+root, each of `w`, `a`, and `p` refused by each command, `check desc` over the renamed workspace's
+history finding no issue and naming its former names, and `bookmark create` at a bookmark on `@`
+with an unseen edit landing on the snapshot. The redirect by the fake's test, which validation runs.
 
 #### Deliberation
 
-- `--scope` stays a flag: it is a mode of every command that writes rather than any one command's
-  subject, and `-s b` reads as one where a bare `b` would not.
-- The scope gets a default, `b` everywhere to start, refined as the implementation teaches
-  (wink, 2026-11-28).
-  - Weighed first: `w`, with `b` for the few that act on the workspace whole, `init` named (wink),
-    and the agent's counter, `b` for the cycle stages too, since `w` there makes the default shape
-    N:1 and loses the per-rung agent history unless `-s b` is typed every time. Starting at `b`
-    matches the agent-files' default, a pair per rung, and moves no command's shape.
-  - A command that shows a better default in its implementation takes it, the reason recorded in
-    that rung's subsection.
-  - We think the scope was made required so a write never lands on a repo the user did not name.
-    Printing the scope used keeps that seen.
-  - A plain repo defaults to `p`, since there is no other side to name.
-- `commit --title --body` stays two flags (wink, 2026-11-28): neither value reads as the command's
-  subject over the other.
-  - Open, wink's: "both can be optional" was read as a remark, not a change. `commit -r REV` and
-    `rung commit` in a cycle already default the title, and `commit` outside one keeps both
-    required, as today.
-- The bookmark verbs are folded in (wink, 2026-11-28), from the Todo moved into the problem, with
-  `rename` added by wink and `create` kept from the Todo.
-  - Subcommands, not flags, as the Todo says, matching `jj bookmark` and `repo delete|rename|move`.
-  - `rename` is local, `jj bookmark rename` in each repo the scope covers. A published bookmark's
-    remote side is a push of the new name and a delete of the old, so it is `--push`'s and takes
-    approval like any push.
-  - Left in Todo, the agent's pick, to keep this cycle to the commands' shape: `commit
-    --no-advance` becoming `--no-move`. It goes back to `## Todo` as its own entry at the closing.
-  - Taken in after the docs rung (wink, 2026-11-28): `delete` local by default and `--push` to
-    delete on `origin` too, as the Todo said, so every verb but a `--push` is local, matching
-    `rename`. `--skip` is dropped, refused naming the forms: `--skip remote` is the bare `delete`
-    now, and `--skip local`, a remote deleted with the local kept, had no user, the Land's step 4
-    already finding the local gone. The Land's own cleanup calls the code with its side, unchanged.
-- `trailers update RANGE` (wink, 2026-11-28, from the finding in **feat: merge and trailers take
-  their values as positionals**): `--update` was a required flag taking no value, the one thing the
-  command does, so it becomes a verb, as `bookmark` and `repo` have, with room for a second.
-- An agent-files change: AGENTS.md's "Each names its scope, `-s`, as every command that writes
-  does" and every `-s` example change with it, so the docs rung adopts the draft `v0.3.1-20`
-  locally.
-- Rungs run delegated after the first (wink, 2026-11-28, "continue, complete up to but not
-  include closing, do not land on main"): a bend of the per-rung review, wink having asked earlier
-  to review each rung before it is done.
-  - It covers: the commits of the rungs after **feat: a command's scope has a default**, each made
-    locally without its step-5 stop, wink's review of them coming before the closing, and a rung
-    reworked while local if that review asks.
-  - It does not cover: the closing, any push, draft or publish, and the Land, each still wink's.
-  - Extended (wink, 2026-11-28, "add both rungs, review before closing") to the two rungs inserted
-    after the docs rung, on the same terms.
-- A rung per kind of change, not one per command: the scope default is one change in the shared
-  args, the bookmark verbs one new command, and the positionals one pattern applied per command,
-  split by kind so each review is a size that reads.
+- `repo`'s `-s` is `b` or `p` (wink, 2026-11-28): `rename -s a` wrote both repos, so `-s` named which
+  side's name changes, and everywhere else it names which repos are written.
+  - `w` and `a` are refused rather than taken as `b` (the agent's pick, "either error or allow", wink):
+    an alias would invite the same misreading, and the message says the reason.
+  - `p` is refused too, so `b` alone (wink, at rung 2's review): a plain repo is to be read and not
+    written, **feat: a plain repo is read, a workspace is dual** in `## Todo`, and keeping `p` here
+    only for that cycle to remove it gains nothing.
+- The side `rename` renames comes from CURRENT (the agent's proposal): the path already said it, a
+  user renaming the agent side types the agent directory, and `-s a` said it twice. Nothing is lost,
+  since CURRENT at the agent directory is what `-s a` meant.
+- The redirect fix is the first rung (wink, 2026-11-28): found and tested by wink after the last
+  cycle's Land, set aside on `set-aside-redirect-fix` since the opening carries no code.
+- The bookmark snapshot bug is a rung here (wink, 2026-11-28, at the plan's review): this session's
+  own find, it bites the opening of every cycle whose plan is edited before its first jj command,
+  so it is fixed now though it is not `repo`'s subject.
+- Rungs 6 through 8 run without a review each (wink, 2026-11-29, "complete the cycle do not close"):
+  a delegation of their reviews alone, each rung committed when validated. The closing is outside
+  it, as are every push and the Land.
+- Two names per side (wink, 2026-11-28): the work repo's directory and remote are the same by
+  convention and the agent's by convention differ, so NEW names the directory and `--remote` the
+  remote, on both sides for consistency (wink, at rung 2's review). NEW left off with `--remote`
+  says "the remote alone" more plainly than NEW repeated (wink, rung 4).
+- The base is the work directory's name (rung 6): rung 3 made the agent remote follow the work
+  remote's name, which drifted names showed wrong. The directory is the anchor, `--remote` naming
+  the work remote alone. `init` and `clone` kept their derivation, the agent's call under the
+  delegation: `init` names the directory and the remote the same, and `clone` reads `[remote]
+  agent-repo`.
+- Former names are URLs in the work config, read at the tip (rung 7): older commits are never
+  rewritten, and `lookup` needed nothing, resolving by change id. A rename before the keys is added
+  by hand.
+- `-s` hidden rather than its values (wink, rung 9): one value tells the reader nothing, and a
+  hidden `-s` keeps the refusal's reason, which a parser taking `both` alone would lose to clap.
+- Rung order: the redirect fix first, since its code is ready and tested, the snapshot fix next,
+  then the side from the path before the scope refusal, since the refusal's message names CURRENT as
+  the way to say the side.
 
 #### Rungs
 
 The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
 
-##### feat: every required argument is a positional opening
+##### feat: repo commands take the whole workspace opening
 
 The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
 Todo entry moved into this block.
 
-##### feat: a command's scope has a default
+##### fix: repo rename takes back its redirect name
 
-`--scope` is required on 18 commands, so every write types it. It becomes optional, `b` by default
-in a dual workspace and `p` in a plain repo, any command found to want another default named here,
-the scope used printed, and the tests and scripts that pass `-s` keep passing it.
+`repo rename` reads a GitHub name that is its own repo's redirect as taken. A new name answering as
+the repo itself is free, and one that is a redirect to another repo is refused, named as a redirect.
 
-* A default must not reach past the repo it runs in.
-  - The default is `b` only when the repo enclosing the start, the nearest directory up with a
-    `.jj` or `.git`, is the workspace's root or its agent repo, so a plain repo nested in a
-    workspace's tree, a single-repo workspace, and a path that cannot be read all take `p`. Taking
-    `b` from the workspace root alone would have sent a write from a nested repo to the outer pair.
-  - The start is `-R`'s path, or the cwd, except for `repo delete`, `rename`, and `move`, whose
-    positional path names the workspace and so is where the default is read.
-  - The cycle stages already resolve their agent repo, so their default is read from that, `b`
-    with one and `p` without, and no second lookup is made.
-* A default is never silent: `<command>: -s b, the default`, or `p`, is said by `info!` whenever
-  `-s` is not given, and every `-s` help names the default.
-* Two commands default to `w` in a dual workspace, the refinement the plan left room for:
-  - `merge`, which offers only `w` and `p`, the agent repo never holding a merge.
-  - `move-bookmark`, whose `a` and `b` take `--yes`, so a `b` default would ask for it on every
-    bare move.
-* `check desc` refuses `p`, so outside a dual workspace a bare one is still refused, now by its
-  `-s p` reason rather than clap's missing flag.
-* The parse tests that asserted `-s` required now assert it optional, and the two CLI tests for a
-  bare `push` and `sync` assert the `p` default's note outside any repo.
+* `check_github` asked GitHub for the new name and read any answer as taken. `gh repo view` follows
+  a rename's redirect, so the answer is the name's holder only when it is the new name itself.
+  - The answer the repo being renamed: its own redirect, so free, GitHub letting a repo take back
+    an earlier name and dropping the redirect.
+  - The answer another repo: a redirect left by renaming that repo, refused, named as a redirect,
+    since taking the name breaks that repo's old links. Not a holder, so it could be allowed, but
+    a rename that breaks someone's links is worth a refusal and a reason.
+* Found by wink's test of `t31-gh-pub2`, whose agent repo was renamed to `.agentsession` and back,
+  and tested by it, the rename back done by the fix. The fake's test covers both answers.
 
-##### feat: bookmark takes create, delete, move, and rename
+##### fix: bookmark verbs resolve after the snapshot
 
-`move-bookmark` and `delete-bookmark` are two hyphenated commands taking their values as flags.
-They become `bookmark move NAME TARGET` and `bookmark delete NAME`, beside the new `bookmark create
-NAME [REV]` and `bookmark rename OLD NEW`, the old names refused naming the new form.
+`bookmark create`, `move`, and `rename` resolve their target before the session snapshots the
+working copy, so a bookmark lands on a superseded `@`. Each snapshots first.
 
-* Two hyphenated commands become one noun and its verbs, as `repo`, `cycle`, and `rung` are.
-  - `src/bookmark.rs` holds the group and `bookmark_repos`, the one scope resolution the four
-    share, which `move-bookmark` and `delete-bookmark` each had a copy of. `-s p` still takes its
-    repo from `-R`, required, as it is.
-  - Each value is a positional, `create NAME [REV]` with REV `@` by default, as jj's own.
-  - `move-bookmark` and `delete-bookmark` parse, hidden, with any arguments, and are refused
-    naming the verb, as `open` and `land` were. The fix-its that named them, in `cycle land`'s
-    refusals and `push`'s, name the verbs now.
-* The four verbs default to `w` in a dual workspace, a refinement of the cycle's `b`: a cycle's
-  bookmarks live in the work repo, the agent repo needing none, so `b` would make, move, or delete
-  agent bookmarks nobody asked for.
-* `rename` is local unless `--push`, as the plan said.
-  - Where OLD is published and `--push` is not given, it is said to stay on `origin` under its old
-    name.
-  - With `--push` the order is NEW made locally, NEW pushed, OLD deleted on `origin`, OLD deleted
-    locally, so a failed push leaves OLD where it was and the message names the step it stopped
-    at.
-  - `rename` in the agent repo takes `--yes`, as `move` does, renaming its `main` being as
-    disruptive as moving it. `create` and `delete` take none, as `delete-bookmark` took none.
-* `delete` deletes where it did, locally and on `origin`, the Todo's change to that left for later.
+* A read naming `@` already snapshots, so the bug is a target reaching `@` another way: a bookmark
+  on `@`, the rename of the cycle's bookmark at the opening, or a change id. The read resolved the
+  stale `@`, and `bookmark_set`'s own snapshot then rewrote it, leaving the bookmark on the commit
+  it superseded and the change divergent.
+* The three verbs snapshot every repo of the scope before any resolves, as a `jj` command does,
+  a dry run included, since jj's own reads do. `delete` resolves only to name the commit it drops,
+  and its delete snapshots first, so it is left as it is.
+* A test per verb targets a bookmark on `@` with an unseen edit, each failing without the fix.
 
-##### feat: merge and trailers take their values as positionals
+##### feat: rename reads the side from the path
 
-`merge` and `trailers` take their required values as flags. Each becomes a positional, `merge
-TARGET FROM` and `trailers RANGE`, the flag refused naming it.
+`repo rename -s a` says what the path already does. `rename` takes the agent side when CURRENT is
+the agent repo's directory, and the workspace when it is the root.
 
-* `merge TARGET FROM...`, the sources one positional or more where `--from` was repeated, and
-  `trailers --update RANGE`.
-* A retired flag is kept, hidden, beside its positional, and refused naming the form,
-  `options_flags/retired_flag.rs` the mirror of `retired_positional.rs`.
-  - The positionals stay plainly required, so the usage line is honest. Making them required unless
-    a retired flag is given let the old form reach the refusal, and printed `[TARGET] [FROM]...`
-    as optional, and a usage override would name `vc-x1` under `vc-x1-dev`.
-  - So the old form whole, `merge --target @ --from main`, is clap's missing `<TARGET> <FROM>...`
-    with the new usage under it, which names the positionals as well, and the flag mixed with the
-    positionals is the refusal. The flags kept hidden is what makes the old form a missing
-    positional rather than clap's unexpected argument.
-* Found: `trailers --update` is a required flag that takes no value, "the one thing this does so
-  far", so the sweep's `--<flag> <V>` finds it not. Its fit is a verb, `trailers update RANGE`, as
-  `bookmark` and `repo` have, a change beyond this rung's plan, left for wink at the review.
+- Found by wink's test at rung 1 (2026-11-28): on the agent side NEW is the directory, and the
+  GitHub name follows by `derive_agent_repo`'s rule, a dot-led NEW a suffix on the work repo's name
+  and any other whole, so NEW `t32-gh-pub2.agent-session` became the directory as well as the
+  GitHub name, and `clone` made that directory. Two changes, wink's:
+  - The plan's first line names both, the agent directory and the GitHub repo it derives, so the
+    derived name is not read past.
+  - A NEW that is not dot-led but opens with the work repo's name and a `.`, the GitHub form typed
+    as the directory, is refused, suggesting the dot-led form that gives that GitHub name, or
+    `--remote` when the directory is meant to be named so.
+- NEW is the local name, the directory, on either side, and the remote name is derived unless said
+  (wink, 2026-11-28): `--remote NAME` on an agent-side rename sets the GitHub name outright, written
+  to `[remote] agent-repo` as the derived one is. On the work side it sets the work repo's GitHub
+  name outright (wink, at rung 2's review: the consistency is worth it), the agent's derived name
+  following the work's GitHub name, so every reader of the work repo's GitHub name is checked to
+  take it from the remote, not the directory.
 
-##### feat: lookup, clone, agent-session, and plan start take positionals
+What it changed:
 
-The four that clap reads as optional and refuse without their value take it as a positional, the
-flag refused naming it.
+* CURRENT at the agent directory renames the agent side alone with no `-s`, CURRENT at the root the
+  workspace. `-s a` still says it, refused in the next rung.
+* `--remote NAME` names the remote, a GitHub repo or a bare one on this machine. On the work side
+  the agent remote's derived name follows it, not the directory. A `--remote` for a repo with no
+  origin is refused, and its name is checked as NEW is, a directory name and GitHub's.
+* The plan's first line names the directory and the remote, before and after, its origin's name
+  for a bare one, and the remote kept or none.
+* An agent NEW in its remote's form, the work repo's remote name plus `.` and a suffix, is refused
+  naming the dot-led form, unless `--remote` is given.
+* A symlink kept and re-pointed, as an agent-side rename leaves it, is one line, "point the symlink
+  ... at ...", not a removal and a making of the same path. A symlink line names its target.
+* An agent directory named `.claude` holding Claude Code's project settings, an older workspace's
+  layout, is noted in the plan: `settings.json` and `settings.local.json` leave with the agent repo,
+  out of Claude Code's sight. Found by wink's dry run of `zc-ring-x1`.
+* Every reader of the work repo's remote name, `init`, `clone`, and `rename`, takes it from the
+  origin URL, so a work remote named apart from its directory is read as it is.
 
-* `lookup FILE:LINE`, `clone FROM`, `agent-session FILE`, and `cycle plan start [TITLE]`.
-  - Three of them were positionals once, retired into flags under "every argument is a flag", so
-    this undoes that where the value reads one way, the v0.3.1 draft's allowance.
-  - Each was optional to clap, `required_unless_present` the retired positional, and refused at
-    run time without its value. Each is now plainly required, but `plan start`, whose TITLE is
-    optional, since `--bookmark` alone makes a bookmark with no record, and the run-time check of
-    one of the two stays.
-* Two retirements unwind, each told its fix:
-  - The flag, `--line`, `--from`, `--file`, and `--title`, is kept hidden and refused naming the
-    positional (`options_flags/retired_flag.rs`), as the last rung's.
-  - The older two-word forms, `lookup SCOPE FILE:LINE` and `clone FROM NAME`, keep a hidden
-    second positional, refused naming `-s` and `--name` as before, where clap would say
-    unexpected argument.
-* `clone`'s `--name` stays a flag, being optional, and `rung commit --title` and `cycle close
-  --title` stay flags, being optional and defaulted.
-* The hints that named the old forms, `cycle status`'s next step and `open`'s retired fix-it, the
-  rehearsal script, and the CLI and completion tests, name the positionals.
+##### feat: rename renames the remote alone
 
-##### docs: the agent-files and docs follow the positionals
+`repo rename` cannot rename a remote and keep its directory: NEW is required, and NEW the name the
+directory has is refused. NEW becomes optional with `--remote`, `repo rename CURRENT --remote NAME`
+renaming the remote alone, the directory and the symlink kept, and CURRENT alone refused.
 
-The agent-files' rule and examples, the Land's `delete-bookmark` among them, `CONTRIBUTING.md`,
-the README, and the scripts name the positionals, the bookmark verbs, and the scope defaults,
-adopted locally as the agent-files draft `v0.3.1-20`.
+- Found by wink's test (2026-11-29): `repo rename t31-gh-pub2 --remote t31-gh-pub2.work` wanted
+  NEW, and NEW the current name was refused, its plan's first line calling the workspace "the agent
+  side" with a directory renamed to ''. Rung 3 chose the first line's wording, and the commit's
+  title, by the root's not moving, true of a remote-only rename as well. The plan now says its side.
+- NEW left off says "the remote alone" more plainly than NEW repeated (wink).
 
-* The agent-files change one rule's wording, AGENTS.md's "Each names its scope, `-s`", which now
-  says each takes one with its default and the agent names it anyway, its why in `rationale.md`
-  under **Committing vs pushing**. The examples name `cycle plan start "<title>"` and the Land's
-  `bookmark delete`.
-  - The draft is `v0.3.1-20`, the marker file renamed and `CONTRIBUTING.md`'s adoption list
-    dated.
-* The README's command list, scopes table, and each command's section follow: `bookmark` one
-  section in place of `move-bookmark` and `delete-bookmark`, and the `-s` rows naming the default.
-* Found here, about **feat: a command's scope has a default**: the long help of `push`, `commit`,
-  `squash`, `merge`, `rung commit`, and the cycle stages, and several module docs, still said "`-s`
-  is required". That rung changed the flags' short help and missed these. Fixed here, since the
-  rung is local and this is the rung that sweeps the text.
+What it changed:
 
-##### feat: trailers takes update RANGE
+* NEW is optional when `--remote` is given, the usage `repo rename <CURRENT> [NEW] --remote NAME`,
+  and CURRENT alone is refused by clap. NEW left off keeps the directory: no move, no symlink line,
+  and on the agent side no `[repos] agent` or `.gitignore` edit. The remote, its URL, and the
+  config's `[remote] agent-repo` are renamed as with NEW, and on the work side a dot-led agent
+  remote follows the work remote's new name.
+* The plan says its side, `agent`, set by the side's planner, rather than rung 3's reading of it
+  from the root's not moving. The first line, the commit's title, and the "`cd` there" message read
+  it, a remote-only rename's first line saying "the remote alone, the directory ... kept".
+* A NEW the directory has already is still refused without `--remote`, and with it is the
+  remote-only rename.
+* The run re-points a kept symlink in one step, "point the symlink ... at ...", as the plan says
+  it, rather than printing its removal and its making. Found by wink's run on `t31-gh-pub2`.
 
-`trailers --update RANGE` is a required flag that takes no value. It becomes the verb `trailers
-update RANGE`, and `--update` and `--range` are refused naming it.
+##### feat: repo commands take a dual workspace alone
 
-* `trailers` is a noun with one verb, `update`, as `bookmark` and `repo` are, with room for a
-  second, a read-only `check` the obvious one. The Land's pass calls the same code, unchanged.
-* The old forms are swallowed whole by a hidden tail on `trailers`, as the retired `open` and
-  `land` commands are, so `trailers --update main..@- --dry-run`, whatever rides with it, is
-  refused naming `trailers update RANGE` rather than clap's unexpected argument. A bare `trailers`
-  asks for the verb.
-  - This replaces the last rung's hidden `--range`, an hour old, so the retirement skips its middle
-    form.
-* The long help moved to the verb, and the README, `agent-data/jj.md`, the notes, and the Todo
-  entries that name the command name `trailers update`.
+`repo`'s `-s w` and `-s a` name no repos the commands do not write, and `-s p` a plain repo, which is
+to be read and not written. Each is refused, as is a plain repo, saying a repo command writes a dual
+workspace whole and which side is said by CURRENT.
 
-##### feat: bookmark delete reaches origin only with --push
+What it changed:
 
-`bookmark delete` deletes on `origin` without a `--push`, the one verb that publishes unasked. It
-becomes local, `--push` deleting on `origin` too, `--skip` refused naming the forms, and the
-agent-files' Land step and the README follow.
+* One refusal, `refuse_scope` in `src/repo.rs`, for all three: `-s w`, `-s a`, and `-s p` are each
+  refused, naming the letter and why, `rename`'s naming CURRENT as the way to say the side and `p`'s
+  that a plain repo is read, not written. `-s` still parses every letter, so the refusal is ours and
+  not clap's, and `-s b` is accepted, the default.
+* `delete::survey`, the three commands' first step, refuses a workspace with no agent repo, the
+  single-repo workspace `init --scope por` makes, whatever `-s` says.
+* The plain-repo paths are gone: the params' `dual` and `rename`'s `agent_only`, the plain commit of
+  `rename`'s edits, and `move`'s and `rename`'s symlink-less branch. The "`-s b`, the default" line
+  is no longer printed, `b` being the only scope.
+* The CLI tests: each command refuses each of `w`, `a`, and `p`, and a `--scope por` workspace; the
+  agent-side tests name the agent directory as CURRENT rather than pass `-s a`.
 
-* Every bookmark verb is local now, and `--push`, on `rename` and `delete`, is the one way to
-  `origin`, so a command that publishes says so on its line.
-  - A published bookmark deleted without `--push` is said to stay on `origin`, and one on `origin`
-    alone is said to need `--push`, as `rename` says of its OLD.
-* `--skip` goes, refused naming the two forms (wink, 2026-11-28). With `--push` a side already gone
-  is no error, so `delete NAME --push` after the Land's local delete deletes the remote alone, which
-  is the Land's step 4, `--skip local` having changed nothing there.
-* `delete_bookmark` keeps its side parameter, the CLI mapping `--push` to both sides and its
-  absence to the local alone, so `cycle land`, which calls it with the side its own `--skip` chose,
-  is unchanged. Its hint for a topic left on `origin` names `--push`.
+##### fix: rename's names follow the work directory's
 
-##### feat: every required argument is a positional closing
+A name `rename` is not given follows the rename when it is the base plus a suffix, and the base was
+the work remote's name, not the work directory's. A work remote named apart from its directory,
+`t31-gh-pub2.work`, lost its suffix, becoming NEW, and the agent remote, `t31-gh-pub2.agent-session`,
+was kept, not being the work remote's name plus a suffix. The base becomes the work directory's
+name: each name that is the base plus a suffix, the work remote's suffix empty or not, the agent
+remote, and an agent directory outside the work repo, becomes NEW plus the same suffix, and a name
+that is not is kept and listed. An agent-side rename's dot-led derivation, and `init`'s and
+`clone`'s, take the base too.
 
-Closing out the cycle.
+- Found at rung 5's review (wink, 2026-11-29): a dry run of `repo rename t31-gh-pub2 t40` on the
+  workspace whose remotes are `t31-gh-pub2.work` and `t31-gh-pub2.agent-session`.
+- Any name may be arbitrary (wink): the four, the two directories and the two remotes, are each set
+  by NEW and `--remote` on its side, and the base decides only what an unnamed name does.
 
-* The plan grew by two rungs after the docs rung, `trailers update` and `bookmark delete --push`,
-  each a finding of an earlier rung that wink took into the cycle rather than a Todo, so the ladder
-  ended at seven work rungs where it opened with five.
-* The default scope began as `b` everywhere, wink's "refine it as we learn", and the implementation
-  refined it three ways, `w` for `merge` and the bookmark verbs, the path for `repo`, and the agent
-  repo for the cycle stages, each recorded in its rung.
-* A rung's sweep of text is its own risk: the scope rung changed the flags' short help and left the
-  long help saying `-s` is required, caught by the docs rung's search, which is the check a later
-  sweep of a flag's wording runs first.
-* `commit --no-advance` becoming `--no-move`, from the folded-in bookmark Todo, is filed in `##
-  Todo` as its own entry.
+What it changed:
+
+* `follow_base` decides an unnamed name: the base, the work directory's name, becomes NEW, the base
+  plus a suffix NEW plus that suffix, and any other name is its own, kept and listed. The work
+  remote now follows it as the agent remote and an outside agent directory did, so a work remote
+  `ws.work` becomes `ws2.work`, not `ws2`.
+* The agent remote follows the base, not the work remote: `--remote` on a workspace rename names the
+  work remote alone, the agent remote following the directory, and a remote-only rename of the work
+  side leaves the agent remote as it is, the base unchanged. This reverses rung 3's "the agent's
+  derived name following the work's GitHub name", which assumed the two agree.
+* An agent-side rename's dot-led directory is a suffix on the work directory's name, so `.a` gives
+  `ws.a`, not `ws.work.a`, and the slip check reads the same base.
+* `init` and `clone` are unchanged, a deviation from the plan, the agent's call under the
+  delegation: `init` names the work directory and its remote the same, so the two bases agree, and
+  `clone` sees the URL alone, reading `[remote] agent-repo` when the config has it, which a
+  workspace `init` made always does.
+* Each GitHub name a rename derives is checked, the work remote's and the agent remote's, not
+  NEW's alone.
+
+##### feat: check desc accepts a repo's former names
+
+A GitHub rename leaves every older commit's `orepo:` naming the old URL, and `check desc` reports
+each as wrong, suggesting `trailers --update`, a rewrite of published history. `rename` records the
+name it leaves in the config, a list of former names per side, and `check desc` takes an `orepo:`
+naming one as a note, not a fault. `lookup` needs nothing, resolving by change id alone.
+
+- Found at rung 3's review (wink, 2026-11-28): wink asked whether the history's links survive a
+  rename. `lookup` was run on this repo's Initial Commit, whose `ochid: /.claude/...` predates the
+  agent directory's rename, and resolved it.
+
+What it changed:
+
+* Two keys in the work config's `[remote]`, `work-former` and `agent-former`, each a `str-list` of
+  the side's former remote URLs, oldest first, in the form an `orepo:` names the repo by, documented
+  in `vc-config.md` and the regenerated `vc-config-model.md`. URLs rather than names, so a bare
+  remote's `file://` path compares as exactly as a GitHub one.
+* `repo rename` appends the URL each changed origin leaves, its plan saying "add ... to
+  remote.<side>-former ..., a former name", one the config records already skipped. The list is
+  made when absent, under `[remote]`, or as a new table at the end of the last toml fence. A
+  remote-only rename now commits, the list being an edit.
+* `check desc` reads an `orepo:` naming a recorded former URL of the other repo as a note, "a former
+  name of ...", not a wrong link, so a rename needs no rewrite of published history.
+* Nothing is propagated into older commits: the list is read from the config at the tip. A rename
+  made before the keys existed, or outside vc-x1, is added to the list by hand, as `vc-config.md`
+  says.
+* The tests: the list's four forms; `check desc` taking a recorded former URL as a note; and a
+  workspace renamed for real, whose config records both old URLs and whose `check desc` over
+  `init`'s commits, which name each repo by its old URL, finds no issue, failing with the lookup
+  off.
+
+##### docs: the repo commands' docs follow
+
+The README's `repo` sections, the scopes table, and the agent-files name `-s b` and the path.
+
+- The step echoes go to `-v` (wink, 2026-11-29): after the `[y/N]`, `rename`, `move`, and
+  `delete` print each step at `debug!` and one line for the outcome, the plan before it unchanged,
+  and a failure still naming its step and what is left. The nested `commit` and `push` lines are
+  **feat: a command run as a step reports to its caller**, in `## Todo`.
+
+What it changed:
+
+* The step echoes are `debug!`: `rename`'s and `move`'s `apply`, and `delete`'s, print each step
+  under `-v` alone, the plan before the `[y/N]` and the outcome line after it unchanged, and a
+  failure still naming its step and what is left. The nested `commit` and `push` lines stay, the
+  Todo's subject.
+* The README's `repo delete`, `rename`, and `move` sections follow the cycle: `-s b` the one scope
+  and the others refused, the examples with no `-s`, the side said by CURRENT, NEW and `--remote`
+  and the remote renamed alone, the base the unnamed names follow, the slip and `.claude` checks,
+  the former names, the redirect taken back, the session caution, and `-v`. The scopes table gains
+  the `repo` row.
+* `repo rename`'s `long_about` says the same in brief.
+* The agent-files name no `repo` command, so none changed, the plan's mention of them unneeded.
+
+##### feat: repo commands hide their one scope
+
+`repo delete`, `rename`, and `move` show `-s` in their help with `work`, `agent`, `both`, and `por`
+as its possible values, though `b` is the one scope and the others are refused. A visible option
+with one value tells the reader nothing, so `-s` is hidden: `b` is still taken silently, for habit
+and scripts, and `w`, `a`, and `p` are still refused with the reason, as the retired flags are.
+
+- Found by wink's `vc-x1-dev repo move -h` (2026-11-29). Option 2 of three, wink's: the others were
+  hiding only `w`, `a`, and `p` among the possible values, and a parser taking `both` alone, whose
+  refusal is clap's and says no reason.
+
+What it changed:
+
+* Each of the three commands' `-s` is `hide = true`, its doc saying why, and the shared help text
+  is gone. It still parses every letter, so `-s b` is taken and `w`, `a`, and `p` reach
+  `refuse_scope` and its reason.
+* The README's three flag tables drop the `-s` row, each section's scope bullet says `-s` is
+  hidden, and the scopes table's `repo` row says why.
+* The scope test also checks that no `repo` command's `-h` names `--scope`.
+
+##### feat: repo commands take the whole workspace closing
+
+Closing out the cycle: the acceptance check, passed, the record finalized, and the continuation
+notes written.
+
+* The sync at its start found neither `main` moved.
+* No agent-file changed in the cycle, so `notes/agent-files-size.md` takes no row.
+* What must outlive the cycle is in the README's `repo` sections and `vc-config.md`'s two former
+  keys, so no `notes/` file was needed.
 
 # References
 

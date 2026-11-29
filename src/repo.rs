@@ -12,7 +12,35 @@ use std::process::ExitCode;
 use clap::{Args, Subcommand};
 
 use crate::context::Context;
+use crate::options_flags::scope::RepoScope;
 use crate::subcommand::SubcommandRunner;
+
+/// Refuse a repo command's `-s`, hidden since `b` is its one scope,
+/// when it is not `b`: the command writes
+/// a dual workspace whole, so a one-side scope names repos it does not
+/// write alone, and `p` a plain repo, which vc-x1 reads and does not
+/// write. `rename`'s side is said by CURRENT, and the message says so.
+pub fn refuse_scope(verb: &str, scope: Option<&RepoScope>) -> Result<(), String> {
+    let letter = match scope {
+        None => return Ok(()),
+        Some(RepoScope::Sides(s)) if s.is_both() => return Ok(()),
+        Some(RepoScope::Sides(s)) if s.has_bot() => "a",
+        Some(RepoScope::Sides(_)) => "w",
+        Some(RepoScope::Por) => "p",
+    };
+    let why = match (letter, verb) {
+        ("p", _) => "a plain repo is read by vc-x1, not written",
+        (_, "rename") => {
+            "the side rename renames is said by CURRENT, the workspace's root or its agent \
+             directory"
+        }
+        _ => "its two repos go together",
+    };
+    Err(format!(
+        "repo {verb} -s {letter}: a repo command writes a dual workspace whole, so `-s b`, the \
+         default, is its one scope: {why}"
+    ))
+}
 
 /// The `repo` command and its subcommand.
 #[derive(Args, Debug)]
@@ -34,16 +62,18 @@ pub enum RepoCommand {
         printed first, and --dry-run prints it alone."
     )]
     Delete(delete::DeleteArgs),
-    /// Give a workspace a new name, its remote included
+    /// Give a workspace, or its agent side alone, a new name
     #[command(
-        long_about = "Give a workspace a new name, its remote included: the work repo's \
-        directory, its origin's last segment, the agent remote when its name is the old one plus \
-        a suffix, an agent directory outside the work repo the same way, both origin URLs, the \
-        config's names for them, and the Claude Code symlink. What keeps the old name, the \
-        family's names for it among them, is listed. Uncommitted or unpushed work, a new name \
-        taken, a name GitHub would change, and an origin neither GitHub nor a bare repo here \
-        refuse it before anything changes. The plan is printed first, and --dry-run prints it \
-        alone."
+        long_about = "Give a workspace, or its agent side alone, a new name. CURRENT says which: \
+        the workspace's root renames the workspace, its agent following, and its agent directory \
+        the agent side alone. NEW is the local name, a directory's, and the remote's is derived \
+        from it unless --remote names it, NEW left off with --remote renaming the remote alone. \
+        The names not given follow the work directory's name when they are it plus a suffix, and \
+        are kept and listed otherwise. Both origin URLs, the config's names for them, and the \
+        Claude Code symlink follow, and each URL left is recorded as a former name, which check \
+        desc reads in older commits. Uncommitted or unpushed work, a new name taken, a name GitHub \
+        would change, and an origin neither GitHub nor a bare repo here refuse it before anything \
+        changes. The plan is printed first, and --dry-run prints it alone."
     )]
     Rename(rename::RenameArgs),
     /// Move a workspace to another directory, its name kept

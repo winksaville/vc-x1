@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use clap::Args;
 use log::{debug, info};
 
-use super::{BOOKMARK_SCOPE_DEFAULT, bookmark_repos, short};
+use super::{BOOKMARK_SCOPE_DEFAULT, bookmark_repos, short, snapshot_all};
 use crate::context::Context;
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
@@ -95,6 +95,7 @@ impl SubcommandRunner for CreateArgs {
 pub fn create(ctx: &mut Context, params: &CreateParams) -> Result<(), Box<dyn std::error::Error>> {
     debug!("{LABEL}: enter {params:?}");
     let name = &params.bookmark;
+    snapshot_all(ctx, &params.repos)?;
     let mut at = Vec::with_capacity(params.repos.len());
     for repo in &params.repos {
         if jj::local_bookmark_exists(repo, name)? {
@@ -189,5 +190,19 @@ mod tests {
         assert!(!jj::local_bookmark_exists(a, "line").unwrap());
         create(&mut test_ctx(), &params(&[w, a], "both", "@-")).expect("both");
         assert_eq!(commit_id(a, "both"), commit_id(a, "@-"));
+    }
+
+    /// Working-copy edits jj has not seen are snapshotted before REV
+    /// resolves, so a REV reaching `@` by a bookmark, a read naming no
+    /// `@` and so taking no snapshot of its own, makes the bookmark at
+    /// the `@` holding them, not at the `@` they supersede.
+    #[test]
+    fn the_working_copy_is_snapshotted_first() {
+        let fx = Fixture::new("bm-create-snap");
+        let w = fx.work.as_path();
+        jj_ok(w, &["bookmark", "create", "tip", "-r", "@"]);
+        std::fs::write(w.join("unseen.txt"), "unseen").expect("write");
+        create(&mut test_ctx(), &params(&[w], "here", "tip")).expect("made");
+        assert_eq!(commit_id(w, "here"), commit_id(w, "@"));
     }
 }

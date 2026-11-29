@@ -4,15 +4,17 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (done) [feat: every required argument is a positional opening](TODO.md#feat-every-required-argument-is-a-positional-opening)
-- 1 (done) [feat: a command's scope has a default](TODO.md#feat-a-commands-scope-has-a-default)
-- 2 (done) [feat: bookmark takes create, delete, move, and rename](TODO.md#feat-bookmark-takes-create-delete-move-and-rename)
-- 3 (done) [feat: merge and trailers take their values as positionals](TODO.md#feat-merge-and-trailers-take-their-values-as-positionals)
-- 4 (done) [feat: lookup, clone, agent-session, and plan start take positionals](TODO.md#feat-lookup-clone-agent-session-and-plan-start-take-positionals)
-- 5 (done) [docs: the agent-files and docs follow the positionals](TODO.md#docs-the-agent-files-and-docs-follow-the-positionals)
-- 6 (done) [feat: trailers takes update RANGE](TODO.md#feat-trailers-takes-update-range)
-- 7 (done) [feat: bookmark delete reaches origin only with --push](TODO.md#feat-bookmark-delete-reaches-origin-only-with---push)
-- 8 (done) [feat: every required argument is a positional closing](TODO.md#feat-every-required-argument-is-a-positional-closing)
+- 0 (done) [feat: repo commands take the whole workspace opening](TODO.md#feat-repo-commands-take-the-whole-workspace-opening)
+- 1 (done) [fix: repo rename takes back its redirect name](TODO.md#fix-repo-rename-takes-back-its-redirect-name)
+- 2 (done) [fix: bookmark verbs resolve after the snapshot](TODO.md#fix-bookmark-verbs-resolve-after-the-snapshot)
+- 3 (done) [feat: rename reads the side from the path](TODO.md#feat-rename-reads-the-side-from-the-path)
+- 4 (done) [feat: rename renames the remote alone](TODO.md#feat-rename-renames-the-remote-alone)
+- 5 (done) [feat: repo commands take a dual workspace alone](TODO.md#feat-repo-commands-take-a-dual-workspace-alone)
+- 6 (done) [fix: rename's names follow the work directory's](TODO.md#fix-renames-names-follow-the-work-directorys)
+- 7 (done) [feat: check desc accepts a repo's former names](TODO.md#feat-check-desc-accepts-a-repos-former-names)
+- 8 (done) [docs: the repo commands' docs follow](TODO.md#docs-the-repo-commands-docs-follow)
+- 9 (done) [feat: repo commands hide their one scope](TODO.md#feat-repo-commands-hide-their-one-scope)
+- 10 (done) [feat: repo commands take the whole workspace closing](TODO.md#feat-repo-commands-take-the-whole-workspace-closing)
 
 ## The TOC
 

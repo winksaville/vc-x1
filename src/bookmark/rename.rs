@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use clap::Args;
 use log::{debug, info};
 
-use super::{BOOKMARK_SCOPE_DEFAULT, bookmark_repos, short};
+use super::{BOOKMARK_SCOPE_DEFAULT, bookmark_repos, short, snapshot_all};
 use crate::context::Context;
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
@@ -125,6 +125,7 @@ struct Plan<'a> {
 pub fn rename(ctx: &mut Context, params: &RenameParams) -> Result<(), Box<dyn std::error::Error>> {
     debug!("{LABEL}: enter {params:?}");
     let (old, new) = (&params.old, &params.new);
+    snapshot_all(ctx, &params.repos)?;
     let mut plans = Vec::with_capacity(params.repos.len());
     for repo in &params.repos {
         if !jj::local_bookmark_exists(repo, old)? {
@@ -245,5 +246,19 @@ mod tests {
         rename(&mut test_ctx(), &params(&[w], "pub", "moved", true)).expect("with --push");
         assert_eq!(state(w, "pub"), (false, false));
         assert_eq!(state(w, "moved"), (true, true));
+    }
+
+    /// Working-copy edits jj has not seen are snapshotted before OLD
+    /// resolves, so a bookmark on `@` is renamed at the `@` holding
+    /// them, not left beside it on the `@` they supersede.
+    #[test]
+    fn the_working_copy_is_snapshotted_first() {
+        let fx = Fixture::new("bm-rename-snap");
+        let w = fx.work.as_path();
+        jj_ok(w, &["bookmark", "create", "one", "-r", "@"]);
+        std::fs::write(w.join("unseen.txt"), "unseen").expect("write");
+        rename(&mut test_ctx(), &params(&[w], "one", "two", false)).expect("renamed");
+        let at = jj_ok(w, &["log", "-r", "@", "--no-graph", "-T", "commit_id"]);
+        assert_eq!(jj::cid_of(w, "two").unwrap(), at);
     }
 }
