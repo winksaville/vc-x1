@@ -614,7 +614,7 @@ pub fn remove(plan: &Plan) -> Result<(), Box<dyn std::error::Error>> {
                 left.join(", ")
             )
         })?;
-        info!("repo delete: removed {name}");
+        debug!("repo delete: removed {name}");
     }
     Ok(())
 }

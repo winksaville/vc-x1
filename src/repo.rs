@@ -65,16 +65,18 @@ pub enum RepoCommand {
         printed first, and --dry-run prints it alone."
     )]
     Delete(delete::DeleteArgs),
-    /// Give a workspace a new name, its remote included
+    /// Give a workspace, or its agent side alone, a new name
     #[command(
-        long_about = "Give a workspace a new name, its remote included: the work repo's \
-        directory, its origin's last segment, the agent remote when its name is the old one plus \
-        a suffix, an agent directory outside the work repo the same way, both origin URLs, the \
-        config's names for them, and the Claude Code symlink. What keeps the old name, the \
-        family's names for it among them, is listed. Uncommitted or unpushed work, a new name \
-        taken, a name GitHub would change, and an origin neither GitHub nor a bare repo here \
-        refuse it before anything changes. The plan is printed first, and --dry-run prints it \
-        alone."
+        long_about = "Give a workspace, or its agent side alone, a new name. CURRENT says which: \
+        the workspace's root renames the workspace, its agent following, and its agent directory \
+        the agent side alone. NEW is the local name, a directory's, and the remote's is derived \
+        from it unless --remote names it, NEW left off with --remote renaming the remote alone. \
+        The names not given follow the work directory's name when they are it plus a suffix, and \
+        are kept and listed otherwise. Both origin URLs, the config's names for them, and the \
+        Claude Code symlink follow, and each URL left is recorded as a former name, which check \
+        desc reads in older commits. Uncommitted or unpushed work, a new name taken, a name GitHub \
+        would change, and an origin neither GitHub nor a bare repo here refuse it before anything \
+        changes. The plan is printed first, and --dry-run prints it alone."
     )]
     Rename(rename::RenameArgs),
     /// Move a workspace to another directory, its name kept

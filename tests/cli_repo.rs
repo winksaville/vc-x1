@@ -614,12 +614,12 @@ fn a_rename_of_the_agent_side_alone() {
     let out = text(&run_ok(&mut rename(
         &fx,
         &ws.root,
-        &["--yes", ".agent-session", ".agentsession"],
+        &["-v", "--yes", ".agent-session", ".agentsession"],
     )));
     assert!(out.contains("rename: done"), "{out}");
     assert!(
         out.contains("rename: point the symlink") && !out.contains("remove the symlink"),
-        "the symlink is re-pointed in one step: {out}"
+        "each step under -v, the symlink re-pointed in one: {out}"
     );
     let agent_to = ws.root.join(".agentsession");
     assert!(agent_to.is_dir() && !agent.exists(), "agent dir renamed");
@@ -645,6 +645,10 @@ fn a_rename_of_the_agent_side_alone() {
         &["--yes", "--local", ".agentsession", ".agent-session"],
     )));
     assert!(out.contains("kept on this machine"), "{out}");
+    assert!(
+        !out.contains("repo rename: point the symlink"),
+        "no step is echoed without -v: {out}"
+    );
     let out = text(&run_ok(
         fx.cmd().args(["status", "-s", "b"]).current_dir(&ws.root),
     ));

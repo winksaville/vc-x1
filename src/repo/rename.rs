@@ -1526,7 +1526,7 @@ pub fn apply(verb: &str, plan: &Plan, forge: &dyn Forge) -> Result<(), Box<dyn s
                 left.join(", ")
             )
         })?;
-        info!("repo {verb}: {name}");
+        debug!("repo {verb}: {name}");
     }
     Ok(())
 }

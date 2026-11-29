@@ -318,6 +318,20 @@ The README's `repo` sections, the scopes table, and the agent-files name `-s b` 
   and a failure still naming its step and what is left. The nested `commit` and `push` lines are
   **feat: a command run as a step reports to its caller**, in `## Todo`.
 
+What it changed:
+
+* The step echoes are `debug!`: `rename`'s and `move`'s `apply`, and `delete`'s, print each step
+  under `-v` alone, the plan before the `[y/N]` and the outcome line after it unchanged, and a
+  failure still naming its step and what is left. The nested `commit` and `push` lines stay, the
+  Todo's subject.
+* The README's `repo delete`, `rename`, and `move` sections follow the cycle: `-s b` the one scope
+  and the others refused, the examples with no `-s`, the side said by CURRENT, NEW and `--remote`
+  and the remote renamed alone, the base the unnamed names follow, the slip and `.claude` checks,
+  the former names, the redirect taken back, the session caution, and `-v`. The scopes table gains
+  the `repo` row.
+* `repo rename`'s `long_about` says the same in brief.
+* The agent-files name no `repo` command, so none changed, the plan's mention of them unneeded.
+
 ##### feat: repo commands take the whole workspace closing
 
 Closing out the cycle.
