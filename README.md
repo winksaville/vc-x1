@@ -421,7 +421,7 @@ Scopes: `w`=work, `a`=agent, `b`=both, `p`=por.
 | `commit` | `w a b p` | `a` refused with a REV, and on an agent `@` paired to a work commit |
 | `cycle` | `w b p` | taken with `close`, `land`, and `push` and by no other stage, `w` refused with `land` and `push`, which could publish trailers naming agent commits left unpublished |
 | `merge` | `w p` | the agent repo never holds a merge |
-| `repo delete`, `rename`, `move` | `b` | each writes a dual workspace whole, `rename`'s side said by CURRENT, and a plain repo is read by vc-x1, not written |
+| `repo delete`, `rename`, `move` | `b` | each writes a dual workspace whole, `rename`'s side said by CURRENT, and a plain repo is read by vc-x1, not written; `-s` is hidden, one value telling the reader nothing |
 
 The rule: a scope is valid when what it publishes names nothing it leaves unpublished. A commit made
 by `commit -s b` carries an `ochid:` trailer naming its partner in the other repo, so publishing
@@ -1515,15 +1515,14 @@ vc-x1 repo delete --local-repos --yes ~/tmp/my-test
 - The plan is printed first and asked about. `--yes` removes without asking, and with no terminal
   and no `--yes` the run is refused. After it, one line says the outcome, and `-v` prints each step
   as it runs.
-- A dual workspace alone: `-s b` is the one scope, and `-s w`, `-s a`, and `-s p` are refused, as
-  is a workspace with no agent repo.
+- A dual workspace alone, so `-s` is hidden: `-s b` is taken, `-s w`, `-s a`, and `-s p` are
+  refused with the reason, and a workspace with no agent repo is refused.
 - The order is the symlink, the origins, an agent-repo outside, and the work-repo last, so a run
   that stops leaves the workspace findable and a second run removes the rest.
 - Run from inside the workspace, it removes it and says the shell's directory went with it.
 
 | Flag | Description |
 |------|-------------|
-| `-s, --scope <SCOPE>` | `b`, the default and the one scope |
 | `--local-repos` | Also remove the bare repos the `origin`s are, paths on this machine |
 | `--yes` | Remove without asking |
 | `--dry-run` | Print the plan and remove nothing |
@@ -1587,13 +1586,12 @@ vc-x1 repo rename ~/tmp/my-test --remote my-test.work
   rename is run again: the plan says which repo GitHub has under the new name already, and goes on.
 - No Claude Code session should be running in the workspace: its transcript is written through the
   symlink a rename moves, so a session's own workspace is renamed after the session exits.
-- A dual workspace alone: `-s b` is the one scope, `-s w`, `-s a`, and `-s p` refused, CURRENT
-  saying the side, and a workspace with no agent repo is refused.
+- A dual workspace alone, so `-s` is hidden: `-s b` is taken, `-s w`, `-s a`, and `-s p` are
+  refused, CURRENT saying the side, and a workspace with no agent repo is refused.
 
 | Flag | Description |
 |------|-------------|
 | `--remote <NAME>` | The remote's new name, when it is not the one NEW gives; without NEW, the remote alone |
-| `-s, --scope <SCOPE>` | `b`, the default and the one scope |
 | `--yes` | Rename without asking |
 | `--local` | Commit the edits and push nothing |
 | `--dry-run` | Print the plan and change nothing |
@@ -1615,8 +1613,9 @@ vc-x1 repo move ~/tmp/my-test ~/work
 - What stops it: DIR missing or no directory, DIR inside the workspace, the workspace in DIR
   already or its name taken there, DIR on another filesystem, and an agent-repo outside the
   work-repo, which is moved by hand.
-- A dual workspace alone: `-s b` is the one scope, `-s w`, `-s a`, and `-s p` refused, as is a
-  workspace with no agent repo. The flags are `rename`'s, `--local` and `--remote` aside.
+- A dual workspace alone, so `-s` is hidden: `-s b` is taken, `-s w`, `-s a`, and `-s p` are
+  refused, and a workspace with no agent repo is refused. The flags are `rename`'s, `--local` and
+  `--remote` aside.
 
 ### sync
 

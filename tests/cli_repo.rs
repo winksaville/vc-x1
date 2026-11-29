@@ -523,8 +523,9 @@ fn a_rename_moves_every_part_on_this_machine() {
     assert!(out.contains("up to date"), "{out}");
 }
 
-/// `-s b` is a repo command's one scope: `w`, `a`, and `p` are refused
-/// by each of delete, rename, and move, naming why, rename's naming
+/// `-s b` is a repo command's one scope, so `-s` is hidden from its
+/// help: `b` is taken, `w`, `a`, and `p` are refused by each of
+/// delete, rename, and move, naming why, rename's naming
 /// CURRENT as the way to say the side, and a workspace with no agent
 /// repo is refused by each.
 #[test]
@@ -570,6 +571,13 @@ fn b_is_the_one_scope_and_a_plain_workspace_is_refused() {
         &["-s", "b", "--dry-run", root, "ws2"],
     )));
     assert!(out.contains("ws2.agent-session"), "{out}");
+    for verb in ["delete", "rename", "move"] {
+        let out = text(&run_ok(fx.cmd().args(["repo", verb, "-h"])));
+        assert!(
+            !out.contains("--scope"),
+            "-s is hidden from {verb}'s help: {out}"
+        );
+    }
 
     let plain = fx.path("plain");
     run_ok(

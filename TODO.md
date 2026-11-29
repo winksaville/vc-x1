@@ -332,6 +332,26 @@ What it changed:
 * `repo rename`'s `long_about` says the same in brief.
 * The agent-files name no `repo` command, so none changed, the plan's mention of them unneeded.
 
+##### feat: repo commands hide their one scope
+
+`repo delete`, `rename`, and `move` show `-s` in their help with `work`, `agent`, `both`, and `por`
+as its possible values, though `b` is the one scope and the others are refused. A visible option
+with one value tells the reader nothing, so `-s` is hidden: `b` is still taken silently, for habit
+and scripts, and `w`, `a`, and `p` are still refused with the reason, as the retired flags are.
+
+- Found by wink's `vc-x1-dev repo move -h` (2026-11-29). Option 2 of three, wink's: the others were
+  hiding only `w`, `a`, and `p` among the possible values, and a parser taking `both` alone, whose
+  refusal is clap's and says no reason.
+
+What it changed:
+
+* Each of the three commands' `-s` is `hide = true`, its doc saying why, and the shared help text
+  is gone. It still parses every letter, so `-s b` is taken and `w`, `a`, and `p` reach
+  `refuse_scope` and its reason.
+* The README's three flag tables drop the `-s` row, each section's scope bullet says `-s` is
+  hidden, and the scopes table's `repo` row says why.
+* The scope test also checks that no `repo` command's `-h` names `--scope`.
+
 ##### feat: repo commands take the whole workspace closing
 
 Closing out the cycle.

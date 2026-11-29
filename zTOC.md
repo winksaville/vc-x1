@@ -13,6 +13,7 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 6 (done) [fix: rename's names follow the work directory's](TODO.md#fix-renames-names-follow-the-work-directorys)
 - 7 (done) [feat: check desc accepts a repo's former names](TODO.md#feat-check-desc-accepts-a-repos-former-names)
 - 8 (done) [docs: the repo commands' docs follow](TODO.md#docs-the-repo-commands-docs-follow)
+- 9 (done) [feat: repo commands hide their one scope](TODO.md#feat-repo-commands-hide-their-one-scope)
 - [feat: repo commands take the whole workspace closing](TODO.md#feat-repo-commands-take-the-whole-workspace-closing)
 
 ## The TOC

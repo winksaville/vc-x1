@@ -62,11 +62,14 @@ pub struct RenameArgs {
     #[arg(long)]
     pub local: bool,
 
+    /// Hidden, `b` the one scope a repo command has: `-s b` is taken,
+    /// and `w`, `a`, and `p` are refused with the reason
+    /// ([`refuse_scope`](super::refuse_scope)).
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
-        help = super::REPO_SCOPE_HELP,
+        hide = true,
         value_parser = repo_scope_parser(&["both", "work", "agent", "por"]),
     )]
     pub scope: Option<RepoScope>,

@@ -15,11 +15,8 @@ use crate::context::Context;
 use crate::options_flags::scope::RepoScope;
 use crate::subcommand::SubcommandRunner;
 
-/// The `-s` help the repo commands share.
-pub const REPO_SCOPE_HELP: &str = "`b|both`, the default and the one scope: a repo command \
-    writes a dual workspace whole. `w`, `a`, and `p` are refused, saying why";
-
-/// Refuse a repo command's `-s` when it is not `b`: the command writes
+/// Refuse a repo command's `-s`, hidden since `b` is its one scope,
+/// when it is not `b`: the command writes
 /// a dual workspace whole, so a one-side scope names repos it does not
 /// write alone, and `p` a plain repo, which vc-x1 reads and does not
 /// write. `rename`'s side is said by CURRENT, and the message says so.
