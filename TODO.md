@@ -74,6 +74,8 @@ edits, and `bookmark rename` of the cycle's bookmark made the plan commit diverg
   given, as today. `-s w` and `-s a` are refused, saying a repo command writes the workspace whole.
 - `rename` reads the side it renames from CURRENT: the workspace root renames the workspace, the
   agent following, and the agent repo's directory the agent side alone, what `-s a` did.
+- `rename`'s NEW is the local name, the GitHub name derived from it, and `--remote NAME` sets the
+  GitHub name when it should differ, on either side. The plan names both.
 - A GitHub name that is the repo's own redirect is free to rename back to, and a redirect to another
   repo is refused, named as one.
 - `bookmark create`, `move`, and `rename` snapshot the working copy before resolving their target.
@@ -135,6 +137,15 @@ the repo itself is free, and one that is a redirect to another repo is refused, 
 `bookmark create`, `move`, and `rename` resolve their target before the session snapshots the
 working copy, so a bookmark lands on a superseded `@`. Each snapshots first.
 
+* A read naming `@` already snapshots, so the bug is a target reaching `@` another way: a bookmark
+  on `@`, the rename of the cycle's bookmark at the opening, or a change id. The read resolved the
+  stale `@`, and `bookmark_set`'s own snapshot then rewrote it, leaving the bookmark on the commit
+  it superseded and the change divergent.
+* The three verbs snapshot every repo of the scope before any resolves, as a `jj` command does,
+  a dry run included, since jj's own reads do. `delete` resolves only to name the commit it drops,
+  and its delete snapshots first, so it is left as it is.
+* A test per verb targets a bookmark on `@` with an unseen edit, each failing without the fix.
+
 ##### feat: rename reads the side from the path
 
 `repo rename -s a` says what the path already does. `rename` takes the agent side when CURRENT is
@@ -147,7 +158,14 @@ the agent repo's directory, and the workspace when it is the root.
   - The plan's first line names both, the agent directory and the GitHub repo it derives, so the
     derived name is not read past.
   - A NEW that is not dot-led but opens with the work repo's name and a `.`, the GitHub form typed
-    as the directory, is refused, suggesting the dot-led form that gives that GitHub name.
+    as the directory, is refused, suggesting the dot-led form that gives that GitHub name, or
+    `--remote` when the directory is meant to be named so.
+- NEW is the local name, the directory, on either side, and the remote name is derived unless said
+  (wink, 2026-11-28): `--remote NAME` on an agent-side rename sets the GitHub name outright, written
+  to `[remote] agent-repo` as the derived one is. On the work side it sets the work repo's GitHub
+  name outright (wink, at rung 2's review: the consistency is worth it), the agent's derived name
+  following the work's GitHub name, so every reader of the work repo's GitHub name is checked to
+  take it from the remote, not the directory.
 
 ##### feat: repo commands take -s b or p alone
 

@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use clap::Args;
 use log::{debug, info};
 
-use super::{BOOKMARK_SCOPE_DEFAULT, bookmark_repos, short};
+use super::{BOOKMARK_SCOPE_DEFAULT, bookmark_repos, short, snapshot_all};
 use crate::context::Context;
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
@@ -214,6 +214,7 @@ pub fn move_bookmark(
 ) -> Result<(), Box<dyn std::error::Error>> {
     debug!("{LABEL}: enter {params:?}");
     let name = &params.bookmark;
+    snapshot_all(ctx, &params.repos)?;
     let mut moves = Vec::with_capacity(params.repos.len());
     for repo in &params.repos {
         moves.push(plan(repo, name, &params.target, params.allow_backwards)?);
@@ -449,5 +450,20 @@ mod tests {
         dry.dry_run = true;
         move_bookmark(&mut test_ctx(), &dry).expect("dry run");
         assert_eq!(commit_id(w, "line"), at);
+    }
+
+    /// Working-copy edits jj has not seen are snapshotted before the
+    /// target resolves, so a target reaching `@` by a bookmark, a read
+    /// naming no `@` and so taking no snapshot of its own, moves the
+    /// bookmark to the `@` holding them.
+    #[test]
+    fn the_working_copy_is_snapshotted_first() {
+        let fx = Fixture::new("mvbm-snap");
+        let w = fx.work.as_path();
+        jj_ok(w, &["bookmark", "create", "line", "-r", "@-"]);
+        jj_ok(w, &["bookmark", "create", "tip", "-r", "@"]);
+        fs::write(w.join("unseen.txt"), "unseen").expect("write");
+        move_bookmark(&mut test_ctx(), &params(&[w], "line", "tip")).expect("moved");
+        assert_eq!(commit_id(w, "line"), commit_id(w, "@"));
     }
 }

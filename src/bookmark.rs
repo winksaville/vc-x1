@@ -10,6 +10,8 @@
 //!   `--yes`, since its `main` is otherwise push's agent half's to set.
 //! - Each is local, and only `--push`, on `rename` and `delete`,
 //!   reaches `origin`, a publish being asked for on the line.
+//! - `create`, `move`, and `rename` snapshot the working copy before
+//!   resolving their target, as a `jj` command does.
 
 pub mod create;
 pub mod delete;
@@ -146,6 +148,19 @@ pub fn bookmark_repos(
                 .collect())
         }
     }
+}
+
+/// Snapshot each of `repos`' working copies, so a target resolved after
+/// reads `@` as jj commits the edits, not the `@` they supersede, which
+/// a bookmark set there would leave beside its rewrite, divergent.
+pub fn snapshot_all(
+    ctx: &mut Context,
+    repos: &[PathBuf],
+) -> Result<(), Box<dyn std::error::Error>> {
+    for repo in repos {
+        ctx.session(repo)?.snapshot()?;
+    }
+    Ok(())
 }
 
 /// The 12-character form of a commit id.
