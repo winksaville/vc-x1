@@ -109,8 +109,8 @@ fn a_dry_run_names_every_part_and_removes_nothing() {
     all_there(&ws);
 }
 
-/// The scope must match the workspace, a path inside one is no root,
-/// and a directory with no config is no workspace.
+/// `-s p` is refused, a path inside a workspace is no root, and a
+/// directory with no config is no workspace.
 #[test]
 fn the_wrong_scope_and_a_non_root_are_refused() {
     let fx = CliFixture::new("delete-refusals");
@@ -123,7 +123,7 @@ fn the_wrong_scope_and_a_non_root_are_refused() {
         &["-s", "p", "--dry-run", root],
     )));
     assert!(
-        out.contains("is a dual workspace: `-s b` takes it"),
+        out.contains("a plain repo is read by vc-x1, not written"),
         "{out}"
     );
 
@@ -506,37 +506,76 @@ fn a_rename_moves_every_part_on_this_machine() {
     assert!(out.contains("up to date"), "{out}");
 }
 
-/// A one-side scope is refused by delete, which would otherwise take
-/// it as `-s b` and delete both repos, while rename takes `-s w` as
-/// `-s b`.
+/// `-s b` is a repo command's one scope: `w`, `a`, and `p` are refused
+/// by each of delete, rename, and move, naming why, rename's naming
+/// CURRENT as the way to say the side, and a workspace with no agent
+/// repo is refused by each.
 #[test]
-fn one_side_scopes_mean_what_they_say() {
+fn b_is_the_one_scope_and_a_plain_workspace_is_refused() {
     let fx = CliFixture::new("repo-scopes");
     let ws = make_ws(&fx);
     let root = ws.root.to_str().expect("utf-8");
+    let dest = fx.path("elsewhere");
+    std::fs::create_dir_all(&dest).expect("mkdir");
+    let dest = dest.to_str().expect("utf-8");
 
-    for s in ["w", "a"] {
-        let out = text(&run_err(&mut delete(
-            &fx,
-            &fx.base,
-            &["-s", s, "--dry-run", root],
-        )));
-        assert!(out.contains("deleted whole, not one side"), "{out}");
+    for s in ["w", "a", "p"] {
+        let runs = [
+            (
+                "delete",
+                delete(&fx, &fx.base, &["-s", s, "--dry-run", root]),
+            ),
+            (
+                "rename",
+                rename(&fx, &fx.base, &["-s", s, "--dry-run", root, "ws2"]),
+            ),
+            (
+                "move",
+                relocate(&fx, &fx.base, &["-s", s, "--dry-run", root, dest]),
+            ),
+        ];
+        for (verb, mut cmd) in runs {
+            let out = text(&run_err(&mut cmd));
+            assert!(
+                out.contains(&format!(
+                    "repo {verb} -s {s}: a repo command writes a dual workspace whole"
+                )),
+                "{verb} -s {s}: {out}"
+            );
+            if verb == "rename" && s != "p" {
+                assert!(out.contains("said by CURRENT"), "{out}");
+            }
+        }
     }
     let out = text(&run_ok(&mut rename(
         &fx,
         &fx.base,
-        &["-s", "w", "--dry-run", root, "ws2"],
+        &["-s", "b", "--dry-run", root, "ws2"],
     )));
-    assert!(
-        out.contains("ws2.agent-session"),
-        "the agent side follows: {out}"
+    assert!(out.contains("ws2.agent-session"), "{out}");
+
+    let plain = fx.path("plain");
+    run_ok(
+        fx.cmd()
+            .arg("init")
+            .arg(&plain)
+            .args(["--scope", "por", "--test-repo"])
+            .arg(fx.path("plain-remotes")),
     );
+    let plain = plain.to_str().expect("utf-8");
+    let runs = [
+        delete(&fx, &fx.base, &["--dry-run", plain]),
+        rename(&fx, &fx.base, &["--dry-run", plain, "plain2"]),
+        relocate(&fx, &fx.base, &["--dry-run", plain, dest]),
+    ];
+    for mut cmd in runs {
+        let out = text(&run_err(&mut cmd));
+        assert!(out.contains("has no agent repo"), "{out}");
+    }
     all_there(&ws);
 }
 
-/// `-s a` renames the agent directory in place, named by the root or
-/// by the agent directory itself: the work config's `repos.agent` and
+/// The agent directory as CURRENT renames it in place: the work config's `repos.agent` and
 /// `remote.agent-repo`, the work `.gitignore` line, the bare origin,
 /// its URL, and the symlink all follow, and the workspace syncs after.
 #[test]
@@ -549,7 +588,7 @@ fn a_rename_of_the_agent_side_alone() {
     let out = text(&run_ok(&mut rename(
         &fx,
         &fx.base,
-        &["-s", "a", "--dry-run", &agent_s, ".agentsession"],
+        &["--dry-run", &agent_s, ".agentsession"],
     )));
     assert!(out.contains("set the line /.agent-session in"), "{out}");
     assert!(!out.contains("move the work repo"), "{out}");
@@ -558,7 +597,7 @@ fn a_rename_of_the_agent_side_alone() {
     let out = text(&run_ok(&mut rename(
         &fx,
         &ws.root,
-        &["-s", "a", "--yes", ".", ".agentsession"],
+        &["--yes", ".agent-session", ".agentsession"],
     )));
     assert!(out.contains("rename: done"), "{out}");
     assert!(
@@ -586,7 +625,7 @@ fn a_rename_of_the_agent_side_alone() {
     let out = text(&run_ok(&mut rename(
         &fx,
         &ws.root,
-        &["-s", "a", "--yes", "--local", ".", ".agent-session"],
+        &["--yes", "--local", ".agentsession", ".agent-session"],
     )));
     assert!(out.contains("kept on this machine"), "{out}");
     let out = text(&run_ok(

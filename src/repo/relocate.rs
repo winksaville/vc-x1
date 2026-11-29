@@ -12,6 +12,8 @@
 //!   workspace there already, DIR inside the workspace, another
 //!   filesystem, and an agent-repo outside the work-repo.
 //! - The steps are `rename`'s, [`rename::apply`].
+//! - A dual workspace alone, `-s b` its one scope
+//!   ([`refuse_scope`](super::refuse_scope)).
 
 use std::path::{Component, Path, PathBuf};
 
@@ -22,7 +24,7 @@ use super::delete::{self, Link, Survey};
 use super::rename::{self, Plan, Remote, RepoPlan};
 use crate::context::Context;
 use crate::options_flags::dry_run::DryRunFlag;
-use crate::options_flags::scope::{RepoScope, Side, repo_scope_parser};
+use crate::options_flags::scope::{RepoScope, repo_scope_parser};
 use crate::subcommand::SubcommandRunner;
 
 /// Move a workspace to another directory.
@@ -40,13 +42,12 @@ pub struct MoveArgs {
     #[arg(long)]
     pub yes: bool,
 
-    /// The workspace's shape, read from the workspace when not given: `b|both` a dual workspace,
-    /// `w|work` the same, `p|por` a plain repo
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
-        value_parser = repo_scope_parser(&["both", "work", "por"]),
+        help = super::REPO_SCOPE_HELP,
+        value_parser = repo_scope_parser(&["both", "work", "agent", "por"]),
     )]
     pub scope: Option<RepoScope>,
 
@@ -61,35 +62,19 @@ pub struct MoveParams {
     pub current: PathBuf,
     pub dir: PathBuf,
     pub yes: bool,
-    pub dual: bool,
     pub dry_run: bool,
 }
 
 impl SubcommandRunner for MoveArgs {
     type Params = MoveParams;
 
-    /// `-s w` is `-s b`, and `-s a` is refused, an agent-repo inside
-    /// the work-repo moving with it.
+    /// Refuse any `-s` but `b`, then convert.
     fn to_params(&self) -> Result<Self::Params, String> {
-        if let Some(RepoScope::Sides(s)) = &self.scope
-            && s.0 == [Side::Bot]
-        {
-            return Err(
-                "repo move -s a: a workspace moves whole, its agent-repo with it: `-s b`".into(),
-            );
-        }
+        super::refuse_scope("move", self.scope.as_ref())?;
         Ok(MoveParams {
             current: self.current.clone(),
             dir: self.dir.clone(),
             yes: self.yes,
-            dual: matches!(
-                crate::common::scope_or_default(
-                    self.scope.as_ref(),
-                    Some(&self.current),
-                    "repo move"
-                ),
-                RepoScope::Sides(_)
-            ),
             dry_run: self.dry_run.value,
         })
     }
@@ -132,7 +117,7 @@ pub fn plan(
     projects: &Path,
 ) -> Result<Plan, Box<dyn std::error::Error>> {
     let Survey { root, repos, link } =
-        delete::survey("move", Some(&params.current), params.dual, cwd, projects)?;
+        delete::survey("move", Some(&params.current), cwd, projects)?;
     let dir = if params.dir.is_absolute() {
         params.dir.clone()
     } else {
@@ -218,7 +203,7 @@ pub fn plan(
         });
     }
 
-    let link_to = if params.dual {
+    let link_to = {
         let path = projects.join(crate::symlink::encode_path(root_to.to_str().ok_or_else(
             || format!("repo move: '{}' is not valid UTF-8", root_to.display()),
         )?));
@@ -229,8 +214,6 @@ pub fn plan(
             ));
         }
         Some(path)
-    } else {
-        None
     };
 
     Ok(Plan {

@@ -2,8 +2,8 @@
 //! included.
 //!
 //! - The workspace is found as `repo delete` finds it, by
-//!   [`delete::survey`], and taken whole: `-s b` a dual workspace,
-//!   `-s p` a plain repo.
+//!   [`delete::survey`], a dual workspace alone, `-s b` its one scope
+//!   ([`refuse_scope`](super::refuse_scope)).
 //! - The side is said by CURRENT: the workspace's root renames the
 //!   workspace, its agent following, and the agent directory the agent
 //!   side alone.
@@ -64,13 +64,11 @@ pub struct RenameArgs {
     #[arg(long)]
     pub local: bool,
 
-    /// The workspace's shape, read from the workspace when not given: `b|both` a dual workspace,
-    /// `w|work` the same, its agent side following the work name,
-    /// `a|agent` the agent side alone, `p|por` a plain repo
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
+        help = super::REPO_SCOPE_HELP,
         value_parser = repo_scope_parser(&["both", "work", "agent", "por"]),
     )]
     pub scope: Option<RepoScope>,
@@ -91,26 +89,17 @@ pub struct RenameParams {
     pub yes: bool,
     /// Commit the edits and do not push them.
     pub local: bool,
-    pub dual: bool,
-    /// `-s a`: the agent side alone, its directory named `to`, as
-    /// CURRENT at the agent directory says without it.
-    pub agent_only: bool,
     pub dry_run: bool,
 }
 
 impl From<&RenameArgs> for RenameParams {
     fn from(a: &RenameArgs) -> Self {
-        let scope =
-            crate::common::scope_or_default(a.scope.as_ref(), Some(&a.current), "repo rename");
         RenameParams {
             path: Some(a.current.clone()),
             to: a.to.clone(),
             remote: a.remote.clone(),
             yes: a.yes,
             local: a.local,
-            dual: matches!(scope, RepoScope::Sides(_)),
-            agent_only: matches!(&scope, RepoScope::Sides(s)
-                if s.0 == [crate::options_flags::scope::Side::Bot]),
             dry_run: a.dry_run.value,
         }
     }
@@ -119,9 +108,9 @@ impl From<&RenameArgs> for RenameParams {
 impl SubcommandRunner for RenameArgs {
     type Params = RenameParams;
 
-    /// `-s w` is `-s b`, the agent side following the work name, and
-    /// `-s a` is the agent side alone.
+    /// Refuse any `-s` but `b`, the side said by CURRENT, then convert.
     fn to_params(&self) -> Result<Self::Params, String> {
+        super::refuse_scope("rename", self.scope.as_ref())?;
         Ok(RenameParams::from(self))
     }
 
@@ -181,17 +170,17 @@ pub struct ConfigEdit {
 /// Everything `rename` found and decided, before it changes anything.
 #[derive(Debug, Clone)]
 pub struct Plan {
-    /// The agent side alone, not the workspace, as CURRENT or `-s a`
-    /// says.
+    /// The agent side alone, not the workspace, as CURRENT says.
     pub agent: bool,
     pub root: PathBuf,
     pub root_to: PathBuf,
-    /// The work-repo first, then the agent-repo of a dual workspace.
+    /// The work-repo first, then the agent-repo.
     pub repos: Vec<RepoPlan>,
     pub link: Link,
-    /// The symlink's path for the new root, `None` for a plain repo.
+    /// The symlink's path once renamed, `None` when it is left as it
+    /// is.
     pub link_to: Option<PathBuf>,
-    /// Where the agent-repo is once renamed, `None` for a plain repo.
+    /// Where the agent-repo is once renamed.
     pub agent_to: Option<PathBuf>,
     pub configs: Vec<ConfigEdit>,
     /// Lines of a `.gitignore` changed whole: the file, the line, and
@@ -483,7 +472,7 @@ pub fn plan(
     {
         return Err(format!("repo rename --remote: {problem}").into());
     }
-    let agent = params.agent_only || agent_path_to_root(params.path.as_deref(), cwd).is_some();
+    let agent = agent_path_to_root(params.path.as_deref(), cwd).is_some();
     let mut plan = if agent {
         plan_agent(params, cwd, projects)?
     } else {
@@ -497,7 +486,7 @@ pub fn plan(
     Ok(plan)
 }
 
-/// Plan the whole workspace's rename, `-s b`, `-s w`, or `-s p`.
+/// Plan the whole workspace's rename, CURRENT its root.
 fn plan_whole(
     params: &RenameParams,
     cwd: &Path,
@@ -509,7 +498,7 @@ fn plan_whole(
         return Err(format!("repo rename NEW: {problem}").into());
     }
     let Survey { root, repos, link } =
-        delete::survey("rename", params.path.as_deref(), params.dual, cwd, projects)?;
+        delete::survey("rename", params.path.as_deref(), cwd, projects)?;
     let old_dir = last_name(&root);
     // NEW left off keeps the directory, the remote renamed alone.
     let new = params.to.clone().unwrap_or_else(|| old_dir.clone());
@@ -678,7 +667,7 @@ fn plan_whole(
         }
     });
 
-    let link_to = if params.dual && moves {
+    let link_to = if moves {
         let name =
             crate::symlink::encode_path(root_to.to_str().ok_or_else(|| {
                 format!("repo rename: '{}' is not valid UTF-8", root_to.display())
@@ -720,7 +709,7 @@ fn plan_whole(
     })
 }
 
-/// PATH as `-s a` takes it: the agent directory itself names its
+/// PATH as the agent side takes it: the agent directory itself names its
 /// workspace's root, and anything else is PATH as given.
 fn agent_path_to_root(path: Option<&Path>, cwd: &Path) -> Option<PathBuf> {
     let p = path?;
@@ -808,8 +797,7 @@ fn plan_agent(
         return Err(format!("repo rename NEW: {problem}").into());
     }
     let path = agent_path_to_root(params.path.as_deref(), cwd).or_else(|| params.path.clone());
-    let Survey { root, repos, link } =
-        delete::survey("rename", path.as_deref(), true, cwd, projects)?;
+    let Survey { root, repos, link } = delete::survey("rename", path.as_deref(), cwd, projects)?;
     let mut refusals: Vec<String> = Vec::new();
     let mut kept: Vec<String> = Vec::new();
     let mut configs: Vec<ConfigEdit> = Vec::new();
@@ -833,7 +821,7 @@ fn plan_agent(
     let a = repos
         .iter()
         .find(|r| r.agent)
-        .ok_or("repo rename -s a: the workspace's agent-repo is not there")?;
+        .ok_or("repo rename: the workspace's agent-repo is not there")?;
     let old_dir = last_name(&a.path);
     // NEW left off keeps the directory, the remote renamed alone.
     let new = params.to.clone().unwrap_or_else(|| old_dir.clone());
@@ -1233,7 +1221,7 @@ pub fn rename(
 }
 
 /// Commit the rename's edits in the renamed workspace, as `vc-x1
-/// commit` would, `-s b` a pair and `-s p` the one repo, and push them
+/// commit` would, a pair, and push them
 /// when `push`. The work `@` held nothing before the rename, which
 /// refused otherwise, so the commit is the edits alone, and the agent
 /// `@`'s session data goes with its half as any pair's does. The
@@ -1275,13 +1263,9 @@ fn commit_edits(
             ),
         ),
     };
-    let target = if params.dual {
-        crate::commit::Target::Pair {
-            pair: crate::pair::resolve_pair(Some(&plan.root_to))?,
-            agent_now: true,
-        }
-    } else {
-        crate::commit::Target::Por(plan.root_to.clone())
+    let target = crate::commit::Target::Pair {
+        pair: crate::pair::resolve_pair(Some(&plan.root_to))?,
+        agent_now: true,
     };
     let cp = crate::commit::CommitParams {
         target,

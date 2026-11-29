@@ -17,8 +17,9 @@
 //!   commits no remote bookmark reaches refuse. With it nothing
 //!   survives anyway, so they are listed and confirmed. The agent
 //!   `@` holds the session's data and is listed, never refused.
-//! - `-s b` names a dual workspace and `-s p` a plain repo, and a scope
-//!   that does not match the workspace is refused.
+//! - A dual workspace alone, `-s b` its one scope: `-s w`, `a`, and
+//!   `p` are refused, as is a workspace with no agent repo
+//!   ([`refuse_scope`](super::refuse_scope)).
 
 use std::path::{Path, PathBuf};
 
@@ -48,13 +49,12 @@ pub struct DeleteArgs {
     #[arg(long)]
     pub yes: bool,
 
-    /// The workspace's shape, read from the workspace when not given: `b|both` a dual workspace,
-    /// `p|por` a plain repo
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
-        value_parser = repo_scope_parser(&["both", "por"]),
+        help = super::REPO_SCOPE_HELP,
+        value_parser = repo_scope_parser(&["both", "work", "agent", "por"]),
     )]
     pub scope: Option<RepoScope>,
 
@@ -69,19 +69,15 @@ pub struct DeleteParams {
     pub path: Option<PathBuf>,
     pub local_repos: bool,
     pub yes: bool,
-    pub dual: bool,
     pub dry_run: bool,
 }
 
 impl From<&DeleteArgs> for DeleteParams {
     fn from(a: &DeleteArgs) -> Self {
-        let scope =
-            crate::common::scope_or_default(a.scope.as_ref(), a.path.as_deref(), "repo delete");
         DeleteParams {
             path: a.path.clone(),
             local_repos: a.local_repos,
             yes: a.yes,
-            dual: matches!(scope, RepoScope::Sides(_)),
             dry_run: a.dry_run.value,
         }
     }
@@ -90,18 +86,9 @@ impl From<&DeleteArgs> for DeleteParams {
 impl SubcommandRunner for DeleteArgs {
     type Params = DeleteParams;
 
-    /// Refuse a one-side scope, which would otherwise read as `-s b`
-    /// and delete both repos, then convert.
+    /// Refuse any `-s` but `b`, then convert.
     fn to_params(&self) -> Result<Self::Params, String> {
-        if let Some(RepoScope::Sides(s)) = &self.scope
-            && s.0.len() == 1
-        {
-            return Err(
-                "repo delete: -s takes `b|both` or `p|por`: a workspace is deleted whole, not one \
-                 side"
-                    .to_string(),
-            );
-        }
+        super::refuse_scope("delete", self.scope.as_ref())?;
         Ok(DeleteParams::from(self))
     }
 
@@ -324,33 +311,23 @@ pub struct Survey {
 /// Find the workspace at `path`, or the one `cwd` is in, and read its
 /// parts, changing nothing: the shared first step of `repo delete`,
 /// `rename`, and `move`, `verb` naming the command in its messages.
-/// `dual` is the `-s` the caller was given, refused when the workspace
-/// is the other shape.
+/// A workspace with no agent repo is refused, a repo command writing a
+/// dual workspace whole.
 pub fn survey(
     verb: &str,
     path: Option<&Path>,
-    dual: bool,
     cwd: &Path,
     projects: &Path,
 ) -> Result<Survey, Box<dyn std::error::Error>> {
     let root = find_root(verb, path, cwd)?;
     let agent = crate::common::configured_bot_dir(&root)?;
-    match (dual, agent.is_some()) {
-        (true, false) => {
-            return Err(format!(
-                "repo {verb} -s b: the workspace at '{}' is a plain repo: `-s p` takes it",
-                root.display()
-            )
-            .into());
-        }
-        (false, true) => {
-            return Err(format!(
-                "repo {verb} -s p: the workspace at '{}' is a dual workspace: `-s b` takes it",
-                root.display()
-            )
-            .into());
-        }
-        _ => {}
+    if agent.is_none() {
+        return Err(format!(
+            "repo {verb}: the workspace at '{}' has no agent repo: a repo command writes a dual \
+             workspace whole, and a plain repo is read by vc-x1, not written",
+            root.display()
+        )
+        .into());
     }
     let mut repos: Vec<Repo> = read_repo("work", false, &root, false)?
         .into_iter()
@@ -382,8 +359,7 @@ pub fn plan(
     cwd: &Path,
     projects: &Path,
 ) -> Result<Plan, Box<dyn std::error::Error>> {
-    let Survey { root, repos, link } =
-        survey("delete", params.path.as_deref(), params.dual, cwd, projects)?;
+    let Survey { root, repos, link } = survey("delete", params.path.as_deref(), cwd, projects)?;
     Ok(Plan {
         root,
         repos,

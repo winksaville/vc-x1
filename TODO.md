@@ -226,6 +226,36 @@ What it changed:
 to be read and not written. Each is refused, as is a plain repo, saying a repo command writes a dual
 workspace whole and which side is said by CURRENT.
 
+What it changed:
+
+* One refusal, `refuse_scope` in `src/repo.rs`, for all three: `-s w`, `-s a`, and `-s p` are each
+  refused, naming the letter and why, `rename`'s naming CURRENT as the way to say the side and `p`'s
+  that a plain repo is read, not written. `-s` still parses every letter, so the refusal is ours and
+  not clap's, and `-s b` is accepted, the default.
+* `delete::survey`, the three commands' first step, refuses a workspace with no agent repo, the
+  single-repo workspace `init --scope por` makes, whatever `-s` says.
+* The plain-repo paths are gone: the params' `dual` and `rename`'s `agent_only`, the plain commit of
+  `rename`'s edits, and `move`'s and `rename`'s symlink-less branch. The "`-s b`, the default" line
+  is no longer printed, `b` being the only scope.
+* The CLI tests: each command refuses each of `w`, `a`, and `p`, and a `--scope por` workspace; the
+  agent-side tests name the agent directory as CURRENT rather than pass `-s a`.
+
+##### fix: rename's names follow the work directory's
+
+A name `rename` is not given follows the rename when it is the base plus a suffix, and the base was
+the work remote's name, not the work directory's. A work remote named apart from its directory,
+`t31-gh-pub2.work`, lost its suffix, becoming NEW, and the agent remote, `t31-gh-pub2.agent-session`,
+was kept, not being the work remote's name plus a suffix. The base becomes the work directory's
+name: each name that is the base plus a suffix, the work remote's suffix empty or not, the agent
+remote, and an agent directory outside the work repo, becomes NEW plus the same suffix, and a name
+that is not is kept and listed. An agent-side rename's dot-led derivation, and `init`'s and
+`clone`'s, take the base too.
+
+- Found at rung 5's review (wink, 2026-11-29): a dry run of `repo rename t31-gh-pub2 t40` on the
+  workspace whose remotes are `t31-gh-pub2.work` and `t31-gh-pub2.agent-session`.
+- Any name may be arbitrary (wink): the four, the two directories and the two remotes, are each set
+  by NEW and `--remote` on its side, and the base decides only what an unnamed name does.
+
 ##### feat: check desc accepts a repo's former names
 
 A GitHub rename leaves every older commit's `orepo:` naming the old URL, and `check desc` reports
@@ -240,6 +270,11 @@ naming one as a note, not a fault. `lookup` needs nothing, resolving by change i
 ##### docs: the repo commands' docs follow
 
 The README's `repo` sections, the scopes table, and the agent-files name `-s b` and the path.
+
+- The step echoes go to `-v` (wink, 2026-11-29): after the `[y/N]`, `rename`, `move`, and
+  `delete` print each step at `debug!` and one line for the outcome, the plan before it unchanged,
+  and a failure still naming its step and what is left. The nested `commit` and `push` lines are
+  **feat: a command run as a step reports to its caller**, in `## Todo`.
 
 ##### feat: repo commands take the whole workspace closing
 
@@ -350,6 +385,41 @@ across 29 files.
 - **Acceptance check**: a read with no config defaults to `p` and runs; every writing command
   refuses `-s p` and a plain repo, naming why; a work-only config is refused by every command but a
   read under `-s p`; and `init --scope por` is refused as retired.
+
+### feat: a command run as a step reports to its caller
+
+(wink + agent, 2026-11-29, found by wink's `repo rename` of `t31-gh-pub2`'s agent side at **feat:
+repo commands take the whole workspace**'s rung 4) A composite command's output is the output of
+every command it runs: `repo rename` printed `commit agent: ...`, `push work: ...`, and
+`squash-push: ...` lines beneath its own, since `commit`, `push`, and `squash-push` log at `info!`
+as the commands they also are. `cycle close --land` and `cycle land` likely do the same.
+
+- **Solution**, open: a command run as a step reports to its caller, its own lines at `debug!`
+  (shown by `-v`) and its outcome returned, the caller printing one line for it. A quiet flag on the
+  step's params, or a log level scoped to the call.
+- **Principle**, to write where the code rules are: by default a command prints what changed and
+  what is the user's to decide, and under `-v` how it did it. A failure names its step whatever the
+  level.
+- **Acceptance check**: `repo rename` and `cycle land` with no `-v` print their plan and one line
+  per outcome, no nested command's lines; with `-v` they print as today.
+
+### feat: rename refuses while a session writes the workspace
+
+(wink + agent, 2026-11-28, at **feat: repo commands take the whole workspace**'s rung 3 review)
+Claude Code appends each session's transcript through
+`~/.claude/projects/<mangled-path>`, and a rename moves what that path reaches.
+
+- We think a whole-workspace rename under a live session loses or splits it: the mangled name
+  changes, the old symlink is removed, the rest of the transcript goes to a fresh directory under
+  the old name, the rename's commit misses that tail, and the session's own directory is gone.
+- We think an agent-side rename under one is likely fine: the symlink keeps its path and an open
+  file survives a move on one filesystem, the risk a write between the move and the re-point.
+- **First**, an experiment, so the guard is designed from facts: a session in a throwaway
+  workspace, renamed whole and agent-side from another shell, and where its next lines land.
+- **Solution**, open: `rename`, and `move` with it, refuses while a transcript under the agent
+  directory changed in the last minute or so, a heuristic, `--force` its override and `--yes` not;
+  or the session lock, [session-lock.md](agent-data/session-lock.md), when it is adopted.
+- Until then the rule is a person's: close every session in a workspace before renaming it.
 
 ### The help lists subcommands and options in alphabetical order
 

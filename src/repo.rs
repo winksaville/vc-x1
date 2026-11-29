@@ -12,7 +12,38 @@ use std::process::ExitCode;
 use clap::{Args, Subcommand};
 
 use crate::context::Context;
+use crate::options_flags::scope::RepoScope;
 use crate::subcommand::SubcommandRunner;
+
+/// The `-s` help the repo commands share.
+pub const REPO_SCOPE_HELP: &str = "`b|both`, the default and the one scope: a repo command \
+    writes a dual workspace whole. `w`, `a`, and `p` are refused, saying why";
+
+/// Refuse a repo command's `-s` when it is not `b`: the command writes
+/// a dual workspace whole, so a one-side scope names repos it does not
+/// write alone, and `p` a plain repo, which vc-x1 reads and does not
+/// write. `rename`'s side is said by CURRENT, and the message says so.
+pub fn refuse_scope(verb: &str, scope: Option<&RepoScope>) -> Result<(), String> {
+    let letter = match scope {
+        None => return Ok(()),
+        Some(RepoScope::Sides(s)) if s.is_both() => return Ok(()),
+        Some(RepoScope::Sides(s)) if s.has_bot() => "a",
+        Some(RepoScope::Sides(_)) => "w",
+        Some(RepoScope::Por) => "p",
+    };
+    let why = match (letter, verb) {
+        ("p", _) => "a plain repo is read by vc-x1, not written",
+        (_, "rename") => {
+            "the side rename renames is said by CURRENT, the workspace's root or its agent \
+             directory"
+        }
+        _ => "its two repos go together",
+    };
+    Err(format!(
+        "repo {verb} -s {letter}: a repo command writes a dual workspace whole, so `-s b`, the \
+         default, is its one scope: {why}"
+    ))
+}
 
 /// The `repo` command and its subcommand.
 #[derive(Args, Debug)]
