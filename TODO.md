@@ -289,6 +289,26 @@ naming one as a note, not a fault. `lookup` needs nothing, resolving by change i
   rename. `lookup` was run on this repo's Initial Commit, whose `ochid: /.claude/...` predates the
   agent directory's rename, and resolved it.
 
+What it changed:
+
+* Two keys in the work config's `[remote]`, `work-former` and `agent-former`, each a `str-list` of
+  the side's former remote URLs, oldest first, in the form an `orepo:` names the repo by, documented
+  in `vc-config.md` and the regenerated `vc-config-model.md`. URLs rather than names, so a bare
+  remote's `file://` path compares as exactly as a GitHub one.
+* `repo rename` appends the URL each changed origin leaves, its plan saying "add ... to
+  remote.<side>-former ..., a former name", one the config records already skipped. The list is
+  made when absent, under `[remote]`, or as a new table at the end of the last toml fence. A
+  remote-only rename now commits, the list being an edit.
+* `check desc` reads an `orepo:` naming a recorded former URL of the other repo as a note, "a former
+  name of ...", not a wrong link, so a rename needs no rewrite of published history.
+* Nothing is propagated into older commits: the list is read from the config at the tip. A rename
+  made before the keys existed, or outside vc-x1, is added to the list by hand, as `vc-config.md`
+  says.
+* The tests: the list's four forms; `check desc` taking a recorded former URL as a note; and a
+  workspace renamed for real, whose config records both old URLs and whose `check desc` over
+  `init`'s commits, which name each repo by its old URL, finds no issue, failing with the lookup
+  off.
+
 ##### docs: the repo commands' docs follow
 
 The README's `repo` sections, the scopes table, and the agent-files name `-s b` and the path.

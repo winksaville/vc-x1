@@ -181,6 +181,9 @@ pub struct Plan {
     /// Where the agent-repo is once renamed.
     pub agent_to: Option<PathBuf>,
     pub configs: Vec<ConfigEdit>,
+    /// Former URLs appended to the work config, the key and the URL in
+    /// the `orepo:` form an older commit names the repo by.
+    pub formers: Vec<(String, String)>,
     /// Lines of a `.gitignore` changed whole: the file, the line, and
     /// what it becomes.
     pub ignores: Vec<(PathBuf, String, String)>,
@@ -463,6 +466,30 @@ fn plan_remote(
     })
 }
 
+/// The former URL each repo whose origin the plan changes leaves, in the
+/// `orepo:` form older commits name it by, keyed by its side, and none
+/// the config records already.
+fn formers_left(plan: &Plan) -> Result<Vec<(String, String)>, Box<dyn std::error::Error>> {
+    let mut out = Vec::new();
+    for p in &plan.repos {
+        let (Some(from), Some(to)) = (&p.url_from, &p.url_to) else {
+            continue;
+        };
+        if from == to {
+            continue;
+        }
+        let agent = p.dir != plan.root;
+        let Some(url) = crate::url::link_repo_url(from, &p.dir) else {
+            continue;
+        };
+        if crate::common::configured_formers(&plan.root, agent)?.contains(&url) {
+            continue;
+        }
+        out.push((crate::common::former_key(agent).to_string(), url));
+    }
+    Ok(out)
+}
+
 /// Find the workspace and plan its rename, changing nothing.
 pub fn plan(
     params: &RenameParams,
@@ -482,7 +509,8 @@ pub fn plan(
         plan_whole(params, cwd, projects)?
     };
     check_github(&mut plan, forge)?;
-    if !plan.configs.is_empty() || !plan.ignores.is_empty() {
+    plan.formers = formers_left(&plan)?;
+    if !plan.configs.is_empty() || !plan.ignores.is_empty() || !plan.formers.is_empty() {
         let origin = plan.repos.iter().any(|p| p.url_from.is_some());
         plan.commit = Some(origin && !params.local);
     }
@@ -732,6 +760,7 @@ fn plan_whole(
         link_to,
         agent_to,
         configs,
+        formers: Vec::new(),
         ignores: Vec::new(),
         kept,
         commit: None,
@@ -1001,6 +1030,7 @@ fn plan_agent(
         link,
         agent_to: Some(if moves { dir_to } else { a.path.clone() }),
         configs,
+        formers: Vec::new(),
         ignores,
         kept,
         commit: None,
@@ -1127,6 +1157,12 @@ impl Plan {
                 c.dir.display(),
                 c.from,
                 c.to
+            ));
+        }
+        for (key, url) in &self.formers {
+            out.push(format!(
+                "  add {url} to {key} in {}/.vc-config.md, a former name",
+                self.root.display()
             ));
         }
         for (file, from, to) in &self.ignores {
@@ -1410,6 +1446,15 @@ pub fn apply(verb: &str, plan: &Plan, forge: &dyn Forge) -> Result<(), Box<dyn s
             Box::new(move || edit_config(c)),
         ));
     }
+    for (key, url) in &plan.formers {
+        steps.push((
+            format!(
+                "add {url} to {key} in {}/.vc-config.md",
+                plan.root.display()
+            ),
+            Box::new(move || append_config_list(&plan.root, key, url)),
+        ));
+    }
     for (file, from, to) in &plan.ignores {
         steps.push((
             format!("set the line {from} in {} to {to}", file.display()),
@@ -1528,6 +1573,92 @@ fn edit_config(edit: &ConfigEdit) -> Result<(), Box<dyn std::error::Error>> {
     })?;
     std::fs::write(&path, new)?;
     Ok(())
+}
+
+/// Append `value` to the list `key` in `dir`'s config, the list made
+/// when absent.
+pub(crate) fn append_config_list(
+    dir: &Path,
+    key: &str,
+    value: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let path = crate::config_md::vc_config_path(dir)?
+        .ok_or_else(|| format!("no .vc-config.md in {}", dir.display()))?;
+    let text = std::fs::read_to_string(&path)?;
+    let new = append_list_text(&text, key, value)
+        .ok_or_else(|| format!("{} has no toml fence to add {key} to", path.display()))?;
+    std::fs::write(&path, new)?;
+    Ok(())
+}
+
+/// `text` with `value` appended to the toml array `key`, `table.name`:
+/// inside a one-line array, before a multi-line array's closing `]`, as
+/// a new line under the `[table]` header when the key is absent, or as
+/// a new table at the end of the last toml fence when the table is.
+/// `None` when the text has no toml fence.
+fn append_list_text(text: &str, key: &str, value: &str) -> Option<String> {
+    let (table, name) = key.rsplit_once('.')?;
+    let quoted = format!("\"{value}\"");
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let mut in_toml = false;
+    let mut current = String::new();
+    let mut header: Option<usize> = None;
+    let mut last_close: Option<usize> = None;
+    let mut open_at: Option<usize> = None;
+    for (i, line) in lines.iter().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("```") {
+            if in_toml {
+                last_close = Some(i);
+            }
+            in_toml = !in_toml && trimmed.trim_start_matches('`').trim() == "toml";
+            continue;
+        }
+        if !in_toml {
+            continue;
+        }
+        if let Some(t) = trimmed.strip_prefix('[').and_then(|t| t.strip_suffix(']'))
+            && !trimmed.contains('"')
+        {
+            current = t.trim().to_string();
+            if current == table {
+                header = Some(i);
+            }
+            continue;
+        }
+        if open_at.is_some() {
+            if trimmed == "]" {
+                let mut out: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+                out.insert(i, format!("    {quoted},\n"));
+                return Some(out.concat());
+            }
+            continue;
+        }
+        if current == table
+            && let Some((k, v)) = trimmed.split_once('=')
+            && k.trim() == name
+        {
+            let v = v.trim();
+            if let Some(body) = v.strip_prefix('[').and_then(|b| b.strip_suffix(']')) {
+                let body = body.trim().trim_end_matches(',').trim();
+                let list = if body.is_empty() {
+                    format!("[{quoted}]")
+                } else {
+                    format!("[{body}, {quoted}]")
+                };
+                let mut out: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+                out[i] = format!("{} = {list}\n", k.trim_end());
+                return Some(out.concat());
+            }
+            open_at = Some(i);
+        }
+    }
+    let mut out: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+    match header {
+        Some(h) => out.insert(h + 1, format!("{name} = [{quoted}]\n")),
+        None => out.insert(last_close?, format!("\n[{table}]\n{name} = [{quoted}]\n")),
+    }
+    Some(out.concat())
 }
 
 /// `text` with the toml line setting `key`, `table.name`, to the
@@ -1657,6 +1788,33 @@ mod tests {
         std::fs::remove_dir_all(&base).expect("cleanup");
     }
 
+    /// A value joins a one-line array, a multi-line array before its
+    /// `]`, the table as a new line when the key is absent, and the
+    /// last toml fence as a new table when the table is.
+    #[test]
+    fn a_list_takes_a_value_in_each_form() {
+        let fence = |toml: &str| format!("# c\n\n```toml\n{toml}```\n\nprose\n");
+        let add = |toml: &str| append_list_text(&fence(toml), "remote.f", "u2").expect("added");
+        assert_eq!(
+            add("[remote]\nf = [\"u1\"]\n"),
+            fence("[remote]\nf = [\"u1\", \"u2\"]\n")
+        );
+        assert_eq!(add("[remote]\nf = []\n"), fence("[remote]\nf = [\"u2\"]\n"));
+        assert_eq!(
+            add("[remote]\nf = [\n    \"u1\",\n]\n"),
+            fence("[remote]\nf = [\n    \"u1\",\n    \"u2\",\n]\n")
+        );
+        assert_eq!(
+            add("[remote]\nagent-repo = \"a\"\n"),
+            fence("[remote]\nf = [\"u2\"]\nagent-repo = \"a\"\n")
+        );
+        assert_eq!(
+            add("[repos]\nwork = \".\"\n"),
+            fence("[repos]\nwork = \".\"\n\n[remote]\nf = [\"u2\"]\n")
+        );
+        assert_eq!(append_list_text("no fence\n", "remote.f", "u"), None);
+    }
+
     /// A name follows the base when it is the base or the base plus a
     /// suffix, keeping the suffix, and is its own otherwise.
     #[test]
@@ -1765,6 +1923,7 @@ mod tests {
             link_to: None,
             agent_to: None,
             configs: Vec::new(),
+            formers: Vec::new(),
             ignores: Vec::new(),
             kept: Vec::new(),
             commit: None,

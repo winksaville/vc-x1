@@ -208,7 +208,8 @@ struct LinkFindings {
 /// squash-push may change, its `ochid:` being the link. A wrong link is
 /// repaired by `vc-x1 trailers --update`.
 ///
-/// - `orepo:` names the other repo's `origin`.
+/// - `orepo:` names the other repo's `origin`, or a former URL the
+///   work config records for it, a rename's, which is a note.
 /// - On a work commit, an agent partner committed and not yet on a
 ///   remote is a note.
 fn link_findings(
@@ -222,9 +223,21 @@ fn link_findings(
         && let Some(want) = repo_url_for(other)?
         && *orepo != want
     {
-        found
-            .wrong
-            .push(format!("orepo: names {orepo}, not {want}"));
+        // A URL the other repo had before a rename is a former name,
+        // recorded in the work config, and the link stands.
+        let former = match common::find_workspace_root_from(other) {
+            Some(root) => common::configured_formers(&root, work_side)?.contains(orepo),
+            None => false,
+        };
+        if former {
+            found
+                .notes
+                .push(format!("orepo: names {orepo}, a former name of {want}"));
+        } else {
+            found
+                .wrong
+                .push(format!("orepo: names {orepo}, not {want}"));
+        }
     }
     let partner = trailers.ochids.last().map(|o| extract_bare_id(o));
     if work_side
@@ -519,6 +532,26 @@ mod tests {
         assert!(
             wrong.iter().any(|w| w.contains("names https://h/o/x")),
             "{wrong:?}"
+        );
+    }
+
+    /// An `orepo:` naming a URL the work config records as the agent
+    /// repo's former name, a rename's, is a note, not a wrong link.
+    #[test]
+    fn a_former_name_is_a_note() {
+        let fx = Fixture::new("vdesc-former");
+        let at = chid(&fx.bot, "@");
+        let old = "https://github.com/o/old.agent-session";
+        let desc = format!("feat: x\n\norepo: {old}\nochid: {at}\n");
+        assert_eq!(links(&fx, &format!("orepo: {old}\nochid: {at}")).len(), 1);
+        crate::repo::rename::append_config_list(&fx.work, "remote.agent-former", old)
+            .expect("recorded");
+        let found = link_findings(&fx.bot, &desc, true).expect("checked");
+        assert_eq!(found.wrong, Vec::<String>::new());
+        assert!(
+            found.notes.iter().any(|n| n.contains("a former name")),
+            "{:?}",
+            found.notes
         );
     }
 

@@ -489,6 +489,23 @@ fn a_rename_moves_every_part_on_this_machine() {
     );
     let cfg = std::fs::read_to_string(root_to.join(".vc-config.md")).expect("config");
     assert!(cfg.contains("agent-repo = \"ws2.agent-session\""), "{cfg}");
+    let remotes = ws.remotes.canonicalize().expect("remotes");
+    for (key, old) in [
+        ("work-former", "ws.git"),
+        ("agent-former", "ws.agent-session.git"),
+    ] {
+        let line = format!("{key} = [\"file://{}\"]", remotes.join(old).display());
+        assert!(cfg.contains(&line), "{line}: {cfg}");
+    }
+    let out = text(&run_ok(
+        fx.cmd()
+            .args(["check", "desc", "-s", "b", "-r", "@-", "-n", "10"])
+            .current_dir(&root_to),
+    ));
+    assert!(
+        out.contains(" 0 issues"),
+        "init's commits name each repo by its old URL, a former name now: {out}"
+    );
     let out = text(&run_ok(
         fx.cmd().args(["status", "-s", "b"]).current_dir(&root_to),
     ));

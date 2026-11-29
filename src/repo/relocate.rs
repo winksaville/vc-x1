@@ -225,6 +225,7 @@ pub fn plan(
         link_to,
         agent_to,
         configs: Vec::new(),
+        formers: Vec::new(),
         ignores: Vec::new(),
         kept: Vec::new(),
         commit: None,

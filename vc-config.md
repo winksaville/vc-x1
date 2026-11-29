@@ -257,6 +257,38 @@ used-by = "clone and sync, deriving the agent-repo's URL"
 example = "myproject.agent-session"
 ```
 
+## remote.work-former
+
+The work-repo's former remote URLs, oldest first, each in the form an agent commit's `orepo:` names
+the work-repo by. `repo rename` appends the URL it leaves when it renames the work remote, and
+`check desc` reads an older agent commit's `orepo:` naming one as a former name, a note, rather
+than a wrong link, so a rename needs no rewrite of published history. A rename made before the key
+existed, or outside vc-x1, is added by hand. `lookup` needs none of it, resolving a link by its
+change id alone.
+
+```toml
+[remote.work-former]
+homes = ["workspace-code"]
+kind = "str-list"
+doc = "The work-repo's former remote URLs in the orepo: form, oldest first: an agent commit's orepo: naming one is a former name, not a wrong link"
+used-by = "repo rename, which appends the URL it leaves, and check desc, reading an older orepo:"
+example = ["https://github.com/owner/myproject-old"]
+```
+
+## remote.agent-former
+
+The agent-repo's former remote URLs, as [remote.work-former](#remotework-former) is the work-repo's:
+a work commit's `orepo:` naming one is a former name of the agent-repo, a note in `check desc`.
+
+```toml
+[remote.agent-former]
+homes = ["workspace-code"]
+kind = "str-list"
+doc = "The agent-repo's former remote URLs in the orepo: form, oldest first: a work commit's orepo: naming one is a former name, not a wrong link"
+used-by = "repo rename, which appends the URL it leaves, and check desc, reading an older orepo:"
+example = ["https://github.com/owner/myproject.claude"]
+```
+
 ## family.member
 
 This repo's name as a member of an agent-file family: the name its sibling repos know it by,
