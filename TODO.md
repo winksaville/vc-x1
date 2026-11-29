@@ -111,6 +111,9 @@ whose `orepo:` names the old remote reports a note, not a fault.
 - The bookmark snapshot bug is a rung here (wink, 2026-11-28, at the plan's review): this session's
   own find, it bites the opening of every cycle whose plan is edited before its first jj command,
   so it is fixed now though it is not `repo`'s subject.
+- Rungs 6 through 8 run without a review each (wink, 2026-11-29, "complete the cycle do not close"):
+  a delegation of their reviews alone, each rung committed when validated. The closing is outside
+  it, as are every push and the Land.
 - Rung order: the redirect fix first, since its code is ready and tested, the snapshot fix next,
   then the side from the path before the scope refusal, since the refusal's message names CURRENT as
   the way to say the side.
@@ -255,6 +258,25 @@ that is not is kept and listed. An agent-side rename's dot-led derivation, and `
   workspace whose remotes are `t31-gh-pub2.work` and `t31-gh-pub2.agent-session`.
 - Any name may be arbitrary (wink): the four, the two directories and the two remotes, are each set
   by NEW and `--remote` on its side, and the base decides only what an unnamed name does.
+
+What it changed:
+
+* `follow_base` decides an unnamed name: the base, the work directory's name, becomes NEW, the base
+  plus a suffix NEW plus that suffix, and any other name is its own, kept and listed. The work
+  remote now follows it as the agent remote and an outside agent directory did, so a work remote
+  `ws.work` becomes `ws2.work`, not `ws2`.
+* The agent remote follows the base, not the work remote: `--remote` on a workspace rename names the
+  work remote alone, the agent remote following the directory, and a remote-only rename of the work
+  side leaves the agent remote as it is, the base unchanged. This reverses rung 3's "the agent's
+  derived name following the work's GitHub name", which assumed the two agree.
+* An agent-side rename's dot-led directory is a suffix on the work directory's name, so `.a` gives
+  `ws.a`, not `ws.work.a`, and the slip check reads the same base.
+* `init` and `clone` are unchanged, a deviation from the plan, the agent's call under the
+  delegation: `init` names the work directory and its remote the same, so the two bases agree, and
+  `clone` sees the URL alone, reading `[remote] agent-repo` when the config has it, which a
+  workspace `init` made always does.
+* Each GitHub name a rename derives is checked, the work remote's and the agent remote's, not
+  NEW's alone.
 
 ##### feat: check desc accepts a repo's former names
 

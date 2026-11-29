@@ -10,17 +10,15 @@
 //! - NEW is the local name, a directory's, and the remote's name is
 //!   derived from it unless `--remote` names it: the same name for the
 //!   work repo, and for the agent repo a dot-led directory a suffix on
-//!   the work repo's remote name, any other the whole name.
+//!   the work directory's name, any other the whole name.
 //! - NEW left off, with `--remote`, keeps the directory and renames the
 //!   remote alone, the symlink untouched.
-//! - The new names: the work directory `<parent>/NEW`, the work
-//!   remote's last segment `NEW` or `--remote`'s, the agent remote that
-//!   name plus the suffix when `[remote] agent-repo` is the old remote
-//!   name plus a suffix, an
-//!   agent directory outside the work-repo `NEW<suffix>` when it is the
-//!   old directory's name plus one, and the Claude Code symlink made
-//!   for the new root. A name that is not the old one's is kept and
-//!   listed, as are the family's names for the workspace.
+//! - The names a workspace rename is not given follow the base, the
+//!   work directory's name: the work remote, the agent remote, and an
+//!   agent directory outside the work-repo, each the base or the base
+//!   plus a suffix, become NEW plus the same suffix. A name that is
+//!   neither is its own, kept and listed, as are the family's names for
+//!   the workspace. The symlink is made for the new root.
 //! - Everything that would stop it is found before anything changes,
 //!   and the plan is printed first, `--dry-run` stopping there.
 
@@ -368,6 +366,17 @@ fn renamed_with_suffix(old: &str, base: &str, new: &str) -> Option<String> {
     Some(format!("{new}{suffix}"))
 }
 
+/// The new name for `old` when it follows the base, `base` itself or
+/// `base` plus a suffix: `new` plus the same suffix, or `None` when
+/// `old` is neither, a name of its own that a rename keeps.
+fn follow_base(old: &str, base: &str, new: &str) -> Option<String> {
+    if old == base {
+        Some(new.to_string())
+    } else {
+        renamed_with_suffix(old, base, new)
+    }
+}
+
 /// `value`, a path as a config writes it, with its last component
 /// `to` when that component is `from`, or `None` when it is not.
 fn path_value_renamed(value: &str, from: &str, to: &str) -> Option<String> {
@@ -380,12 +389,10 @@ fn path_value_renamed(value: &str, from: &str, to: &str) -> Option<String> {
 struct RemotePlan {
     url_from: Option<String>,
     url_to: Option<String>,
-    /// The remote's name before, its URL's last segment.
-    name_from: String,
     remote: Remote,
 }
 
-/// Plan one repo's remote: its URL before and after, its name before,
+/// Plan one repo's remote: its URL before and after,
 /// and what becomes of the repo on the remote, a refusal pushed for an
 /// `origin` rename cannot handle.
 fn plan_remote(
@@ -398,16 +405,13 @@ fn plan_remote(
         return Ok(RemotePlan {
             url_from: None,
             url_to: None,
-            name_from: String::new(),
             remote: Remote::None,
         });
     };
-    let name_from = crate::url::derive_name(&url)?;
     let Some(name_to) = name_to else {
         return Ok(RemotePlan {
             url_from: Some(url.clone()),
             url_to: Some(url),
-            name_from,
             remote: Remote::Kept,
         });
     };
@@ -455,7 +459,6 @@ fn plan_remote(
     Ok(RemotePlan {
         url_from: Some(url),
         url_to: Some(url_to),
-        name_from,
         remote,
     })
 }
@@ -529,20 +532,43 @@ fn plan_whole(
 
     let mut plans: Vec<RepoPlan> = Vec::new();
     let work = repos.iter().find(|r| !r.agent);
-    let mut work_name_from = old_dir.clone();
-    // The work remote's new name, NEW's unless `--remote` says, and the
-    // agent remote's derived from it, not from the directory.
-    let remote_to = params.remote.as_deref().unwrap_or(new);
+    // The base every unnamed name follows is the work directory's name:
+    // a name that is it, or it plus a suffix, becomes NEW with the same
+    // suffix, and any other is kept. `--remote` names the work remote
+    // outright, and the agent remote follows the base, not it.
+    let mut names_to: Vec<(String, String)> = Vec::new();
     if let Some(w) = work {
+        let work_name_from = match crate::jj::remote_url(&w.path, "origin")? {
+            Some(u) => Some(crate::url::derive_name(&u)?),
+            None => None,
+        };
+        let work_name_to = match (&params.remote, &work_name_from) {
+            (Some(r), _) => Some(r.clone()),
+            (None, Some(n)) => follow_base(n, &old_dir, new),
+            (None, None) => None,
+        };
+        if params.remote.is_none()
+            && let (Some(from), None) = (&work_name_from, &work_name_to)
+        {
+            kept.push(format!(
+                "the work remote '{from}', neither '{old_dir}' nor it plus a suffix"
+            ));
+        }
+        if let Some(to) = &work_name_to {
+            let what = if params.remote.is_some() {
+                "--remote"
+            } else {
+                "NEW: the work remote"
+            };
+            names_to.push((what.to_string(), to.clone()));
+        }
         let RemotePlan {
             url_from,
             url_to,
-            name_from,
             remote,
-        } = plan_remote(w, Some(remote_to), &mut refusals)?;
-        if url_from.is_some() {
-            work_name_from = name_from;
-        } else if params.remote.is_some() {
+            ..
+        } = plan_remote(w, work_name_to.as_deref(), &mut refusals)?;
+        if url_from.is_none() && params.remote.is_some() {
             refusals.push(format!(
                 "--remote: {} has no origin, so no remote to name",
                 w.label
@@ -564,13 +590,19 @@ fn plan_whole(
             (None, Some(u)) => Some(crate::url::derive_name(&u)?),
             (None, None) => None,
         };
+        // A remote-only rename keeps the base, so the agent remote,
+        // which follows it, is left as it is and not listed.
         let agent_name_to = agent_name_from
             .as_deref()
-            .and_then(|n| renamed_with_suffix(n, &work_name_from, remote_to));
-        if let (Some(from), None) = (&agent_name_from, &agent_name_to) {
+            .filter(|_| moves)
+            .and_then(|n| follow_base(n, &old_dir, new));
+        if moves && let (Some(from), None) = (&agent_name_from, &agent_name_to) {
             kept.push(format!(
-                "the agent remote '{from}', not '{work_name_from}' plus a suffix"
+                "the agent remote '{from}', neither '{old_dir}' nor it plus a suffix"
             ));
+        }
+        if let Some(to) = &agent_name_to {
+            names_to.push(("NEW: the agent remote".to_string(), to.clone()));
         }
         let RemotePlan {
             url_from,
@@ -620,14 +652,12 @@ fn plan_whole(
     if plans
         .iter()
         .any(|p| matches!(p.remote, Remote::GitHub { .. }))
-        && let Some(problem) = github_name_problem(remote_to)
     {
-        let what = if params.remote.is_some() {
-            "--remote"
-        } else {
-            "NEW"
-        };
-        refusals.push(format!("{what}: {problem}"));
+        for (what, name) in &names_to {
+            if let Some(problem) = github_name_problem(name) {
+                refusals.push(format!("{what} {problem}"));
+            }
+        }
     }
     if !moves && params.remote.is_none() {
         refusals.push(format!(
@@ -726,7 +756,7 @@ fn agent_path_to_root(path: Option<&Path>, cwd: &Path) -> Option<PathBuf> {
 
 /// The agent remote's new name when its directory is renamed from
 /// `old_dir` to `new_dir`, as `init` names it: a dot-led directory is
-/// a suffix on the work name, any other directory the whole name.
+/// a suffix on `work`, the work directory's name, any other the whole name.
 /// `None` when the old name is not the one the old directory gives.
 fn agent_remote_renamed(old: &str, work: &str, old_dir: &str, new_dir: &str) -> Option<String> {
     let given = if old_dir.starts_with('.') {
@@ -842,11 +872,9 @@ fn plan_agent(
         refusals.push(format!("{} is there already", dir_to.display()));
     }
 
-    let work_url = crate::jj::remote_url(&root, "origin")?;
-    let work_name = match &work_url {
-        Some(u) => crate::url::derive_name(u)?,
-        None => last_name(&root),
-    };
+    // The base a dot-led directory is a suffix on: the work directory's
+    // name, not the work remote's, which may be named apart from it.
+    let work_name = last_name(&root);
     let configured = crate::common::configured_agent_repo(&root)?;
     let name_from = match (&configured, crate::jj::remote_url(&a.path, "origin")?) {
         (Some(n), _) => Some(n.clone()),
@@ -1627,6 +1655,23 @@ mod tests {
         assert!(note.contains("its settings.local.json move"), "{note}");
         assert_eq!(claude_dir_note(&other), None, "not .claude");
         std::fs::remove_dir_all(&base).expect("cleanup");
+    }
+
+    /// A name follows the base when it is the base or the base plus a
+    /// suffix, keeping the suffix, and is its own otherwise.
+    #[test]
+    fn a_name_follows_the_base_or_is_its_own() {
+        assert_eq!(follow_base("ws", "ws", "ws2"), Some("ws2".to_string()));
+        assert_eq!(
+            follow_base("ws.work", "ws", "ws2"),
+            Some("ws2.work".to_string())
+        );
+        assert_eq!(
+            follow_base("ws.agent-session", "ws", "ws2"),
+            Some("ws2.agent-session".to_string())
+        );
+        assert_eq!(follow_base("other", "ws", "ws2"), None);
+        assert_eq!(follow_base("w", "ws", "ws2"), None);
     }
 
     /// An agent directory named in its remote's form, the work name

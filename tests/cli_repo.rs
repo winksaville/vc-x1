@@ -719,8 +719,8 @@ fn the_path_says_the_side_and_remote_names_the_remote() {
         "{out}"
     );
     assert!(
-        out.contains("other.agent-session.git") && out.contains("to \"other.agent-session\""),
-        "the agent remote follows the work remote: {out}"
+        out.contains("ws2.agent-session.git") && out.contains("to \"ws2.agent-session\""),
+        "the agent remote follows the directory, not --remote: {out}"
     );
     let out = text(&run_err(&mut rename(
         &fx,
@@ -733,7 +733,8 @@ fn the_path_says_the_side_and_remote_names_the_remote() {
 
 /// `--remote` with NEW left off renames the remote alone, on either
 /// side: the directory and the symlink kept, the first line saying so,
-/// and on the work side the agent remote following; CURRENT alone is
+/// and on the work side the agent remote kept, the base it follows
+/// unchanged; CURRENT alone is
 /// refused; and the agent side's run renames its bare origin and the
 /// config's name for it, the workspace syncing after.
 #[test]
@@ -759,7 +760,14 @@ fn the_remote_is_renamed_alone_without_new() {
         shown.display()
     );
     assert!(out.contains(&head), "{out}");
-    assert!(out.contains("other.agent-session.git"), "{out}");
+    assert!(
+        !out.contains("agent-session.git to"),
+        "the agent origin stays: {out}"
+    );
+    assert!(
+        !out.contains("agent-repo"),
+        "the agent remote's name stays: {out}"
+    );
     assert!(!out.contains("move the work repo"), "{out}");
     assert!(!out.contains("symlink"), "{out}");
 
@@ -797,6 +805,61 @@ fn the_remote_is_renamed_alone_without_new() {
             .current_dir(&ws.root),
     ));
     assert!(out.contains("up to date"), "{out}");
+}
+
+/// The names a rename is not given follow the work directory's name,
+/// not the work remote's: with the work remote renamed apart from its
+/// directory, `ws.work`, a rename of the workspace keeps each name's
+/// suffix, `ws2.work` and `ws2.agent-session`, and an agent-side
+/// rename's dot-led directory gives `ws.<suffix>`, not
+/// `ws.work.<suffix>`.
+#[test]
+fn unnamed_names_follow_the_work_directory() {
+    let fx = CliFixture::new("rename-base");
+    let ws = make_ws(&fx);
+    let root = ws.root.to_str().expect("utf-8").to_string();
+    let agent = ws.root.join(".agent-session");
+    let agent_s = agent.to_str().expect("utf-8").to_string();
+
+    run_ok(&mut rename(
+        &fx,
+        &fx.base,
+        &["--yes", &root, "--remote", "ws.work"],
+    ));
+    assert!(
+        ws.remotes.join("ws.work.git").is_dir(),
+        "work origin renamed"
+    );
+
+    let out = text(&run_ok(&mut rename(
+        &fx,
+        &fx.base,
+        &["--dry-run", &root, "ws2"],
+    )));
+    assert!(
+        out.contains("the origin 'ws.work.git' to 'ws2.work.git'"),
+        "the work remote keeps its suffix: {out}"
+    );
+    assert!(
+        out.contains("to \"ws2.agent-session\""),
+        "the agent remote follows the directory: {out}"
+    );
+    assert!(!out.contains("keep the agent remote"), "{out}");
+
+    let out = text(&run_ok(&mut rename(
+        &fx,
+        &fx.base,
+        &["--dry-run", &agent_s, ".a"],
+    )));
+    assert!(
+        out.contains("the origin 'ws.agent-session.git' to 'ws.a.git'"),
+        "the dot-led directory is a suffix on the directory's name: {out}"
+    );
+    assert!(
+        ws.root.is_dir() && agent.is_dir(),
+        "the dry runs move nothing"
+    );
+    assert!(ws.remotes.join("ws.work.git").is_dir(), "{:?}", ws.remotes);
 }
 
 /// `vc-x1 repo move <args>` from `dir`.
