@@ -242,6 +242,9 @@ pub struct CommitParams {
     /// A Land follows in the same invocation and publishes what is
     /// committed, so the commit does not say it is kept local.
     pub land_follows: bool,
+    /// Who answers a push that would be forced: a stage's draft push
+    /// asks, its `--yes` answering, and a plain commit's refuses.
+    pub forced: crate::common::ForcedPush,
 }
 
 /// What `-s` resolved to.
@@ -347,6 +350,7 @@ impl TryFrom<&CommitArgs> for CommitParams {
             allow_empty: false,
             same_version: a.same_version,
             land_follows: false,
+            forced: crate::common::ForcedPush::Refuse,
         })
     }
 }
@@ -833,9 +837,10 @@ fn push_after(
             step: false,
             dry_run: dry,
             yes: true,
-            // A commit push is a fast-forward, so a forced one is a
-            // surprise, refused: `vc-x1 push` asks.
-            forced: crate::common::ForcedPush::Refuse,
+            // A stage's draft push asks, since a squash into a pushed
+            // rung makes the next one forced, and a plain commit's
+            // refuses, `vc-x1 push` asking for it.
+            forced: params.forced,
         },
     )
 }

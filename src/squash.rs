@@ -560,6 +560,7 @@ mod tests {
             allow_empty: false,
             same_version: false,
             land_follows: false,
+            forced: crate::common::ForcedPush::Refuse,
             no_url_trailer,
         };
         commit(&mut test_ctx(), &params).expect("the pair is made");

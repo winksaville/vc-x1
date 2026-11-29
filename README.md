@@ -2179,7 +2179,8 @@ cycle forked is refused naming the ways on:
 before the closing is, so a destination that cannot be landed on closes nothing. `--push`
 publishes the destination, the work repo first, and deletes the cycle's bookmark on `origin`, and
 it refuses a push that would be forced, which `push` and `squash-push` ask about. Without `--land`
-it is the draft push of the cycle's bookmark. Without `--push` the Land stays on the machine, and
+it is the draft push of the cycle's bookmark, one that would be forced asked about, `--yes`
+answering. Without `--push` the Land stays on the machine, and
 `cycle push` publishes it later. The install after a Land is the project's own.
 
 `push` is a stage of its own, publishing what the cycle's state calls for, so no push needs its
@@ -2330,7 +2331,8 @@ trailer.
 
 `-s`, `b` by default with an agent repo and `p` without: `b` makes the pair, `w` the work half with
 the agent half left to `push`, and `p` a plain repo's commit. A scope the workspace does not fit, `p` in a dual workspace or `b` in a
-plain repo, is refused. `--push` publishes the rung on the cycle's bookmark, a draft push. Refused
+plain repo, is refused. `--push` publishes the rung on the cycle's bookmark, a draft push, and one that would
+be forced, a pushed rung rewritten, is asked about, `--yes` answering. Refused
 before the ladder is written: a rung committed already, which [`squash`](#squash) continues, an
 empty work `@`, and a work rung with no body. `--dry-run` prints the descriptions and commits
 nothing.
@@ -2582,8 +2584,10 @@ amend of what was pushed, a forced push.
 **A forced push is asked about.** Before anything moves, push checks each bookmark it will push,
 and when `<bookmark>@origin` is not an ancestor of what goes out it warns "push: the push of '<bm>'
 is forced, since <why>" and asks "rewrite the published '<bm>@origin'? [y/N]". `--yes` answers in
-advance, and without a tty and `--yes` it is an error that changes nothing. `commit --push` and
-`cycle land --push` refuse one, and the bookmark push under every command refuses one unless its
+advance, and without a tty and `--yes` it is an error that changes nothing. A stage's draft push,
+`rung commit --push` and `cycle close --push` without `--land`, asks the same, its `--yes`
+answering, a rung rewritten after its push being a cycle's routine. `commit --push` and `cycle
+land --push` refuse one, and the bookmark push under every command refuses one unless its
 caller asked, since jj-lib forces every push. See the protocol's
 [at-rest contract](AGENTS.md#at-rest-push-stop-squash-push).
 

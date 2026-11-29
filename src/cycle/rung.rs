@@ -143,7 +143,8 @@ pub struct CommitArgs {
     pub land: Option<String>,
 
     /// With --title, move the bookmark --bookmark names when it is
-    /// sideways or ahead of @-, without asking
+    /// sideways or ahead of @-, without asking, and with --push,
+    /// rewrite a published rung, a draft push that would be forced
     #[arg(long)]
     pub yes: bool,
 
@@ -192,9 +193,11 @@ impl TryFrom<&RungArgs> for RungParams {
                     Some(_) => c.at.running_bare()?,
                     None => c.at.running()?,
                 };
-                if c.yes && c.title.is_none() {
+                if c.yes && c.title.is_none() && !c.push {
                     return Err(
-                        "rung commit --yes: it answers --bookmark's move, with --title".into(),
+                        "rung commit --yes: it answers --bookmark's move, with --title, \
+                         and a forced draft push, with --push"
+                            .into(),
                     );
                 }
                 if let Some(t) = &c.title {
@@ -228,6 +231,7 @@ impl TryFrom<&RungArgs> for RungParams {
                     // With a Land the push is the Land's, the target's.
                     c.push && land.is_none(),
                     c.same_version,
+                    c.yes,
                     "rung commit",
                 )?;
                 Ok(RungParams::Commit(Box::new(RungCommit {

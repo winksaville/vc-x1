@@ -110,10 +110,11 @@ hand-write them into a commit body or `--title`/`--body`.
 
 `vc-x1 rung commit -s b --body "..."` commits both repos with the current rung's title and the body,
 the pair, stamps their trailers ([above](#cross-repo-linking-ochid-trailers)), rewrites the ladder
-into the commit, and stays on this machine, as `cycle plan commit` does for the opening. `-s` is
-`b` by default in a dual workspace, and `-s w` commits the work repo alone, its trailer naming the agent `@`. `--push`
-publishes what was committed, as `vc-x1 push` does, a draft push, and `vc-x1 show -s work -r @-` is
-the look at it before then. `vc-x1 commit -s b --title "..." --body "..."` is the same pair for work
+into the commit, and stays on this machine without `--push`, as `cycle plan commit` does for the
+opening. `-s` is `b` by default in a dual workspace, and `-s w` commits the work repo alone, its
+trailer naming the agent `@`. `--push`, a cycle's default, publishes what was committed, as `vc-x1
+push` does, a draft push, one that would be forced asked about and `--yes` answering, and `vc-x1
+show -s work -r @-` is the look at it before then. `vc-x1 commit -s b --title "..." --body "..."` is the same pair for work
 outside a cycle, where `-r` names a commit below `@`, described in place with its trailer stamped,
 and `--bookmark` the bookmark to advance. What to keep in mind:
 
@@ -150,8 +151,8 @@ holds the rule and when it applies, and this one holds the commands
 
 **Create**, first at the cycle's plan: `vc-x1 cycle plan start "<bare cycle title>"` makes
 the bookmark on the work `@`, named by the title's slug (the anchor algorithm in
-[Markdown anchor links](notes.md#markdown-anchor-links)), or `--bookmark <NAME>`, and kept local,
-then writes the cycle's record. It refuses a name in use, locally or on `origin`, and a cycle
+[Markdown anchor links](notes.md#markdown-anchor-links)), or `--bookmark <NAME>`, locally, the
+opening's draft push taking it to `origin`, then writes the cycle's record. It refuses a name in use, locally or on `origin`, and a cycle
 already in progress, `@` holding edits or not. The bookmark follows the change, so
 `vc-x1 cycle plan commit` commits the opening on it, and every later rung advances it and no other.
 
@@ -177,7 +178,7 @@ before it and silence after ([At rest](../AGENTS.md#at-rest)):
    The agent publishes only with the user's permission, and otherwise the user does after the
    session, by `vc-x1 squash-push -s b` ([At rest](../AGENTS.md#at-rest)).
 4. Remote bookmark: `vc-x1 bookmark delete <bookmark> -s w --push`, when the topic
-   was ever pushed.
+   was ever pushed, which by default it was.
 5. Install: the install task's release build, its `-V` the smoke check, so the plain name is
    replaced only by what is on the target ([Tasks](../CONTRIBUTING.md#tasks)).
 
@@ -198,7 +199,8 @@ before it and silence after ([At rest](../AGENTS.md#at-rest)):
   `jj describe`, so
   [No re-describe without coordinating](#re-describing-coordinate-first-and-keep-the-trailer) stays
   intact.
-- **A topic that was pushed is force-pushed**, under the same approval as any other push.
+- **A topic that was pushed is force-pushed**, under the same approval as any other push, the
+  stage's draft push asking and its `--yes` answering.
 
 ## Long-lived bookmarks: merge-only by default, deletable once merged
 
@@ -314,9 +316,10 @@ Cloning the agent-repo gave the published `main` tip the same chid as an existin
 carries the change ID in the git commit object, so it survives `jj git clone` / fetch.
 
 The local-only case is the **working-copy `@`**: jj mints a fresh random chid for `@` in each clone,
-so an unpushed `@` is a stable ochid target only on the machine that holds it. A local cycle's rungs
-name the agent `@` for that reason: nothing is published until the Land commits it, and its change
-id holds.
+so an unpushed `@` is a stable ochid target only on the machine that holds it. A `-s w` rung names
+the agent `@` for that reason: it is not pushed until a later commit or the Land commits it, and
+its change id holds. A `-s b` rung's pair is committed together, so its draft push names a
+published agent commit.
 
 ## .vc-config.md
 

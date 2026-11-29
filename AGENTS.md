@@ -32,8 +32,8 @@ Cycle: one change, run from its plan to its closing as one commit or a ladder of
 `vc-x1 cycle`, whose stages are its subcommands, and `vc-x1 rung`, a rung's acts
 ([Cycle protocol](#cycle-protocol)). A single-step cycle is one commit and a multi-step one more,
 the shape said by the stage that ends it, `cycle close` and its option
-([Cycle shape](#cycle-shape)). Both run on a bookmark, and both stay on this machine until the Land
-unless the user decides otherwise.
+([Cycle shape](#cycle-shape)). Both run on a bookmark, and each commit is draft-pushed as it is
+made unless the user decides otherwise.
 
 Land: the sequence that makes a cycle permanent, on the user's go at the close-out: sync, integrate,
 publish, install ([Land](agent-data/jj.md#cycle-bookmarks-create-and-land)). `vc-x1 cycle land`
@@ -46,9 +46,10 @@ a trapezoid's `cycle close <target>`, stored nowhere, and never assumed, since a
 likely, not certainly, the one a cycle lands on. `main` by convention, and a release branch is a
 target as much as `main` is.
 
-Draft push and publish: the two kinds of push. A draft push is of the cycle's own bookmark, at any
-rung or after the closing, and leaves the cycle a draft. The publish is the Land's push of the
-target, which makes the cycle permanent and removes the draft.
+Draft push and publish: the two kinds of push. A draft push is of the cycle's own bookmark, made
+by default with each commit, the opening, every rung, and the closing, and leaves the cycle a
+draft. The publish is the Land's push of the target, which makes the cycle permanent and removes
+the draft.
 
 Trapezoid: the default close-out shape, a merge commit whose first parent is the target's line and
 whose second is the cycle's ladder ([Close-out shapes](agent-data/jj.md#close-out-shapes)). Names
@@ -104,8 +105,9 @@ silently.
 - One commit or a ladder: `cycle close <target>` makes a ladder's closing, a trapezoid by default,
   `--linear` a plain one, and `--squash` the cycle one commit, its agent side re-pointed
   ([Cycle shape](#cycle-shape)).
-- Local by default: a cycle's commits stay on this machine until the Land, and the user decides when
-  each side commits and publishes ([A cycle is local by default](#a-cycle-is-local-by-default)).
+- Pushed by default: each commit of a cycle is draft-pushed as it is made, so a copy is off the
+  machine after every step, and the user's word makes a cycle local
+  ([A cycle is pushed by default](#a-cycle-is-pushed-by-default)).
 - Read the step before the action: [The per-rung flow](#the-per-rung-flow) before commit work,
   [Before any push](#before-any-push) before a push, from the file, not from memory.
 - Commit by the tool: a cycle's commits are made only by `vc-x1 cycle` and `vc-x1 rung`, the plan by
@@ -118,9 +120,9 @@ silently.
   step's start, and it refuses a commit that leaves it unchanged when the config asks
   ([The per-rung flow](#the-per-rung-flow)).
 - Approval per push: only a push publishes, and every push needs the user's explicit approval, or an
-  explicit waiver ([Before any push](#before-any-push)).
-- Hard stop after the final push: after the turn's final push nothing until the user speaks,
-  unless an explicit waiver ([At rest](#at-rest)).
+  explicit waiver, a commit's approval covering its draft push ([Before any push](#before-any-push)).
+- Hard stop after the publish: after the Land's publish nothing until the user speaks, unless an
+  explicit waiver, and a draft push stops nothing ([At rest](#at-rest)).
 - One command per invocation: no bundled steps, except a genuine pipeline or a tight pair
   ([Working practices](#working-practices)).
 - Exit status: the command under test runs bare and last, `set -o pipefail` first when piped, and
@@ -283,10 +285,10 @@ A cycle's record is its `TODO.md > ## In Progress` block and nothing else, the c
 - No backfill: a rung carries no `[[N]]` placeholder, no SHA, and no version.
 - Never amended: a late finding about a closed cycle is recorded where it is found, citing the
   landmark.
-- May be reworked while local: while a cycle's work commits are local and its agent `@` uncommitted,
-  an earlier commit's record may be reworked. By default it is unnecessary, a later rung revising
-  the record, and it is permitted when the error is significant, a word left to whoever is reading.
-  A reworked commit's tree is validated again.
+- May be reworked while a draft: while a cycle's work commits are local or draft-pushed alone, an
+  earlier commit's record may be reworked. By default it is unnecessary, a later rung revising the
+  record, and it is permitted when the error is significant, a word left to whoever is reading.
+  A reworked commit's tree is validated again, and a pushed one's next draft push is forced.
 - Design findings that must outlive the cycle go into a `notes/` file by the rung that made them,
   never left in the block.
 - Frozen history: `notes/chores/` and `notes/done.md` are never appended, still linked.
@@ -302,7 +304,8 @@ commit ([why](agent-data/rationale.md#opening)):
 
 1. Sync: sync both repos ([Sync](#sync)), whatever the cycle's form.
 2. Open: `vc-x1 cycle plan start "<bare cycle title>"` makes the bookmark on the work `@`,
-   kept local, first, so every edit of the cycle is on its branch. It then writes the record: what
+   first, so every edit of the cycle is on its branch, and it reaches `origin` with the opening's
+   draft push. It then writes the record: what
    `## Closed` holds is deleted, the `## Todo` entry of that title is moved into the `## In
    Progress` scaffold ([The In Progress block](agent-data/notes.md#the-in-progress-block), the
    specimen in [cycle-model.md](agent-data/cycle-model.md)), and `zTOC.md`'s ladder is replaced
@@ -359,10 +362,11 @@ status` says where the cycle stands and which rung is next:
    read from the file first with its specimen, [commit-model.md](agent-data/commit-model.md)
    ([Commit description](#commit-description)). A local description can still be changed before
    the Land, so it has no review of its own.
-7. Commit: after approval, the work and agent repos are committed locally by
-   `vc-x1 rung commit -s b --body "..."`, a pair, its title the current rung's
-   ([Committing vs pushing](#committing-vs-pushing)). The opening is `vc-x1 cycle plan commit -s b`
-   and needs neither title nor body. The ladder is rewritten into the commit, the rung `(done)` and
+7. Commit: after approval, the work and agent repos are committed and draft-pushed by
+   `vc-x1 rung commit -s b --push --body "..."`, a pair, its title the current rung's, the
+   approval covering the push ([Committing vs pushing](#committing-vs-pushing),
+   [A cycle is pushed by default](#a-cycle-is-pushed-by-default)). The opening is `vc-x1 cycle plan
+   commit -s b --push` and needs neither title nor body. A cycle made local drops `--push`. The ladder is rewritten into the commit, the rung `(done)` and
    none current, so no marker is typed or flipped, and `rung next` starts the next. The end is
    `vc-x1 cycle close <target> -s b`, `--linear`, or `--squash` ([Cycle shape](#cycle-shape),
    [Close-out](#close-out)). A rung that changes the artifact then installs its dev build again, so
@@ -377,10 +381,12 @@ rung by `rung commit`, and the end by `cycle close`, never by `jj commit`, and
 published only by a push ([why](agent-data/rationale.md#committing-vs-pushing)).
 
 - `cycle plan commit`, `rung commit`, `cycle close`, and `cycle land` stay on this
-  machine and need no approval. Each takes a scope, `-s`, `b` by default in a dual workspace, `p`
+  machine without `--push`. Each takes a scope, `-s`, `b` by default in a dual workspace, `p`
   in a plain repo, and the agent names it anyway: `b` the pair, `w` the work half, `p` a plain repo.
 - `--push` on any of them publishes, exactly like `vc-x1 push`, as does `squash-push`. On a commit
-  it is a draft push, of the cycle's bookmark, and with `--land` it is the publish, of the target.
+  it is a draft push, of the cycle's bookmark, the default, and with `--land` it is the publish, of
+  the target. A draft push that would be forced, a pushed rung rewritten, is asked about, the
+  stage's `--yes` answering, and a Land's is refused.
 - With no cycle in progress, `rung commit --title "..." --body "..."` commits the work `@`
   verbatim, with no record, onto the bookmark on `@-`, advancing it, so a run of them iterates on
   one bookmark and `cycle land <target>` lands it once. `--bookmark [NAME]` makes or moves one
@@ -393,14 +399,21 @@ published only by a push ([why](agent-data/rationale.md#committing-vs-pushing)).
   intermediates, which collapse before the rung commits. What the commands do is in
   [vc-x1 commit and push][vpush].
 
-#### A cycle is local by default
+#### A cycle is pushed by default
 
-A cycle's commits stay on this machine until its Land, and the user decides when each side is
-committed and when either is published, at any rung, every push still taking its own approval
-([why](agent-data/rationale.md#a-cycle-is-local-by-default)).
+Each commit of a cycle is draft-pushed as it is made, so a copy is off the machine after every
+step, and the user decides when a cycle, a session, or a machine is local instead, the Land still
+taking its own approval ([why](agent-data/rationale.md#a-cycle-is-pushed-by-default)).
 
-- The default: every commit is `-s b`, `vc-x1 rung commit -s b` for a rung, a pair, the agent
-  commit holding the session to that moment, and the plan's bookmark created and not pushed.
+- The default: every commit is `-s b --push`, `vc-x1 rung commit -s b --push` for a rung, a pair,
+  the agent commit holding the session to that moment, and the cycle's bookmark on `origin` from
+  the opening on. The approval of a commit, "commit", "go", or "continue", covers its draft push.
+- Local: the user's word makes a cycle or a session local, a flight's or a disconnected one's, and
+  `custom.md` a machine, recorded as any bend is ([Rules](#rules)). A local cycle's commits stay on
+  this machine until its Land, a draft push then being asked for.
+- A pushed rung rewritten, by `vc-x1 squash` or `cycle close --squash`, makes the next draft push a
+  forced one, asked about and answered by the user, as the routine `squash-push -s a` after a
+  session rewrites the agent's `main`.
 - Any mix of work and agent commits is valid. `rung commit -s b` makes a 1:1 pair, `rung commit -s
   w` rungs then `commit -s a --covers <REVSET>` or the Land make N:1, and several agent commits
   naming one work commit make 1:M, as `cycle close --squash` leaves a squashed ladder. The rule is
@@ -408,9 +421,8 @@ committed and when either is published, at any rung, every push still taking its
   each work commit it covers, each below an `orepo:` naming the other repo, and a squash folds into
   a commit an `ochid:` names, never that commit away, since jj keeps the change id of the commit
   squashed into ([Cross-repo linking](agent-data/jj.md#cross-repo-linking-ochid-trailers)).
-- A backup, a move between machines, or someone else to see the cycle publishes mid-cycle by a
-  draft push, `push -s b`, and `-s w` rungs first get their agent commit, `commit -s a --covers
-  <REVSET>`.
+- A local cycle is draft-pushed by `push -s b`, for a backup, a move between machines, or someone
+  else to see it, and `-s w` rungs first get their agent commit, `commit -s a --covers <REVSET>`.
 - The Land commits the agent `@` first, one `ochid:` per work commit it has not yet covered, none
   when every rung is a pair, an older work commit's `ocid:` and `pcid:` giving way to `orepo:`,
   trees unchanged.
@@ -432,28 +444,31 @@ bookmark moves are `cycle land`'s and `bookmark delete`'s.
 
 ([why](agent-data/rationale.md#before-any-push))
 
-- This specific push has the user's explicit approval, or an explicit waiver covers it. `vc-x1 push
-  --yes` is for that approval alone, since an agent can type it as easily as anything else.
-- A push that would be forced, a published commit rewritten, is asked about by `push` and
-  `squash-push` and refused by `cycle` and `commit`, and the `--yes` flag answers, so the agent
-  passes it only for a forced push the user approved.
+- This specific push has the user's explicit approval, or an explicit waiver covers it. A commit's
+  approval covers its draft push ([A cycle is pushed by default](#a-cycle-is-pushed-by-default)).
+  `vc-x1 push --yes` is for that approval alone, since an agent can type it as easily as anything
+  else.
+- A push that would be forced, a published commit rewritten, is asked about by `push`,
+  `squash-push`, and a stage's draft push, and refused by a Land's and by `commit`, and the `--yes`
+  flag answers, so the agent passes it only for a forced push the user approved, a commit's
+  approval not covering it.
 - Validation ran, and passed, after the last edit.
-- Closing words are written. Nothing follows the turn's final push.
+- Closing words are written before the Land's publish. Nothing follows it.
 
 #### At rest
 
-The contract that keeps the work-repo clean, the rule **Hard stop after the final push** its first
+The contract that keeps the work-repo clean, the rule **Hard stop after the publish** its first
 item's tail ([why](agent-data/rationale.md#at-rest)):
 
-1. The agent publishes: a step that publishes is complete when its command is issued. The agent says
-   what is worth saying *before* the final publishing command, responds with the one word
-   "Published", and does nothing further until the user speaks.
+1. The agent publishes: the Land's publish is complete when its command is issued. The agent says
+   what is worth saying *before* it, responds with the one word "Published", and does nothing
+   further until the user speaks. A draft push stops nothing, so "go" runs on to the next rung.
 2. Clean by squash-push: a Land is published by the agent only with the user's permission. A run of
    delegated cycles follows each `cycle land --push` with the next cycle's opening, which carries
    the session's tail. A Land the agent made locally is published by the user after the session:
    `vc-x1 squash-push -s b` pushes the work target first, the shared repo and so the push likely to
-   be refused, then folds the tail into the Land's agent commit and pushes it, so each `main` moves
-   once, forward.
+   be refused, then folds the tail into the Land's agent commit and pushes it, so the work `main`
+   moves once, forward.
 
 "Clean" means the work `@` is empty, and once the user's squash-push has run the agent's `@` too.
 Before it the agent's `@` is the session's data and no finding, as [Acquaint](#acquaint) says. A

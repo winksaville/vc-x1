@@ -378,11 +378,20 @@ whose point, a write never landing on a repo nobody named, a default serves as w
 reaches past the repo it runs in and says what it chose. The agent still names it, so a command in
 the transcript shows its shape without the reader working out where it ran.
 
-#### A cycle is local by default
+#### A cycle is pushed by default
 
-Local is the default because the Land is where the decision is, so one approval belongs there.
-Nothing published can name a rung, so reshaping a ladder costs nothing, and a link names a change
-id, which a reshape keeps. The first cycle run this way changed its ladder several times at no cost.
+A draft push per commit is the default (wink, 2026-11-29) because a copy off the machine is what a
+long cycle needs, and a default the user must remember to override is what failed: **feat: repo
+commands take the whole workspace** ran two days and 11 commits on each side with one machine
+holding them, found on a flight. The commit's approval covers its push, since a prompt per rung is
+a question asked every rung with the same answer, and the Land keeps its own approval, being the
+decision that makes the cycle permanent.
+
+A reshape still costs little, which was local's argument (2026-11-03): a link names a change id,
+which a reshape keeps, and a pushed rung rewritten is a forced push of a topic bookmark, which the
+stage asks about, or of the agent's `main`, which the routine `squash-push -s a` after a session
+already rewrites, only the user pushing that journal. Local stays a bend, the user's word or
+`custom.md`, for a session without a connection or a cycle not for others' eyes.
 
 **The user decides when each side commits and publishes** (wink, 2026-11-03) because the user is
 always in control: the per-rung pairs came first, the local cycle after, and neither is the only
@@ -437,7 +446,16 @@ delegated cycle that skipped a record would leave the deferred reviewer nothing 
 a coordinated force-push of history someone else may already hold. Approval is the one moment the
 user can still say no at no cost.
 
+**A commit's approval covers its draft push** (wink, 2026-11-29) because a draft is the cycle's own
+bookmark, which no one builds on, so its push is a backup more than a publish, and the review that
+approved the commit already said yes to its content. A forced draft push is asked about all the
+same, since a rewrite is a choice the commit's approval did not make.
+
 #### At rest
+
+**The hard stop is the publish's** (wink, 2026-11-29) because with a draft push per commit a stop
+after every push would stop every rung and undo "go". The stop exists so nothing follows what
+makes the cycle permanent, and only the Land's publish does.
 
 The agent-repo is a live journal, so everything after a publishing command, its own record included,
 lands after it, and the agent cannot bring its own `@` to a fixed point. So the session's tail is

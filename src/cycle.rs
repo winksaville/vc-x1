@@ -351,7 +351,9 @@ pub struct CloseArgs {
     pub default_body: bool,
 
     /// With --squash, rewrite agent commits `main@origin` reaches, the
-    /// next agent push then a forced one
+    /// next agent push then a forced one, and with --push and no
+    /// --land, rewrite a published rung, a draft push that would be
+    /// forced
     #[arg(long)]
     pub yes: bool,
 
@@ -491,6 +493,10 @@ pub struct CommitRung {
     pub body: Option<String>,
     pub push: bool,
     pub same_version: bool,
+    /// Who answers a draft push that would be forced, a pushed rung
+    /// rewritten: asked, `--yes` answering, and refused where the push
+    /// is no draft's.
+    pub forced: crate::common::ForcedPush,
 }
 
 /// `cycle close`'s inputs: the commit's, as a rung's, and the
@@ -628,7 +634,8 @@ fn publish_scope(
 }
 
 /// A rung's commit's params, `rung commit`'s and `cycle close`'s alike,
-/// the body read and neither the title nor the body blank.
+/// the body read and neither the title nor the body blank, and a draft
+/// push that would be forced asked about, `yes` answering it.
 #[allow(clippy::too_many_arguments)]
 fn rung_params(
     running: Running,
@@ -638,6 +645,7 @@ fn rung_params(
     body: Option<&str>,
     push: bool,
     same_version: bool,
+    yes: bool,
     label: &str,
 ) -> Result<CommitRung, String> {
     let body = match body {
@@ -656,6 +664,11 @@ fn rung_params(
         body,
         push,
         same_version,
+        forced: if yes {
+            crate::common::ForcedPush::Yes
+        } else {
+            crate::common::ForcedPush::Ask
+        },
     })
 }
 
@@ -673,6 +686,9 @@ fn plan_params(a: &PlanArgs) -> Result<CycleParams, String> {
                 c.body.as_deref(),
                 c.push,
                 c.same_version,
+                // The opening is the cycle's first push, so none is
+                // forced, and an ask answers what a terminal can.
+                false,
                 "cycle plan commit",
             )?))
         }
@@ -794,6 +810,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
         // With a Land the push is the Land's, the target's.
         a.push && land.is_none(),
         a.same_version,
+        a.yes,
         label,
     )?;
     let close = CloseCycle {
@@ -951,6 +968,7 @@ fn commit_params(
         allow_empty: false,
         same_version: c.same_version,
         land_follows: false,
+        forced: c.forced,
     }
 }
 
@@ -1869,6 +1887,8 @@ fn land_merge(
         push: false,
         // A merge at the Land is no rung, and bumps nothing.
         same_version: true,
+        // Its push is the Land's, of a target, which never forces.
+        forced: crate::common::ForcedPush::Refuse,
     };
     let snapshot = crate::pair::Snapshot::take(work)?;
     let made = (|| -> Result<(), Box<dyn std::error::Error>> {
@@ -4196,6 +4216,62 @@ mod tests {
             "the draft's bookmark deleted on origin"
         );
         run(&fx.work, &["push", "-s", "b"]).expect("nothing left, no error");
+    }
+
+    /// A rung's draft push that would be forced, a pushed rung squashed
+    /// into, is asked about rather than refused: without a terminal it
+    /// is an error naming `--yes`, origin keeping what it had, and the
+    /// next rung's `--push --yes` rewrites the cycle's bookmark.
+    #[test]
+    fn a_forced_draft_push_is_asked_about() {
+        let fx = planned("cycle-push-forced");
+        let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        fs::write(
+            fx.work.join("TODO.md"),
+            todo.replace(
+                "##### feat: a cycle closing",
+                "##### feat: two\n\nIts intent.\n\n##### feat: three\n\nIts intent.\n\n\
+                 ##### feat: a cycle closing",
+            ),
+        )
+        .expect("write");
+        commit(&fx.work, &["--push"]).expect("the opening, pushed");
+        fs::write(fx.work.join("one.txt"), "one\n").expect("write");
+        commit(
+            &fx.work,
+            &["--title", "feat: one rung", "--body", "b", "--push"],
+        )
+        .expect("a rung, pushed");
+        let pushed = cid(&fx.work, "feat-a-cycle@origin");
+        assert_eq!(pushed, cid(&fx.work, "@-"), "the draft is on origin");
+
+        fs::write(fx.work.join("one.txt"), "one, fixed\n").expect("write");
+        jj_ok(&fx.work, &["squash"]);
+        assert_ne!(cid(&fx.work, "@-"), pushed, "the pushed rung rewritten");
+
+        fs::write(fx.work.join("two.txt"), "two\n").expect("write");
+        let err = commit(&fx.work, &["--title", "feat: two", "--body", "b", "--push"]).unwrap_err();
+        assert!(
+            err.contains("would be forced") && err.contains("--yes"),
+            "asked, and with no terminal an error naming --yes: {err}"
+        );
+        assert_eq!(
+            cid(&fx.work, "feat-a-cycle@origin"),
+            pushed,
+            "origin kept it"
+        );
+
+        fs::write(fx.work.join("three.txt"), "three\n").expect("write");
+        commit(
+            &fx.work,
+            &["--title", "feat: three", "--body", "b", "--push", "--yes"],
+        )
+        .expect("--yes rewrites it");
+        assert_eq!(
+            cid(&fx.work, "feat-a-cycle@origin"),
+            cid(&fx.work, "@-"),
+            "the cycle's bookmark rewritten on origin"
+        );
     }
 
     /// `cycle close --squash` needs the one commit's body, or the pointer, and
