@@ -2168,8 +2168,10 @@ Closed` holds, its bookmark the title's slug, or `--bookmark`'s, or the one loca
 the destination, and a cycle still in progress is refused, naming `cycle close`.
 
 A Land is a fast-forward by default, so what lands is the tree the closing was tested as. A
-destination not where its `origin` is, is refused naming `sync`, and one that moved after the
-cycle forked is refused naming the ways on:
+destination only ahead of its `origin`, a Land made here and not yet published, is landed on, the
+Land saying how many commits the next publish carries, so one push publishes both. One behind its
+`origin` is refused naming `sync`, one diverged from it or absent there is refused naming its way
+on, and one that moved after the cycle forked is refused naming the ways on:
 
 - `--merge`, a merge at the Land: a commit whose parents are the destination and the cycle's last
   commit, made from an empty `@` on that commit, titled the cycle title plus " merge" unless

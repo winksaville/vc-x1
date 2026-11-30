@@ -124,8 +124,11 @@ ahead one.
 
 ##### docs: a Land's target may be ahead of origin
 
-`README.md`'s Land section and `agent-data/jj.md`'s say a target ahead of `origin` is landed on,
-and behind, diverged, or absent is refused.
+`README.md`'s `cycle land` section and `agent-data/jj.md`'s Land sequence say a target only ahead
+of its `origin`, a Land made here and not yet published, is landed on, the Land saying how many
+commits the next publish carries, so one push fast-forwards `origin` over every Land made offline,
+and that a target behind, diverged, or absent on `origin` is refused naming its way on. The other
+mentions of a `main` off its `origin`, the opening's warning and `cycle push`, were already right.
 
 ##### fix: cycle land lands on a target only ahead of origin closing
 

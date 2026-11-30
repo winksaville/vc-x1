@@ -6,7 +6,7 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 - 0 (done) [fix: cycle land lands on a target only ahead of origin opening](TODO.md#fix-cycle-land-lands-on-a-target-only-ahead-of-origin-opening)
 - 1 (done) [fix: a Land onto a target ahead of origin is made](TODO.md#fix-a-land-onto-a-target-ahead-of-origin-is-made)
-- [docs: a Land's target may be ahead of origin](TODO.md#docs-a-lands-target-may-be-ahead-of-origin)
+- 2 (done) [docs: a Land's target may be ahead of origin](TODO.md#docs-a-lands-target-may-be-ahead-of-origin)
 - [fix: cycle land lands on a target only ahead of origin closing](TODO.md#fix-cycle-land-lands-on-a-target-only-ahead-of-origin-closing)
 
 ## The TOC
