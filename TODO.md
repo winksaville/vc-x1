@@ -38,9 +38,10 @@ acquaint, acted on, and reset to `_None._` by the reader.
   zc-ring-x1/.claude .agent-session`, no session open there. Its `.claude/settings.json` and
   `settings.local.json` leave with the agent repo, so a new `zc-ring-x1/.claude/` for them, and its
   `.gitignore` line, are wink's call, and `winksaville/zc-ring-x1.claude` is a former name to add.
-- Next (2026-11-29): **fix: a local Land leaves both repos on the target**, `## Todo`'s first. Its
-  work `@` part was seen at **feat: a cycle pushes each rung by default**'s Land, so until it lands
-  a Land is followed by `jj new <target>` before the install.
+- After **fix: a local Land leaves both repos on the target**'s Land, check: `main` at its
+  closing merge on both sides and on origin, the cycle bookmark gone locally and on origin, and the
+  installed `vc-x1 -V` naming that commit. Next is `## Todo`'s first, **fix: cycle land lands on a
+  target only ahead of origin**, run with `vc-x1-dev` by the Dogfood rule.
 - Toward **agent-files(proposal): v0.3.1** (wink, 2026-11-27, ordered 2026-11-29): the prep
   cycles first, each its own cycle under a Conventional title, then the proposal as one commit.
   They are the `## Todo` entries above the proposal's, in order, set by **chore: the Todo is
@@ -129,33 +130,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### fix: a local Land leaves both repos on the target
-
-(wink + agent, 2026-11-21, from **feat: one cycle flow, plan, rungs, close**) After a local Land
-the work `main` shows the Land, ahead of origin, and the agent `main` does only sometimes. The Land
-moves it when it commits the agent `@` as the partner (`src/land.rs`, `bookmark_set("main", "@-")`),
-which it does when some rungs were `-s w`, and when every rung is a pair there is no agent commit
-to make and the agent `main` stays where it was until the push. Seen in wink's test workspace: a
-cycle of one `-s b` commit, `cycle land main -s b`, and `vc-x1 st -sb` showing `main` on the work
-`@-` and on no agent commit.
-
-- **Solution**: with no agent commit to make, the Land moves the agent `main` to the newest agent
-  commit, the work commit's partner, when it descends from the agent `main`, so both repos show
-  the Land alike and `cycle push` publishes the two `main`s already in place. Nothing on `origin`
-  moves before the push, and the push's fold of the session tail into that commit keeps the
-  bookmark on it, jj carrying a bookmark through a rewrite.
-- **Acceptance check**: a cycle of `-s b` pairs landed locally has the agent `main` on the work
-  `main`'s partner, `main@origin` unmoved on both sides, and `cycle push -s b` publishes both, as
-  `land::tests::a_local_cycle_lands_locally_and_push_publishes_it` already checks for `-s w` rungs.
-- An agent commit that does not descend from the agent `main` is refused, naming it, rather than
-  moved over, since the agent-repo is a linear journal.
-- **The work `@` too** (wink + agent, 2026-11-29, at **feat: a cycle pushes each rung by
-  default**'s Land): `cycle land main -s b` moved the work `main` from `d599db2` to `fba4a26` and
-  left the work `@` on `d599db2`, so the validate and install that followed ran the tree before the
-  Land, until `jj new main`. The Land puts an empty work `@` on the target, so what follows runs
-  what landed, and the acceptance check adds the work `@` an empty child of the work `main`.
-- Likely a single-step cycle.
 
 ### fix: cycle land lands on a target only ahead of origin
 
@@ -514,6 +488,35 @@ so a new command is shaped by taste.
 - **Acceptance check**: the section exists, each item cites its cycle, and a command that departs
   from it is named there with why.
 
+### feat: land is the landing, and cycle finish is the whole sequence
+
+(wink + agent, 2026-11-29, at **fix: a local Land leaves both repos on the target**'s work `@`
+rung) To land is to make the commits at the cycle's bookmark part of the target, by a merge or a
+fast-forward, wink's definition. The Terminology stretches "Land" over the four steps sync,
+integrate, publish, and install, so the word names pushing and installing too, and phrases like "a
+Land made here" and "the Land's agent commit" mean a commit, a sequence, or the act, by context.
+`land.rs` named the cycle's tip `target`, where the Terminology's target is the bookmark, renamed
+`tip` in that rung.
+
+- **Solution**, open: one word per step.
+  - close: the cycle's last commit, a trapezoid's merge commit on the cycle's line, the target not
+    moved, `cycle close <target>`.
+  - land: the target moved to contain the cycle's commits, by fast-forward or `--merge`, `cycle land
+    <target>`.
+  - publish: the push of the target, both repos, `cycle push`.
+  - finish: the whole sequence, sync, land, publish, and install, `cycle finish <target>`, wink's
+    word (2026-11-29), "complete" already meaning shell completion and a pair's completion in
+    vc-x1.
+- The Terminology entry "Land" splits into land and finish, and each use of "Land" in the
+  agent-files and the README is read for which it means, the act, the sequence, or the commit,
+  the last becoming the landed commit or the landmark.
+- **Open**: whether `cycle finish` runs the install the config names or stops and names it, as
+  `cycle land` does today, the install being the project's task; and whether `cycle close --land`
+  becomes `--finish` or stays the landing alone.
+- **Acceptance check**: `cycle finish <target> -s b` syncs, lands, publishes, and installs or names
+  the install, the Terminology defines land and finish apart, and no "Land" in the agent-files
+  means a commit.
+
 ### agent-files(proposal): vc-x1 is the interface, jj the engine
 
 (wink + agent, 2026-10-28) The rule **jj, not git** says version-control operations use jj, but in
@@ -631,11 +634,6 @@ proposal adds it to `agent-data/code.md`:
   steps from earlier results, which a plan made up front would have to simulate, and one form
   everywhere outweighs a neater one in `land` alone.
 
-### A cycle should dogfood its own changes continuously
-
-(wink + agent, 2026-10-26) Every rung on a cycle should use `vc-x1-dev` for all operations that
-aren't broken.
-
 ### fix: cycle ladder takes a committed rung's new title
 
 (wink + agent, 2026-11-25, from **feat: the new cycle flow**) `cycle ladder` refuses while a
@@ -709,6 +707,9 @@ version the set's, and writes into this entry, each as a `####` change with its 
 - **agent-files(proposal): vc-x1 is the interface, jj the engine**, the rule **jj, not git**
   becoming vc-x1 in a cycle, a reach for raw jj a vc-x1 gap.
 - **A cycle should dogfood its own changes continuously**, every rung running `vc-x1-dev`.
+  - Made by **fix: a local Land leaves both repos on the target**'s rung **docs: a cycle runs its
+    own dev build** (wink, 2026-11-29), strongly recommended rather than required, the entry
+    retired there.
 - `custom.md` is committed or ignored, the user's choice (wink, 2026-11-18): optional, read first,
   and overriding, the rule saying what it does and not how it is tracked, with a suggestion and no
   requirement, commit it to share it with every clone, ignore it to keep it private, and a
@@ -5023,59 +5024,129 @@ own directory) are separate traversals over the same three values today, and fou
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### chore: the Todo is ordered for agent-files v0.3.1
+### fix: a local Land leaves both repos on the target
 
 #### Problem
 
-The next formal agent-files proposal, **agent-files(proposal): v0.3.1**, is one commit after its
-prep cycles, and `## Todo` did not say which those are: the entries the proposal named sat far
-below unrelated work, and the top ten mixed rule changes with vc-x1 fixes. Wink's aim for the
-run (2026-11-29) is a vc-x1 whose usage model is consistent and simple, which is the agent-files'
-at one remove, vc-x1 being the primary tool. Seven entries were finished or replaced and still
-listed.
+(wink + agent, 2026-11-21, from **feat: one cycle flow, plan, rungs, close**) After a local Land
+the work `main` is on the landed commit, ahead of origin, and the agent `main` is on its partner
+only sometimes. The Land moves it when it commits the agent `@` as the partner (`src/land.rs`,
+`bookmark_set("main", "@-")`), which it does when some rungs were `-s w`, and when every rung is a
+pair there is no agent commit to make and the agent `main` stays where it was until the push. Seen in wink's test workspace: a
+cycle of one `-s b` commit, `cycle land main -s b`, and `vc-x1 st -sb` showing `main` on the work
+`@-` and on no agent commit.
+
+The work `@` too (wink + agent, 2026-11-29, at **feat: a cycle pushes each rung by default**'s
+Land): `cycle land main -s b` moved the work `main` from `d599db2` to `fba4a26` and left the work
+`@` on `d599db2`, so the validate and install that followed ran the tree `main` was on before, until
+`jj new main`. `land::tests::a_local_cycle_lands_locally_and_push_publishes_it` checks the agent
+`main` for `-s w` rungs alone, and nothing checks the work `@`.
 
 #### Solution
 
-`## Todo` is reordered so the prep cycles are the entries above the proposal's, in the order wink
-agreed: the Land made predictable, the build directory, the vocabulary, the output, the scope
-simplification, the command shape written down, the set, `custom.md`, the dry runs, dogfooding,
-the ladder retitle, and the rename guard, then the proposal and **Drop the retired flags,
-subcommands, and positionals** after it. The rest keeps its order below.
+A local Land leaves both repos as the publish will: the work `main` on the landed commit, the
+agent `main` on its partner, and the work `@` on the target, so `cycle push` publishes what is
+already in place and what runs between the two, a test or the install, runs what landed.
 
-- **fix: a local Land moves the agent main in every case** becomes **fix: a local Land leaves both
-  repos on the target**, taking the work `@` this session's Land left behind.
-- **One spelling for a workspace's two shapes** folds into **feat: a plain repo is read, a
-  workspace is dual**.
-- Added: **docs: code.md states vc-x1's command shape**, a required value a positional when
-  practical among its items, and **feat: custom.md is committed or ignored, the user's choice**,
-  the proposal's `custom.md` item as an entry.
-- **agent-files(proposal): vc-x1 is the interface, jj the engine** joins this proposal, where it
-  was the next.
-- Retired, each replaced by later work:
-  - **every repo command takes -s, required**: reversed by **feat: every required argument is a
-    positional**, `-s` optional with a default, and its validate family is `check`.
-  - **Scope is a flag on every command, and push resolves its own bookmarks**: `-s` is a flag
-    everywhere and `push` takes `--bookmark`. Its `trunk()` tie-break moved into **A squash-push
-    test reads the live repo's bookmarks**, which linked to it, and its per-side exit bit is
-    **status prints a verdict per repo and exits with a bit per side**'s.
-  - **Support POR workspaces in vc-x1 push**: a writing command refuses a plain repo by **feat: a
-    plain repo is read, a workspace is dual**.
-  - **Get defaults from .vc-config in cli processing**: every command reads its default scope from
-    the config.
-  - **Nest the validate and fix commands**: `check` nests the validate family, and `fix-*` is
-    **A hyphenated subcommand becomes a command and a flag**'s.
-  - **A single-step cycle is two stages and one commit**: replaced by `cycle close --squash`.
-  - **Continuation notes leave the work-repo dirty after Land**: the notes go in the closing,
-    Close-out step 6.
+- The agent `main`: with no agent commit to make, every rung a pair, the Land reads the cycle's
+  tip's `ochid:` partners, takes the newest, and moves the agent `main` forward to it. One already
+  at it or past it is left, and one the partner does not descend from is refused with the other
+  checks, before anything moves, since the agent-repo is a linear journal.
+- The work `@`: after the fast-forward, an empty and undescribed work `@` off the landed line, the
+  tip not among its ancestors, is put on the target, jj abandoning the old one. A `@` holding
+  changes or a description is left where it is and named, and one already above the tip stays on
+  its line.
+- The names: `land.rs` calls the cycle's tip `tip` and the target `onto`, where `run` had named the
+  tip `target`, and the Todo entry **feat: land is the landing, and cycle finish is the whole
+  sequence** takes the wider question of what "Land" names.
+- The docs: [Land](agent-data/jj.md#cycle-bookmarks-create-and-land) step 2, `AGENTS.md`'s line on
+  what the Land commits, and the README's `cycle land` say both, and the continuation note's
+  `jj new <target>` workaround is gone.
+- Dogfooding, a rung inserted by wink: a session runs a newer dev build, strongly recommended and
+  the user's to decline, and a cycle that changes the tool it runs uses it for its own stages,
+  rungs, and Land, the **Dogfood** rule, in the Rules index and `versioning.md`'s Dev artifact
+  name. The agent-files draft is `v0.3.1-22`.
 
 #### Acceptance check
 
-`## Todo`'s top 28 are the agreed order, ending in the proposal and **Drop the retired flags**, no
-retired entry remains, no link points at one, and full validation passes, anchors included.
+- A cycle of `-s b` pairs landed locally has the agent `main` on the work `main`'s partner,
+  `main@origin` unmoved on both sides, and `cycle push -s b` then publishes both.
+- A partner the agent `main` does not reach is refused, nothing moved.
+- A Land whose empty work `@` is off the landed line leaves the work `@` an empty child of the target,
+  and one whose `@` holds changes leaves it where it is.
+- This cycle's own Land shows it: after `cycle land main -s b`, `vc-x1 st -s b` has the work
+  `main` on the landed commit, the agent `main` on its partner, and the work `@` on the work `main`,
+  with no `jj new`.
 
 #### Deliberation
 
-_None._
+- **A dirty work `@` is left, not refused**: a refusal would block a Land over unrelated work in
+  progress, which lands today. Naming it says what the install that follows will build.
+- **The newest partner**: a commit `cycle close --squash` made names every agent commit, 1:M, so the
+  partner taken is the head among them, the one the others lead to.
+- **Forward only**: the agent `main` past the partner is a session's later commits, already
+  published or not, and moving it back would lose them from `main`.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### fix: a local Land leaves both repos on the target opening
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### fix: a pair-only Land moves the agent main to the partner
+
+A Land whose rungs are all pairs has no agent commit to make, and it now moves the agent `main`
+forward to the cycle's tip's partner, the head among the agent commits the tip's `ochid:` trailers
+name. The agent `main` at the partner or past it is left, a session's later commits kept on it, and
+one the partner does not descend from is refused with the other checks, before anything moves. The
+move is a step with its dry-run line, and a local Land of `-s b` pairs now leaves the agent `main`
+where `cycle push` publishes it, as a Land of `-s w` rungs already did. Tests: the move, its dry
+run, and the publish after it, an agent `main` past the partner left, and a diverged one refused
+with neither repo moved.
+
+##### fix: a Land puts an empty work @ on the target
+
+After the fast-forward a Land puts the work `@` on the target when it is off the landed line, the
+cycle's tip not among its ancestors, and empty and undescribed, so the validate and install that
+follow run what landed with no `jj new`. A `@` holding work is left where it is and named, and one
+already above the tip, a line that goes on past it, stays on that line. The check is by the tip's
+change id, which the trailers update keeps when it rewrites the commit, and the step has its
+dry-run line. In `land.rs` the tip is `tip` and the target `onto`, `run`'s parameter and its
+helpers' renamed from `target`, which named the tip where the Terminology's target is the
+bookmark, and `agent_main_target` is `agent_main_partner`. Tests: an empty `@` on the old `main` put on the target, its dry run leaving it, and
+a `@` holding work left with its work.
+
+##### docs: the Land's docs say both repos are left on the target
+
+The docs say what a local Land now leaves. `jj.md`'s Land step 2 has the agent `main` moved to
+the tip's partner when every rung is a pair and an empty work `@` put on the landed commit, both
+`main`s then where the publish leaves them. `AGENTS.md`'s line on what the Land commits says the
+agent `main` moves when there is nothing to commit, and the README's `cycle land` gives the move,
+the work `@`, and their two refusals and leaves. The continuation note's `jj new <target>`
+workaround is gone, and the agent-files draft is `v0.3.1-22`, an agent-file having changed.
+
+##### docs: a cycle runs its own dev build
+
+Inserted (wink, 2026-11-29) after the session ran every step with the plain `vc-x1` while the
+dev build carrying this cycle's fix sat installed and unused. Running the dev build for a cycle's
+own commands is now the strongly recommended default, not a requirement: `versioning.md`'s Dev
+artifact name has the session run a newer dev build unless the user declines, and a **Dogfood**
+item says a cycle that changes the tool it runs uses it for its stages, rungs, and Land, the plain
+name the fallback when the dev build is broken for a step or the user says so. Acquaint step 3 and
+per-rung step 7 say the same, `AGENTS.md`'s Rules index lists it as **Dogfood**, and the rationale
+has the why. **A cycle should dogfood its own
+changes continuously** is retired, done by this rung.
+
+##### fix: a local Land leaves both repos on the target closing
+
+The acceptance check's three test items pass, `land::tests` 21 of 21, the pair-only move, the
+refusal of a partner off the agent `main`, an empty work `@` put on the target, and a `@` holding
+work left. Its last item, this cycle's own Land, is run at the Land with `vc-x1-dev`, the first
+Land under the Dogfood rule. The size row is the draft `v0.3.1-22`, 2097 lines, 12 more, and the
+continuation notes name what the next session checks.
 
 # References
 

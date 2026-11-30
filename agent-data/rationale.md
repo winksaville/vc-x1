@@ -873,6 +873,15 @@ retired, and only `vc-x1-dev` 0.85.21-2 stamped the `orepo:` form the set descri
 build's banner names the set it embeds, not the behavior the set expects, so the versions are
 compared and the choice is the user's.
 
+**The dev build is run, not only installed** (wink, 2026-11-29), strongly recommended rather than
+required, at **fix: a local Land leaves both repos on the target**: that session installed
+`vc-x1-dev` after every rung, as the flow asks, and ran every step with the plain `vc-x1`, so the
+cycle's fix to the Land would have gone untested by its own Land, the one test of it on a real
+workspace. A dev build is what a cycle's later rungs are meant to run, and asking only at acquaint
+let a session that skipped the acquaint never ask. "Must" was judged too strong, a broken dev
+build or the user's word being reason enough for the plain name, so the default flips and the
+exception is said.
+
 ### Agent-files version
 
 **An empty file named by the version** (wink, 2026-09-01) because a listing then shows the number
