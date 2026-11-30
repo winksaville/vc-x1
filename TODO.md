@@ -93,12 +93,12 @@ A local Land leaves both repos as the publish will: the work `main` on the lande
 agent `main` on its partner, and the work `@` on the target, so `cycle push` publishes what is
 already in place and what runs between the two, a test or the install, runs what landed.
 
-- The agent `main`: with no agent commit to make, every rung a pair, the Land reads the target's
+- The agent `main`: with no agent commit to make, every rung a pair, the Land reads the cycle's tip's
   `ochid:` partners, takes the newest, and moves the agent `main` forward to it. One already at it
   or past it is left, and one the partner does not descend from is refused before anything moves,
   naming both, since the agent-repo is a linear journal.
-- The work `@`: after the fast-forward, an empty and undescribed work `@` not already on the target
-  is put on it, `new_on`, jj abandoning the old one. A `@` holding changes or a description is left
+- The work `@`: after the fast-forward, an empty and undescribed work `@` off the landed line is
+  put on the target, `new_on`, jj abandoning the old one. A `@` holding changes or a description is left
   where it is and named, since moving it would carry work the Land was not asked about.
 - The docs: [Land](agent-data/jj.md#cycle-bookmarks-create-and-land) step 2 and the README's `cycle
   land` say both, and the Todo-note workaround, `jj new <target>` after a Land, goes.
@@ -108,7 +108,7 @@ already in place and what runs between the two, a test or the install, runs what
 - A cycle of `-s b` pairs landed locally has the agent `main` on the work `main`'s partner,
   `main@origin` unmoved on both sides, and `cycle push -s b` then publishes both.
 - A partner the agent `main` does not reach is refused, nothing moved.
-- A Land whose empty work `@` is off the target leaves the work `@` an empty child of the target,
+- A Land whose empty work `@` is off the landed line leaves the work `@` an empty child of the target,
   and one whose `@` holds changes leaves it where it is.
 - This cycle's own Land shows it: after `cycle land main -s b`, `vc-x1 st -s b` has the work
   `main` on the landed commit, the agent `main` on its partner, and the work `@` on the work `main`,
@@ -135,7 +135,7 @@ Todo entry moved into this block.
 ##### fix: a pair-only Land moves the agent main to the partner
 
 A Land whose rungs are all pairs has no agent commit to make, and it now moves the agent `main`
-forward to the target's partner, the head among the agent commits the target's `ochid:` trailers
+forward to the cycle's tip's partner, the head among the agent commits the tip's `ochid:` trailers
 name. The agent `main` at the partner or past it is left, a session's later commits kept on it, and
 one the partner does not descend from is refused with the other checks, before anything moves. The
 move is a step with its dry-run line, and a local Land of `-s b` pairs now leaves the agent `main`
@@ -145,8 +145,15 @@ with neither repo moved.
 
 ##### fix: a Land puts an empty work @ on the target
 
-`land::run` puts an empty, undescribed work `@` on the target after the fast-forward, and names a
-`@` it leaves, with tests for both.
+After the fast-forward a Land puts the work `@` on the target when it is off the landed line, the
+cycle's tip not among its ancestors, and empty and undescribed, so the validate and install that
+follow run what landed with no `jj new`. A `@` holding work is left where it is and named, and one
+already above the tip, a line that goes on past it, stays on that line. The check is by the tip's
+change id, which the trailers update keeps when it rewrites the commit, and the step has its
+dry-run line. In `land.rs` the tip is `tip` and the target `onto`, `run`'s parameter and its
+helpers' renamed from `target`, which named the tip where the Terminology's target is the
+bookmark, and `agent_main_target` is `agent_main_partner`. Tests: an empty `@` on the old `main` put on the target, its dry run leaving it, and
+a `@` holding work left with its work.
 
 ##### docs: the Land's docs say both repos are left on the target
 
@@ -572,6 +579,35 @@ so a new command is shaped by taste.
   and when a positional, found at **chore: the Todo is ordered for agent-files v0.3.1**.
 - **Acceptance check**: the section exists, each item cites its cycle, and a command that departs
   from it is named there with why.
+
+### feat: land is the landing, and cycle finish is the whole sequence
+
+(wink + agent, 2026-11-29, at **fix: a local Land leaves both repos on the target**'s work `@`
+rung) To land is to make the commits at the cycle's bookmark part of the target, by a merge or a
+fast-forward, wink's definition. The Terminology stretches "Land" over the four steps sync,
+integrate, publish, and install, so the word names pushing and installing too, and phrases like "a
+Land made here" and "the Land's agent commit" mean a commit, a sequence, or the act, by context.
+`land.rs` named the cycle's tip `target`, where the Terminology's target is the bookmark, renamed
+`tip` in that rung.
+
+- **Solution**, open: one word per step.
+  - close: the cycle's last commit, a trapezoid's merge commit on the cycle's line, the target not
+    moved, `cycle close <target>`.
+  - land: the target moved to contain the cycle's commits, by fast-forward or `--merge`, `cycle land
+    <target>`.
+  - publish: the push of the target, both repos, `cycle push`.
+  - finish: the whole sequence, sync, land, publish, and install, `cycle finish <target>`, wink's
+    word (2026-11-29), "complete" already meaning shell completion and a pair's completion in
+    vc-x1.
+- The Terminology entry "Land" splits into land and finish, and each use of "Land" in the
+  agent-files and the README is read for which it means, the act, the sequence, or the commit,
+  the last becoming the landed commit or the landmark.
+- **Open**: whether `cycle finish` runs the install the config names or stops and names it, as
+  `cycle land` does today, the install being the project's task; and whether `cycle close --land`
+  becomes `--finish` or stays the landing alone.
+- **Acceptance check**: `cycle finish <target> -s b` syncs, lands, publishes, and installs or names
+  the install, the Terminology defines land and finish apart, and no "Land" in the agent-files
+  means a commit.
 
 ### agent-files(proposal): vc-x1 is the interface, jj the engine
 
