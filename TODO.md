@@ -13,14 +13,6 @@ acquaint, acted on, and reset to `_None._` by the reader.
 - The messages: our `m-13-3`, `m-14-1`, and `m-15-1` were pushed. `m-15-1` owes a line giving the
   sha-link of **feat: a clone per member, the remote as the mutex**, which `main@origin` now holds,
   wink's to say when, and `m-13` is io-uring-x1's to close.
-- **fix: cycle land lands on a target only ahead of origin** is closed as a trapezoid on `main` and
-  draft-pushed, not landed, by wink's word. Its closing was not reviewed before its commit, so
-  wink's review comes first, then the Land on wink's go, by `vc-x1-dev`: `vc-x1-dev cycle land main
-  -s b --push`, then `cargo xtask install --release`. Check: `main` at the closing merge on both
-  sides and on origin, the cycle bookmark gone locally and on origin, and `vc-x1 -V` naming it.
-- A stray agent commit, `tunoyovv` (`21cf0755`, 2026-10-26), undescribed with changes, no bookmark
-  and on no remote, found at this session's acquaint: wink's to read by `jj -R .agent-session show
-  tunoyovv` and keep or abandon.
 - The rename test workspaces, left for wink (2026-11-29): `~/tmp/t31-gh-pub2`, its directory
   `t31-gh-pub2`, its remotes `winksaville/t31-gh-pub2.work` and `t31-gh-pub2.agent-session`, its
   agent directory `.agent-session`. Its earlier renames predate the former keys, so `check desc`
@@ -60,7 +52,156 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### feat: push only publishes
+
+#### Problem
+
+(wink + agent, 2026-11-10, rewritten 2026-11-30) A push changes the repos it publishes. Its agent
+half commits the journal as the partner or folds it into one, its work half restamps a trailer and
+moves the bookmark onto `@-` or creates one there, and a work `@` holding changes or a `@-` with no
+trailer is refused. So what goes out is not what was there when the push was asked for, and a push
+cannot be read as the one thing it says.
+
+#### Solution
+
+A push sends bookmarks to `origin` where they stand and does nothing else, in one repo or both by
+`-s`, through jj-lib and never by spawning `jj`.
+
+- Nothing local changes: no commit, fold, restamp, or bookmark moved. The one exception is asked
+  for by name, `--named NAME=REV`, jj's, which makes a new bookmark at one commit and pushes it.
+- One function publishes, and `push` is that function alone. `cycle push`, a stage's `--push`,
+  and `squash-push` each do their own act, the fold among them, place their bookmarks, and call it.
+- No repo need be clean. The agent `@` never is, since Claude Code writes after the agent's last
+  command, and that tail goes into the next agent commit.
+- What is pushed is named as `jj git push` names it: `-b`, repeatable and comma-separated, and
+  `-r`, the bookmarks at those commits, each resolved in every repo of the scope.
+- With neither it is jj's default, the bookmarks of the `@` line ahead of their remote, so the
+  cycle's bookmark in the work-repo and `main` in the agent-repo. More than one in a repo is
+  refused, listing them for `-b`.
+- A commit going out is described and not conflicted, the checks `jj git push` makes and jj-lib
+  leaves to its caller.
+- A bookmark ahead of its remote, or new, is pushed, and one level with it is said to be. One
+  behind or sideways is asked about, `--yes` answering.
+- A pair's links hold on the remote: a pair's push, a stage's `--push` or `cycle push` with
+  `-s b`, checks that each work commit going out names agent commits the agent `main` reaches,
+  else it is refused, naming `commit -s a --covers`.
+- The agent-files: At rest's "clean" is the work `@` alone, and "push folds the journal while
+  unpublished" goes.
+
+#### Acceptance check
+
+Each is run with the dev build, and all four pass:
+
+- The test **push_changes_nothing_local** passes: with changes in the work `@` and the agent `@`,
+  `push -s b` leaves every local bookmark, and the `@` and `@-` of both repos, at the commit ids
+  they had, and only the remote bookmarks move.
+- `scripts/cycle-rehearsal.sh` passes, so every stage that pushes still publishes what it did.
+- `vc-x1-dev push -h` shows `-b`, `-r`, and `--named` with jj's meanings, and no option that
+  moves a bookmark.
+- This cycle's own rungs, from **feat: push publishes bookmarks where they stand** on, are
+  draft-pushed by `vc-x1-dev`, and after each the agent `@` still holds its tail.
+
+#### Deliberation
+
+- The stages first: the rung before push is stripped makes each stage place its own bookmarks.
+  - Six callers lean on push to do it, `commit --push`, `cycle push`, and `cycle land --push`
+    among them, the agent `main` set at the partner being the one move no stage makes today.
+  - Placed first, the move is harmless while push still makes it, so every rung validates.
+- The command stays `vc-x1 push`: `repo push` and `bookmark push` were weighed and left.
+  - What a push sends is more than bookmarks, a tag at a Land being asked for already, so
+    `bookmark push` would be too narrow, and `repo` holds verbs on a workspace as a directory.
+  - It matches `jj git push`, so its selectors mean what a jj user expects, and with several
+    kinds of selector none is required, so the positional rule asks for none.
+  - Nothing is retired, so the docs change what push does and rename nothing.
+- A selector is resolved in each repo of the scope, as the `bookmark` verbs resolve a name.
+  - It replaces the plan's first form, the agent side pushing `main` whatever was named, a
+    special case no other command has.
+  - A name one repo of the scope lacks is said and skipped there, and one no repo has is refused,
+    so a mistyped name never passes.
+- The default is jj's, guarded: a bare `push` sends the one bookmark of the `@` line ahead of its
+  remote, in each repo, after a line naming it.
+  - Two in one repo, a cycle's bookmark and a `main` landed locally, would publish a Land with no
+    target named, so more than one is refused, as an ambiguous line is today.
+  - A line with none ahead says so and exits clean.
+- A new name is made by `--named NAME=REV` alone, as jj makes one, and `-r` stays a selector.
+  - Naming a commit and pushing it is common, and it is today's "a new name, created there" under
+    jj's spelling. It is built as what it is, `bookmark create`'s function and then the
+    publishing function, so push itself still changes nothing.
+  - A name in use is refused, naming `bookmark move`, so `--named` never moves a bookmark, and
+    `-r` at a commit with no bookmark is refused, naming `--named`.
+  - `REV` is resolved in each repo of the scope, as `bookmark create` resolves it, so it is in
+    practice `-s w` or `-s p`.
+  - Left out are jj's `-c`, whose name jj invents, `--all`, `--tracked`, `--deleted`, and the
+    `--allow-*` flags, each added when a case asks.
+  - Tags are left to the tag a Land makes: `-t` is kept free for it, and a shortcut that makes a
+    tag and pushes it is weighed there.
+- One publishing function, and the pair check outside it, in the pair's push.
+  - The function holds the commit checks, the comparison with the remote, the question, and the
+    jj-lib push. Today `squash-push` and several stages each call the jj-lib push with their own
+    forced-push detection.
+  - So `--push` means one thing everywhere, this command's act and then the function.
+  - The pair check reads every commit going out, not the tip alone. A `rung commit -s w` names
+    the agent `@`, which `commit -s a --covers` commits under the same change id, so a covered
+    ladder passes and an uncovered one is refused before anything is sent.
+  - It replaces the restamp and the journal committed as the partner, both changes to a commit.
+- The rename of `squash-push` to `squash --push` is left to **A hyphenated subcommand becomes a
+  command and a flag**, which asks about it first. Here it only calls the one function.
+- Backward is the forced push's rule, not a new one: behind and sideways are both asked about, the
+  question naming which and how many commits `origin` loses.
+  - A stage's draft push still asks, and a Land's still refuses.
+  - No target is special-cased, `main` among them, a target being stored nowhere.
+  - We think jj-lib's push expects the remote where we last saw it, so a backward push cannot drop
+    commits fetched by no one here. A test confirms it.
+- The `--step` flag stays, its one gate left between the work push and the agent push.
+- The measurement the entry asked for is dropped: push never touches the agent `@`, so whether
+  the agent publishes by `push` or `squash-push` is no longer a question of what push folds.
+- The agent-files change is the local draft's next suffix, `v0.3.1-23`, made in the docs rung with
+  `CONTRIBUTING.md`'s line, as the cycles before this one did.
+- The version advances by a patch, the default, though the command's behavior changes.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: push only publishes opening
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### refactor: a stage places bookmarks before a push
+
+A stage that pushes leans on push to set the agent `main` at the partner, and some on it to set the
+work bookmark. Each sets what it publishes before it calls push, so push's own moves do nothing.
+
+##### feat: push publishes bookmarks where they stand
+
+Push commits the journal, folds it, restamps a trailer, and moves or creates a bookmark. All of it
+goes, with the refusals that guarded it, leaving one publishing function that refuses a commit
+undescribed or conflicted. `squash-push` and every stage call it, and a pair's push refuses links
+the agent `main` does not reach.
+
+##### feat: push names bookmarks as jj git push does
+
+One bookmark is named by `--bookmark`, and `-r` names a commit to move it to. `-b` takes several,
+repeated or comma-separated, `-r` selects the bookmarks at its commits, `--named NAME=REV` makes a
+new one, and a bare `push` takes jj's default, each resolved in every repo of the scope and all
+checked before any is sent.
+
+##### feat: push asks before a move that is not forward
+
+A forced push is detected as one case, the remote not an ancestor. Ahead, level, behind, and
+sideways are told apart, level saying so and exiting clean, and behind and sideways each asked
+about by name with the commits `origin` loses.
+
+##### docs: a push changes no commit
+
+The agent-files, `README.md`, and the help still describe a push that folds and moves. They say
+what it does now, At rest's "clean" becomes the work `@` alone, and the agent-files draft takes its
+next suffix.
+
+##### feat: push only publishes closing
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -120,26 +261,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### push only publishes
-
-(wink + agent, 2026-11-10) `push`'s agent half folds the journal into an unpublished partner, or
-commits it as the partner, before it pushes `main`, so a push changes a commit. A push should only
-publish, the fold being `squash-push`'s. The agent `@` is always dirty: Claude Code writes after
-the agent's last command, so a tail is left whatever the agent runs, and it goes into the next
-agent commit, of the next rung, cycle, or session. Spawning a delayed capture was tried and dropped,
-its races and hand-off files costing more than housekeeping is worth.
-
-- `push` loses its fold and its commit of the journal, and refuses a pair whose agent half is not
-  committed, naming `commit -s a`.
-- Whether the agent publishes by `push` or by `squash-push` is decided by measurement, wink leaning
-  to `squash-push` to keep each rung's housekeeping in its own commit. Over a few rungs, record the
-  agent `@`'s entries and bytes before each publish, what `squash-push` folds and `push` leaves
-  forward, and at the next acquaint, the tail neither catches, each against its rung's agent commit.
-  The first sample: rung 4's agent commit is 470 entries, 813 KB, and what followed it to the
-  session's end 16 entries, 18 KB, mostly the records Claude Code writes after the agent stops.
-- The agent-files: At rest's "clean" is the work `@` alone, the agent `@` is never clean and
-  carries forward, and rung 4's "push folds the journal while unpublished" goes.
 
 ### Land validates and installs before the main push
 
@@ -450,7 +571,7 @@ so a new command is shaped by taste.
     options in alphabetical order**.
   - A command prints what changed and what is the user's to decide, and `-v` how, from **feat: a
     command run as a step reports to its caller**.
-  - A verb does one thing, a push only publishes, from **push only publishes**.
+  - A verb does one thing, a push only publishes, from **feat: push only publishes**.
   - A retired spelling is refused naming its replacement, until **Drop the retired flags,
     subcommands, and positionals**.
 - **Open**: `commit --title --body`, kept two flags by wink (2026-11-28), looked at again as the
@@ -4996,89 +5117,6 @@ own directory) are separate traversals over the same three values today, and fou
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### fix: cycle land lands on a target only ahead of origin
-
-#### Problem
-
-(wink + agent, 2026-11-29, found on a flight at **feat: a cycle pushes each rung by default**'s
-Land) `cycle land main -s b` refused with `main` ahead of `main@origin`, the earlier cycle's Land
-made here and not yet published, so a second cycle cannot land locally until the first is pushed,
-which a session without a connection cannot do. `not_at_origin` in `src/land.rs` refuses every
-target not where its `origin` is, behind, diverged, and ahead alike.
-
-- **Solution**, open: a target only ahead of its `origin`, `main@origin` an ancestor of it, is
-  landed on as any other, since `origin` ⊂ target ⊂ the cycle keeps the later publish a
-  fast-forward. Behind and diverged keep their refusals, naming `sync` and the reconcile.
-- **Open**: whether the Land says the target was already ahead, so the publish that follows is of
-  more than one cycle, and whether `cycle push -s b` then publishes the stack in one push.
-- **Acceptance check**: a test lands a cycle, then a second on top with no push between, `main`
-  at the second's commit and `main@origin` unmoved, and one push then fast-forwards origin to it;
-  a target behind or diverged is still refused, naming its way on.
-
-#### Solution
-
-`land::check_origin` is the one check of a Land's target against its `origin`, shared by
-`land::plan` and `cycle.rs`'s `land_checks` in place of their two `remote != local` refusals. A
-target where its `origin` is, or only ahead of it, `main@origin` an ancestor of it, is landed on,
-and one ahead says how many commits are not yet published, so the publish that follows is known to
-carry more than this cycle, which answers the first open question. A target behind, diverged, or
-absent on `origin` keeps its refusal and its way on, `not_at_origin`'s wording, now private and
-without its ahead case. `cycle push -s b` already published the target where it is, so the stack
-goes in one push, which answers the second, and the test shows it. `README.md` and `agent-data/jj.md`
-say so.
-
-#### Acceptance check
-
-A test lands a cycle, then a second on top with no push between: `main` at the second's commit,
-`main@origin` unmoved, and one `cycle push` then fast-forwards origin to it. A target behind or
-diverged is still refused, naming its way on.
-
-#### Deliberation
-
-- Absent on `origin`: still refused. A target never published has nothing a later publish
-  fast-forwards from, and a new release branch is pushed first, `push -r <target>`.
-- The agent side has no `origin` check of its own, so its `main` follows the work side's, each
-  Land moving it forward, and `squash-push -s b` folds the tail into the last Land's agent commit.
-- `landed_here` is unaffected: the second cycle's bookmark is not at the target, so the second
-  Land is made, not taken for a first one stopped before its publish.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### fix: cycle land lands on a target only ahead of origin opening
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### fix: a Land onto a target ahead of origin is made
-
-`land::check_origin` is the one check of a Land's target against its `origin`, called by
-`land::plan` and by `cycle.rs`'s `land_checks` in place of their own `remote != local` refusals. A
-target where its `origin` is passes, one only ahead passes and says how many commits are not yet
-published, and one behind, diverged, or absent there is refused by `not_at_origin`, now private,
-its ahead wording gone since nothing reaches it. `a_second_land_stacks_on_one_not_yet_published`
-is the acceptance check: two Lands with no push between, origin unmoved, then one `cycle push`
-fast-forwarding it to the second. `a_target_off_its_origin_names_the_way_on` now lands the ahead
-target, and `a_land_is_refused_before_anything_moves` refuses a diverged one where it refused an
-ahead one.
-
-##### docs: a Land's target may be ahead of origin
-
-`README.md`'s `cycle land` section and `agent-data/jj.md`'s Land sequence say a target only ahead
-of its `origin`, a Land made here and not yet published, is landed on, the Land saying how many
-commits the next publish carries, so one push fast-forwards `origin` over every Land made offline,
-and that a target behind, diverged, or absent on `origin` is refused naming its way on. The other
-mentions of a `main` off its `origin`, the opening's warning and `cycle push`, were already right.
-
-##### fix: cycle land lands on a target only ahead of origin closing
-
-The acceptance check passed, `a_second_land_stacks_on_one_not_yet_published` with the behind and
-diverged refusals, the record finalized, and the agent-files size row added for `jj.md`'s 4 lines,
-the `v0.3.1-22` column updated in place since no draft version was cut. The closing was committed
-without its review, by wink's word, "finish the cycle but do not land", which covers the closing
-and its draft push and not the Land.
 
 # References
 

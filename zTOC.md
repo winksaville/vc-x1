@@ -4,10 +4,13 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (done) [fix: cycle land lands on a target only ahead of origin opening](TODO.md#fix-cycle-land-lands-on-a-target-only-ahead-of-origin-opening)
-- 1 (done) [fix: a Land onto a target ahead of origin is made](TODO.md#fix-a-land-onto-a-target-ahead-of-origin-is-made)
-- 2 (done) [docs: a Land's target may be ahead of origin](TODO.md#docs-a-lands-target-may-be-ahead-of-origin)
-- 3 (done) [fix: cycle land lands on a target only ahead of origin closing](TODO.md#fix-cycle-land-lands-on-a-target-only-ahead-of-origin-closing)
+- 0 (done) [feat: push only publishes opening](TODO.md#feat-push-only-publishes-opening)
+- [refactor: a stage places bookmarks before a push](TODO.md#refactor-a-stage-places-bookmarks-before-a-push)
+- [feat: push publishes bookmarks where they stand](TODO.md#feat-push-publishes-bookmarks-where-they-stand)
+- [feat: push names bookmarks as jj git push does](TODO.md#feat-push-names-bookmarks-as-jj-git-push-does)
+- [feat: push asks before a move that is not forward](TODO.md#feat-push-asks-before-a-move-that-is-not-forward)
+- [docs: a push changes no commit](TODO.md#docs-a-push-changes-no-commit)
+- [feat: push only publishes closing](TODO.md#feat-push-only-publishes-closing)
 
 ## The TOC
 
