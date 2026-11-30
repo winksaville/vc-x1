@@ -13,7 +13,9 @@
 //!   as merged and left as they are.
 //! - [`run`] lands what the plan names: a conflicted target is refused,
 //!   the agent `@` is committed with one `ochid:` per work commit naming
-//!   it, oldest first, the trailers the cycle's commits carry are updated
+//!   it, oldest first, or with none naming it, every rung a pair, the
+//!   agent `main` is moved forward to the target's partner, [`agent_main_target`],
+//!   the trailers the cycle's commits carry are updated
 //!   by [`crate::trailers::update`], an older commit's `ocid:` and
 //!   `pcid:` giving way to `orepo:`, `--onto` is fast-forwarded, and the cycle's bookmark is deleted, `--skip`
 //!   keeping a side. A dry run makes every
@@ -433,9 +435,61 @@ fn land_agent_desc(
     Ok(Some(with_ochids(&text, repo_url_for(work)?, &values)))
 }
 
+/// Where a Land with no agent commit to make moves the agent `main`:
+/// the newest agent commit `target`'s `ochid:` trailers name, the head
+/// among them, when it is ahead of the agent `main`. `None` when the
+/// target names none, or the agent `main` is at it or past it, since
+/// moving back would drop a session's later commits from `main`. One
+/// the agent `main` does not reach is refused, the agent-repo being a
+/// linear journal.
+fn agent_main_target(
+    pair: &crate::pair::Pair,
+    label: &str,
+    target: &str,
+) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let agent = pair.agent.as_path();
+    let named: Vec<String> = crate::desc_helpers::extract_ochids(&jj::desc_of(&pair.work, target)?)
+        .iter()
+        .map(|o| extract_bare_id(o).to_string())
+        .collect();
+    if named.is_empty() {
+        return Ok(None);
+    }
+    let heads = jj::cids_of(agent, &format!("heads({})", named.join(" | "))).map_err(|e| {
+        format!(
+            "{label}: the agent commits {target} names, {}, do not resolve in {}: {e}",
+            named.join(", "),
+            agent.display()
+        )
+    })?;
+    let [partner] = heads.as_slice() else {
+        return Err(format!(
+            "{label}: the agent commits {target} names, {}, are not one line, so which is the \
+             partner is not known",
+            named.join(", ")
+        )
+        .into());
+    };
+    let main = jj::cid_of(agent, "main")?;
+    if jj::matches(agent, &format!("{partner} & ::{main}"))? {
+        return Ok(None);
+    }
+    if !jj::matches(agent, &format!("{main} & ::{partner}"))? {
+        return Err(format!(
+            "{label}: the agent main is at {} and the partner {} does not descend from it, so \
+             the agent main is not moved over it: reconcile the agent repo first",
+            short(&main),
+            short(partner)
+        )
+        .into());
+    }
+    Ok(Some(partner.clone()))
+}
+
 /// Land what `land` plans onto `target`, named `what` in messages:
 /// refuse a conflicted target, commit the agent `@` when the cycle's
-/// commits name it, fast-forward `onto` to it, delete the cycle's
+/// commits name it, else move the agent `main` to the target's partner,
+/// fast-forward `onto` to it, delete the cycle's
 /// bookmark, `--skip` keeping a side, and with `land.push` publish it,
 /// `scope` saying which repos, and delete on `origin` too. A dry run
 /// makes every check and says each step, and does none.
@@ -491,6 +545,13 @@ pub(crate) fn run(
         Some(pair) => land_agent_desc(pair, label, onto_cid, target)?,
         None => None,
     };
+    // Every rung a pair, no agent commit to make: the agent `main`
+    // moves to the target's partner, so both repos are left as the
+    // publish will leave them.
+    let agent_main = match (&pair, &agent_desc) {
+        (Some(pair), None) => agent_main_target(pair, label, target)?,
+        _ => None,
+    };
     if let (Some(pair), Some(desc)) = (&pair, &agent_desc) {
         info!(
             "{label}:{tag} commit the agent @ {} as the partner, in {}:\n{desc}",
@@ -507,6 +568,16 @@ pub(crate) fn run(
                 snapshot.restore(label, e.as_ref());
                 return Err(e);
             }
+        }
+    }
+    if let (Some(pair), Some(partner)) = (&pair, &agent_main) {
+        info!(
+            "{label}:{tag} move the agent main from {} to the partner {}",
+            short(&jj::cid_of(&pair.agent, "main")?),
+            short(partner)
+        );
+        if !dry {
+            ctx.session(&pair.agent)?.bookmark_set("main", partner)?;
         }
     }
     // By change id, since restamping a commit's trailers changes its SHA.
@@ -835,6 +906,134 @@ mod tests {
             jj::is_empty(&fx.bot, "@").expect("empty"),
             "the journal folded"
         );
+    }
+
+    /// A cycle held local whose commits are each a pair, `-s b`, so no
+    /// work commit names the agent `@`. The rung's partner, the agent
+    /// commit its `ochid:` names.
+    fn local_pair_cycle(fx: &Fixture) -> String {
+        fs::write(fx.work.join("opening.txt"), "opening\n").expect("write");
+        jj_ok(&fx.work, &["bookmark", "create", "feat-a-cycle", "-r", "@"]);
+        vc_commit(
+            fx,
+            &[
+                "-s",
+                "b",
+                "--title",
+                "feat: a cycle opening",
+                "--body",
+                "Why.",
+            ],
+        );
+        fs::write(fx.work.join("rung.txt"), "rung\n").expect("write");
+        vc_commit(
+            fx,
+            &["-s", "b", "--title", "feat: a rung", "--body", "The rung."],
+        );
+        commit_id(&fx.bot, "@-")
+    }
+
+    /// A Land of `-s b` pairs, no agent commit to make, moves the agent
+    /// `main` to the rung's partner, origin unmoved on both sides, and
+    /// `push` then publishes both. Its dry run moves nothing.
+    #[test]
+    fn a_pair_only_land_moves_the_agent_main_to_the_partner() {
+        let fx = Fixture::new("land-pairs");
+        let partner = local_pair_cycle(&fx);
+        let agent_main = commit_id(&fx.bot, "main");
+        assert_ne!(agent_main, partner, "the commits leave the agent main");
+        let main_origin = commit_id(&fx.work, "main@origin");
+        let agent_origin = commit_id(&fx.bot, "main@origin");
+
+        let args = ["-s", "b", "--onto", "main"];
+        let mut dry = args.to_vec();
+        dry.push("--dry-run");
+        land(&mut test_ctx(), &local_land_params(&fx, &dry)).expect("planned");
+        assert_eq!(
+            commit_id(&fx.bot, "main"),
+            agent_main,
+            "a dry run moves nothing"
+        );
+
+        land(&mut test_ctx(), &local_land_params(&fx, &args)).expect("landed");
+        assert_eq!(commit_id(&fx.bot, "main"), partner);
+        assert_eq!(commit_id(&fx.work, "main@origin"), main_origin);
+        assert_eq!(commit_id(&fx.bot, "main@origin"), agent_origin);
+        let partner_chid = chid(&fx.bot, &partner);
+
+        let tip = commit_id(&fx.work, "main");
+        crate::push::push(
+            &mut test_ctx(),
+            &crate::push::PushParams {
+                revision: None,
+                bookmark: Some("main".to_string()),
+                repo: Some(fx.work.clone()),
+                scope: RepoScope::Sides(Scope(vec![Side::Work, Side::Bot])),
+                step: false,
+                dry_run: false,
+                yes: true,
+                forced: crate::common::ForcedPush::Ask,
+            },
+        )
+        .expect("published");
+        assert_eq!(commit_id(&fx.work, "main@origin"), tip);
+        assert_eq!(chid(&fx.bot, "main@origin"), partner_chid);
+    }
+
+    /// An agent `main` already past the partner, a session's later
+    /// commit, is left where it is.
+    #[test]
+    fn an_agent_main_past_the_partner_is_left() {
+        let fx = Fixture::new("land-pairs-past");
+        local_pair_cycle(&fx);
+        jj_ok(&fx.bot, &["commit", "-m", "later"]);
+        jj_ok(&fx.bot, &["bookmark", "set", "main", "-r", "@-"]);
+        let later = commit_id(&fx.bot, "main");
+
+        land(
+            &mut test_ctx(),
+            &local_land_params(&fx, &["-s", "b", "--onto", "main"]),
+        )
+        .expect("landed");
+        assert_eq!(commit_id(&fx.bot, "main"), later);
+    }
+
+    /// A partner the agent `main` does not reach is refused before
+    /// anything moves, on either side.
+    #[test]
+    fn a_partner_off_the_agent_main_is_refused() {
+        let fx = Fixture::new("land-pairs-off");
+        local_pair_cycle(&fx);
+        let work_main = commit_id(&fx.work, "main");
+        jj_ok(
+            &fx.bot,
+            &["new", "main@origin", "--no-edit", "-m", "elsewhere"],
+        );
+        jj_ok(
+            &fx.bot,
+            &[
+                "bookmark",
+                "set",
+                "main",
+                "-r",
+                "description(substring:elsewhere)",
+                "--allow-backwards",
+            ],
+        );
+        let elsewhere = commit_id(&fx.bot, "main");
+
+        let err = land(
+            &mut test_ctx(),
+            &local_land_params(&fx, &["-s", "b", "--onto", "main"]),
+        )
+        .expect_err("refused");
+        assert!(
+            err.to_string().contains("does not descend from it"),
+            "{err}"
+        );
+        assert_eq!(commit_id(&fx.work, "main"), work_main);
+        assert_eq!(commit_id(&fx.bot, "main"), elsewhere);
+        assert!(jj::local_bookmark_exists(&fx.work, "feat-a-cycle").expect("local"));
     }
 
     /// With hosted origins a Land leaves the rungs' trailers as made,

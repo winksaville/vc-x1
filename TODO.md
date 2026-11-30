@@ -134,9 +134,14 @@ Todo entry moved into this block.
 
 ##### fix: a pair-only Land moves the agent main to the partner
 
-`land::run` with no agent commit to make moves the agent `main` forward to the target's newest
-partner, refusing one the agent `main` does not reach, with tests for the move, the leave, and the
-refusal.
+A Land whose rungs are all pairs has no agent commit to make, and it now moves the agent `main`
+forward to the target's partner, the head among the agent commits the target's `ochid:` trailers
+name. The agent `main` at the partner or past it is left, a session's later commits kept on it, and
+one the partner does not descend from is refused with the other checks, before anything moves. The
+move is a step with its dry-run line, and a local Land of `-s b` pairs now leaves the agent `main`
+where `cycle push` publishes it, as a Land of `-s w` rungs already did. Tests: the move, its dry
+run, and the publish after it, an agent `main` past the partner left, and a diverged one refused
+with neither repo moved.
 
 ##### fix: a Land puts an empty work @ on the target
 
