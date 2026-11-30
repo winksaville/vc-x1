@@ -113,10 +113,15 @@ clobbers the binary consumers are running. The package keeps its plain name thro
   ([The per-rung flow](../AGENTS.md#the-per-rung-flow)).
 - **Which build runs**: for this project's artifact or another project's tool the session runs,
   `vc-x1` the common one, acquaint reports `<tool> -V` and `<tool>-dev -V`. A dev build newer than
-  the plain name is the user's to choose, and the choice holds for the session, since the
-  agent-files may describe what only the dev build does. Otherwise the session runs the plain name,
-  since a dev build no newer is one an earlier cycle left behind
-  ([why](rationale.md#tools-the-session-runs)).
+  the plain name is the one the session runs, strongly recommended and the user's to decline, and
+  the choice holds for the session, since the agent-files may describe what only the dev build
+  does. Otherwise the session runs the plain name, since a dev build no newer is one an earlier
+  cycle left behind ([why](rationale.md#tools-the-session-runs)).
+- **Dogfood**: a cycle that changes the tool it runs is strongly recommended to run its own dev
+  build for its own commands, its stages, rungs, and Land, so each step runs the code the rung
+  before it committed and the cycle's own Land tests a change to the Land. An install that is never
+  run tests nothing. The plain name is the fallback when the dev build is broken for a step, said
+  when it is used, or when the user says so ([why](rationale.md#tools-the-session-runs)).
 - **Promotion**: plain `<name>` updates only at Land, by the install task's release build, from
   what is on the target.
 - **Which binary**: the install task names the build it installs, so the release build, the one

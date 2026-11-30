@@ -8,6 +8,7 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 1 (done) [fix: a pair-only Land moves the agent main to the partner](TODO.md#fix-a-pair-only-land-moves-the-agent-main-to-the-partner)
 - 2 (done) [fix: a Land puts an empty work @ on the target](TODO.md#fix-a-land-puts-an-empty-work--on-the-target)
 - 3 (done) [docs: the Land's docs say both repos are left on the target](TODO.md#docs-the-lands-docs-say-both-repos-are-left-on-the-target)
+- 4 (done) [docs: a cycle runs its own dev build](TODO.md#docs-a-cycle-runs-its-own-dev-build)
 - [fix: a local Land leaves both repos on the target closing](TODO.md#fix-a-local-land-leaves-both-repos-on-the-target-closing)
 
 ## The TOC

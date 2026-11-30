@@ -145,6 +145,9 @@ silently.
   ([Conventional-commit shape](agent-data/prose.md#conventional-commit-shape-ladder--commit)).
 - Alert on unwrap: say so when introducing an `unwrap` / `expect` / `unwrap_or*` site, with its
   `// OK: ...` comment ([`// OK` comments](agent-data/code.md#-ok--comments-on-unwrap-calls-rust)).
+- Dogfood: a cycle that changes the tool it runs runs its own dev build for its stages, rungs, and
+  Land, strongly recommended, the plain name the fallback
+  ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)).
 
 ## Acquaint
 
@@ -157,7 +160,8 @@ in this order ([why](agent-data/rationale.md#acquaint)):
 2. Hooks: `bash agent-data/hooks.sh check`, and what it finds missing, different, or
    unregistered is reported for the user to install ([Working practices](#working-practices)).
 3. Tools: `vc-x1 -V` and `vc-x1-dev -V`, both reported, and a dev build newer than the plain one
-   is the user's to choose ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)).
+   is the one the session runs, strongly recommended and the user's to decline
+   ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)).
 4. Repo check: look at each repo of the workspace for the four findings below, and report what is
    found before anything else. Nothing is opened, pushed, rebased, committed, or discarded until
    the user says how to proceed.
@@ -370,7 +374,8 @@ status` says where the cycle stands and which rung is next:
    none current, so no marker is typed or flipped, and `rung next` starts the next. The end is
    `vc-x1 cycle close <target> -s b`, `--linear`, or `--squash` ([Cycle shape](#cycle-shape),
    [Close-out](#close-out)). A rung that changes the artifact then installs its dev build again, so
-   the next rung runs the committed code, not the working copy's
+   the next rung runs the committed code, not the working copy's, and the cycle's own commands run
+   `vc-x1-dev`, strongly recommended
    ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). Then, by step 5's word, the
    turn stops or the next rung begins at its step 0.
 

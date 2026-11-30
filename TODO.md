@@ -161,6 +161,18 @@ agent `main` moves when there is nothing to commit, and the README's `cycle land
 the work `@`, and their two refusals and leaves. The continuation note's `jj new <target>`
 workaround is gone, and the agent-files draft is `v0.3.1-22`, an agent-file having changed.
 
+##### docs: a cycle runs its own dev build
+
+Inserted (wink, 2026-11-29) after the session ran every step with the plain `vc-x1` while the
+dev build carrying this cycle's fix sat installed and unused. Running the dev build for a cycle's
+own commands is now the strongly recommended default, not a requirement: `versioning.md`'s Dev
+artifact name has the session run a newer dev build unless the user declines, and a **Dogfood**
+item says a cycle that changes the tool it runs uses it for its stages, rungs, and Land, the plain
+name the fallback when the dev build is broken for a step or the user says so. Acquaint step 3 and
+per-rung step 7 say the same, `AGENTS.md`'s Rules index lists it as **Dogfood**, and the rationale
+has the why. **A cycle should dogfood its own
+changes continuously** is retired, done by this rung.
+
 ##### fix: a local Land leaves both repos on the target closing
 
 Closing out the cycle.
@@ -727,11 +739,6 @@ proposal adds it to `agent-data/code.md`:
   steps from earlier results, which a plan made up front would have to simulate, and one form
   everywhere outweighs a neater one in `land` alone.
 
-### A cycle should dogfood its own changes continuously
-
-(wink + agent, 2026-10-26) Every rung on a cycle should use `vc-x1-dev` for all operations that
-aren't broken.
-
 ### fix: cycle ladder takes a committed rung's new title
 
 (wink + agent, 2026-11-25, from **feat: the new cycle flow**) `cycle ladder` refuses while a
@@ -805,6 +812,9 @@ version the set's, and writes into this entry, each as a `####` change with its 
 - **agent-files(proposal): vc-x1 is the interface, jj the engine**, the rule **jj, not git**
   becoming vc-x1 in a cycle, a reach for raw jj a vc-x1 gap.
 - **A cycle should dogfood its own changes continuously**, every rung running `vc-x1-dev`.
+  - Made by **fix: a local Land leaves both repos on the target**'s rung **docs: a cycle runs its
+    own dev build** (wink, 2026-11-29), strongly recommended rather than required, the entry
+    retired there.
 - `custom.md` is committed or ignored, the user's choice (wink, 2026-11-18): optional, read first,
   and overriding, the rule saying what it does and not how it is tracked, with a suggestion and no
   requirement, commit it to share it with every clone, ignore it to keep it private, and a
