@@ -193,6 +193,10 @@ before it and silence after ([At rest](../AGENTS.md#at-rest)):
   target that moved is refused naming the ways on: `--merge`, a merge at the Land, which the user
   asks for and which lands a tree no rung validated, the closing made again as a trapezoid, its
   merge joining the target where it is, or a rebase by `jj rebase`, every rung then validated again.
+- A target only ahead of its `origin`, a Land made here and not yet published, is landed on, the
+  Land saying how many commits the next publish carries, so a session without a connection lands
+  cycle after cycle and one publish fast-forwards `origin` over them all. A target behind its
+  `origin`, diverged from it, or absent there is refused naming the way on.
 
 **Reshape**, while the bookmark is a draft
 ([Cycles run on a bookmark](../AGENTS.md#cycles-run-on-a-bookmark)):
