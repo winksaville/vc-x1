@@ -2157,8 +2157,12 @@ branch holds:
   a trapezoid.
 
 `land <TARGET>` lands a closed cycle on the destination: the agent `@` is committed when the
-cycle's commits name it, the destination is fast-forwarded to the cycle's last commit, and the
-cycle's bookmark is deleted, every check made before anything moves. The
+cycle's commits name it, or when every rung is a pair the agent `main` is moved forward to the
+partner of the cycle's last commit, the destination is fast-forwarded to that commit, an empty
+work `@` off the landed line is put on it, and the cycle's bookmark is deleted, every check made
+before anything moves. So both `main`s are where the publish leaves them, and the test or install
+that follows runs what landed. An agent `main` already past the partner is left, one the partner
+does not descend from is refused, and a work `@` holding work is left where it is and named. The
 destination is any local bookmark, named each time and never assumed. The cycle is the one `##
 Closed` holds, its bookmark the title's slug, or `--bookmark`'s, or the one local bookmark besides
 the destination, and a cycle still in progress is refused, naming `cycle close`.

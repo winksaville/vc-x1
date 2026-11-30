@@ -169,8 +169,10 @@ before it and silence after ([At rest](../AGENTS.md#at-rest)):
 
 1. Sync: `vc-x1 sync -s b`, and a `main` it moved stops the Land ([Sync](../AGENTS.md#sync)).
 2. Integrate: `vc-x1 cycle land <target> -s b`, local: it commits the agent `@` as the partner of
-   the work commits that name it, none when every rung is a pair, fast-forwards the target, and
-   deletes the cycle's local bookmark, every check made first. `--dry-run` says each step. The
+   the work commits that name it, or when every rung is a pair moves the agent `main` forward to
+   the cycle's tip's partner, fast-forwards the target, puts an empty work `@` off the landed line
+   on it, and deletes the cycle's local bookmark, every check made first. Both `main`s are then
+   where the publish leaves them, and the work `@` on what landed. `--dry-run` says each step. The
    user may test here, before anything is published.
 3. Publish: `vc-x1 push -s b --bookmark <target>`, the work repo first, the journal folded into the
    last agent commit while that is unpublished. `cycle land <target> -s b --push` does steps 2 and

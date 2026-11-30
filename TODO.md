@@ -38,9 +38,6 @@ acquaint, acted on, and reset to `_None._` by the reader.
   zc-ring-x1/.claude .agent-session`, no session open there. Its `.claude/settings.json` and
   `settings.local.json` leave with the agent repo, so a new `zc-ring-x1/.claude/` for them, and its
   `.gitignore` line, are wink's call, and `winksaville/zc-ring-x1.claude` is a former name to add.
-- Next (2026-11-29): **fix: a local Land leaves both repos on the target**, `## Todo`'s first. Its
-  work `@` part was seen at **feat: a cycle pushes each rung by default**'s Land, so until it lands
-  a Land is followed by `jj new <target>` before the install.
 - Toward **agent-files(proposal): v0.3.1** (wink, 2026-11-27, ordered 2026-11-29): the prep
   cycles first, each its own cycle under a Conventional title, then the proposal as one commit.
   They are the `## Todo` entries above the proposal's, in order, set by **chore: the Todo is
@@ -157,8 +154,12 @@ a `@` holding work left with its work.
 
 ##### docs: the Land's docs say both repos are left on the target
 
-`jj.md`'s Land and the README's `cycle land` say what the Land leaves, and the continuation note's
-workaround goes.
+The docs say what a local Land now leaves. `jj.md`'s Land step 2 has the agent `main` moved to
+the tip's partner when every rung is a pair and an empty work `@` put on the landed commit, both
+`main`s then where the publish leaves them. `AGENTS.md`'s line on what the Land commits says the
+agent `main` moves when there is nothing to commit, and the README's `cycle land` gives the move,
+the work `@`, and their two refusals and leaves. The continuation note's `jj new <target>`
+workaround is gone, and the agent-files draft is `v0.3.1-22`, an agent-file having changed.
 
 ##### fix: a local Land leaves both repos on the target closing
 

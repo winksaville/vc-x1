@@ -424,8 +424,8 @@ taking its own approval ([why](agent-data/rationale.md#a-cycle-is-pushed-by-defa
 - A local cycle is draft-pushed by `push -s b`, for a backup, a move between machines, or someone
   else to see it, and `-s w` rungs first get their agent commit, `commit -s a --covers <REVSET>`.
 - The Land commits the agent `@` first, one `ochid:` per work commit it has not yet covered, none
-  when every rung is a pair, an older work commit's `ocid:` and `pcid:` giving way to `orepo:`,
-  trees unchanged.
+  when every rung is a pair, the agent `main` then moved to the tip's partner, an older work
+  commit's `ocid:` and `pcid:` giving way to `orepo:`, trees unchanged.
 
 ### Commit description
 
