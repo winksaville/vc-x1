@@ -398,14 +398,15 @@ fn push_restamps_when_the_agent_at_changed() {
 }
 
 /// A feature-bookmark push pins the agent repo to `main`: the work
-/// repo advances and pushes `feature`, while the agent repo advances
-/// `main` and grows no `feature` bookmark.
+/// repo advances and pushes `feature`, while the agent repo pushes
+/// `main`, which the pair's commit placed, and grows no `feature`
+/// bookmark.
 #[test]
 fn push_feature_bookmark_pins_bot_to_main() {
     let fx = Fixture::new("push-feature-pin");
     jj_ok(&fx.work, &["git", "push", "--named", "feature=@-"]);
     let (work_at, agent_at) = make_pair(&fx, "feat: on feature", true);
-    let bot_main_before = cid(&fx.bot, "main");
+    assert_ne!(cid(&fx.bot, "main"), cid(&fx.bot, "main@origin"));
 
     let mut params = test_params();
     params.bookmark = Some("feature".to_string());
@@ -413,7 +414,7 @@ fn push_feature_bookmark_pins_bot_to_main() {
 
     assert_eq!(chid(&fx.work, "feature"), work_at);
     assert_eq!(cid(&fx.work, "feature"), cid(&fx.work, "feature@origin"));
-    assert_ne!(cid(&fx.bot, "main"), bot_main_before);
+    assert_eq!(cid(&fx.bot, "main"), cid(&fx.bot, "main@origin"));
     assert_eq!(chid(&fx.bot, "main"), agent_at);
     let bot_bookmarks = jj_ok(&fx.bot, &["bookmark", "list"]);
     assert!(

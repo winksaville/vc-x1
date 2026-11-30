@@ -562,6 +562,7 @@ fn commit_pair(
                 "commit: [dry-run] the agent commit {agent_chid}, in {}:\n{agent_desc}",
                 agent.display()
             );
+            info!("commit: [dry-run] place the agent main at it, locally");
         } else {
             info!(
                 "commit: [dry-run] the agent @ {agent_chid} is left for push to commit as the partner"
@@ -604,6 +605,9 @@ fn commit_pair(
     }
     finish_bookmarks(ctx, work, &plan)?;
     if agent_now {
+        // The commit places what a push publishes, with `--push` or
+        // without: the work bookmark above, the agent `main` here.
+        crate::pair::set_agent_main(ctx, agent, &agent_chid)?;
         info!(
             "commit: the pair is made, review it with `vc-x1 show -s both {work_at} -R {}`",
             work.display()
@@ -1383,6 +1387,11 @@ mod tests {
             chid(&fx.bot, "@-"),
             agent_at,
             "the agent commit keeps @'s change id"
+        );
+        assert_eq!(
+            chid(&fx.bot, "main"),
+            agent_at,
+            "the agent main is placed on the agent commit, with no push"
         );
         let work_desc = description(&fx.work, "@-");
         let agent_desc = description(&fx.bot, "@-");

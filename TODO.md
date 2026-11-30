@@ -67,37 +67,46 @@ cannot be read as the one thing it says.
 A push sends bookmarks to `origin` where they stand and does nothing else, in one repo or both by
 `-s`, through jj-lib and never by spawning `jj`.
 
-- Nothing local changes: no commit, fold, restamp, or bookmark moved. The one exception is asked
-  for by name, `--named NAME=REV`, jj's, which makes a new bookmark at one commit and pushes it.
+- A push makes no commit and rewrites none: no fold and no restamp. It places a bookmark only
+  when asked to by name, `--named <NAME>=<REV>`, jj's, which sets one name at one commit and
+  pushes it.
 - One function publishes, and `push` is that function alone. `cycle push`, a stage's `--push`,
   and `squash-push` each do their own act, the fold among them, place their bookmarks, and call it.
 - No repo need be clean. The agent `@` never is, since Claude Code writes after the agent's last
   command, and that tail goes into the next agent commit.
 - What is pushed is named as `jj git push` names it: `-b`, repeatable and comma-separated, and
   `-r`, the bookmarks at those commits, each resolved in every repo of the scope.
-- With neither it is jj's default, the bookmarks of the `@` line ahead of their remote, so the
-  cycle's bookmark in the work-repo and `main` in the agent-repo. More than one in a repo is
-  refused, listing them for `-b`.
+- With no selector a push lists what could be sent, in each repo of the scope, and asks once,
+  `--yes` answering. So the rule of thumb is push everything and confirm, or say what to push.
+  - Offered is every tracked bookmark ahead of its remote, and one `y` sends them all.
+  - Listed and not offered are a bookmark never pushed and one behind or sideways, each sent only
+    when named by `-b`.
+  - With nothing to offer it says so and exits clean, and with no terminal and no `--yes` it
+    prints the list and fails, naming `-b`, having sent nothing.
 - A commit going out is described and not conflicted, the checks `jj git push` makes and jj-lib
   leaves to its caller.
-- A bookmark ahead of its remote, or new, is pushed, and one level with it is said to be. One
-  behind or sideways is asked about, `--yes` answering.
+- A named bookmark ahead of its remote, or new, is pushed, and one level with it is said to be.
+  One behind or sideways is asked about, `--yes` answering.
 - A pair's links hold on the remote: a pair's push, a stage's `--push` or `cycle push` with
   `-s b`, checks that each work commit going out names agent commits the agent `main` reaches,
   else it is refused, naming `commit -s a --covers`.
+- A pair's commit places the agent `main` on the agent commit it makes, pushed or not, so a later
+  push finds the pair's links reachable.
 - The agent-files: At rest's "clean" is the work `@` alone, and "push folds the journal while
   unpublished" goes.
 
 #### Acceptance check
 
-Each is run with the dev build, and all four pass:
+Each is run with the dev build, and all five pass:
 
-- The test **push_changes_nothing_local** passes: with changes in the work `@` and the agent `@`,
-  `push -s b` leaves every local bookmark, and the `@` and `@-` of both repos, at the commit ids
-  they had, and only the remote bookmarks move.
+- The test **push_changes_no_commit** passes: with changes in the work `@` and the agent `@`,
+  `push -s b -b <name>` leaves every local bookmark and the `@-` of both repos at the commit ids
+  they had, and each `@` at its change id with its changes, and only the remote bookmarks move.
 - `scripts/cycle-rehearsal.sh` passes, so every stage that pushes still publishes what it did.
-- `vc-x1-dev push -h` shows `-b`, `-r`, and `--named` with jj's meanings, and no option that
-  moves a bookmark.
+- `vc-x1-dev push -h` shows `-b`, `-r`, and `--named` with jj's meanings, and `--named` is the
+  one option that places a bookmark.
+- A bare `vc-x1-dev push -s b --dry-run`, run with a rung committed and not pushed, lists the
+  cycle's bookmark and the agent `main` as offered, and sends nothing.
 - This cycle's own rungs, from **feat: push publishes bookmarks where they stand** on, are
   draft-pushed by `vc-x1-dev`, and after each the agent `@` still holds its tail.
 
@@ -118,18 +127,39 @@ Each is run with the dev build, and all four pass:
     special case no other command has.
   - A name one repo of the scope lacks is said and skipped there, and one no repo has is refused,
     so a mistyped name never passes.
-- The default is jj's, guarded: a bare `push` sends the one bookmark of the `@` line ahead of its
-  remote, in each repo, after a line naming it.
-  - Two in one repo, a cycle's bookmark and a `main` landed locally, would publish a Land with no
-    target named, so more than one is refused, as an ambiguous line is today.
-  - A line with none ahead says so and exits clean.
-- A new name is made by `--named NAME=REV` alone, as jj makes one, and `-r` stays a selector.
-  - Naming a commit and pushing it is common, and it is today's "a new name, created there" under
-    jj's spelling. It is built as what it is, `bookmark create`'s function and then the
-    publishing function, so push itself still changes nothing.
-  - A name in use is refused, naming `bookmark move`, so `--named` never moves a bookmark, and
-    `-r` at a commit with no bookmark is refused, naming `--named`.
-  - `REV` is resolved in each repo of the scope, as `bookmark create` resolves it, so it is in
+- A bare push lists and asks, where the plan's first form took jj's default, the one bookmark of
+  the `@` line, and refused more than one.
+  - Two repos hold more than a rule can guess: a `main` and a cycle's bookmark in the work-repo, a
+    release's beside them, and in the agent-repo `main` and whatever the user made. Shown and
+    asked about, nothing is guessed.
+  - A cycle's bookmark and a `main` landed locally are two lines of the list, so a Land is
+    published knowingly, where the first form refused.
+  - Offered is jj's `--tracked`, not `--all`: code set aside is a local bookmark never pushed, and
+    one `y` must not publish it. It is listed as not offered, so nothing is hidden.
+  - A move that is not forward is never offered, so a bare push never rewrites the remote, and
+    `--yes` on one answers the list alone.
+  - The list is made in every repo of the scope, and a pair's check run, before the one question.
+  - A line says how many commits of the `@` line sit above its nearest bookmark, on no name, since
+    no list can offer those.
+  - An agent names what it pushes, by `-b` or a stage's `--push`, since `--yes` on a bare push
+    answers a list the user has not seen. A `--dry-run` shows the list.
+- A push makes and rewrites no commit, and "nothing local changes", the plan's first wording,
+  was wrong on two counts.
+  - `--named` places a bookmark, as below.
+  - The working copy is snapshotted before a push, as before every jj command, so `@` may be a
+    new commit of the same change. It is kept, a push of `@`'s own line being wrong without it,
+    and the test compares change ids there.
+- A name is placed by `--named <NAME>=<REV>` alone, as jj spells it, and `-r` stays a selector.
+  - Naming a commit and pushing it is common, and it is today's "a new name, created there" and
+    "moved onto `@-`" under jj's spelling. It is built as what it is, the `bookmark` verbs'
+    function and then the publishing function, so the publishing function places nothing.
+  - A name not in use is made at `<REV>`, and one in use is moved to it: forward without a
+    question, and behind or sideways asked about with its push, one question for both, `--yes`
+    answering. A question declined moves nothing.
+  - Weighed and left was `-b NAME -r REV` for the same act, since in jj both are selectors, and a
+    spelling that means two things by what else is on the line is misread.
+  - With `-r` at a commit holding no bookmark it is refused, naming `--named`.
+  - `<REV>` is resolved in each repo of the scope, as `bookmark create` resolves it, so it is in
     practice `-s w` or `-s p`.
   - Left out are jj's `-c`, whose name jj invents, `--all`, `--tracked`, `--deleted`, and the
     `--allow-*` flags, each added when a case asks.
@@ -173,6 +203,21 @@ Todo entry moved into this block.
 A stage that pushes leans on push to set the agent `main` at the partner, and some on it to set the
 work bookmark. Each sets what it publishes before it calls push, so push's own moves do nothing.
 
+* The stages already place the work bookmark, so the agent `main` was the one move left to push.
+  - A `commit` advances the work bookmark, `rung commit` and `cycle close --squash` set it at
+    `@-`, and a Land sets its target and the agent `main` itself.
+  - A pair's commit now sets the agent `main` at the partner it made, the agent `@-`, by one
+    function in `pair.rs`, with `--push` or without, so a rung committed locally is whole for a
+    push made later.
+  - The stage `cycle push` sets it too, before the pair is pushed, for a pair made before this
+    rung.
+* A partner not yet committed moves nothing, and push still commits it this rung.
+  - It is the `commit -s w --push` case, the journal committed as the partner by push, which
+    the next rung answers with the pair check.
+* The agent `main` now moves before the work push, where push moved it after.
+  - A work push refused leaves the agent `main` ahead of its remote, locally, which the next
+    push or the Land finds placed.
+
 ##### feat: push publishes bookmarks where they stand
 
 Push commits the journal, folds it, restamps a trailer, and moves or creates a bookmark. All of it
@@ -183,21 +228,23 @@ the agent `main` does not reach.
 ##### feat: push names bookmarks as jj git push does
 
 One bookmark is named by `--bookmark`, and `-r` names a commit to move it to. `-b` takes several,
-repeated or comma-separated, `-r` selects the bookmarks at its commits, `--named NAME=REV` makes a
-new one, and a bare `push` takes jj's default, each resolved in every repo of the scope and all
-checked before any is sent.
+repeated or comma-separated, `-r` selects the bookmarks at its commits, and `--named <NAME>=<REV>`
+makes a name or moves it, each resolved in every repo of the scope and all checked before any is
+sent. A bare `push` lists every tracked bookmark ahead of its remote and asks once, with what it
+does not offer listed beside them.
 
 ##### feat: push asks before a move that is not forward
 
 A forced push is detected as one case, the remote not an ancestor. Ahead, level, behind, and
 sideways are told apart, level saying so and exiting clean, and behind and sideways each asked
-about by name with the commits `origin` loses.
+about by name with the commits `origin` loses, in a named push and in `--named`'s move. A bare
+push's list says which of the two a bookmark it does not offer is.
 
 ##### docs: a push changes no commit
 
 The agent-files, `README.md`, and the help still describe a push that folds and moves. They say
-what it does now, At rest's "clean" becomes the work `@` alone, and the agent-files draft takes its
-next suffix.
+what it does now, At rest's "clean" becomes the work `@` alone, an agent names what it pushes, and
+the agent-files draft takes its next suffix.
 
 ##### feat: push only publishes closing
 
@@ -2315,10 +2362,10 @@ cycle and before **squash takes --include**, wink's order (2026-10-28).
 - The agent-repo stays clean in one command, `squash-push -s a` folding the tail into its published
   tip, a local rewrite and a leased push.
 - Push's flags are a subset of `jj git push`'s where they overlap, with its meanings: `--remote`,
-  defaulting to `git.push`, else `origin`, else the only remote, `-b/--bookmark`, `-r`, `--named
-  NAME=REV` for a new bookmark, and `--dry-run`. vc-x1 adds the scope and the pair, the trailers,
-  and moving the line's bookmark to `@-`. What jj does is information, not a requirement (wink,
-  2026-10-28).
+  defaulting to `git.push`, else `origin`, else the only remote, `-b/--bookmark`, `-r`,
+  `--named <NAME>=<REV>` for a new bookmark, and `--dry-run`. vc-x1 adds the scope and the pair,
+  the trailers, and moving the line's bookmark to `@-`. What jj does is information, not a
+  requirement (wink, 2026-10-28).
 - Push's help and module doc say what each scope publishes: the pair only for `-s b`, since `-s a`,
   `-s w`, and `-s p` each publish one repo.
 - Open: the trunk a closing merges onto and `--land` lands on, `[cycle] trunk` else `main` today.

@@ -1984,6 +1984,18 @@ fn push(ctx: &mut Context, p: &PushCycle) -> Result<(), Box<dyn std::error::Erro
         let at_head = jj::local_bookmarks_at(work, "@-")?
             .iter()
             .any(|b| b == name);
+        // The stage places what it publishes: the agent `main` goes to
+        // the partner of the work `@-` before the pair is pushed.
+        if at_head
+            && !r.dry_run
+            && let Some(agent) = &p.agent
+        {
+            let pair = crate::pair::Pair {
+                work: r.work.clone(),
+                agent: agent.clone(),
+            };
+            crate::pair::place_agent_main(ctx, &pair)?;
+        }
         crate::push::push(
             ctx,
             &crate::push::PushParams {

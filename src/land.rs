@@ -980,15 +980,16 @@ mod tests {
         commit_id(&fx.bot, "@-")
     }
 
-    /// A Land of `-s b` pairs, no agent commit to make, moves the agent
-    /// `main` to the rung's partner, origin unmoved on both sides, and
-    /// `push` then publishes both. Its dry run moves nothing.
+    /// A Land of `-s b` pairs, no agent commit to make, finds the agent
+    /// `main` at the rung's partner, where the pair's commit placed it,
+    /// and leaves it there, origin unmoved on both sides, and `push`
+    /// then publishes both. Its dry run moves nothing.
     #[test]
-    fn a_pair_only_land_moves_the_agent_main_to_the_partner() {
+    fn a_pair_only_land_finds_the_agent_main_at_the_partner() {
         let fx = Fixture::new("land-pairs");
         let partner = local_pair_cycle(&fx);
         let agent_main = commit_id(&fx.bot, "main");
-        assert_ne!(agent_main, partner, "the commits leave the agent main");
+        assert_eq!(agent_main, partner, "the commits place the agent main");
         let main_origin = commit_id(&fx.work, "main@origin");
         let agent_origin = commit_id(&fx.bot, "main@origin");
 
