@@ -1619,8 +1619,8 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
 
 /// The checks a Land makes of its destination, made before a closing
 /// that a Land follows: `dest` is a local bookmark where its `origin`
-/// is, and `tip`, when given, descends from it, each refusal naming
-/// the ways on.
+/// is or only ahead of it, and `tip`, when given, descends from it,
+/// each refusal naming the ways on.
 fn land_checks(
     work: &std::path::Path,
     dest: &str,
@@ -1633,14 +1633,7 @@ fn land_checks(
         );
     }
     let at = jj::cid_of(work, dest)?;
-    let remote = jj::remote_bookmark_targets(work, "origin")?
-        .get(dest)
-        .cloned();
-    if remote.as_deref() != Some(at.as_str()) {
-        let refusal =
-            crate::land::not_at_origin(work, "cycle land", dest, &at, remote.as_deref(), plain)?;
-        return Err(refusal.into());
-    }
+    crate::land::check_origin(work, "cycle land", dest, &at, plain)?;
     if let Some(tip) = tip
         && !jj::matches(work, &format!("{at} & ::({tip})"))?
     {
@@ -3724,8 +3717,9 @@ mod tests {
         );
     }
 
-    /// A target not where its `origin` is names the way on by how the
-    /// two stand: ahead is a push, behind a sync, diverged neither.
+    /// A target only ahead of its `origin` is landed on, and one not
+    /// where its `origin` is otherwise names the way on by how the two
+    /// stand: behind is a sync, diverged neither.
     #[test]
     fn a_target_off_its_origin_names_the_way_on() {
         let fx = Fixture::new("cycle-land-off-origin");
@@ -3746,13 +3740,8 @@ mod tests {
         jj_ok(&fx.work, &["new", "main"]);
         fs::write(fx.work.join("other.txt"), "other\n").expect("write");
         jj_ok(&fx.work, &["commit", "-m", "other"]);
-        let err = checks(&fx);
-        assert!(
-            err.contains("ahead") && err.contains("vc-x1 push -s b -r main"),
-            "{err}"
-        );
-        assert!(!err.contains("sync"), "{err}");
-        // The command named works where @- is not the target.
+        land_checks(&fx.work, "main", None, false).expect("main only ahead of origin lands");
+        // Published where @- is not the target.
         crate::push::push(
             &mut test_ctx(),
             &crate::push::PushParams {
@@ -4141,6 +4130,45 @@ mod tests {
             "the cycle's bookmark is deleted"
         );
         run(&fx.work, &["land", "main", "--push"]).unwrap_err();
+    }
+
+    /// A second cycle lands on a target the first's Land left ahead of
+    /// origin, with no push between, origin unmoved, and one `cycle
+    /// push` then publishes both, a fast-forward.
+    #[test]
+    fn a_second_land_stacks_on_one_not_yet_published() {
+        let fx = planned("cycle-land-stacked");
+        let published = cid(&fx.work, "main@origin");
+        commit(&fx.work, &[]).expect("the opening");
+        fs::write(fx.work.join("work.txt"), "work\n").expect("write");
+        commit(&fx.work, &["--title", "feat: one rung", "--body", "b"]).expect("the rung");
+        run(&fx.work, &["close", "main"]).expect("closed");
+        run(&fx.work, &["land", "main"]).expect("the first landed here");
+        let first = cid(&fx.work, "main");
+        assert_ne!(first, published, "the first not published");
+
+        run(&fx.work, &["plan", "start", "feat: b cycle"]).expect("the second opened");
+        commit(&fx.work, &[]).expect("the second's opening");
+        run(&fx.work, &["close", "--linear"]).expect("the second closed");
+        let second = cid(&fx.work, "@-");
+        run(&fx.work, &["land", "main"]).expect("the second landed on a main ahead of origin");
+        assert_eq!(
+            cid(&fx.work, "main"),
+            second,
+            "main at the second's closing"
+        );
+        assert_eq!(cid(&fx.work, "main@origin"), published, "origin unmoved");
+        assert!(
+            jj::matches(&fx.work, &format!("{first} & ::{second}")).expect("revset"),
+            "the second on top of the first"
+        );
+
+        run(&fx.work, &["push", "-s", "b"]).expect("one push publishes both");
+        assert_eq!(
+            cid(&fx.work, "main@origin"),
+            second,
+            "origin fast-forwarded"
+        );
     }
 
     /// An agent commit `main@origin` reaches is rewritten only with

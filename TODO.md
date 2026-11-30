@@ -112,8 +112,15 @@ Todo entry moved into this block.
 
 ##### fix: a Land onto a target ahead of origin is made
 
-The shared check, both Land paths calling it, the ahead case reported, and the tests: two Lands
-with no push between, then one push, and behind and diverged refused.
+`land::check_origin` is the one check of a Land's target against its `origin`, called by
+`land::plan` and by `cycle.rs`'s `land_checks` in place of their own `remote != local` refusals. A
+target where its `origin` is passes, one only ahead passes and says how many commits are not yet
+published, and one behind, diverged, or absent there is refused by `not_at_origin`, now private,
+its ahead wording gone since nothing reaches it. `a_second_land_stacks_on_one_not_yet_published`
+is the acceptance check: two Lands with no push between, origin unmoved, then one `cycle push`
+fast-forwarding it to the second. `a_target_off_its_origin_names_the_way_on` now lands the ahead
+target, and `a_land_is_refused_before_anything_moves` refuses a diverged one where it refused an
+ahead one.
 
 ##### docs: a Land's target may be ahead of origin
 

@@ -258,11 +258,45 @@ fn install_hint(repo: &Path) -> String {
     }
 }
 
-/// The refusal of a target that is not where its `origin` is, naming
-/// the way on by how the two stand: one only behind is brought up by
-/// a sync, one only ahead, or absent there, is published by a push,
-/// and two that diverged are the user's to reconcile first.
-pub(crate) fn not_at_origin(
+/// The check of a Land's target against its `origin`: one where its
+/// `origin` is, or only ahead of it, a Land made here and not yet
+/// published, is landed on, the ahead said, since the publish after
+/// carries those commits too and stays a fast-forward. One behind,
+/// diverged, or absent there is refused by [`not_at_origin`].
+pub(crate) fn check_origin(
+    repo: &Path,
+    label: &str,
+    onto: &str,
+    local: &str,
+    plain: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let remote = jj::remote_bookmark_targets(repo, "origin")?
+        .get(onto)
+        .cloned();
+    let Some(at) = remote.as_deref() else {
+        return Err(not_at_origin(repo, label, onto, local, None, plain)?.into());
+    };
+    if at == local {
+        return Ok(());
+    }
+    if jj::matches(repo, &format!("{at} & ::{local}"))? {
+        let ahead = jj::cids_of(repo, &format!("{at}..{local}"))?.len();
+        info!(
+            "{label}: '{onto}' is ahead of origin by {ahead} commit{}, not yet published, so the \
+             publish after this Land carries {} too",
+            if ahead == 1 { "" } else { "s" },
+            if ahead == 1 { "it" } else { "them" }
+        );
+        return Ok(());
+    }
+    Err(not_at_origin(repo, label, onto, local, remote.as_deref(), plain)?.into())
+}
+
+/// The refusal of a target [`check_origin`] does not land on, naming
+/// the way on by how the two stand: one absent on `origin` is published
+/// by a push, one only behind is brought up by a sync, and two that
+/// diverged are the user's to reconcile first.
+fn not_at_origin(
     repo: &Path,
     label: &str,
     onto: &str,
@@ -294,9 +328,7 @@ pub(crate) fn not_at_origin(
         short(local),
         short(remote)
     );
-    Ok(if jj::matches(repo, &format!("{remote} & ::{local}"))? {
-        format!("{label}: {at}, ahead with commits not yet published: {push}")
-    } else if jj::matches(repo, &format!("{local} & ::{remote}"))? {
+    Ok(if jj::matches(repo, &format!("{local} & ::{remote}"))? {
         format!(
             "{label}: {at}, behind with commits not yet fetched: `vc-x1 sync -s {scope}` brings it \
              up to date"
@@ -348,12 +380,7 @@ pub(crate) fn plan(
         );
     }
     let onto_cid = jj::cid_of(repo, &onto)?;
-    let remote = jj::remote_bookmark_targets(repo, "origin")?
-        .get(&onto)
-        .cloned();
-    if remote.as_deref() != Some(onto_cid.as_str()) {
-        return Err(not_at_origin(repo, LABEL, &onto, &onto_cid, remote.as_deref(), plain)?.into());
-    }
+    check_origin(repo, LABEL, &onto, &onto_cid, plain)?;
     if !jj::matches(repo, &format!("{onto_cid} & ::({tip})"))? {
         return Err(format!(
             "{LABEL}: the branch does not descend from '{onto}' at {onto_cid}, so \
@@ -1445,7 +1472,7 @@ mod tests {
     }
 
     /// Every refusal comes before anything moves: an `--onto` that is
-    /// not an ancestor, one already at the source, and one that moved
+    /// not an ancestor, one already at the source, and one diverged
     /// from origin.
     #[test]
     fn a_land_is_refused_before_anything_moves() {
@@ -1472,16 +1499,13 @@ mod tests {
             &["-s", "b", "--source", "main", "--onto", "side"],
             "does not descend",
         );
+        // Diverged: main on a commit of its own beside origin's.
+        jj_ok(&fx.work, &["new", "main-"]);
+        fs::write(fx.work.join("mine.txt"), "mine\n").expect("write");
+        jj_ok(&fx.work, &["commit", "-m", "mine"]);
         jj_ok(
             &fx.work,
-            &[
-                "bookmark",
-                "set",
-                "main",
-                "-r",
-                "feat-a-cycle-",
-                "--allow-backwards",
-            ],
+            &["bookmark", "set", "main", "-r", "@-", "--allow-backwards"],
         );
         let moved = commit_id(&fx.work, "main");
         let p = land_params(
@@ -1490,7 +1514,7 @@ mod tests {
         );
         let err = land(&mut test_ctx(), &p).expect_err("refused").to_string();
         assert!(
-            err.contains("ahead") && err.contains("vc-x1 push -s b -r main"),
+            err.contains("diverged") && !err.contains("vc-x1 push"),
             "{err}"
         );
         assert_eq!(commit_id(&fx.work, "main"), moved, "main stays");
