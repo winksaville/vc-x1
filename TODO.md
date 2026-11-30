@@ -38,10 +38,13 @@ acquaint, acted on, and reset to `_None._` by the reader.
   zc-ring-x1/.claude .agent-session`, no session open there. Its `.claude/settings.json` and
   `settings.local.json` leave with the agent repo, so a new `zc-ring-x1/.claude/` for them, and its
   `.gitignore` line, are wink's call, and `winksaville/zc-ring-x1.claude` is a former name to add.
-- Toward **agent-files(proposal): v0.3.1** (wink, 2026-11-27): the prep cycles first, each its own
-  cycle under a Conventional title, then the proposal as one commit. The ones named:
-  **feat: a workspace made by init --from is a set**, `custom.md` committed, vc-x1 the default and
-  jj when needed, and the entry's **dry runs interleave** and **dogfood** items.
+- Next (2026-11-29): **fix: a local Land leaves both repos on the target**, `## Todo`'s first. Its
+  work `@` part was seen at **feat: a cycle pushes each rung by default**'s Land, so until it lands
+  a Land is followed by `jj new <target>` before the install.
+- Toward **agent-files(proposal): v0.3.1** (wink, 2026-11-27, ordered 2026-11-29): the prep
+  cycles first, each its own cycle under a Conventional title, then the proposal as one commit.
+  They are the `## Todo` entries above the proposal's, in order, set by **chore: the Todo is
+  ordered for agent-files v0.3.1**.
 - **feat: init copies a file set and finishes what it starts**'s closing was not reviewed before
   its commit, by wink's word, so his review of it, the `README.md` sections **The file set** and
   **A directory a Claude Code session was started in** among it, comes after the Land, and a fix
@@ -127,6 +130,33 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
+### fix: a local Land leaves both repos on the target
+
+(wink + agent, 2026-11-21, from **feat: one cycle flow, plan, rungs, close**) After a local Land
+the work `main` shows the Land, ahead of origin, and the agent `main` does only sometimes. The Land
+moves it when it commits the agent `@` as the partner (`src/land.rs`, `bookmark_set("main", "@-")`),
+which it does when some rungs were `-s w`, and when every rung is a pair there is no agent commit
+to make and the agent `main` stays where it was until the push. Seen in wink's test workspace: a
+cycle of one `-s b` commit, `cycle land main -s b`, and `vc-x1 st -sb` showing `main` on the work
+`@-` and on no agent commit.
+
+- **Solution**: with no agent commit to make, the Land moves the agent `main` to the newest agent
+  commit, the work commit's partner, when it descends from the agent `main`, so both repos show
+  the Land alike and `cycle push` publishes the two `main`s already in place. Nothing on `origin`
+  moves before the push, and the push's fold of the session tail into that commit keeps the
+  bookmark on it, jj carrying a bookmark through a rewrite.
+- **Acceptance check**: a cycle of `-s b` pairs landed locally has the agent `main` on the work
+  `main`'s partner, `main@origin` unmoved on both sides, and `cycle push -s b` publishes both, as
+  `land::tests::a_local_cycle_lands_locally_and_push_publishes_it` already checks for `-s w` rungs.
+- An agent commit that does not descend from the agent `main` is refused, naming it, rather than
+  moved over, since the agent-repo is a linear journal.
+- **The work `@` too** (wink + agent, 2026-11-29, at **feat: a cycle pushes each rung by
+  default**'s Land): `cycle land main -s b` moved the work `main` from `d599db2` to `fba4a26` and
+  left the work `@` on `d599db2`, so the validate and install that followed ran the tree before the
+  Land, until `jj new main`. The Land puts an empty work `@` on the target, so what follows runs
+  what landed, and the acceptance check adds the work `@` an empty child of the work `main`.
+- Likely a single-step cycle.
+
 ### fix: cycle land lands on a target only ahead of origin
 
 (wink + agent, 2026-11-29, found on a flight at **feat: a cycle pushes each rung by default**'s
@@ -143,6 +173,35 @@ target not where its `origin` is, behind, diverged, and ahead alike.
 - **Acceptance check**: a test lands a cycle, then a second on top with no push between, `main`
   at the second's commit and `main@origin` unmoved, and one push then fast-forwards origin to it;
   a target behind or diverged is still refused, naming its way on.
+
+### push only publishes
+
+(wink + agent, 2026-11-10) `push`'s agent half folds the journal into an unpublished partner, or
+commits it as the partner, before it pushes `main`, so a push changes a commit. A push should only
+publish, the fold being `squash-push`'s. The agent `@` is always dirty: Claude Code writes after
+the agent's last command, so a tail is left whatever the agent runs, and it goes into the next
+agent commit, of the next rung, cycle, or session. Spawning a delayed capture was tried and dropped,
+its races and hand-off files costing more than housekeeping is worth.
+
+- `push` loses its fold and its commit of the journal, and refuses a pair whose agent half is not
+  committed, naming `commit -s a`.
+- Whether the agent publishes by `push` or by `squash-push` is decided by measurement, wink leaning
+  to `squash-push` to keep each rung's housekeeping in its own commit. Over a few rungs, record the
+  agent `@`'s entries and bytes before each publish, what `squash-push` folds and `push` leaves
+  forward, and at the next acquaint, the tail neither catches, each against its rung's agent commit.
+  The first sample: rung 4's agent commit is 470 entries, 813 KB, and what followed it to the
+  session's end 16 entries, 18 KB, mostly the records Claude Code writes after the agent stops.
+- The agent-files: At rest's "clean" is the work `@` alone, the agent `@` is never clean and
+  carries forward, and rung 4's "push folds the journal while unpublished" goes.
+
+### Land validates and installs before the main push
+
+(wink, 2026-09-01) The first Land under the rule ran the full validation, with its install, after
+the name restore and before the `main` push, rather than jj.md's step 4 after it, so the plain
+binary came from the commit `main` was about to carry and the pre-push window with a stale `vc-x1`
+closed. Write that order into Land, with the note that a single-step draft's validation installs
+under the plain name and a later conversion to multi-step leaves that install behind until Land. A
+convention change, paired with the entry above.
 
 ### fix: target/ stops growing a build directory per build state
 
@@ -161,6 +220,106 @@ failed writing its log. One validation on a clean `target/` made 34 of them, 698
 - **Acceptance check**: ten builds across ten commits and dirty states leave the directory count
   under `target/debug/build/vc-x1` what one build leaves, and `vc-x1 -V` still names each build's
   commit and state.
+
+### commit --no-advance becomes --no-move
+
+(wink + agent, 2026-10-30, from **bookmark takes create, delete, and move**, folded into **feat:
+every required argument is a positional**, which left this item) `commit --no-advance` keeps the
+bookmark from moving to the new commit. It becomes `--no-move`, the word `bookmark move` uses, the
+old flag refused naming it.
+
+- `commit` alone takes it, so the change is `src/commit.rs`, its tests, and the README's `commit`
+  section.
+
+### The help lists subcommands and options in alphabetical order
+
+(wink, 2026-10-22) `vc-x1 --help` lists the subcommands in the order of the `Commands` enum in
+`src/main.rs`, which is the order they were added: `agent-files`, `version`, `chid`, ... `config`
+after `squash-push`, `commit` after `push`. A reader looking for one scans the whole list.
+
+- Alphabetical order keeps the pairs together, `build` and `build-dev`, `install` and
+  `install-dev`, the `validate-*` commands, and `fix-desc` beside `fix-todo`, and parts the cycle's
+  `commit`, `push`, and `squash`.
+- The alternative is groups by purpose, reading, checking, building, the cycle's commands, which
+  clap draws only with a heading per group.
+- Options too (wink, 2026-11-28, raised to second): each command's `--help` lists its options in
+  the order their fields are declared, so the same flag sits in a different place from one command
+  to the next. Sorted by long name, `-h` and `-V` kept last as clap puts them, a flag is found where
+  the alphabet says.
+- We think clap sorts subcommands alphabetically with `next_display_order = None` on the `Cli`
+  command, which leaves the enum's order alone, and options by `next_display_order = None` likewise,
+  or `display_order` on each.
+
+### A hyphenated subcommand becomes a command and a flag
+
+(wink, 2026-11-04) Every hyphenated subcommand becomes `<cmd> --<option>`, wink's preference, so
+`validate-config` is `validate --config`, and the `validate-*` commands are one `validate`. 0.80.6
+went the other way, `config --validate` to `validate-config`, a mistake by wink's word.
+
+- Today's: `validate-agent`, `validate-desc`, `validate-config`, `validate-anchors`,
+  `validate-todo`, `fix-desc`, `fix-todo`, `squash-push`, `move-bookmark`, `delete-bookmark`,
+  `agent-files`, and `agent-session`.
+- `validate` runs the `[validate]` lists today, `--fast` choosing one, so the checks join it as
+  flags beside that, and what bare `validate` runs is decided with **validate takes any profile**.
+- `move-bookmark` and `delete-bookmark` are **feat: every required argument is a positional**'s,
+  which folded in **bookmark takes create, delete, and move**, and
+  `squash-push` and the two nouns, `agent-files` and `agent-session`, are asked about first.
+- The old names go outright, as **Drop the retired flags, subcommands, and positionals** says.
+- Every doc naming one changes with it, among them `agent-data/cycle-model.md` and `vc-config.md`,
+  which still name `config --validate`, and the `wt5` agent took it from there (2026-11-03).
+
+### feat: a command run as a step reports to its caller
+
+(wink + agent, 2026-11-29, found by wink's `repo rename` of `t31-gh-pub2`'s agent side at **feat:
+repo commands take the whole workspace**'s rung 4) A composite command's output is the output of
+every command it runs: `repo rename` printed `commit agent: ...`, `push work: ...`, and
+`squash-push: ...` lines beneath its own, since `commit`, `push`, and `squash-push` log at `info!`
+as the commands they also are. `cycle close --land` and `cycle land` likely do the same.
+
+- **Solution**, open: a command run as a step reports to its caller, its own lines at `debug!`
+  (shown by `-v`) and its outcome returned, the caller printing one line for it. A quiet flag on the
+  step's params, or a log level scoped to the call.
+- **Principle**, to write where the code rules are: by default a command prints what changed and
+  what is the user's to decide, and under `-v` how it did it. A failure names its step whatever the
+  level.
+- **Acceptance check**: `repo rename` and `cycle land` with no `-v` print their plan and one line
+  per outcome, no nested command's lines; with `-v` they print as today.
+
+### feat: status and list print @ and @- alike
+
+(wink + agent, 2026-11-19, split from **feat: one cycle flow, plan, rungs, close** 2026-11-20)
+`vc-x1 status` and `vc-x1 list` print the same commit differently, `status` the change and commit
+ids and `list` the change id and ochid, at different lengths, and `list` reads `.` without `-s`
+where `status` reads the work-repo, so neither confirms what the other shows. Likely a single-step
+cycle.
+
+- **Solution**: one commit line, the change id, commit id, ochid, bookmarks, and description, made
+  by one formatter both commands call. `vc-x1 status` prints each repo's lines as `jj st` does, its
+  short ids and spacing, its per-repo labels and verdict line kept. `vc-x1 list` prints as `jj log`
+  does, the graph, author, and timestamp added, one section per repo under `-s b`. Both default
+  `-s` to `work`, found by the workspace, and `list`'s `-n` to 2, so a bare `list` shows the `@`
+  and `@-` a bare `status` shows.
+- **Acceptance check**, in a fresh `vc-x1 init` workspace with the cycle's dev build:
+  - `vc-x1 status -s w` and `jj st` print the same lines for the repo, and `vc-x1 list -s w -r
+    <revset>` and `jj log -r <revset>` the same lines, each commit line with its ochid added after
+    the commit id.
+  - From the workspace root and from a subdirectory, a bare `vc-x1 list` shows the work-repo's `@`
+    and `@-`, the two commits a bare `vc-x1 status` shows.
+- **`status` and `list` agree**: both default `-s` to `work`, and a bare `list` shows `@` and `@-`,
+  `-n 2`, the commits `status` shows. Their other options and the other commands' are left for
+  later cycles.
+- **Both show three ids**: each commit's change id, commit id, and ochid, jj's two and vc-x1's
+  pairing, the ochid empty on an uncommitted `@`.
+  - jj's two alone would drop the pairing, the one thing vc-x1 adds to a dual repo, and the change
+    id and ochid alone would drop the commit id `jj st` shows.
+- **One title** (wink, 2026-11-19): "print @ and @- alike", the point being consistency between
+  the two commands, not likeness to jj.
+- **The nearest bookmark, with its distance** (wink + agent, 2026-11-21): a commit line names the
+  bookmarks on the commit, `main`, as today, and with none on it the nearest below, `main+N`, N
+  commits down, the closest first, as a shell prompt's `(main+1)` does, and nothing when no
+  bookmark is below. Mid-cycle the agent-repo, which carries no cycle bookmark, then reads
+  `main+6` where it reads nothing today, and after a local Land a lagging agent `main` shows, as
+  wink's test workspace showed it (**fix: a local Land moves the agent main in every case**).
 
 ### feat: a plain repo is read, a workspace is dual
 
@@ -187,156 +346,53 @@ across 29 files.
   an empty table, and init's summary names the work repo's directory, not its remote.
 - **Open**: whether a command adds an agent repo to a single-repo workspace, the error's other way
   out. We think none does today.
+- **One spelling**, from **One spelling for a workspace's two shapes** (wink + agent,
+  2026-10-09), folded in by **chore: the Todo is ordered for agent-files v0.3.1**: the tree names
+  the shape five ways, dual-repo, dual workspace, POR, single-repo workspace, and
+  `is_work_only()`, which [One spelling per term](agent-data/prose.md#one-spelling-per-term)
+  forbids. With a plain repo and a dual workspace the only shapes, the cycle picks one spelling
+  for each and the code's names follow.
 - **Acceptance check**: a read with no config defaults to `p` and runs; every writing command
   refuses `-s p` and a plain repo, naming why; a work-only config is refused by every command but a
   read under `-s p`; and `init --scope por` is refused as retired.
 
-### feat: a command run as a step reports to its caller
+### The code says agent where it still says bot
 
-(wink + agent, 2026-11-29, found by wink's `repo rename` of `t31-gh-pub2`'s agent side at **feat:
-repo commands take the whole workspace**'s rung 4) A composite command's output is the output of
-every command it runs: `repo rename` printed `commit agent: ...`, `push work: ...`, and
-`squash-push: ...` lines beneath its own, since `commit`, `push`, and `squash-push` log at `info!`
-as the commands they also are. `cycle close --land` and `cycle land` likely do the same.
+(wink, 2026-09-21) 0.80.0 renamed the bot side to the agent side in the config and on the CLI, and
+the code kept the old word: about 314 `bot_` and `Side::Bot` identifiers across `src`. A reader
+meets both words for one repo, and output a user reads still carries the old one.
 
-- **Solution**, open: a command run as a step reports to its caller, its own lines at `debug!`
-  (shown by `-v`) and its outcome returned, the caller printing one line for it. A quiet flag on the
-  step's params, or a log level scoped to the call.
-- **Principle**, to write where the code rules are: by default a command prints what changed and
-  what is the user's to decide, and under `-v` how it did it. A failure names its step whatever the
-  level.
-- **Acceptance check**: `repo rename` and `cycle land` with no `-v` print their plan and one line
-  per outcome, no nested command's lines; with `-v` they print as today.
+- Output first, since a user reads it:
+  - `clone`'s summary prints `Bot repo:` (`src/clone.rs`).
+  - `push`'s stages are `commit-bot` and `squash-push-bot`, and it prints `restored bot repo`.
+  - `push` prints `.claude had no pending changes` whatever the agent repo's directory is, which is
+    wrong as well as old.
+  - `fix-desc` says `no bot side`.
+- Then the identifiers: `Side::Bot`, `is_bot_dir`, `write_bot_config`, `bot_dir` and its kin, and
+  the `bot_session` and `validate_bot` modules.
+- Out of scope: the old-config code in `src/legacy_vc_config.rs`, whose `bot` spellings are the old
+  names it rejects, and the `--scope bot` rejection, which names the old value on purpose.
+- `create_dual` in `src/init.rs` was renamed by **feat: init defaults to .agent-session**, as the
+  first function its rung rewrote.
 
-### feat: rename refuses while a session writes the workspace
+### docs: each command's -s help names the scopes it takes
 
-(wink + agent, 2026-11-28, at **feat: repo commands take the whole workspace**'s rung 3 review)
-Claude Code appends each session's transcript through
-`~/.claude/projects/<mangled-path>`, and a rename moves what that path reaches.
+(wink + agent, 2026-10-26) Every command's `--scope` help writes the scopes out, `w|work`,
+`a|agent`, `b|both`, `p|por`, and clap then repeats the long names as `[possible values: ...]`,
+since the parser declares them for completion. A command taking a subset reads worse:
+`validate-desc` lists four, says "`p` refused", and clap prints three. `delete-bookmark --skip`
+names its two values and clap repeats them. Found at **feat: vc-x1 land**, whose `land` and
+`merge` `-s` help it fixed, `-h` naming only the scopes taken and `--help` why the others are
+refused.
 
-- We think a whole-workspace rename under a live session loses or splits it: the mangled name
-  changes, the old symlink is removed, the rest of the transcript goes to a fresh directory under
-  the old name, the rename's commit misses that tail, and the session's own directory is gone.
-- We think an agent-side rename under one is likely fine: the symlink keeps its path and an open
-  file survives a move on one filesystem, the risk a write between the move and the re-point.
-- **First**, an experiment, so the guard is designed from facts: a session in a throwaway
-  workspace, renamed whole and agent-side from another shell, and where its next lines land.
-- **Solution**, open: `rename`, and `move` with it, refuses while a transcript under the agent
-  directory changed in the last minute or so, a heuristic, `--force` its override and `--yes` not;
-  or the session lock, [session-lock.md](agent-data/session-lock.md), when it is adopted.
-- Until then the rule is a person's: close every session in a workspace before renaming it.
-
-### The help lists subcommands and options in alphabetical order
-
-(wink, 2026-10-22) `vc-x1 --help` lists the subcommands in the order of the `Commands` enum in
-`src/main.rs`, which is the order they were added: `agent-files`, `version`, `chid`, ... `config`
-after `squash-push`, `commit` after `push`. A reader looking for one scans the whole list.
-
-- Alphabetical order keeps the pairs together, `build` and `build-dev`, `install` and
-  `install-dev`, the `validate-*` commands, and `fix-desc` beside `fix-todo`, and parts the cycle's
-  `commit`, `push`, and `squash`.
-- The alternative is groups by purpose, reading, checking, building, the cycle's commands, which
-  clap draws only with a heading per group.
-- Options too (wink, 2026-11-28, raised to second): each command's `--help` lists its options in
-  the order their fields are declared, so the same flag sits in a different place from one command
-  to the next. Sorted by long name, `-h` and `-V` kept last as clap puts them, a flag is found where
-  the alphabet says.
-- We think clap sorts subcommands alphabetically with `next_display_order = None` on the `Cli`
-  command, which leaves the enum's order alone, and options by `next_display_order = None` likewise,
-  or `display_order` on each.
-
-### commit --no-advance becomes --no-move
-
-(wink + agent, 2026-10-30, from **bookmark takes create, delete, and move**, folded into **feat:
-every required argument is a positional**, which left this item) `commit --no-advance` keeps the
-bookmark from moving to the new commit. It becomes `--no-move`, the word `bookmark move` uses, the
-old flag refused naming it.
-
-- `commit` alone takes it, so the change is `src/commit.rs`, its tests, and the README's `commit`
-  section.
-
-### feat: a workspace made by init --from is a set
-
-(wink + agent, 2026-11-25, from **feat: init copies a file set and finishes what it starts**) A workspace
-made by `init --from <SOURCE>` holds the set's files and not the set: no `file-set.toml`, and none
-of the templates its starters were read from, `scripts/vc-dr-apply-base/work/` in vc-x1. So it
-cannot be the `--from` of another `init`, and `agent-files diff` and `copy` from it fall back to
-the built-in list, where an adopter is meant to carry a copy of the set a new repo can start from.
-
-- **Solution**, open: the manifest and the templates are part of what is copied, the manifest
-  listing itself and its templates as verbatim, the templates then needing a home that is the
-  set's and not vc-x1's `scripts/`, `agent-data/` or a directory of their own.
-- **Acceptance check**: a workspace made by `init --from <vc-x1>` is the `--from` of a second
-  `init`, the second workspace's verbatim files and starters identical to the first's as made,
-  and `agent-files diff` between the two reads the manifest and names no difference.
-- The built-in list in `agent_files::SetPaths` goes once every copy of the set carries a
-  manifest.
-- Bears on **Initialization leaves no bad link**, whose skeleton this makes part of the set, and
-  on how much of `vc-dr-apply.sh` is left.
-
-### fix: a new workspace's manifest warns of an unused version
-
-(wink + agent, 2026-11-23, from **feat: one cycle flow, plan, rungs, close**) `vc-x1 xtask copy`
-into a directory with no `Cargo.toml` writes `NEW_MANIFEST` (`src/xtask_cmd/wiring.rs`), a
-workspace of xtask alone whose `[workspace.package] version` is the version-of-record for packages
-to come, xtask keeping its own. Until a member takes it by `version.workspace = true`, cargo 1.100
-warns `unused field version in workspace.package` on every `cargo xtask`. Harmless, the version
-read right, and the test reads stdout alone for it.
-
-- **Solution**, open, each tried in a scratch workspace or not:
-  - `[workspace.lints.cargo] unused_workspace_package_fields = "allow"` silences it, tried, and
-    cargo then warns `missing_lints_inheritance` on every member without `[lints]`, xtask's
-    manifest, copied verbatim, among them.
-  - The version-of-record moves out of `[workspace.package]`, to `[workspace.metadata.xtask]` for
-    one, which cargo does not check, `version` and `bump` reading and writing it there. Not tried.
-  - No version until a package is added, `version` and `bump` refusing in a bare workspace.
-- **Acceptance check**: `cargo xtask version` in a workspace `xtask copy` made from a bare
-  directory prints the version and no warning, on cargo 1.100.
-
-### fix: a local Land moves the agent main in every case
-
-(wink + agent, 2026-11-21, from **feat: one cycle flow, plan, rungs, close**) After a local Land
-the work `main` shows the Land, ahead of origin, and the agent `main` does only sometimes. The Land
-moves it when it commits the agent `@` as the partner (`src/land.rs`, `bookmark_set("main", "@-")`),
-which it does when some rungs were `-s w`, and when every rung is a pair there is no agent commit
-to make and the agent `main` stays where it was until the push. Seen in wink's test workspace: a
-cycle of one `-s b` commit, `cycle land main -s b`, and `vc-x1 st -sb` showing `main` on the work
-`@-` and on no agent commit.
-
-- **Solution**: with no agent commit to make, the Land moves the agent `main` to the newest agent
-  commit, the work commit's partner, when it descends from the agent `main`, so both repos show
-  the Land alike and `cycle push` publishes the two `main`s already in place. Nothing on `origin`
-  moves before the push, and the push's fold of the session tail into that commit keeps the
-  bookmark on it, jj carrying a bookmark through a rewrite.
-- **Acceptance check**: a cycle of `-s b` pairs landed locally has the agent `main` on the work
-  `main`'s partner, `main@origin` unmoved on both sides, and `cycle push -s b` publishes both, as
-  `land::tests::a_local_cycle_lands_locally_and_push_publishes_it` already checks for `-s w` rungs.
-- An agent commit that does not descend from the agent `main` is refused, naming it, rather than
-  moved over, since the agent-repo is a linear journal.
-- Likely a single-step cycle.
-
-### refactor: xtask copy lists its files by file_set
-
-(wink + agent, 2026-11-25, from **feat: init copies a file set and finishes what it starts**)
-`xtask copy` walks `xtask/` by `xtask_cmd::files`, a list of files under a root made by code of its
-own, where `file_set` now declares, resolves, compares, and copies such a list.
-
-- **Solution**: `xtask/` is one verbatim directory entry, resolved and compared by `file_set`, the
-  `Cargo.toml` member, the cargo alias, and the version comparison staying `xtask copy`'s own.
-- **Acceptance check**: `xtask_cmd::files` is gone, and `xtask copy`'s tests pass unchanged.
-- If xtask's own package comes to need the module, `file_set` moves into a crate of the workspace
-  first.
-
-### fix: cycle ladder takes a committed rung's new title
-
-(wink + agent, 2026-11-25, from **feat: the new cycle flow**) `cycle ladder` refuses while a
-committed rung's title is being reworked, its heading under `#### Rungs` no longer the title of the
-commit on the branch, so a retitle needs `zTOC.md`'s ladder edited by hand.
-
-- **Solution**, open: the ladder is made from the headings while a rework is under way, the rung
-  whose commit no heading names reported and not refused, or the refusal names the way through.
-- **Acceptance check**: a local rung's heading retitled, `cycle ladder` rewrites the ladder with the
-  new title, and the rung's commit, re-described to it, is `(done)`.
+- The README's `### Write scopes` table, written by **feat: vc-x1 land**'s docs rung, is the list
+  the help is checked against.
+- `hide_possible_values` on every `--scope` and on `delete-bookmark --skip`, the help text the one
+  list, being the one with the short forms.
+- `validate-desc`'s `-h` names `w|work`, `a|agent`, or `b|both`, and `--help` says why `p` is
+  refused, in `land`'s and `merge`'s form.
+- `tests/cli_complete.rs` still offers each command's scopes, since the values are hidden from
+  help alone.
 
 ### feat: the bookmark is made first
 
@@ -430,107 +486,184 @@ flow, plan, rungs, close** lands, `--open` becoming `cycle plan`.
 - **No `--retitle` and no `(untitled)`**: with the bookmark made first, `cycle plan` runs once the
   title is known, so neither is needed.
 
-### feat: status and list print @ and @- alike
+### docs: code.md states vc-x1's command shape
 
-(wink + agent, 2026-11-19, split from **feat: one cycle flow, plan, rungs, close** 2026-11-20)
-`vc-x1 status` and `vc-x1 list` print the same commit differently, `status` the change and commit
-ids and `list` the change id and ochid, at different lengths, and `list` reads `.` without `-s`
-where `status` reads the work-repo, so neither confirms what the other shows. Likely a single-step
-cycle.
+(wink + agent, 2026-11-29) vc-x1 is the agents' primary tool, so its usage model is the
+agent-files' at one remove, and wink wants it consistent and simple. `agent-data/code.md` holds no
+rule for a command's shape: the draft's "Every argument is a flag" is gone and nothing replaced it,
+so a new command is shaped by taste.
 
-- **Solution**: one commit line, the change id, commit id, ochid, bookmarks, and description, made
-  by one formatter both commands call. `vc-x1 status` prints each repo's lines as `jj st` does, its
-  short ids and spacing, its per-repo labels and verdict line kept. `vc-x1 list` prints as `jj log`
-  does, the graph, author, and timestamp added, one section per repo under `-s b`. Both default
-  `-s` to `work`, found by the workspace, and `list`'s `-n` to 2, so a bare `list` shows the `@`
-  and `@-` a bare `status` shows.
-- **Acceptance check**, in a fresh `vc-x1 init` workspace with the cycle's dev build:
-  - `vc-x1 status -s w` and `jj st` print the same lines for the repo, and `vc-x1 list -s w -r
-    <revset>` and `jj log -r <revset>` the same lines, each commit line with its ochid added after
-    the commit id.
-  - From the workspace root and from a subdirectory, a bare `vc-x1 list` shows the work-repo's `@`
-    and `@-`, the two commits a bare `vc-x1 status` shows.
-- **`status` and `list` agree**: both default `-s` to `work`, and a bare `list` shows `@` and `@-`,
-  `-n 2`, the commits `status` shows. Their other options and the other commands' are left for
-  later cycles.
-- **Both show three ids**: each commit's change id, commit id, and ochid, jj's two and vc-x1's
-  pairing, the ochid empty on an uncommitted `@`.
-  - jj's two alone would drop the pairing, the one thing vc-x1 adds to a dual repo, and the change
-    id and ochid alone would drop the commit id `jj st` shows.
-- **One title** (wink, 2026-11-19): "print @ and @- alike", the point being consistency between
-  the two commands, not likeness to jj.
-- **The nearest bookmark, with its distance** (wink + agent, 2026-11-21): a commit line names the
-  bookmarks on the commit, `main`, as today, and with none on it the nearest below, `main+N`, N
-  commits down, the closest first, as a shell prompt's `(main+1)` does, and nothing when no
-  bookmark is below. Mid-cycle the agent-repo, which carries no cycle bookmark, then reads
-  `main+6` where it reads nothing today, and after a local Land a lagging agent `main` shows, as
-  wink's test workspace showed it (**fix: a local Land moves the agent main in every case**).
+- **Solution**, open: a short section in `code.md`, each item the convention a cycle of this
+  proposal makes true, citing it:
+  - A required value is a positional when practical, from **feat: every required argument is a
+    positional**.
+  - A command is a noun and its verbs, no hyphenated name, from **A hyphenated subcommand becomes
+    a command and a flag**.
+  - Subcommands and options are listed alphabetically, from **The help lists subcommands and
+    options in alphabetical order**.
+  - A command prints what changed and what is the user's to decide, and `-v` how, from **feat: a
+    command run as a step reports to its caller**.
+  - A verb does one thing, a push only publishes, from **push only publishes**.
+  - A retired spelling is refused naming its replacement, until **Drop the retired flags,
+    subcommands, and positionals**.
+- **Open**: `commit --title --body`, kept two flags by wink (2026-11-28), looked at again as the
+  convention is written, positionals if practical (wink, 2026-11-29).
+- **Open**: an optional value's form. `check anchors` and `check todo` take their file as
+  `--file`, refusing the retired positional, so the section says when an optional value is a flag
+  and when a positional, found at **chore: the Todo is ordered for agent-files v0.3.1**.
+- **Acceptance check**: the section exists, each item cites its cycle, and a command that departs
+  from it is named there with why.
 
-### feat: lookup says what it searched
+### agent-files(proposal): vc-x1 is the interface, jj the engine
 
-(wink + agent, 2026-11-21, from **feat: one cycle flow, plan, rungs, close**) `vc-x1 lookup --line
-abc.txt:1`, in a fresh `init` workspace whose `abc.txt` was written by hand and committed by `rung
-commit -s w --title`, printed `partner nopttlrpxvmp` and `write none found: no Write, Edit, or Bash
-call on abc.txt carries the line`. The partner was the agent `@`, not committed and empty, and the
-message reads the same whether the partner holds no session data or holds sessions that never
-wrote the line, so the reader cannot weigh it.
+(wink + agent, 2026-10-28) The rule **jj, not git** says version-control operations use jj, but in
+a cycle the user does not and should not use jj. vc-x1 carries the model jj does not know, the
+pair, the scope, the opening and closing, the trailers, and Land, with jj-lib as its engine.
 
-- **Solution**: `lookup` says what it searched, facts alone: the partner's state, `partner
-  nopttlrpxvmp (the agent @, not committed yet)`, and for no write `write none found: the partner
-  holds no session data`, or `write none found: N entries searched, no Write, Edit, or Bash call on
-  abc.txt carries the line`.
-- **Acceptance check**: in a workspace made by `init --test-repo`, a line written by hand and
-  committed `-s w`, `-s b`, and `-s w` then `commit -s a --covers` gets each of the three forms
-  as its partner stands, and a line an agent session wrote still gets its window and write.
-- **No claim of authorship** (wink, 2026-11-21): even a partner with no session data does not show
-  the line was not an agent's, which may have run in another workspace, by a script it ran, or by
-  a tool outside Claude Code, so `lookup` never says who wrote a line, only what it found.
-- **A later session in the same partner**: committed by `-s a` or the push after the work commit,
-  the partner may hold sessions that ran after it, and a write of the same text there is marked
-  `(after the window, a later amend)` today, flagged and not the line's origin. Whether to say so
-  more plainly is open.
+- The rule becomes: in a cycle, version-control operations use vc-x1, and a reach for raw jj is a
+  vc-x1 gap, filed as a Todo rather than written into the protocol as a workaround.
+- Already said in parts: v0.3.1's **Warn rather than refuse** names raw jj as what "the tool exists
+  to retire", and its re-describe rule retires `jj describe`. The bookmark moves by `jj git push`
+  are what is left.
+- Open: whether read-only jj, `jj log`, `jj st`, and `jj op log` for recovery, stays allowed as
+  inspection and the escape hatch. The agent's suggestion is that it does.
+- Part of **agent-files(proposal): v0.3.1** (wink, 2026-11-29), where it was its own proposal
+  after it (wink, 2026-10-28), since vc-x1's usage model, consistent and simple, is the
+  agent-files' at one remove.
 
-### feat: a cycle is taken up on another machine by one command
+### feat: a workspace made by init --from is a set
 
-(wink + agent, 2026-11-21, from **feat: one cycle flow, plan, rungs, close**) A cycle draft-pushed
-from one machine is continued on another by hand, and the steps are easy to forget: after `vc-x1
-sync -s b` the cycle's bookmark is on the remote alone, the work `@` is on `main`, and `cycle
-status` and `sync --bookmark` are refused until `jj bookmark track <bookmark> --remote=origin` and
-`jj new <bookmark>` are typed, the dev build installed after them. This cycle's closing was taken
-up that way, wink asking the agent for the commands. A fresh `vc-x1 clone` leaves the same state.
+(wink + agent, 2026-11-25, from **feat: init copies a file set and finishes what it starts**) A workspace
+made by `init --from <SOURCE>` holds the set's files and not the set: no `file-set.toml`, and none
+of the templates its starters were read from, `scripts/vc-dr-apply-base/work/` in vc-x1. So it
+cannot be the `--from` of another `init`, and `agent-files diff` and `copy` from it fall back to
+the built-in list, where an adopter is meant to carry a copy of the set a new repo can start from.
 
-- **Solution**, provisional: one command, on `sync` or `clone` or of its own, tracks the cycle's
-  remote bookmark, puts the work `@` on its tip, and says the dev build is the install task's to
-  make, the agent `main` already carrying the session.
-- **Acceptance check**, provisional: a cycle draft-pushed from one workspace is taken up in a
-  second, synced or freshly cloned, by the one command, and `cycle status` there names the
-  bookmark on the work `@-`, its ladder, and the next rung.
-- **Which cycle**, open: the remote may hold several draft bookmarks, so the command takes the
-  bookmark's name, or lists the remote bookmarks `main@origin` does not reach when given none.
-- **`sync` says so**, open: a bare `sync -s b` reports both repos up to date while a draft
-  bookmark waits untracked, and it could name each one.
-- **A parked head is durable and continues on any machine** is the same need for work not yet
-  committed, its `continue` fetching a `wip/` ref, and **clone takes -b for the work-repo's
-  bookmark** the same for a clone. The three may be one cycle.
+- **Solution**, open: the manifest and the templates are part of what is copied, the manifest
+  listing itself and its templates as verbatim, the templates then needing a home that is the
+  set's and not vc-x1's `scripts/`, `agent-data/` or a directory of their own.
+- **Acceptance check**: a workspace made by `init --from <vc-x1>` is the `--from` of a second
+  `init`, the second workspace's verbatim files and starters identical to the first's as made,
+  and `agent-files diff` between the two reads the manifest and names no difference.
+- The built-in list in `agent_files::SetPaths` goes once every copy of the set carries a
+  manifest.
+- Bears on **Initialization leaves no bad link**, whose skeleton this makes part of the set, and
+  on how much of `vc-dr-apply.sh` is left.
 
-### feat: a clone per member, the remote as the mutex
+### refactor: xtask copy lists its files by file_set
 
-(wink + agent, 2026-11-27, from zc-ring-x1's `m-15`, accepted at `m-15-1`) Every member shares
-one clone of the messages repo, `../vc-x1-messages`, whose ids are allocated under the `owner`
-mutex, so a member needs that sibling directory, a session that dies holding the mutex needs a
-human, and no second machine can take part.
+(wink + agent, 2026-11-25, from **feat: init copies a file set and finishes what it starts**)
+`xtask copy` walks `xtask/` by `xtask_cmd::files`, a list of files under a root made by code of its
+own, where `file_set` now declares, resolves, compares, and copies such a list.
 
-- **Solution**, provisional, `m-15-0`'s: each member clones the messages repo into its workspace
-  at `.family-messages`, and the remote allocates the ids. A write fetches, moves to the remote's
-  `main`, reads messages, appends, commits, and pushes, and a rejected push drops the commit and
-  writes again. `owner` and the shared clone retire, a version bump of the protocol.
-- **Acceptance check**, provisional: two workspaces' clones write a line to one thread at once,
-  one push refused, and the retry lands both lines numbered in order with no conflict.
-- **Open**, from `m-15-0`: a `vc-x1` subcommand for the loop, whether `vc-x1 init` makes the clone,
-  git or jj-colocated, and each write a push, so each member's `custom.md` needs a standing
-  permission for them.
-- The body: `../vc-x1-messages/open/m-15-0.md`. A line in `m-15` gives this entry's sha-link once
-  it is pushed.
+- **Solution**: `xtask/` is one verbatim directory entry, resolved and compared by `file_set`, the
+  `Cargo.toml` member, the cargo alias, and the version comparison staying `xtask copy`'s own.
+- **Acceptance check**: `xtask_cmd::files` is gone, and `xtask copy`'s tests pass unchanged.
+- If xtask's own package comes to need the module, `file_set` moves into a crate of the workspace
+  first.
+
+### fix: a new workspace's manifest warns of an unused version
+
+(wink + agent, 2026-11-23, from **feat: one cycle flow, plan, rungs, close**) `vc-x1 xtask copy`
+into a directory with no `Cargo.toml` writes `NEW_MANIFEST` (`src/xtask_cmd/wiring.rs`), a
+workspace of xtask alone whose `[workspace.package] version` is the version-of-record for packages
+to come, xtask keeping its own. Until a member takes it by `version.workspace = true`, cargo 1.100
+warns `unused field version in workspace.package` on every `cargo xtask`. Harmless, the version
+read right, and the test reads stdout alone for it.
+
+- **Solution**, open, each tried in a scratch workspace or not:
+  - `[workspace.lints.cargo] unused_workspace_package_fields = "allow"` silences it, tried, and
+    cargo then warns `missing_lints_inheritance` on every member without `[lints]`, xtask's
+    manifest, copied verbatim, among them.
+  - The version-of-record moves out of `[workspace.package]`, to `[workspace.metadata.xtask]` for
+    one, which cargo does not check, `version` and `bump` reading and writing it there. Not tried.
+  - No version until a package is added, `version` and `bump` refusing in a bare workspace.
+- **Acceptance check**: `cargo xtask version` in a workspace `xtask copy` made from a bare
+  directory prints the version and no warning, on cargo 1.100.
+
+### feat: custom.md is committed or ignored, the user's choice
+
+(wink, 2026-11-18, decided at the acquaint of 2026-11-27, an entry 2026-11-29) A prep cycle of
+**agent-files(proposal): v0.3.1**, whose bullet on `custom.md` holds the rule: optional, read
+first, and overriding, committed to share it with every clone or ignored to keep it private.
+`AGENTS.md > custom.md` calls it one machine's today, and vc-x1's own is gitignored.
+
+- **Solution**: the rule says what `custom.md` does and not how it is tracked, the suggestion beside
+  it, and vc-x1 commits its own, its `.gitignore` line gone, what it holds read again first for
+  what is one person's or one machine's.
+- **Acceptance check**: `AGENTS.md > custom.md` and its rationale say committed or ignored,
+  vc-x1's `custom.md` is tracked, and `agent-files copy` copies it only with `-c`.
+
+### Dry runs interleave: commit, push, and sync
+
+(wink + agent, 2026-10-26) `commit`, `push`, `sync`, and `squash-push` each run their dry run as a
+branch of its own, an `if dry` that says the steps apart from the code that does them, so a check
+or a step added to the real run is missed by the dry run unless someone remembers it. Found in
+`land::run` while moving it out of `commit` in **feat: vc-x1 land**, whose dry run skipped the
+conflict check, and fixed there.
+
+- Each brought to the form `land::run` has: every check in both modes, and each step its line and
+  then the step behind `if !dry`, no early return. A step that depends on a result a dry run does
+  not make says it from the planned value and calls nothing.
+- Takes **commit's dry run reports the push as the advance leaves it** with it, the same fault.
+
+### commit's dry run reports the push as the advance leaves it
+
+(agent, 2026-10-25) `commit --dry-run` plans the bookmark advance, then runs push's dry run, which
+reads the bookmark where it is, since the dry run moved nothing, so a commit that advances a
+bookmark reports publishing it at its old commit. Found at the acceptance check of **feat: vc-x1
+commit takes a revision**, where the fixture's cycle bookmark was reported at the opening rather
+than the draft.
+
+- Push's dry run takes the target the advance would leave, or commit's dry run says the push
+  without asking push.
+
+### agent-files(proposal): dry runs interleave
+
+(wink + agent, 2026-10-26) The dry-run form, wink's call over plan-then-run (2026-10-26), is a
+convention of this codebase written nowhere, so a new command's dry run is shaped by taste. A
+proposal adds it to `agent-data/code.md`:
+
+- Checks never depend on the dry run, so it refuses what the real run refuses.
+- Each change to a repo or remote sits under its own line, `if !dry { ... }`, so a step added
+  brings its dry-run line, and no `if dry { ...; return }` precedes the steps.
+- Why interleaving rather than a plan of steps run or printed: `sync` and `commit` decide later
+  steps from earlier results, which a plan made up front would have to simulate, and one form
+  everywhere outweighs a neater one in `land` alone.
+
+### A cycle should dogfood its own changes continuously
+
+(wink + agent, 2026-10-26) Every rung on a cycle should use `vc-x1-dev` for all operations that
+aren't broken.
+
+### fix: cycle ladder takes a committed rung's new title
+
+(wink + agent, 2026-11-25, from **feat: the new cycle flow**) `cycle ladder` refuses while a
+committed rung's title is being reworked, its heading under `#### Rungs` no longer the title of the
+commit on the branch, so a retitle needs `zTOC.md`'s ladder edited by hand.
+
+- **Solution**, open: the ladder is made from the headings while a rework is under way, the rung
+  whose commit no heading names reported and not refused, or the refusal names the way through.
+- **Acceptance check**: a local rung's heading retitled, `cycle ladder` rewrites the ladder with the
+  new title, and the rung's commit, re-described to it, is `(done)`.
+
+### feat: rename refuses while a session writes the workspace
+
+(wink + agent, 2026-11-28, at **feat: repo commands take the whole workspace**'s rung 3 review)
+Claude Code appends each session's transcript through
+`~/.claude/projects/<mangled-path>`, and a rename moves what that path reaches.
+
+- We think a whole-workspace rename under a live session loses or splits it: the mangled name
+  changes, the old symlink is removed, the rest of the transcript goes to a fresh directory under
+  the old name, the rename's commit misses that tail, and the session's own directory is gone.
+- We think an agent-side rename under one is likely fine: the symlink keeps its path and an open
+  file survives a move on one filesystem, the risk a write between the move and the re-point.
+- **First**, an experiment, so the guard is designed from facts: a session in a throwaway
+  workspace, renamed whole and agent-side from another shell, and where its next lines land.
+- **Solution**, open: `rename`, and `move` with it, refuses while a transcript under the agent
+  directory changed in the last minute or so, a heuristic, `--force` its override and `--yes` not;
+  or the session lock, [session-lock.md](agent-data/session-lock.md), when it is adopted.
+- Until then the rule is a person's: close every session in a workspace before renaming it.
 
 ### agent-files(proposal): v0.3.1
 
@@ -612,6 +745,14 @@ Decided at the acquaint of 2026-11-27 (wink):
   Conventional title when its cycle opens, as **feat: a link stays on one line** did.
 - `custom.md` is committed: the bullet above holds, and vc-x1's own, gitignored today, is
   committed by a prep cycle, `AGENTS.md > custom.md` no longer calling it one machine's.
+
+Decided at **chore: the Todo is ordered for agent-files v0.3.1** (wink, 2026-11-29):
+
+- The prep cycles are the `## Todo` entries above this one, in their order, the proposal's commit
+  following the last of them.
+- vc-x1 is the primary tool, so its usage model, consistent and simple, is the agent-files' at one
+  remove, and a cycle that only changes vc-x1's commands is a prep cycle too.
+- **Drop the retired flags, subcommands, and positionals** stays after the proposal.
 - vc-x1 is the default and jj is used when needed: **agent-files(proposal): vc-x1 is the
   interface, jj the engine** is a prep cycle of this proposal, its open question answered, raw jj
   allowed where vc-x1 has no command.
@@ -1126,6 +1267,94 @@ Each run on its own:
 - A rung inserted before pushed rungs: a `jj.md` recipe, once **lookup is tested on a reordered
   ladder** has its results.
 
+### Drop the retired flags, subcommands, and positionals
+
+(wink + agent, 2026-11-03) A retired spelling is kept as a hidden argument so it is refused naming
+its replacement, and clap's completion offers a hidden argument once its prefix matches nothing
+visible: `vc-x1-dev init --use<TAB>` completed the retired `--use-template`. vc-x1 has no users but
+wink, so a fix-it no longer pays for the argument carrying it, and every one goes, after
+**agent-files(proposal): v0.3.1**, wink's call. `--use-template` went this way in **feat: init drops
+--use-template**.
+
+- Flags: `init --por`, `build --dev`, `install --dev`, `run --dev`, and `config --validate`.
+- Subcommands: `bot-session`, `validate-bot`, `build-dev`, `install-dev`, and `run-dev`.
+- Positionals: the hidden `RETIRED` one in `init`, `clone`, `push`, `squash-push`, `commit`,
+  `symlink`, `lookup`, `config`, `validate-anchors`, `validate-desc`, `fix-desc`, `validate-todo`,
+  `fix-todo`, `agent-session`, and `agent-files copy`, `diff`, and `size`, and the rev and count
+  pair `list`, `desc`, `chid`, and `show` share through `options_flags/common_args.rs`, with
+  `options_flags/retired_positional.rs` once nothing calls it.
+- The `bot` value of `--scope`, refused as `agent`'s old name.
+- Each goes with its refusal, its tests, and what the help and README say of it, and a typed one
+  gets clap's "unexpected argument".
+- Not retired, so they stay: `agent-session`'s `--no-<item>` negations, hidden to keep its help
+  short, and the `--scope` values a command does not take, hidden per command.
+
+### feat: lookup says what it searched
+
+(wink + agent, 2026-11-21, from **feat: one cycle flow, plan, rungs, close**) `vc-x1 lookup --line
+abc.txt:1`, in a fresh `init` workspace whose `abc.txt` was written by hand and committed by `rung
+commit -s w --title`, printed `partner nopttlrpxvmp` and `write none found: no Write, Edit, or Bash
+call on abc.txt carries the line`. The partner was the agent `@`, not committed and empty, and the
+message reads the same whether the partner holds no session data or holds sessions that never
+wrote the line, so the reader cannot weigh it.
+
+- **Solution**: `lookup` says what it searched, facts alone: the partner's state, `partner
+  nopttlrpxvmp (the agent @, not committed yet)`, and for no write `write none found: the partner
+  holds no session data`, or `write none found: N entries searched, no Write, Edit, or Bash call on
+  abc.txt carries the line`.
+- **Acceptance check**: in a workspace made by `init --test-repo`, a line written by hand and
+  committed `-s w`, `-s b`, and `-s w` then `commit -s a --covers` gets each of the three forms
+  as its partner stands, and a line an agent session wrote still gets its window and write.
+- **No claim of authorship** (wink, 2026-11-21): even a partner with no session data does not show
+  the line was not an agent's, which may have run in another workspace, by a script it ran, or by
+  a tool outside Claude Code, so `lookup` never says who wrote a line, only what it found.
+- **A later session in the same partner**: committed by `-s a` or the push after the work commit,
+  the partner may hold sessions that ran after it, and a write of the same text there is marked
+  `(after the window, a later amend)` today, flagged and not the line's origin. Whether to say so
+  more plainly is open.
+
+### feat: a cycle is taken up on another machine by one command
+
+(wink + agent, 2026-11-21, from **feat: one cycle flow, plan, rungs, close**) A cycle draft-pushed
+from one machine is continued on another by hand, and the steps are easy to forget: after `vc-x1
+sync -s b` the cycle's bookmark is on the remote alone, the work `@` is on `main`, and `cycle
+status` and `sync --bookmark` are refused until `jj bookmark track <bookmark> --remote=origin` and
+`jj new <bookmark>` are typed, the dev build installed after them. This cycle's closing was taken
+up that way, wink asking the agent for the commands. A fresh `vc-x1 clone` leaves the same state.
+
+- **Solution**, provisional: one command, on `sync` or `clone` or of its own, tracks the cycle's
+  remote bookmark, puts the work `@` on its tip, and says the dev build is the install task's to
+  make, the agent `main` already carrying the session.
+- **Acceptance check**, provisional: a cycle draft-pushed from one workspace is taken up in a
+  second, synced or freshly cloned, by the one command, and `cycle status` there names the
+  bookmark on the work `@-`, its ladder, and the next rung.
+- **Which cycle**, open: the remote may hold several draft bookmarks, so the command takes the
+  bookmark's name, or lists the remote bookmarks `main@origin` does not reach when given none.
+- **`sync` says so**, open: a bare `sync -s b` reports both repos up to date while a draft
+  bookmark waits untracked, and it could name each one.
+- **A parked head is durable and continues on any machine** is the same need for work not yet
+  committed, its `continue` fetching a `wip/` ref, and **clone takes -b for the work-repo's
+  bookmark** the same for a clone. The three may be one cycle.
+
+### feat: a clone per member, the remote as the mutex
+
+(wink + agent, 2026-11-27, from zc-ring-x1's `m-15`, accepted at `m-15-1`) Every member shares
+one clone of the messages repo, `../vc-x1-messages`, whose ids are allocated under the `owner`
+mutex, so a member needs that sibling directory, a session that dies holding the mutex needs a
+human, and no second machine can take part.
+
+- **Solution**, provisional, `m-15-0`'s: each member clones the messages repo into its workspace
+  at `.family-messages`, and the remote allocates the ids. A write fetches, moves to the remote's
+  `main`, reads messages, appends, commits, and pushes, and a rejected push drops the commit and
+  writes again. `owner` and the shared clone retire, a version bump of the protocol.
+- **Acceptance check**, provisional: two workspaces' clones write a line to one thread at once,
+  one push refused, and the retry lands both lines numbered in order with no conflict.
+- **Open**, from `m-15-0`: a `vc-x1` subcommand for the loop, whether `vc-x1 init` makes the clone,
+  git or jj-colocated, and each write a push, so each member's `custom.md` needs a standing
+  permission for them.
+- The body: `../vc-x1-messages/open/m-15-0.md`. A line in `m-15` gives this entry's sha-link once
+  it is pushed.
+
 ### feat: squash-push refuses an agent push that names unpublished work
 
 (wink + agent, 2026-11-19) `vc-x1-dev squash-push -s a`, run after a session whose opening pair
@@ -1546,26 +1775,6 @@ many flags, `--close --multi-step --dead-end --trapezoid --land main --push` for
 forms have been used, a short form is weighed: presets in vc-x1, each expanding to one way of ending
 a cycle and printing the long form it ran, so every adopter has them, or a `cargo xtask`.
 
-### push only publishes
-
-(wink + agent, 2026-11-10) `push`'s agent half folds the journal into an unpublished partner, or
-commits it as the partner, before it pushes `main`, so a push changes a commit. A push should only
-publish, the fold being `squash-push`'s. The agent `@` is always dirty: Claude Code writes after
-the agent's last command, so a tail is left whatever the agent runs, and it goes into the next
-agent commit, of the next rung, cycle, or session. Spawning a delayed capture was tried and dropped,
-its races and hand-off files costing more than housekeeping is worth.
-
-- `push` loses its fold and its commit of the journal, and refuses a pair whose agent half is not
-  committed, naming `commit -s a`.
-- Whether the agent publishes by `push` or by `squash-push` is decided by measurement, wink leaning
-  to `squash-push` to keep each rung's housekeeping in its own commit. Over a few rungs, record the
-  agent `@`'s entries and bytes before each publish, what `squash-push` folds and `push` leaves
-  forward, and at the next acquaint, the tail neither catches, each against its rung's agent commit.
-  The first sample: rung 4's agent commit is 470 entries, 813 KB, and what followed it to the
-  session's end 16 entries, 18 KB, mostly the records Claude Code writes after the agent stops.
-- The agent-files: At rest's "clean" is the work `@` alone, the agent `@` is never clean and
-  carries forward, and rung 4's "push folds the journal while unpublished" goes.
-
 ### close, land, and push compose with testing, to re-deliberate
 
 (wink + agent, 2026-11-02, moved here 2026-11-05) The plan of the cycle that opened as **feat:
@@ -1808,7 +2017,6 @@ vc-x1 works from the line's `@-`, `push` moving its bookmark there and `commit -
 - The help: `--source <BM|REV>`, "The cycle's last commit, a bookmark or a revision [default: @-,
   with @ empty]".
 
-
 ### The Land is one command, agent-files v0.3.1-3
 
 (wink + agent, 2026-11-04) The Land of **feat: test repos, vc-dr-apply, and the v0.3.1-(0,1,2)
@@ -2024,17 +2232,6 @@ cycle and before **squash takes --include**, wink's order (2026-10-28).
   retired either way.
 - **push --from --to moves a bookmark and publishes it** may fold in.
 
-### commit's dry run reports the push as the advance leaves it
-
-(agent, 2026-10-25) `commit --dry-run` plans the bookmark advance, then runs push's dry run, which
-reads the bookmark where it is, since the dry run moved nothing, so a commit that advances a
-bookmark reports publishing it at its old commit. Found at the acceptance check of **feat: vc-x1
-commit takes a revision**, where the fixture's cycle bookmark was reported at the opening rather
-than the draft.
-
-- Push's dry run takes the target the advance would leave, or commit's dry run says the push
-  without asking push.
-
 ### A bookmark set to where it is commits no operation
 
 (agent, 2026-10-29) `Session::bookmark_set` commits a transaction whether or not the bookmark moves,
@@ -2074,30 +2271,6 @@ operations are raw jj's, 427 vc-x1's with a workspace, and 389 vc-x1's without.
   none of the original's operations carried. Commits carry their change ids, `c594f1c0`,
   `c1e9e653`, and `de2e9af7` identical in both, so `ochid:` trailers resolve in a clone (confirmed
   2026-10-29).
-
-### docs: each command's -s help names the scopes it takes
-
-(wink + agent, 2026-10-26) Every command's `--scope` help writes the scopes out, `w|work`,
-`a|agent`, `b|both`, `p|por`, and clap then repeats the long names as `[possible values: ...]`,
-since the parser declares them for completion. A command taking a subset reads worse:
-`validate-desc` lists four, says "`p` refused", and clap prints three. `delete-bookmark --skip`
-names its two values and clap repeats them. Found at **feat: vc-x1 land**, whose `land` and
-`merge` `-s` help it fixed, `-h` naming only the scopes taken and `--help` why the others are
-refused.
-
-- The README's `### Write scopes` table, written by **feat: vc-x1 land**'s docs rung, is the list
-  the help is checked against.
-- `hide_possible_values` on every `--scope` and on `delete-bookmark --skip`, the help text the one
-  list, being the one with the short forms.
-- `validate-desc`'s `-h` names `w|work`, `a|agent`, or `b|both`, and `--help` says why `p` is
-  refused, in `land`'s and `merge`'s form.
-- `tests/cli_complete.rs` still offers each command's scopes, since the values are hidden from
-  help alone.
-
-### A cycle should dogfood its own changes continuously
-
-(wink + agent, 2026-10-26) Every rung on a cycle should use `vc-x1-dev` for all operations that
-aren't broken.
 
 ### Partner::Landed is any linked partner, and push says a Land made it
 
@@ -2150,28 +2323,6 @@ repos otherwise right:
   whose `ocid:` is the placeholder `xxxx`, right while their partner is the uncommitted agent `@`. In
   vc-x1 before its backup, six rungs carried it and the summary read "4 valid" with nothing saying
   their links waited on the agent commit.
-
-### Drop the retired flags, subcommands, and positionals
-
-(wink + agent, 2026-11-03) A retired spelling is kept as a hidden argument so it is refused naming
-its replacement, and clap's completion offers a hidden argument once its prefix matches nothing
-visible: `vc-x1-dev init --use<TAB>` completed the retired `--use-template`. vc-x1 has no users but
-wink, so a fix-it no longer pays for the argument carrying it, and every one goes, after
-**agent-files(proposal): v0.3.1**, wink's call. `--use-template` went this way in **feat: init drops
---use-template**.
-
-- Flags: `init --por`, `build --dev`, `install --dev`, `run --dev`, and `config --validate`.
-- Subcommands: `bot-session`, `validate-bot`, `build-dev`, `install-dev`, and `run-dev`.
-- Positionals: the hidden `RETIRED` one in `init`, `clone`, `push`, `squash-push`, `commit`,
-  `symlink`, `lookup`, `config`, `validate-anchors`, `validate-desc`, `fix-desc`, `validate-todo`,
-  `fix-todo`, `agent-session`, and `agent-files copy`, `diff`, and `size`, and the rev and count
-  pair `list`, `desc`, `chid`, and `show` share through `options_flags/common_args.rs`, with
-  `options_flags/retired_positional.rs` once nothing calls it.
-- The `bot` value of `--scope`, refused as `agent`'s old name.
-- Each goes with its refusal, its tests, and what the help and README say of it, and a typed one
-  gets clap's "unexpected argument".
-- Not retired, so they stay: `agent-session`'s `--no-<item>` negations, hidden to keep its help
-  short, and the `--scope` values a command does not take, hidden per command.
 
 ### lookup builds an index that correlates the two repos
 
@@ -2766,32 +2917,6 @@ repo's lines and then "1 repo is up to date, nothing to sync", the agent repo un
 and reproduced at the opening sync of **feat: vc-x1 commit takes a revision**. Whether the agent
 repo was checked and only its line dropped, or was skipped, is the first thing to find.
 
-### Dry runs interleave: commit, push, and sync
-
-(wink + agent, 2026-10-26) `commit`, `push`, `sync`, and `squash-push` each run their dry run as a
-branch of its own, an `if dry` that says the steps apart from the code that does them, so a check
-or a step added to the real run is missed by the dry run unless someone remembers it. Found in
-`land::run` while moving it out of `commit` in **feat: vc-x1 land**, whose dry run skipped the
-conflict check, and fixed there.
-
-- Each brought to the form `land::run` has: every check in both modes, and each step its line and
-  then the step behind `if !dry`, no early return. A step that depends on a result a dry run does
-  not make says it from the planned value and calls nothing.
-- Takes **commit's dry run reports the push as the advance leaves it** with it, the same fault.
-
-### agent-files(proposal): dry runs interleave
-
-(wink + agent, 2026-10-26) The dry-run form, wink's call over plan-then-run (2026-10-26), is a
-convention of this codebase written nowhere, so a new command's dry run is shaped by taste. A
-proposal adds it to `agent-data/code.md`:
-
-- Checks never depend on the dry run, so it refuses what the real run refuses.
-- Each change to a repo or remote sits under its own line, `if !dry { ... }`, so a step added
-  brings its dry-run line, and no `if dry { ...; return }` precedes the steps.
-- Why interleaving rather than a plan of steps run or printed: `sync` and `commit` decide later
-  steps from earlier results, which a plan made up front would have to simulate, and one form
-  everywhere outweighs a neater one in `land` alone.
-
 ### squash and commit take --exclude
 
 (wink + agent, 2026-10-28) The rest of the selection, after **squash takes --include**: `commit` has
@@ -2840,21 +2965,6 @@ command: it is copied in by hand, and nothing records where it came from or whic
 - Re-import after local edits is a three-way merge against the last import, the problem git subtree
   and Copybara solve. A first form refuses to overwrite a locally edited file.
 - Precedent: `agent-files copy --from` already imports files from the template repo.
-
-### agent-files(proposal): vc-x1 is the interface, jj the engine
-
-(wink + agent, 2026-10-28) The rule **jj, not git** says version-control operations use jj, but in
-a cycle the user does not and should not use jj. vc-x1 carries the model jj does not know, the
-pair, the scope, the opening and closing, the trailers, and Land, with jj-lib as its engine.
-
-- The rule becomes: in a cycle, version-control operations use vc-x1, and a reach for raw jj is a
-  vc-x1 gap, filed as a Todo rather than written into the protocol as a workaround.
-- Already said in parts: v0.3.1's **Warn rather than refuse** names raw jj as what "the tool exists
-  to retire", and its re-describe rule retires `jj describe`. The bookmark moves by `jj git push`
-  are what is left.
-- Open: whether read-only jj, `jj log`, `jj st`, and `jj op log` for recovery, stays allowed as
-  inspection and the escape hatch. The agent's suggestion is that it does.
-- Its own proposal, after **agent-files(proposal): v0.3.1** (wink, 2026-10-28).
 
 ### Parallel cycles
 
@@ -2923,24 +3033,6 @@ easier for everyone.
   line. Wink suspects its database couples the conversation and the work more tightly, anchored
   comments one example, and `Redesigning source control` names no stored conversation and no
   anchored comment (read 2026-11-05).
-
-### A hyphenated subcommand becomes a command and a flag
-
-(wink, 2026-11-04) Every hyphenated subcommand becomes `<cmd> --<option>`, wink's preference, so
-`validate-config` is `validate --config`, and the `validate-*` commands are one `validate`. 0.80.6
-went the other way, `config --validate` to `validate-config`, a mistake by wink's word.
-
-- Today's: `validate-agent`, `validate-desc`, `validate-config`, `validate-anchors`,
-  `validate-todo`, `fix-desc`, `fix-todo`, `squash-push`, `move-bookmark`, `delete-bookmark`,
-  `agent-files`, and `agent-session`.
-- `validate` runs the `[validate]` lists today, `--fast` choosing one, so the checks join it as
-  flags beside that, and what bare `validate` runs is decided with **validate takes any profile**.
-- `move-bookmark` and `delete-bookmark` are **feat: every required argument is a positional**'s,
-  which folded in **bookmark takes create, delete, and move**, and
-  `squash-push` and the two nouns, `agent-files` and `agent-session`, are asked about first.
-- The old names go outright, as **Drop the retired flags, subcommands, and positionals** says.
-- Every doc naming one changes with it, among them `agent-data/cycle-model.md` and `vc-config.md`,
-  which still name `config --validate`, and the `wt5` agent took it from there (2026-11-03).
 
 ### Error messages fit the terminal
 
@@ -3188,57 +3280,6 @@ story.
 - No mainstream shell asks the binary typed without a per-command registration: bash, zsh, fish,
   and elvish bind completion by command name, and nushell's one global external completer could
   call the typed binary for any command speaking a protocol, at the price of a shell change.
-
-### every repo command takes -s, required
-
-(wink + agent, 2026-10-20) **feat: vc-x1 commit, install, and run-dev** gives the write commands
-and `sync` one resolver, `-s w|a|b|p` required and `-R` optional, and the rest of the commands
-still guess: the read commands default to `work`, the validate family takes a target or a path
-each in its own way, and `clone` and `init` take `--por`. The sweep applies the rule to every
-command that touches a repo, with the commands that touch none, `version`, `config`,
-`agent-session` on a file, `validate-anchors`, `validate-todo`, and `fix-todo` on a file, exempt.
-
-#### The read commands
-
-- `status`, `lookup`, `show`, `list`, `desc`, `chid` lose their default scope. `status` is the
-  one with a cost today: a `status` reporting one repo while the other has unpushed work is the
-  miss the acquaint check exists to catch.
-
-#### The validate family
-
-- `validate -s w|a|b` runs each scoped side's `[validate]` table. `validate.full` and
-  `validate.fast` gain `workspace-agent` in their homes, so the agent-repo's `.vc-config.md`
-  carries its own table, and `validate -s b` is the whole workspace in one command.
-- `validate-config -s` replaces its `TARGET`, and `b` runs the cross-side check.
-- `validate-desc -s` is whose commits are checked against the other repo, `b` both directions.
-- `validate-anchors`, `validate-todo`, and `fix-todo` take `-s` as the tree their files are in,
-  and with no file the tree to sweep, so `validate-todo -s w TODO.md` works from anywhere.
-- `validate-agent` retires: its check, `main` at `main@origin` with tracked refs, stays as the
-  function push's preflight calls, and its verdict moves to `status`, which the entry [status
-  prints a verdict per repo and exits with a bit per
-  side](#status-prints-a-verdict-per-repo-and-exits-with-a-bit-per-side) gives an exit status.
-  The agent side's table is then `full = ["vc-x1 status -s a"]`, so every per-rung validation
-  catches a lost publish. The exit bit lands first, then the retirement, so nothing is without a
-  check between. The README's section and the pre-0.80.0 name's rejection go with it.
-
-#### clone and init
-
-- `-s b` makes a dual workspace and `-s p` a plain repo, the scope naming the layout made rather
-  than touched. `-s w|a` are errors, since neither makes half a workspace. `--por` and `PorFlag`
-  retire.
-
-#### What the sweep touches
-
-- The `tests/cli_*.rs` subprocess tests, the fixture's recorded command lines, every `vc-x1`
-  invocation in the README and the agent-files, and the lookup's recognition of push lines in
-  transcripts, which must keep reading the old form.
-
-##### Why: one rule
-
-A command never guesses which repos it acts on, `-s` says which and `-R` says where, and one rule
-with a short exemption list is easier to hold than a list of defaults. The ceremony of `-s w` on
-`validate` is accepted for the uniformity, and the error on `validate -s a` without a table teaches
-the model.
 
 ### A config file says what and its constraints, and the why is in the cycle record
 
@@ -3604,30 +3645,6 @@ table.
     `../vc-x1-messages`, which asks for a reply naming it and linking where this landed, so the
     reply goes out once this entry's cycle is pushed.
 
-### A single-step cycle is two stages and one commit
-
-(wink + agent, 2026-10-11) Tried by the cycle **docs: update single-step cycle add zCLOSED.md**,
-whose record has the reasons, and wink liked how it read. A single-step cycle is one commit that
-records its own acceptance check as passed before the commit exists, and an opening deletes the
-last finished record, so none is readable while a cycle runs. An `agent-files` proposal makes the
-trial the rule or drops it.
-
-- Two stages, each validated, reviewed, and pushed: the first carries the opening's duties and
-  the work, under the dev name at the `-1` suffix. The closing runs the acceptance check against
-  the pushed work, sets the bare version, and moves the record.
-- One work commit: the closing is folded into the pushed work commit, which keeps its change id
-  and gains a second `ochid:` trailer, and the agent-repo carries a commit for each stage, both
-  naming the one work commit. Done by hand in the trial, and [push --amend folds a stage into the
-  pushed work commit](#push---amend-folds-a-stage-into-the-pushed-work-commit) is the tool for it.
-- One way of running: a single-step cycle and a multi-step one then open and close alike, and
-  [Cycle shape](AGENTS.md#cycle-shape) loses its rule about the first push and the way out it
-  gives a single-step cycle that grows. Whether a multi-step closing folds too is open.
-- Land restores the plain name in both, as a multi-step cycle's does today.
-- The one commit lands as it is, with no merge commit, and `main` is pushed once.
-- The bookmark's create and publish needs no approval. The pushes and the Land keep theirs.
-- The ladder is one unlinked rung with the bare title, as today, and no title carries
-  " closing". What the closing taught goes under a `#### Closing` heading in the block.
-
 ### TODO.md is renamed zTODO.md
 
 (wink + agent, 2026-10-09) `zTOC.md` is named so it sorts last, and `TODO.md` beside it
@@ -3812,14 +3829,6 @@ workspace whose agent-repo is outside the work-repo. What still assumes nesting 
 - `clone` and the generated `.gitignore`, which names the agent directory inside the work-repo,
   are not yet read for the assumption.
 
-### One spelling for a workspace's two shapes
-
-(wink + agent, 2026-10-09) The tree names a workspace's shape five ways: dual-repo, dual workspace,
-POR, single-repo workspace, and `is_work_only()` in the code, which [One spelling per
-term](agent-data/prose.md#one-spelling-per-term) forbids. "Dual-repo workspace" becomes the one
-spelling for the two-repo shape, defined in `README.md`, and the opening picks its single-repo
-counterpart and decides whether the code's names follow the prose.
-
 ### vc-config.md states that a settable key's leaf is its flag's long name
 
 (wink + agent, 2026-10-09) A settable key's leaf is its flag's long name, in nine pairs
@@ -3828,64 +3837,20 @@ the `[DIR]` operand), with no exception among the keys that have a flag. The rul
 nowhere, which is how `remote.agent-name` came to be proposed and corrected. One line in the
 "Shape:" prose of `vc-config.md` states it.
 
-### Scope is a flag on every command, and push resolves its own bookmarks
-
-(wink, 2026-09-17, reworked 2026-10-10) `squash-push -R .agent-session` bakes in a path the config
-already knows, and the path differs by project, `.agent-session` here and `.claude` historically,
-so the invocation goes stale when it moves. `vc-x1 squash-push -s agent` cannot go stale and reads
-as what it means. Beyond `squash-push`, the commands disagree on how a scope is given and on what
-none means, and one rule is wanted for all of them.
-
-- Scope is always `-s` / `--scope`, never a positional, on every command that takes one (wink,
-  2026-10-10, reversing this entry's first decision, which made it a positional as `status` has).
-  - A positional cannot be had everywhere. On a command whose positional is a revision, `chid`,
-    `desc`, `list`, `show`, a leading `work`, `agent`, or `both` would have to be a reserved
-    word, and each is a plausible bookmark name, so `vc-x1 list work` would have two readings.
-  - A flag has one reading on every command, and `-s both` is three characters more than `both`.
-  - So `status both` and `lookup`'s scope-then-target form go, each a breaking change, and `sync`,
-    found without the positional at the cycle "feat: sync is safe by default", stays as it is.
-- What no scope means follows what the command is about.
-  - A command about one repo acts on `.`, the repo it is run in: `sync`, `chid`, `desc`, `list`,
-    `show`. `status` joins them, where today it answers for the work-repo from anywhere.
-  - A command about the pair acts on both, one side alone saying little: `validate-desc` and
-    `fix-desc`, which compare the two repos' commits, and `push`, which writes both.
-- A pair command prints a column per side, work and agent, wink's ask of `validate-desc`.
-- On `squash-push`, `BOOKMARK` moves to `-b`/`--bookmark`, since once the default is the line's own
-  bookmark, naming one is the rare override and the rare thing belongs on a flag. This is a
-  breaking CLI change, and the callers are the user and `push`'s stage, which builds params
-  directly and never parses argv.
-- `-R`'s meaning shifts on `squash-push` from "the repo to operate on" to "the workspace root to
-  resolve the scope against", which is what `status`'s `-R` already means. A second behavior change
-  in one flag, so it wants saying out loud in the docs.
-- `push` takes no scope: it is always both repos, as its own help says, and a flag with one legal
-  value is documentation pretending to be an option. What `push` loses instead is `[BOOKMARK]`,
-  resolving each repo's bookmark the way `squash-push` now does. That collapses its hardcoded
-  asymmetry, the work repo's `BOOKMARK` against the agent repo's literal `main`, into one rule, and
-  retires the warning in [jj.md](agent-data/jj.md#vc-x1-push-what-it-does-and-does-not-do) against
-  mirroring a work bookmark into the agent repo.
-- A `trunk()` tie-break is needed before `push` can resolve. At a cycle's opening the topic bookmark
-  is created at `main`'s commit, so the first push's nearest bookmarked ancestor is one commit
-  carrying two bookmarks, which today's resolution refuses. Dropping candidates that are `trunk()`
-  when others remain reads as "the trunk sitting coincidentally at your commit is not your line", and
-  leaves a genuine tie of two topic bookmarks still refused.
-- `-s both` on `squash-push` raises what `status` never had to answer: with the work side pushed and
-  the agent side failing, what the exit code is and whether anything is undone. The instinct is no
-  rollback and a bit per side, the shape the status entry already proposes.
-
-Sequenced with **status prints a verdict per repo and exits with a bit per side**, which is already
-about scope handling and per-side exit codes, so the scope resolution is written once rather than
-twice. Either one cycle covering both, or two adjacent with status first.
-
 ### A squash-push test reads the live repo's bookmarks
 
 (wink, 2026-09-20) `squash_push::tests::the_default_is_to_act_without_asking` resolves a bare
 `squash-push`'s default bookmark against the vc-x1 repo the tests run in, not a fixture. At a
 cycle's opening the topic bookmark sits on `main`'s commit, the resolution refuses the two-bookmark
 tie, and the test fails until the cycle's first push moves the bookmark off `main`. The test should
-resolve against a fixture, or check only the `yes` default without resolving a bookmark. The
-`trunk()` tie-break in [Scope is a flag on every
-command](#scope-is-a-flag-on-every-command-and-push-resolves-its-own-bookmarks) would also clear
-it, but a test should not depend on the live repo's state either way.
+resolve against a fixture, or check only the `yes` default without resolving a bookmark. A
+`trunk()` tie-break would also clear it, but a test should not depend on the live repo's state
+either way.
+
+- The tie-break, from **Scope is a flag on every command, and push resolves its own bookmarks**,
+  retired by **chore: the Todo is ordered for agent-files v0.3.1**: dropping candidates that are
+  `trunk()` when others remain reads as "the trunk sitting coincidentally at your commit is not
+  your line", and leaves a genuine tie of two topic bookmarks still refused.
 
 ### Commit titles carry no scope, the declared types aside
 
@@ -4036,40 +4001,6 @@ flags stay out: `--depth` breaks the `ochid:` cross-links, which need history on
 and `--remote`, `--tag` and `--object-hash` are not choices a workspace should differ on. The
 dirty-source error above names the chosen bookmark in place of `main`.
 
-### Continuation notes leave the work-repo dirty after Land
-
-(wink, 2026-09-01) Close-out step 7 has the agent write `## Continuation notes` before the exit,
-and Land's last push has already gone, so the session ends with `TODO.md` modified in the
-work-repo while the agent-repo is clean, and At rest's "both `@` empty" does not hold at the one
-moment it is checked by eye. Seen at the first Land under the rule. Think about where the notes
-belong: committed by a push of their own, which the hard stop after the final push forbids as
-written, written before the closing rung so the closing carries them, kept in the agent-repo
-whose session data is the same kind of ephemera, or accepted as the one dirt a restart is
-allowed to leave, and say so in At rest.
-
-- Tried at the **docs: check the transcript join on two landed trapezoids** close-out
-  (2026-09-03), the third candidate: the notes went into the closing commit before its push, and
-  the work-repo ended clean and stays clean through Land. The cost is notes written before the
-  Land they describe, which suits a close-out and would not suit a mid-cycle stop.
-- The design from the Land of **feat: vc-x1 land** (wink + agent, 2026-10-27), the third
-  candidate again: the notes go in the closing. A fact known only after the Land is not written:
-  the note names what the next session checks, `main` at the closing in both repos and on origin,
-  the cycle's bookmarks gone, and the installed version's commit, and machine-local evidence, a
-  `cmp` or the Land's output, lives in the agent-repo's session, published by the user's
-  `squash-push -s a` after `/exit`. A commit after the Land puts a non-cycle commit on the trunk
-  after the hard stop, and a squash into the closing rewrites the landmark just landed and
-  verified. Carried as **Continuation notes go in the closing** in **agent-files(proposal):
-  v0.3.1**.
-
-### Land validates and installs before the main push
-
-(wink, 2026-09-01) The first Land under the rule ran the full validation, with its install, after
-the name restore and before the `main` push, rather than jj.md's step 4 after it, so the plain
-binary came from the commit `main` was about to carry and the pre-push window with a stale `vc-x1`
-closed. Write that order into Land, with the note that a single-step draft's validation installs
-under the plain name and a later conversion to multi-step leaves that install behind until Land. A
-convention change, paired with the entry above.
-
 ### push refuses when no full validate passed on the current tree
 
 (wink, 2026-09-03) Two rules in [Before any push](AGENTS.md#before-any-push) have no check and both
@@ -4199,25 +4130,6 @@ them by what they take:
   date](#reposagent-becomes-reposagent-dir-and-a-command-brings-a-config-up-to-date).
 - `local=` and `remote=` as category values are rejected with a fix-it, not kept as aliases.
 
-### The code says agent where it still says bot
-
-(wink, 2026-09-21) 0.80.0 renamed the bot side to the agent side in the config and on the CLI, and
-the code kept the old word: about 314 `bot_` and `Side::Bot` identifiers across `src`. A reader
-meets both words for one repo, and output a user reads still carries the old one.
-
-- Output first, since a user reads it:
-  - `clone`'s summary prints `Bot repo:` (`src/clone.rs`).
-  - `push`'s stages are `commit-bot` and `squash-push-bot`, and it prints `restored bot repo`.
-  - `push` prints `.claude had no pending changes` whatever the agent repo's directory is, which is
-    wrong as well as old.
-  - `fix-desc` says `no bot side`.
-- Then the identifiers: `Side::Bot`, `is_bot_dir`, `write_bot_config`, `bot_dir` and its kin, and
-  the `bot_session` and `validate_bot` modules.
-- Out of scope: the old-config code in `src/legacy_vc_config.rs`, whose `bot` spellings are the old
-  names it rejects, and the `--scope bot` rejection, which names the old value on purpose.
-- `create_dual` in `src/init.rs` was renamed by **feat: init defaults to .agent-session**, as the
-  first function its rung rewrote.
-
 ### The opening deletes the closed block's reference definitions with it
 
 (wink, 2026-09-04) A closed block's ladder links its rungs as `- [<title>][N]`, and the `[N]:
@@ -4239,34 +4151,6 @@ root command, as jj has it, anchors the root search for every subcommand, `versi
 the `agent-files` group included, so the report and the banner follow it, and the per-subcommand
 flags retire or become its aliases. CLI-surface consolidation, paired with the nesting entry
 below.
-
-### Nest the validate and fix commands
-
-(wink, 2026-09-01) Six flat `validate-*` commands, their `-old` variants, and two `fix-*` are a
-namespace asking for `validate {bot|desc|config|anchors|todo}` and `fix {desc|todo}`, bare
-`validate` staying the full run. The flat names stay as hidden aliases for a while, the validate
-table and typing habits using them, and retire in a later cycle.
-
-### Support POR workspaces in vc-x1 push
-
-(2026-08-31) `vc-x1 push` refuses a POR workspace at its first stage (`require_bot_dir`: "this
-operation requires a dual workspace"), confirmed by probe at 0.80.7, and the July audit records it
-as dual-only ([audit](notes/design-cli/por-dual-parity-audit.md)). Support is auto-detected, not a
-flag: `init` needs `--por` because it creates the topology, while `push` reads an existing one, so
-`bot_repo_path()` returning `None` is the POR signal. On a POR the bot stages skip and the
-`ochid:` trailer is omitted, there being no other side to name. The opening rung is a test pinning
-today's refusal, the error names a dual workspace and nothing is mutated, which inverts into the
-POR-success test when support lands.
-
-### Get defaults from .vc-config in cli processing
-
-When processing the default parameters for a vc-x1 subcommand look in .vc-config.
-For instance `vc-x1 validate-desc` should have a default that is both repos
-and their locations are in vc-config::repos.*. This is also a way to determine
-if a repo is a dual repo or not.
-
-- Overlaps [Support POR workspaces in `vc-x1 push`](#support-por-workspaces-in-vc-x1-push): `bot_repo_path()`
-  reading `repos.agent` is the same dual-or-POR signal that entry names.
 
 ### status prints a verdict per repo and exits with a bit per side
 
@@ -5139,79 +5023,59 @@ own directory) are separate traversals over the same three values today, and fou
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### feat: a cycle pushes each rung by default
+### chore: the Todo is ordered for agent-files v0.3.1
 
 #### Problem
 
-(wink + agent, 2026-11-29, found on a flight after **feat: repo commands take the whole
-workspace**'s local Land) The cycle ran two days, 2026-11-28 to 2026-11-29, and its 11 commits on
-each side were never pushed, since the rule then, **A cycle is local by default**, pushed only when
-the user asked and nothing prompted for a draft push, so the one machine held the only copy. The
-rule is now [A cycle is pushed by default](AGENTS.md#a-cycle-is-pushed-by-default).
+The next formal agent-files proposal, **agent-files(proposal): v0.3.1**, is one commit after its
+prep cycles, and `## Todo` did not say which those are: the entries the proposal named sat far
+below unrelated work, and the top ten mixed rule changes with vc-x1 fixes. Wink's aim for the
+run (2026-11-29) is a vc-x1 whose usage model is consistent and simple, which is the agent-files'
+at one remove, vc-x1 being the primary tool. Seven entries were finished or replaced and still
+listed.
 
 #### Solution
 
-A cycle draft-pushes each commit by default, the opening, every rung, and the closing, each by its
-stage's `--push`, so a copy is off the machine after every step and the Land is still the user's
-go.
+`## Todo` is reordered so the prep cycles are the entries above the proposal's, in the order wink
+agreed: the Land made predictable, the build directory, the vocabulary, the output, the scope
+simplification, the command shape written down, the set, `custom.md`, the dry runs, dogfooding,
+the ladder retitle, and the rename guard, then the proposal and **Drop the retired flags,
+subcommands, and positionals** after it. The rest keeps its order below.
 
-- The agent-files, draft `v0.3.1-21`: [A cycle is pushed by default](AGENTS.md#a-cycle-is-pushed-by-default)
-  replaces **A cycle is local by default**, the rule **Pushed by default** indexing it. A commit's
-  approval covers its draft push, a forced one still asked. **Hard stop after the publish**, the
-  Land's, replaces **Hard stop after the final push**. Local is a bend, the user's word for a
-  cycle or a session and `custom.md` for a machine. `jj.md` and `rationale.md` follow.
-- The tool: `rung commit --push` and `cycle close --push` without `--land` ask before a forced
-  draft push, their `--yes` answering, and `vc-x1 commit`, `squash`, `repo rename`, and a Land keep
-  their refusal. `README.md` says so.
+- **fix: a local Land moves the agent main in every case** becomes **fix: a local Land leaves both
+  repos on the target**, taking the work `@` this session's Land left behind.
+- **One spelling for a workspace's two shapes** folds into **feat: a plain repo is read, a
+  workspace is dual**.
+- Added: **docs: code.md states vc-x1's command shape**, a required value a positional when
+  practical among its items, and **feat: custom.md is committed or ignored, the user's choice**,
+  the proposal's `custom.md` item as an entry.
+- **agent-files(proposal): vc-x1 is the interface, jj the engine** joins this proposal, where it
+  was the next.
+- Retired, each replaced by later work:
+  - **every repo command takes -s, required**: reversed by **feat: every required argument is a
+    positional**, `-s` optional with a default, and its validate family is `check`.
+  - **Scope is a flag on every command, and push resolves its own bookmarks**: `-s` is a flag
+    everywhere and `push` takes `--bookmark`. Its `trunk()` tie-break moved into **A squash-push
+    test reads the live repo's bookmarks**, which linked to it, and its per-side exit bit is
+    **status prints a verdict per repo and exits with a bit per side**'s.
+  - **Support POR workspaces in vc-x1 push**: a writing command refuses a plain repo by **feat: a
+    plain repo is read, a workspace is dual**.
+  - **Get defaults from .vc-config in cli processing**: every command reads its default scope from
+    the config.
+  - **Nest the validate and fix commands**: `check` nests the validate family, and `fix-*` is
+    **A hyphenated subcommand becomes a command and a flag**'s.
+  - **A single-step cycle is two stages and one commit**: replaced by `cycle close --squash`.
+  - **Continuation notes leave the work-repo dirty after Land**: the notes go in the closing,
+    Close-out step 6.
 
 #### Acceptance check
 
-- `cargo xtask validate` passes, with a test that a stage's draft push which would be forced is
-  refused without a terminal naming `--yes`, rewrites the cycle's bookmark with `--yes`, and that a
-  Land's push which would be forced is still refused with `--yes`.
-- `rg -n 'stay(s)? on this machine|kept local|local by default' AGENTS.md agent-data/` finds no
-  passage stating local until the Land as the default, each hit being the bend or the history.
-- The live half, a cycle of several rungs with a copy off the machine after each, is the next
-  cycle run with a connection, recorded at the closing as a continuation note, since this one runs
-  on a flight.
-
-Result (2026-11-29, at the closing): pass, with one gap.
-
-- `cargo xtask validate` passes, and **a_forced_draft_push_is_asked_about** checks the refusal
-  naming `--yes` with origin unchanged and the rewrite under `--yes`. The Land's refusal has no new
-  test: its code is unchanged, `ForcedPush::Refuse` in `src/land.rs`, so the check's third clause
-  is met by reading, not by a test, a finding.
-- The `rg` finds one hit, `jj.md`'s "stays on this machine without `--push`", the bend.
-- The live half is a continuation note.
+`## Todo`'s top 28 are the agreed order, ending in the proposal and **Drop the retired flags**, no
+retired entry remains, no link points at one, and full validation passes, anchors included.
 
 #### Deliberation
 
-- **The default form**: a draft push per commit, chosen over a scoped waiver per cycle or a prompt
-  per rung (wink, 2026-11-29).
-  - The cycle that found it ran two days and 11 commits on each side with the one machine holding
-    them, and a default the user must remember to override is what failed there.
-  - A prompt per rung is a question asked every rung with the same answer.
-- **Approval rides the rung's**: "commit", "go", or "continue" approves the commit and its draft
-  push together, so **Approval per push** keeps its every other push, the Land's publish and a
-  forced push among them.
-- **The hard stop is the Land's**: **Hard stop after the final push** and "Nothing follows the
-  turn's final push" would stop the session at every rung and undo "go", so they bind the Land's
-  publish alone.
-- **The bend**: the user's word for a session or a cycle, or `custom.md` for a machine, makes the
-  default local, recorded as any bend is ([Rules](AGENTS.md#rules)), which answers the session
-  without a connection.
-  - This cycle runs that way: wink, 2026-11-29, on a flight, no push this session, Land included.
-- **A pushed rung's rewrite is no collision**: on the work side it is a forced push of the cycle's
-  own bookmark, a topic, and on the agent side a rewrite of the agent's `main`, which the routine
-  `squash-push -s a` after `/exit` already makes, only the user pushing the agent journal and its
-  change ids kept.
-- **The Ask change**: a stage's `--push` refused a forced push (`src/commit.rs`, the work push and
-  the agent's `main`), so a rung's `--push` after a squash would fail. It asks, the stage's `--yes`
-  answering, which `rung commit` and `cycle close` already take, and the Land keeps its refusal,
-  the target being a trunk others build on.
-- **Shape**: an `agent-files` proposal cycle run as a ladder, one work rung holding the text and
-  the Ask change, and at the closing, if the ladder is still the three rungs and none is large,
-  `cycle close --squash` makes it one commit (wink, 2026-11-29).
+_None._
 
 # References
 

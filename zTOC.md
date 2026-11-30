@@ -4,7 +4,7 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (done) feat: a cycle pushes each rung by default
+- 0 (done) chore: the Todo is ordered for agent-files v0.3.1
 
 ## The TOC
 
