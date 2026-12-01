@@ -10,6 +10,16 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
+- The cycle **feat: push only publishes** is in flight (2026-12-01): its opening and **refactor: a
+  stage places bookmarks before a push** are committed and draft-pushed, and **feat: push sends
+  bookmarks and changes no commit** is the current rung, its work done and validated, at
+  `0.85.38-2`, in the work `@` awaiting wink's review. The cycle runs `vc-x1-dev`.
+- The plan was rewritten in plain words on 2026-12-01, two rungs retitled with it, and three Todo
+  entries added: **agent-files(proposal): a term is defined once, at a line's start**, **feat:
+  wip carries a session to another machine**, and **feat: a bookmark is named per side**. All of it
+  rides in the current rung's commit. Read the block before the next rung.
+- The checkout `../vc-x1-messages` was found at a detached `b1af8df`, one behind its `origin/main`,
+  and left as found.
 - The messages: our `m-13-3`, `m-14-1`, and `m-15-1` were pushed. `m-15-1` owes a line giving the
   sha-link of **feat: a clone per member, the remote as the mutex**, which `main@origin` now holds,
   wink's to say when, and `m-13` is io-uring-x1's to close.
@@ -56,138 +66,289 @@ block](agent-data/notes.md#the-in-progress-block).
 
 #### Problem
 
-(wink + agent, 2026-11-10, rewritten 2026-11-30) A push changes the repos it publishes. Its agent
-half commits the journal as the partner or folds it into one, its work half restamps a trailer and
-moves the bookmark onto `@-` or creates one there, and a work `@` holding changes or a `@-` with no
-trailer is refused. So what goes out is not what was there when the push was asked for, and a push
-cannot be read as the one thing it says.
+(wink + agent, 2026-11-10, rewritten 2026-11-30 and 2026-12-01) The command `vc-x1 push` does more
+than send commits to the remote. Before it sends anything it changes both repos:
+
+- In the agent-repo it commits the working copy, which holds the session's files, as the agent
+  half of a pair. When that agent commit exists already, it squashes the working copy into it.
+- In the work-repo it rewrites the description of `@-` to update its `ochid:` trailer.
+- In the work-repo it also moves the bookmark onto `@-`, or creates the bookmark there.
+- It refuses to run when the work `@` holds changes, or when `@-` has no trailer.
+
+So what reaches the remote is not what was in the repos when the push was asked for, and the word
+"push" does not tell a user what the command will change.
 
 #### Solution
 
-A push sends bookmarks to `origin` where they stand and does nothing else, in one repo or both by
-`-s`, through jj-lib and never by spawning `jj`.
+A push sends bookmarks to the remote, `origin`, from the commits they are already on, and it
+changes no commit. It works on one repo or on both, chosen by `-s`, and it uses jj-lib and never
+runs the `jj` program.
 
-- A push makes no commit and rewrites none: no fold and no restamp. It places a bookmark only
-  when asked to by name, `--named <NAME>=<REV>`, jj's, which sets one name at one commit and
-  pushes it.
-- One function publishes, and `push` is that function alone. `cycle push`, a stage's `--push`,
-  and `squash-push` each do their own act, the fold among them, place their bookmarks, and call it.
-- No repo need be clean. The agent `@` never is, since Claude Code writes after the agent's last
-  command, and that tail goes into the next agent commit.
-- What is pushed is named as `jj git push` names it: `-b`, repeatable and comma-separated, and
-  `-r`, the bookmarks at those commits, each resolved in every repo of the scope.
-- With no selector a push lists what could be sent, in each repo of the scope, and asks once,
-  `--yes` answering. So the rule of thumb is push everything and confirm, or say what to push.
-  - Offered is every tracked bookmark ahead of its remote, and one `y` sends them all.
-  - Listed and not offered are a bookmark never pushed and one behind or sideways, each sent only
-    when named by `-b`.
-  - With nothing to offer it says so and exits clean, and with no terminal and no `--yes` it
-    prints the list and fails, naming `-b`, having sent nothing.
-- A commit going out is described and not conflicted, the checks `jj git push` makes and jj-lib
-  leaves to its caller.
-- A named bookmark ahead of its remote, or new, is pushed, and one level with it is said to be.
-  One behind or sideways is asked about, `--yes` answering.
-- A pair's links hold on the remote: a pair's push, a stage's `--push` or `cycle push` with
-  `-s b`, checks that each work commit going out names agent commits the agent `main` reaches,
-  else it is refused, naming `commit -s a --covers`.
-- A pair's commit places the agent `main` on the agent commit it makes, pushed or not, so a later
-  push finds the pair's links reachable.
-- The agent-files: At rest's "clean" is the work `@` alone, and "push folds the journal while
-  unpublished" goes.
+The words this block uses:
+
+- Partner: the commit in the other repo that a commit's `ochid:` trailer names. A work commit's
+  partner is an agent commit, and an agent commit's partner is a work commit.
+- Selector: an option that says which bookmarks to push, `-b` or `-r`.
+- Tracked: said of a bookmark that has been pushed or fetched, so jj knows which bookmark on the
+  remote it matches.
+- Up to date, ahead, behind, diverged: where a local bookmark is against the remote's, the words
+  `vc-x1 sync` and Acquaint already use. A push of one that is ahead adds commits to the remote,
+  and a push of one that is behind or diverged would remove commits from it.
+
+What a push changes on this machine:
+
+- It makes no commit and it rewrites no commit. It does not commit or squash the agent-repo's
+  working copy, and it does not touch a trailer.
+- It moves or creates a bookmark only when asked to, with `-b <NAME>=<REV>`. That puts the
+  bookmark `<NAME>` on the commit `<REV>`, creating it when the name is new, and then pushes it.
+- Neither repo has to be clean. The agent-repo never is, because Claude Code writes the session's
+  last lines after the agent's last command. Those lines go into the next agent commit, or the user
+  may `squash-push` after stopping the agent if they so choose.
+
+How a user says what to push:
+
+- With `-b <NAME>`, the bookmark of that name, sent from the commit it is on.
+- With `-b <NAME>=<REV>`, the bookmark of that name, put on `<REV>` first, as above.
+- The `-b` option may be repeated, and it takes a comma-separated list, so `-b main,rel=abc123`
+  sends `main` where it is and puts `rel` on `abc123`.
+- With `-r <REVSET>`, every bookmark that sits on one of those commits.
+- Each of these is looked up in every repo the scope names.
+- With none of them, a bare `vc-x1 push`, the command lists what could be pushed in each repo and
+  asks one yes-or-no question. The option `--yes` answers it. So the rule is: push everything and
+  confirm, or say what to push.
+  - The question offers every tracked bookmark that is ahead. One "y" sends all of them.
+  - The list also shows, as not offered, each bookmark that was never pushed and each that is
+    behind or diverged. Those are sent only when named with `-b`.
+  - When there is nothing to offer, it says so and exits with success.
+  - When there is no terminal to ask on and no `--yes`, it prints the list and fails, naming `-b`,
+    and sends nothing.
+
+What a push checks before it sends:
+
+- Each commit going out has a description and no conflict. The `jj git push` command makes these
+  checks itself, and jj-lib leaves them to its caller, so we make them.
+- A bookmark named by the user that is ahead, or not yet on the remote, is pushed. One that is
+  up to date is reported as such. One that is behind or diverged is asked about first, and
+  `--yes` answers.
+- A push of both repos, `-s b`, checks the links between them. Each work commit going out must
+  name, in its `ochid:` trailer, agent commits that are on the remote already or are going out in
+  this same push. Otherwise the push is refused, and nothing is sent.
+  - When the agent commit does not exist yet, the message names `commit -s a --covers`.
+  - When it exists on a bookmark this push does not send, the message names that bookmark.
+  - The check names no bookmark of its own, `main` included.
+
+What changes outside the `push` command:
+
+- One new Rust function, `push_bookmarks` in `src/push.rs`, implements the push. The command
+  `vc-x1 push` reads its options, calls that function, and does nothing else.
+- Every other command that pushes calls the same function. The commands `cycle push` and
+  `squash-push`, and the `--push` option of `commit`, `rung commit`, `cycle plan commit`, `cycle
+  close`, and `cycle land`, each do their own work first, put their bookmarks in place, and then
+  call it.
+- The `commit` command moves a bookmark onto the new commit it makes, whether or not it pushes,
+  and the same way in both repos. This holds for `commit -s w`, `-s a`, and `-s b`.
+  - In each repo it moves the nearest bookmark below the new commit, found by walking down
+    through its parents. In the agent-repo that is `main`, unless the user made another above it.
+  - It refuses, in either repo, when it finds no bookmark, or several on the same commit. The
+    options `--bookmark <NAME>` and `--no-advance` answer it, as they do today in the work-repo.
+  - The cycle's commands do not guess. A `rung commit` names the cycle's bookmark in the
+    work-repo, as it does today, and names `main` in the agent-repo, since the cycle protocol
+    keeps the agent-repo's history on `main`.
+  - An example: the cycle's bookmark is on commit B, and `commit -s w` makes commit C on top of
+    B. Afterward the bookmark is on C.
+  - So when a push comes later, each bookmark is already on the newest commit, and the pair's
+    links need nothing moved.
+- The agent-files are updated to match. At rest's "clean" comes to mean the work `@` alone, and
+  the text that says push squashes the agent's working copy is removed.
 
 #### Acceptance check
 
-Each is run with the dev build, and all five pass:
+Each of these is run with the dev build, and all five pass:
 
-- The test **push_changes_no_commit** passes: with changes in the work `@` and the agent `@`,
-  `push -s b -b <name>` leaves every local bookmark and the `@-` of both repos at the commit ids
-  they had, and each `@` at its change id with its changes, and only the remote bookmarks move.
-- `scripts/cycle-rehearsal.sh` passes, so every stage that pushes still publishes what it did.
-- `vc-x1-dev push -h` shows `-b`, `-r`, and `--named` with jj's meanings, and `--named` is the
-  one option that places a bookmark.
-- A bare `vc-x1-dev push -s b --dry-run`, run with a rung committed and not pushed, lists the
-  cycle's bookmark and the agent `main` as offered, and sends nothing.
-- This cycle's own rungs, from **feat: push publishes bookmarks where they stand** on, are
-  draft-pushed by `vc-x1-dev`, and after each the agent `@` still holds its tail.
+- The test **push_changes_no_commit** passes. It puts changes in the work `@` and in the agent
+  `@`, runs `push -s b -b <name>`, and then checks three things. Every local bookmark, and `@-` in
+  both repos, is on the commit id it had before. Each `@` has the change id it had before and
+  still holds its changes. Only the bookmarks on the remote moved.
+- The script `scripts/cycle-rehearsal.sh` passes, so every command that pushes still sends what
+  it sent before.
+- The help, `vc-x1-dev push -h`, shows `-b <NAME>[=<REV>]` and `-r <REVSET>`, and `-b` with
+  `=<REV>` is the only form that moves or creates a bookmark.
+- A bare `vc-x1-dev push -s b --dry-run`, run when a rung is committed and not yet pushed, lists
+  the cycle's bookmark and the agent-repo's `main` as offered, and sends nothing.
+- This cycle's own rungs, from **feat: push sends bookmarks and changes no commit** on, are
+  draft-pushed by `vc-x1-dev`, and after each one the agent `@` still holds the session's last
+  lines, not squashed away.
 
 #### Deliberation
 
-- The stages first: the rung before push is stripped makes each stage place its own bookmarks.
-  - Six callers lean on push to do it, `commit --push`, `cycle push`, and `cycle land --push`
-    among them, the agent `main` set at the partner being the one move no stage makes today.
-  - Placed first, the move is harmless while push still makes it, so every rung validates.
-- The command stays `vc-x1 push`: `repo push` and `bookmark push` were weighed and left.
-  - What a push sends is more than bookmarks, a tag at a Land being asked for already, so
-    `bookmark push` would be too narrow, and `repo` holds verbs on a workspace as a directory.
-  - It matches `jj git push`, so its selectors mean what a jj user expects, and with several
-    kinds of selector none is required, so the positional rule asks for none.
-  - Nothing is retired, so the docs change what push does and rename nothing.
-- A selector is resolved in each repo of the scope, as the `bookmark` verbs resolve a name.
-  - It replaces the plan's first form, the agent side pushing `main` whatever was named, a
+The decisions made, each with its reasons.
+
+- The commands that push are changed before push itself is.
+  - Six callers depend on push to put bookmarks in place for them, among them `commit --push`,
+    `cycle push`, and `cycle land --push`. The one move none of them made for itself was setting
+    the agent-repo's `main` on the partner.
+  - So the first work rung makes each caller set its own bookmarks. While push still sets them
+    too, the second setting does nothing, and every rung in between passes validation.
+- The command keeps its name, `vc-x1 push`. We weighed `repo push` and `bookmark push`.
+  - A push will send more than bookmarks. A tag made at a Land is already asked for. So
+    `bookmark push` is too narrow a name.
+  - The `repo` commands act on a workspace as a directory, to rename or delete it, so a push
+    does not belong among them.
+  - The name matches `jj git push`, so a jj user finds the command where they expect it. Its
+    options differ in places, each recorded below.
+  - Our rule that a required argument is a positional asks for none here, because no selector is
+    required.
+- A selector is looked up in each repo of the scope, the way the `bookmark` commands look up a
+  name.
+  - The plan's first form had the agent-repo always push `main`, whatever was named. That was a
     special case no other command has.
-  - A name one repo of the scope lacks is said and skipped there, and one no repo has is refused,
-    so a mistyped name never passes.
-- A bare push lists and asks, where the plan's first form took jj's default, the one bookmark of
-  the `@` line, and refused more than one.
-  - Two repos hold more than a rule can guess: a `main` and a cycle's bookmark in the work-repo, a
-    release's beside them, and in the agent-repo `main` and whatever the user made. Shown and
-    asked about, nothing is guessed.
-  - A cycle's bookmark and a `main` landed locally are two lines of the list, so a Land is
-    published knowingly, where the first form refused.
-  - Offered is jj's `--tracked`, not `--all`: code set aside is a local bookmark never pushed, and
-    one `y` must not publish it. It is listed as not offered, so nothing is hidden.
-  - A move that is not forward is never offered, so a bare push never rewrites the remote, and
-    `--yes` on one answers the list alone.
-  - The list is made in every repo of the scope, and a pair's check run, before the one question.
-  - A line says how many commits of the `@` line sit above its nearest bookmark, on no name, since
-    no list can offer those.
-  - An agent names what it pushes, by `-b` or a stage's `--push`, since `--yes` on a bare push
-    answers a list the user has not seen. A `--dry-run` shows the list.
-- A push makes and rewrites no commit, and "nothing local changes", the plan's first wording,
-  was wrong on two counts.
-  - `--named` places a bookmark, as below.
-  - The working copy is snapshotted before a push, as before every jj command, so `@` may be a
-    new commit of the same change. It is kept, a push of `@`'s own line being wrong without it,
-    and the test compares change ids there.
-- A name is placed by `--named <NAME>=<REV>` alone, as jj spells it, and `-r` stays a selector.
-  - Naming a commit and pushing it is common, and it is today's "a new name, created there" and
-    "moved onto `@-`" under jj's spelling. It is built as what it is, the `bookmark` verbs'
-    function and then the publishing function, so the publishing function places nothing.
-  - A name not in use is made at `<REV>`, and one in use is moved to it: forward without a
-    question, and behind or sideways asked about with its push, one question for both, `--yes`
-    answering. A question declined moves nothing.
-  - Weighed and left was `-b NAME -r REV` for the same act, since in jj both are selectors, and a
-    spelling that means two things by what else is on the line is misread.
-  - With `-r` at a commit holding no bookmark it is refused, naming `--named`.
-  - `<REV>` is resolved in each repo of the scope, as `bookmark create` resolves it, so it is in
-    practice `-s w` or `-s p`.
-  - Left out are jj's `-c`, whose name jj invents, `--all`, `--tracked`, `--deleted`, and the
-    `--allow-*` flags, each added when a case asks.
-  - Tags are left to the tag a Land makes: `-t` is kept free for it, and a shortcut that makes a
-    tag and pushes it is weighed there.
-- One publishing function, and the pair check outside it, in the pair's push.
-  - The function holds the commit checks, the comparison with the remote, the question, and the
-    jj-lib push. Today `squash-push` and several stages each call the jj-lib push with their own
-    forced-push detection.
-  - So `--push` means one thing everywhere, this command's act and then the function.
-  - The pair check reads every commit going out, not the tip alone. A `rung commit -s w` names
-    the agent `@`, which `commit -s a --covers` commits under the same change id, so a covered
-    ladder passes and an uncovered one is refused before anything is sent.
-  - It replaces the restamp and the journal committed as the partner, both changes to a commit.
-- The rename of `squash-push` to `squash --push` is left to **A hyphenated subcommand becomes a
-  command and a flag**, which asks about it first. Here it only calls the one function.
-- Backward is the forced push's rule, not a new one: behind and sideways are both asked about, the
-  question naming which and how many commits `origin` loses.
-  - A stage's draft push still asks, and a Land's still refuses.
-  - No target is special-cased, `main` among them, a target being stored nowhere.
-  - We think jj-lib's push expects the remote where we last saw it, so a backward push cannot drop
-    commits fetched by no one here. A test confirms it.
-- The `--step` flag stays, its one gate left between the work push and the agent push.
-- The measurement the entry asked for is dropped: push never touches the agent `@`, so whether
-  the agent publishes by `push` or `squash-push` is no longer a question of what push folds.
-- The agent-files change is the local draft's next suffix, `v0.3.1-23`, made in the docs rung with
-  `CONTRIBUTING.md`'s line, as the cycles before this one did.
-- The version advances by a patch, the default, though the command's behavior changes.
+  - A name that one repo of the scope lacks is reported and skipped in that repo. A name that no
+    repo has is refused, so a mistyped name never passes silently.
+- A bare push lists and asks (wink, 2026-11-30).
+  - The plan's first form copied the default of `jj git push`: send the one bookmark found
+    among the working copy and its ancestors, and refuse when there is more than one.
+  - Two repos hold more bookmarks than a rule can guess among. The work-repo has `main`, the
+    cycle's bookmark, and perhaps a release's. The agent-repo has `main` and whatever the user
+    made. Showing the list and asking guesses nothing.
+  - When a cycle has been landed locally, both its bookmark and `main` are ahead. The list shows
+    them as two lines, so the user sees that "y" publishes the Land. The first form refused here.
+  - Only tracked bookmarks are offered, which is the `--tracked` option of `jj git push` and not
+    its `--all`. Code set aside is kept on a local bookmark that was never pushed, and one "y"
+    must not publish it. Such bookmarks are still listed, as not offered, so nothing is hidden.
+  - A bookmark that is behind or diverged is never offered. So a bare push can never remove
+    commits from the remote.
+  - The list is built for every repo of the scope, and a push of both repos checks its links, before
+    the one question is asked.
+  - The list also says how many commits sit between the working copy and the
+    nearest bookmark below it. No bookmark is on them, so nothing in the list can send them.
+  - An agent says what it pushes, with `-b` or with a command's `--push`. An agent that ran a
+    bare push with `--yes` would be answering a list the user never saw. An agent shows the list
+    with `--dry-run`.
+- "Nothing local changes", the plan's first wording, was wrong in two ways (wink, 2026-11-30).
+  - A `-b <NAME>=<REV>` moves or creates a bookmark.
+  - Every jj command first records the working copy's files as a commit, which jj calls a
+    snapshot. A push does too, so after a push `@` may be a new commit id for the same change. We
+    keep the snapshot, because without it a push of a bookmark on the working copy could send stale
+    content. The acceptance test therefore compares `@` by change id, not commit id.
+  - The claim is now "a push makes no commit and rewrites none".
+- A bookmark is moved or created only by `-b <NAME>=<REV>`, and `-r` stays a selector (wink,
+  2026-12-01).
+  - Naming a commit and pushing it is a common thing to want. Today's push does it as a side
+    effect of `--bookmark`, creating the name or moving it onto `@-`.
+  - The rule is one sentence: a name alone is sent from where it is, and a name with `=<REV>` is
+    put there first. The part that changes something is visible in what was typed.
+  - Inside, `=<REV>` is two steps: the function the `bookmark` commands use, and then
+    `push_bookmarks`. So `push_bookmarks` itself never moves a bookmark.
+  - When `<NAME>` is not in use, it is created on `<REV>`.
+  - When `<NAME>` is in use, it is moved to `<REV>`. A move forward needs no question. A move
+    that leaves the bookmark behind or diverged is asked about together with its push, in one
+    question, and `--yes` answers. When the answer is no, nothing moves and nothing is sent.
+  - The plan's earlier form was `--named <NAME>=<REV>`, an option of `jj git push`. There it only
+    creates, and a name in use is refused. Ours also moves, and jj's spelling on a different
+    behavior invites a wrong assumption, so we use our own.
+  - It departs from `jj git push`, where `-b` only selects. What jj does is information to us and
+    not a requirement.
+  - We weighed `-b <NAME> -r <REV>` for the same act. An option that means two different things
+    depending on what else is typed is easy to misread.
+  - A `-r` that names a commit with no bookmark on it is refused, and the message names
+    `-b <NAME>=<REV>`.
+  - The `<REV>` is looked up in each repo of the scope, as `bookmark create` does. A commit
+    exists in one repo only, so in practice the form is used with `-s w` or `-s p`.
+  - A bookmark with `=` in its name cannot be named by `-b`. We accept that.
+  - The option `commit --bookmark` shares the grammar and refuses `=<REV>`, saying that a commit
+    moves the bookmark onto the commit it makes.
+  - Left out for now are these options of `jj git push`: `-c`, `--all`, `--tracked`,
+    `--deleted`, and the `--allow-*` family. Each can be added when a case asks for it.
+  - Tags are left to the work on the tag a Land makes. The letter `-t` is kept free for it.
+- One Rust function does the sending, `push_bookmarks`, and the check of a pair's links is
+  outside it.
+  - It is named for what it sends. A push sends no commit on its own: it puts a name on a commit
+    at the remote, and the commits needed travel with it.
+  - We weighed `publish`. In `AGENTS.md > ## Terminology` that word means the Land's push of the
+    target, and this function makes draft pushes too.
+  - We weighed `push_refs`, a ref being git's word for any name on a commit. It promises tags,
+    which the function cannot send yet. The tag work adds a `push_tags` or renames this one.
+  - The function holds the checks on each commit, the comparison with the remote, the question
+    about a move that is not forward, and the call to jj-lib. Today `squash-push` and several
+    other commands each call jj-lib themselves, each with its own way of detecting such a move.
+  - So `--push` means the same thing on every command: do this command's work, then call the
+    function.
+  - The check of a pair's links is in the push of both repos, since a push of one repo has no
+    links to check.
+  - It reads every commit going out, not only the newest. A `rung commit -s w` writes the change
+    id of the agent-repo's working copy into its trailer. A later `commit -s a --covers` commits
+    that working copy under the same change id. So work commits covered that way pass, and work
+    commits with no agent commit are refused before anything is sent.
+  - This check replaces two things push does today to make the links hold: rewriting the
+    trailer, and committing the agent-repo's working copy as the partner.
+- The `commit` command treats the two repos the same way (wink, 2026-12-01): it moves the
+  nearest bookmark onto the commit it makes, pushed or not.
+  - Before this cycle the repos differed twice. The agent-repo's bookmark moved only with
+    `--push`, and it was `main` by name where the work-repo's was the nearest.
+  - The first difference breaks a push made later. After several `rung commit -s w`, then
+    `commit -s a --covers` without `--push`, the agent-repo's bookmark is still below the new
+    agent commit. A push of both repos would be refused, and its message would name the command
+    just run.
+  - The second difference is a special case, and this cycle already removed one like it, the
+    agent-repo always pushing `main` whatever was named. The rung **refactor: a stage places
+    bookmarks before a push** wrote `main` by name into `set_agent_main`, and the next rung
+    changes it to the nearest.
+  - The cost is the one the work-repo has today. A bookmark the user makes above `main` in the
+    agent-repo is the nearest, so a plain `commit` moves it and leaves `main` behind. The answer
+    is the same too, `--bookmark <NAME>` or `--no-advance`.
+  - With `-s b`, `--bookmark <NAME>` names the work-repo's bookmark, as it does today, and the
+    agent-repo's is the nearest. With `-s a` it names the agent-repo's.
+  - The names belong to the cycle's commands, in both repos: the cycle's bookmark in the
+    work-repo and `main` in the agent-repo. So a marker the user makes in the agent-repo does not
+    disturb a cycle.
+  - The check of a pair's links names no bookmark for the same reason. What it requires is that
+    the agent commits a work commit names are on the remote, or going out in the same push.
+  - We weighed naming both in one option, `--bookmark work:xxx,agent:yyy`, with a default for
+    each side in `.vc-config.md` (wink, 2026-12-01). It is left to the Todo entry **feat: a
+    bookmark is named per side**, since it is `commit`'s option and a new config key, and this
+    cycle is about `push`.
+  - Three commands still say `main` for the agent-repo by name: a Land, `squash-push`, and
+    `sync`. They are outside this cycle. That Todo entry moves the name into `.vc-config.md`,
+    where each of them, and `rung commit`, reads it.
+  - Until then the name stays in one constant in `src/pair.rs`, so the later change is made in
+    one place.
+  - All of this is made in **feat: push sends bookmarks and changes no commit**, where the check
+    of a pair's links is written.
+- A move that is not forward is asked about, which is today's rule for a forced push and not a
+  new one.
+  - Today the code knows one case, "the remote's commit is not an ancestor of ours". The cycle
+    tells behind and diverged apart, and the question says which it is and how many commits the
+    remote would lose.
+  - A draft push made by a cycle's command still asks, and a Land's push still refuses.
+  - No bookmark is treated specially, `main` included, because a cycle's target is stored
+    nowhere.
+  - We think jj-lib's push only succeeds when the remote is where we last saw it, so a backward
+    push cannot remove commits that nobody here has fetched. A test confirms it.
+- The option's value says how many commits it takes: `<REV>` exactly one, `<REVSET>` any number.
+  - Both are written in jj's one revision language, and the only difference is the count. A
+    revset is any set of commits: none, one, a run such as `main..@-`, or several that are apart,
+    such as `abc | xyz`.
+  - Push's `-r` selects the bookmarks on several commits, so it is `-r <REVSET>`. The `=<REV>`
+    of `-b` puts one bookmark on one commit, so it is a `<REV>`.
+  - Neither word is defined anywhere in the repo. The docs rung defines both in
+    `agent-data/jj.md > jj basics`. Each definition is a line that opens with the term and a
+    colon, the form `AGENTS.md > ## Terminology` uses, so `rg '^REVSET:'` finds it.
+  - The docs rung also rewrites the help of `commit --covers`, the one place `<REVSET>` is used
+    today. It is hard to read, and the refusal of a push of both repos sends a reader to it.
+  - The general rule, that every term is defined once in that form, is left to the Todo entry
+    **agent-files(proposal): a term is defined once, at a line's start**, because it calls for a
+    search of all the terms not yet defined.
+- Smaller decisions:
+  - Renaming `squash-push` to `squash --push` is left to the Todo entry **A hyphenated
+    subcommand becomes a command and a flag**. In this cycle `squash-push` only changes to call
+    `push_bookmarks`.
+  - The `--step` option stays. It pauses between the work-repo's push and the agent-repo's.
+  - The original Todo entry asked for a measurement of whether the agent should publish by
+    `push` or by `squash-push`. It is dropped, because the question was about what push squashes,
+    and push no longer squashes anything.
+  - The agent-files change takes the local draft's next suffix, `v0.3.1-23`, in the docs rung,
+    with the matching line in `CONTRIBUTING.md`, as earlier cycles did.
+  - The version advances by a patch, the default, although the command's behavior changes.
 
 #### Rungs
 
@@ -200,51 +361,140 @@ Todo entry moved into this block.
 
 ##### refactor: a stage places bookmarks before a push
 
-A stage that pushes leans on push to set the agent `main` at the partner, and some on it to set the
-work bookmark. Each sets what it publishes before it calls push, so push's own moves do nothing.
+Before this rung, a command that pushed a pair depended on push to move the agent-repo's `main`
+onto the partner. After it, each such command moves `main` itself before it calls push, so push's
+own move finds nothing to do. This prepares for the next rung, which removes push's move.
 
-* The stages already place the work bookmark, so the agent `main` was the one move left to push.
-  - A `commit` advances the work bookmark, `rung commit` and `cycle close --squash` set it at
-    `@-`, and a Land sets its target and the agent `main` itself.
-  - A pair's commit now sets the agent `main` at the partner it made, the agent `@-`, by one
-    function in `pair.rs`, with `--push` or without, so a rung committed locally is whole for a
-    push made later.
-  - The stage `cycle push` sets it too, before the pair is pushed, for a pair made before this
-    rung.
-* A partner not yet committed moves nothing, and push still commits it this rung.
-  - It is the `commit -s w --push` case, the journal committed as the partner by push, which
-    the next rung answers with the pair check.
-* The agent `main` now moves before the work push, where push moved it after.
-  - A work push refused leaves the agent `main` ahead of its remote, locally, which the next
-    push or the Land finds placed.
+* The commands already moved the work bookmark themselves, so the agent-repo's `main` was the
+  only move still left to push.
+  - A `commit` moves the work bookmark onto the new commit. The commands `rung commit` and `cycle
+    close --squash` set it on `@-`. A Land sets its target and the agent-repo's `main`.
+* A pair's commit, `commit -s b` or `rung commit -s b`, now moves the agent-repo's `main` onto
+  the agent commit it makes, with `--push` or without.
+  - So a rung committed without a push is complete, and a push made later has nothing to move.
+  - The function `set_agent_main` in `src/pair.rs` does it. It moves `main` onto a given agent
+    commit, and does nothing when `main` is there already.
+* The command `cycle push` moves it too, before it pushes, for a pair made before this rung.
+  - It calls `place_agent_main`, also in `src/pair.rs`, which finds the partner of the work `@-`
+    and passes it to `set_agent_main`.
+* When the partner is not committed yet, nothing moves.
+  - That is the case after `commit -s w --push`. In this rung push still commits the agent-repo's
+    working copy as the partner. The next rung replaces that with the check of a pair's links.
+* The order changed: the agent-repo's `main` now moves before the work-repo is pushed, and push
+  used to move it after.
+  - If the work-repo's push is refused, the agent-repo's `main` is left ahead of the remote on
+    this machine. The next push, or the Land, finds it already in place.
 
-##### feat: push publishes bookmarks where they stand
+##### feat: push sends bookmarks and changes no commit
 
-Push commits the journal, folds it, restamps a trailer, and moves or creates a bookmark. All of it
-goes, with the refusals that guarded it, leaving one publishing function that refuses a commit
-undescribed or conflicted. `squash-push` and every stage call it, and a pair's push refuses links
-the agent `main` does not reach.
+Today `vc-x1 push` does four things besides sending a bookmark to the remote:
 
-##### feat: push names bookmarks as jj git push does
+- It commits the agent-repo's working copy, the session's files, as the agent half of a pair.
+- When that agent commit exists already, it squashes the working copy into it.
+- It rewrites the description of the work commit to update its `ochid:` trailer.
+- It moves the work bookmark onto `@-`, or creates it there.
 
-One bookmark is named by `--bookmark`, and `-r` names a commit to move it to. `-b` takes several,
-repeated or comma-separated, `-r` selects the bookmarks at its commits, and `--named <NAME>=<REV>`
-makes a name or moves it, each resolved in every repo of the scope and all checked before any is
-sent. A bare `push` lists every tracked bookmark ahead of its remote and asks once, with what it
-does not offer listed beside them.
+This rung removes all four, and the refusals that protected them, such as the refusal of a work
+`@` that holds changes. What is left is one function, `push_bookmarks`, that sends a bookmark
+from the commit it is already on.
+
+So that nothing is lost, the rung adds three things:
+
+- The function checks that each commit going out has a description and no conflict.
+- A push of both repos checks that each work commit going out names agent commits that are on
+  the remote already, or are going out in the same push, and refuses otherwise.
+- The `commit` command moves the nearest bookmark onto the agent commit it makes, with `--push`
+  or without, as it does in the work-repo. Last rung's `set_agent_main`, which names `main`, is
+  changed to do this, and `rung commit` passes `main` by name.
+
+The command `squash-push`, and every command with `--push`, is changed to call `push_bookmarks`.
+The options of `push` stay as they are in this rung, and the next rung changes them.
+
+What the rung changed:
+
+* The sending is in `src/push.rs`, in three functions.
+  - The function `push_bookmarks` takes a list of bookmarks, each with its repo. It checks every
+    one first, then sends each. A bookmark that is up to date is reported and skipped.
+  - The function `push_pair` is a push of both repos: the check of the links, then
+    `push_bookmarks` for the work bookmark and the agent bookmark, the work-repo first.
+  - The function `check_links` is that check. Its message says, for each broken link, which of
+    three cases it is: the agent commit is not made yet, it is on no bookmark, or it is on a
+    bookmark this push does not send.
+  - A work commit with no `ochid:` trailer names no agent commit, so it passes the check.
+* The `push` command now only chooses the bookmark in each repo and calls those functions.
+  - With no option it is the nearest bookmark at or below `@-`, in each repo.
+  - With `-s b`, `--bookmark` and `-r` name the work-repo's bookmark, and the agent-repo sends
+    its nearest. With `-s a` they name the agent-repo's, where `-s a -r` was refused before.
+  - A `--bookmark` that names no bookmark is refused, naming `vc-x1 bookmark create`. Until the
+    next rung adds `-b <NAME>=<REV>`, a push cannot make a new name.
+  - The refusals of a work `@` that holds changes and of a `@-` with no trailer are gone.
+* The `commit` command moves the agent-repo's bookmark as it moves the work-repo's.
+  - A plain `commit -s b` or `-s a` moves the nearest bookmark at or below the agent `@`, and
+    refuses when there is none or several. The `--no-advance` option moves none.
+  - With `-s a`, `--bookmark <NAME>` names the agent-repo's bookmark.
+  - A cycle's commands pass `main` for the agent-repo, through a new field of the commit's
+    parameters. The function is now `set_agent_bookmark`, and takes the name.
+* What `--push` sends follows what the commit made.
+  - A `commit -s b --push` is a push of both repos.
+  - A `commit -s w --push` sends the work-repo alone. Before, push committed the agent-repo's
+    working copy to complete the pair.
+  - A `commit -s a --push` sends the agent-repo's bookmark.
+* Three commands changed with it.
+  - A Land's push sends the target and the agent-repo's `main` as the Land placed them. It no
+    longer squashes the agent-repo's working copy into the Land's agent commit.
+  - The command `cycle push` sends both repos for a draft and for a Land, where it sent the
+    work-repo alone for a bookmark not on `@-`.
+  - The command `squash-push` still squashes and moves its bookmark itself, and asks about a
+    forced push before the squash. Only its last step, the sending, is `push_bookmarks`, which
+    is told the question was asked, so a forced push is warned of once.
+  - Its parameter `at_rest` is removed. It marked a run made as a step of the old push, which
+    silenced its lines, and nothing runs it that way now.
+* In `src/squash.rs` the word "fold" is replaced by "squash" (wink, 2026-12-01), the enum value
+  `AgentStep::Fold` now `AgentStep::Squash`, and the command's own messages with it.
+  - A fold was a squash of the working copy into its parent, so the second word named nothing
+    of its own. The other files still say "fold", and the Todo entry **agent-files(proposal): a
+    term is defined once, at a line's start** replaces it everywhere.
+* Removed with the old push: the function `jj::diff_stat`, which only the old push's final check
+  used, and that final check.
+* The tests of `src/push/` are rewritten, the acceptance test **push_changes_no_commit** among
+  them. The script `scripts/cycle-rehearsal.sh` passes with this build, 90 checks.
+
+##### feat: push says what to send, or lists and asks
+
+Today `--bookmark <NAME>` names one bookmark, and `-r <REV>` names the commit to move it to. This
+rung changes what the options mean:
+
+- With `-b <NAME>`, the bookmark is pushed from the commit it is on.
+- With `-b <NAME>=<REV>`, the bookmark is created on `<REV>`, or moved there, and then pushed.
+- The `-b` option may be repeated, and it takes a comma-separated list.
+- With `-r <REVSET>`, the bookmarks that sit on those commits are pushed. It no longer moves
+  anything.
+- With none of them, a bare `push` lists every tracked bookmark that is ahead and asks once
+  whether to send them. Beside them it lists the bookmarks it does not offer.
+
+Each is looked up in every repo of the scope, and everything is checked before anything is sent.
 
 ##### feat: push asks before a move that is not forward
 
-A forced push is detected as one case, the remote not an ancestor. Ahead, level, behind, and
-sideways are told apart, level saying so and exiting clean, and behind and sideways each asked
-about by name with the commits `origin` loses, in a named push and in `--named`'s move. A bare
-push's list says which of the two a bookmark it does not offer is.
+Today the code detects a forced push as one case: the remote's commit is not an ancestor of the
+local one. This rung tells the four cases apart, ahead, up to date, behind, and diverged:
 
-##### docs: a push changes no commit
+- A bookmark that is up to date is reported, and the command exits with success.
+- A bookmark that is behind or diverged is asked about by name, and the question says how many
+  commits the remote would lose. This applies to a bookmark named with `-b` and to a move made by
+  `-b <NAME>=<REV>`.
+- In a bare push's list, each bookmark that is not offered is marked as behind or as diverged.
 
-The agent-files, `README.md`, and the help still describe a push that folds and moves. They say
-what it does now, At rest's "clean" becomes the work `@` alone, an agent names what it pushes, and
-the agent-files draft takes its next suffix.
+##### docs: push is described as it now works
+
+The agent-files, `README.md`, and the help still describe a push that commits, squashes, and
+moves bookmarks. This rung makes them describe the push the cycle built:
+
+- At rest's "clean" comes to mean the work `@` alone.
+- A rule is added that an agent says what it pushes, and does not run a bare push with `--yes`.
+- The terms `REV` and `REVSET` are defined in `agent-data/jj.md`.
+- The help of `commit --covers` is rewritten to say what it covers, with an example.
+- The agent-files draft takes its next suffix.
 
 ##### feat: push only publishes closing
 
@@ -774,6 +1024,113 @@ proposal adds it to `agent-data/code.md`:
 - Why interleaving rather than a plan of steps run or printed: `sync` and `commit` decide later
   steps from earlier results, which a plan made up front would have to simulate, and one form
   everywhere outweighs a neater one in `land` alone.
+
+### feat: wip carries a session to another machine
+
+(wink + agent, 2026-11-30, from **feat: push only publishes**) Work stopped mid-rung stays on the
+machine it was done on: the work `@` is uncommitted, and the session is in the agent `@`. So a
+session cannot be continued on another machine, a laptop the next day, without a commit that is no
+rung's, and inside a cycle every commit is a rung's.
+
+- The work `@` is pushed under a scratch name, `wip-<cycle>` or the like, and the cycle's bookmark
+  stays where it is. The working copy is a commit already, so none is made and no rung's push is
+  forced by it.
+  - Weighed and left was `commit -s b --title "wip: <date>" --push`: it puts a commit that is no
+    rung on the ladder, which has to be made the working copy again, and the next rung's push is
+    then forced.
+  - It is nearly `push -b wip-<cycle>=@`, which **feat: push only publishes** adds. The gap
+    is the commit checks, which refuse a commit with no description, so a wip push describes `@`
+    or is let past that one.
+- The agent `@` is committed and its `main` pushed with it, since the session's files are in the
+  agent-repo, where `~/.claude/projects/<mangled-path>` points.
+  - The user runs it after `/exit`, not the agent, as At rest says of `squash-push`: Claude Code
+    writes after the agent's last command, so an agent's push never holds its own last turn.
+- The other machine resumes: a sync of both repos, the scratch commit made the working copy
+  again, the same change, and the symlink made, then `claude -r`. The scratch name is deleted when
+  the rung commits.
+  - We think `claude -r` finds the session when the workspace is at another path there, the
+    symlink giving that path's name the same files. A hand test on two machines confirms it.
+  - Not carried are an ignored `custom.md`, `tmp/`, the hooks, and the dev build, each said by
+    the resume.
+- A shape to weigh: `vc-x1 wip -s b` for the first two and `vc-x1 wip --resume` for the third.
+
+### feat: a bookmark is named per side
+
+(wink + agent, 2026-12-01, from **feat: push only publishes**) That cycle made `commit` and `push`
+treat the work-repo and the agent-repo the same way: each moves or sends the nearest bookmark, or
+one that is named. Two gaps are left.
+
+- With `-s b`, `commit --bookmark <NAME>` names the work-repo's bookmark, and nothing names the
+  agent-repo's.
+- The agent-repo's `main` is still written into the code. A `rung commit` passes it by name, a
+  Land moves it onto the partner of the work-repo's newest commit, `squash-push` sets it on `@-`
+  and pushes it, and `sync` brings it up to date.
+
+The proposal has two parts.
+
+- A bookmark's name may say its side: `--bookmark work:xxx,agent:yyy`.
+  - It is one idea for every option that names a bookmark, `commit --bookmark` and `push -b`
+    among them, and not a special form of one option.
+  - The side words are the ones `-s` accepts, so there is one spelling to learn.
+  - It may be repeated, `--bookmark work:xxx --bookmark agent:yyy`, as `push -b` may.
+  - The side is marked by a colon and not `=`, because `push -b <NAME>=<REV>` uses `=` for the
+    commit. The whole form is `[<side>:]<NAME>[=<REV>]`, so `-b work:feat-x=@-` is the
+    work-repo's bookmark `feat-x`, put on `@-`. A colon is safe as a mark, since git refuses one
+    in a name.
+  - A name with no side keeps working. It applies to every repo of the scope that has a bookmark
+    of that name, the rule `push` has for a selector.
+- The file `.vc-config.md` holds a default bookmark for each side.
+  - The order is: the command line, then what a cycle's command knows, then the config, then the
+    built-in default.
+  - The value is a bookmark's name, or `NearestBookmark`, which means the nearest bookmark below
+    the commit. The shipped file writes both keys out, `work = "NearestBookmark"` and
+    `agent = "main"`, under `[bookmark]`.
+  - The word is a legal bookmark name, so a bookmark really called `NearestBookmark` cannot be
+    named this way. It is simple and an unlikely name for a bookmark, and we accept that (wink,
+    2026-12-01). The docs say so where the value is described.
+  - We weighed a word git refuses as a name, which no bookmark could be. A leading colon gave
+    `agent::NearestBookmark` on the command line, a leading dot was too easy to miss, and `<` and
+    `>` need quotes in a shell and are legal in a name besides.
+  - A missing key means the built-in default, `main` for the agent-repo and the nearest for the
+    work-repo. So a config file written before this change behaves as it did, and "leave the key
+    out" could not also mean the nearest for the agent-repo, which is why the value exists.
+  - The command line takes it too, `--bookmark agent:NearestBookmark`, so one command can
+    override a default of `main` without an edit of the config.
+  - The option `--no-advance` is unchanged. It moves no bookmark, which is a third thing, and it
+    has no config value.
+  - The agent-repo's default is `main`. So the name leaves the code, and each command above reads
+    it from the config. A user who keeps the agent-repo's history on another bookmark changes one
+    line.
+  - With a default set, a bookmark the user makes above `main` in the agent-repo is no longer
+    moved by a plain `commit`.
+  - The work-repo's key is shipped as `NearestBookmark` and no name. A cycle's bookmark changes
+    each cycle, and `AGENTS.md > ## Terminology` says a target is stored nowhere and never
+    assumed.
+  - A new key reaches `init`, `scripts/vc-dr-apply.sh`, the docs, and each adopter's config file.
+
+### agent-files(proposal): a term is defined once, at a line's start
+
+(wink + agent, 2026-11-30, from **feat: push only publishes**) `REV` and `REVSET` were used in the
+help, the README, and the agent-files and defined in none of them, and a search for either found
+uses alone. The agent-files have a form for a definition, a line opening with the term and a colon,
+as `AGENTS.md > ## Terminology` writes "Cycle: ...", and no rule that says so, so a term is defined
+by whoever thinks of it.
+
+- The rule goes in `agent-data/prose.md`, beside "One spelling per term": a term is defined once,
+  in the form `Term: definition` at the start of a line, so `rg '^Term:'` finds the definition and
+  a plain search its uses.
+- Weighed and left were markers of their own, `Term;`, `Term;;`, and `Term:;`. The prose form bans
+  the semicolon, and the colon at a line's start already marks a definition.
+- The protocol's terms stay in `AGENTS.md > ## Terminology`, and a term of another subject is
+  defined in the file of that subject, as `REV` and `REVSET` are in `agent-data/jj.md`.
+- A sweep finds the terms used and not defined, the option values of the help among them, and
+  defines each or names the definition it leans on.
+- Three words found in **feat: push only publishes** are replaced, not defined, since each is a
+  second name for something that has one: "fold", a squash of the working copy into its parent,
+  "journal", the agent-repo's working copy and the session's files in it, and "restamp", a
+  rewrite of a description to update its `ochid:` trailer. That cycle replaced "fold" in
+  `src/squash.rs` alone, so the code, the help, `README.md`, and `agent-data/jj.md` still hold
+  all three, some in messages the tool prints.
 
 ### fix: cycle ladder takes a committed rung's new title
 

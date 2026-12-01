@@ -1,45 +1,31 @@
-//! `push` subcommand: publish a rung's pair. It carries no
-//! description and writes none, so what was reviewed is what goes
-//! out.
+//! `push` subcommand: send bookmarks to `origin` from the commits they
+//! are on. It makes no commit and rewrites none, and it moves no
+//! bookmark, so what was in the repos when the push was asked for is
+//! what goes out.
 //!
-//! `vc-x1 commit` makes the pair, the work commit and the agent
-//! commit, each naming the other, or the work half alone with its
-//! trailer naming the agent `@`. Each side names the other by change
-//! id, which no push moves, so the two halves are independent. `push
-//! -s b` makes every local step first, then publishes the work repo
-//! and then the agent repo, the order `squash-push -s b` publishes in:
+//! One function does the sending, [`push_bookmarks`], and every command
+//! that pushes calls it once its own work is done and its bookmarks are
+//! in place. For each bookmark it checks, before anything is sent, that
+//! the bookmark exists and is tracked, that each commit going out has a
+//! description and no conflict, the checks `jj git push` makes and
+//! jj-lib leaves to its caller, and whether the push would be forced, a
+//! commit on `origin` left behind, which is warned of and answered by
+//! `--yes` or a prompt.
 //!
-//! - the agent half completes the agent commit by the state it
-//!   finds, committing the journal as the partner with the work
-//!   commit's own text when the agent `@` is the change the work
-//!   commit names (`commit -s w`) or the agent repo changed since;
-//! - the work half checks its trailer names the partner, restamping
-//!   the unpublished work commit when it does not, said out loud,
-//!   then sets and pushes the bookmark `@-` sits on, or the one
-//!   named, a new name created there;
-//! - the agent half then publishes `main`, folding the journal into a
-//!   committed partner (`commit -s b`, or a Land's) unless the partner
-//!   is already published, since a fold would rewrite it.
+//! A push of both repos, [`push_pair`], first checks the links between
+//! them, [`check_links`]: each work commit going out names, in its
+//! `ochid:` trailer, agent commits that are on `origin` already or go
+//! out in the same push.
 //!
-//! A push that would be forced, a published commit rewritten, is
-//! warned of and answered before anything moves, by `--yes` or a
-//! prompt, and without a tty and `--yes` it is an error.
+//! Neither repo need be clean. The agent `@` never is, since the
+//! session's last lines are written after the agent's last command, and
+//! they go into the next agent commit.
 //!
-//! Before either: a work `@` that is not empty is refused, being a
-//! fix to fold or the next rung, the user's call, and so is a work
-//! `@-` with no `ochid:` trailer, which is not a pair's commit. Each
-//! half restores the repo it touched from a `jj op` snapshot when a
-//! stage fails before its own push, and from a push on the remote
-//! boundary is crossed. Rerunning is always safe: a half whose work
-//! is done finds nothing to do.
-//!
-//! `-r` names another commit, already made, and only a name goes out
-//! for it, the bookmark at it or a new one: the pair's checks are the
-//! work `@-`'s.
-//!
-//! `-s`, `b` in a dual workspace and `p` elsewhere by default: `b` both halves, `a` the agent half, `w` the
-//! work half, and `p` a plain repo's `@-` on its bookmark, no
-//! trailer asked for.
+//! The command: `--bookmark` names the bookmark to send, `-r` the commit
+//! whose one bookmark is sent, and with neither it is the nearest
+//! bookmark at or below `@-`, in each repo of the scope. With `-s b`
+//! `--bookmark` and `-r` name the work-repo's, and the agent-repo's is
+//! its nearest.
 
 use std::path::{Path, PathBuf};
 
@@ -48,25 +34,21 @@ use log::{debug, info, warn};
 
 use crate::common::{ForcedPush, prompt};
 use crate::context::Context;
-use crate::desc_helpers::{Trailers, repo_url_for, with_trailer, with_trailers};
+use crate::desc_helpers::{extract_bare_id, extract_ochids};
 use crate::jj::{self, Force};
 use crate::options_flags::retired_positional::refusal;
 use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, Scope, repo_scope_parser,
 };
-use crate::options_flags::squash::SquashSpec;
-use crate::pair::{Pair, Partner, Snapshot, WorkCommit, is_published, resolve_pair};
+use crate::pair::{Pair, resolve_pair};
 use crate::subcommand::SubcommandRunner;
 
-/// Bookmark the agent repo always advances and pushes. The agent
-/// repo is a linear journal on `main` by design: `<bookmark>` names
-/// a work-repo bookmark only.
-const BOT_BOOKMARK: &str = "main";
-
-/// The commit push publishes when `-r` is left out: the work commit of
-/// the pair `commit` made.
+/// The commit whose nearest bookmark push sends when none is named.
 const WORK_COMMIT: &str = "@-";
+
+/// The commits of `origin`, for a revset: what is on the remote.
+const ON_ORIGIN: &str = "remote_bookmarks(remote=exact:\"origin\")";
 
 /// CLI arguments for the `push` subcommand.
 #[derive(Args, Debug)]
@@ -76,14 +58,13 @@ pub struct PushArgs {
     #[arg(value_name = "RETIRED", hide = true)]
     pub retired: Option<String>,
 
-    /// The commit to publish, one: `@-` publishes the pair, any other
-    /// a name alone [default: `@-`]
+    /// The commit whose one bookmark is sent [default: the nearest
+    /// bookmark at or below `@-`]
     #[arg(short = 'r', long, value_name = "REV")]
     pub revision: Option<String>,
 
-    /// The remote's name for it: a bookmark on the line, moved there,
-    /// one already at REV, or a new name, created there [default: the
-    /// line's bookmark, or the one at REV]
+    /// The bookmark to send, from the commit it is on [default: the
+    /// one at REV, or the nearest at or below `@-`]
     #[arg(long, value_name = "NAME")]
     pub bookmark: Option<String>,
 
@@ -93,8 +74,8 @@ pub struct PushArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repos: `b|both` publishes the pair, `w|work`
-    /// the work half, `a|agent` the agent half, `p|por` a plain repo
+    /// Which repos: `b|both` both of a workspace, `w|work` the
+    /// work-repo, `a|agent` the agent-repo, `p|por` a plain repo
     #[arg(
         short = 's',
         long,
@@ -104,11 +85,12 @@ pub struct PushArgs {
     )]
     pub scope: Option<RepoScope>,
 
-    /// Pause between every stage for an interactive approval gate.
+    /// Pause between the work-repo's push and the agent-repo's for an
+    /// interactive approval gate.
     #[arg(long)]
     pub step: bool,
 
-    /// Print the exact commands for every stage without side effects.
+    /// Say what would be sent, and send nothing.
     #[arg(long)]
     pub dry_run: bool,
 
@@ -130,17 +112,6 @@ pub struct PushParams {
     /// Who answers a push that would be forced: `--yes`, else asked.
     /// `commit --push` and `cycle land --push` refuse one.
     pub forced: ForcedPush,
-}
-
-/// What a run published, for the completion check: the work
-/// bookmark with the work commit's change id, and the partner the
-/// agent `main` ends at, each `None` when the scope left its half
-/// out. `held` is a work `@` holding new work when the run began,
-/// which push leaves as it is.
-struct Run {
-    work: Option<(String, String)>,
-    partner: Option<String>,
-    held: bool,
 }
 
 impl From<&PushArgs> for PushParams {
@@ -197,13 +168,287 @@ fn retired_refusal(repo: Option<&Path>, value: &str) -> String {
     refusal("push", value, if is_bookmark { "--bookmark" } else { "-r" })
 }
 
-/// The commit push publishes: `-r`'s, else the work `@-`.
-fn revision(params: &PushParams) -> &str {
-    params.revision.as_deref().unwrap_or(WORK_COMMIT) // OK: `-r` left out is the `@-`
+/// One bookmark to send: the repo it is in and its name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Send {
+    pub repo: PathBuf,
+    pub bookmark: String,
 }
 
-/// Entry point for the `push` subcommand: resolve `-s` and `-R` and
-/// publish.
+impl Send {
+    /// The bookmark `bookmark` of `repo`.
+    pub(crate) fn new(repo: &Path, bookmark: &str) -> Self {
+        Self {
+            repo: repo.to_path_buf(),
+            bookmark: bookmark.to_string(),
+        }
+    }
+}
+
+/// How a caller of [`push_bookmarks`] wants it run.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PushOpts<'a> {
+    /// The command's name, for its lines.
+    pub cmd: &'a str,
+    /// Who answers a push that would be forced.
+    pub forced: ForcedPush,
+    /// The caller has warned of a forced push and had a yes already,
+    /// as `squash-push` does before its squash, so it is neither said
+    /// nor asked again.
+    pub asked: bool,
+    /// Say what would be sent, and send nothing.
+    pub dry_run: bool,
+}
+
+/// Where a bookmark stands against `origin`'s, which says what its push
+/// does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Standing {
+    /// `origin` has no such bookmark: the push makes it there.
+    New,
+    /// Both on one commit: nothing to send.
+    UpToDate,
+    /// `origin`'s is an ancestor: the push moves it forward.
+    Ahead,
+    /// `origin`'s is no ancestor: the push leaves its commits behind,
+    /// answered yes before anything is sent.
+    Forced,
+}
+
+/// A bookmark checked and ready to send.
+#[derive(Debug)]
+struct Checked {
+    send: Send,
+    standing: Standing,
+}
+
+/// Send each bookmark to `origin` from the commit it is on, every one
+/// checked, and a forced push answered, before any is sent. It makes no
+/// commit, rewrites none, and moves no bookmark.
+pub(crate) fn push_bookmarks(
+    ctx: &mut Context,
+    sends: &[Send],
+    opts: PushOpts,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let checked = sends
+        .iter()
+        .map(|s| check(ctx, s, opts))
+        .collect::<Result<Vec<_>, _>>()?;
+    for c in &checked {
+        send(ctx, c, opts)?;
+    }
+    Ok(())
+}
+
+/// A push of both repos: the links between them checked, then the work
+/// bookmark and the agent bookmark sent, the work-repo first, since it
+/// is the shared one and so the push likely refused.
+pub(crate) fn push_pair(
+    ctx: &mut Context,
+    pair: &Pair,
+    work_bookmark: &str,
+    agent_bookmark: &str,
+    opts: PushOpts,
+) -> Result<(), Box<dyn std::error::Error>> {
+    check_links(pair, work_bookmark, agent_bookmark, opts.cmd)?;
+    push_bookmarks(
+        ctx,
+        &[
+            Send::new(&pair.work, work_bookmark),
+            Send::new(&pair.agent, agent_bookmark),
+        ],
+        opts,
+    )
+}
+
+/// The commits `bookmark` would send: its ancestors `origin` lacks.
+fn going_out(bookmark: &str) -> String {
+    format!("(({ON_ORIGIN})..({bookmark})) ~ root()")
+}
+
+/// Check one bookmark before it is sent: it exists and is tracked, each
+/// commit going out has a description and no conflict, and a push that
+/// would be forced is warned of and answered as `opts.forced` says. A
+/// dry run says a forced push would be asked about, and asks nothing.
+fn check(
+    ctx: &Context,
+    send: &Send,
+    opts: PushOpts,
+) -> Result<Checked, Box<dyn std::error::Error>> {
+    let (repo, name, cmd) = (send.repo.as_path(), send.bookmark.as_str(), opts.cmd);
+    let at = repo.display();
+    if !jj::local_bookmark_exists(repo, name)? {
+        return Err(format!(
+            "{cmd}: no bookmark '{name}' in {at}: a push sends a bookmark from the commit it is \
+             on, and `vc-x1 bookmark create {name} <REV>` makes one"
+        )
+        .into());
+    }
+    crate::common::verify_tracking(repo, name)?;
+    let out = going_out(name);
+    for (fault, revset) in [
+        (
+            "no description",
+            format!("({out}) & description(exact:\"\")"),
+        ),
+        ("a conflict", format!("({out}) & conflicts()")),
+    ] {
+        let bad = jj::cids_short_of(repo, &revset)?;
+        if !bad.is_empty() {
+            return Err(format!(
+                "{cmd}: '{name}' in {at} would send {} with {fault}, and nothing is sent: {}",
+                if bad.len() == 1 {
+                    "a commit".to_string()
+                } else {
+                    format!("{} commits", bad.len())
+                },
+                bad.join(", ")
+            )
+            .into());
+        }
+    }
+    let remote = format!("{name}@origin");
+    let standing = if !jj::rev_exists(repo, &remote)? {
+        Standing::New
+    } else if jj::cid_of(repo, name)? == jj::cid_of(repo, &remote)? {
+        Standing::UpToDate
+    } else if let Some(why) = crate::common::forced_bookmark_push(repo, name, name)? {
+        if opts.asked {
+            // Warned of and answered yes before the caller's own work.
+            debug!("{cmd}: the forced push of '{name}' was asked about already");
+        } else {
+            warn!("{cmd}: the push of '{name}' is forced, since {why}");
+            if opts.dry_run {
+                info!(
+                    "{cmd}: [dry-run] would ask before the forced push of '{name}', unless --yes"
+                );
+            } else {
+                crate::common::confirm_forced_push(cmd, name, &why, opts.forced, ctx.stdin_is_tty)?;
+            }
+        }
+        Standing::Forced
+    } else {
+        Standing::Ahead
+    };
+    Ok(Checked {
+        send: send.clone(),
+        standing,
+    })
+}
+
+/// Send one checked bookmark, or say there is nothing to send.
+fn send(
+    ctx: &mut Context,
+    checked: &Checked,
+    opts: PushOpts,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let (repo, name, cmd) = (
+        checked.send.repo.as_path(),
+        checked.send.bookmark.as_str(),
+        opts.cmd,
+    );
+    let at = repo.display();
+    let dry = if opts.dry_run { "[dry-run] " } else { "" };
+    let force = match checked.standing {
+        Standing::UpToDate => {
+            info!("{cmd}: {dry}'{name}' is up to date with origin in {at}, nothing to send");
+            return Ok(());
+        }
+        Standing::New => {
+            info!("{cmd}: {dry}push '{name}' to origin, new there, from {at}");
+            Force::Refuse
+        }
+        Standing::Ahead => {
+            info!("{cmd}: {dry}push '{name}' to origin from {at}");
+            Force::Refuse
+        }
+        Standing::Forced => {
+            info!("{cmd}: {dry}push '{name}' to origin from {at}, forced");
+            Force::Allow
+        }
+    };
+    if opts.dry_run {
+        return Ok(());
+    }
+    ctx.session(repo)?.git_push_bookmark(name, force)
+}
+
+/// Check the links a push of both repos must leave whole on `origin`:
+/// each work commit `work_bookmark` would send names, in its `ochid:`
+/// trailer, agent commits that are on `origin` already or that
+/// `agent_bookmark` sends with it. Refused otherwise, each fault named
+/// with what mends it, before anything is sent. A work commit with no
+/// trailer names none, so it passes. No bookmark is named here, `main`
+/// among them.
+pub(crate) fn check_links(
+    pair: &Pair,
+    work_bookmark: &str,
+    agent_bookmark: &str,
+    cmd: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if !jj::local_bookmark_exists(&pair.work, work_bookmark)?
+        || !jj::local_bookmark_exists(&pair.agent, agent_bookmark)?
+    {
+        // A missing bookmark is `check`'s to refuse, by name.
+        return Ok(());
+    }
+    let agent = pair.agent.as_path();
+    let mut faults = Vec::new();
+    for cid in jj::cids_of(&pair.work, &going_out(work_bookmark))? {
+        let work = jj::cid_short_of(&pair.work, &cid)?;
+        for ochid in extract_ochids(&jj::desc_of(&pair.work, &cid)?) {
+            let id = extract_bare_id(&ochid);
+            // OK: an id that does not resolve reads as one not there
+            if !jj::rev_exists(agent, id).unwrap_or(false) {
+                faults.push(format!(
+                    "the work commit {work} names the agent change {id}, which is not in the \
+                     agent-repo"
+                ));
+            } else if jj::matches(
+                agent,
+                &format!("({id}) & (::({agent_bookmark}) | ::({ON_ORIGIN}))"),
+            )? {
+                debug!("{cmd}: the work commit {work} names {id}, which goes out or is out");
+            } else if jj::matches(agent, &format!("({id}) & @"))? {
+                faults.push(format!(
+                    "the work commit {work} names the agent change {id}, which is the \
+                     agent-repo's working copy, not committed yet: `vc-x1 commit -s a --covers \
+                     <REVSET>` commits it"
+                ));
+            } else {
+                let on = jj::local_bookmarks_at(agent, &format!("bookmarks() & ({id})::"))?;
+                faults.push(if on.is_empty() {
+                    format!(
+                        "the work commit {work} names the agent commit {id}, which is on no \
+                         bookmark, so no push sends it: `vc-x1 bookmark move {agent_bookmark} \
+                         {id}` in the agent-repo puts '{agent_bookmark}' on it"
+                    )
+                } else {
+                    format!(
+                        "the work commit {work} names the agent commit {id}, which is on {} and \
+                         not on '{agent_bookmark}', the agent bookmark this push sends",
+                        on.iter()
+                            .map(|b| format!("'{b}'"))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                });
+            }
+        }
+    }
+    if faults.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "{cmd}: the push of both repos would leave a link broken on origin, so nothing is \
+         sent:\n  {}",
+        faults.join("\n  ")
+    )
+    .into())
+}
+
+/// Entry point for the `push` subcommand: resolve `-s` and `-R`, the
+/// bookmark of each repo, and send them.
 pub fn push(ctx: &mut Context, params: &PushParams) -> Result<(), Box<dyn std::error::Error>> {
     match &params.scope {
         RepoScope::Por => {
@@ -211,531 +456,129 @@ pub fn push(ctx: &mut Context, params: &PushParams) -> Result<(), Box<dyn std::e
             let [repo] = repos.as_slice() else {
                 return Err(format!("push -s p: expected one repo, got {}", repos.len()).into());
             };
-            refuse_a_revision(repo, params)?;
-            if publish_elsewhere(ctx, repo, params)? {
-                return Ok(());
-            }
-            push_por(ctx, repo, params)
+            let bookmark = bookmark_for(repo, params)?;
+            push_bookmarks(ctx, &[Send::new(repo, &bookmark)], opts(params))
         }
         RepoScope::Sides(sides) => {
-            // Both paths whatever the side: a half still needs the
-            // other repo to find or name its partner.
             let pair = resolve_pair(params.repo.as_deref())?;
-            refuse_a_revision(&pair.work, params)?;
-            if !sides.has_work() {
-                if let Some(rev) = &params.revision {
-                    return Err(format!(
-                        "push -s a: the agent half publishes the agent `main`, so `-r {rev}` names \
-                         nothing. `-s b` or `-s w` publishes a work commit"
-                    )
-                    .into());
-                }
-            } else if publish_elsewhere(ctx, &pair.work, params)? {
-                return Ok(());
-            }
             push_in(ctx, &pair, sides, params)
         }
     }
 }
 
-/// Refuse a `--bookmark` that is no bookmark but a revision, such as
-/// `@-`: the flag names the remote's name, and `-r` the commit.
-fn refuse_a_revision(repo: &Path, params: &PushParams) -> Result<(), Box<dyn std::error::Error>> {
-    let Some(name) = &params.bookmark else {
-        return Ok(());
-    };
-    if jj::local_bookmark_exists(repo, name)? || !jj::rev_exists(repo, name)? {
-        return Ok(());
+/// How the command runs [`push_bookmarks`].
+fn opts(params: &PushParams) -> PushOpts<'static> {
+    PushOpts {
+        cmd: "push",
+        forced: params.forced,
+        asked: false,
+        dry_run: params.dry_run,
     }
-    Err(format!(
-        "push: '{name}' is a revision, not a bookmark name: `-r {name}` names the commit to \
-         publish, and `--bookmark` its name on the remote"
-    )
-    .into())
 }
 
-/// A REV other than the work `@-`, a commit already made: publish a
-/// name for it and no pair, since the pair's checks, its trailer, its
-/// partner, and the restamp, are the `@-`'s. True when it was this
-/// case. The name is the one bookmark at REV, or `--bookmark`'s, that
-/// bookmark or a new one created there. REV must be one commit, and
-/// the working copy, which holds changes not yet committed, and the
-/// root, which has nothing to publish, are refused, `vc-x1 commit`
-/// being what turns the working copy into a commit.
-fn publish_elsewhere(
-    ctx: &mut Context,
-    repo: &Path,
-    params: &PushParams,
-) -> Result<bool, Box<dyn std::error::Error>> {
-    let rev = revision(params);
-    let cids = jj::cids_of(repo, rev)?;
-    let at = match cids.as_slice() {
-        [one] => one.clone(),
-        [] => return Err(format!("push: -r '{rev}' resolves to no commit").into()),
-        many => {
-            return Err(format!(
-                "push: -r '{rev}' resolves to {} commits, and push publishes one",
-                many.len()
-            )
-            .into());
-        }
-    };
-    if at == jj::cid_of(repo, WORK_COMMIT)? {
-        return Ok(false);
-    }
-    if at == jj::cid_of(repo, "@")? {
-        return Err(format!(
-            "push: -r '{rev}' is the working copy, which is not committed: `vc-x1 commit` \
-             commits it and pushes it"
-        )
-        .into());
-    }
-    if at == jj::cid_of(repo, "root()")? {
-        return Err(
-            format!("push: -r '{rev}' is the root commit, which has nothing to publish").into(),
-        );
-    }
-    let at_rev = jj::local_bookmarks_at(repo, &at)?;
-    let (name, new) = match &params.bookmark {
-        Some(name) if at_rev.contains(name) => (name.clone(), false),
-        Some(name) if jj::local_bookmark_exists(repo, name)? => {
-            return Err(format!(
-                "push: bookmark '{name}' is not at -r '{rev}': push publishes a name where it \
-                 is, or a new one created there, and `vc-x1 bookmark move` moves one"
-            )
-            .into());
-        }
-        Some(name) => (name.clone(), true),
-        None => match at_rev.as_slice() {
-            [one] => (one.clone(), false),
-            [] => {
-                return Err(format!(
-                    "push: -r '{rev}' carries no bookmark, so name one with --bookmark, which \
-                     is created there"
-                )
-                .into());
-            }
-            many => {
-                return Err(format!(
-                    "push: -r '{rev}' carries several bookmarks: {}, so name the one with \
-                     --bookmark",
-                    many.join(", ")
-                )
-                .into());
-            }
-        },
-    };
-    let short = jj::cid_short_of(repo, &at)?;
-    let dry = if params.dry_run { "[dry-run] " } else { "" };
-    if new {
-        info!("push: {dry}create '{name}' at {short}, a commit already made, and push it");
-    } else {
-        info!("push: {dry}publish '{name}' where it is, {short}, a commit already made");
-    }
-    let force = answer_forced(ctx, repo, &name, &at, params)?;
-    if params.dry_run {
-        return Ok(true);
-    }
-    if new {
-        ctx.session(repo)?.bookmark_set(&name, &at)?;
-    } else {
-        crate::common::verify_tracking(repo, &name)?;
-    }
-    ctx.session(repo)?.git_push_bookmark(&name, force)?;
-    Ok(true)
-}
-
-/// `push` on a dual workspace, parameterized on the pair and the
-/// sides to publish. CLI dispatch resolves these from `-s` and `-R`,
-/// and integration tests pass a fixture's pair.
-///
-/// The checks every half needs run first, then the agent half, then
-/// the work half, each restoring its own repo on a local failure.
+/// `push` on a dual workspace, parameterized on the pair and the sides
+/// to send. CLI dispatch resolves these from `-s` and `-R`, and
+/// integration tests pass a fixture's pair. Everything is checked, the
+/// links of both repos among it, before anything is sent.
 pub(crate) fn push_in(
     ctx: &mut Context,
     pair: &Pair,
     sides: &Scope,
     params: &PushParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    if params.dry_run {
-        info!("push: DRY-RUN: no side effects (no commits, no pushes)");
-    }
     // The dual-mode preflight: both repos' recorded topology agrees.
     crate::common::require_bot_dir(&pair.work)?;
-    // New work in the work `@` is the next rung's, and push publishes
-    // `@-`, so it is left as it is.
-    let held = sides.has_work() && !jj::is_empty(&pair.work, "@")?;
-    if held {
-        info!("push: the work @ holds new work, left as it is, and @- is what goes out");
+    let opts = opts(params);
+    let mut sends = Vec::new();
+    if sides.has_work() {
+        sends.push(Send::new(&pair.work, &bookmark_for(&pair.work, params)?));
     }
-    let Some(work) = crate::pair::work_commit(pair)? else {
-        return Err(
-            "push: the work repo's @- carries no `ochid:` trailer, so it is not a \
-                    pair's commit. Make the pair with `vc-x1 commit -s b` or `-s w` first"
-                .into(),
-        );
-    };
-    // The bookmark first, so a run whose work half cannot publish
-    // stops before the agent half publishes anything.
-    let bookmark = if sides.has_work() {
-        Some(resolve_bookmark(&pair.work, params)?)
-    } else {
-        None
-    };
-    // A push that would be forced, a published commit rewritten, is
-    // answered here, before anything moves, and each half then pushes
-    // knowing the answer.
-    let work_force = match &bookmark {
-        Some(b) => answer_forced(ctx, &pair.work, b, WORK_COMMIT, params)?,
-        None => Force::Refuse,
-    };
-    let agent_force = if sides.has_bot() {
-        let target = agent_target(pair, &work)?;
-        answer_forced(ctx, &pair.agent, BOT_BOOKMARK, target, params)?
-    } else {
-        Force::Refuse
-    };
-
-    // Every local step before any push: the agent partner completed,
-    // then the work half restamps and publishes, then the agent `main`
-    // is published. Either order is correct, each side naming the other
-    // by change id, which neither push moves. Work first, as `squash-push
-    // -s b` publishes: the work-repo is the shared one, so its push is the
-    // one likely refused, and refused first it leaves nothing published.
-    let agent = if sides.has_bot() {
-        Some(agent_half(ctx, pair, &work, params)?)
-    } else {
-        None
-    };
-    if let Some(bookmark) = &bookmark {
-        if sides.has_bot() {
-            step_gate(params, "the agent commit", "the work half")?;
-        }
-        work_half(ctx, pair, &work, bookmark, params, work_force)?;
+    if sides.is_both() {
+        // `--bookmark` and `-r` are the work-repo's, so the agent-repo's
+        // is its nearest.
+        let agent = crate::squash_push::current_bookmark(&pair.agent, WORK_COMMIT)?;
+        check_links(pair, &sends[0].bookmark, &agent, opts.cmd)?;
+        sends.push(Send::new(&pair.agent, &agent));
+    } else if sides.has_bot() {
+        sends.push(Send::new(&pair.agent, &bookmark_for(&pair.agent, params)?));
     }
-    let partner = match agent {
-        Some((partner, how)) => {
-            if sides.has_work() {
-                step_gate(params, "the work push", "the agent publish")?;
-            } else {
-                step_gate(params, "the agent commit", "the agent publish")?;
-            }
-            if !params.dry_run {
-                agent_publish(ctx, pair, how, agent_force)?;
-            }
-            Some(partner)
+    let checked = sends
+        .iter()
+        .map(|s| check(ctx, s, opts))
+        .collect::<Result<Vec<_>, _>>()?;
+    for (i, c) in checked.iter().enumerate() {
+        if i > 0 && !params.dry_run {
+            step_gate(params, "the work-repo's push", "the agent-repo's push")?;
         }
-        None => None,
-    };
-
-    if params.dry_run {
-        info!("push: DRY-RUN complete: no changes written");
-        return Ok(());
-    }
-    // Honest completion, warning-only: the remote boundary is crossed
-    // by now, so the user investigates rather than a rollback.
-    let run = Run {
-        work: bookmark.map(|b| (b, work.chid.clone())),
-        partner,
-        held,
-    };
-    match verify_completion(pair, &run) {
-        Ok(()) => info!("push: completed all stages (verified)"),
-        Err(e) => {
-            warn!("push: completed stages but post-completion verification failed:");
-            warn!("  {e}");
-            warn!("  investigate the discrepancy before the next push");
-        }
+        send(ctx, c, opts)?;
     }
     Ok(())
 }
 
-/// The bookmark `@-` goes out on: the one named, which must be among
-/// the nearest bookmarks below `@-` or a new name, set there by the
-/// push, else the line's own.
-fn resolve_bookmark(
-    root: &Path,
-    params: &PushParams,
-) -> Result<String, Box<dyn std::error::Error>> {
-    match &params.bookmark {
-        Some(b) => {
-            if !jj::local_bookmark_exists(root, b)? {
-                let dry = if params.dry_run { "[dry-run] " } else { "" };
-                info!("push: {dry}'{b}' is a new name, created at @- and pushed tracked");
-                return Ok(b.clone());
-            }
-            let nearest = jj::local_bookmarks_at(root, "heads(::@- & bookmarks())")?;
-            if !nearest.contains(b) {
-                let scope = match &params.scope {
-                    RepoScope::Por => "p",
-                    RepoScope::Sides(s) if s.is_both() => "b",
-                    RepoScope::Sides(s) if s.is_bot_only() => "a",
-                    RepoScope::Sides(_) => "w",
-                };
+/// The bookmark of `repo` the command sends: the one `--bookmark`
+/// names, which must be there, and at `-r` when both are given, else
+/// the one bookmark at `-r`, else the nearest at or below `@-`. Push
+/// makes no bookmark and moves none, so a name not there is refused.
+fn bookmark_for(repo: &Path, params: &PushParams) -> Result<String, Box<dyn std::error::Error>> {
+    let at = repo.display();
+    let at_rev = match &params.revision {
+        Some(rev) => {
+            let cids = jj::cids_of(repo, rev)?;
+            let [cid] = cids.as_slice() else {
                 return Err(format!(
-                    "push: '{b}' is not on the work @-, which push publishes, so pushing it here \
-                     would move it there. To publish '{b}' where it is: `vc-x1 push -s {scope} -r \
-                     {b}`. To publish @- instead, name its line's bookmark, {}, or a new name \
-                     to create there",
-                    nearest.join(", ")
+                    "push: -r '{rev}' resolves to {} commits in {at}, and it names one",
+                    cids.len()
+                )
+                .into());
+            };
+            Some((rev, jj::local_bookmarks_at(repo, cid)?))
+        }
+        None => None,
+    };
+    match (&params.bookmark, at_rev) {
+        (Some(name), at_rev) => {
+            if !jj::local_bookmark_exists(repo, name)? {
+                // OK: a failed lookup only loses the hint
+                if jj::rev_exists(repo, name).unwrap_or(false) {
+                    return Err(format!(
+                        "push: '{name}' is a revision, not a bookmark name: `-r {name}` names \
+                         the commit whose bookmark is sent, and `--bookmark` the bookmark"
+                    )
+                    .into());
+                }
+                return Err(format!(
+                    "push: no bookmark '{name}' in {at}: a push sends a bookmark from the commit \
+                     it is on, and `vc-x1 bookmark create {name} <REV>` makes one"
                 )
                 .into());
             }
-            Ok(b.clone())
-        }
-        None => crate::squash_push::current_bookmark(root, WORK_COMMIT),
-    }
-}
-
-/// How the agent half publishes `main`, once the work half has.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum AgentPublish {
-    /// Set `main` at `@-` and push, folding nothing: the partner is
-    /// already published.
-    Main,
-    /// Fold the journal into `@-` and push, by `squash-push`.
-    SquashPush,
-}
-
-/// The agent half's local steps: complete the partner by the state
-/// found, committing the journal as the partner when the work commit
-/// names the agent `@`. Pushes nothing, [`agent_publish`] does, after
-/// the work half. Returns the partner's change id, where `main` ends,
-/// and how `main` is published.
-fn agent_half(
-    ctx: &mut Context,
-    pair: &Pair,
-    work: &WorkCommit,
-    params: &PushParams,
-) -> Result<(String, AgentPublish), Box<dyn std::error::Error>> {
-    // The intent lines carry the dry-run tag too, or they read as done.
-    let dry = if params.dry_run { "[dry-run] " } else { "" };
-    let (partner, commit_journal) = match crate::pair::partner(pair, work)? {
-        Partner::Published(partner) => {
-            info!(
-                "push agent: {dry}publish {BOT_BOOKMARK} at the partner @- {partner}, which is \
-                 already published, leaving the journal in @ for the next agent commit"
-            );
-            return Ok((partner, AgentPublish::Main));
-        }
-        Partner::Committed(partner) => {
-            info!(
-                "push agent: {dry}fold the journal into the partner at @- {partner}, which names the \
-                 work commit, and publish {BOT_BOOKMARK}"
-            );
-            (partner, false)
-        }
-        Partner::Pending(agent_at) => {
-            info!(
-                "push agent: {dry}commit the agent @ {agent_at} as the partner, the change the work \
-                 commit names, and publish {BOT_BOOKMARK}"
-            );
-            (agent_at, true)
-        }
-        Partner::Changed { stamped, agent_at } => {
-            // The work half will restamp, which a published work
-            // commit cannot take, so stop before anything moves.
-            if is_published(&pair.work, "@-")? {
-                return Err(
-                    "push: the work @- is published and names an agent change that is \
-                            no longer the partner, so it cannot be restamped. Put the agent repo \
-                            back at the change it names, or make a new pair"
-                        .into(),
-                );
+            if let Some((rev, there)) = at_rev
+                && !there.contains(name)
+            {
+                return Err(format!(
+                    "push: bookmark '{name}' is not at -r '{rev}' in {at}: a push sends a \
+                     bookmark from the commit it is on, and `vc-x1 bookmark move` moves one"
+                )
+                .into());
             }
-            warn!(
-                "push agent: {dry}the work commit names {stamped}, which is neither the agent @ nor \
-                 the partner at @-, so the agent repo changed since the commit. Commit the agent \
-                 @ {agent_at} as the partner and publish {BOT_BOOKMARK}, and the work half \
-                 restamps the work commit to name it"
-            );
-            (agent_at, true)
+            Ok(name.clone())
         }
-    };
-    let agent_arg = pair.agent.to_string_lossy();
-    if params.dry_run {
-        if commit_journal {
-            info!("push agent: [dry-run] would run jj commit -R {agent_arg} -m <work text+ochid>");
-        }
-        info!(
-            "push agent: [dry-run] would squash @ -> @- and push {BOT_BOOKMARK} -R {agent_arg}, \
-             after the work half"
-        );
-        return Ok((partner, AgentPublish::SquashPush));
-    }
-    if commit_journal {
-        let text = without_trailers(&jj::desc_of(&pair.work, "@-")?);
-        let desc = with_trailer(&text, repo_url_for(&pair.work)?, &work.chid);
-        let snapshot = Snapshot::take(&pair.agent)?;
-        info!("push agent: commit -R {agent_arg}");
-        if let Err(e) = ctx.session(&pair.agent)?.commit(&desc) {
-            snapshot.restore("push agent", e.as_ref());
-            return Err(e);
-        }
-    }
-    Ok((partner, AgentPublish::SquashPush))
-}
-
-/// The agent half's publish, after the work half: `main` set at the
-/// partner and pushed, the journal folded into it first unless the
-/// partner is already published.
-fn agent_publish(
-    ctx: &mut Context,
-    pair: &Pair,
-    how: AgentPublish,
-    force: Force,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let agent_arg = pair.agent.to_string_lossy();
-    match how {
-        AgentPublish::Main => {
-            info!("push agent: push {BOT_BOOKMARK} -R {agent_arg}");
-            publish_agent_main(ctx, &pair.agent, force)
-        }
-        AgentPublish::SquashPush => {
-            info!("push agent: squash @ -> @- + push {BOT_BOOKMARK} -R {agent_arg}");
-            let sp = crate::squash_push::SquashPushParams {
-                repo: pair.agent.clone(),
-                squash: SquashSpec {
-                    source: "@".to_string(),
-                    target: "@-".to_string(),
-                },
-                bookmark: BOT_BOOKMARK.to_string(),
-                // Mid-push, the bookmark off its origin is the normal
-                // state, since this stage is what publishes main.
-                at_rest: false,
-                yes: true,
-                dry_run: false,
-                // Answered by push before anything moved.
-                forced: match force {
-                    Force::Allow => ForcedPush::Yes,
-                    Force::Refuse => ForcedPush::Refuse,
-                },
-            };
-            crate::squash_push::squash_push(ctx, &sp)
-        }
-    }
-}
-
-/// Set the agent `main` at `@-` and push it, folding nothing, so a
-/// partner already published is never rewritten.
-pub(crate) fn publish_agent_main(
-    ctx: &mut Context,
-    agent: &Path,
-    force: Force,
-) -> Result<(), Box<dyn std::error::Error>> {
-    ctx.session(agent)?.bookmark_set(BOT_BOOKMARK, "@-")?;
-    crate::common::verify_tracking(agent, BOT_BOOKMARK)?;
-    ctx.session(agent)?.git_push_bookmark(BOT_BOOKMARK, force)
-}
-
-/// Answer, before anything moves, a push of `rev` as `bookmark` that
-/// would be forced: warned of, then answered as `params.forced` says.
-/// `Allow` when the push is forced and answered yes, `Refuse` when it
-/// is a fast-forward, so a push that turns forced after is refused. A
-/// dry run says so and asks nothing.
-fn answer_forced(
-    ctx: &Context,
-    repo: &Path,
-    bookmark: &str,
-    rev: &str,
-    params: &PushParams,
-) -> Result<Force, Box<dyn std::error::Error>> {
-    let Some(why) = crate::common::forced_bookmark_push(repo, bookmark, rev)? else {
-        return Ok(Force::Refuse);
-    };
-    warn!("push: the push of '{bookmark}' is forced, since {why}");
-    if params.dry_run {
-        info!("push: [dry-run] would ask before the forced push of '{bookmark}', unless --yes");
-        return Ok(Force::Allow);
-    }
-    crate::common::confirm_forced_push("push", bookmark, &why, params.forced, ctx.stdin_is_tty)?;
-    Ok(Force::Allow)
-}
-
-/// The agent commit `main` ends at, read before the agent half moves
-/// anything: the agent `@` when the journal is committed as the
-/// partner, else `@-`.
-fn agent_target(
-    pair: &Pair,
-    work: &WorkCommit,
-) -> Result<&'static str, Box<dyn std::error::Error>> {
-    Ok(match crate::pair::partner(pair, work)? {
-        Partner::Published(_) | Partner::Committed(_) => "@-",
-        Partner::Pending(_) | Partner::Changed { .. } => "@",
-    })
-}
-
-/// The work half: restamp the unpublished work commit when its
-/// trailer does not name the partner, then set and push the bookmark.
-fn work_half(
-    ctx: &mut Context,
-    pair: &Pair,
-    work: &WorkCommit,
-    bookmark: &str,
-    params: &PushParams,
-    force: Force,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let target = match crate::pair::partner(pair, work)? {
-        Partner::Committed(partner) | Partner::Published(partner) => partner,
-        Partner::Pending(agent_at) | Partner::Changed { agent_at, .. } => agent_at,
-    };
-    let restamp = work.stamped != target;
-    let dry = if params.dry_run { "[dry-run] " } else { "" };
-    if restamp {
-        if is_published(&pair.work, "@-")? {
-            return Err(format!(
-                "push: the work @- is published and names {}, not the partner {target}, so it \
-                 cannot be restamped",
-                work.stamped
+        (None, Some((rev, there))) => match there.as_slice() {
+            [one] => Ok(one.clone()),
+            [] => Err(format!(
+                "push: -r '{rev}' carries no bookmark in {at}, so there is none to send: \
+                 `vc-x1 bookmark create <NAME> {rev}` makes one"
             )
-            .into());
-        }
-        warn!(
-            "push work: {dry}publish {} on {bookmark}, restamping its trailer to name the partner {target}",
-            work.chid
-        );
-    } else {
-        info!("push work: {dry}publish {} on {bookmark}", work.chid);
+            .into()),
+            many => Err(format!(
+                "push: -r '{rev}' carries several bookmarks in {at}: {}, so name the one with \
+                 --bookmark",
+                many.join(", ")
+            )
+            .into()),
+        },
+        (None, None) => crate::squash_push::current_bookmark(repo, WORK_COMMIT),
     }
-    let work_arg = pair.work.to_string_lossy();
-    if params.dry_run {
-        info!("push work: [dry-run] would run jj bookmark set {bookmark} -r @- -R {work_arg}");
-        info!("push work: [dry-run] would run jj git push --bookmark {bookmark} -R {work_arg}");
-        return Ok(());
-    }
-    let snapshot = Snapshot::take(&pair.work)?;
-    let local = (|| -> Result<(), Box<dyn std::error::Error>> {
-        if restamp {
-            let desc = jj::desc_of(&pair.work, "@-")?;
-            let text = without_trailers(&desc);
-            let mut trailers = Trailers::of(&desc);
-            info!("push work: restamp @- to name {target}");
-            trailers.ochids = vec![target.clone()];
-            ctx.session(&pair.work)?
-                .describe("@-", &with_trailers(&text, &trailers))?;
-        }
-        info!("push work: bookmark set {bookmark} -r @- -R {work_arg}");
-        ctx.session(&pair.work)?.bookmark_set(bookmark, "@-")?;
-        Ok(())
-    })();
-    if let Err(e) = local {
-        snapshot.restore("push work", e.as_ref());
-        return Err(e);
-    }
-    step_gate(params, "the work bookmark", "the work push")?;
-    crate::common::verify_tracking(&pair.work, bookmark)?;
-    info!("push work: git push --bookmark {bookmark} -R {work_arg}");
-    ctx.session(&pair.work)?.git_push_bookmark(bookmark, force)
-}
-
-/// A description without its stamped trailer lines, trimmed, the text
-/// a partner commit shares.
-fn without_trailers(desc: &str) -> String {
-    crate::desc_helpers::without_trailer_lines(desc)
-        .collect::<Vec<_>>()
-        .join("\n")
-        .trim_end()
-        .to_string()
 }
 
 /// `--step`: pause between stages so the user can inspect the repos
@@ -765,72 +608,6 @@ fn step_gate(
     if normalized != "y" && normalized != "yes" {
         return Err(format!("push: step gate declined after {done} (got {answer:?})").into());
     }
-    Ok(())
-}
-
-/// Verify the world matches what the halves claim: the work
-/// bookmark at the work commit and the work `@` empty unless it held
-/// new work when the run began, and the agent `main` at the partner. The agent `@` may hold new session writes
-/// that landed after the squash, so it is not checked.
-fn verify_completion(pair: &Pair, run: &Run) -> Result<(), Box<dyn std::error::Error>> {
-    if let Some((bookmark, work_chid)) = &run.work {
-        let actual = jj::chid_of(&pair.work, bookmark)?;
-        if actual != *work_chid {
-            return Err(format!(
-                "completion sanity: work bookmark '{bookmark}' is at chid '{actual}' but this \
-                 run published '{work_chid}'."
-            )
-            .into());
-        }
-        if !run.held && !jj::is_empty(&pair.work, "@")? {
-            let wc_diff = jj::diff_stat(&pair.work)?;
-            return Err(format!(
-                "completion sanity: work working copy has uncommitted changes. Diff stat:\n{wc_diff}"
-            )
-            .into());
-        }
-    }
-    if let Some(partner) = &run.partner {
-        let actual = jj::chid_of(&pair.agent, BOT_BOOKMARK)?;
-        if actual != *partner {
-            return Err(format!(
-                "completion sanity: agent bookmark '{BOT_BOOKMARK}' is at chid '{actual}' but \
-                 this run published '{partner}'."
-            )
-            .into());
-        }
-    }
-    Ok(())
-}
-
-/// `push -s p`: a plain repo's `@-` goes out on its bookmark, no
-/// trailer asked for, the work half's checks otherwise.
-fn push_por(
-    ctx: &mut Context,
-    repo: &Path,
-    params: &PushParams,
-) -> Result<(), Box<dyn std::error::Error>> {
-    if !jj::is_empty(repo, "@")? {
-        info!("push -s p: @ holds new work, left as it is, and @- is what goes out");
-    }
-    if jj::desc_of(repo, "@-")?.trim().is_empty() {
-        return Err("push -s p: @- has no description, so it is not a commit to publish".into());
-    }
-    let bookmark = resolve_bookmark(repo, params)?;
-    let force = answer_forced(ctx, repo, &bookmark, WORK_COMMIT, params)?;
-    let arg = repo.to_string_lossy();
-    if params.dry_run {
-        info!(
-            "push: [dry-run] would run jj bookmark set {bookmark} -r @- -R {arg}, then git push --bookmark {bookmark}"
-        );
-        return Ok(());
-    }
-    info!("push bookmark-set: bookmark set {bookmark} -r @- -R {arg}");
-    ctx.session(repo)?.bookmark_set(&bookmark, "@-")?;
-    crate::common::verify_tracking(repo, &bookmark)?;
-    info!("push push-work: git push --bookmark {bookmark} -R {arg}");
-    ctx.session(repo)?.git_push_bookmark(&bookmark, force)?;
-    info!("push: completed");
     Ok(())
 }
 

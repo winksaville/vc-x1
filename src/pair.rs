@@ -97,7 +97,8 @@ pub enum Partner {
     /// published commit, and rides the next agent commit. Its id.
     Published(String),
     /// The agent `@` is the change the work commit names (`commit
-    /// -s w`): the journal is the partner, for push to commit. Its id.
+    /// -s w`): the journal is the partner, not committed yet, which
+    /// `commit -s a --covers` or a Land commits. Its id.
     Pending(String),
     /// Neither: the agent repo changed since the commit, so the work
     /// commit names a change that is no longer the partner.
@@ -127,13 +128,15 @@ pub fn partner(pair: &Pair, work: &WorkCommit) -> Result<Partner, Box<dyn std::e
     })
 }
 
-/// The bookmark the agent repo publishes: a linear journal on `main`.
+/// The bookmark the cycle protocol keeps the agent-repo's history on.
+/// A cycle's commands name it, as they name the cycle's bookmark in the
+/// work-repo, and a plain `commit` takes the nearest in either repo.
 pub const AGENT_BOOKMARK: &str = "main";
 
 /// Place the agent `main` at the partner of the work `@-`, the agent
-/// `@-`, when that commit is made, so the stage that pushes the pair
-/// has put its own bookmark where the push finds it. True when it
-/// moved. A work `@-` that is no pair's commit, or whose partner is
+/// `@-`, when that commit is made, so a cycle's command that pushes
+/// the pair has put its own bookmark where the push finds it. True when
+/// it moved. A work `@-` that is no pair's commit, or whose partner is
 /// not committed yet, moves nothing.
 pub fn place_agent_main(
     ctx: &mut crate::context::Context,
@@ -145,24 +148,24 @@ pub fn place_agent_main(
     let (Partner::Committed(at) | Partner::Published(at)) = partner(pair, &work)? else {
         return Ok(false);
     };
-    set_agent_main(ctx, &pair.agent, &at)
+    set_agent_bookmark(ctx, &pair.agent, AGENT_BOOKMARK, &at)
 }
 
-/// Set the agent `main` at the agent commit `at`, a change id, as the
-/// commit that makes a pair's agent half does, pushed or not, so a push
-/// made later finds the pair's links reachable. True when it moved.
-pub fn set_agent_main(
+/// Set the agent-repo's bookmark `name` at the agent commit `at`, a
+/// change id, as the commit that makes an agent commit does, pushed or
+/// not, so a push made later finds the pair's links reachable. True
+/// when it moved.
+pub fn set_agent_bookmark(
     ctx: &mut crate::context::Context,
     agent: &Path,
+    name: &str,
     at: &str,
 ) -> Result<bool, Box<dyn std::error::Error>> {
-    if jj::local_bookmark_exists(agent, AGENT_BOOKMARK)?
-        && jj::chid_of(agent, AGENT_BOOKMARK)? == at
-    {
+    if jj::local_bookmark_exists(agent, name)? && jj::chid_of(agent, name)? == at {
         return Ok(false);
     }
-    info!("place the agent {AGENT_BOOKMARK} at the partner {at}, locally");
-    ctx.session(agent)?.bookmark_set(AGENT_BOOKMARK, at)?;
+    info!("commit: advance the agent '{name}' to the agent commit {at}, locally");
+    ctx.session(agent)?.bookmark_set(name, at)?;
     Ok(true)
 }
 

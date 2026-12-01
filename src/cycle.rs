@@ -969,6 +969,9 @@ fn commit_params(
         same_version: c.same_version,
         land_follows: false,
         forced: c.forced,
+        // A cycle's command names the agent-repo's bookmark, as it
+        // names the cycle's in the work-repo.
+        agent_bookmark: Some(crate::pair::AGENT_BOOKMARK.to_string()),
     }
 }
 
@@ -1971,44 +1974,32 @@ fn push(ctx: &mut Context, p: &PushCycle) -> Result<(), Box<dyn std::error::Erro
             path.display()
         )
     })?;
-    let scope = match &p.agent {
-        Some(_) => RepoScope::Sides(crate::options_flags::scope::Scope(vec![
-            crate::options_flags::scope::Side::Work,
-            crate::options_flags::scope::Side::Bot,
-        ])),
-        None => RepoScope::Por,
-    };
     let publish = |ctx: &mut Context, name: &str| -> Result<(), Box<dyn std::error::Error>> {
-        // At the work `@-` the pair goes out with it, and elsewhere the
-        // bookmark alone, where it is.
+        // A target's push never forces, and a draft's forced push is
+        // `vc-x1 push`'s to ask about.
+        let opts = crate::push::PushOpts {
+            cmd: label,
+            forced: crate::common::ForcedPush::Refuse,
+            asked: false,
+            dry_run: r.dry_run,
+        };
+        let Some(agent) = &p.agent else {
+            return crate::push::push_bookmarks(ctx, &[crate::push::Send::new(work, name)], opts);
+        };
+        let pair = crate::pair::Pair {
+            work: r.work.clone(),
+            agent: agent.clone(),
+        };
+        // The stage places what it sends: the agent `main` goes to the
+        // partner of the work `@-` when the bookmark is there, for a
+        // pair made before a commit placed it.
         let at_head = jj::local_bookmarks_at(work, "@-")?
             .iter()
             .any(|b| b == name);
-        // The stage places what it publishes: the agent `main` goes to
-        // the partner of the work `@-` before the pair is pushed.
-        if at_head
-            && !r.dry_run
-            && let Some(agent) = &p.agent
-        {
-            let pair = crate::pair::Pair {
-                work: r.work.clone(),
-                agent: agent.clone(),
-            };
+        if at_head && !r.dry_run {
             crate::pair::place_agent_main(ctx, &pair)?;
         }
-        crate::push::push(
-            ctx,
-            &crate::push::PushParams {
-                revision: (!at_head).then(|| name.to_string()),
-                bookmark: at_head.then(|| name.to_string()),
-                repo: Some(r.work.clone()),
-                scope: scope.clone(),
-                step: false,
-                dry_run: r.dry_run,
-                yes: true,
-                forced: crate::common::ForcedPush::Refuse,
-            },
-        )
+        crate::push::push_pair(ctx, &pair, name, crate::pair::AGENT_BOOKMARK, opts)
     };
     let remote = jj::remote_bookmark_targets(work, "origin")?;
     // A draft: a cycle in progress, or one closed whose bookmark stands.
@@ -2658,6 +2649,10 @@ mod tests {
     fn a_work_rung_is_committed_under_its_heading() {
         let fx = planned("cycle-commit-rung");
         commit(&fx.work, &[]).expect("the opening");
+        // A bookmark of the user's beside the agent `main`, which a
+        // plain commit could not choose between.
+        jj_ok(&fx.bot, &["bookmark", "create", "marker", "-r", "@-"]);
+        let marker = crate::test_helpers::chid(&fx.bot, "marker");
         fs::write(fx.work.join("work.txt"), "the rung's work\n").expect("write");
         let rung = [
             "--title",
@@ -2666,6 +2661,16 @@ mod tests {
             "Why.\n\nSolution: how.",
         ];
         commit(&fx.work, &rung).expect("the rung");
+        assert_eq!(
+            crate::test_helpers::chid(&fx.bot, "main"),
+            crate::test_helpers::chid(&fx.bot, "@-"),
+            "a cycle's command names the agent main, and advances it unpushed"
+        );
+        assert_eq!(
+            crate::test_helpers::chid(&fx.bot, "marker"),
+            marker,
+            "the user's is left"
+        );
         let desc = description(&fx.work, "@-");
         assert!(
             desc.starts_with("feat: one rung\n\nWhy.\n\nSolution: how.\n"),
@@ -2781,7 +2786,7 @@ mod tests {
                 &["log", "-r", "@", "--no-graph", "-T", "change_id.short(12)"]
             ),
             agent_at,
-            "the agent @ is left for push"
+            "the agent @ is left uncommitted"
         );
 
         let por = crate::test_helpers::FixturePor::new("cycle-commit-por");

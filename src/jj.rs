@@ -24,8 +24,6 @@
 //!   `jj bookmark list` output).
 //! - `wc_status`: the facts `jj st` prints for `@`, changed paths,
 //!   the `@` and `@-` lines, empty and described.
-//! - `diff_stat`: a `diff --stat`-shaped summary of `@` against
-//!   its parents.
 //! - `is_no_such_revision`: the typed unresolvable-revision test.
 //! - `current_op_id`: the head operation's short id (the revert
 //!   target push and sync snapshot before mutating).
@@ -46,11 +44,8 @@
 
 use std::path::Path;
 
-use futures::AsyncReadExt as _;
 use jj_lib::backend::TreeValue;
 use jj_lib::commit::Commit;
-use jj_lib::diff::ContentDiff;
-use jj_lib::diff::DiffHunkKind;
 use jj_lib::matchers::EverythingMatcher;
 use jj_lib::merged_tree::TreeDiffIterator;
 use jj_lib::object_id::ObjectId;
@@ -561,170 +556,6 @@ pub fn has_tracked_remote(repo: &Path, bookmark: &str, remote: &str) -> Result<b
     Ok(remote_ref.target.is_present() && remote_ref.is_tracked())
 }
 
-/// Per-file numbers behind one `diff_stat` line.
-struct FileStat {
-    path: String,
-    insertions: usize,
-    deletions: usize,
-    /// Files without countable lines render this tag instead of a
-    /// `+`/`-` graph: `(binary)`, `(conflict)`, `(symlink)`, ...
-    special: Option<&'static str>,
-}
-
-/// Line count of `bytes` the way `diff --stat` counts: every
-/// newline-terminated line plus a trailing unterminated one.
-fn stat_line_count(bytes: &[u8]) -> usize {
-    bytes.split_inclusive(|b| *b == b'\n').count()
-}
-
-/// One side's plain-file content for the stat's line counts.
-/// `None` when the side has no countable content (absent is
-/// `Some(vec![])`, so added and removed files count all lines).
-fn stat_side_content(
-    store: &std::sync::Arc<jj_lib::store::Store>,
-    path: &jj_lib::repo_path::RepoPath,
-    value: &Option<jj_lib::backend::TreeValue>,
-) -> Result<Option<Vec<u8>>> {
-    match value {
-        None => Ok(Some(Vec::new())),
-        Some(jj_lib::backend::TreeValue::File { id, .. }) => {
-            let mut reader = store.read_file(path, id).block_on()?;
-            let mut buf = Vec::new();
-            reader.read_to_end(&mut buf).block_on()?;
-            Ok(Some(buf))
-        }
-        Some(_) => Ok(None),
-    }
-}
-
-/// Render a `jj diff --stat`-shaped summary of the working-copy
-/// commit (`@`) against its parents: one
-/// `<path> | <total> <graph>` line per changed file and the
-/// `N files changed, X insertions(+), Y deletions(-)` summary
-/// line, which is emitted even when nothing changed (callers
-/// depend on the constant summary line, see push's completion
-/// sanity check).
-pub fn diff_stat(repo: &Path) -> Result<String> {
-    const GRAPH_WIDTH: usize = 40;
-    let (workspace, repo_at_head) = repo_for_read(repo, "@")?;
-    let ids = common::resolve_revset(&workspace, &repo_at_head, "@")?;
-    let [id] = ids.as_slice() else {
-        return Err(
-            format!("jj::diff_stat: expected exactly one commit for @, got {ids:?}").into(),
-        );
-    };
-    let commit = repo_at_head.store().get_commit(id)?;
-    let parent_tree = commit.parent_tree(repo_at_head.as_ref()).block_on()?;
-    let commit_tree = commit.tree();
-
-    let mut stats: Vec<FileStat> = Vec::new();
-    for entry in TreeDiffIterator::new(&parent_tree, &commit_tree, &EverythingMatcher) {
-        let diff = entry.values?;
-        let before = diff.before.as_resolved().cloned().flatten();
-        let after = diff.after.as_resolved().cloned().flatten();
-        if matches!(&before, Some(TreeValue::Tree(_))) || matches!(&after, Some(TreeValue::Tree(_)))
-        {
-            continue;
-        }
-        if before.is_none() && after.is_none() && diff.before.is_resolved() {
-            continue;
-        }
-        let path = entry.path.as_internal_file_string().to_string();
-        let store = repo_at_head.store();
-        let mut stat = FileStat {
-            path,
-            insertions: 0,
-            deletions: 0,
-            special: None,
-        };
-        let sides = if diff.before.is_resolved() && diff.after.is_resolved() {
-            (
-                stat_side_content(store, &entry.path, &before)?,
-                stat_side_content(store, &entry.path, &after)?,
-            )
-        } else {
-            (None, None)
-        };
-        match sides {
-            (Some(b), Some(a)) => {
-                if b.contains(&0u8) || a.contains(&0u8) {
-                    stat.special = Some("(binary)");
-                } else {
-                    for hunk in ContentDiff::by_line([b.as_slice(), a.as_slice()]).hunks() {
-                        if hunk.kind == DiffHunkKind::Different {
-                            stat.deletions += stat_line_count(hunk.contents[0]);
-                            stat.insertions += stat_line_count(hunk.contents[1]);
-                        }
-                    }
-                }
-            }
-            _ => {
-                stat.special = if !diff.before.is_resolved() || !diff.after.is_resolved() {
-                    Some("(conflict)")
-                } else {
-                    Some("(special)")
-                };
-            }
-        }
-        stats.push(stat);
-    }
-
-    let path_width = stats
-        .iter()
-        .map(|s| s.path.chars().count())
-        .max()
-        .unwrap_or(0);
-    let total_width = stats
-        .iter()
-        .map(|s| (s.insertions + s.deletions).to_string().len())
-        .max()
-        .unwrap_or(1);
-    let mut out = String::new();
-    let mut insertions = 0;
-    let mut deletions = 0;
-    for s in &stats {
-        insertions += s.insertions;
-        deletions += s.deletions;
-        let total = s.insertions + s.deletions;
-        let graph = match s.special {
-            Some(tag) => tag.to_string(),
-            None => {
-                let scale = |n: usize| {
-                    if total <= GRAPH_WIDTH {
-                        n
-                    } else {
-                        // Round-to-nearest keeps a one-line change visible.
-                        (n * GRAPH_WIDTH + total / 2) / total
-                    }
-                };
-                format!(
-                    "{}{}",
-                    "+".repeat(scale(s.insertions)),
-                    "-".repeat(scale(s.deletions))
-                )
-            }
-        };
-        out.push_str(&format!(
-            "{:<path_width$} | {:>total_width$} {}\n",
-            s.path, total, graph
-        ));
-    }
-    let plural = |n: usize, one: &str, many: &str| {
-        if n == 1 {
-            format!("{n} {one}")
-        } else {
-            format!("{n} {many}")
-        }
-    };
-    out.push_str(&format!(
-        "{} changed, {}(+), {}(-)\n",
-        plural(stats.len(), "file", "files"),
-        plural(insertions, "insertion", "insertions"),
-        plural(deletions, "deletion", "deletions"),
-    ));
-    Ok(out)
-}
-
 /// One repo's working-copy status, the facts `jj st` prints:
 /// the changed paths with their letter, the `@` and `@-` lines,
 /// and the two bits At rest's "clean" is made of.
@@ -899,34 +730,6 @@ mod tests {
         assert_eq!(
             non_tracking_remote_of(&fx.work, "bmr").unwrap(),
             Some("origin".to_string())
-        );
-    }
-
-    /// diff_stat counts the working copy's lines the way
-    /// `jj diff --stat` did: a clean repo still prints the constant
-    /// summary line, adds and edits count per file, and the total
-    /// line pluralizes.
-    #[test]
-    fn diff_stat_counts_wc_changes() {
-        let fx = Fixture::new("jjstat");
-        let clean = diff_stat(&fx.work).unwrap();
-        assert!(
-            clean.contains("0 files changed, 0 insertions(+), 0 deletions(-)"),
-            "clean stat: {clean}"
-        );
-        std::fs::write(fx.work.join("a.txt"), "one\ntwo\n").unwrap();
-        let s = diff_stat(&fx.work).unwrap();
-        assert!(s.contains("a.txt"), "stat: {s}");
-        assert!(
-            s.contains("1 file changed, 2 insertions(+), 0 deletions(-)"),
-            "stat: {s}"
-        );
-        commit(&fx.work, "test: seed a.txt").unwrap();
-        std::fs::write(fx.work.join("a.txt"), "one\nTWO\nthree\n").unwrap();
-        let s = diff_stat(&fx.work).unwrap();
-        assert!(
-            s.contains("1 file changed, 2 insertions(+), 1 deletion(-)"),
-            "stat: {s}"
         );
     }
 

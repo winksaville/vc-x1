@@ -6,10 +6,10 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 - 0 (done) [feat: push only publishes opening](TODO.md#feat-push-only-publishes-opening)
 - 1 (done) [refactor: a stage places bookmarks before a push](TODO.md#refactor-a-stage-places-bookmarks-before-a-push)
-- [feat: push publishes bookmarks where they stand](TODO.md#feat-push-publishes-bookmarks-where-they-stand)
-- [feat: push names bookmarks as jj git push does](TODO.md#feat-push-names-bookmarks-as-jj-git-push-does)
+- 2 (done) [feat: push sends bookmarks and changes no commit](TODO.md#feat-push-sends-bookmarks-and-changes-no-commit)
+- [feat: push says what to send, or lists and asks](TODO.md#feat-push-says-what-to-send-or-lists-and-asks)
 - [feat: push asks before a move that is not forward](TODO.md#feat-push-asks-before-a-move-that-is-not-forward)
-- [docs: a push changes no commit](TODO.md#docs-a-push-changes-no-commit)
+- [docs: push is described as it now works](TODO.md#docs-push-is-described-as-it-now-works)
 - [feat: push only publishes closing](TODO.md#feat-push-only-publishes-closing)
 
 ## The TOC

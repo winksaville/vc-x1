@@ -1,32 +1,32 @@
-//! The `squash` subcommand: continue a rung by folding the working
+//! The `squash` subcommand: continue a rung by squashing the working
 //! copies into the pair `commit` made, before it is pushed.
 //!
-//! A review's fix is edited in the work `@` and folded into the work
-//! commit, and the journal the review wrote is folded into the agent
+//! A review's fix is edited in the work `@` and squashed into the work
+//! commit, and the journal the review wrote is squashed into the agent
 //! commit, so the pair stays one rung's two commits. A squash keeps
 //! the destination's change id, so both trailers stay right without
 //! being touched.
 //!
-//! - `-s b` folds both sides, `-s w` the work side, `-s a` the agent
+//! - `-s b` squashes both sides, `-s w` the work side, `-s a` the agent
 //!   side, and `-s p` a plain repo's `@` into its `@-`.
 //! - The agent side goes by where the partner stands: committed
-//!   (`commit -s b`), so the journal folds into it; pending (`commit
-//!   -s w`), so the journal already is the partner and push commits
-//!   it; or changed since the commit, which push restamps. Only the
-//!   first has anything to fold.
+//!   (`commit -s b`), so the journal squashes into it; pending (`commit
+//!   -s w`), so the journal already is the partner, which `commit -s a
+//!   --covers` or a Land commits; or changed since the commit. Only
+//!   the first has anything to squash.
 //! - A published side is a draft or history. A draft, a commit jj
 //!   counts mutable, a cycle's bookmark pushed for a backup among them,
 //!   is rewritten with a warning, the next push moving its bookmark.
 //!   History is jj's `immutable()`, `main@origin`, tags, and what the
 //!   user's `immutable_heads()` adds, refused without
 //!   `--ignore-immutable`, as jj refuses it. A published
-//!   partner with only the journal to fold is left as it is, the
-//!   journal riding the next agent commit, since a fold would rewrite
-//!   it. An unpublished partner, a Land's included, takes the fold, the
+//!   partner with only the journal to squash is left as it is, the
+//!   journal riding the next agent commit, since a squash would rewrite
+//!   it. An unpublished partner, a Land's included, takes the squash, the
 //!   change id the work commit's `ochid:` names surviving it.
 //! - `--title` with `--body` rewrites the descriptions, keeping each
 //!   trailer, the one sanctioned re-describe of a trailer-carrying
-//!   commit: by this command, warned or refused as a fold is.
+//!   commit: by this command, warned or refused as a squash is.
 //! - A failure after the first mutation restores both repos from
 //!   `jj op` snapshots.
 
@@ -49,7 +49,7 @@ use crate::pair::{
 };
 use crate::subcommand::SubcommandRunner;
 
-/// Fold the working copies into the pair, or a plain repo's `@`
+/// Squash the working copies into the pair, or a plain repo's `@`
 /// into its `@-`, optionally rewriting the description.
 #[derive(Args, Debug)]
 pub struct SquashArgs {
@@ -83,7 +83,7 @@ pub struct SquashArgs {
     #[arg(long)]
     pub ignore_immutable: bool,
 
-    /// Print what it would fold and re-describe, and change nothing
+    /// Print what it would squash and re-describe, and change nothing
     #[command(flatten)]
     pub dry_run: DryRunFlag,
 }
@@ -104,7 +104,7 @@ pub struct SquashParams {
 /// What `-s` resolved to.
 #[derive(Debug)]
 pub enum Target {
-    /// The pair and the sides of it to fold.
+    /// The pair and the sides of it to squash.
     Pair { pair: Pair, sides: Scope },
     /// A plain repo.
     Por(PathBuf),
@@ -200,7 +200,7 @@ fn check_rewrite(
     let immutable = jj::is_immutable(repo, "@-")?;
     if immutable && !ignore_immutable {
         return Err(format!(
-            "squash: the {label} @- is immutable, in jj's `immutable()`, so folding into it or \
+            "squash: the {label} @- is immutable, in jj's `immutable()`, so squashing into it or \
              re-describing it rewrites history others have. Make the change the next rung, or \
              pass --ignore-immutable to rewrite it"
         )
@@ -290,14 +290,14 @@ fn rewritten(
 /// mutation.
 #[derive(Debug, PartialEq, Eq)]
 enum AgentStep {
-    /// Fold the journal into the committed partner, and re-describe
+    /// Squash the journal into the committed partner, and re-describe
     /// it when a description was given.
-    Fold,
-    /// Nothing: the partner is pending or changed, push's to commit.
+    Squash,
+    /// Nothing: the partner is pending or changed, not committed yet.
     Leave,
 }
 
-/// Fold the scoped sides of the pair, refusing before any mutation
+/// Squash the scoped sides of the pair, refusing before any mutation
 /// a work commit that is not a pair's, a conflicted side, a side on
 /// jj's `immutable()` without `--ignore-immutable`, and a run with nothing to do.
 fn squash_pair(
@@ -314,11 +314,11 @@ fn squash_pair(
                 .into(),
         );
     };
-    let work_fold = sides.has_work() && !jj::is_empty(&pair.work, "@")?;
+    let work_squash = sides.has_work() && !jj::is_empty(&pair.work, "@")?;
     let mut work_published = None;
     if sides.has_work() {
         refuse_conflicts(&pair.work, "squash", "work")?;
-        if work_fold || text.is_some() {
+        if work_squash || text.is_some() {
             work_published = check_rewrite(&pair.work, "work", params.ignore_immutable)?;
         }
     }
@@ -327,11 +327,11 @@ fn squash_pair(
     } else {
         (AgentStep::Leave, None)
     };
-    let agent_fold = agent == AgentStep::Fold && !jj::is_empty(&pair.agent, "@")?;
+    let agent_squash = agent == AgentStep::Squash && !jj::is_empty(&pair.agent, "@")?;
     let work_describe = sides.has_work() && text.is_some();
-    let agent_describe = agent == AgentStep::Fold && text.is_some();
-    if !(work_fold || work_describe || agent_fold || agent_describe) {
-        info!("squash: nothing to fold and no description to write");
+    let agent_describe = agent == AgentStep::Squash && text.is_some();
+    if !(work_squash || work_describe || agent_squash || agent_describe) {
+        info!("squash: nothing to squash and no description to write");
         return Ok(());
     }
     if dry_run {
@@ -340,11 +340,14 @@ fn squash_pair(
                 info!("squash: [dry-run] would {what}");
             }
         };
-        say(work_fold, &format!("fold the work @ into @- {}", work.chid));
+        say(
+            work_squash,
+            &format!("squash the work @ into @- {}", work.chid),
+        );
         say(work_describe, "re-describe the work @-, its trailer kept");
         say(
-            agent_fold,
-            "fold the agent @, the journal, into the partner at @-",
+            agent_squash,
+            "squash the agent @, the journal, into the partner at @-",
         );
         say(agent_describe, "re-describe the agent @-, its trailer kept");
         say_all(pair, &work_published, &agent_published, true)?;
@@ -353,7 +356,7 @@ fn squash_pair(
 
     let snapshots = Snapshots::take(pair)?;
     let result = (|| -> Result<(), Box<dyn std::error::Error>> {
-        if work_fold {
+        if work_squash {
             info!("squash work: @ -> @- {}", work.chid);
             ctx.session(&pair.work)?.squash_into("@", "@-")?;
         }
@@ -367,12 +370,12 @@ fn squash_pair(
             ctx.session(&pair.work)?
                 .describe("@-", &with_trailers(text, &work.trailers))?;
         }
-        if agent_fold {
+        if agent_squash {
             info!("squash agent: @ -> @-, the journal into the partner");
             ctx.session(&pair.agent)?.squash_into("@", "@-")?;
         }
         if let Some(text) = text
-            && agent == AgentStep::Fold
+            && agent == AgentStep::Squash
         {
             info!("squash agent: re-describe @-, its trailer kept");
             ctx.session(&pair.agent)?.describe(
@@ -413,7 +416,8 @@ fn say_all(
 /// Decide the agent side from where the partner stands, refusing a
 /// conflicted agent repo, and a re-describe of a partner on the
 /// jj's `immutable()` without `ignore_immutable`. A published partner with only the
-/// journal to fold is left for push, whose agent half folds it.
+/// journal to squash is left as it is, the journal going into the next
+/// agent commit.
 fn agent_step(
     pair: &Pair,
     work: &WorkCommit,
@@ -422,9 +426,9 @@ fn agent_step(
 ) -> Result<(AgentStep, Option<Published>), Box<dyn std::error::Error>> {
     refuse_conflicts(&pair.agent, "squash", "agent")?;
     Ok(match partner(pair, work)? {
-        Partner::Committed(_) => (AgentStep::Fold, None),
+        Partner::Committed(_) => (AgentStep::Squash, None),
         Partner::Published(_) if text.is_some() => (
-            AgentStep::Fold,
+            AgentStep::Squash,
             check_rewrite(&pair.agent, "agent", ignore_immutable)?,
         ),
         Partner::Published(partner) => {
@@ -436,22 +440,22 @@ fn agent_step(
         }
         Partner::Pending(agent_at) => {
             info!(
-                "squash agent: the agent @ {agent_at} is the pending partner, the journal is \
-                 push's to commit, with the work commit's text"
+                "squash agent: the agent @ {agent_at} is the pending partner, not committed yet, \
+                 which `commit -s a --covers` or a Land commits"
             );
             (AgentStep::Leave, None)
         }
         Partner::Changed { stamped, agent_at } => {
             info!(
                 "squash agent: the work commit names {stamped}, and the agent @ is {agent_at}: \
-                 the agent repo changed since the commit, which push restamps"
+                 the agent repo changed since the commit, so there is no partner to squash into"
             );
             (AgentStep::Leave, None)
         }
     })
 }
 
-/// Fold a plain repo's `@` into its `@-`, re-describing it when a
+/// Squash a plain repo's `@` into its `@-`, re-describing it when a
 /// description was given.
 fn squash_por(
     ctx: &mut Context,
@@ -460,16 +464,16 @@ fn squash_por(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let (text, dry_run) = (params.text.as_deref(), params.dry_run);
     refuse_conflicts(repo, "squash", "plain")?;
-    let fold = !jj::is_empty(repo, "@")?;
-    if !fold && text.is_none() {
-        info!("squash: nothing to fold and no description to write");
+    let squash = !jj::is_empty(repo, "@")?;
+    if !squash && text.is_none() {
+        info!("squash: nothing to squash and no description to write");
         return Ok(());
     }
     let published = check_rewrite(repo, "plain", params.ignore_immutable)?;
     if dry_run {
         info!(
             "squash: [dry-run] would{} {} in {}",
-            if fold { " fold @ into @-" } else { "" },
+            if squash { " squash @ into @-" } else { "" },
             if text.is_some() {
                 "and re-describe @-"
             } else {
@@ -482,7 +486,7 @@ fn squash_por(
         }
         return Ok(());
     }
-    if fold {
+    if squash {
         info!("squash: @ -> @- in {}", repo.display());
         ctx.session(repo)?.squash_into("@", "@-")?;
     }
@@ -561,6 +565,7 @@ mod tests {
             same_version: false,
             land_follows: false,
             forced: crate::common::ForcedPush::Refuse,
+            agent_bookmark: None,
             no_url_trailer,
         };
         commit(&mut test_ctx(), &params).expect("the pair is made");
@@ -598,10 +603,10 @@ mod tests {
         assert!(err.contains("--title"), "{err}");
     }
 
-    /// A pair made at once: a fix and a journal tail fold into their
+    /// A pair made at once: a fix and a journal tail squash into their
     /// sides, each commit keeping its change id and trailer.
     #[test]
-    fn both_folds_each_side_into_its_commit() {
+    fn both_squashes_each_side_into_its_commit() {
         let fx = Fixture::new("squash-both");
         make_pair_with(&fx, true, true);
         let (work_id, agent_id) = (chid(&fx.work, "@-"), chid(&fx.bot, "@-"));
@@ -620,7 +625,7 @@ mod tests {
         assert!(is_empty(&fx.work, "@") && is_empty(&fx.bot, "@"));
     }
 
-    /// A linked pair not yet published: the fix folds into the work
+    /// A linked pair not yet published: the fix squashes into the work
     /// commit and the journal into the agent commit, its change id, the
     /// one the work commit's `ochid:` names, kept.
     #[test]
@@ -636,11 +641,11 @@ mod tests {
         assert!(files(&fx.work, "@-").contains("fix.txt"));
         assert_eq!(chid(&fx.bot, "@-"), agent_id);
         assert!(files(&fx.bot, "@-").contains("tail.jsonl"));
-        assert!(is_empty(&fx.bot, "@"), "the journal folded");
+        assert!(is_empty(&fx.bot, "@"), "the journal squashed");
     }
 
     /// A published partner keeps its SHA: the journal stays in `@` for the
-    /// next agent commit, since a fold would rewrite a published commit.
+    /// next agent commit, since a squash would rewrite a published commit.
     #[test]
     fn a_published_partner_keeps_its_sha() {
         let fx = Fixture::new("squash-published");
@@ -658,10 +663,10 @@ mod tests {
         assert!(!is_empty(&fx.bot, "@"), "the journal stays in @");
     }
 
-    /// A pair made in two steps: the fix folds into the work commit
-    /// and the pending partner, the journal, is left for push.
+    /// A pair made in two steps: the fix squashes into the work commit
+    /// and the pending partner, the journal, is left uncommitted.
     #[test]
-    fn a_pending_partner_is_left_for_push() {
+    fn a_pending_partner_is_left_uncommitted() {
         let fx = Fixture::new("squash-pending");
         make_pair(&fx, false);
         let agent_at = chid(&fx.bot, "@");
@@ -730,10 +735,10 @@ mod tests {
     }
 
     /// A work commit published on a topic bookmark is a draft: the fix
-    /// folds into it with a warning, its change id and trailer kept,
-    /// and the bookmark's remote still at the commit before the fold.
+    /// squashes into it with a warning, its change id and trailer kept,
+    /// and the bookmark's remote still at the commit before the squash.
     #[test]
-    fn a_draft_is_folded_into() {
+    fn a_draft_is_squashed_into() {
         let fx = Fixture::new("squash-draft");
         make_pair(&fx, true);
         jj_ok(&fx.work, &["bookmark", "set", "topic", "-r", "@-"]);
@@ -778,7 +783,7 @@ mod tests {
     }
 
     /// A work commit in jj's `immutable()`, on `main@origin`, is
-    /// refused before anything moves, and folded into with
+    /// refused before anything moves, and squashed into with
     /// `--ignore-immutable`. A work commit with no trailer is not a
     /// pair's.
     #[test]
@@ -793,7 +798,7 @@ mod tests {
             err.contains("is immutable") && err.contains("--ignore-immutable"),
             "{err}"
         );
-        assert!(!is_empty(&fx.work, "@"), "nothing folded");
+        assert!(!is_empty(&fx.work, "@"), "nothing squashed");
         let published = check_rewrite(&fx.work, "work", true).expect("the override goes ahead");
         assert!(published.is_some_and(|p| p.immutable), "immutable");
         run_with(&fx, both(), None, true).expect("squash --ignore-immutable");
@@ -806,8 +811,8 @@ mod tests {
         assert!(err.contains("no `ochid:` trailer"), "{err}");
     }
 
-    /// A published partner with only the journal to fold is left for
-    /// push, and the work side folds.
+    /// A published partner with only the journal to squash is left for
+    /// push, and the work side squashes.
     #[test]
     fn a_published_partner_is_left_for_push() {
         let fx = Fixture::new("squash-partner-published");
@@ -832,9 +837,9 @@ mod tests {
         assert!(!is_empty(&fx.bot, "@"), "the journal is push's");
     }
 
-    /// A dry run decides and prints, and folds nothing.
+    /// A dry run decides and prints, and squashes nothing.
     #[test]
-    fn a_dry_run_folds_nothing() {
+    fn a_dry_run_squashes_nothing() {
         let fx = Fixture::new("squash-dry-run");
         make_pair(&fx, true);
         fs::write(fx.work.join("fix.txt"), "a review fix\n").expect("write");
@@ -852,9 +857,9 @@ mod tests {
         assert!(description(&fx.work, "@-").starts_with("feat: a rung"));
     }
 
-    /// `-s p` folds a plain repo's `@` and re-describes its `@-`.
+    /// `-s p` squashes a plain repo's `@` and re-describes its `@-`.
     #[test]
-    fn por_folds_and_re_describes() {
+    fn por_squashes_and_re_describes() {
         let fx = FixturePor::new("squash-por");
         fs::write(fx.work.join("a.txt"), "a\n").expect("write");
         jj_ok(&fx.work, &["commit", "-m", "feat: plain"]);
