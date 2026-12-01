@@ -22,8 +22,8 @@ fn parse(args: &[&str]) -> Result<PushArgs, String> {
 #[test]
 fn parse_defaults_and_scope_optional() {
     let a = parse(&["test", "-s", "b"]).unwrap();
-    assert!(a.bookmark.is_none());
-    assert!(a.revision.is_none());
+    assert!(a.bookmark.is_empty());
+    assert!(a.revision.is_empty());
     assert!(a.retired.is_none());
     assert!(a.repo.is_none());
     assert_eq!(
@@ -36,15 +36,38 @@ fn parse_defaults_and_scope_optional() {
     assert!(parse(&["test"]).unwrap().scope.is_none());
 }
 
-/// `-r` and `--bookmark` are flags, each its own param.
+/// `-b` and `-r` are repeatable, `-b` taking a comma-separated list
+/// too, each value `NAME` or `NAME=REV`, and each its own param.
 #[test]
-fn parse_revision_and_bookmark() {
-    let a = parse(&["test", "-s", "w", "-r", "@-", "--bookmark", "dev"]).unwrap();
+fn parse_bookmarks_and_revisions() {
+    let a = parse(&[
+        "test",
+        "-s",
+        "w",
+        "-r",
+        "@-",
+        "-b",
+        "dev,rel=abc",
+        "--bookmark",
+        "main",
+        "-r",
+        "a | b",
+    ])
+    .unwrap();
     let p = PushParams::from(&a);
-    assert_eq!(p.revision.as_deref(), Some("@-"));
-    assert_eq!(p.bookmark.as_deref(), Some("dev"));
+    assert_eq!(p.revisions, ["@-", "a | b"]);
+    assert_eq!(p.bookmarks, ["dev", "rel=abc", "main"]);
     let a = parse(&["test", "-s", "b", "--revision", "main"]).unwrap();
-    assert_eq!(PushParams::from(&a).revision.as_deref(), Some("main"));
+    assert_eq!(PushParams::from(&a).revisions, ["main"]);
+}
+
+/// The help shows `-b`'s value as a name, or a name and a commit.
+#[test]
+fn the_help_shows_a_name_or_a_name_and_a_commit() {
+    use clap::CommandFactory;
+    let help = Cli::command().render_help().to_string();
+    assert!(help.contains("--bookmark <NAME>|<NAME>=<REV>"), "{help}");
+    assert!(help.contains("--revision <REVSET>"), "{help}");
 }
 
 /// The retired positional parses, hidden, and `to_params` refuses it,

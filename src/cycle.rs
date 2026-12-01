@@ -3762,8 +3762,8 @@ mod tests {
         crate::push::push(
             &mut test_ctx(),
             &crate::push::PushParams {
-                revision: Some("main".to_string()),
-                bookmark: None,
+                revisions: vec!["main".to_string()],
+                bookmarks: Vec::new(),
                 repo: Some(fx.work.clone()),
                 scope: RepoScope::Sides(crate::options_flags::scope::Scope(vec![
                     crate::options_flags::scope::Side::Work,

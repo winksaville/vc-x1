@@ -230,7 +230,10 @@ run "$VC" rung commit -s b --body "Why.
 
 Solution: how."
 check "main has not moved" "$(cid main)" "$base"
-run "$VC" push -s b
+# A bare push offers the cycle's bookmark, new on origin and below the
+# working copy, and the agent-repo's `main`, and `--yes` answers its one
+# question, there being no terminal here to ask at.
+run "$VC" push -s b --yes
 check "the draft push published the cycle's bookmark" "$(remote_bookmarks)" \
     "feat-a-ladder-cycle main "
 run "$VC" cycle close main -s b

@@ -903,8 +903,8 @@ mod tests {
         crate::push::push(
             &mut test_ctx(),
             &crate::push::PushParams {
-                revision: None,
-                bookmark: Some("main".to_string()),
+                revisions: Vec::new(),
+                bookmarks: vec!["main".to_string()],
                 repo: Some(fx.work.clone()),
                 scope: RepoScope::Sides(Scope(vec![Side::Work, Side::Bot])),
                 step: false,
@@ -983,8 +983,8 @@ mod tests {
         crate::push::push(
             &mut test_ctx(),
             &crate::push::PushParams {
-                revision: None,
-                bookmark: Some("main".to_string()),
+                revisions: Vec::new(),
+                bookmarks: vec!["main".to_string()],
                 repo: Some(fx.work.clone()),
                 scope: RepoScope::Sides(Scope(vec![Side::Work, Side::Bot])),
                 step: false,

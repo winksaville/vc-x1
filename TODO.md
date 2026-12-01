@@ -10,14 +10,15 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-- The cycle **feat: push only publishes** is in flight (2026-12-01): its opening and **refactor: a
-  stage places bookmarks before a push** are committed and draft-pushed, and **feat: push sends
-  bookmarks and changes no commit** is the current rung, its work done and validated, at
-  `0.85.38-2`, in the work `@` awaiting wink's review. The cycle runs `vc-x1-dev`.
-- The plan was rewritten in plain words on 2026-12-01, two rungs retitled with it, and three Todo
-  entries added: **agent-files(proposal): a term is defined once, at a line's start**, **feat:
-  wip carries a session to another machine**, and **feat: a bookmark is named per side**. All of it
-  rides in the current rung's commit. Read the block before the next rung.
+- The cycle **feat: push only publishes** is in flight (2026-12-01): its opening, **refactor: a
+  stage places bookmarks before a push**, and **feat: push sends bookmarks and changes no
+  commit** are committed and draft-pushed. The current rung is **feat: push says what to send, or
+  lists and asks**, its work done and validated, at `0.85.38-3`, in the work `@` awaiting wink's
+  review. The cycle runs `vc-x1-dev`.
+- The plan was rewritten in plain words on 2026-12-01, and three Todo entries came of it:
+  **agent-files(proposal): a term is defined once, at a line's start**, **feat: wip carries a
+  session to another machine**, and **feat: a bookmark is named per side**. Read the block before
+  the next rung.
 - The checkout `../vc-x1-messages` was found at a detached `b1af8df`, one behind its `origin/main`,
   and left as found.
 - The messages: our `m-13-3`, `m-14-1`, and `m-15-1` were pushed. `m-15-1` owes a line giving the
@@ -116,9 +117,11 @@ How a user says what to push:
 - With none of them, a bare `vc-x1 push`, the command lists what could be pushed in each repo and
   asks one yes-or-no question. The option `--yes` answers it. So the rule is: push everything and
   confirm, or say what to push.
-  - The question offers every tracked bookmark that is ahead. One "y" sends all of them.
-  - The list also shows, as not offered, each bookmark that was never pushed and each that is
-    behind or diverged. Those are sent only when named with `-b`.
+  - The question offers every tracked bookmark that is ahead. It also offers a bookmark that
+    was never pushed when it is at or below the working copy, and the list says it is new on
+    the remote. One "y" sends all of them.
+  - The list also shows, as not offered, each bookmark that was never pushed and is somewhere
+    else, and each that is behind or diverged. Those are sent only when named with `-b`.
   - When there is nothing to offer, it says so and exits with success.
   - When there is no terminal to ask on and no `--yes`, it prints the list and fails, naming `-b`,
     and sends nothing.
@@ -171,8 +174,8 @@ Each of these is run with the dev build, and all five pass:
   still holds its changes. Only the bookmarks on the remote moved.
 - The script `scripts/cycle-rehearsal.sh` passes, so every command that pushes still sends what
   it sent before.
-- The help, `vc-x1-dev push -h`, shows `-b <NAME>[=<REV>]` and `-r <REVSET>`, and `-b` with
-  `=<REV>` is the only form that moves or creates a bookmark.
+- The help, `vc-x1-dev push -h`, shows `-b <NAME>|<NAME>=<REV>` and `-r <REVSET>`, and `-b`
+  with `=<REV>` is the only form that moves or creates a bookmark.
 - A bare `vc-x1-dev push -s b --dry-run`, run when a rung is committed and not yet pushed, lists
   the cycle's bookmark and the agent-repo's `main` as offered, and sends nothing.
 - This cycle's own rungs, from **feat: push sends bookmarks and changes no commit** on, are
@@ -212,9 +215,22 @@ The decisions made, each with its reasons.
     made. Showing the list and asking guesses nothing.
   - When a cycle has been landed locally, both its bookmark and `main` are ahead. The list shows
     them as two lines, so the user sees that "y" publishes the Land. The first form refused here.
-  - Only tracked bookmarks are offered, which is the `--tracked` option of `jj git push` and not
-    its `--all`. Code set aside is kept on a local bookmark that was never pushed, and one "y"
-    must not publish it. Such bookmarks are still listed, as not offered, so nothing is hidden.
+  - Not every bookmark is offered, as the `--all` option of `jj git push` would. Code set aside
+    is kept on a local bookmark that was never pushed, and one "y" must not publish it.
+  - The plan's earlier form offered tracked bookmarks alone, the `--tracked` option of `jj git
+    push`. That refused the most ordinary first step, a bookmark made for a cycle and pushed, so
+    it changed (wink, 2026-12-01).
+  - What tells a cycle's new bookmark from code set aside is where it is. A cycle's is on the
+    commits being worked on, at or below the working copy. Code set aside was parked and left,
+    so it is not below the working copy.
+  - So a bookmark never pushed is offered when it is at or below the working copy, and the list
+    says it is new on the remote. One that is elsewhere is listed as not offered, so nothing is
+    hidden.
+  - The cost is that a marker the user puts on the commits being worked on is offered as a new
+    name. It is shown before the question, and the default answer is no.
+  - We weighed offering a new name only when it sends no commit. That answers a bookmark made
+    on a clean repo and nothing more, and the first push of a cycle that has commits would
+    still need its name typed.
   - A bookmark that is behind or diverged is never offered. So a bare push can never remove
     commits from the remote.
   - The list is built for every repo of the scope, and a push of both repos checks its links, before
@@ -469,10 +485,46 @@ rung changes what the options mean:
 - The `-b` option may be repeated, and it takes a comma-separated list.
 - With `-r <REVSET>`, the bookmarks that sit on those commits are pushed. It no longer moves
   anything.
-- With none of them, a bare `push` lists every tracked bookmark that is ahead and asks once
-  whether to send them. Beside them it lists the bookmarks it does not offer.
+- With none of them, a bare `push` lists every tracked bookmark that is ahead, and every new one
+  at or below the working copy, and asks once whether to send them. Beside them it lists the
+  bookmarks it does not offer.
 
 Each is looked up in every repo of the scope, and everything is checked before anything is sent.
+
+What the rung changed:
+
+* The `push` command reads `-b` and `-r` as lists, and its parameters hold them as written.
+  - A `-b` value is split at its commas, and each part at its first `=`.
+  - The help shows the value as `<NAME>|<NAME>=<REV>`. The plan wrote `<NAME>[=<REV>]`, which
+    the argument parser cannot print, since it puts one pair of brackets round a value's name.
+* What is named is looked up in each repo of the scope, by the function `select`.
+  - A name or a revset that one repo lacks is said and skipped there. One that no repo has is
+    refused.
+  - So `push -s b -b feat-x` sends the work-repo's `feat-x` alone, the agent-repo having none.
+    The check of the links then refuses it when its commits name agent commits not yet on the
+    remote, and `-b feat-x,main` sends both.
+* A `-b <NAME>=<REV>` is planned first and carried out last.
+  - The plan says where the bookmark is, where it goes, and whether that is forward. The checks
+    and the question use the commit it goes to, so they run before anything moves.
+  - A move that is not forward, and a push that is forced, are asked about in one question. A
+    no, or no terminal to ask at, leaves the bookmark where it was.
+  - The bookmark is moved, or made, just before it is sent.
+* A bare push is the function `offer`.
+  - It prints, for each repo, each bookmark that is not up to date: offered, or not offered and
+    why, with the `-b` to type. It also prints how many commits below the working copy are on
+    no bookmark.
+  - A bookmark never pushed is offered when it is at or below the working copy, its line
+    saying "new on origin", and is not offered when it is elsewhere.
+  - What it offers goes through the same checks as a named push, the links among them, and
+    then the one question. In a dry run it lists and stops.
+  - With `--yes` it sends what is offered. With no terminal and no `--yes` it fails after the
+    list, and nothing is sent.
+* The option `commit --bookmark` refuses a value with `=`, saying a commit moves the bookmark
+  onto the commit it makes.
+* The script `scripts/cycle-rehearsal.sh` changed in one line. Its draft push of a local cycle
+  was a bare `push -s b`, which now asks, so it passes `--yes`, having no terminal. The push
+  offers the cycle's bookmark, new on the remote, and the agent-repo's `main`. It passes with
+  this build, 90 checks.
 
 ##### feat: push asks before a move that is not forward
 
@@ -1107,6 +1159,30 @@ The proposal has two parts.
     each cycle, and `AGENTS.md > ## Terminology` says a target is stored nowhere and never
     assumed.
   - A new key reaches `init`, `scripts/vc-dr-apply.sh`, the docs, and each adopter's config file.
+
+### feat: bookmark delete can delete on the remote alone
+
+(wink + agent, 2026-12-01, from **feat: push only publishes**) The command `vc-x1 bookmark delete
+<NAME>` deletes a bookmark on this machine, and with `--push` on `origin` too. Nothing deletes it
+on `origin` and keeps it here. A user who pushed a name by mistake, or wants a branch off the
+remote while still working on it, has to delete it in both places and make it again.
+
+- The shape to weigh is an option of `bookmark delete`, `--remote-only` or the like, which deletes
+  `<NAME>` on `origin` and leaves the local bookmark where it is.
+  - It is a push, so it takes the user's approval as `--push` does.
+  - Afterward the local bookmark has no remote to track, so a later bare `push` lists it as never
+    pushed.
+- It stays out of `push`. In `jj git push` the like is `--deleted`, which sends every bookmark
+  deleted locally, and **feat: push only publishes** left it out, deleting being kept out of a
+  command typed often.
+- Found with it (wink, 2026-12-01): the default scope differs between two commands used together.
+  A `push -b bm1=@-` in a workspace defaults to `-s b` and makes `bm1` in both repos, and a
+  `bookmark delete bm1` defaults to `-s w` and deletes the work-repo's alone, leaving the
+  agent-repo's for a second command with `-s a`.
+  - The surprise is the bookmark made in both repos (wink, 2026-12-01): there is no reason to
+    make one in the agent-repo in the general case, so it should be allowed and probably not the
+    default. The Todo entry **docs: each command's -s help names the scopes it takes** is where
+    the defaults are written down.
 
 ### agent-files(proposal): a term is defined once, at a line's start
 

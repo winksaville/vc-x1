@@ -297,6 +297,13 @@ impl TryFrom<&CommitArgs> for CommitParams {
                 "commit", value, "-r",
             ));
         }
+        if let Some(b) = a.bookmark.as_deref().filter(|b| b.contains('=')) {
+            return Err(format!(
+                "commit --bookmark: '{b}' names a commit, and a commit moves the bookmark onto the \
+                 commit it makes: pass the name alone. `vc-x1 push -b <NAME>=<REV>` puts a \
+                 bookmark on a commit"
+            ));
+        }
         let scope = crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "commit");
         if a.covers.is_some() && !matches!(&scope, RepoScope::Sides(s) if s.is_bot_only()) {
             return Err(
@@ -1344,6 +1351,18 @@ mod tests {
         a.body = Some("  \n".to_string());
         let err = CommitParams::try_from(&a).unwrap_err();
         assert!(err.contains("non-empty"), "{err}");
+    }
+
+    /// `--bookmark` takes a name alone: push's `<NAME>=<REV>` is refused,
+    /// since a commit moves the bookmark onto the commit it makes.
+    #[test]
+    fn a_bookmark_with_a_commit_is_refused() {
+        let fx = Fixture::new("commit-bookmark-rev");
+        let mut a = args("b", &fx.work);
+        a.bookmark = Some("main=@-".to_string());
+        let err = CommitParams::try_from(&a).unwrap_err();
+        assert!(err.contains("pass the name alone"), "{err}");
+        assert!(err.contains("`vc-x1 push -b <NAME>=<REV>`"), "{err}");
     }
 
     /// `-s a` commits the agent repo alone, unpaired, with no trailer,
