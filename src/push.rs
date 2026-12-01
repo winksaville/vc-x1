@@ -21,14 +21,22 @@
 //! session's last lines are written after the agent's last command, and
 //! they go into the next agent commit.
 //!
-//! The command says what to send in three ways, each looked up in
-//! every repo of the scope:
+//! The command says what to send in three ways:
 //!
 //! - `-b <NAME>` sends that bookmark from the commit it is on, and
 //!   `-b <NAME>=<REV>` puts it on a commit first, made there when the
 //!   name is new, the one way a push moves a bookmark. Repeatable, and
 //!   a comma-separated list.
 //! - `-r <REVSET>` sends the bookmarks on those commits.
+//! - With `-s b` each `-b` and each `-r` may open with a repo label,
+//!   `w#` or `work#` the work-repo and `a#` or `agent#` the
+//!   agent-repo, and one with none is the work-repo's, so nothing is
+//!   looked up, or made, in a repo that was not meant. When no value
+//!   names the agent-repo it sends its `main`, the cycle protocol's
+//!   bookmark there, and the push says so. With one repo in the scope
+//!   the scope names it, and neither takes a repo label. A push adds no
+//!   other bookmark of its own: when the links need one that was not
+//!   named, the refusal gives the command that names it.
 //! - With neither, a bare push lists what could be sent and asks once.
 //!   Offered are every tracked bookmark ahead of `origin`, and one
 //!   never pushed that is at or below the working copy. One never
@@ -47,9 +55,9 @@ use crate::jj::{self, Force};
 use crate::options_flags::retired_positional::refusal;
 use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
-    ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, Scope, repo_scope_parser,
+    ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, Scope, Side, repo_scope_parser,
 };
-use crate::pair::{Pair, resolve_pair};
+use crate::pair::{AGENT_BOOKMARK, Pair, resolve_pair};
 use crate::subcommand::SubcommandRunner;
 
 /// The commits of `origin`, for a revset: what is on the remote.
@@ -63,25 +71,20 @@ pub struct PushArgs {
     #[arg(value_name = "RETIRED", hide = true)]
     pub retired: Option<String>,
 
-    /// Send the bookmarks on these commits, in each repo of the scope
-    /// that has them. Repeatable
+    /// Send the bookmarks on these commits. With `-s b` a revset is the
+    /// work-repo's, or `a#<REVSET>` the agent-repo's, and the agent-repo
+    /// sends its `main` when none is. Repeatable
     #[arg(short = 'r', long, value_name = "REVSET")]
     pub revision: Vec<String>,
 
-    /// Send this bookmark from the commit it is on, in each repo of the
-    /// scope that has it. With `=<REV>` it is put on that commit first,
-    /// made there when the name is new. Repeatable, and a
-    /// comma-separated list [default: with no `-b` and no `-r`, list
-    /// what could be sent and ask]
-    // Clap puts one pair of brackets round a value name and cannot end
-    // one in `]`, so `<NAME>[=<REV>]` is not to be had. The name closes
-    // and reopens them, and the help reads `<NAME>|<NAME>=<REV>`.
-    #[arg(
-        short = 'b',
-        long,
-        value_name = "NAME>|<NAME>=<REV",
-        value_delimiter = ','
-    )]
+    /// Send this bookmark from the commit it is on: `<NAME>`, or
+    /// `<NAME>=<REV>` to put it on that commit first, made there when
+    /// the name is new. With `-s b` a bookmark is the work-repo's, or
+    /// `a#<NAME>` the agent-repo's, and the agent-repo sends its `main`
+    /// when none is.
+    /// Repeatable, and a comma-separated list [default: with no `-b`
+    /// and no `-r`, list what could be sent and ask]
+    #[arg(short = 'b', long, value_name = "BOOKMARK", value_delimiter = ',')]
     pub bookmark: Vec<String>,
 
     /// Where: a path in the workspace for `-s b|w|a`, its root or
@@ -97,7 +100,11 @@ pub struct PushArgs {
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(ALL_REPO_SCOPES),
-        help = format!("Which repos: {REPO_SCOPE_FORMS} {SCOPE_DEFAULT}")
+        help = format!(
+            "Which repos: {REPO_SCOPE_FORMS}. With `b` a `-b` or `-r` is the work-repo's, or \
+             the agent-repo's with `a#`, its `main` the default, and with `w` or `a` the scope \
+             names the repo {SCOPE_DEFAULT}"
+        )
     )]
     pub scope: Option<RepoScope>,
 
@@ -119,9 +126,13 @@ pub struct PushArgs {
 /// Inputs to the push op, flat, owned, clap-free, straight over from
 /// the flags.
 pub struct PushParams {
-    /// Each `-r`, a revset whose bookmarks are sent.
+    /// Each `-r` as typed: a revset, and the bookmarks on its commits
+    /// are pushed. When the scope is both it may open with a repo label,
+    /// `w#`, `work#`, `a#`, or `agent#`, the work-repo's without one.
     pub revisions: Vec<String>,
-    /// Each `-b`, `NAME` or `NAME=REV`, the commas already split.
+    /// Each `-b` as typed, the commas already split: `NAME` or
+    /// `NAME=REV`. When the scope is both it may open with a repo label,
+    /// `w#`, `work#`, `a#`, or `agent#`, the work-repo's without one.
     pub bookmarks: Vec<String>,
     pub repo: Option<PathBuf>,
     pub scope: RepoScope,
@@ -331,6 +342,7 @@ pub(crate) fn push_pair(
             &[work_bookmark.to_string()],
             &[agent_bookmark.to_string()],
             opts.cmd,
+            None,
         )?;
     }
     push_bookmarks(
@@ -539,11 +551,14 @@ fn send(
 /// to be put on. Refused otherwise, each fault named with what mends
 /// it, before anything is sent. A work commit with no trailer names
 /// none, so it passes. No bookmark is named here, `main` among them.
+/// `mend`, given an agent bookmark the push does not send, is the
+/// command that sends it too, said once after the faults.
 pub(crate) fn check_links(
     pair: &Pair,
     work_revs: &[String],
     agent_revs: &[String],
     cmd: &str,
+    mend: Option<&dyn Fn(&str) -> String>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if work_revs.is_empty() {
         return Ok(());
@@ -554,6 +569,8 @@ pub(crate) fn check_links(
         revs => format!("::({}) | ::({ON_ORIGIN})", revs.join(" | ")),
     };
     let mut faults = Vec::new();
+    // The first agent bookmark a fault names, for the mend.
+    let mut unsent: Option<String> = None;
     let work_refs = work_revs.iter().map(String::as_str).collect::<Vec<_>>();
     for cid in jj::cids_of(&pair.work, &going_out(&work_refs))? {
         let work = jj::cid_short_of(&pair.work, &cid)?;
@@ -575,6 +592,9 @@ pub(crate) fn check_links(
                 ));
             } else {
                 let on = jj::local_bookmarks_at(agent, &format!("bookmarks() & ({id})::"))?;
+                if unsent.is_none() {
+                    unsent = on.first().cloned();
+                }
                 faults.push(if on.is_empty() {
                     format!(
                         "the work commit {work} names the agent commit {id}, which is on no \
@@ -597,6 +617,9 @@ pub(crate) fn check_links(
     if faults.is_empty() {
         return Ok(());
     }
+    if let (Some(mend), Some(name)) = (mend, &unsent) {
+        faults.push(format!("`{}` sends '{name}' too", mend(name)));
+    }
     Err(format!(
         "{cmd}: the push of both repos would leave a link broken on origin, so nothing is \
          sent:\n  {}",
@@ -614,7 +637,7 @@ pub fn push(ctx: &mut Context, params: &PushParams) -> Result<(), Box<dyn std::e
             let [repo] = repos.as_slice() else {
                 return Err(format!("push -s p: expected one repo, got {}", repos.len()).into());
             };
-            push_repos(ctx, std::slice::from_ref(repo), None, params)
+            push_repos(ctx, &[(None, repo.clone())], None, params)
         }
         RepoScope::Sides(sides) => {
             let pair = resolve_pair(params.repo.as_deref())?;
@@ -646,21 +669,22 @@ pub(crate) fn push_in(
     crate::common::require_bot_dir(&pair.work)?;
     let mut repos = Vec::new();
     if sides.has_work() {
-        repos.push(pair.work.clone());
+        repos.push((Some(Side::Work), pair.work.clone()));
     }
     if sides.has_bot() {
-        repos.push(pair.agent.clone());
+        repos.push((Some(Side::Bot), pair.agent.clone()));
     }
     push_repos(ctx, &repos, sides.is_both().then_some(pair), params)
 }
 
-/// The command over the repos of its scope, the work-repo first, with
-/// the `pair` when both are in it. Everything is checked, the links of
+/// The command over the repos of its scope, each with its side, none
+/// for a plain repo, the work-repo first, with the `pair` when both are
+/// in it. Everything is checked, the links of
 /// both repos among it, and every question answered, before a bookmark
 /// is put anywhere or sent.
 fn push_repos(
     ctx: &mut Context,
-    repos: &[PathBuf],
+    repos: &[(Option<Side>, PathBuf)],
     pair: Option<&Pair>,
     params: &PushParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
@@ -669,7 +693,7 @@ fn push_repos(
     let items = if named {
         select(repos, params)?
     } else {
-        offer(repos)?
+        offer(&repos.iter().map(|(_, r)| r.clone()).collect::<Vec<_>>())?
     };
     if items.is_empty() {
         // A bare push with nothing to offer has said so.
@@ -683,7 +707,23 @@ fn push_repos(
                 .map(|i| i.rev().to_string())
                 .collect::<Vec<_>>()
         };
-        check_links(pair, &revs(&pair.work), &revs(&pair.agent), opts.cmd)?;
+        // What was typed, with the agent bookmark the links need.
+        let retyped = |name: &str| {
+            let mut bookmarks = params.bookmarks.clone();
+            bookmarks.push(format!("a#{name}"));
+            let mut cmd = format!("vc-x1 push -b {}", bookmarks.join(","));
+            for r in &params.revisions {
+                cmd.push_str(&format!(" -r {r}"));
+            }
+            cmd
+        };
+        check_links(
+            pair,
+            &revs(&pair.work),
+            &revs(&pair.agent),
+            opts.cmd,
+            named.then_some(&retyped),
+        )?;
     }
     let checked = items
         .iter()
@@ -726,11 +766,80 @@ fn push_repos(
     Ok(())
 }
 
-/// What `-b` and `-r` name, in the repos of the scope, the work-repo's
-/// first. Each is looked up in every repo: a name or a revset one repo
-/// lacks is said and skipped there, and one no repo has is refused, so
-/// a mistyped one never passes.
-fn select(repos: &[PathBuf], params: &PushParams) -> Result<Vec<Item>, Box<dyn std::error::Error>> {
+/// The repo labels, each with the side it names: `w#` or `work#` the
+/// work-repo and `a#` or `agent#` the agent-repo.
+///
+/// The mark is `#` because jj's revset grammar refuses it outside
+/// quotes, so no revset opens with a label and a value reads one way.
+/// The test **no_revset_opens_with_a_repo_label** asks jj-lib, so a
+/// jj-lib that gives `#` a meaning fails validation.
+const LABELS: [(&str, Side); 4] = [
+    ("work#", Side::Work),
+    ("agent#", Side::Bot),
+    ("w#", Side::Work),
+    ("a#", Side::Bot),
+];
+
+/// Split the repo label off the front of a `-b` or a `-r` value, and
+/// return the label's side with the rest, or no side and the whole
+/// value.
+fn split_side(spec: &str) -> (Option<Side>, &str) {
+    for (label, side) in LABELS {
+        if let Some(rest) = spec.strip_prefix(label) {
+            return (Some(side), rest);
+        }
+    }
+    (None, spec)
+}
+
+/// The repo of the scope a `-b` or a `-r` means, and the option's value
+/// with its label taken off. With both repos in the scope a value with
+/// no label is the work-repo's, and with one, or a plain repo, a label
+/// is refused, since the scope names the repo.
+fn sided<'a, 'b>(
+    repos: &'a [(Option<Side>, PathBuf)],
+    flag: &str,
+    spec: &'b str,
+) -> Result<(&'a Path, &'b str), Box<dyn std::error::Error>> {
+    let (side, rest) = split_side(spec);
+    match (repos, side) {
+        ([(_, repo)], None) => Ok((repo, spec)),
+        ([(None, _)], Some(_)) => Err(format!(
+            "push: {flag} '{spec}' opens with a repo label, and a plain repo has none: `{flag} \
+             {rest}`"
+        )
+        .into()),
+        ([(Some(scope), _)], Some(side)) if *scope == side => Err(format!(
+            "push: {flag} '{spec}' opens with a repo label, which only `-s b` takes: `-s {}` \
+             names the repo, so `{flag} {rest}`",
+            crate::options_flags::scope::side_keyword(side)
+        )
+        .into()),
+        ([(Some(scope), _)], Some(side)) => Err(format!(
+            "push: {flag} '{spec}' names the {}-repo, which `-s {}` leaves out: `-s {} {flag} \
+             {rest}` sends from it, or `-s b` from both",
+            crate::options_flags::scope::side_keyword(side),
+            crate::options_flags::scope::side_keyword(*scope),
+            crate::options_flags::scope::side_keyword(side),
+        )
+        .into()),
+        (_, side) => match repos
+            .iter()
+            .find(|(s, _)| *s == Some(side.unwrap_or(Side::Work)))
+        {
+            Some((_, repo)) => Ok((repo, rest)),
+            None => Err(format!("push: {flag} '{spec}': the scope has no such repo").into()),
+        },
+    }
+}
+
+/// What `-b` and `-r` name, the work-repo's first. Each is looked up in
+/// one repo: the one its side names, or the scope's one repo. A name or
+/// a revset that repo lacks is refused, so a mistyped one never passes.
+fn select(
+    repos: &[(Option<Side>, PathBuf)],
+    params: &PushParams,
+) -> Result<Vec<Item>, Box<dyn std::error::Error>> {
     let mut found: Vec<Item> = Vec::new();
     let mut add = |item: Item| {
         match found.iter_mut().find(|f| f.send == item.send) {
@@ -740,17 +849,15 @@ fn select(repos: &[PathBuf], params: &PushParams) -> Result<Vec<Item>, Box<dyn s
             None => found.push(item),
         }
     };
-    let among = |repos: &[PathBuf]| {
-        repos
-            .iter()
-            .map(|r| r.display().to_string())
-            .collect::<Vec<_>>()
-            .join(" or ")
-    };
     for spec in &params.bookmarks {
-        let (name, rev) = match spec.split_once('=') {
+        let spec = spec.trim();
+        let (repo, sideless) = sided(repos, "-b", spec)?;
+        let at = repo.display();
+        // The side as it was typed, for a message's command.
+        let side = &spec[..spec.len() - sideless.len()];
+        let (name, rev) = match sideless.split_once('=') {
             Some((name, rev)) => (name.trim(), Some(rev.trim())),
-            None => (spec.trim(), None),
+            None => (sideless.trim(), None),
         };
         if name.is_empty() || rev.is_some_and(str::is_empty) {
             return Err(format!(
@@ -758,120 +865,108 @@ fn select(repos: &[PathBuf], params: &PushParams) -> Result<Vec<Item>, Box<dyn s
             )
             .into());
         }
-        let mut any = false;
-        for repo in repos {
-            let at = repo.display();
-            let Some(rev) = rev else {
-                if jj::local_bookmark_exists(repo, name)? {
-                    any = true;
-                    add(Item {
-                        send: Send::new(repo, name),
-                        place: None,
-                    });
-                } else if repos.len() > 1 {
-                    info!("push: no bookmark '{name}' in {at}, so none is sent from there");
-                }
-                continue;
-            };
-            // OK: a revision one repo lacks reads as none there
-            let cids = jj::cids_of(repo, rev).unwrap_or_default();
-            let to = match cids.as_slice() {
-                [one] => one.clone(),
-                [] => {
-                    if repos.len() > 1 {
-                        info!(
-                            "push: '{rev}' names no commit in {at}, so '{name}' is not put there"
-                        );
-                    }
-                    continue;
-                }
-                many => {
-                    return Err(format!(
-                        "push: -b '{spec}': '{rev}' names {} commits in {at}, and a bookmark is \
-                         put on one",
-                        many.len()
+        let Some(rev) = rev else {
+            if !jj::local_bookmark_exists(repo, name)? {
+                // OK: a failed lookup only loses the hint
+                return Err(if jj::rev_exists(repo, name).unwrap_or(false) {
+                    format!(
+                        "push: '{name}' is a revision in {at}, not a bookmark name: `-r {spec}` \
+                         sends the bookmarks on a commit, and `-b {side}<NAME>={name}` puts one \
+                         there first"
                     )
-                    .into());
+                } else {
+                    format!(
+                        "push: no bookmark '{name}' in {at}: `-b {spec}=<REV>` puts it on a \
+                         commit and sends it"
+                    )
                 }
-            };
-            any = true;
-            let here = format!("bookmarks(exact:{name:?})");
-            let from = match jj::local_bookmark_exists(repo, name)? {
-                true => jj::cids_of(repo, &here)?,
-                false => Vec::new(),
-            };
-            let place = if from.as_slice() == [to.clone()] {
-                // Already there, so it is sent as it stands.
-                None
-            } else {
-                Some(Place {
-                    forward: from.is_empty() || !jj::matches(repo, &format!("{here} ~ ::{to}"))?,
-                    to,
-                    from,
-                })
-            };
+                .into());
+            }
             add(Item {
                 send: Send::new(repo, name),
-                place,
+                place: None,
             });
-        }
-        if !any {
-            return Err(match rev {
-                Some(rev) => format!(
-                    "push: -b '{spec}': '{rev}' names no commit in {}, so there is nowhere to \
-                     put '{name}'",
-                    among(repos)
-                ),
-                // OK: a failed lookup only loses the hint
-                None if repos
-                    .iter()
-                    .any(|r| jj::rev_exists(r, name).unwrap_or(false)) =>
-                {
-                    format!(
-                        "push: '{name}' is a revision, not a bookmark name: `-r {name}` sends the \
-                         bookmarks on a commit, and `-b <NAME>={name}` puts one there first"
-                    )
-                }
-                None => format!(
-                    "push: no bookmark '{name}' in {}: `-b {name}=<REV>` puts it on a commit and \
-                     sends it",
-                    among(repos)
-                ),
+            continue;
+        };
+        // OK: a revision the repo lacks reads as none there
+        let cids = jj::cids_of(repo, rev).unwrap_or_default();
+        let to = match cids.as_slice() {
+            [one] => one.clone(),
+            [] => {
+                return Err(format!(
+                    "push: -b '{spec}': '{rev}' names no commit in {at}, so there is nowhere to \
+                     put '{name}'"
+                )
+                .into());
             }
-            .into());
-        }
+            many => {
+                return Err(format!(
+                    "push: -b '{spec}': '{rev}' names {} commits in {at}, and a bookmark is put \
+                     on one",
+                    many.len()
+                )
+                .into());
+            }
+        };
+        let here = format!("bookmarks(exact:{name:?})");
+        let from = match jj::local_bookmark_exists(repo, name)? {
+            true => jj::cids_of(repo, &here)?,
+            false => Vec::new(),
+        };
+        let place = if from.as_slice() == [to.clone()] {
+            // Already there, so it is sent as it stands.
+            None
+        } else {
+            Some(Place {
+                forward: from.is_empty() || !jj::matches(repo, &format!("{here} ~ ::{to}"))?,
+                to,
+                from,
+            })
+        };
+        add(Item {
+            send: Send::new(repo, name),
+            place,
+        });
     }
-    for revset in &params.revisions {
-        let (mut commits, mut any) = (false, false);
-        for repo in repos {
-            // OK: a revset one repo cannot resolve reads as none there
-            if jj::cids_of(repo, revset).unwrap_or_default().is_empty() {
-                continue;
-            }
-            commits = true;
-            for name in jj::local_bookmarks_at(repo, &format!("({revset})"))? {
-                any = true;
-                add(Item {
-                    send: Send::new(repo, &name),
-                    place: None,
-                });
-            }
+    for spec in &params.revisions {
+        let spec = spec.trim();
+        let (repo, revset) = sided(repos, "-r", spec)?;
+        let at = repo.display();
+        let side = &spec[..spec.len() - revset.len()];
+        // OK: a revset the repo cannot resolve reads as none there
+        if jj::cids_of(repo, revset).unwrap_or_default().is_empty() {
+            return Err(format!("push: -r '{spec}' names no commit in {at}").into());
         }
-        if !commits {
-            return Err(format!("push: -r '{revset}' names no commit in {}", among(repos)).into());
-        }
-        if !any {
+        let names = jj::local_bookmarks_at(repo, &format!("({revset})"))?;
+        if names.is_empty() {
             return Err(format!(
-                "push: -r '{revset}' carries no bookmark in {}, so there is none to send: `-b \
-                 <NAME>={revset}` puts one there and sends it",
-                among(repos)
+                "push: -r '{spec}' carries no bookmark in {at}, so there is none to send: `-b \
+                 {side}<NAME>={revset}` puts one there and sends it"
             )
             .into());
         }
+        for name in names {
+            add(Item {
+                send: Send::new(repo, &name),
+                place: None,
+            });
+        }
     }
     // The work-repo's first, as the repos are ordered.
+    // With both repos, the agent-repo sends its `main` when no value
+    // named it, as every cycle command does.
+    if let [_, _] = repos
+        && let Some((_, agent)) = repos.iter().find(|(s, _)| *s == Some(Side::Bot))
+        && !found.iter().any(|f| &f.send.repo == agent)
+    {
+        info!("push: a#{AGENT_BOOKMARK}, the agent-repo's default");
+        found.push(Item {
+            send: Send::new(agent, AGENT_BOOKMARK),
+            place: None,
+        });
+    }
     let mut items = Vec::with_capacity(found.len());
-    for repo in repos {
+    for (_, repo) in repos {
         items.extend(found.iter().filter(|f| &f.send.repo == repo).cloned());
     }
     Ok(items)

@@ -3762,7 +3762,7 @@ mod tests {
         crate::push::push(
             &mut test_ctx(),
             &crate::push::PushParams {
-                revisions: vec!["main".to_string()],
+                revisions: vec!["w#main".to_string(), "a#main".to_string()],
                 bookmarks: Vec::new(),
                 repo: Some(fx.work.clone()),
                 scope: RepoScope::Sides(crate::options_flags::scope::Scope(vec![

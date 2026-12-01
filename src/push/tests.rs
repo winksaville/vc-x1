@@ -61,13 +61,60 @@ fn parse_bookmarks_and_revisions() {
     assert_eq!(PushParams::from(&a).revisions, ["main"]);
 }
 
-/// The help shows `-b`'s value as a name, or a name and a commit.
+/// The help names `-b`'s forms and the agent label, `-r`'s label, and says
+/// under `-s` that a push of both takes the work-repo's, the agent's `main` by default.
 #[test]
-fn the_help_shows_a_name_or_a_name_and_a_commit() {
+fn the_help_shows_the_forms_and_the_sides() {
     use clap::CommandFactory;
+    // The lines wrap where the terminal's width says, so the text is
+    // read with its runs of white space made one space.
     let help = Cli::command().render_help().to_string();
-    assert!(help.contains("--bookmark <NAME>|<NAME>=<REV>"), "{help}");
+    let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(help.contains("--bookmark <BOOKMARK>"), "{help}");
+    assert!(help.contains("`<NAME>=<REV>`"), "{help}");
+    assert!(help.contains("`a#<NAME>`"), "{help}");
     assert!(help.contains("--revision <REVSET>"), "{help}");
+    assert!(help.contains("`a#<REVSET>`"), "{help}");
+    assert!(
+        help.contains("With `b` a `-b` or `-r` is the work-repo's, or the agent-repo's with `a#`, its `main` the default"),
+        "{help}"
+    );
+}
+
+/// A repo label opens a `-b` or a `-r`, short or long, and the rest is
+/// the value whole, a revset's own colons among it.
+#[test]
+fn a_label_opens_a_name_or_a_revset() {
+    assert_eq!(split_side("w#feat-x"), (Some(Side::Work), "feat-x"));
+    assert_eq!(split_side("work#rel=@-"), (Some(Side::Work), "rel=@-"));
+    assert_eq!(split_side("a#main"), (Some(Side::Bot), "main"));
+    assert_eq!(split_side("agent#@-"), (Some(Side::Bot), "@-"));
+    assert_eq!(split_side("w#w::@"), (Some(Side::Work), "w::@"));
+    assert_eq!(split_side("a#::@"), (Some(Side::Bot), "::@"));
+    assert_eq!(split_side("w#a#b"), (Some(Side::Work), "a#b"));
+    assert_eq!(split_side("main"), (None, "main"));
+    assert_eq!(split_side("w::@"), (None, "w::@"));
+    assert_eq!(split_side("w:main"), (None, "w:main"));
+    assert_eq!(split_side("wip#x"), (None, "wip#x"));
+}
+
+/// The guard on the label's mark: jj-lib parses no revset that opens
+/// with a repo label, so a value that opens with one reads one way. A
+/// jj-lib that gives `#` a meaning fails here, and the mark changes
+/// with it.
+#[test]
+fn no_revset_opens_with_a_repo_label() {
+    use jj_lib::revset::parse_program;
+    // The parser is jj-lib's: plain revsets parse.
+    for revset in ["@-", "main", "w::@", "::@", "feat-x", "a@origin"] {
+        assert!(parse_program(revset).is_ok(), "{revset}");
+    }
+    for (label, _) in LABELS {
+        for rest in ["", "@-", "main", "w::@", "::@", "feat-x", "(x)"] {
+            let spec = format!("{label}{rest}");
+            assert!(parse_program(&spec).is_err(), "jj-lib parses {spec}");
+        }
+    }
 }
 
 /// The retired positional parses, hidden, and `to_params` refuses it,

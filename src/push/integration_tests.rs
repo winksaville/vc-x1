@@ -133,7 +133,7 @@ fn push_changes_no_commit() {
     assert_ne!(cid(&fx.work, "main"), cid(&fx.work, "main@origin"));
 
     let mut params = test_params();
-    params.bookmarks = vec!["main".to_string()];
+    params.bookmarks = vec!["w#main".to_string(), "a#main".to_string()];
     push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("push");
 
     assert_eq!(state(&fx.work), work_before, "the work-repo is as it was");
@@ -193,26 +193,27 @@ fn push_of_both_refuses_an_agent_commit_its_bookmark_does_not_reach() {
     assert_ne!(chid(&fx.bot, "main"), agent_at, "--no-advance moved none");
 
     let names = |n: &str| vec![n.to_string()];
-    let err = check_links(&pair(&fx), &names("main"), &names("main"), "push")
+    let err = check_links(&pair(&fx), &names("main"), &names("main"), "push", None)
         .expect_err("on no bookmark")
         .to_string();
     assert!(err.contains("is on no bookmark"), "{err}");
     assert!(err.contains("`vc-x1 bookmark move <NAME>"), "{err}");
 
     jj_ok(&fx.bot, &["bookmark", "create", "marker", "-r", "@-"]);
-    let err = check_links(&pair(&fx), &names("main"), &names("main"), "push")
+    let err = check_links(&pair(&fx), &names("main"), &names("main"), "push", None)
         .expect_err("on another bookmark")
         .to_string();
     assert!(err.contains("is on 'marker'"), "{err}");
-    let err = check_links(&pair(&fx), &names("main"), &[], "push")
+    let err = check_links(&pair(&fx), &names("main"), &[], "push", None)
         .expect_err("no agent bookmark sent")
         .to_string();
     assert!(err.contains("is on 'marker'"), "{err}");
 
-    check_links(&pair(&fx), &names("main"), &names("marker"), "push")
+    check_links(&pair(&fx), &names("main"), &names("marker"), "push", None)
         .expect("the bookmark that holds it");
     jj_ok(&fx.bot, &["bookmark", "set", "main", "-r", "@-"]);
-    check_links(&pair(&fx), &names("main"), &names("main"), "push").expect("main reaches it now");
+    check_links(&pair(&fx), &names("main"), &names("main"), "push", None)
+        .expect("main reaches it now");
 }
 
 /// A commit going out with no description, or with a conflict, is
@@ -272,11 +273,14 @@ fn push_refuses_a_commit_undescribed_or_conflicted() {
     assert_eq!(cid(&fx.work, "main@origin"), origin, "nothing is sent");
 }
 
-/// A name is looked up in each repo of the scope: one a repo lacks is
-/// skipped there, and one no repo has is refused, naming `=<REV>`, as
-/// is a revision given for a name, naming `-r`.
+/// With `-s b` a `-b` or a `-r` with no label is the work-repo's, and
+/// the agent-repo sends its `main` when no value names it. A name its
+/// repo lacks is refused, naming `=<REV>`, as is a revision given for a
+/// name, naming `-r`. An agent bookmark named in place of the one the
+/// links need is refused, the message giving the command that names
+/// both. A new name is made in the repo its label says and no other.
 #[test]
-fn push_looks_a_name_up_in_each_repo() {
+fn a_push_of_both_names_each_bookmarks_repo() {
     let fx = Fixture::new("push-names");
     jj_ok(&fx.work, &["bookmark", "create", "feature", "-r", "@-"]);
     let (work_at, agent_at) = make_pair_with(
@@ -286,42 +290,89 @@ fn push_looks_a_name_up_in_each_repo() {
         crate::commit::Advance::Named("feature".to_string()),
     );
     let work_main = cid(&fx.work, "main@origin");
+    jj_ok(
+        &fx.bot,
+        &["bookmark", "create", "other", "-r", "main@origin"],
+    );
     let before = jj_ok(&fx.work, &["bookmark", "list"]);
+    let refused = |bookmarks: &[&str], revisions: &[&str], sides: &Scope| {
+        let mut params = test_params();
+        params.bookmarks = bookmarks.iter().map(|b| b.to_string()).collect();
+        params.revisions = revisions.iter().map(|r| r.to_string()).collect();
+        push_in(&mut test_ctx(), &pair(&fx), sides, &params)
+            .expect_err("refused")
+            .to_string()
+    };
 
-    let mut params = test_params();
-    params.bookmarks = vec!["dev".to_string()];
-    let err = push_in(&mut test_ctx(), &pair(&fx), &both(), &params)
-        .expect_err("no repo has it")
-        .to_string();
-    assert!(err.contains("no bookmark 'dev'"), "{err}");
+    // No label is the work-repo's.
+    let err = refused(&["dev"], &[], &both());
+    assert!(err.contains("no bookmark 'dev' in"), "{err}");
     assert!(err.contains("`-b dev=<REV>`"), "{err}");
+    let err = refused(&["w#dev"], &[], &both());
+    assert!(err.contains("no bookmark 'dev'"), "{err}");
+    assert!(err.contains("`-b w#dev=<REV>`"), "{err}");
+    let err = refused(&["w#@-"], &[], &both());
+    assert!(err.contains("not a bookmark name"), "{err}");
+    assert!(err.contains("`-r w#@-`"), "{err}");
+    // The agent-repo has no `feature`, and none is looked for in the
+    // work-repo.
+    let err = refused(&["a#feature"], &[], &both());
+    assert!(err.contains("no bookmark 'feature'"), "{err}");
 
-    params.bookmarks = vec!["@-".to_string()];
-    let err = push_in(&mut test_ctx(), &pair(&fx), &both(), &params)
-        .expect_err("a revision")
-        .to_string();
-    assert!(err.contains("is a revision, not a bookmark name"), "{err}");
-    assert!(err.contains("`-r @-`"), "{err}");
+    // With one repo in the scope the scope names it, so a label is
+    // refused, the scope's own or the other's.
+    let work_only = Scope(vec![Side::Work]);
+    let err = refused(&["a#main"], &[], &work_only);
+    assert!(err.contains("names the agent-repo"), "{err}");
+    assert!(err.contains("which `-s work` leaves out"), "{err}");
+    assert!(err.contains("`-s agent -b main`"), "{err}");
+    let err = refused(&[], &["w#@-"], &work_only);
+    assert!(err.contains("which only `-s b` takes"), "{err}");
+    assert!(err.contains("so `-r @-`"), "{err}");
 
-    // The work-repo's alone has `feature`, so the agent commit its
-    // commit names would not go out.
-    params.bookmarks = vec!["feature".to_string()];
-    let err = push_in(&mut test_ctx(), &pair(&fx), &both(), &params)
-        .expect_err("the agent bookmark is not sent")
-        .to_string();
+    // An agent bookmark is named, so `main` is not sent by default, and
+    // the agent commit the work commit names would not go out.
+    let err = refused(&["w#feature", "a#other"], &[], &both());
     assert!(err.contains("is on 'main' in the agent-repo"), "{err}");
+    assert!(
+        err.contains("`vc-x1 push -b w#feature,a#other,a#main` sends 'main' too"),
+        "{err}"
+    );
     assert_eq!(jj_ok(&fx.work, &["bookmark", "list"]), before);
 
-    params.bookmarks = vec!["feature".to_string(), "main".to_string()];
+    // The work-repo's `feature`, and the agent-repo's `main` by default.
+    let mut params = test_params();
+    params.bookmarks = vec!["feature".to_string()];
     push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("push");
     assert_eq!(chid(&fx.work, "feature@origin"), work_at);
-    assert_eq!(cid(&fx.work, "main@origin"), work_main, "up to date");
-    assert_eq!(chid(&fx.bot, "main@origin"), agent_at);
-    let bot_bookmarks = jj_ok(&fx.bot, &["bookmark", "list"]);
-    assert!(
-        !bot_bookmarks.lines().any(|l| l.starts_with("feature:")),
-        "the agent repo must not grow a 'feature' bookmark:\n{bot_bookmarks}"
+    assert_eq!(
+        cid(&fx.work, "main@origin"),
+        work_main,
+        "not named, not sent"
     );
+    assert_eq!(chid(&fx.bot, "main@origin"), agent_at);
+    let bot_before = jj_ok(&fx.bot, &["bookmark", "list"]);
+
+    // A new name is made in the repo its label says, and no other, the
+    // agent-repo's `main` up to date.
+    params.bookmarks = vec!["work#bm1=@-".to_string()];
+    push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("a new name");
+    assert_eq!(cid(&fx.work, "bm1@origin"), cid(&fx.work, "@-"));
+    assert_eq!(
+        jj_ok(&fx.bot, &["bookmark", "list"]),
+        bot_before,
+        "the agent-repo gains no bookmark"
+    );
+
+    // A revset takes a label too, and sends that repo's bookmarks.
+    params.bookmarks = Vec::new();
+    params.revisions = vec!["agent#@-".to_string()];
+    push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("the agent-repo's @-");
+    params.revisions = vec!["@-".to_string()];
+    push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("the work-repo's @-");
+    params.scope = RepoScope::Sides(work_only.clone());
+    params.revisions = vec!["@-".to_string()];
+    push_in(&mut test_ctx(), &pair(&fx), &work_only, &params).expect("no side needed");
 }
 
 /// `-b <NAME>=<REV>` puts the bookmark on a commit and sends it: a new
@@ -395,21 +446,21 @@ fn push_sends_the_bookmarks_at_a_revset() {
     jj_ok(&fx.work, &["new", "main"]);
     let mut params = test_params();
     params.repo = Some(fx.work.clone());
-    params.revisions = vec!["side".to_string()];
+    params.revisions = vec!["w#side".to_string()];
     crate::push::push(&mut test_ctx(), &params).expect("the bookmarks are sent");
     let remote = crate::jj::remote_bookmark_targets(&fx.work, "origin").expect("remote");
     assert_eq!(remote.get("side"), Some(&side));
     assert_eq!(remote.get("second"), Some(&side), "each bookmark there");
     assert!(side.starts_with(&cid(&fx.work, "side")), "and not moved");
 
-    params.revisions = vec!["@".to_string()];
+    params.revisions = vec!["w#@".to_string()];
     let err = crate::push::push(&mut test_ctx(), &params)
         .expect_err("no bookmark there")
         .to_string();
     assert!(err.contains("carries no bookmark"), "{err}");
-    assert!(err.contains("`-b <NAME>=@`"), "{err}");
+    assert!(err.contains("`-b w#<NAME>=@`"), "{err}");
 
-    params.revisions = vec!["no-such-thing".to_string()];
+    params.revisions = vec!["w#no-such-thing".to_string()];
     let err = crate::push::push(&mut test_ctx(), &params)
         .expect_err("no commit")
         .to_string();
@@ -632,4 +683,11 @@ fn push_por_sends_the_bookmark() {
     assert_eq!(chid(&fx.work, "main@origin"), at);
     assert_eq!(cid(&fx.work, "main@origin"), cid(&fx.work, "main"));
     assert!(!is_empty(&fx.work, "@"), "@ keeps its work");
+
+    // A plain repo has no repo labels.
+    params.bookmarks = vec!["w#main".to_string()];
+    let err = push(&mut test_ctx(), &params)
+        .expect_err("a label refused")
+        .to_string();
+    assert!(err.contains("a plain repo has none: `-b main`"), "{err}");
 }
