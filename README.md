@@ -281,9 +281,17 @@ work-repo's of the workspace the current directory is in, since a completion see
 and a `push` value opening with `a#` completes the agent-repo's. To enable it, add one of the
 following to your shell's startup file:
 
+A new name, `bookmark create`'s and `rename`'s, completes the existing ones, since it is often one
+of them edited, and `push -b <NAME>=<REV>` completes the `<REV>` after the `=` from the same repo.
+bash breaks words at `=` by default, so in bash the `<REV>` completes only with `=` taken out of
+`COMP_WORDBREAKS`, the optional second line below. It changes how bash completes every command
+after an `=`, which other completions may rely on, so it is yours to choose. zsh and fish need
+nothing.
+
 ```bash
 # bash (~/.bashrc)
 source <(COMPLETE=bash vc-x1)
+COMP_WORDBREAKS=${COMP_WORDBREAKS//=}  # optional: complete push -b <NAME>=<REV>'s <REV>
 
 # zsh (~/.zshrc)
 source <(COMPLETE=zsh vc-x1)

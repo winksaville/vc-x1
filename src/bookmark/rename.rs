@@ -37,7 +37,10 @@ pub struct RenameArgs {
     pub old: String,
 
     /// Its new name, not in use
-    #[arg(value_name = "NEW")]
+    #[arg(
+        value_name = "NEW",
+        add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names)
+    )]
     pub new: String,
 
     /// Rename it on `origin` too, pushing NEW and deleting OLD there

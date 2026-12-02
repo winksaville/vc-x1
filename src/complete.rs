@@ -28,7 +28,10 @@
 //!
 //! - Every argument that takes an existing bookmark adds
 //!   [`bookmark_names`], or [`labeled_bookmark_names`] for `push`'s
-//!   `-b` and `-r`, whose values may open with a repo label.
+//!   `-b` and `-r`, whose values may open with a repo label and a
+//!   `-b`'s may hold `<NAME>=<REV>`, the `<REV>` completed too. A new
+//!   name, `bookmark create`'s and `rename`'s, completes the existing
+//!   ones, since a new name is often one of them edited.
 //! - A completion runs before the options are parsed, so it sees no
 //!   `-s` or `-R`: the workspace is the one the current directory is
 //!   in, and a name with no label is the work-repo's, as a bookmark
@@ -86,22 +89,25 @@ fn bookmark_names_from(start: &Path, current: &str) -> Vec<String> {
 }
 
 /// As [`bookmark_names_from`], with a repo label read first: `w#` or
-/// `work#` the work-repo's names and `a#` or `agent#` the agent-repo's,
-/// each offered with the label as it was typed.
+/// `work#` the work-repo's names and `a#` or `agent#` the agent-repo's.
+/// After an `=`, `<NAME>=<REV>`, the `<REV>` is completed from the same
+/// repo's names. What was typed before the part completed, the label
+/// and a `<NAME>=` among it, is kept on each name offered.
 fn labeled_bookmark_names_from(start: &Path, current: &str) -> Vec<String> {
     let Some(repos) = repos_from(start) else {
         return Vec::new();
     };
     let (side, rest) = crate::push::split_side(current);
-    let label = &current[..current.len() - rest.len()];
+    let part = rest.split_once('=').map_or(rest, |(_, rev)| rev);
+    let kept = &current[..current.len() - part.len()];
     let repo = match side {
         None | Some(Side::Work) => Some(&repos.work),
         Some(Side::Bot) => repos.agent.as_ref(),
     };
     match repo {
-        Some(repo) => names_in(repo, rest)
+        Some(repo) => names_in(repo, part)
             .into_iter()
-            .map(|n| format!("{label}{n}"))
+            .map(|n| format!("{kept}{n}"))
             .collect(),
         None => Vec::new(),
     }
@@ -168,6 +174,20 @@ mod tests {
             ["agent#ab-one"]
         );
         assert!(labeled_bookmark_names_from(&fx.work, "a#wb").is_empty());
+        // After `=` the revision completes from the same repo.
+        assert_eq!(
+            labeled_bookmark_names_from(&fx.work, "new=wb"),
+            ["new=wb-one"]
+        );
+        assert_eq!(
+            labeled_bookmark_names_from(&fx.work, "w#new=wb"),
+            ["w#new=wb-one"]
+        );
+        assert_eq!(
+            labeled_bookmark_names_from(&fx.work, "a#new=ab"),
+            ["a#new=ab-one"]
+        );
+        assert!(labeled_bookmark_names_from(&fx.work, "a#new=wb").is_empty());
 
         let nowhere = fx.base.join("nowhere");
         std::fs::create_dir_all(&nowhere).expect("mkdir");

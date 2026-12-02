@@ -100,6 +100,13 @@ fn bookmark_arguments_complete() {
         (&["commit", "--bookmark", "wb"], "wb-one"),
         (&["cycle", "close", "ma"], "main"),
         (&["cycle", "land", "ma"], "main"),
+        // A new name completes the existing ones, to edit.
+        (&["bookmark", "rename", "wb-one", "wb"], "wb-one"),
+        (&["bookmark", "create", "wb"], "wb-one"),
+        // The revision after `=` completes from the label's repo.
+        (&["push", "-b", "new=ma"], "new=main"),
+        (&["push", "-b", "a#new=ab"], "a#new=ab-one"),
+        (&["push", "-b", "wb-one,w#new=wb"], "wb-one,w#new=wb-one"),
     ];
     for (args, want) in cases {
         let got = complete(&fx, &work, args);

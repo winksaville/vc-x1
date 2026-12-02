@@ -743,6 +743,24 @@ Two gaps wink's hand tests of **feat: bookmark names complete** found:
     apart and nothing completes. The rung checks it in a real bash, and the README's **Shell
     completion** gives the line that fixes it, `COMP_WORDBREAKS=${COMP_WORDBREAKS//=}`, if so.
 
+What was built:
+
+* `bookmark rename`'s `NEW` and `bookmark create`'s `NAME` add the completer `bookmark_names`, so
+  each offers the existing names.
+* `labeled_bookmark_names` in `src/complete.rs` reads an `=` after the label: the `<REV>` after
+  it completes from the bookmark names of the repo the label names, and what was typed before
+  it, `w#new=` for one, is kept on each name.
+* bash, checked in a real interactive bash through a pseudo-terminal: `push -b fe` completes,
+  `push -b w#new=fe` rings the bell and completes nothing, and with `=` taken out of
+  `COMP_WORDBREAKS` it completes to `w#new=feat-push-only-publishes`. So the README's **Shell
+  completion** gives that line as an optional one for bash, since it changes how bash completes
+  every command after an `=`, and says zsh and fish need nothing. It is no setting of vc-x1's,
+  since bash's word breaks are the user's.
+* The test **bookmark_names_are_the_repos_a_label_names** covers the `=` cases, and
+  **bookmark_arguments_complete** adds `rename`'s and `create`'s new names and three `-b`
+  values with `=`, one after a comma. The tests ask by fish's protocol, which does not break at
+  `=`, so the bash check is not in the suite.
+
 ##### feat: push takes bookmarks as positionals
 
 `push` takes its bookmarks as positionals as well as by `-b`, so `vc-x1 push add-files other` is
@@ -756,6 +774,18 @@ Two gaps wink's hand tests of **feat: bookmark names complete** found:
 - The refusal of the retired positional goes, and the Todo entry **Drop the retired flags,
   subcommands, and positionals** loses push's.
 - From wink, 2026-12-02.
+
+##### fix: rename --push finishes a rename made locally
+
+`bookmark rename OLD NEW` without `--push` says that a published `OLD` "stays on origin under its
+old name, `--push` renaming it there", but once the local rename is done, `rename OLD NEW --push`
+is refused, `OLD` being no local bookmark. wink's hand test, 2026-12-02, found it, and the way
+on was `bookmark delete OLD --push` and a push of `NEW`.
+
+- A rerun finishes the job, as `bookmark delete`'s does: with `OLD` gone locally, `NEW` there, and
+  `OLD` on origin, `rename OLD NEW --push` pushes `NEW` and deletes `OLD` on origin, in the order
+  and with the refusals a whole rename has.
+- The hint names the whole command, `vc-x1 bookmark rename OLD NEW --push`.
 
 ##### docs: push is described as it now works
 

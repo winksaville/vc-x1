@@ -11,8 +11,9 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 4 (done) [feat: a push of both names each bookmark's repo](TODO.md#feat-a-push-of-both-names-each-bookmarks-repo)
 - 5 (done) [feat: bookmark names complete](TODO.md#feat-bookmark-names-complete)
 - 6 (done) [feat: push asks before a move that is not forward](TODO.md#feat-push-asks-before-a-move-that-is-not-forward)
-- [feat: completion covers new names and =<REV>](TODO.md#feat-completion-covers-new-names-and-rev)
+- 7 (done) [feat: completion covers new names and =<REV>](TODO.md#feat-completion-covers-new-names-and-rev)
 - [feat: push takes bookmarks as positionals](TODO.md#feat-push-takes-bookmarks-as-positionals)
+- [fix: rename --push finishes a rename made locally](TODO.md#fix-rename---push-finishes-a-rename-made-locally)
 - [docs: push is described as it now works](TODO.md#docs-push-is-described-as-it-now-works)
 - [feat: push only publishes closing](TODO.md#feat-push-only-publishes-closing)
 

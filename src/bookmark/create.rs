@@ -32,7 +32,10 @@ const LABEL: &str = "bookmark create";
 #[derive(Args, Debug)]
 pub struct CreateArgs {
     /// The bookmark to make, a name not in use
-    #[arg(value_name = "NAME")]
+    #[arg(
+        value_name = "NAME",
+        add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names)
+    )]
     pub bookmark: String,
 
     /// Where it is made, a revset of exactly one commit, resolved in
