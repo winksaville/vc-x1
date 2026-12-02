@@ -170,10 +170,13 @@ pub struct CommitArgs {
     #[arg(long)]
     pub no_url_trailer: bool,
 
-    /// With `-s a`, the work commits the agent commit covers, a revset
-    /// in the work repo taken as written: one `ochid:` each, oldest
-    /// first, and each must name the agent `@` already [default: none,
-    /// an unpaired commit]
+    /// With `-s a`, the agent commit for work commits made alone: after
+    /// `rung commit -s w` rungs, whose trailers name the agent `@`,
+    /// `commit -s a --covers 'main..@-'` commits the agent `@` as their
+    /// shared partner, one `ochid:` per work commit the revset names,
+    /// oldest first, the revset taken as written in the work-repo. Each
+    /// must name the agent `@` already, or nothing is made [default:
+    /// none, an unpaired commit]
     #[arg(long, value_name = "REVSET")]
     pub covers: Option<String>,
 

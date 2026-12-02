@@ -583,44 +583,34 @@ pub(crate) enum Commands {
     /// Print settable config keys and their defaults
     Config(config_cmd::ConfigArgs),
 
-    /// Publish a rung's pair, made by `commit`, with -s
+    /// Send bookmarks to origin from the commits they are on
     #[command(
-        long_about = "Publish a rung's pair: the work commit on its bookmark and the\n\
-        agent commit on `main`. Push carries no description and writes\n\
-        none, so what was reviewed is what goes out.\n\n\
-        `commit` makes the pair, both commits now (-s b) or the work\n\
-        half with its trailer naming the agent @ (-s w). Push publishes\n\
-        the work @-, so new work in @ is left as it is, and it refuses\n\
-        a work @- with no `ochid:` trailer, which is not a pair's commit.\n\n\
-        The halves are independent, each side naming the other by\n\
-        change id, which no push moves. -s b makes every local step\n\
-        first, then publishes the work repo and then the agent repo,\n\
-        the order `squash-push -s b` publishes in:\n\
-        \x20 - agent  complete the partner by the state found: commit the\n\
-        \x20          journal as the partner when pending or the agent\n\
-        \x20          repo changed\n\
-        \x20 - work   restamp the unpublished work commit if its trailer\n\
-        \x20          does not name the partner, then set and push\n\
-        \x20          <bookmark>\n\
-        \x20 - agent  publish main, the journal folded into a committed\n\
-        \x20          partner unless it is already published\n\n\
-        -s, `b` in a dual workspace and `p` elsewhere by default: `b` both\n\
-        halves, `a` the agent half, `w` the work half, `p` a plain repo's\n\
-        @- on its bookmark. -R is optional and\n\
-        says where. --bookmark is the line's unless named, as a check or\n\
-        as a new name created at @- and pushed tracked.\n\n\
-        -r names another commit, already made, and a name alone goes out\n\
-        for it, no pair: the one bookmark at it, or --bookmark's, that\n\
-        bookmark or a new one created there. The working copy and the\n\
-        root are refused, and so is a REV of several commits.\n\n\
-        The old positional is refused, naming --bookmark or -r, the one\n\
-        it was.\n\n\
-        A push that would be forced, a published commit rewritten, is\n\
-        warned of and asked about before anything moves, --yes answering\n\
-        in advance, and without a tty and --yes it is an error.\n\n\
-        Rerunning is always safe: a half whose work is done finds nothing\n\
-        to do. A half that fails before its own push restores the repo it\n\
-        touched via `jj op restore`."
+        long_about = "Send bookmarks to origin from the commits they are on. Push\n\
+        makes no commit and rewrites none, so what was in the repos when\n\
+        it was asked for is what goes out, and neither repo need be clean.\n\n\
+        Say what to send:\n\
+        \x20 vc-x1 push feat-x             feat-x where it is\n\
+        \x20 vc-x1 push -b rel=@-          rel put on @- first, made if new\n\
+        \x20 vc-x1 push -r @-              each bookmark on @-\n\
+        \x20 vc-x1 push feat-x a#wip       the agent-repo's wip, not its main\n\
+        \x20 vc-x1 push --dry-run          list what could be sent, send nothing\n\n\
+        A positional is a -b value, and -b takes a comma-separated list.\n\
+        With -s b, the default in a workspace, a value is the work-repo's,\n\
+        or the agent-repo's with `a#` (`w#` names the work-repo), and the\n\
+        agent-repo sends its `main` when no value names it. With -s w,\n\
+        -s a, or -s p the scope names the repo and no label is taken.\n\n\
+        With no bookmark and no -r, push lists what could be sent and asks\n\
+        once, --yes answering: every tracked bookmark ahead of origin, and\n\
+        one never pushed at or below the working copy. The rest is listed,\n\
+        not offered, and sent only when named.\n\n\
+        Before anything is sent: each commit going out has a description\n\
+        and no conflict, a push of both repos has each work commit's\n\
+        `ochid:` name agent commits on origin or going out with it, and a\n\
+        move that is not forward, behind or diverged, is asked about with\n\
+        the commits it would drop, --yes answering. Without a terminal and\n\
+        --yes a question is an error that sends nothing.\n\n\
+        Rerunning is safe: a bookmark already where origin has it is up to\n\
+        date and sends nothing."
     )]
     Push(push::PushArgs),
 
@@ -662,16 +652,19 @@ pub(crate) enum Commands {
         the work commit, and the journal into the agent commit, each\n\
         keeping its change id, so both trailers stay right.\n\n\
         -s, `b` in a dual workspace and `p` elsewhere by default: `b` both\n\
-        sides, `w` the work side, `a` the agent\n\
-        side, `p` a plain repo's @ into its @-. A pending partner, made by\n\
-        `commit -s w`, is left for push, as is a published partner's\n\
-        journal. A draft, a published commit jj counts mutable, a cycle's\n\
-        bookmark pushed for a backup among them, is rewritten with a\n\
-        warning, and one in jj's immutable(), `main@origin` among them, is\n\
-        refused without --ignore-immutable, as jj refuses it. --title with\n\
-        --body rewrites the descriptions,\n\
-        keeping each trailer.\n\
-        -R is optional and says where.")]
+        sides, `w` the work side, `a` the agent side, `p` a plain repo's @\n\
+        into its @-.\n\n\
+        A pending partner, made by `commit -s w`, has nothing to squash:\n\
+        the journal already is the partner, which `commit -s a --covers`\n\
+        or a Land commits. A published partner keeps its journal in @ for\n\
+        the next agent commit, since a squash would rewrite it.\n\n\
+        A draft, a published commit jj counts mutable, a cycle's bookmark\n\
+        pushed for a backup among them, is rewritten with a warning, the\n\
+        next push of its bookmark forced, and one in jj's immutable(),\n\
+        `main@origin` among them, is refused without --ignore-immutable,\n\
+        as jj refuses it.\n\n\
+        --title with --body rewrites the descriptions, keeping each\n\
+        trailer. -R is optional and says where.")]
     Squash(squash::SquashArgs),
 
     /// Add sources to a target commit's parents, keeping its change, with -s

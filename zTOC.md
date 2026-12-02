@@ -16,7 +16,7 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 9 (done) [fix: rename and delete finish the remote half](TODO.md#fix-rename-and-delete-finish-the-remote-half)
 - 10 (done) [feat: vc-x1's bash completion keeps = and @ in the word](TODO.md#feat-vc-x1s-bash-completion-keeps--and--in-the-word)
 - 11 (done) [feat: a commit body is given by paragraphs and wrapped](TODO.md#feat-a-commit-body-is-given-by-paragraphs-and-wrapped)
-- [docs: push is described as it now works](TODO.md#docs-push-is-described-as-it-now-works)
+- 12 (done) [docs: push is described as it now works](TODO.md#docs-push-is-described-as-it-now-works)
 - [feat: push only publishes closing](TODO.md#feat-push-only-publishes-closing)
 
 ## The TOC

@@ -811,10 +811,10 @@ mod tests {
         assert!(err.contains("no `ochid:` trailer"), "{err}");
     }
 
-    /// A published partner with only the journal to squash is left for
-    /// push, and the work side squashes.
+    /// A published partner with only the journal to squash is left as
+    /// it is, the journal in the agent `@`, and the work side squashes.
     #[test]
-    fn a_published_partner_is_left_for_push() {
+    fn a_published_partner_is_left_as_it_is() {
         let fx = Fixture::new("squash-partner-published");
         make_pair(&fx, true);
         jj_ok(&fx.bot, &["bookmark", "set", "main", "-r", "@-"]);

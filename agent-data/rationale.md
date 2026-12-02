@@ -451,6 +451,10 @@ bookmark, which no one builds on, so its push is a backup more than a publish, a
 approved the commit already said yes to its content. A forced draft push is asked about all the
 same, since a rewrite is a choice the commit's approval did not make.
 
+**The agent names what it pushes** (wink, 2026-12-02) because a bare push lists what could be sent
+and asks, and an agent that answered with `--yes` would approve a list the user never saw. A named
+push says in the command what goes out, so the approval the user gave is of that.
+
 #### At rest
 
 **The hard stop is the publish's** (wink, 2026-11-29) because with a draft push per commit a stop
@@ -461,7 +465,9 @@ The agent-repo is a live journal, so everything after a publishing command, its 
 lands after it, and the agent cannot bring its own `@` to a fixed point. So the session's tail is
 folded by the user after the session, the one moment the journal is still, by a squash-push into
 the last agent commit, which keeps the change id the `ochid:`s name (wink, 2026-11-09). An archive
-wants both repos clean. After a Land the agent published, the tail rides the next opening.
+wants both repos clean. After a Land the agent published, the tail rides the next opening. So
+"clean" at rest is the work `@` alone (wink, 2026-12-02), the agent `@` holding the tail until one
+of the two takes it, and a push needs neither clean, since it sends bookmarks and makes no commit.
 
 A forced push asks rather than refuses (wink, 2026-11-09). A topic bookmark has few readers or
 none until it is published for merging, and even then a mistake found after the push wants an

@@ -960,6 +960,30 @@ moves bookmarks. This rung makes them describe the push the cycle built:
 - The help of `commit --covers` is rewritten to say what it covers, with an example.
 - The agent-files draft takes its next suffix.
 
+What was built:
+
+* `AGENTS.md`: "clean" at rest is the work `@` alone, the agent `@` holding the session's tail
+  until the next agent commit or the user's squash-push takes it. **Before any push** gains a
+  rule, the agent names what it pushes and never answers a bare push with `--yes`, which the Rules
+  index's **Approval per push** names too, and a local cycle's draft push names its bookmark.
+* `agent-data/jj.md`: what `commit` and push do says a push only sends, how it is told what, that a
+  rerun is safe because an up-to-date bookmark sends nothing, and that a body is paragraphs,
+  wrapped. The Land's publish step is `push -s b <target>`, with no fold. **Revsets** defines a
+  bookmark's name and `NAME@origin` as revisions, and `REV` and `REVSET` as vc-x1's help uses
+  them.
+* `agent-data/rationale.md`: the why of the new rule, and of "clean" being the work `@` alone.
+* The agent-files record is `agent-files-v0.3.1-23`, and `CONTRIBUTING.md` says so.
+* `push`'s long help, in `src/main.rs`, describes the push the cycle built, with examples, in place
+  of the pair it published and the journal it folded. `commit --covers`' help says when it is used,
+  with `commit -s a --covers 'main..@-'` for an example.
+* `README.md`: the `### push` section is rewritten, its examples, how a push is told what to send,
+  what it checks, and its flags. The command summary, the note on flags and positionals, and the
+  `commit` and `squash` sections lose the push that committed the agent half, `commit -s a
+  --covers` named in its place, and `commit`'s example gives two `--body` paragraphs.
+* `squash`'s long help said a pending partner and a published partner's journal were "left for
+  push", found by wink at the hand test. It now says what happens to each, as the module doc
+  does, and the test **a_published_partner_is_left_as_it_is** is renamed from its `_for_push`.
+
 ##### feat: push only publishes closing
 
 Closing out the cycle.

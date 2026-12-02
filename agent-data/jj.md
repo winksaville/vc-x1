@@ -52,6 +52,10 @@ repository.
 
 - A revision is `@` (the working copy), a chid prefix, or a commit id. Unambiguous prefixes are
   accepted, and ambiguous ones are rejected, never guessed.
+- A bookmark's name is a revision, the commit it is on, and `NAME@origin` the commit `origin`'s
+  `NAME` is on.
+- In vc-x1's help a `REV` is a revset naming one commit, refused when it names more, and a
+  `REVSET` names any number, as `push -r` and `commit --covers` take one.
 - Neighbors: `@-` parent, `@--` grandparent, `@+` child. A step past the end of the chain is the
   empty set, not an error.
 - `::` is the primary range operator, symmetric and endpoint-inclusive:
@@ -120,8 +124,15 @@ and `--bookmark` the bookmark to advance. What to keep in mind:
 
 - **No checks of the project's own.** vc-x1 runs no build or tests. Validation is the per-rung
   flow's job, run *before* the commit.
-- **Rerunning a push is safe.** Push keeps no state and cannot resume: every stage no-ops when its
-  work is already done, so a failed run is re-run, not resumed.
+- **A push only sends.** `vc-x1 push` sends bookmarks from the commits they are on, makes no commit
+  and rewrites none, and moves a bookmark only for `-b <NAME>=<REV>`. It is told what to send by a
+  positional or `-b`, a bookmark, or `-r`, the bookmarks on a revset, each the work-repo's under
+  `-s b` or the agent-repo's with `a#`, the agent's `main` sent when no value names it. A bare push
+  lists what could be sent and asks once.
+- **Rerunning a push is safe.** A bookmark already where `origin` has it is up to date and sends
+  nothing, so a failed run is re-run, not resumed.
+- **A body is paragraphs, wrapped.** Each `--body` is a paragraph, the body wrapped at 75 columns,
+  and `rung commit` adds the pointer to the rung's record.
 - **The trailers are stamped**, never hand-written into `--title` or `--body`.
 - **The agent-repo is a linear journal.** Never create an agent-repo bookmark mirroring a work-repo
   one: it steers session pushes at the wrong remote ref.
@@ -174,9 +185,9 @@ before it and silence after ([At rest](../AGENTS.md#at-rest)):
    on it, and deletes the cycle's local bookmark, every check made first. Both `main`s are then
    where the publish leaves them, and the work `@` on what landed. `--dry-run` says each step. The
    user may test here, before anything is published.
-3. Publish: `vc-x1 push -s b --bookmark <target>`, the work repo first, the journal folded into the
-   last agent commit while that is unpublished. `cycle land <target> -s b --push` does steps 2 and
-   3 as one, and `cycle close --land <target> -s b --push` the closing too.
+3. Publish: `vc-x1 push -s b <target>`, the work-repo's target first, then the agent-repo's `main`,
+   the session's tail left in the agent `@`. `cycle land <target> -s b --push` does steps 2 and 3
+   as one, and `cycle close --land <target> -s b --push` the closing too.
    The agent publishes only with the user's permission, and otherwise the user does after the
    session, by `vc-x1 squash-push -s b` ([At rest](../AGENTS.md#at-rest)).
 4. Remote bookmark: `vc-x1 bookmark delete <bookmark> -s w --push`, when the topic
