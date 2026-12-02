@@ -120,7 +120,8 @@ silently.
   step's start, and it refuses a commit that leaves it unchanged when the config asks
   ([The per-rung flow](#the-per-rung-flow)).
 - Approval per push: only a push publishes, and every push needs the user's explicit approval, or an
-  explicit waiver, a commit's approval covering its draft push ([Before any push](#before-any-push)).
+  explicit waiver, a commit's approval covering its draft push, and the agent names what it pushes
+  ([Before any push](#before-any-push)).
 - Hard stop after the publish: after the Land's publish nothing until the user speaks, unless an
   explicit waiver, and a draft push stops nothing ([At rest](#at-rest)).
 - One command per invocation: no bundled steps, except a genuine pipeline or a tight pair
@@ -426,8 +427,9 @@ taking its own approval ([why](agent-data/rationale.md#a-cycle-is-pushed-by-defa
   each work commit it covers, each below an `orepo:` naming the other repo, and a squash folds into
   a commit an `ochid:` names, never that commit away, since jj keeps the change id of the commit
   squashed into ([Cross-repo linking](agent-data/jj.md#cross-repo-linking-ochid-trailers)).
-- A local cycle is draft-pushed by `push -s b`, for a backup, a move between machines, or someone
-  else to see it, and `-s w` rungs first get their agent commit, `commit -s a --covers <REVSET>`.
+- A local cycle is draft-pushed by `push -s b <bookmark>`, for a backup, a move between machines,
+  or someone else to see it, and `-s w` rungs first get their agent commit, `commit -s a --covers
+  <REVSET>`.
 - The Land commits the agent `@` first, one `ochid:` per work commit it has not yet covered, none
   when every rung is a pair, the agent `main` then moved to the tip's partner, an older work
   commit's `ocid:` and `pcid:` giving way to `orepo:`, trees unchanged.
@@ -453,6 +455,9 @@ bookmark moves are `cycle land`'s and `bookmark delete`'s.
   approval covers its draft push ([A cycle is pushed by default](#a-cycle-is-pushed-by-default)).
   `vc-x1 push --yes` is for that approval alone, since an agent can type it as easily as anything
   else.
+- The agent names what it pushes: `vc-x1 push <bookmark>`, `-b`, `-r`, or a stage's `--push`, never
+  a bare `vc-x1 push` with `--yes`, which answers a list the user never saw. `push --dry-run` shows
+  that list.
 - A push that would be forced, a published commit rewritten, is asked about by `push`,
   `squash-push`, and a stage's draft push, and refused by a Land's and by `commit`, and the `--yes`
   flag answers, so the agent passes it only for a forced push the user approved, a commit's
@@ -475,8 +480,9 @@ item's tail ([why](agent-data/rationale.md#at-rest)):
    be refused, then folds the tail into the Land's agent commit and pushes it, so the work `main`
    moves once, forward.
 
-"Clean" means the work `@` is empty, and once the user's squash-push has run the agent's `@` too.
-Before it the agent's `@` is the session's data and no finding, as [Acquaint](#acquaint) says. A
+"Clean" means the work `@` is empty. The agent's `@` is the session's data and no finding, as
+[Acquaint](#acquaint) says, since a session writes its last lines after the agent's last command:
+they go into the next agent commit, or the user's squash-push folds them after the session. A
 late work-repo tweak after a push is a remote rewrite and takes approval like any push
 ([vc-x1 commit and push][vpush]).
 

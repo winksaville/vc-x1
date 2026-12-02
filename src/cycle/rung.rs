@@ -68,8 +68,15 @@ pub enum RungCommand {
         the pair, each half stamped with the other's change id. The ladder\n\
         is rewritten into the commit, the rung `(done)` and none current,\n\
         so the next rung starts by `rung next`, and the cycle's bookmark is\n\
-        the one advanced. A work rung gives --body, the text or @PATH. -s, `b` with an agent\n\
-        repo and `p` without by default: `b` the pair, `w` the work half alone, `p` a plain repo's commit. --push\n\
+        the one advanced.\n\n\
+        A work rung gives --body, its problem and its solution, each\n\
+        --body a paragraph, or @PATH to read one from a file. The body is\n\
+        wrapped at 75 columns, and the pointer to the rung's record,\n\
+        `See details in TODO.md:` and the rung's heading, is added:\n\
+        \x20 vc-x1 rung commit -s b --push \\\n\
+        \x20   --body \"The problem.\" --body \"Solution: the fix.\"\n\n\
+        -s, `b` with an agent repo and `p` without by default: `b` the\n\
+        pair, `w` the work half alone, `p` a plain repo's commit. --push\n\
         publishes the rung on the cycle's bookmark, a draft. With `[version]\n\
         file` and `pattern` in the config, a commit that changes no line of\n\
         the file starting with the pattern is refused, and --same-version\n\
@@ -119,9 +126,10 @@ pub struct CommitArgs {
     pub scope: Option<RepoScope>,
 
     /// The commit's body, the problem and its solution, or @PATH to
-    /// read it from a file
+    /// read it from a file. Repeated, each a paragraph, wrapped at 75
+    /// columns, and the pointer to the rung's record added
     #[arg(long, value_name = "STR|@PATH")]
-    pub body: Option<String>,
+    pub body: Vec<String>,
 
     /// Publish the cycle's bookmark once committed, a draft push
     #[arg(long)]
@@ -227,7 +235,7 @@ impl TryFrom<&RungArgs> for RungParams {
                     agent,
                     c.scope.as_ref(),
                     c.title.as_deref(),
-                    c.body.as_deref(),
+                    &c.body,
                     // With a Land the push is the Land's, the target's.
                     c.push && land.is_none(),
                     c.same_version,

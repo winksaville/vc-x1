@@ -3,14 +3,15 @@
 //! End-to-end tests for `push_in` against real dual-repo jj
 //! fixtures (bare-git remotes + colocated jj repos under a unique
 //! tempdir via `crate::test_helpers::Fixture`). The pair is made by
-//! `commit::commit`, the way a rung's is, and push publishes it.
+//! `commit::commit`, the way a rung's is, which advances each repo's
+//! bookmark, and push sends them from where they are.
 //!
 //! Requires `jj` and the compiled `vc-x1` binary in `PATH`.
 
 use super::*;
 use crate::commit::{CommitParams, Target, commit};
 use crate::options_flags::scope::Side;
-use crate::test_helpers::{Fixture, FixturePor, chid, cid, description, jj_ok, test_ctx};
+use crate::test_helpers::{Fixture, FixturePor, chid, cid, jj_ok, test_ctx};
 use std::fs;
 
 /// First line of a revision's description.
@@ -46,11 +47,11 @@ fn both() -> Scope {
     Scope(vec![Side::Work, Side::Bot])
 }
 
-/// Standard test params: the line's bookmark, `-s b`, no gates.
+/// Standard test params: a bare push answered yes, `-s b`, no gates.
 fn test_params() -> PushParams {
     PushParams {
-        revision: None,
-        bookmark: None,
+        revisions: Vec::new(),
+        bookmarks: Vec::new(),
         repo: None,
         scope: RepoScope::Sides(both()),
         step: false,
@@ -62,19 +63,19 @@ fn test_params() -> PushParams {
 
 /// Make a rung's pair in the fixture the way `commit` does: a work
 /// file and a session line, then `commit -s b` (`agent_now`) or
-/// `-s w`. Returns the work and agent `@` change ids read before
-/// the commit, which the commits keep. No bookmark is advanced, so
-/// the line stays as the test arranged it for push to resolve.
+/// `-s w`, each commit advancing its repo's nearest bookmark. Returns
+/// the work and agent `@` change ids read before the commit, which the
+/// commits keep.
 fn make_pair(fx: &Fixture, title: &str, agent_now: bool) -> (String, String) {
-    make_pair_with(fx, title, agent_now, false)
+    make_pair_with(fx, title, agent_now, crate::commit::Advance::Line)
 }
 
-/// [`make_pair`], with `no_url_trailer` saying whether it has no links.
+/// [`make_pair`], with what the commit advances.
 fn make_pair_with(
     fx: &Fixture,
     title: &str,
     agent_now: bool,
-    no_url_trailer: bool,
+    advance: crate::commit::Advance,
 ) -> (String, String) {
     fs::write(fx.work.join(format!("{}.txt", title.len())), title).expect("write work file");
     fs::write(fx.bot.join("session.jsonl"), "{\"line\":1}\n").expect("write session file");
@@ -87,7 +88,7 @@ fn make_pair_with(
         },
         title: Some(title.to_string()),
         body: Some("The problem.\n\n* A facet.\n  - Its solution.\n".to_string()),
-        advance: crate::commit::Advance::Off,
+        advance,
         push: false,
         dry_run: false,
         rev: None,
@@ -96,341 +97,356 @@ fn make_pair_with(
         same_version: false,
         land_follows: false,
         forced: crate::common::ForcedPush::Refuse,
-        no_url_trailer,
+        agent_bookmark: None,
+        no_url_trailer: false,
     };
     commit(&mut test_ctx(), &params).expect("the pair is made");
     (work_at, agent_at)
 }
 
-/// A pair made at once with links: the work commit names the partner
-/// by `orepo:` and change id, no SHA, so push folds the journal into the
-/// unpublished partner, its change id kept, and both repos are clean.
+/// The cycle's acceptance test. With changes in the work `@` and the
+/// agent `@`, a push of both repos makes no commit and rewrites none:
+/// every local bookmark and each `@-` keeps its commit id, each `@`
+/// keeps its change id and its changes, and only `origin` moves.
 #[test]
-fn push_folds_the_journal_into_a_linked_pair() {
-    let fx = Fixture::new("push-pair-linked");
-    let (_, agent_at) = make_pair(&fx, "feat: linked", true);
+fn push_changes_no_commit() {
+    let fx = Fixture::new("push-no-commit");
+    let (work_at, agent_at) = make_pair(&fx, "feat: a rung", true);
+    fs::write(fx.work.join("next.txt"), "the next rung").expect("write");
     fs::write(fx.bot.join("tail.jsonl"), "{\"line\":2}\n").expect("write tail");
-
-    push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params()).expect("push");
-
-    assert_eq!(chid(&fx.bot, "main@origin"), agent_at, "the change named");
-    assert!(
-        description(&fx.work, "main").contains("orepo: file:///"),
-        "{}",
-        description(&fx.work, "main")
-    );
-    assert!(is_empty(&fx.bot, "@"), "the journal folded");
-}
-
-/// A pair made at once with no links: push folds the journal that
-/// landed after the commit into the partner, keeps its change id, and
-/// publishes both bookmarks.
-#[test]
-fn push_publishes_a_pair_made_at_once() {
-    let fx = Fixture::new("push-pair-b");
-    let (work_at, agent_at) = make_pair_with(&fx, "feat: at once", true, true);
-    fs::write(fx.bot.join("tail.jsonl"), "{\"line\":2}\n").expect("write tail");
-
-    push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params()).expect("push");
-
-    assert_eq!(chid(&fx.work, "main"), work_at);
-    assert_eq!(cid(&fx.work, "main@origin"), cid(&fx.work, "main"));
-    assert_eq!(desc_first_line(&fx.work, "main"), "feat: at once");
-    assert_eq!(chid(&fx.bot, "main"), agent_at, "the partner keeps its id");
-    assert_eq!(cid(&fx.bot, "main@origin"), cid(&fx.bot, "main"));
-    let files = jj_ok(&fx.bot, &["file", "list", "-r", "main"]);
-    assert!(files.contains("tail.jsonl"), "tail not folded:\n{files}");
-    assert!(is_empty(&fx.work, "@") && is_empty(&fx.bot, "@"));
-}
-
-/// A pair made in two steps: push commits the journal as the
-/// partner, with the work commit's description and a trailer naming
-/// it, at the change id the work commit already names.
-#[test]
-fn push_completes_a_pair_made_in_two_steps() {
-    let fx = Fixture::new("push-pair-w");
-    let (work_at, agent_at) = make_pair(&fx, "feat: two steps", false);
-    assert!(!is_empty(&fx.bot, "@"), "the journal is still in @");
-
-    push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params()).expect("push");
-
-    assert_eq!(chid(&fx.work, "main"), work_at);
-    assert_eq!(
-        chid(&fx.bot, "main"),
-        agent_at,
-        "the journal became the named partner"
-    );
-    assert_eq!(desc_first_line(&fx.bot, "main"), "feat: two steps");
-    let agent_desc = description(&fx.bot, "main");
-    assert!(
-        agent_desc
-            .trim_end()
-            .ends_with(&format!("ochid: {work_at}")),
-        "{agent_desc}"
-    );
-    assert_eq!(agent_desc.matches("ochid:").count(), 1, "{agent_desc}");
-    assert!(
-        agent_desc.contains("The problem.\n\n* A facet."),
-        "{agent_desc}"
-    );
-    let work_desc = description(&fx.work, "main");
-    assert!(
-        work_desc
-            .trim_end()
-            .contains(&format!("\nochid: {agent_at}")),
-        "{work_desc}"
-    );
-    assert_eq!(cid(&fx.bot, "main@origin"), cid(&fx.bot, "main"));
-
-    let check = crate::check::desc::CheckDescParams {
-        revision: "main".to_string(),
-        limit: None,
-        repos: vec![
-            ("work".to_string(), fx.work.clone()),
-            ("agent".to_string(), fx.bot.clone()),
-        ],
-        other_repo: None,
-        id_len: crate::desc_helpers::DEFAULT_ID_LEN,
+    let state = |repo: &Path| {
+        (
+            jj_ok(
+                repo,
+                &[
+                    "bookmark",
+                    "list",
+                    "-T",
+                    "if(remote, \"\", name ++ \" \" ++ normal_target.commit_id() ++ \"\\n\")",
+                ],
+            ),
+            cid(repo, "@-"),
+            chid(repo, "@"),
+        )
     };
-    crate::check::desc::check_desc(&test_ctx(), &check).expect("both directions valid");
-}
+    let (work_before, agent_before) = (state(&fx.work), state(&fx.bot));
+    assert_ne!(cid(&fx.work, "main"), cid(&fx.work, "main@origin"));
 
-/// New work in the work `@` is the next rung's: push publishes the
-/// pair at `@-` and leaves `@` as it is, its change, its file, and its
-/// place above the commit, through a restamp that rewrites `@-`.
-#[test]
-fn push_leaves_new_work_in_at() {
-    let fx = Fixture::new("push-new-work");
-    let (work_at, _) = make_pair(&fx, "feat: then more", false);
-    jj_ok(&fx.bot, &["commit", "-m", "an unrelated agent commit"]);
-    fs::write(fx.work.join("more.txt"), "the next rung").expect("write");
-    let next = chid(&fx.work, "@");
-
-    push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params()).expect("push");
-
-    assert_eq!(chid(&fx.work, "main"), work_at);
-    assert_eq!(cid(&fx.work, "main@origin"), cid(&fx.work, "main"));
-    assert_eq!(chid(&fx.work, "@"), next, "@ keeps its change");
-    assert_eq!(chid(&fx.work, "@-"), work_at, "@ stays above the commit");
-    let files = jj_ok(&fx.work, &["diff", "--name-only", "-r", "@"]);
-    assert!(
-        files.lines().count() == 1 && files.ends_with("more.txt"),
-        "@ keeps its work:\n{files}"
-    );
-    let pushed = jj_ok(&fx.work, &["file", "list", "-r", "main"]);
-    assert!(!pushed.contains("more.txt"), "@ went out:\n{pushed}");
-}
-
-/// A revision given as `--bookmark`, `@-`, is refused before anything
-/// moves, the error naming `-r` for the commit.
-#[test]
-fn push_refuses_a_revision_as_the_bookmark() {
-    let fx = Fixture::new("push-revision");
-    make_pair(&fx, "feat: by revision", true);
-    let work_main = cid(&fx.work, "main");
     let mut params = test_params();
-    params.bookmark = Some("@-".to_string());
-
-    let err = push(
-        &mut test_ctx(),
-        &PushParams {
-            repo: Some(fx.work.clone()),
-            ..params
-        },
-    )
-    .expect_err("refused")
-    .to_string();
-    assert!(err.contains("is a revision, not a bookmark name"), "{err}");
-    assert!(err.contains("`-r @-`"), "{err}");
-    assert_eq!(cid(&fx.work, "main"), work_main);
-}
-
-/// `-r @-` named is the pair's path, as left out, and the retired
-/// positional naming a bookmark is refused naming `--bookmark`.
-#[test]
-fn push_takes_the_work_commit_by_revision() {
-    let fx = Fixture::new("push-by-revision");
-    let (work_at, agent_at) = make_pair(&fx, "feat: by -r", true);
-    let mut params = test_params();
-    params.repo = Some(fx.work.clone());
-    params.revision = Some("@-".to_string());
-
-    push(&mut test_ctx(), &params).expect("push -r @-");
-
-    assert_eq!(chid(&fx.work, "main"), work_at);
-    assert_eq!(cid(&fx.work, "main@origin"), cid(&fx.work, "main"));
-    assert_eq!(chid(&fx.bot, "main"), agent_at);
-    let refused = retired_refusal(Some(&fx.work), "main");
-    assert!(refused.contains("`--bookmark main`"), "{refused}");
-}
-
-/// A new name at `@-` is created there and pushed tracked, the pair
-/// published on it, and `main` stays where it was.
-#[test]
-fn push_creates_a_new_name_for_the_work_commit() {
-    let fx = Fixture::new("push-new-name");
-    let (work_at, _) = make_pair(&fx, "feat: a new name", true);
-    let work_main = cid(&fx.work, "main");
-    let mut params = test_params();
-    params.bookmark = Some("topic".to_string());
-
+    params.bookmarks = vec!["w#main".to_string(), "a#main".to_string()];
     push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("push");
 
-    assert_eq!(chid(&fx.work, "topic"), work_at);
-    assert_eq!(cid(&fx.work, "topic@origin"), cid(&fx.work, "topic"));
-    assert!(crate::jj::has_tracked_remote(&fx.work, "topic", "origin").expect("tracked"));
-    assert_eq!(cid(&fx.work, "main"), work_main, "main is not moved");
+    assert_eq!(state(&fx.work), work_before, "the work-repo is as it was");
+    assert_eq!(state(&fx.bot), agent_before, "the agent-repo is as it was");
+    assert!(!is_empty(&fx.work, "@"), "the work @ keeps its changes");
+    assert!(
+        !is_empty(&fx.bot, "@"),
+        "the agent @ keeps the session's tail"
+    );
+    assert_eq!(chid(&fx.work, "main@origin"), work_at);
+    assert_eq!(chid(&fx.bot, "main@origin"), agent_at);
+    assert_eq!(cid(&fx.work, "main@origin"), cid(&fx.work, "main"));
+    assert_eq!(cid(&fx.bot, "main@origin"), cid(&fx.bot, "main"));
+    assert_eq!(desc_first_line(&fx.work, "main"), "feat: a rung");
 }
 
-/// `-r` naming a commit off the line with a new `--bookmark` creates
-/// it there and pushes it tracked, no pair, and `@-` stays unpublished.
+/// A work commit whose agent commit is not made yet, `commit -s w`, is
+/// refused by a push of both repos, naming `commit -s a --covers`, and
+/// nothing is sent. A push of the work-repo alone has no links to
+/// check, and sends it.
 #[test]
-fn push_creates_a_name_for_a_commit_already_made() {
-    let fx = Fixture::new("push-name-at-rev");
-    fs::write(fx.work.join("side.txt"), "side\n").expect("write");
-    jj_ok(&fx.work, &["commit", "-m", "feat: a side commit"]);
-    let side = cid(&fx.work, "@-");
-    jj_ok(&fx.work, &["new", "main"]);
-    let mut params = test_params();
-    params.repo = Some(fx.work.clone());
-    params.revision = Some(side.clone());
-    params.bookmark = Some("side".to_string());
+fn push_of_both_refuses_a_work_commit_with_no_agent_commit() {
+    let fx = Fixture::new("push-links-pending");
+    let (work_at, _) = make_pair(&fx, "feat: work alone", false);
+    let (work_origin, agent_origin) = (cid(&fx.work, "main@origin"), cid(&fx.bot, "main@origin"));
 
-    push(&mut test_ctx(), &params).expect("the name is created and published");
-
-    assert_eq!(cid(&fx.work, "side"), side);
-    assert_eq!(cid(&fx.work, "side@origin"), side);
-    assert!(crate::jj::has_tracked_remote(&fx.work, "side", "origin").expect("tracked"));
-}
-
-/// A REV of several commits, a bookmark elsewhere named for REV, `-r`
-/// with the agent half alone, and a REV with no bookmark and none named
-/// are each refused before anything moves.
-#[test]
-fn push_refuses_what_names_no_one_commit_and_name() {
-    let fx = Fixture::new("push-rev-refusals");
-    fs::write(fx.work.join("side.txt"), "side\n").expect("write");
-    jj_ok(&fx.work, &["commit", "-m", "feat: a side commit"]);
-    let side = cid(&fx.work, "@-");
-    jj_ok(&fx.work, &["new", "main"]);
-    make_pair(&fx, "feat: refusals", true);
-    let work_main = cid(&fx.work, "main");
-    let mut params = test_params();
-    params.repo = Some(fx.work.clone());
-
-    params.revision = Some("::@-".to_string());
-    let err = push(&mut test_ctx(), &params)
-        .expect_err("several")
-        .to_string();
-    assert!(err.contains("commits, and push publishes one"), "{err}");
-
-    params.revision = Some(side);
-    let err = push(&mut test_ctx(), &params)
-        .expect_err("no bookmark")
-        .to_string();
-    assert!(err.contains("carries no bookmark"), "{err}");
-
-    jj_ok(&fx.work, &["bookmark", "create", "elsewhere", "-r", "@-"]);
-    params.bookmark = Some("elsewhere".to_string());
-    let err = push(&mut test_ctx(), &params)
-        .expect_err("not at REV")
-        .to_string();
-    assert!(err.contains("`vc-x1 bookmark move`"), "{err}");
-
-    params.scope = RepoScope::Sides(Scope(vec![Side::Bot]));
-    params.bookmark = None;
-    let err = push(&mut test_ctx(), &params)
-        .expect_err("-s a")
-        .to_string();
-    assert!(err.contains("push -s a"), "{err}");
-    assert_eq!(cid(&fx.work, "main"), work_main);
-}
-
-/// A work `@-` with no trailer is not a pair's commit, and the error
-/// names the command that makes one.
-#[test]
-fn push_refuses_an_unpaired_commit() {
-    let fx = Fixture::new("push-unpaired");
-    fs::write(fx.work.join("hand.txt"), "hand-made").expect("write");
-    jj_ok(&fx.work, &["commit", "-m", "feat: by hand"]);
     let err = push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params())
-        .expect_err("refused")
+        .expect_err("the link is broken")
         .to_string();
-    assert!(err.contains("no `ochid:` trailer"), "{err}");
-    assert!(err.contains("vc-x1 commit"), "{err}");
+    assert!(err.contains("would leave a link broken"), "{err}");
+    assert!(err.contains("`vc-x1 commit -s a --covers"), "{err}");
+    assert_eq!(cid(&fx.work, "main@origin"), work_origin, "nothing is sent");
+    assert_eq!(cid(&fx.bot, "main@origin"), agent_origin, "nothing is sent");
+    assert!(
+        !is_empty(&fx.bot, "@"),
+        "the agent @ is not committed by push"
+    );
+
+    push_in(
+        &mut test_ctx(),
+        &pair(&fx),
+        &Scope(vec![Side::Work]),
+        &test_params(),
+    )
+    .expect("the work-repo alone");
+    assert_eq!(chid(&fx.work, "main@origin"), work_at);
+    assert_eq!(cid(&fx.bot, "main@origin"), agent_origin);
 }
 
-/// The agent repo changed between `commit -s w` and the push, so the
-/// change the work commit names is gone: push restamps the
-/// unpublished work commit with the agent `@`'s id, says so, and
-/// commits the journal as the partner.
+/// An agent commit the agent bookmark does not reach is refused, the
+/// message naming what holds it: no bookmark, or another one.
 #[test]
-fn push_restamps_when_the_agent_at_changed() {
-    let fx = Fixture::new("push-restamp");
-    let (work_at, stamped) = make_pair(&fx, "feat: restamped", false);
-    // A commit in the agent repo by hand: @ becomes a new change, and
-    // @- is the old one under another description, so neither names
-    // the work commit nor is the change it names.
-    jj_ok(&fx.bot, &["commit", "-m", "an unrelated agent commit"]);
-    fs::write(fx.bot.join("more.jsonl"), "{\"line\":3}\n").expect("write");
-    let agent_at = chid(&fx.bot, "@");
-    assert_ne!(agent_at, stamped);
+fn push_of_both_refuses_an_agent_commit_its_bookmark_does_not_reach() {
+    let fx = Fixture::new("push-links-unreached");
+    let (_, agent_at) = make_pair_with(&fx, "feat: unplaced", true, crate::commit::Advance::Off);
+    jj_ok(&fx.work, &["bookmark", "set", "main", "-r", "@-"]);
+    assert_ne!(chid(&fx.bot, "main"), agent_at, "--no-advance moved none");
 
-    push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params()).expect("push");
+    let names = |n: &str| vec![n.to_string()];
+    let err = check_links(&pair(&fx), &names("main"), &names("main"), "push", None)
+        .expect_err("on no bookmark")
+        .to_string();
+    assert!(err.contains("is on no bookmark"), "{err}");
+    assert!(err.contains("`vc-x1 bookmark move <NAME>"), "{err}");
 
-    let work_desc = description(&fx.work, "main");
-    assert!(
-        work_desc
-            .trim_end()
-            .contains(&format!("\nochid: {agent_at}")),
-        "restamped:\n{work_desc}"
+    jj_ok(&fx.bot, &["bookmark", "create", "marker", "-r", "@-"]);
+    let err = check_links(&pair(&fx), &names("main"), &names("main"), "push", None)
+        .expect_err("on another bookmark")
+        .to_string();
+    assert!(err.contains("is on 'marker'"), "{err}");
+    let err = check_links(&pair(&fx), &names("main"), &[], "push", None)
+        .expect_err("no agent bookmark sent")
+        .to_string();
+    assert!(err.contains("is on 'marker'"), "{err}");
+
+    check_links(&pair(&fx), &names("main"), &names("marker"), "push", None)
+        .expect("the bookmark that holds it");
+    jj_ok(&fx.bot, &["bookmark", "set", "main", "-r", "@-"]);
+    check_links(&pair(&fx), &names("main"), &names("main"), "push", None)
+        .expect("main reaches it now");
+}
+
+/// A commit going out with no description, or with a conflict, is
+/// refused before anything is sent, the checks jj-lib leaves to us.
+#[test]
+fn push_refuses_a_commit_undescribed_or_conflicted() {
+    let fx = Fixture::new("push-commit-checks");
+    let work_only = Scope(vec![Side::Work]);
+    let origin = cid(&fx.work, "main@origin");
+
+    fs::write(fx.work.join("a.txt"), "a\n").expect("write");
+    jj_ok(&fx.work, &["new"]);
+    fs::write(fx.work.join("b.txt"), "b\n").expect("write");
+    jj_ok(&fx.work, &["commit", "-m", "feat: above the undescribed"]);
+    jj_ok(&fx.work, &["bookmark", "set", "main", "-r", "@-"]);
+    let err = push_in(&mut test_ctx(), &pair(&fx), &work_only, &test_params())
+        .expect_err("undescribed")
+        .to_string();
+    assert!(err.contains("a commit with no description"), "{err}");
+    assert_eq!(cid(&fx.work, "main@origin"), origin, "nothing is sent");
+
+    jj_ok(
+        &fx.work,
+        &["describe", "-r", "@--", "-m", "feat: now described"],
     );
+    fs::write(fx.work.join("b.txt"), "one side\n").expect("write");
+    jj_ok(&fx.work, &["commit", "-m", "feat: one side"]);
+    jj_ok(&fx.work, &["new", "@--"]);
+    fs::write(fx.work.join("b.txt"), "the other side\n").expect("write");
+    jj_ok(&fx.work, &["commit", "-m", "feat: the other side"]);
+    jj_ok(
+        &fx.work,
+        &[
+            "rebase",
+            "-r",
+            "@-",
+            "-d",
+            "description(substring:\"one side\")",
+        ],
+    );
+    jj_ok(
+        &fx.work,
+        &[
+            "bookmark",
+            "set",
+            "main",
+            "-r",
+            "description(substring:\"the other side\")",
+        ],
+    );
+    let mut params = test_params();
+    params.bookmarks = vec!["main".to_string()];
+    let err = push_in(&mut test_ctx(), &pair(&fx), &work_only, &params)
+        .expect_err("conflicted")
+        .to_string();
+    assert!(err.contains("a commit with a conflict"), "{err}");
+    assert_eq!(cid(&fx.work, "main@origin"), origin, "nothing is sent");
+}
+
+/// With `-s b` a `-b` or a `-r` with no label is the work-repo's, and
+/// the agent-repo sends its `main` when no value names it. A name its
+/// repo lacks is refused, naming `=<REV>`, as is a revision given for a
+/// name, naming `-r`. An agent bookmark named in place of the one the
+/// links need is refused, the message giving the command that names
+/// both. A new name is made in the repo its label says and no other.
+#[test]
+fn a_push_of_both_names_each_bookmarks_repo() {
+    let fx = Fixture::new("push-names");
+    jj_ok(&fx.work, &["bookmark", "create", "feature", "-r", "@-"]);
+    let (work_at, agent_at) = make_pair_with(
+        &fx,
+        "feat: on feature",
+        true,
+        crate::commit::Advance::Named("feature".to_string()),
+    );
+    let work_main = cid(&fx.work, "main@origin");
+    jj_ok(
+        &fx.bot,
+        &["bookmark", "create", "other", "-r", "main@origin"],
+    );
+    let before = jj_ok(&fx.work, &["bookmark", "list"]);
+    let refused = |bookmarks: &[&str], revisions: &[&str], sides: &Scope| {
+        let mut params = test_params();
+        params.bookmarks = bookmarks.iter().map(|b| b.to_string()).collect();
+        params.revisions = revisions.iter().map(|r| r.to_string()).collect();
+        push_in(&mut test_ctx(), &pair(&fx), sides, &params)
+            .expect_err("refused")
+            .to_string()
+    };
+
+    // No label is the work-repo's.
+    let err = refused(&["dev"], &[], &both());
+    assert!(err.contains("no bookmark 'dev' in"), "{err}");
+    assert!(err.contains("`-b dev=<REV>`"), "{err}");
+    let err = refused(&["w#dev"], &[], &both());
+    assert!(err.contains("no bookmark 'dev'"), "{err}");
+    assert!(err.contains("`-b w#dev=<REV>`"), "{err}");
+    let err = refused(&["w#@-"], &[], &both());
+    assert!(err.contains("not a bookmark name"), "{err}");
+    assert!(err.contains("`-r w#@-`"), "{err}");
+    // The agent-repo has no `feature`, and none is looked for in the
+    // work-repo.
+    let err = refused(&["a#feature"], &[], &both());
+    assert!(err.contains("no bookmark 'feature'"), "{err}");
+
+    // With one repo in the scope the scope names it, so a label is
+    // refused, the scope's own or the other's.
+    let work_only = Scope(vec![Side::Work]);
+    let err = refused(&["a#main"], &[], &work_only);
+    assert!(err.contains("names the agent-repo"), "{err}");
+    assert!(err.contains("which `-s work` leaves out"), "{err}");
+    assert!(err.contains("`-s agent -b main`"), "{err}");
+    let err = refused(&[], &["w#@-"], &work_only);
+    assert!(err.contains("which only `-s b` takes"), "{err}");
+    assert!(err.contains("so `-r @-`"), "{err}");
+
+    // An agent bookmark is named, so `main` is not sent by default, and
+    // the agent commit the work commit names would not go out.
+    let err = refused(&["w#feature", "a#other"], &[], &both());
+    assert!(err.contains("is on 'main' in the agent-repo"), "{err}");
+    assert!(
+        err.contains("`vc-x1 push -b w#feature,a#other,a#main` sends 'main' too"),
+        "{err}"
+    );
+    assert_eq!(jj_ok(&fx.work, &["bookmark", "list"]), before);
+
+    // The work-repo's `feature`, and the agent-repo's `main` by default.
+    let mut params = test_params();
+    params.bookmarks = vec!["feature".to_string()];
+    push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("push");
+    assert_eq!(chid(&fx.work, "feature@origin"), work_at);
     assert_eq!(
-        chid(&fx.work, "main"),
-        work_at,
-        "a restamp keeps the change id"
+        cid(&fx.work, "main@origin"),
+        work_main,
+        "not named, not sent"
     );
-    assert_eq!(chid(&fx.bot, "main"), agent_at);
-    assert!(
-        description(&fx.bot, "main").contains(&format!("ochid: {work_at}")),
-        "the partner names the work commit"
+    assert_eq!(chid(&fx.bot, "main@origin"), agent_at);
+    let bot_before = jj_ok(&fx.bot, &["bookmark", "list"]);
+
+    // A new name is made in the repo its label says, and no other, the
+    // agent-repo's `main` up to date.
+    params.bookmarks = vec!["work#bm1=@-".to_string()];
+    push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("a new name");
+    assert_eq!(cid(&fx.work, "bm1@origin"), cid(&fx.work, "@-"));
+    assert_eq!(
+        jj_ok(&fx.bot, &["bookmark", "list"]),
+        bot_before,
+        "the agent-repo gains no bookmark"
     );
+
+    // A revset takes a label too, and sends that repo's bookmarks.
+    params.bookmarks = Vec::new();
+    params.revisions = vec!["agent#@-".to_string()];
+    push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("the agent-repo's @-");
+    params.revisions = vec!["@-".to_string()];
+    push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("the work-repo's @-");
+    params.scope = RepoScope::Sides(work_only.clone());
+    params.revisions = vec!["@-".to_string()];
+    push_in(&mut test_ctx(), &pair(&fx), &work_only, &params).expect("no side needed");
 }
 
-/// A feature-bookmark push pins the agent repo to `main`: the work
-/// repo advances and pushes `feature`, while the agent repo advances
-/// `main` and grows no `feature` bookmark.
+/// `-b <NAME>=<REV>` puts the bookmark on a commit and sends it: a new
+/// name is made there, one behind it is moved forward with no question,
+/// and a move that is not forward is asked about with its push, in one
+/// question, a no moving nothing.
 #[test]
-fn push_feature_bookmark_pins_bot_to_main() {
-    let fx = Fixture::new("push-feature-pin");
-    jj_ok(&fx.work, &["git", "push", "--named", "feature=@-"]);
-    let (work_at, agent_at) = make_pair(&fx, "feat: on feature", true);
-    let bot_main_before = cid(&fx.bot, "main");
+fn push_puts_a_bookmark_on_a_commit_first() {
+    let fx = Fixture::new("push-place");
+    let work_only = Scope(vec![Side::Work]);
+    fs::write(fx.work.join("one.txt"), "one\n").expect("write");
+    jj_ok(&fx.work, &["commit", "-m", "feat: one"]);
+    fs::write(fx.work.join("two.txt"), "two\n").expect("write");
+    jj_ok(&fx.work, &["commit", "-m", "feat: two"]);
+    let (one, two) = (cid(&fx.work, "@--"), cid(&fx.work, "@-"));
+    let main = cid(&fx.work, "main");
 
     let mut params = test_params();
-    params.bookmark = Some("feature".to_string());
-    push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("push");
+    params.bookmarks = vec!["rel=@--".to_string()];
+    push_in(&mut test_ctx(), &pair(&fx), &work_only, &params).expect("a new name");
+    assert_eq!(cid(&fx.work, "rel"), one, "made there");
+    assert_eq!(cid(&fx.work, "rel@origin"), one, "and sent");
+    assert_eq!(cid(&fx.work, "main"), main, "no other bookmark moved");
 
-    assert_eq!(chid(&fx.work, "feature"), work_at);
-    assert_eq!(cid(&fx.work, "feature"), cid(&fx.work, "feature@origin"));
-    assert_ne!(cid(&fx.bot, "main"), bot_main_before);
-    assert_eq!(chid(&fx.bot, "main"), agent_at);
-    let bot_bookmarks = jj_ok(&fx.bot, &["bookmark", "list"]);
+    params.bookmarks = vec!["rel=@-".to_string()];
+    params.forced = ForcedPush::Ask;
+    push_in(&mut test_ctx(), &pair(&fx), &work_only, &params).expect("forward, not asked");
+    assert_eq!(cid(&fx.work, "rel"), two);
+    assert_eq!(cid(&fx.work, "rel@origin"), two);
+
+    params.bookmarks = vec!["rel=@--".to_string()];
+    let err = push_in(&mut test_ctx(), &pair(&fx), &work_only, &params)
+        .expect_err("back, and no terminal to ask at")
+        .to_string();
+    assert!(err.contains("not a forward move"), "{err}");
     assert!(
-        !bot_bookmarks.lines().any(|l| l.starts_with("feature:")),
-        "the agent repo must not grow a 'feature' bookmark:\n{bot_bookmarks}"
+        err.contains("'rel' would move back from") && err.contains("leaving 1 commit behind it"),
+        "{err}"
     );
+    assert!(
+        err.contains("'rel' is behind origin, and the push would drop 1 commit from rel@origin"),
+        "{err}"
+    );
+    assert!(err.contains("--yes"), "{err}");
+    assert_eq!(cid(&fx.work, "rel"), two, "a no moves nothing");
+    assert_eq!(cid(&fx.work, "rel@origin"), two, "and sends nothing");
+
+    params.forced = ForcedPush::Yes;
+    push_in(&mut test_ctx(), &pair(&fx), &work_only, &params).expect("--yes");
+    assert_eq!(cid(&fx.work, "rel"), one);
+    assert_eq!(cid(&fx.work, "rel@origin"), one);
+
+    params.bookmarks = vec!["rel=none()".to_string()];
+    let err = push_in(&mut test_ctx(), &pair(&fx), &work_only, &params)
+        .expect_err("no commit")
+        .to_string();
+    assert!(err.contains("names no commit"), "{err}");
+    params.bookmarks = vec!["rel=::@-".to_string()];
+    let err = push_in(&mut test_ctx(), &pair(&fx), &work_only, &params)
+        .expect_err("several commits")
+        .to_string();
+    assert!(err.contains("a bookmark is put on one"), "{err}");
 }
 
-/// A bookmark off the work `@-`'s line, on a commit already made and
-/// named by `-r`, is published where it is, a name and no pair, and
-/// the working copy is refused.
+/// `-r` names commits, and every bookmark on them is sent from where
+/// it is, off the working copy's ancestors or not. Commits with no
+/// bookmark have none to send, the refusal naming `=<REV>`.
 #[test]
-fn push_publishes_a_bookmark_off_the_line_where_it_is() {
-    let fx = Fixture::new("push-name");
+fn push_sends_the_bookmarks_at_a_revset() {
+    let fx = Fixture::new("push-at-rev");
     fs::write(fx.work.join("side.txt"), "side\n").expect("write");
     jj_ok(&fx.work, &["commit", "-m", "feat: a side commit"]);
     jj_ok(&fx.work, &["bookmark", "create", "side", "-r", "@-"]);
+    jj_ok(&fx.work, &["bookmark", "create", "second", "-r", "@-"]);
     let side = jj_ok(
         &fx.work,
         &["log", "-r", "side", "--no-graph", "-T", "commit_id"],
@@ -438,133 +454,108 @@ fn push_publishes_a_bookmark_off_the_line_where_it_is() {
     jj_ok(&fx.work, &["new", "main"]);
     let mut params = test_params();
     params.repo = Some(fx.work.clone());
-    params.revision = Some("side".to_string());
-    crate::push::push(&mut test_ctx(), &params).expect("the name is published");
-    assert_eq!(
-        crate::jj::remote_bookmark_targets(&fx.work, "origin")
-            .expect("remote")
-            .get("side"),
-        Some(&side)
-    );
+    params.revisions = vec!["w#side".to_string()];
+    crate::push::push(&mut test_ctx(), &params).expect("the bookmarks are sent");
+    let remote = crate::jj::remote_bookmark_targets(&fx.work, "origin").expect("remote");
+    assert_eq!(remote.get("side"), Some(&side));
+    assert_eq!(remote.get("second"), Some(&side), "each bookmark there");
+    assert!(side.starts_with(&cid(&fx.work, "side")), "and not moved");
 
-    fs::write(fx.work.join("wip.txt"), "wip\n").expect("write");
-    jj_ok(&fx.work, &["bookmark", "create", "wip", "-r", "@"]);
-    params.revision = Some("wip".to_string());
+    params.revisions = vec!["w#@".to_string()];
     let err = crate::push::push(&mut test_ctx(), &params)
-        .expect_err("the working copy")
+        .expect_err("no bookmark there")
         .to_string();
-    assert!(err.contains("`vc-x1 commit`"), "{err}");
+    assert!(err.contains("carries no bookmark"), "{err}");
+    assert!(err.contains("`-b w#<NAME>=@`"), "{err}");
+
+    params.revisions = vec!["w#no-such-thing".to_string()];
+    let err = crate::push::push(&mut test_ctx(), &params)
+        .expect_err("no commit")
+        .to_string();
+    assert!(err.contains("names no commit"), "{err}");
 }
 
-/// Two bookmarks on the line and none named is refused, and a named
-/// bookmark that is not on the line is refused too.
+/// A bare push lists and asks. It offers every tracked bookmark ahead
+/// of origin, and a bookmark never pushed that is at or below the
+/// working copy, a cycle's. One never pushed that is elsewhere, code
+/// set aside, or whose push is no forward move, is not offered. With
+/// no terminal and no `--yes` nothing is sent, and `--yes` sends what
+/// is offered and no more.
 #[test]
-fn push_needs_the_bookmark_named_when_the_line_is_ambiguous() {
-    let fx = Fixture::new("push-ambiguous");
-    jj_ok(&fx.work, &["bookmark", "create", "second", "-r", "@-"]);
-    make_pair(&fx, "feat: which line", true);
-    let err = push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params())
-        .expect_err("ambiguous")
-        .to_string();
-    assert!(err.contains("several bookmarks"), "{err}");
+fn a_bare_push_offers_what_is_ahead_and_what_is_new_here() {
+    let fx = Fixture::new("push-bare");
+    fs::write(fx.work.join("parked.txt"), "set aside\n").expect("write");
+    jj_ok(&fx.work, &["commit", "-m", "feat: parked"]);
+    jj_ok(&fx.work, &["bookmark", "create", "parked", "-r", "@-"]);
+    jj_ok(&fx.work, &["new", "main"]);
+    let (work_at, agent_at) = make_pair(&fx, "feat: a rung", true);
+    jj_ok(&fx.work, &["bookmark", "create", "fresh", "-r", "@-"]);
+    let (work_origin, agent_origin) = (cid(&fx.work, "main@origin"), cid(&fx.bot, "main@origin"));
 
-    jj_ok(
-        &fx.work,
-        &["bookmark", "create", "elsewhere", "-r", "root()"],
-    );
     let mut params = test_params();
-    params.bookmark = Some("elsewhere".to_string());
+    params.yes = false;
     let err = push_in(&mut test_ctx(), &pair(&fx), &both(), &params)
-        .expect_err("not on the line")
+        .expect_err("no terminal to ask at")
         .to_string();
+    assert!(err.contains("nothing is sent"), "{err}");
     assert!(
-        err.contains("'elsewhere' is not on the work @-") && err.contains("-r elsewhere"),
+        err.contains("`-b <NAME>`") && err.contains("--yes"),
         "{err}"
     );
-    assert!(!err.contains("Name one of them"), "{err}");
-}
+    assert_eq!(cid(&fx.work, "main@origin"), work_origin);
+    assert_eq!(cid(&fx.bot, "main@origin"), agent_origin);
 
-/// Build a `Run` carrying the ids a completed push would have.
-fn completion_run(work_chid: String, agent_chid: String) -> Run {
-    Run {
-        work: Some(("main".to_string(), work_chid)),
-        partner: Some(agent_chid),
-        held: false,
-    }
-}
+    params.dry_run = true;
+    push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("a dry run lists");
+    assert_eq!(cid(&fx.work, "main@origin"), work_origin);
 
-/// Happy path: bookmarks at the run's ids, work `@` clean.
-#[test]
-fn completion_sanity_pass() {
-    let fx = Fixture::new("completion-pass");
-    make_pair(&fx, "feat: pass", true);
-    push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params()).expect("push");
-    let run = completion_run(chid(&fx.work, "main"), chid(&fx.bot, "main"));
-    verify_completion(&pair(&fx), &run).expect("passes");
-}
-
-/// Each check fails on its own discrepancy: the work bookmark
-/// elsewhere, a dirty work `@`, the agent bookmark elsewhere.
-#[test]
-fn completion_sanity_fails_on_each_discrepancy() {
-    let fx = Fixture::new("completion-fail");
-    make_pair(&fx, "feat: x", true);
-    push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params()).expect("push");
-    let work_chid = chid(&fx.work, "main");
-    let agent_chid = chid(&fx.bot, "main");
-
-    let run = completion_run("zzzzzzzzzzzz".to_string(), agent_chid.clone());
-    let msg = verify_completion(&pair(&fx), &run)
-        .expect_err("work mismatch")
-        .to_string();
+    params.dry_run = false;
+    params.yes = true;
+    push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("--yes");
+    assert_eq!(chid(&fx.work, "main@origin"), work_at);
+    assert_eq!(chid(&fx.bot, "main@origin"), agent_at);
+    let remote = crate::jj::remote_bookmark_targets(&fx.work, "origin").expect("remote");
     assert!(
-        msg.contains("work bookmark") && msg.contains("zzzzzzzzzzzz"),
-        "{msg}"
+        remote.contains_key("fresh"),
+        "a new bookmark below the working copy is offered"
+    );
+    assert!(
+        !remote.contains_key("parked"),
+        "one set aside elsewhere is not"
     );
 
-    let run = completion_run(work_chid.clone(), "zzzzzzzzzzzz".to_string());
-    let msg = verify_completion(&pair(&fx), &run)
-        .expect_err("agent mismatch")
-        .to_string();
-    assert!(
-        msg.contains("agent bookmark") && msg.contains("zzzzzzzzzzzz"),
-        "{msg}"
-    );
-
-    fs::write(fx.work.join("dirty.txt"), "uncommitted").expect("write dirty");
-    let run = completion_run(work_chid, agent_chid);
-    let msg = verify_completion(&pair(&fx), &run)
-        .expect_err("dirty")
-        .to_string();
-    assert!(msg.contains("uncommitted changes"), "{msg}");
+    // A published commit rewritten: its push is no forward move, so a
+    // bare push does not offer it, and `--yes` on one sends nothing.
+    let published = cid(&fx.work, "main@origin");
+    fs::write(fx.work.join("fix.txt"), "a fix after the push").expect("write");
+    jj_ok(&fx.work, &["squash", "--ignore-immutable"]);
+    push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("nothing offered");
+    assert_eq!(cid(&fx.work, "main@origin"), published);
 }
 
-/// Rerunning a completed push is safe and changes nothing: the plan
-/// finds the pair published, the journal folds or is nothing, and
-/// jj's push reports nothing to do.
+/// A push with nothing to send says so and changes nothing, so a rerun
+/// is safe.
 #[test]
-fn push_rerun_after_completion_is_a_noop() {
+fn push_rerun_is_up_to_date() {
     let fx = Fixture::new("push-rerun");
-    make_pair(&fx, "feat: once", false);
+    make_pair(&fx, "feat: once", true);
     push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params()).expect("first push");
-    let work_after = cid(&fx.work, "main");
-    let bot_after = cid(&fx.bot, "main");
+    let work_after = cid(&fx.work, "main@origin");
+    let bot_after = cid(&fx.bot, "main@origin");
 
     push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params()).expect("rerun");
 
-    assert_eq!(cid(&fx.work, "main"), work_after);
-    assert_eq!(cid(&fx.bot, "main"), bot_after);
-    assert_eq!(desc_first_line(&fx.work, "main"), "feat: once");
+    assert_eq!(cid(&fx.work, "main@origin"), work_after);
+    assert_eq!(cid(&fx.bot, "main@origin"), bot_after);
 }
 
-/// The halves: `-s w` publishes the work commit and leaves the agent
-/// repo alone, and `-s a` after it completes the agent half, the
-/// by-hand remainder of a run that stopped after push-work.
+/// One repo at a time: `-s w` sends the work bookmark and leaves the
+/// agent-repo alone, and `-s a` sends the agent-repo's.
 #[test]
-fn push_halves_publish_one_side_each() {
-    let fx = Fixture::new("push-halves");
-    let (work_at, agent_at) = make_pair(&fx, "feat: in halves", false);
-    let bot_main_before = cid(&fx.bot, "main");
+fn push_of_one_repo_sends_that_repo_alone() {
+    let fx = Fixture::new("push-one-repo");
+    let (work_at, agent_at) = make_pair(&fx, "feat: one at a time", true);
+    let bot_origin = cid(&fx.bot, "main@origin");
 
     push_in(
         &mut test_ctx(),
@@ -572,15 +563,9 @@ fn push_halves_publish_one_side_each() {
         &Scope(vec![Side::Work]),
         &test_params(),
     )
-    .expect("work half");
-    assert_eq!(chid(&fx.work, "main"), work_at);
-    assert_eq!(cid(&fx.work, "main@origin"), cid(&fx.work, "main"));
-    assert_eq!(
-        cid(&fx.bot, "main"),
-        bot_main_before,
-        "the agent repo is untouched"
-    );
-    assert!(!is_empty(&fx.bot, "@"));
+    .expect("the work-repo");
+    assert_eq!(chid(&fx.work, "main@origin"), work_at);
+    assert_eq!(cid(&fx.bot, "main@origin"), bot_origin, "not the agent's");
 
     push_in(
         &mut test_ctx(),
@@ -588,65 +573,17 @@ fn push_halves_publish_one_side_each() {
         &Scope(vec![Side::Bot]),
         &test_params(),
     )
-    .expect("agent half");
-    assert_eq!(chid(&fx.bot, "main"), agent_at);
-    assert_eq!(cid(&fx.bot, "main@origin"), cid(&fx.bot, "main"));
+    .expect("the agent-repo");
+    assert_eq!(chid(&fx.bot, "main@origin"), agent_at);
 }
 
-/// The halves in the order the pair is completed: `-s a` after
-/// `commit -s w` commits the journal as the partner and publishes
-/// `main`, mirroring the commit before it, and `-s w` then publishes
-/// the work commit, its trailer already naming the partner.
+/// `-s b` sends the work-repo first: a work push that fails leaves the
+/// agent-repo's `main` unsent, and a rerun once the remote is back
+/// sends both.
 #[test]
-fn push_agent_half_then_work_half() {
-    let fx = Fixture::new("push-agent-first");
-    let (work_at, agent_at) = make_pair(&fx, "feat: agent first", false);
-    let work_main_before = cid(&fx.work, "main");
-    let work_desc_before = description(&fx.work, "@-");
-
-    push_in(
-        &mut test_ctx(),
-        &pair(&fx),
-        &Scope(vec![Side::Bot]),
-        &test_params(),
-    )
-    .expect("agent half");
-    assert_eq!(chid(&fx.bot, "main"), agent_at);
-    assert_eq!(cid(&fx.bot, "main@origin"), cid(&fx.bot, "main"));
-    assert_eq!(
-        cid(&fx.work, "main"),
-        work_main_before,
-        "the work repo is untouched"
-    );
-
-    push_in(
-        &mut test_ctx(),
-        &pair(&fx),
-        &Scope(vec![Side::Work]),
-        &test_params(),
-    )
-    .expect("work half");
-    assert_eq!(chid(&fx.work, "main"), work_at);
-    assert_eq!(cid(&fx.work, "main@origin"), cid(&fx.work, "main"));
-    let work_desc = description(&fx.work, "main");
-    assert_eq!(
-        crate::desc_helpers::Trailers::of(&work_desc).ochids,
-        crate::desc_helpers::Trailers::of(&work_desc_before).ochids,
-        "no restamp: the trailer already names the partner"
-    );
-    assert!(
-        work_desc.contains("orepo: ") && !work_desc.contains("ocid:"),
-        "the trailers were final before the agent half ran:\n{work_desc}"
-    );
-}
-
-/// `-s b` publishes the work repo first: a work push that fails leaves
-/// the agent partner committed on the machine and its `main`
-/// unpublished, and a rerun once the remote is back publishes both.
-#[test]
-fn push_publishes_the_work_repo_first() {
+fn push_sends_the_work_repo_first() {
     let fx = Fixture::new("push-work-first");
-    let (work_at, agent_at) = make_pair(&fx, "feat: work first", false);
+    let (work_at, agent_at) = make_pair(&fx, "feat: work first", true);
     let bot_origin_before = cid(&fx.bot, "main@origin");
     let url = jj_ok(&fx.work, &["git", "remote", "list"])
         .split_whitespace()
@@ -660,14 +597,9 @@ fn push_publishes_the_work_repo_first() {
 
     push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params()).expect_err("work push fails");
     assert_eq!(
-        chid(&fx.bot, "@-"),
-        agent_at,
-        "the partner is committed locally"
-    );
-    assert_eq!(
         cid(&fx.bot, "main@origin"),
         bot_origin_before,
-        "the agent repo is not published before the work repo"
+        "the agent-repo is not sent before the work-repo"
     );
 
     jj_ok(&fx.work, &["git", "remote", "set-url", "origin", &url]);
@@ -677,7 +609,7 @@ fn push_publishes_the_work_repo_first() {
 }
 
 /// A push that would be forced, a published commit rewritten, is asked
-/// about before anything moves. The bookmark push alone refuses it,
+/// about before anything is sent. The bookmark push alone refuses it,
 /// with no terminal push refuses it and origin keeps what it had, and
 /// `--yes` rewrites it.
 #[test]
@@ -695,41 +627,102 @@ fn push_asks_before_a_forced_push() {
         .to_string();
     assert!(err.contains("would be forced"), "{err}");
 
-    let err = push_in(&mut test_ctx(), &pair(&fx), &work_only, &test_params())
+    let mut params = test_params();
+    params.bookmarks = vec!["main".to_string()];
+    let err = push_in(&mut test_ctx(), &pair(&fx), &work_only, &params)
         .expect_err("refused without a terminal")
         .to_string();
     assert!(
         err.contains("would be forced") && err.contains("--yes"),
         "{err}"
     );
+    assert!(
+        err.contains(
+            "'main' has diverged from origin, and the push would drop 1 commit only main@origin \
+             holds"
+        ),
+        "{err}"
+    );
     assert_eq!(cid(&fx.work, "main@origin"), published, "origin kept it");
 
-    let mut params = test_params();
     params.forced = ForcedPush::Yes;
     push_in(&mut test_ctx(), &pair(&fx), &work_only, &params).expect("--yes forces it");
     assert_ne!(cid(&fx.work, "main@origin"), published);
     assert_eq!(cid(&fx.work, "main@origin"), cid(&fx.work, "@-"));
 }
 
-/// A dry run plans and prints, and moves nothing.
+/// A bookmark stands against origin's one of five ways: new there, up
+/// to date, ahead, behind, or diverged, the last two counting the
+/// commits the push would drop from origin.
 #[test]
-fn push_dry_run_changes_nothing() {
+fn a_bookmarks_standing_tells_behind_from_diverged() {
+    let fx = Fixture::new("push-standing");
+    let work = &fx.work;
+    fs::write(work.join("a.txt"), "a\n").expect("write");
+    jj_ok(work, &["commit", "-m", "feat: a"]);
+    fs::write(work.join("b.txt"), "b\n").expect("write");
+    jj_ok(work, &["commit", "-m", "feat: b"]);
+    jj_ok(work, &["bookmark", "set", "main", "-r", "@-"]);
+    jj_ok(work, &["git", "push", "--bookmark", "main"]);
+    let (a, b) = (cid(work, "@--"), cid(work, "@-"));
+    jj_ok(work, &["new", &a]);
+    fs::write(work.join("c.txt"), "c\n").expect("write");
+    jj_ok(work, &["commit", "-m", "feat: c"]);
+    let c = cid(work, "@-");
+    jj_ok(work, &["new", &b]);
+    fs::write(work.join("d.txt"), "d\n").expect("write");
+    jj_ok(work, &["commit", "-m", "feat: d"]);
+    let d = cid(work, "@-");
+
+    assert_eq!(standing(work, "fresh", &b).expect("new"), Standing::New);
+    assert_eq!(
+        standing(work, "main", &b).expect("same"),
+        Standing::UpToDate
+    );
+    assert_eq!(standing(work, "main", &d).expect("ahead"), Standing::Ahead);
+    assert_eq!(
+        standing(work, "main", &a).expect("behind"),
+        Standing::Behind(1)
+    );
+    assert_eq!(
+        standing(work, "main", &c).expect("diverged"),
+        Standing::Diverged(1)
+    );
+    assert!(!Standing::Ahead.forced());
+    assert!(Standing::Behind(1).forced() && Standing::Diverged(1).forced());
+}
+
+/// A named bookmark that is up to date is said to be, and the push
+/// succeeds, sending nothing.
+#[test]
+fn a_named_bookmark_up_to_date_succeeds() {
+    let fx = Fixture::new("push-named-current");
+    let work_only = Scope(vec![Side::Work]);
+    let before = cid(&fx.work, "main@origin");
+    let mut params = test_params();
+    params.bookmarks = vec!["main".to_string()];
+    push_in(&mut test_ctx(), &pair(&fx), &work_only, &params).expect("up to date");
+    assert_eq!(cid(&fx.work, "main@origin"), before);
+}
+
+/// A dry run checks and prints, and sends nothing.
+#[test]
+fn push_dry_run_sends_nothing() {
     let fx = Fixture::new("push-dry-run");
-    make_pair(&fx, "feat: dry", false);
-    let work_main = cid(&fx.work, "main");
-    let bot_main = cid(&fx.bot, "main");
+    make_pair(&fx, "feat: dry", true);
+    let work_origin = cid(&fx.work, "main@origin");
+    let bot_origin = cid(&fx.bot, "main@origin");
     let mut params = test_params();
     params.dry_run = true;
     push_in(&mut test_ctx(), &pair(&fx), &both(), &params).expect("dry run");
-    assert_eq!(cid(&fx.work, "main"), work_main);
-    assert_eq!(cid(&fx.bot, "main"), bot_main);
-    assert!(!is_empty(&fx.bot, "@"), "the journal is still in @");
+    assert_eq!(cid(&fx.work, "main@origin"), work_origin);
+    assert_eq!(cid(&fx.bot, "main@origin"), bot_origin);
 }
 
-/// `-s p` publishes a plain repo's `@-` on its bookmark, no trailer
-/// asked for, and new work in `@` stays there.
+/// `-s p` sends a plain repo's bookmark, no trailer asked for, and new
+/// work in `@` stays there.
 #[test]
-fn push_por_publishes_the_commit_on_its_bookmark() {
+fn push_por_sends_the_bookmark() {
     let fx = FixturePor::new("push-por");
     fs::write(fx.work.join("plain.txt"), "plain").expect("write");
     let at = chid(&fx.work, "@");
@@ -746,6 +739,7 @@ fn push_por_publishes_the_commit_on_its_bookmark() {
         same_version: false,
         land_follows: false,
         forced: crate::common::ForcedPush::Refuse,
+        agent_bookmark: None,
         no_url_trailer: false,
     };
     commit(&mut test_ctx(), &params).expect("plain commit");
@@ -755,7 +749,14 @@ fn push_por_publishes_the_commit_on_its_bookmark() {
     params.scope = RepoScope::Por;
     params.repo = Some(fx.work.clone());
     push(&mut test_ctx(), &params).expect("push -s p");
-    assert_eq!(chid(&fx.work, "main"), at);
+    assert_eq!(chid(&fx.work, "main@origin"), at);
     assert_eq!(cid(&fx.work, "main@origin"), cid(&fx.work, "main"));
     assert!(!is_empty(&fx.work, "@"), "@ keeps its work");
+
+    // A plain repo has no repo labels.
+    params.bookmarks = vec!["w#main".to_string()];
+    let err = push(&mut test_ctx(), &params)
+        .expect_err("a label refused")
+        .to_string();
+    assert!(err.contains("a plain repo has none: `-b main`"), "{err}");
 }

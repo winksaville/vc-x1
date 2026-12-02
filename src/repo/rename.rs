@@ -1348,6 +1348,7 @@ fn commit_edits(
         same_version: true,
         land_follows: false,
         forced: crate::common::ForcedPush::Refuse,
+        agent_bookmark: None,
     };
     crate::commit::commit(ctx, &cp).map_err(|e| {
         format!(

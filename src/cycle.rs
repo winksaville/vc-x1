@@ -99,10 +99,10 @@ pub enum CycleCommand {
         \x20   all. With no commit the work @ is committed now, a one-off. On a\n\
         \x20   cycle closed and not landed, the closing is squashed in with the\n\
         \x20   rungs, converting it, refused when the trapezoid's target has\n\
-        \x20   moved since. --body is required, the commit holding the work,\n\
-        \x20   unless --default-body asks for the pointer at the record, and\n\
-        \x20   an agent commit `main@origin` reaches is rewritten only with\n\
-        \x20   --yes.\n\n\
+        \x20   moved since. --body is required, each a paragraph, the commit\n\
+        \x20   holding the work, unless --default-body asks for the pointer\n\
+        \x20   at the record, and an agent commit `main@origin` reaches is\n\
+        \x20   rewritten only with --yes.\n\n\
         A trapezoid's or a linear closing is titled the cycle title plus\n\
         \" closing\" with `[closing] body`, unless --title or --body is given,\n\
         and refused with no opening committed. --join REV,... joins other\n\
@@ -293,10 +293,11 @@ pub struct PlanCommitArgs {
     )]
     pub scope: Option<RepoScope>,
 
-    /// The opening's body, or @PATH to read it from a file [default:
-    /// `[opening] body`]
+    /// The opening's body, or @PATH to read it from a file, repeated a
+    /// paragraph each, and wrapped at 75 columns [default: `[opening]
+    /// body`]
     #[arg(long, value_name = "STR|@PATH")]
-    pub body: Option<String>,
+    pub body: Vec<String>,
 
     /// Publish the cycle's bookmark once committed, a draft push
     #[arg(long)]
@@ -315,7 +316,7 @@ pub struct PlanCommitArgs {
 pub struct CloseArgs {
     /// The target, the trapezoid's first parent, read where it is now:
     /// required for a trapezoid, the default shape
-    #[arg(value_name = "TARGET")]
+    #[arg(value_name = "TARGET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
     pub target: Option<String>,
 
     /// Make the cycle one commit: its rungs, and a closing already made,
@@ -340,10 +341,10 @@ pub struct CloseArgs {
     pub title: Option<String>,
 
     /// The commit's body, the problem and its solution, or @PATH to
-    /// read it from a file [default: `[closing] body` for a ladder's
-    /// closing]
+    /// read it from a file, repeated a paragraph each, and wrapped at 75
+    /// columns [default: `[closing] body` for a ladder's closing]
     #[arg(long, value_name = "STR|@PATH")]
-    pub body: Option<String>,
+    pub body: Vec<String>,
 
     /// With --squash, give the one commit the default body, `[closing]
     /// body`, a pointer at the record, in place of --body
@@ -406,7 +407,7 @@ pub struct CloseArgs {
 #[derive(Args, Debug)]
 pub struct LandArgs {
     /// The target, the bookmark the cycle lands on
-    #[arg(value_name = "TARGET")]
+    #[arg(value_name = "TARGET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
     pub target: String,
 
     #[command(flatten)]
@@ -424,9 +425,9 @@ pub struct LandArgs {
     pub title: Option<String>,
 
     /// With `--merge`, the merge commit's body, or @PATH to read it from
-    /// a file
+    /// a file, repeated a paragraph each, and wrapped at 75 columns
     #[arg(long, value_name = "STR|@PATH", requires = "merge")]
-    pub body: Option<String>,
+    pub body: Vec<String>,
 
     /// Which side of the cycle's bookmark is kept: `local`, `remote`, or
     /// `both`, none deleted
@@ -642,16 +643,13 @@ fn rung_params(
     agent: Option<PathBuf>,
     scope: Option<&RepoScope>,
     title: Option<&str>,
-    body: Option<&str>,
+    body: &[String],
     push: bool,
     same_version: bool,
     yes: bool,
     label: &str,
 ) -> Result<CommitRung, String> {
-    let body = match body {
-        Some(b) => Some(crate::desc_helpers::read_body(b, label)?),
-        None => None,
-    };
+    let body = crate::desc_helpers::read_bodies(body, label)?;
     if title.is_some_and(|t| t.trim().is_empty())
         || body.as_deref().is_some_and(|b| b.trim().is_empty())
     {
@@ -683,7 +681,7 @@ fn plan_params(a: &PlanArgs) -> Result<CycleParams, String> {
                 agent,
                 c.scope.as_ref(),
                 None,
-                c.body.as_deref(),
+                &c.body,
                 c.push,
                 c.same_version,
                 // The opening is the cycle's first push, so none is
@@ -764,7 +762,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
              plain repo"
         ));
     }
-    if a.squash && a.body.is_none() && !a.default_body {
+    if a.squash && a.body.is_empty() && !a.default_body {
         return Err(format!(
             "{label}: the one commit holds the work, so it gives --body, its problem and \
              solution, or --default-body for the pointer at the record"
@@ -806,7 +804,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
         agent,
         a.scope.scope.as_ref(),
         a.title.as_deref(),
-        a.body.as_deref(),
+        &a.body,
         // With a Land the push is the Land's, the target's.
         a.push && land.is_none(),
         a.same_version,
@@ -839,10 +837,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
 /// `cycle land`'s params.
 fn land_params(a: &LandArgs) -> Result<CycleParams, String> {
     let (running, agent) = a.at.running()?;
-    let body = match &a.body {
-        Some(b) => Some(crate::desc_helpers::read_body(b, "cycle land")?),
-        None => None,
-    };
+    let body = crate::desc_helpers::read_bodies(&a.body, "cycle land")?;
     Ok(CycleParams::Land(LandCycle {
         agent: publish_scope(a.scope.scope.as_ref(), agent, "cycle land")?,
         running,
@@ -936,6 +931,21 @@ fn with_pointer(body: &str, cycle: &str) -> String {
     )
 }
 
+/// A work rung's body with the pointer to its record, `See details in
+/// TODO.md:` and the rung's heading, added as its own paragraph when the
+/// body does not end with the heading already.
+fn with_rung_pointer(body: &str, title: &str) -> String {
+    let heading = format!("##### {title}");
+    let body = body.trim_end();
+    if body.ends_with(&heading) {
+        return body.to_string();
+    }
+    format!(
+        "{body}\n\nSee details in {}:\n{heading}",
+        crate::commit::RECORD
+    )
+}
+
 /// The params of the commit a stage makes, `vc-x1 commit`'s: the pair
 /// or the plain repo, the description, and the cycle's bookmark the
 /// one advanced.
@@ -969,6 +979,9 @@ fn commit_params(
         same_version: c.same_version,
         land_follows: false,
         forced: c.forced,
+        // A cycle's command names the agent-repo's bookmark, as it
+        // names the cycle's in the work-repo.
+        agent_bookmark: Some(crate::pair::AGENT_BOOKMARK.to_string()),
     }
 }
 
@@ -1035,7 +1048,8 @@ fn commit_rung(
         .into());
     }
     let body = match (&c.body, first) {
-        (Some(b), _) => b.clone(),
+        (Some(b), true) => b.clone(),
+        (Some(b), false) => with_rung_pointer(b, &title),
         (None, true) => opening_body(work, &cycle)?,
         (None, false) => {
             return Err(
@@ -1971,32 +1985,32 @@ fn push(ctx: &mut Context, p: &PushCycle) -> Result<(), Box<dyn std::error::Erro
             path.display()
         )
     })?;
-    let scope = match &p.agent {
-        Some(_) => RepoScope::Sides(crate::options_flags::scope::Scope(vec![
-            crate::options_flags::scope::Side::Work,
-            crate::options_flags::scope::Side::Bot,
-        ])),
-        None => RepoScope::Por,
-    };
     let publish = |ctx: &mut Context, name: &str| -> Result<(), Box<dyn std::error::Error>> {
-        // At the work `@-` the pair goes out with it, and elsewhere the
-        // bookmark alone, where it is.
+        // A target's push never forces, and a draft's forced push is
+        // `vc-x1 push`'s to ask about.
+        let opts = crate::push::PushOpts {
+            cmd: label,
+            forced: crate::common::ForcedPush::Refuse,
+            asked: false,
+            dry_run: r.dry_run,
+        };
+        let Some(agent) = &p.agent else {
+            return crate::push::push_bookmarks(ctx, &[crate::push::Send::new(work, name)], opts);
+        };
+        let pair = crate::pair::Pair {
+            work: r.work.clone(),
+            agent: agent.clone(),
+        };
+        // The stage places what it sends: the agent `main` goes to the
+        // partner of the work `@-` when the bookmark is there, for a
+        // pair made before a commit placed it.
         let at_head = jj::local_bookmarks_at(work, "@-")?
             .iter()
             .any(|b| b == name);
-        crate::push::push(
-            ctx,
-            &crate::push::PushParams {
-                revision: (!at_head).then(|| name.to_string()),
-                bookmark: at_head.then(|| name.to_string()),
-                repo: Some(r.work.clone()),
-                scope: scope.clone(),
-                step: false,
-                dry_run: r.dry_run,
-                yes: true,
-                forced: crate::common::ForcedPush::Refuse,
-            },
-        )
+        if at_head && !r.dry_run {
+            crate::pair::place_agent_main(ctx, &pair)?;
+        }
+        crate::push::push_pair(ctx, &pair, name, crate::pair::AGENT_BOOKMARK, opts)
     };
     let remote = jj::remote_bookmark_targets(work, "origin")?;
     // A draft: a cycle in progress, or one closed whose bookmark stands.
@@ -2640,23 +2654,43 @@ mod tests {
         );
     }
 
-    /// A work rung gives its title, a rung heading, and its body, and
-    /// the ladder in its commit shows it done.
+    /// A work rung gives its title, a rung heading, and its body, one
+    /// `--body` a paragraph, the pointer to its record added, and the
+    /// ladder in its commit shows it done.
     #[test]
     fn a_work_rung_is_committed_under_its_heading() {
         let fx = planned("cycle-commit-rung");
         commit(&fx.work, &[]).expect("the opening");
+        // A bookmark of the user's beside the agent `main`, which a
+        // plain commit could not choose between.
+        jj_ok(&fx.bot, &["bookmark", "create", "marker", "-r", "@-"]);
+        let marker = crate::test_helpers::chid(&fx.bot, "marker");
         fs::write(fx.work.join("work.txt"), "the rung's work\n").expect("write");
         let rung = [
             "--title",
             "feat: one rung",
             "--body",
-            "Why.\n\nSolution: how.",
+            "Why.",
+            "--body",
+            "Solution: how.",
         ];
         commit(&fx.work, &rung).expect("the rung");
+        assert_eq!(
+            crate::test_helpers::chid(&fx.bot, "main"),
+            crate::test_helpers::chid(&fx.bot, "@-"),
+            "a cycle's command names the agent main, and advances it unpushed"
+        );
+        assert_eq!(
+            crate::test_helpers::chid(&fx.bot, "marker"),
+            marker,
+            "the user's is left"
+        );
         let desc = description(&fx.work, "@-");
         assert!(
-            desc.starts_with("feat: one rung\n\nWhy.\n\nSolution: how.\n"),
+            desc.starts_with(
+                "feat: one rung\n\nWhy.\n\nSolution: how.\n\nSee details in TODO.md:\n##### \
+                 feat: one rung\n"
+            ),
             "{desc}"
         );
         assert!(
@@ -2769,7 +2803,7 @@ mod tests {
                 &["log", "-r", "@", "--no-graph", "-T", "change_id.short(12)"]
             ),
             agent_at,
-            "the agent @ is left for push"
+            "the agent @ is left uncommitted"
         );
 
         let por = crate::test_helpers::FixturePor::new("cycle-commit-por");
@@ -3745,8 +3779,8 @@ mod tests {
         crate::push::push(
             &mut test_ctx(),
             &crate::push::PushParams {
-                revision: Some("main".to_string()),
-                bookmark: None,
+                revisions: vec!["w#main".to_string(), "a#main".to_string()],
+                bookmarks: Vec::new(),
                 repo: Some(fx.work.clone()),
                 scope: RepoScope::Sides(crate::options_flags::scope::Scope(vec![
                     crate::options_flags::scope::Side::Work,

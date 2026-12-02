@@ -666,14 +666,11 @@ fn a_rename_of_the_agent_side_alone() {
             .args(["sync", "-s", "b", "--dry-run"])
             .current_dir(&ws.root),
     ));
-    assert!(out.contains("ahead"), "--local pushes nothing: {out}");
-
-    let out = text(&run_ok(
-        fx.cmd()
-            .args(["sync", "-s", "b", "--dry-run"])
-            .current_dir(&ws.root),
-    ));
-    assert!(out.contains("up to date"), "{out}");
+    // Both sides: the pair's commit places the agent `main` as well.
+    assert!(
+        out.contains("ahead") && !out.contains("up to date"),
+        "--local pushes nothing: {out}"
+    );
 }
 
 /// CURRENT says the side with no `-s`, the agent directory the agent

@@ -97,7 +97,8 @@ pub enum Partner {
     /// published commit, and rides the next agent commit. Its id.
     Published(String),
     /// The agent `@` is the change the work commit names (`commit
-    /// -s w`): the journal is the partner, for push to commit. Its id.
+    /// -s w`): the journal is the partner, not committed yet, which
+    /// `commit -s a --covers` or a Land commits. Its id.
     Pending(String),
     /// Neither: the agent repo changed since the commit, so the work
     /// commit names a change that is no longer the partner.
@@ -125,6 +126,47 @@ pub fn partner(pair: &Pair, work: &WorkCommit) -> Result<Partner, Box<dyn std::e
             agent_at,
         }
     })
+}
+
+/// The bookmark the cycle protocol keeps the agent-repo's history on.
+/// A cycle's commands name it, as they name the cycle's bookmark in the
+/// work-repo, and a plain `commit` takes the nearest in either repo.
+pub const AGENT_BOOKMARK: &str = "main";
+
+/// Place the agent `main` at the partner of the work `@-`, the agent
+/// `@-`, when that commit is made, so a cycle's command that pushes
+/// the pair has put its own bookmark where the push finds it. True when
+/// it moved. A work `@-` that is no pair's commit, or whose partner is
+/// not committed yet, moves nothing.
+pub fn place_agent_main(
+    ctx: &mut crate::context::Context,
+    pair: &Pair,
+) -> Result<bool, Box<dyn std::error::Error>> {
+    let Some(work) = work_commit(pair)? else {
+        return Ok(false);
+    };
+    let (Partner::Committed(at) | Partner::Published(at)) = partner(pair, &work)? else {
+        return Ok(false);
+    };
+    set_agent_bookmark(ctx, &pair.agent, AGENT_BOOKMARK, &at)
+}
+
+/// Set the agent-repo's bookmark `name` at the agent commit `at`, a
+/// change id, as the commit that makes an agent commit does, pushed or
+/// not, so a push made later finds the pair's links reachable. True
+/// when it moved.
+pub fn set_agent_bookmark(
+    ctx: &mut crate::context::Context,
+    agent: &Path,
+    name: &str,
+    at: &str,
+) -> Result<bool, Box<dyn std::error::Error>> {
+    if jj::local_bookmark_exists(agent, name)? && jj::chid_of(agent, name)? == at {
+        return Ok(false);
+    }
+    info!("commit: advance the agent '{name}' to the agent commit {at}, locally");
+    ctx.session(agent)?.bookmark_set(name, at)?;
+    Ok(true)
 }
 
 /// One repo's `jj op` id, captured before a half's first mutation,
@@ -234,6 +276,29 @@ mod tests {
         snapshots.restore(&pair, "test", err.as_ref());
         assert_eq!(cid(&fx.work, "main"), main_work_start);
         assert_eq!(cid(&fx.bot, "main"), main_bot_start);
+    }
+
+    /// The agent `main` is placed at a committed partner and nowhere
+    /// else: a pending partner, the agent `@`, moves nothing, and a
+    /// second call finds it placed.
+    #[test]
+    fn the_agent_main_is_placed_at_a_committed_partner() {
+        let fx = Fixture::new("pair-place");
+        let pair = resolve_pair(Some(&fx.work)).expect("pair");
+        let mut ctx = crate::test_helpers::test_ctx();
+        let main_start = cid(&fx.bot, "main");
+        let agent_at = chid(&fx.bot, "@");
+        let desc = format!("feat: x\n\nochid: https://example.com/o/r.agent-session#{agent_at}\n");
+        jj_ok(&fx.work, &["commit", "-m", &desc]);
+        assert!(!place_agent_main(&mut ctx, &pair).expect("pending"));
+        assert_eq!(cid(&fx.bot, "main"), main_start, "a pending partner");
+
+        let work_chid = chid(&fx.work, "@-");
+        let desc = format!("feat: x\n\nochid: https://example.com/o/r#{work_chid}\n");
+        jj_ok(&fx.bot, &["commit", "-m", &desc]);
+        assert!(place_agent_main(&mut ctx, &pair).expect("committed"));
+        assert_eq!(cid(&fx.bot, "main"), cid(&fx.bot, "@-"));
+        assert!(!place_agent_main(&mut ctx, &pair).expect("placed"));
     }
 
     /// A URL-form trailer on the work `@-` names the same partner the

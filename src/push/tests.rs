@@ -22,9 +22,9 @@ fn parse(args: &[&str]) -> Result<PushArgs, String> {
 #[test]
 fn parse_defaults_and_scope_optional() {
     let a = parse(&["test", "-s", "b"]).unwrap();
-    assert!(a.bookmark.is_none());
-    assert!(a.revision.is_none());
-    assert!(a.retired.is_none());
+    assert!(a.bookmark.is_empty());
+    assert!(a.revision.is_empty());
+    assert!(a.positional.is_empty());
     assert!(a.repo.is_none());
     assert_eq!(
         a.scope,
@@ -36,26 +36,107 @@ fn parse_defaults_and_scope_optional() {
     assert!(parse(&["test"]).unwrap().scope.is_none());
 }
 
-/// `-r` and `--bookmark` are flags, each its own param.
+/// `-b` and `-r` are repeatable, `-b` taking a comma-separated list
+/// too, each value `NAME` or `NAME=REV`, and each its own param.
 #[test]
-fn parse_revision_and_bookmark() {
-    let a = parse(&["test", "-s", "w", "-r", "@-", "--bookmark", "dev"]).unwrap();
+fn parse_bookmarks_and_revisions() {
+    let a = parse(&[
+        "test",
+        "-s",
+        "w",
+        "-r",
+        "@-",
+        "-b",
+        "dev,rel=abc",
+        "--bookmark",
+        "main",
+        "-r",
+        "a | b",
+    ])
+    .unwrap();
     let p = PushParams::from(&a);
-    assert_eq!(p.revision.as_deref(), Some("@-"));
-    assert_eq!(p.bookmark.as_deref(), Some("dev"));
+    assert_eq!(p.revisions, ["@-", "a | b"]);
+    assert_eq!(p.bookmarks, ["dev", "rel=abc", "main"]);
     let a = parse(&["test", "-s", "b", "--revision", "main"]).unwrap();
-    assert_eq!(PushParams::from(&a).revision.as_deref(), Some("main"));
+    assert_eq!(PushParams::from(&a).revisions, ["main"]);
 }
 
-/// The retired positional parses, hidden, and `to_params` refuses it,
-/// naming `-r` for what is no bookmark in the repo.
+/// The help names `-b`'s forms and the agent label, `-r`'s label, and says
+/// under `-s` that a push of both takes the work-repo's, the agent's `main` by default.
 #[test]
-fn the_retired_positional_is_refused_naming_its_flag() {
-    let a = parse(&["test", "-s", "b", "@-"]).unwrap();
-    assert_eq!(a.retired.as_deref(), Some("@-"));
-    let err = a.to_params().err().expect("refused");
-    assert!(err.contains("the positional is retired"), "{err}");
-    assert!(err.contains("`-r @-`"), "{err}");
+fn the_help_shows_the_forms_and_the_sides() {
+    use clap::CommandFactory;
+    // The lines wrap where the terminal's width says, so the text is
+    // read with its runs of white space made one space.
+    let help = Cli::command().render_help().to_string();
+    let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(help.contains("--bookmark <BOOKMARK>"), "{help}");
+    assert!(help.contains("`<NAME>=<REV>`"), "{help}");
+    assert!(help.contains("`a#<NAME>`"), "{help}");
+    assert!(help.contains("`w#<NAME>` saying so"), "{help}");
+    assert!(
+        help.contains("the one form that moves or makes a bookmark"),
+        "{help}"
+    );
+    assert!(help.contains("--revision <REVSET>"), "{help}");
+    assert!(help.contains("`a#<REVSET>`"), "{help}");
+    assert!(help.contains("`w#<REVSET>` saying so"), "{help}");
+    assert!(
+        help.contains("With `b` a `-b` or `-r` is the work-repo's, or the agent-repo's with `a#`, its `main` the default"),
+        "{help}"
+    );
+}
+
+/// A repo label opens a `-b` or a `-r`, short or long, and the rest is
+/// the value whole, a revset's own colons among it.
+#[test]
+fn a_label_opens_a_name_or_a_revset() {
+    assert_eq!(split_side("w#feat-x"), (Some(Side::Work), "feat-x"));
+    assert_eq!(split_side("work#rel=@-"), (Some(Side::Work), "rel=@-"));
+    assert_eq!(split_side("a#main"), (Some(Side::Bot), "main"));
+    assert_eq!(split_side("agent#@-"), (Some(Side::Bot), "@-"));
+    assert_eq!(split_side("w#w::@"), (Some(Side::Work), "w::@"));
+    assert_eq!(split_side("a#::@"), (Some(Side::Bot), "::@"));
+    assert_eq!(split_side("w#a#b"), (Some(Side::Work), "a#b"));
+    assert_eq!(split_side("main"), (None, "main"));
+    assert_eq!(split_side("w::@"), (None, "w::@"));
+    assert_eq!(split_side("w:main"), (None, "w:main"));
+    assert_eq!(split_side("wip#x"), (None, "wip#x"));
+}
+
+/// The guard on the label's mark: jj-lib parses no revset that opens
+/// with a repo label, so a value that opens with one reads one way. A
+/// jj-lib that gives `#` a meaning fails here, and the mark changes
+/// with it.
+#[test]
+fn no_revset_opens_with_a_repo_label() {
+    use jj_lib::revset::parse_program;
+    // The parser is jj-lib's: plain revsets parse.
+    for revset in ["@-", "main", "w::@", "::@", "feat-x", "a@origin"] {
+        assert!(parse_program(revset).is_ok(), "{revset}");
+    }
+    for (label, _) in LABELS {
+        for rest in ["", "@-", "main", "w::@", "::@", "feat-x", "(x)"] {
+            let spec = format!("{label}{rest}");
+            assert!(parse_program(&spec).is_err(), "jj-lib parses {spec}");
+        }
+    }
+}
+
+/// A positional is a `-b` value: any number of them, each a
+/// comma-separated list, labels and `=<REV>` among them, put before the
+/// `-b` values, and the help shows them.
+#[test]
+fn positionals_are_bookmarks() {
+    let a = parse(&["test", "feat-x", "a#wip,rel=@-", "-b", "main", "w#other"]).unwrap();
+    let p = a.to_params().expect("params");
+    assert_eq!(
+        p.bookmarks,
+        ["feat-x", "a#wip", "rel=@-", "w#other", "main"]
+    );
+    use clap::CommandFactory;
+    let help = Cli::command().render_help().to_string();
+    assert!(help.contains("[BOOKMARK]..."), "{help}");
 }
 
 /// The description flags and the stage switch retired with the
@@ -93,16 +174,4 @@ fn parse_switches_and_repo() {
     assert_eq!(a.scope, Some(RepoScope::Por));
     assert_eq!(a.repo, Some(PathBuf::from("../other")));
     assert!(a.step && a.dry_run && a.yes);
-}
-
-/// The partner's text is the work description without its trailer.
-#[test]
-fn without_trailers_strips_the_ochid_lines() {
-    let desc = "feat: x\n\nBody.\n\nochid: /.claude/abc\n";
-    assert_eq!(without_trailers(desc), "feat: x\n\nBody.");
-    assert_eq!(without_trailers("feat: y\n"), "feat: y");
-    let desc = "feat: x\n\nBody.\n\nochid: https://h/o/r#abc\nocid: https://h/o/r/commit/xxxx\n";
-    assert_eq!(without_trailers(desc), "feat: x\n\nBody.");
-    let desc = "feat: x\n\nBody.\n\norepo: https://h/o/r\nochid: abc\n";
-    assert_eq!(without_trailers(desc), "feat: x\n\nBody.");
 }

@@ -79,9 +79,7 @@ use crate::desc_helpers::{
 };
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
-use crate::options_flags::scope::{
-    REPO_SCOPE_FORMS, RepoScope, SCOPE_DEFAULT, Scope, Side, repo_scope_parser,
-};
+use crate::options_flags::scope::{REPO_SCOPE_FORMS, RepoScope, SCOPE_DEFAULT, repo_scope_parser};
 use crate::pair::{Pair, Snapshots, resolve_pair};
 use crate::subcommand::SubcommandRunner;
 
@@ -125,9 +123,10 @@ pub struct CommitArgs {
     pub title: Option<String>,
 
     /// Commit body, the problem and its solutions, or @PATH to read
-    /// it from a file
+    /// it from a file, repeated a paragraph each, and wrapped at 75
+    /// columns
     #[arg(long, value_name = "STR|@PATH", required = true)]
-    pub body: Option<String>,
+    pub body: Vec<String>,
 
     /// Retired: the opening, now `rung commit`, refused naming it.
     #[arg(long = "opening", value_name = "RETIRED", hide = true, num_args = 0..=1)]
@@ -143,7 +142,12 @@ pub struct CommitArgs {
 
     /// The bookmark to advance to the work commit, locally, any on the
     /// work commit's line, at or below it [default: the line's nearest]
-    #[arg(long, value_name = "NAME", conflicts_with = "no_advance")]
+    #[arg(
+        long,
+        value_name = "NAME",
+        conflicts_with = "no_advance",
+        add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names)
+    )]
     pub bookmark: Option<String>,
 
     /// Leave the line's bookmark where it is, rather than advancing it
@@ -166,10 +170,13 @@ pub struct CommitArgs {
     #[arg(long)]
     pub no_url_trailer: bool,
 
-    /// With `-s a`, the work commits the agent commit covers, a revset
-    /// in the work repo taken as written: one `ochid:` each, oldest
-    /// first, and each must name the agent `@` already [default: none,
-    /// an unpaired commit]
+    /// With `-s a`, the agent commit for work commits made alone: after
+    /// `rung commit -s w` rungs, whose trailers name the agent `@`,
+    /// `commit -s a --covers 'main..@-'` commits the agent `@` as their
+    /// shared partner, one `ochid:` per work commit the revset names,
+    /// oldest first, the revset taken as written in the work-repo. Each
+    /// must name the agent `@` already, or nothing is made [default:
+    /// none, an unpaired commit]
     #[arg(long, value_name = "REVSET")]
     pub covers: Option<String>,
 
@@ -245,14 +252,28 @@ pub struct CommitParams {
     /// Who answers a push that would be forced: a stage's draft push
     /// asks, its `--yes` answering, and a plain commit's refuses.
     pub forced: crate::common::ForcedPush,
+    /// The agent-repo's bookmark an agent commit advances, named by a
+    /// cycle's command, which keeps the agent-repo's history on `main`.
+    /// `None` is the nearest, as in the work-repo.
+    pub agent_bookmark: Option<String>,
+}
+
+impl CommitParams {
+    /// The bookmark `--bookmark` names, if one.
+    fn bookmark_named(&self) -> Option<&str> {
+        match &self.advance {
+            Advance::Named(b) => Some(b),
+            Advance::Line | Advance::Off => None,
+        }
+    }
 }
 
 /// What `-s` resolved to.
 #[derive(Debug)]
 pub enum Target {
     /// A dual workspace's two repos, work then agent. With
-    /// `agent_now` the agent commit is made too, else it is left to
-    /// push, the work commit's trailer naming the agent `@` either
+    /// `agent_now` the agent commit is made too, else the agent `@`
+    /// is left uncommitted, the work commit's trailer naming it either
     /// way.
     Pair { pair: Pair, agent_now: bool },
     /// A plain repo with no partner.
@@ -285,6 +306,13 @@ impl TryFrom<&CommitArgs> for CommitParams {
                 "commit", value, "-r",
             ));
         }
+        if let Some(b) = a.bookmark.as_deref().filter(|b| b.contains('=')) {
+            return Err(format!(
+                "commit --bookmark: '{b}' names a commit, and a commit moves the bookmark onto the \
+                 commit it makes: pass the name alone. `vc-x1 push -b <NAME>=<REV>` puts a \
+                 bookmark on a commit"
+            ));
+        }
         let scope = crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "commit");
         if a.covers.is_some() && !matches!(&scope, RepoScope::Sides(s) if s.is_bot_only()) {
             return Err(
@@ -296,10 +324,7 @@ impl TryFrom<&CommitArgs> for CommitParams {
                 "commit -s a: -r is the work commit's, so the agent repo alone takes none".into(),
             );
         }
-        let body = match &a.body {
-            Some(b) => Some(crate::desc_helpers::read_body(b, "commit")?),
-            None => None,
-        };
+        let body = crate::desc_helpers::read_bodies(&a.body, "commit")?;
         if a.title.as_deref().is_some_and(|t| t.trim().is_empty())
             || body.as_deref().is_some_and(|b| b.trim().is_empty())
         {
@@ -351,6 +376,7 @@ impl TryFrom<&CommitArgs> for CommitParams {
             same_version: a.same_version,
             land_follows: false,
             forced: crate::common::ForcedPush::Refuse,
+            agent_bookmark: None,
         })
     }
 }
@@ -507,8 +533,10 @@ pub(crate) fn check_version(
 /// Make the pair: both change ids read from the working copies
 /// first, then the work commit with the agent's id in its trailer
 /// and, with `agent_now`, the agent commit with the work's id in
-/// its own. Without it the agent `@` is left for push to commit as
-/// the partner, its id already in the work commit's trailer.
+/// its own. Without it the agent `@` is left uncommitted, its id
+/// already in the work commit's trailer, for `commit -s a --covers` or
+/// a Land to commit. Each commit made advances its repo's bookmark,
+/// pushed or not.
 fn commit_pair(
     ctx: &mut Context,
     pair: &Pair,
@@ -530,6 +558,10 @@ fn commit_pair(
     )?;
     let text = description(params)?;
     let plan = plan_bookmarks(work, params, draft.as_ref())?;
+    let agent_plan = match agent_now {
+        true => plan_agent_bookmark(agent, params, None)?,
+        false => None,
+    };
     let work_at = draft.as_ref().map_or("@", |d| d.rev.as_str());
     let work_chid = jj::chid_of(work, work_at)?;
     let agent_chid = jj::chid_of(agent, "@")?;
@@ -562,15 +594,18 @@ fn commit_pair(
                 "commit: [dry-run] the agent commit {agent_chid}, in {}:\n{agent_desc}",
                 agent.display()
             );
+            if let Some(name) = &agent_plan {
+                info!("commit: [dry-run] advance the agent '{name}' to it, locally");
+            }
         } else {
             info!(
-                "commit: [dry-run] the agent @ {agent_chid} is left for push to commit as the partner"
+                "commit: [dry-run] the agent @ {agent_chid} is left uncommitted, for `commit -s \
+                 a --covers` or a Land"
             );
         }
         return push_after(
             ctx,
-            work,
-            Publish::Pair,
+            Publish::of(pair, agent_now, agent_plan.as_deref()),
             plan.advance.as_deref(),
             params,
             true,
@@ -604,6 +639,11 @@ fn commit_pair(
     }
     finish_bookmarks(ctx, work, &plan)?;
     if agent_now {
+        // Each commit advances its repo's bookmark, with `--push` or
+        // without: the work-repo's above, the agent-repo's here.
+        if let Some(name) = &agent_plan {
+            crate::pair::set_agent_bookmark(ctx, agent, name, &agent_chid)?;
+        }
         info!(
             "commit: the pair is made, review it with `vc-x1 show -s both {work_at} -R {}`",
             work.display()
@@ -611,14 +651,13 @@ fn commit_pair(
     } else {
         info!(
             "commit: the work half is made, its trailer naming the agent @ {agent_chid}, which \
-             push commits as the partner. Review it with `vc-x1 show -s work @- -R {}`",
+             `commit -s a --covers` or a Land commits. Review it with `vc-x1 show -s work @- -R {}`",
             work.display()
         );
     }
     push_after(
         ctx,
-        work,
-        Publish::Pair,
+        Publish::of(pair, agent_now, agent_plan.as_deref()),
         plan.advance.as_deref(),
         params,
         false,
@@ -776,44 +815,62 @@ impl RecordMove {
     }
 }
 
-/// Which push publishes a commit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What a commit's `--push` sends.
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Publish {
-    /// A pair, `push -s b`: the agent half completed as the partner,
-    /// the work bookmark published.
-    Pair,
-    /// A plain repo, `push -s p`.
-    Por,
+    /// Both repos, the links between them checked: the work bookmark,
+    /// and the agent bookmark the agent commit advanced, the nearest
+    /// when `--no-advance` moved none.
+    Pair { pair: Pair, agent: Option<String> },
+    /// The work-repo alone, `commit -s w`, whose agent commit is not
+    /// made yet.
+    Work(PathBuf),
+    /// A plain repo.
+    Por(PathBuf),
 }
 
 impl Publish {
-    /// The push's scope.
-    fn scope(self) -> RepoScope {
+    /// What a pair's commit sends: both repos when the agent commit is
+    /// made with it, else the work-repo alone.
+    fn of(pair: &Pair, agent_now: bool, agent: Option<&str>) -> Self {
+        if agent_now {
+            Publish::Pair {
+                pair: pair.clone(),
+                agent: agent.map(str::to_string),
+            }
+        } else {
+            Publish::Work(pair.work.clone())
+        }
+    }
+
+    /// The repo the work commit is in.
+    fn work(&self) -> &Path {
         match self {
-            Publish::Pair => RepoScope::Sides(Scope(vec![Side::Work, Side::Bot])),
-            Publish::Por => RepoScope::Por,
+            Publish::Pair { pair, .. } => &pair.work,
+            Publish::Work(repo) | Publish::Por(repo) => repo,
         }
     }
 }
 
-/// Push what was committed, as `vc-x1 push` would after it, when the
-/// commit asks: the bookmark advanced, or the line's when none was,
-/// and with `dry` the push's dry run, so a dry run shows it too. A
-/// draft below `@-` is kept local, since push publishes `@-`.
+/// Push what was committed when the commit asks, by the function
+/// `vc-x1 push` sends with: the bookmark advanced, or the nearest when
+/// none was, and with `dry` its dry run, so a dry run shows it too. A
+/// draft below `@-` is kept local, since the bookmark sent is the one
+/// at or below `@-`.
 fn push_after(
     ctx: &mut Context,
-    repo: &Path,
     publish: Publish,
     bookmark: Option<&str>,
     params: &CommitParams,
     dry: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let repo = publish.work();
     if let Some(rev) = &params.rev
         && !jj::matches(repo, &format!("({rev}) & (@ | @-)"))?
     {
         info!(
-            "commit: '{rev}' is below @-, which push publishes, so it is kept local: `vc-x1 push` \
-             publishes it once it takes a revision"
+            "commit: '{rev}' is below @-, whose bookmark a push sends, so it is kept local: \
+             `vc-x1 push -r` sends the bookmark at a commit"
         );
         return Ok(());
     }
@@ -821,32 +878,42 @@ fn push_after(
         if params.land_follows {
             info!("commit: kept local until the Land that follows publishes it");
         } else {
-            info!("commit: kept local, `vc-x1 push` publishes it");
+            info!("commit: kept local, `vc-x1 push` sends it");
         }
         return Ok(());
     }
-    let scope = publish.scope();
     info!("commit: push what was committed");
-    crate::push::push(
-        ctx,
-        &crate::push::PushParams {
-            revision: None,
-            bookmark: bookmark.map(str::to_string),
-            repo: Some(repo.to_path_buf()),
-            scope,
-            step: false,
-            dry_run: dry,
-            yes: true,
-            // A stage's draft push asks, since a squash into a pushed
-            // rung makes the next one forced, and a plain commit's
-            // refuses, `vc-x1 push` asking for it.
-            forced: params.forced,
-        },
-    )
+    // A stage's draft push asks before a forced one, since a squash
+    // into a pushed rung makes the next one forced, and a plain
+    // commit's refuses, `vc-x1 push` asking for it.
+    let opts = crate::push::PushOpts {
+        cmd: "commit",
+        forced: params.forced,
+        asked: false,
+        dry_run: dry,
+    };
+    let nearest = |repo: &Path| crate::squash_push::current_bookmark(repo, "@-");
+    let work_bookmark = match bookmark {
+        Some(b) => b.to_string(),
+        None => nearest(repo)?,
+    };
+    match &publish {
+        Publish::Pair { pair, agent } => {
+            let agent_bookmark = match agent {
+                Some(b) => b.clone(),
+                None => nearest(&pair.agent)?,
+            };
+            crate::push::push_pair(ctx, pair, &work_bookmark, &agent_bookmark, opts)
+        }
+        Publish::Work(repo) | Publish::Por(repo) => {
+            crate::push::push_bookmarks(ctx, &[crate::push::Send::new(repo, &work_bookmark)], opts)
+        }
+    }
 }
 
-/// Commit the agent repo alone: its `@` with the title and body,
-/// then its `main` set to it and pushed when the commit pushes.
+/// Commit the agent repo alone: its `@` with the title and body, its
+/// bookmark advanced to the commit, pushed or not, as a work commit
+/// advances the work-repo's, and pushed when the commit pushes.
 /// Unpaired it carries no trailer, and an `@` that is a work commit's
 /// pending partner keeps its change id, so the work commit's trailer
 /// still resolves, and a warning says the back-trailer is missing.
@@ -880,13 +947,17 @@ fn commit_agent(
         );
     }
     let push = params.push;
+    let bookmark = plan_agent_bookmark(agent, params, params.bookmark_named())?;
     if params.dry_run {
         info!(
             "commit: [dry-run] the agent commit {chid}, in {}:\n{text}",
             agent.display()
         );
+        if let Some(name) = &bookmark {
+            info!("commit: [dry-run] advance the agent '{name}' to it, locally");
+        }
         if push {
-            info!("commit: [dry-run] then set the agent main to it and push it");
+            info!("commit: [dry-run] then push it");
         }
         return Ok(());
     }
@@ -903,14 +974,68 @@ fn commit_agent(
         snapshot.restore("commit", e.as_ref());
         return Err(e);
     }
+    if let Some(name) = &bookmark {
+        crate::pair::set_agent_bookmark(ctx, agent, name, &chid)?;
+    }
     if !push {
-        info!("commit: kept local, `vc-x1 push -s a` publishes it");
+        info!("commit: kept local, `vc-x1 push -s a` sends it");
         return Ok(());
     }
-    info!("commit agent: set main to @- and push it");
-    let session = ctx.session(agent)?;
-    session.bookmark_set("main", "@-")?;
-    session.git_push_bookmark("main", crate::jj::Force::Refuse)
+    info!("commit: push what was committed");
+    let name = match bookmark {
+        Some(name) => name,
+        None => crate::squash_push::current_bookmark(agent, "@-")?,
+    };
+    crate::push::push_bookmarks(
+        ctx,
+        &[crate::push::Send::new(agent, &name)],
+        crate::push::PushOpts {
+            cmd: "commit",
+            forced: crate::common::ForcedPush::Refuse,
+            asked: false,
+            dry_run: false,
+        },
+    )
+}
+
+/// The agent-repo's bookmark an agent commit advances, resolved before
+/// anything is made: `named`, `-s a`'s `--bookmark`, which must be at
+/// or below the agent `@`, else the one a cycle's command names, else
+/// the nearest at or below the agent `@`, refused when there is none
+/// or several, as in the work-repo. `None` with `--no-advance`.
+fn plan_agent_bookmark(
+    agent: &Path,
+    params: &CommitParams,
+    named: Option<&str>,
+) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    if params.advance == Advance::Off {
+        return Ok(None);
+    }
+    if let Some(b) = named {
+        let on_line = jj::local_bookmarks_at(agent, "::@ & bookmarks()")?;
+        if !on_line.iter().any(|l| l == b) {
+            return Err(format!(
+                "commit --bookmark: '{b}' is not at or below the agent @ in {}, whose bookmarks \
+                 are {}",
+                agent.display(),
+                if on_line.is_empty() {
+                    "none".to_string()
+                } else {
+                    on_line.join(", ")
+                }
+            )
+            .into());
+        }
+        return Ok(Some(b.to_string()));
+    }
+    if let Some(b) = &params.agent_bookmark {
+        return Ok(Some(b.clone()));
+    }
+    Ok(Some(
+        crate::squash_push::current_bookmark(agent, "@").map_err(|e| {
+            format!("commit: the agent-repo: {e} with -s a --bookmark <NAME>, or pass --no-advance")
+        })?,
+    ))
 }
 
 /// The change ids of the work commits `revset` names, oldest first,
@@ -961,9 +1086,9 @@ fn description(params: &CommitParams) -> Result<String, Box<dyn std::error::Erro
 /// Finalize a single-step cycle's one commit in place, `cycle
 /// --close`'s squash of the closing into the opening: fold the work
 /// `@` into `@-` and give it `title` and `body`, its trailer kept, so
-/// its change id and its partner stand. The agent `@` is left for push,
-/// which commits or folds it as the partner. The line's bookmark
-/// follows the rewrite.
+/// its change id and its partner stand. The agent `@` is left as it
+/// is, what it holds going into the next agent commit. The line's
+/// bookmark follows the rewrite.
 pub(crate) fn finalize(
     ctx: &mut Context,
     repo: &Path,
@@ -1024,7 +1149,7 @@ pub(crate) fn finalize(
         return Err(e);
     }
     info!(
-        "commit: the single-step cycle's one commit is finalized, the agent @ left for push. \
+        "commit: the single-step cycle's one commit is finalized, the agent @ left as it is. \
          Review it with `vc-x1 show -s work @- -R {}`",
         repo.display()
     );
@@ -1145,8 +1270,7 @@ fn commit_por(
         }
         return push_after(
             ctx,
-            repo,
-            Publish::Por,
+            Publish::Por(repo.to_path_buf()),
             plan.advance.as_deref(),
             params,
             true,
@@ -1174,8 +1298,7 @@ fn commit_por(
     finish_bookmarks(ctx, repo, &plan)?;
     push_after(
         ctx,
-        repo,
-        Publish::Por,
+        Publish::Por(repo.to_path_buf()),
         plan.advance.as_deref(),
         params,
         false,
@@ -1231,9 +1354,21 @@ mod tests {
         assert!(err.contains("--title"), "{err}");
         let fx = Fixture::new("commit-blank");
         let mut a = args("b", &fx.work);
-        a.body = Some("  \n".to_string());
+        a.body = vec!["  \n".to_string()];
         let err = CommitParams::try_from(&a).unwrap_err();
         assert!(err.contains("non-empty"), "{err}");
+    }
+
+    /// `--bookmark` takes a name alone: push's `<NAME>=<REV>` is refused,
+    /// since a commit moves the bookmark onto the commit it makes.
+    #[test]
+    fn a_bookmark_with_a_commit_is_refused() {
+        let fx = Fixture::new("commit-bookmark-rev");
+        let mut a = args("b", &fx.work);
+        a.bookmark = Some("main=@-".to_string());
+        let err = CommitParams::try_from(&a).unwrap_err();
+        assert!(err.contains("pass the name alone"), "{err}");
+        assert!(err.contains("`vc-x1 push -b <NAME>=<REV>`"), "{err}");
     }
 
     /// `-s a` commits the agent repo alone, unpaired, with no trailer,
@@ -1265,6 +1400,42 @@ mod tests {
             "the agent main is pushed"
         );
         assert_eq!(chid(&fx.work, "@"), work_at, "the work repo is untouched");
+    }
+
+    /// `-s a` advances the agent-repo's bookmark to the commit it
+    /// makes with no `--push`, as `-s w` advances the work-repo's: the
+    /// nearest, so a bookmark the user made above `main` is the one
+    /// moved, `--bookmark` naming another, and `--no-advance` none.
+    #[test]
+    fn an_agent_commit_advances_the_nearest_bookmark_unpushed() {
+        let fx = Fixture::new("commit-agent-advance");
+        let origin = commit_id(&fx.bot, "main@origin");
+        let agent_commit = |fx: &Fixture, edit: &dyn Fn(&mut CommitArgs)| {
+            fs::write(fx.bot.join("notes.md"), chid(&fx.bot, "@")).expect("write");
+            let at = chid(&fx.bot, "@");
+            let mut a = args("a", &fx.work);
+            edit(&mut a);
+            let params = CommitParams::try_from(&a).expect("params");
+            commit(&mut test_ctx(), &params).expect("the agent commit is made");
+            at
+        };
+
+        let at = agent_commit(&fx, &|_| {});
+        assert_eq!(chid(&fx.bot, "main"), at, "main, the nearest, is advanced");
+        assert_eq!(commit_id(&fx.bot, "main@origin"), origin, "and not pushed");
+
+        let kept = agent_commit(&fx, &|a| a.no_advance = true);
+        assert_eq!(chid(&fx.bot, "main"), at, "--no-advance moves none");
+
+        jj_ok(&fx.bot, &["bookmark", "create", "marker", "-r", "@-"]);
+        let above = agent_commit(&fx, &|_| {});
+        assert_eq!(chid(&fx.bot, "marker"), above, "the nearest is the marker");
+        assert_eq!(chid(&fx.bot, "main"), at, "so main is left behind");
+        assert_ne!(kept, above);
+
+        let named = agent_commit(&fx, &|a| a.bookmark = Some("main".to_string()));
+        assert_eq!(chid(&fx.bot, "main"), named, "--bookmark names it");
+        assert_eq!(chid(&fx.bot, "marker"), above);
     }
 
     /// `-s a --covers` links every work commit its revset names, one
@@ -1383,6 +1554,11 @@ mod tests {
             chid(&fx.bot, "@-"),
             agent_at,
             "the agent commit keeps @'s change id"
+        );
+        assert_eq!(
+            chid(&fx.bot, "main"),
+            agent_at,
+            "the agent main is placed on the agent commit, with no push"
         );
         let work_desc = description(&fx.work, "@-");
         let agent_desc = description(&fx.bot, "@-");
@@ -1537,7 +1713,7 @@ mod tests {
         let agent_at = chid(&fx.bot, "@");
 
         let mut a = args("w", &fx.work);
-        a.body = Some(format!("@{}", body_path.display()));
+        a.body = vec![format!("@{}", body_path.display())];
         let params = CommitParams::try_from(&a).expect("params");
         assert_eq!(params.body.as_deref(), Some(body));
         commit(&mut test_ctx(), &params).expect("the work half is made");
@@ -1553,13 +1729,17 @@ mod tests {
                 && Trailers::of(&work_desc).orepo.is_some(),
             "{work_desc}"
         );
-        assert_eq!(chid(&fx.bot, "@"), agent_at, "the agent @ is left for push");
+        assert_eq!(
+            chid(&fx.bot, "@"),
+            agent_at,
+            "the agent @ is left uncommitted"
+        );
         assert_eq!(
             jj_ok(&fx.bot, &["log", "-r", "@", "--no-graph", "-T", "empty"]),
             "false"
         );
 
-        a.body = Some(format!("@{}", fx.base.join("missing.md").display()));
+        a.body = vec![format!("@{}", fx.base.join("missing.md").display())];
         let err = CommitParams::try_from(&a).unwrap_err();
         assert!(err.contains("cannot read the file"), "{err}");
     }

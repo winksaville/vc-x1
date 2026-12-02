@@ -56,7 +56,6 @@ use crate::desc_helpers::{
 };
 use crate::jj;
 use crate::options_flags::scope::RepoScope;
-use crate::options_flags::squash::SquashSpec;
 
 /// Which side of the cycle's bookmark a Land keeps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
@@ -563,9 +562,6 @@ pub(crate) fn run(
     }
     // Each step's line, then the step, which a dry run leaves undone.
     let tag = if dry { " [dry-run]" } else { "" };
-    // The work @-'s pair may be unfinished, which push finishes. A
-    // commit below it has a finished pair, so its `--onto` bookmark goes alone.
-    let at_work_head = jj::matches(repo, &format!("({tip}) & @-"))?;
     let pair = match scope {
         RepoScope::Por => None,
         RepoScope::Sides(_) => Some(crate::pair::resolve_pair(Some(repo))?),
@@ -648,52 +644,26 @@ pub(crate) fn run(
             );
         }
     }
-    if push && at_work_head {
-        info!("{label}:{tag} push '{onto}', the work @-, with its pair");
-        if !dry {
-            crate::push::push(
-                ctx,
-                &crate::push::PushParams {
-                    revision: None,
-                    bookmark: Some(onto.clone()),
-                    repo: Some(repo.to_path_buf()),
-                    scope: scope.clone(),
-                    step: false,
-                    dry_run: false,
-                    yes: true,
-                    forced: crate::common::ForcedPush::Refuse,
-                },
-            )?;
-        }
-    } else if push {
+    if push {
         info!("{label}:{tag} push '{onto}'");
+        // A Land's push never forces: a target is only moved forward.
+        let opts = crate::push::PushOpts {
+            cmd: label,
+            forced: crate::common::ForcedPush::Refuse,
+            asked: false,
+            dry_run: dry,
+        };
         if !dry {
-            crate::common::verify_tracking(repo, onto)?;
-            ctx.session(repo)?
-                .git_push_bookmark(onto, crate::jj::Force::Refuse)?;
-        }
-        if let Some(pair) = &pair {
-            info!("{label}:{tag} publish the agent main");
-            // A published agent `@-` takes no fold, which would force the
-            // push, so the journal rides the next agent commit.
-            if !dry && (agent_desc.is_some() || crate::pair::is_published(&pair.agent, "@-")?) {
-                crate::push::publish_agent_main(ctx, &pair.agent, crate::jj::Force::Refuse)?;
-            } else if !dry {
-                crate::squash_push::squash_push(
-                    ctx,
-                    &crate::squash_push::SquashPushParams {
-                        repo: pair.agent.clone(),
-                        squash: SquashSpec {
-                            source: "@".to_string(),
-                            target: "@-".to_string(),
-                        },
-                        bookmark: "main".to_string(),
-                        at_rest: false,
-                        yes: true,
-                        dry_run: false,
-                        forced: crate::common::ForcedPush::Refuse,
-                    },
-                )?;
+            match &pair {
+                // The agent `main` is where this Land put it, above, so
+                // the push sends it as it stands, the session's last
+                // lines left in the agent `@` for the next agent commit.
+                Some(pair) => {
+                    crate::push::push_pair(ctx, pair, onto, crate::pair::AGENT_BOOKMARK, opts)?
+                }
+                None => {
+                    crate::push::push_bookmarks(ctx, &[crate::push::Send::new(repo, onto)], opts)?
+                }
             }
         }
     }
@@ -933,8 +903,8 @@ mod tests {
         crate::push::push(
             &mut test_ctx(),
             &crate::push::PushParams {
-                revision: None,
-                bookmark: Some("main".to_string()),
+                revisions: Vec::new(),
+                bookmarks: vec!["w#main".to_string(), "a#main".to_string()],
                 repo: Some(fx.work.clone()),
                 scope: RepoScope::Sides(Scope(vec![Side::Work, Side::Bot])),
                 step: false,
@@ -945,13 +915,13 @@ mod tests {
         )
         .expect("published");
         assert_eq!(commit_id(&fx.work, "main@origin"), tip);
-        // The Land's agent commit was not yet published, so the journal
-        // folds into it, the change id the trailers name kept, and both
-        // repos are left clean.
+        // The Land's agent commit goes out as it is, and what was
+        // written after it stays in the agent `@` for the next agent
+        // commit, since a push changes no commit.
         assert_eq!(chid(&fx.bot, "main@origin"), agent_at);
         assert!(
-            jj::is_empty(&fx.bot, "@").expect("empty"),
-            "the journal folded"
+            !jj::is_empty(&fx.bot, "@").expect("empty"),
+            "the journal stays in @"
         );
     }
 
@@ -980,15 +950,16 @@ mod tests {
         commit_id(&fx.bot, "@-")
     }
 
-    /// A Land of `-s b` pairs, no agent commit to make, moves the agent
-    /// `main` to the rung's partner, origin unmoved on both sides, and
-    /// `push` then publishes both. Its dry run moves nothing.
+    /// A Land of `-s b` pairs, no agent commit to make, finds the agent
+    /// `main` at the rung's partner, where the pair's commit placed it,
+    /// and leaves it there, origin unmoved on both sides, and `push`
+    /// then publishes both. Its dry run moves nothing.
     #[test]
-    fn a_pair_only_land_moves_the_agent_main_to_the_partner() {
+    fn a_pair_only_land_finds_the_agent_main_at_the_partner() {
         let fx = Fixture::new("land-pairs");
         let partner = local_pair_cycle(&fx);
         let agent_main = commit_id(&fx.bot, "main");
-        assert_ne!(agent_main, partner, "the commits leave the agent main");
+        assert_eq!(agent_main, partner, "the commits place the agent main");
         let main_origin = commit_id(&fx.work, "main@origin");
         let agent_origin = commit_id(&fx.bot, "main@origin");
 
@@ -1012,8 +983,8 @@ mod tests {
         crate::push::push(
             &mut test_ctx(),
             &crate::push::PushParams {
-                revision: None,
-                bookmark: Some("main".to_string()),
+                revisions: Vec::new(),
+                bookmarks: vec!["w#main".to_string(), "a#main".to_string()],
                 repo: Some(fx.work.clone()),
                 scope: RepoScope::Sides(Scope(vec![Side::Work, Side::Bot])),
                 step: false,

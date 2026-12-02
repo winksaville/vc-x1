@@ -32,12 +32,15 @@ const LABEL: &str = "bookmark create";
 #[derive(Args, Debug)]
 pub struct CreateArgs {
     /// The bookmark to make, a name not in use
-    #[arg(value_name = "NAME")]
+    #[arg(
+        value_name = "NAME",
+        add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names)
+    )]
     pub bookmark: String,
 
     /// Where it is made, a revset of exactly one commit, resolved in
     /// each repo of the scope
-    #[arg(value_name = "REV", default_value = "@")]
+    #[arg(value_name = "REV", default_value = "@", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::revisions))]
     pub rev: String,
 
     /// Where: a path in the workspace for `-s w|a|b`, or the repo

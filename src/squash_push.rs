@@ -11,8 +11,7 @@
 //!   the bookmark's remote or the remote not below it, before changing
 //!   anything, so a published commit is rewritten only by choice. The
 //!   `--yes` flag answers in advance, a configured `squash-push.yes`
-//!   never does, and without a tty and the flag it is an error. As
-//!   push's or land's stage the caller has answered for it
+//!   never does, and without a tty and the flag it is an error
 //!   ([`ForcedPush`]).
 //! - Runs synchronously: preflight validations, then squash +
 //!   bookmark-set + push. A failure is a visible non-zero exit
@@ -35,11 +34,6 @@
 //! - Reports where the bookmark stands against `BOOKMARK@origin`,
 //!   a bookmark ahead of it being the common case, a Land made locally,
 //!   and a forced push being warned of.
-//! - Says nothing and asks nothing as push's `squash-push-bot`
-//!   stage, which `at_rest` marks. Every line above is addressed to
-//!   a person, and mid-push there is neither a person to read them
-//!   nor a state worth describing. The precheck's decision still
-//!   applies, so a stage with nothing to do still does nothing.
 
 use std::path::{Path, PathBuf};
 
@@ -115,30 +109,12 @@ pub struct SquashPushArgs {
 
 /// Per-invocation squash-push inputs: the clap-free shape the op
 /// works against. Built from `SquashPushArgs` at the binary edge
-/// via `TryFrom` (fallible only on repo-path canonicalization),
-/// while `vc-x1 push`'s `squash-push-bot` stage constructs it
-/// directly.
+/// via `TryFrom` (fallible only on repo-path canonicalization).
 #[derive(Debug)]
 pub struct SquashPushParams {
     pub repo: PathBuf,
     pub squash: SquashSpec,
     pub bookmark: String,
-    /// This run is the user's at-rest invocation rather than
-    /// `vc-x1 push`'s `squash-push-bot` stage.
-    ///
-    /// Everything addressed to a person is gated on it: the
-    /// publish-mismatch report, the precheck's and after-check's
-    /// lines, and the prompt. Mid-push every one of them is wrong.
-    /// The mismatch is the normal state there, since `bookmark-set`
-    /// just moved the bookmark and this stage is what publishes it.
-    /// The verdict lines describe a repo caught mid-sequence. And
-    /// nobody is watching to answer a prompt.
-    ///
-    /// What is not gated is the precheck's decision. A stage with
-    /// nothing to do should still do nothing, which is the behavior
-    /// the `already sync'd` early return gave push before the
-    /// precheck replaced it.
-    pub at_rest: bool,
     /// Act without asking once the precheck has found work. True is
     /// today's behavior and the built-in default, so the prompt is
     /// opt-in. Resolved from `--yes`, then `--ask`, then the repo's
@@ -148,8 +124,7 @@ pub struct SquashPushParams {
     /// and change nothing.
     pub dry_run: bool,
     /// Who answers a forced push: `Yes` from the `--yes` flag itself,
-    /// never the config key, else `Ask`. Push's stage passes its own
-    /// answer, and land's `Refuse`.
+    /// never the config key, else `Ask`.
     pub forced: ForcedPush,
 }
 
@@ -212,7 +187,6 @@ fn params_for(a: &SquashPushArgs, repo: PathBuf) -> Result<SquashPushParams, Str
             repo,
             squash: squash.clone(),
             bookmark,
-            at_rest: true,
             yes,
             dry_run: a.dry_run.value,
             forced: if a.yes {
@@ -509,10 +483,6 @@ fn confirm(
     label: &str,
     stdin_is_tty: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    if !params.at_rest {
-        debug!("squash-push: push's stage does not ask");
-        return Ok(());
-    }
     if params.yes {
         debug!("squash-push: --yes skips the prompt");
         return Ok(());
@@ -552,8 +522,6 @@ fn rev_is_empty_undescribed(repo: &Path, rev: &str) -> Result<bool, Box<dyn std:
 ///   and still pushes.
 /// - The after-check prints the state the run left and never fails,
 ///   so the exit code is the push's ([`RunState`]).
-/// - As push's stage (`at_rest` false) the decision stands and every
-///   line goes but a forced push's warning, the caller answering it.
 pub fn squash_push(
     ctx: &mut Context,
     params: &SquashPushParams,
@@ -568,12 +536,10 @@ pub fn squash_push(
     // anything. A forced push is warned of, and asked about below. A
     // bookmark ahead of origin is the common case, a Land made locally
     // and published after the session, so it is reported, not warned.
-    // The info lines are suppressed when run as push's
-    // `squash-push-bot` stage (see `at_rest`), the warning is not.
     let forced = forced_push(&params.repo, sq, bookmark)?;
     if let Some(why) = &forced {
         warn!("squash-push: the push of '{bookmark}' is forced, since {why}");
-    } else if params.at_rest {
+    } else {
         match crate::common::bookmark_publish_state(&params.repo, bookmark)? {
             crate::common::PublishState::InSync => {}
             crate::common::PublishState::NeverPushed => info!(
@@ -595,9 +561,7 @@ pub fn squash_push(
     // whose three comparisons are the three the verdict now carries.
     let label = label(&params.repo);
     let before = read_state(params)?;
-    if params.at_rest {
-        info!("{}", before.line(&label));
-    }
+    info!("{}", before.line(&label));
     if before.nothing_to_do() {
         return Ok(());
     }
@@ -666,13 +630,23 @@ pub fn squash_push(
     ctx.session(&params.repo)?
         .bookmark_set(bookmark, &sq.target)?;
 
-    info!("squash-push: pushing '{bookmark}' to origin...");
-    ctx.session(&params.repo)?.git_push_bookmark(
-        bookmark,
-        if forced.is_some() {
-            jj::Force::Allow
-        } else {
-            jj::Force::Refuse
+    // The squash and the bookmark are this command's own work, and
+    // the sending is `push_bookmarks`'s. A forced push was warned of
+    // and asked about above, before the squash, so here it is answered
+    // and not said again, and one that turns forced only now is
+    // refused.
+    crate::push::push_bookmarks(
+        ctx,
+        &[crate::push::Send::new(&params.repo, bookmark)],
+        crate::push::PushOpts {
+            cmd: "squash-push",
+            forced: if forced.is_some() {
+                ForcedPush::Yes
+            } else {
+                ForcedPush::Refuse
+            },
+            asked: forced.is_some(),
+            dry_run: false,
         },
     )?;
 
@@ -682,9 +656,7 @@ pub fn squash_push(
     // transcript grows while the push runs, so a correct push often
     // reads dirty a moment later, and the exit code says whether the
     // push completed rather than what this read found.
-    if params.at_rest {
-        info!("{}", read_state(params)?.line(&label));
-    }
+    info!("{}", read_state(params)?.line(&label));
     Ok(())
 }
 
@@ -843,7 +815,6 @@ mod tests {
             std::fs::canonicalize(&fx.bot).expect("canonical")
         );
         assert_eq!(params.squash, squash_at());
-        assert!(params.at_rest, "a CLI invocation runs at rest");
         // The agent side's last commit carries `main`, so the line's
         // bookmark is `main` and the old literal default's answer is
         // reached by reading the repo instead of assuming it.
@@ -943,7 +914,6 @@ mod tests {
             repo: fx.bot.clone(),
             squash: squash_at(),
             bookmark: "main".to_string(),
-            at_rest: true,
             yes: true,
             dry_run: false,
             forced: ForcedPush::Ask,
@@ -972,7 +942,6 @@ mod tests {
             repo: fx.bot.clone(),
             squash: squash_at(),
             bookmark: "main".to_string(),
-            at_rest: true,
             yes: true,
             dry_run: false,
             forced: ForcedPush::Ask,
@@ -1009,7 +978,6 @@ mod tests {
             repo: fx.bot.clone(),
             squash: squash_at(),
             bookmark: "main".to_string(),
-            at_rest: true,
             yes: true,
             dry_run: false,
             forced: ForcedPush::Ask,
@@ -1053,7 +1021,6 @@ mod tests {
             repo: fx.bot.clone(),
             squash: squash_at(),
             bookmark: "main".to_string(),
-            at_rest: true,
             yes: true,
             dry_run: false,
             forced: ForcedPush::Ask,
@@ -1097,7 +1064,6 @@ mod tests {
             repo: fx.bot.clone(),
             squash: squash_at(),
             bookmark: "main".to_string(),
-            at_rest: true,
             yes: true,
             dry_run: false,
             forced: ForcedPush::Ask,
@@ -1116,15 +1082,13 @@ mod tests {
             "the tail is still in @"
         );
 
-        params.at_rest = false;
         params.forced = ForcedPush::Refuse;
         let err = squash_push(&mut crate::test_helpers::test_ctx(), &params)
-            .expect_err("a stage told to refuse refuses")
+            .expect_err("a caller told to refuse refuses")
             .to_string();
         assert!(err.contains("would be forced"), "{err}");
         assert_eq!(cid(&fx.bot, "main"), main_before, "main did not move");
 
-        params.at_rest = true;
         params.forced = ForcedPush::Yes;
         squash_push(&mut crate::test_helpers::test_ctx(), &params).expect("forced");
         assert_ne!(cid(&fx.bot, "main"), main_before, "main was rewritten");
@@ -1228,7 +1192,6 @@ mod tests {
             repo: fx.bot.clone(),
             squash: squash_at(),
             bookmark: "main".to_string(),
-            at_rest: true,
             yes: false,
             dry_run: false,
             forced: ForcedPush::Ask,
@@ -1261,7 +1224,6 @@ mod tests {
             repo: fx.bot.clone(),
             squash: squash_at(),
             bookmark: "main".to_string(),
-            at_rest: true,
             yes: false,
             dry_run: false,
             forced: ForcedPush::Ask,
@@ -1270,47 +1232,10 @@ mod tests {
             .expect("nothing to decline, so nothing is asked");
     }
 
-    /// push's stage asks nothing even with asking on and no tty,
-    /// which at rest is an error. The prompt is a person's question
-    /// and mid-push there is no person.
+    /// A run with nothing to do does nothing: no squash, no bookmark
+    /// moved, nothing sent, and no operation recorded.
     #[test]
-    fn pushs_stage_never_asks() {
-        use crate::test_helpers::Fixture;
-
-        let fx = Fixture::new("sp-stage-silent");
-        std::fs::write(fx.bot.join("tail.txt"), "session tail\n").expect("write");
-        let stage = SquashPushParams {
-            repo: fx.bot.clone(),
-            squash: squash_at(),
-            bookmark: "main".to_string(),
-            at_rest: false,
-            yes: false,
-            dry_run: false,
-            forced: ForcedPush::Ask,
-        };
-        let state = read_state(&stage).expect("read state");
-        confirm(&stage, &state, "bot", false).expect("push's stage does not ask");
-
-        // The same params at rest are the error rung 3 introduced,
-        // so it is `at_rest` doing the work here and not `yes`.
-        let at_rest = SquashPushParams {
-            at_rest: true,
-            ..stage
-        };
-        assert!(
-            confirm(&at_rest, &state, "bot", false).is_err(),
-            "at rest it asks"
-        );
-
-        squash_push(&mut crate::test_helpers::test_ctx(), &at_rest)
-            .expect_err("and the at-rest run refuses without a tty");
-    }
-
-    /// The precheck's decision is not gated: a stage with nothing to
-    /// do still does nothing, which is what the `already sync'd`
-    /// early return gave push before the precheck replaced it.
-    #[test]
-    fn pushs_stage_still_skips_a_run_with_no_work() {
+    fn a_run_with_no_work_touches_nothing() {
         use crate::test_helpers::{Fixture, jj_ok};
 
         let fx = Fixture::new("sp-stage-noop");
@@ -1318,7 +1243,6 @@ mod tests {
             repo: fx.bot.clone(),
             squash: squash_at(),
             bookmark: "main".to_string(),
-            at_rest: false,
             yes: true,
             dry_run: false,
             forced: ForcedPush::Ask,
@@ -1327,8 +1251,8 @@ mod tests {
 
         let op = || jj_ok(&fx.bot, &["op", "log", "--no-graph", "-T", "id", "-n", "1"]);
         let before = op();
-        squash_push(&mut crate::test_helpers::test_ctx(), &stage).expect("no-op stage");
-        assert_eq!(before, op(), "a stage with no work touches nothing");
+        squash_push(&mut crate::test_helpers::test_ctx(), &stage).expect("nothing to do");
+        assert_eq!(before, op(), "a run with no work touches nothing");
     }
 
     /// The label is the repo's directory name, since the command

@@ -49,6 +49,155 @@ pub fn read_body(body: &str, who: &str) -> Result<String, String> {
     }
 }
 
+/// The width a commit body wraps at, the Linux kernel patch standard,
+/// as `agent-data/prose.md`'s Line widths gives it.
+pub const BODY_WIDTH: usize = 75;
+
+/// The `--body` values as one body: each read as [`read_body`] reads
+/// it, joined as paragraphs with a blank line between, and wrapped by
+/// [`wrap_body`], `who` saying so when the wrap changed it. `None` when
+/// none was given.
+pub fn read_bodies(bodies: &[String], who: &str) -> Result<Option<String>, String> {
+    if bodies.is_empty() {
+        return Ok(None);
+    }
+    let read = bodies
+        .iter()
+        .map(|b| read_body(b, who))
+        .collect::<Result<Vec<_>, _>>()?;
+    let joined = match read.as_slice() {
+        [one] => one.clone(),
+        many => many
+            .iter()
+            .map(|b| b.trim_matches('\n'))
+            .collect::<Vec<_>>()
+            .join("\n\n"),
+    };
+    let wrapped = wrap_body(&joined);
+    if wrapped != joined {
+        log::info!("{who}: the body is wrapped to {BODY_WIDTH} columns");
+    }
+    Ok(Some(wrapped))
+}
+
+/// `body` wrapped to [`BODY_WIDTH`] columns, where it is prose:
+///
+/// - A run of prose lines with one over the width is re-flowed, and a
+///   run within the width is kept as written, its breaks the writer's.
+/// - A list item, `- `, `* `, `+ `, or `N. ` after any indent, is a run
+///   of its own with the lines indented under its text, re-flowed the
+///   same way, its continuation indented under the text.
+/// - A line opening with `#`, the pointer's heading among them, an
+///   indented line not under a list item, and a code fence and the
+///   lines inside it, are kept as written.
+/// - A word longer than the width is a line of its own.
+pub fn wrap_body(body: &str) -> String {
+    let lines: Vec<&str> = body.split('\n').collect();
+    let mut out: Vec<String> = Vec::with_capacity(lines.len());
+    let mut fenced = false;
+    let mut i = 0;
+    while i < lines.len() {
+        let line = lines[i];
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") {
+            fenced = !fenced;
+            out.push(line.to_string());
+            i += 1;
+            continue;
+        }
+        if fenced || line.trim().is_empty() || trimmed.starts_with('#') {
+            out.push(line.to_string());
+            i += 1;
+            continue;
+        }
+        if let Some(marker) = list_marker(line) {
+            // The item and the lines indented under its text.
+            let hang = marker.len();
+            let mut end = i + 1;
+            while end < lines.len()
+                && !lines[end].trim().is_empty()
+                && list_marker(lines[end]).is_none()
+                && lines[end].len() - lines[end].trim_start().len() >= hang
+            {
+                end += 1;
+            }
+            out.extend(reflow(&lines[i..end], marker, &" ".repeat(hang)));
+            i = end;
+            continue;
+        }
+        if line.starts_with([' ', '\t']) {
+            out.push(line.to_string());
+            i += 1;
+            continue;
+        }
+        // A run of prose: up to a blank, a list item, a heading, an
+        // indented line, or a fence.
+        let mut end = i + 1;
+        while end < lines.len() {
+            let next = lines[end];
+            if next.trim().is_empty()
+                || next.starts_with([' ', '\t'])
+                || next.starts_with('#')
+                || next.starts_with("```")
+                || list_marker(next).is_some()
+            {
+                break;
+            }
+            end += 1;
+        }
+        out.extend(reflow(&lines[i..end], "", ""));
+        i = end;
+    }
+    out.join("\n")
+}
+
+/// The marker a list item opens with, its indent included, `- ` or
+/// `12. ` and the like, `None` for a line that is no list item.
+fn list_marker(line: &str) -> Option<&str> {
+    let indent = line.len() - line.trim_start().len();
+    let rest = &line[indent..];
+    let len = if rest.starts_with("- ") || rest.starts_with("* ") || rest.starts_with("+ ") {
+        2
+    } else {
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        if digits == 0 || !rest[digits..].starts_with(". ") {
+            return None;
+        }
+        digits + 2
+    };
+    Some(&line[..indent + len])
+}
+
+/// `run`'s words filled to [`BODY_WIDTH`], the first line opening with
+/// `first` and the rest with `rest`, or `run` as written when every
+/// line is within the width.
+fn reflow(run: &[&str], first: &str, rest: &str) -> Vec<String> {
+    if run.iter().all(|l| l.chars().count() <= BODY_WIDTH) {
+        return run.iter().map(|l| l.to_string()).collect();
+    }
+    let words = run.iter().enumerate().flat_map(|(n, l)| {
+        let text = if n == 0 { &l[first.len()..] } else { *l };
+        text.split_whitespace()
+    });
+    let mut lines = Vec::new();
+    let mut line = first.to_string();
+    let mut empty = true;
+    for word in words {
+        let width = line.chars().count() + usize::from(!empty) + word.chars().count();
+        if !empty && width > BODY_WIDTH {
+            lines.push(std::mem::replace(&mut line, rest.to_string()));
+            empty = true;
+        }
+        if !empty {
+            line.push(' ');
+        }
+        line.push_str(word);
+        empty = false;
+    }
+    lines.push(line);
+    lines
+}
+
 /// The trailers `vc-x1` stamps: `orepo:` the other repo's URL, and after
 /// it `ochid:` the partner's change id there, one per commit an agent
 /// commit covers. Together they say exactly where each partner is, and
@@ -519,6 +668,73 @@ pub fn extract_ochid_from_desc(desc: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    /// A long prose run is re-flowed to the width, a run within it kept,
+    /// a list item re-flowed under its text, and a heading, an
+    /// indented line, a fence, and a long word kept.
+    #[test]
+    fn a_body_wraps_its_prose_at_75() {
+        use super::{BODY_WIDTH, wrap_body};
+        let long = "word ".repeat(40);
+        let long = long.trim_end();
+        let wrapped = wrap_body(long);
+        assert!(wrapped.lines().count() > 1, "{wrapped}");
+        assert!(
+            wrapped.lines().all(|l| l.chars().count() <= BODY_WIDTH),
+            "{wrapped}"
+        );
+        assert_eq!(wrapped.replace('\n', " "), long, "the words kept in order");
+
+        let kept = "A short line.\nAnother, broken where the writer broke it.";
+        assert_eq!(wrap_body(kept), kept);
+
+        let item = format!("- {long}");
+        let wrapped = wrap_body(&item);
+        let mut lines = wrapped.lines();
+        assert!(lines.next().unwrap().starts_with("- word"), "{wrapped}");
+        assert!(lines.all(|l| l.starts_with("  word")), "{wrapped}");
+
+        let numbered = wrap_body(&format!("12. {long}"));
+        assert!(
+            numbered.lines().skip(1).all(|l| l.starts_with("    word")),
+            "{numbered}"
+        );
+
+        let heading = format!("See details in TODO.md:\n##### {long}");
+        let wrapped = wrap_body(&heading);
+        assert_eq!(
+            wrapped.lines().last(),
+            heading.lines().last(),
+            "the heading kept"
+        );
+
+        let code = format!("```\n{long}\n```\n    {long}");
+        assert_eq!(wrap_body(&code), code);
+
+        let url = format!("see https://example.com/{}", "a".repeat(80));
+        let wrapped = wrap_body(&url);
+        assert_eq!(wrapped.lines().count(), 2, "{wrapped}");
+
+        let paragraphs = format!("{long}\n\n{long}");
+        assert_eq!(wrap_body(&paragraphs).matches("\n\n").count(), 1);
+    }
+
+    /// The `--body` values are paragraphs, one value as given, and none
+    /// is no body.
+    #[test]
+    fn bodies_are_paragraphs() {
+        use super::read_bodies;
+        let b = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(read_bodies(&[], "t"), Ok(None));
+        assert_eq!(
+            read_bodies(&b(&["One.\nTwo."]), "t"),
+            Ok(Some("One.\nTwo.".into()))
+        );
+        assert_eq!(
+            read_bodies(&b(&["The problem.", "Solution: it.\n"]), "t"),
+            Ok(Some("The problem.\n\nSolution: it.".into()))
+        );
+    }
+
     use super::*;
 
     /// A body sentence starting `ochid: ` at column 0 is not a trailer, so
