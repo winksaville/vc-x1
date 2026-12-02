@@ -705,6 +705,58 @@ local one. This rung tells the four cases apart, ahead, up to date, behind, and 
   `-b <NAME>=<REV>`.
 - In a bare push's list, each bookmark that is not offered is marked as behind or as diverged.
 
+What was built:
+
+* The `Standing` of a bookmark in `src/push.rs` has five cases where it had four: new, up to
+  date, ahead, behind, and diverged. Behind and diverged replace the one forced case, and each
+  carries the count of commits the push would drop from origin's bookmark.
+  - Behind: the commit sent is an ancestor of origin's. Diverged: neither is the other's.
+  - The count is the commits of origin's bookmark and its ancestors that the commit sent lacks.
+* The question before a push that is not a forward move says which case it is and the count, as
+  `'main' has diverged from origin, and the push would drop 1 commit only main@origin holds`.
+  - A move by `-b <NAME>=<REV>` that is not forward says whether it moves the bookmark back or
+    sideways, and how many commits it leaves behind it.
+  - The question names the bookmark and gives the reason once, as `push 'add-files-2' although
+    it would move back from daaec1447484 to 27d646155d62, leaving 1 commit behind it? [y/N]`, so
+    a yes is to that push. The warning that printed the same reason before it is gone.
+  - A refusal, with no terminal or on a no, gives the same reason and names the repo, and a dry
+    run's line gives the reason too.
+* A forced push's line says how many commits it drops, and a bookmark up to date is reported and
+  the push succeeds, as before.
+* A bare push's list marks a bookmark it does not offer as behind origin by a count, or as
+  diverged with the counts to send and only on origin.
+* The test **a_bookmarks_standing_tells_behind_from_diverged** builds each case and checks the
+  standing and its count, and **a_named_bookmark_up_to_date_succeeds** pushes a bookmark with
+  nothing to send. The tests of a move back and of a rewritten commit check the new wording.
+
+##### feat: completion covers new names and =<REV>
+
+Two gaps wink's hand tests of **feat: bookmark names complete** found:
+
+- A new name is often an existing one edited, so the arguments that take a new bookmark name
+  complete the existing names too, from the same completer as the others: `bookmark rename`'s
+  `NEW` and `bookmark create`'s `NAME`. A name in use is still refused by each command.
+- `push -b <NAME>=<REV>` completes the `<REV>` after the `=` with the bookmark names of the repo
+  the label names, the text before the `=` kept, so `w#add-files-2=ma` completes to
+  `w#add-files-2=main`.
+  - bash breaks words at `=` by default, so we think clap's bash script hands the parts over
+    apart and nothing completes. The rung checks it in a real bash, and the README's **Shell
+    completion** gives the line that fixes it, `COMP_WORDBREAKS=${COMP_WORDBREAKS//=}`, if so.
+
+##### feat: push takes bookmarks as positionals
+
+`push` takes its bookmarks as positionals as well as by `-b`, so `vc-x1 push add-files other` is
+`vc-x1 push -b add-files,other`, as `bookmark delete NAME` takes its name.
+
+- Each positional is a `-b` value, `[w#|a#]<NAME>[=<REV>]`, commas allowed, any number of them,
+  and they join the `-b` values. They complete as `-b` does.
+- The positional retired when it meant a bookmark or a revision, which read two ways. One that
+  means a bookmark alone reads one way, and a revision given is refused as a `-b` one is, naming
+  `-r`. `-r` stays a flag.
+- The refusal of the retired positional goes, and the Todo entry **Drop the retired flags,
+  subcommands, and positionals** loses push's.
+- From wink, 2026-12-02.
+
 ##### docs: push is described as it now works
 
 The agent-files, `README.md`, and the help still describe a push that commits, squashes, and
@@ -1358,6 +1410,25 @@ remote while still working on it, has to delete it in both places and make it ag
     specify the repo, so a name is made in one. What is left here is whether the `bookmark`
     commands' default of `-s w` should change, which the Todo entry **docs: each command's -s
     help names the scopes it takes** is the place for.
+
+### feat: a fix is squashed into an earlier work commit, which names each agent commit
+
+(2026-12-02, from **feat: push only publishes**) A fix found after a rung is committed and pushed
+belongs in that rung's work commit, but folding it in is several steps by hand, and the links
+come out one-way.
+
+- Today: the edits in review are set aside on a local bookmark, the fix is made on a new `@` over
+  the rung's commit, `vc-x1 squash -s w` folds it in, and the set-aside commit is taken back. A
+  fix for a commit below `@-` has no command at all.
+- The agent side: the rung's agent commit is on the agent-repo's `main@origin`, immutable, so
+  `squash` leaves it and the session's journal rides the next agent commit. `commit -s a --covers`
+  makes an agent commit naming the work commit, but nothing adds its `ochid:` to the work
+  commit, and a trailer is never written by hand.
+- The proposal: one command squashes the work `@` into a named earlier work commit, `@-` by
+  default, rebasing what is above it, and makes the journal its own agent commit, whose change
+  the work commit's trailer then names beside the first, the 1:M shape `cycle close --squash`
+  already leaves.
+- A pushed work commit rewritten makes the next draft push a forced one, asked about as any is.
 
 ### agent-files(proposal): a term is defined once, at a line's start
 

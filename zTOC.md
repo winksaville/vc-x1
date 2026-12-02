@@ -10,7 +10,9 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 3 (done) [feat: push says what to send, or lists and asks](TODO.md#feat-push-says-what-to-send-or-lists-and-asks)
 - 4 (done) [feat: a push of both names each bookmark's repo](TODO.md#feat-a-push-of-both-names-each-bookmarks-repo)
 - 5 (done) [feat: bookmark names complete](TODO.md#feat-bookmark-names-complete)
-- [feat: push asks before a move that is not forward](TODO.md#feat-push-asks-before-a-move-that-is-not-forward)
+- 6 (done) [feat: push asks before a move that is not forward](TODO.md#feat-push-asks-before-a-move-that-is-not-forward)
+- [feat: completion covers new names and =<REV>](TODO.md#feat-completion-covers-new-names-and-rev)
+- [feat: push takes bookmarks as positionals](TODO.md#feat-push-takes-bookmarks-as-positionals)
 - [docs: push is described as it now works](TODO.md#docs-push-is-described-as-it-now-works)
 - [feat: push only publishes closing](TODO.md#feat-push-only-publishes-closing)
 

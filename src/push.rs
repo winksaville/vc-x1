@@ -46,7 +46,7 @@
 use std::path::{Path, PathBuf};
 
 use clap::Args;
-use log::{debug, info, warn};
+use log::{debug, info};
 
 use crate::common::{ForcedPush, prompt};
 use crate::context::Context;
@@ -246,23 +246,45 @@ enum Standing {
     UpToDate,
     /// `origin`'s is an ancestor: the push moves it forward.
     Ahead,
-    /// `origin`'s is no ancestor: the push leaves its commits behind.
-    Forced,
+    /// An ancestor of `origin`'s: the push moves it back, dropping the
+    /// count of commits from it, and is forced.
+    Behind(usize),
+    /// Neither is the other's ancestor: the push drops the count of
+    /// commits only `origin`'s holds, and is forced.
+    Diverged(usize),
+}
+
+impl Standing {
+    /// The push is no forward move, so it is forced.
+    fn forced(self) -> bool {
+        matches!(self, Standing::Behind(_) | Standing::Diverged(_))
+    }
 }
 
 /// Where `rev`, the commit `name` is on or is to be put on, stands
 /// against `name@origin`.
 fn standing(repo: &Path, name: &str, rev: &str) -> Result<Standing, Box<dyn std::error::Error>> {
     let remote = format!("{name}@origin");
-    Ok(if !jj::rev_exists(repo, &remote)? {
-        Standing::New
-    } else if jj::cid_of(repo, rev)? == jj::cid_of(repo, &remote)? {
-        Standing::UpToDate
-    } else if crate::common::forced_bookmark_push(repo, name, rev)?.is_some() {
-        Standing::Forced
+    if !jj::rev_exists(repo, &remote)? {
+        return Ok(Standing::New);
+    }
+    if jj::cid_of(repo, rev)? == jj::cid_of(repo, &remote)? {
+        return Ok(Standing::UpToDate);
+    }
+    if jj::matches(repo, &format!("{remote}::({rev})"))? {
+        return Ok(Standing::Ahead);
+    }
+    let dropped = jj::cids_of(repo, &format!("::{remote} ~ ::({rev})"))?.len();
+    Ok(if jj::matches(repo, &format!("({rev}) & ::{remote}"))? {
+        Standing::Behind(dropped)
     } else {
-        Standing::Ahead
+        Standing::Diverged(dropped)
     })
+}
+
+/// `n` commits, for a line.
+fn commits(n: usize) -> String {
+    format!("{n} commit{}", if n == 1 { "" } else { "s" })
 }
 
 /// A bookmark `-b <NAME>=<REV>` puts on a commit before it is sent.
@@ -451,30 +473,57 @@ fn check(
     if opts.asked {
         // Warned of and answered yes before the caller's own work.
         debug!("{cmd}: the forced push of '{name}' was asked about already");
-    } else if standing == Standing::Forced || backward {
+    } else if standing.forced() || backward {
+        // What the push would lose, each said of the bookmark: the
+        // question puts "it" before each, a refusal its name.
         let mut why = Vec::new();
         if let Some(p) = item.place.as_ref().filter(|p| !p.forward) {
+            let from = p.from.join(" | ");
+            let left = jj::cids_of(repo, &format!("::({from}) ~ ::{}", p.to))?.len();
+            let back = p.from.len() == 1 && jj::matches(repo, &format!("{} & ::({from})", p.to))?;
             why.push(format!(
-                "'{name}' is at {} in {at}, which is no ancestor of {}, where it would be put",
+                "would move {} from {} to {}, leaving {} behind it",
+                if back { "back" } else { "sideways" },
                 shorts(&p.from),
-                short(&p.to)
+                short(&p.to),
+                commits(left)
             ));
         }
-        if standing == Standing::Forced {
-            why.push(format!(
-                "{name}@origin is no ancestor of the commit sent, so the push is forced"
-            ));
+        match standing {
+            Standing::Behind(n) => why.push(format!(
+                "is behind origin, and the push would drop {} from {name}@origin",
+                commits(n)
+            )),
+            Standing::Diverged(n) => why.push(format!(
+                "has diverged from origin, and the push would drop {} only {name}@origin holds",
+                commits(n)
+            )),
+            _ => {}
         }
-        let why = why.join(", and ");
-        warn!("{cmd}: the push of '{name}' is not a forward move, since {why}");
+        let said = why
+            .iter()
+            .map(|w| format!("'{name}' {w}"))
+            .collect::<Vec<_>>()
+            .join(", and ");
+        let refused = format!(
+            "the push of '{name}' in {at} {}, since {said}",
+            if standing.forced() {
+                "would be forced, not a forward move"
+            } else {
+                "is not a forward move"
+            }
+        );
         if opts.dry_run {
-            info!("{cmd}: [dry-run] would ask before the push of '{name}', unless --yes");
+            info!(
+                "{cmd}: [dry-run] would ask before the push of '{name}', since {said}, unless \
+                 --yes"
+            );
         } else {
             ask(
                 ctx,
                 cmd,
-                &format!("push '{name}' although it is not a forward move?"),
-                &format!("the push of '{name}' would be forced, not a forward move, since {why}"),
+                &format!("push '{name}' although it {}?", why.join(", and it ")),
+                &refused,
                 opts.forced,
             )?;
         }
@@ -539,8 +588,11 @@ fn send(
             info!("{cmd}: {dry}push '{name}' to origin from {at}");
             Force::Refuse
         }
-        Standing::Forced => {
-            info!("{cmd}: {dry}push '{name}' to origin from {at}, forced");
+        Standing::Behind(n) | Standing::Diverged(n) => {
+            info!(
+                "{cmd}: {dry}push '{name}' to origin from {at}, forced, dropping {} from origin",
+                commits(n)
+            );
             Force::Allow
         }
     };
@@ -994,11 +1046,13 @@ fn offer(repos: &[PathBuf]) -> Result<Vec<Item>, Box<dyn std::error::Error>> {
             let ahead = || -> Result<usize, Box<dyn std::error::Error>> {
                 Ok(jj::cids_of(repo, &going_out(&[&name]))?.len())
             };
-            let count = |n: usize| format!("{n} commit{}", if n == 1 { "" } else { "s" });
             match standing(repo, &name, &name)? {
                 Standing::UpToDate => continue,
                 Standing::Ahead if jj::has_tracked_remote(repo, &name, "origin")? => {
-                    info!("push:   '{name}' is ahead of origin by {}", count(ahead()?));
+                    info!(
+                        "push:   '{name}' is ahead of origin by {}",
+                        commits(ahead()?)
+                    );
                     items.push(Item {
                         send: Send::new(repo, &name),
                         place: None,
@@ -1012,7 +1066,7 @@ fn offer(repos: &[PathBuf]) -> Result<Vec<Item>, Box<dyn std::error::Error>> {
                 {
                     info!(
                         "push:   '{name}' is new on origin, {} to send",
-                        count(ahead()?)
+                        commits(ahead()?)
                     );
                     items.push(Item {
                         send: Send::new(repo, &name),
@@ -1022,14 +1076,21 @@ fn offer(repos: &[PathBuf]) -> Result<Vec<Item>, Box<dyn std::error::Error>> {
                 Standing::New => info!(
                     "push:   not offered: '{name}' was never pushed and is not below the working \
                      copy, {} to send: name it with `-b {name}`",
-                    count(ahead()?)
+                    commits(ahead()?)
                 ),
                 Standing::Ahead => {
                     info!("push:   not offered: '{name}' is not tracked: name it with `-b {name}`")
                 }
-                Standing::Forced => info!(
-                    "push:   not offered: the push of '{name}' is no forward move, {name}@origin \
-                     being no ancestor of it: name it with `-b {name}`"
+                Standing::Behind(n) => info!(
+                    "push:   not offered: '{name}' is behind origin by {}, and its push would \
+                     drop them: name it with `-b {name}`",
+                    commits(n)
+                ),
+                Standing::Diverged(n) => info!(
+                    "push:   not offered: '{name}' has diverged from origin, {} to send and {} \
+                     only on origin, which its push would drop: name it with `-b {name}`",
+                    commits(ahead()?),
+                    commits(n)
                 ),
             }
             lines += 1;

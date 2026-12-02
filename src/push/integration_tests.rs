@@ -408,6 +408,14 @@ fn push_puts_a_bookmark_on_a_commit_first() {
         .expect_err("back, and no terminal to ask at")
         .to_string();
     assert!(err.contains("not a forward move"), "{err}");
+    assert!(
+        err.contains("'rel' would move back from") && err.contains("leaving 1 commit behind it"),
+        "{err}"
+    );
+    assert!(
+        err.contains("'rel' is behind origin, and the push would drop 1 commit from rel@origin"),
+        "{err}"
+    );
     assert!(err.contains("--yes"), "{err}");
     assert_eq!(cid(&fx.work, "rel"), two, "a no moves nothing");
     assert_eq!(cid(&fx.work, "rel@origin"), two, "and sends nothing");
@@ -628,12 +636,73 @@ fn push_asks_before_a_forced_push() {
         err.contains("would be forced") && err.contains("--yes"),
         "{err}"
     );
+    assert!(
+        err.contains(
+            "'main' has diverged from origin, and the push would drop 1 commit only main@origin \
+             holds"
+        ),
+        "{err}"
+    );
     assert_eq!(cid(&fx.work, "main@origin"), published, "origin kept it");
 
     params.forced = ForcedPush::Yes;
     push_in(&mut test_ctx(), &pair(&fx), &work_only, &params).expect("--yes forces it");
     assert_ne!(cid(&fx.work, "main@origin"), published);
     assert_eq!(cid(&fx.work, "main@origin"), cid(&fx.work, "@-"));
+}
+
+/// A bookmark stands against origin's one of five ways: new there, up
+/// to date, ahead, behind, or diverged, the last two counting the
+/// commits the push would drop from origin.
+#[test]
+fn a_bookmarks_standing_tells_behind_from_diverged() {
+    let fx = Fixture::new("push-standing");
+    let work = &fx.work;
+    fs::write(work.join("a.txt"), "a\n").expect("write");
+    jj_ok(work, &["commit", "-m", "feat: a"]);
+    fs::write(work.join("b.txt"), "b\n").expect("write");
+    jj_ok(work, &["commit", "-m", "feat: b"]);
+    jj_ok(work, &["bookmark", "set", "main", "-r", "@-"]);
+    jj_ok(work, &["git", "push", "--bookmark", "main"]);
+    let (a, b) = (cid(work, "@--"), cid(work, "@-"));
+    jj_ok(work, &["new", &a]);
+    fs::write(work.join("c.txt"), "c\n").expect("write");
+    jj_ok(work, &["commit", "-m", "feat: c"]);
+    let c = cid(work, "@-");
+    jj_ok(work, &["new", &b]);
+    fs::write(work.join("d.txt"), "d\n").expect("write");
+    jj_ok(work, &["commit", "-m", "feat: d"]);
+    let d = cid(work, "@-");
+
+    assert_eq!(standing(work, "fresh", &b).expect("new"), Standing::New);
+    assert_eq!(
+        standing(work, "main", &b).expect("same"),
+        Standing::UpToDate
+    );
+    assert_eq!(standing(work, "main", &d).expect("ahead"), Standing::Ahead);
+    assert_eq!(
+        standing(work, "main", &a).expect("behind"),
+        Standing::Behind(1)
+    );
+    assert_eq!(
+        standing(work, "main", &c).expect("diverged"),
+        Standing::Diverged(1)
+    );
+    assert!(!Standing::Ahead.forced());
+    assert!(Standing::Behind(1).forced() && Standing::Diverged(1).forced());
+}
+
+/// A named bookmark that is up to date is said to be, and the push
+/// succeeds, sending nothing.
+#[test]
+fn a_named_bookmark_up_to_date_succeeds() {
+    let fx = Fixture::new("push-named-current");
+    let work_only = Scope(vec![Side::Work]);
+    let before = cid(&fx.work, "main@origin");
+    let mut params = test_params();
+    params.bookmarks = vec!["main".to_string()];
+    push_in(&mut test_ctx(), &pair(&fx), &work_only, &params).expect("up to date");
+    assert_eq!(cid(&fx.work, "main@origin"), before);
 }
 
 /// A dry run checks and prints, and sends nothing.
