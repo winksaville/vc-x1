@@ -13,7 +13,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 6 (done) [feat: push asks before a move that is not forward](TODO.md#feat-push-asks-before-a-move-that-is-not-forward)
 - 7 (done) [feat: completion covers new names and =<REV>](TODO.md#feat-completion-covers-new-names-and-rev)
 - 8 (done) [feat: push takes bookmarks as positionals](TODO.md#feat-push-takes-bookmarks-as-positionals)
-- [fix: rename --push finishes a rename made locally](TODO.md#fix-rename---push-finishes-a-rename-made-locally)
+- 9 (done) [fix: rename and delete finish the remote half](TODO.md#fix-rename-and-delete-finish-the-remote-half)
+- [feat: vc-x1's bash completion keeps = and @ in the word](TODO.md#feat-vc-x1s-bash-completion-keeps--and--in-the-word)
 - [docs: push is described as it now works](TODO.md#docs-push-is-described-as-it-now-works)
 - [feat: push only publishes closing](TODO.md#feat-push-only-publishes-closing)
 

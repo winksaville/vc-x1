@@ -8,6 +8,9 @@
 //!   and then deleting OLD on `origin`, a publish taking its own
 //!   approval, the local OLD deleted last, so a failed push leaves OLD
 //!   where it was and the step it stopped at named.
+//! - A rerun finishes the job: with the local rename done, OLD gone and
+//!   NEW there, and OLD still on `origin`, `--push` renames it there
+//!   alone, and without `--push` it is refused naming that command.
 //! - `-s w`, the default in a dual workspace, renames in the work repo,
 //!   `-s a` in the agent repo and `-s b` in both take `--yes`, and `-s
 //!   p` renames in the repo `-R` names, as it is.
@@ -115,12 +118,14 @@ impl SubcommandRunner for RenameArgs {
     }
 }
 
-/// One repo's rename: the commit OLD is at, and whether OLD is on
-/// `origin`.
+/// One repo's rename: the commit OLD is at, whether OLD is on
+/// `origin`, and whether the local rename is done already, so only
+/// origin's half is left.
 struct Plan<'a> {
     repo: &'a Path,
     at: String,
     published: bool,
+    origin_only: bool,
 }
 
 /// Rename OLD to NEW in each repo of the scope, every repo checked
@@ -131,24 +136,59 @@ pub fn rename(ctx: &mut Context, params: &RenameParams) -> Result<(), Box<dyn st
     snapshot_all(ctx, &params.repos)?;
     let mut plans = Vec::with_capacity(params.repos.len());
     for repo in &params.repos {
+        let published = jj::remote_bookmark_targets(repo, "origin")?.contains_key(old.as_str());
+        let new_local = jj::local_bookmark_exists(repo, new)?;
         if !jj::local_bookmark_exists(repo, old)? {
+            // The local rename made before: origin's half is left.
+            if new_local && published {
+                if !params.push {
+                    return Err(format!(
+                        "{LABEL}: '{old}' is renamed to '{new}' locally in {}, and stays on \
+                         origin under its old name: `vc-x1 {LABEL} {old} {new} --push` renames \
+                         it there",
+                        repo.display()
+                    )
+                    .into());
+                }
+                plans.push(Plan {
+                    repo,
+                    at: jj::cid_of(repo, new)?,
+                    published,
+                    origin_only: true,
+                });
+                continue;
+            }
             return Err(format!(
                 "{LABEL}: '{old}' is no local bookmark in {}",
                 repo.display()
             )
             .into());
         }
-        if jj::local_bookmark_exists(repo, new)? {
+        if new_local {
             return Err(format!("{LABEL}: '{new}' is in use in {}", repo.display()).into());
         }
         plans.push(Plan {
             repo,
             at: jj::cid_of(repo, old)?,
-            published: jj::remote_bookmark_targets(repo, "origin")?.contains_key(old.as_str()),
+            published,
+            origin_only: false,
         });
     }
     let dry = if params.dry_run { "[dry-run] " } else { "" };
     for p in &plans {
+        if p.origin_only {
+            info!(
+                "{LABEL}: {dry}rename '{old}' to '{new}' at {} on origin, the local rename made \
+                 already, in {}",
+                short(&p.at),
+                p.repo.display()
+            );
+            if params.dry_run {
+                continue;
+            }
+            push_renamed(ctx, p.repo, old, new, ("kept on origin", ""))?;
+            continue;
+        }
         let on_origin = p.published && params.push;
         info!(
             "{LABEL}: {dry}rename '{old}' to '{new}' at {}, {}, in {}",
@@ -162,33 +202,57 @@ pub fn rename(ctx: &mut Context, params: &RenameParams) -> Result<(), Box<dyn st
         );
         if p.published && !params.push {
             info!(
-                "{LABEL}: '{old}' stays on origin under its old name in {}, `--push` renaming it \
-                 there",
+                "{LABEL}: '{old}' stays on origin under its old name in {}: `vc-x1 {LABEL} {old} \
+                 {new} --push` renames it there",
                 p.repo.display()
             );
         }
         if params.dry_run {
             continue;
         }
-        let session = ctx.session(p.repo)?;
-        session.bookmark_set(new, &p.at)?;
+        ctx.session(p.repo)?.bookmark_set(new, &p.at)?;
         if on_origin {
-            session.git_push_bookmark(new, jj::Force::Refuse).map_err(|e| {
-                format!(
-                    "{LABEL}: pushing '{new}' failed in {}, '{old}' kept locally and on origin: {e}",
-                    p.repo.display()
-                )
-            })?;
-            session.git_push_delete_bookmark(old).map_err(|e| {
-                format!(
-                    "{LABEL}: '{new}' is pushed, and deleting '{old}' on origin failed in {}, \
-                     '{old}' kept locally: {e}",
-                    p.repo.display()
-                )
-            })?;
+            push_renamed(
+                ctx,
+                p.repo,
+                old,
+                new,
+                ("kept locally and on origin", ", and kept locally"),
+            )?;
         }
-        session.bookmark_delete(old)?;
+        ctx.session(p.repo)?.bookmark_delete(old)?;
     }
+    Ok(())
+}
+
+/// Origin's half of a rename: push NEW, then delete OLD on `origin`, so
+/// a failure leaves OLD there and names the step. `kept` says where OLD
+/// is kept when the push of NEW fails, and what is said of it when the
+/// delete on `origin` fails.
+fn push_renamed(
+    ctx: &mut Context,
+    repo: &Path,
+    old: &str,
+    new: &str,
+    kept: (&str, &str),
+) -> Result<(), Box<dyn std::error::Error>> {
+    let session = ctx.session(repo)?;
+    session
+        .git_push_bookmark(new, jj::Force::Refuse)
+        .map_err(|e| {
+            format!(
+                "{LABEL}: pushing '{new}' failed in {}, '{old}' {}: {e}",
+                repo.display(),
+                kept.0
+            )
+        })?;
+    session.git_push_delete_bookmark(old).map_err(|e| {
+        format!(
+            "{LABEL}: '{new}' is pushed, and deleting '{old}' on origin failed in {}{}: {e}",
+            repo.display(),
+            kept.1
+        )
+    })?;
     Ok(())
 }
 
@@ -244,6 +308,18 @@ mod tests {
         rename(&mut test_ctx(), &params(&[w], "early", "kept", false)).expect("local only");
         assert_eq!(state(w, "kept"), (true, false));
         assert!(state(w, "early").1, "the old name stays on origin");
+
+        // A rerun finishes origin's half: refused naming `--push`
+        // without it, and with it NEW pushed and OLD deleted there.
+        let err = rename(&mut test_ctx(), &params(&[w], "early", "kept", false)).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("`vc-x1 bookmark rename early kept --push` renames it there"),
+            "{err}"
+        );
+        rename(&mut test_ctx(), &params(&[w], "early", "kept", true)).expect("the rerun");
+        assert_eq!(state(w, "early"), (false, false));
+        assert_eq!(state(w, "kept"), (true, true));
 
         jj_ok(w, &["git", "push", "--named", "pub=@-"]);
         rename(&mut test_ctx(), &params(&[w], "pub", "moved", true)).expect("with --push");

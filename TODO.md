@@ -30,7 +30,8 @@ acquaint, acted on, and reset to `_None._` by the reader.
   Older entries keep theirs for a later sweep. Whether the block's marks should return as dates
   alone was asked and not answered.
 - The plan was rewritten in plain words on 2026-12-01, and four Todo entries came of it, **feat:
-  bookmark delete can delete on the remote alone** and these three:
+  bookmark delete can delete on the remote alone**, finished by the rung **fix: rename and delete
+  finish the remote half** and gone, and these three:
   **agent-files(proposal): a term is defined once, at a line's start**, **feat: wip carries a
   session to another machine**, and **feat: a bookmark is named per side**. Read the block before
   the next rung.
@@ -790,7 +791,7 @@ What was built:
 * The test **positionals_are_bookmarks** replaces the retired positional's, and
   **bookmark_arguments_complete** adds three positional cases.
 
-##### fix: rename --push finishes a rename made locally
+##### fix: rename and delete finish the remote half
 
 `bookmark rename OLD NEW` without `--push` says that a published `OLD` "stays on origin under its
 old name, `--push` renaming it there", but once the local rename is done, `rename OLD NEW --push`
@@ -801,6 +802,58 @@ on was `bookmark delete OLD --push` and a push of `NEW`.
   `OLD` on origin, `rename OLD NEW --push` pushes `NEW` and deletes `OLD` on origin, in the order
   and with the refusals a whole rename has.
 - The hint names the whole command, `vc-x1 bookmark rename OLD NEW --push`.
+- `bookmark delete NAME@origin --push`, jj's name for origin's bookmark, deletes it on origin alone
+  and keeps the local one, and without `--push` it is refused, deleting on origin being a push.
+  Today it reads as a bookmark of that whole name and nothing is deleted, wink typing it twice at
+  the hand tests. It is the form the Todo entry **feat: bookmark delete can delete on the remote
+  alone** weighed first, so the entry is done by this rung and goes.
+
+What was built:
+
+* `rename` in `src/bookmark/rename.rs` plans each repo's rename as before, and one more case:
+  `OLD` gone locally, `NEW` there, and `OLD` on origin is the local rename made already.
+  - With `--push` it renames on origin alone, pushing `NEW` and then deleting `OLD` there, by a
+    new function, `push_renamed`, which the whole rename now uses for its origin half too.
+  - Without `--push` it is refused, naming `vc-x1 bookmark rename OLD NEW --push`.
+  - The line after a local rename of a published `OLD` names the same command.
+* `bookmark delete` reads `NAME@origin` as origin's `NAME` alone.
+  - With `--push` it deletes on origin and keeps the local bookmark, saying a push of it would
+    bring it back. When origin has no such bookmark it says so and does nothing.
+  - Without `--push` it is refused, deleting on origin being a push, naming the command with
+    `--push`.
+* The Todo entry **feat: bookmark delete can delete on the remote alone** is gone. Its one open
+  question, whether the `bookmark` commands' default of `-s w` should agree with `push`'s `-s b`,
+  moved to **docs: each command's -s help names the scopes it takes**, which it named as its home.
+* `bookmark delete`'s name completes with a completer of its own, `delete_bookmark_names` in
+  `src/complete.rs`: with no `@` typed the local names and the names on origin alone, which
+  `--push` deletes there, and once an `@` is typed `NAME@origin` for each name on origin. From
+  wink, `bookmark delete add-files0@<TAB>` completing nothing.
+  - bash breaks words at `@` as at `=`, and checked in a real bash it offers hostnames,
+    `@localhost`, in place of asking vc-x1. With both out of `COMP_WORDBREAKS` it completes
+    `main@origin`, and the README's optional bash line takes out both, saying what it costs:
+    a path after `--opt=` in a command with no completion of its own, and a hostname after
+    `user@`. The rung **feat: vc-x1's bash completion keeps = and @ in the word** removes the need.
+* The test **a_bookmark_is_renamed_locally_and_on_origin_with_push** adds the rerun, refused
+  without `--push` and finishing with it, and **the_cli_is_local_unless_push** adds `NAME@origin`,
+  refused without `--push`, deleting on origin alone with it, and nothing to do the second time.
+  **bookmark_names_are_the_repos_a_label_names** and **bookmark_arguments_complete** add the
+  delete completer's cases.
+
+##### feat: vc-x1's bash completion keeps = and @ in the word
+
+bash cuts the word under the cursor at `=` and `@`, among others, before any completion runs, so
+`push -b NAME=<REV>` and `bookmark delete NAME@origin` complete in bash only with both taken out of
+`COMP_WORDBREAKS`, which changes every command's completion in that shell.
+
+- vc-x1 prints its own bash registration, in place of `clap_complete`'s stock one, which rebuilds
+  the word under the cursor from `COMP_LINE` and `COMP_POINT`, asks vc-x1 with it whole, and trims
+  each answer back to the part after the last break character, as bash-completion's
+  `__ltrim_colon_completions` does for `:`. Nothing outside vc-x1 changes.
+- The README's optional `COMP_WORDBREAKS` line goes.
+- A test drives a real bash through a pseudo-terminal, as the hand checks of **feat: completion
+  covers new names and =<REV>** and **fix: rename and delete finish the remote half** did, skipped
+  where there is no bash.
+- From wink, 2026-12-02.
 
 ##### docs: push is described as it now works
 
@@ -1075,6 +1128,11 @@ refused.
   refused, in `land`'s and `merge`'s form.
 - `tests/cli_complete.rs` still offers each command's scopes, since the values are hidden from
   help alone.
+- Whether the `bookmark` commands' default of `-s w` should change, a `push` defaulting to `-s b`
+  and a `bookmark delete` to `-s w` though the two are used together. Since **feat: push only
+  publishes** a push names each bookmark's repo, the work-repo's when no label says, so a name is
+  no longer made in both, and what is left is whether the two defaults should agree. Moved here
+  from **feat: bookmark delete can delete on the remote alone**, which that cycle finished.
 
 ### feat: the bookmark is made first
 
@@ -1424,37 +1482,6 @@ The proposal has two parts.
     each cycle, and `AGENTS.md > ## Terminology` says a target is stored nowhere and never
     assumed.
   - A new key reaches `init`, `scripts/vc-dr-apply.sh`, the docs, and each adopter's config file.
-
-### feat: bookmark delete can delete on the remote alone
-
-(2026-12-01, from **feat: push only publishes**) The command `vc-x1 bookmark delete
-<NAME>` deletes a bookmark on this machine, and with `--push` on `origin` too. Nothing deletes it
-on `origin` and keeps it here. A user who pushed a name by mistake, or wants a branch off the
-remote while still working on it, has to delete it in both places and make it again.
-
-- The shape to weigh is an option of `bookmark delete`, `--remote-only` or the like, which deletes
-  `<NAME>` on `origin` and leaves the local bookmark where it is.
-  - It is a push, so it takes the user's approval as `--push` does.
-  - Afterward the local bookmark has no remote to track, so a later bare `push` lists it as never
-    pushed.
-- A form to weigh first: jj's own name for origin's bookmark, `bookmark delete <NAME>@origin
-  --push`, deleting on `origin` alone, and refused without `--push`. wink typed it at the hand
-  test of **feat: push only publishes** (2026-12-02), and today it is read as a bookmark of that
-  whole name and nothing is deleted, so at the least the warning names `bookmark delete <NAME>
-  --push`, which deletes `origin`'s when the local one is gone.
-- It stays out of `push`. In `jj git push` the like is `--deleted`, which sends every bookmark
-  deleted locally, and **feat: push only publishes** left it out, deleting being kept out of a
-  command typed often.
-- Found with it: the default scope differs between two commands used together.
-  A `push -b bm1=@-` in a workspace defaults to `-s b` and makes `bm1` in both repos, and a
-  `bookmark delete bm1` defaults to `-s w` and deletes the work-repo's alone, leaving the
-  agent-repo's for a second command with `-s a`.
-  - The surprise is the bookmark made in both repos: there is no reason to make one in the
-    agent-repo in the general case, so it should be allowed and probably not the default. The
-    rung **feat: a push of both names each bookmark's repo** of that cycle has each `-b`
-    specify the repo, so a name is made in one. What is left here is whether the `bookmark`
-    commands' default of `-s w` should change, which the Todo entry **docs: each command's -s
-    help names the scopes it takes** is the place for.
 
 ### feat: a fix is squashed into an earlier work commit, which names each agent commit
 

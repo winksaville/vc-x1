@@ -9,6 +9,9 @@
 //!   that fails leaves the local bookmark, and a rerun finishes the job:
 //!   a side already gone is no error, so `--push` on a bookmark whose
 //!   local is gone deletes the remote alone.
+//! - `NAME@origin --push`, jj's name for origin's bookmark, deletes it
+//!   on `origin` alone and keeps the local one, and without `--push`
+//!   it is refused, a delete on `origin` being a push.
 //! - The retired `--skip` is refused naming the two forms.
 //! - The commits stay: jj keeps a commit visible after its bookmark is
 //!   gone, so a deletion is undone by recreating the bookmark at the
@@ -49,8 +52,9 @@ pub enum Keep {
 /// Delete a bookmark locally, and on `origin` with `--push`.
 #[derive(Args, Debug)]
 pub struct DeleteArgs {
-    /// The bookmark to delete
-    #[arg(value_name = "NAME", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
+    /// The bookmark to delete, or `NAME@origin` for origin's alone,
+    /// with `--push`
+    #[arg(value_name = "NAME", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::delete_bookmark_names))]
     pub bookmark: String,
 
     /// Delete it on `origin` too, a publish
@@ -105,10 +109,28 @@ impl TryFrom<&DeleteArgs> for DeleteBookmarkParams {
                  NAME` deletes it locally, and `{LABEL} NAME --push` on origin too"
             ));
         }
+        // `NAME@origin` is origin's bookmark alone, as jj names it.
+        let (bookmark, origin_alone) = match a.bookmark.strip_suffix("@origin") {
+            Some(name) if !name.is_empty() => (name.to_string(), true),
+            _ => (a.bookmark.clone(), false),
+        };
+        if origin_alone && !a.push {
+            return Err(format!(
+                "{LABEL}: '{}' is origin's '{bookmark}', and deleting it there is a push: `{LABEL} \
+                 {} --push` deletes it on origin alone, keeping the local one",
+                a.bookmark, a.bookmark
+            ));
+        }
         Ok(DeleteBookmarkParams {
             repos: bookmark_repos(a.scope.as_ref(), a.repo.as_deref(), LABEL, None)?,
-            bookmark: a.bookmark.clone(),
-            skip: if a.push { None } else { Some(Keep::Remote) },
+            bookmark,
+            skip: if origin_alone {
+                Some(Keep::Local)
+            } else if a.push {
+                None
+            } else {
+                Some(Keep::Remote)
+            },
             dry_run: a.dry_run.value,
         })
     }
@@ -163,6 +185,11 @@ pub fn delete_bookmark(
                 "{LABEL}: '{name}' is on origin alone in {}, and `--push` deletes it there",
                 repo.display()
             );
+        } else if skip == Some(Keep::Local) {
+            warn!(
+                "{LABEL}: '{name}' is not on origin in {}, so there is nothing to delete there",
+                repo.display()
+            );
         } else {
             warn!(
                 "{LABEL}: '{name}' has nothing to delete in {}, as asked",
@@ -191,7 +218,13 @@ pub fn delete_bookmark(
     if del_local {
         ctx.session(repo)?.bookmark_delete(name)?;
     }
-    info!("{LABEL}: done, `jj bookmark set {name} -r {at}` would bring it back");
+    if local && !del_local {
+        info!(
+            "{LABEL}: done, the local '{name}' kept, and a push of it would bring it back to origin"
+        );
+    } else {
+        info!("{LABEL}: done, `jj bookmark set {name} -r {at}` would bring it back");
+    }
     Ok(())
 }
 
@@ -293,5 +326,21 @@ mod tests {
             (false, false),
             "the remote alone, the local gone"
         );
+
+        // `NAME@origin` is origin's alone: refused without `--push`, and
+        // with it the local bookmark kept.
+        let err = params(&["vc-x1", "bookmark", "delete", "b@origin"]).unwrap_err();
+        assert!(err.contains("deleting it there is a push"), "{err}");
+        assert!(err.contains("`bookmark delete b@origin --push`"), "{err}");
+        let origin = params(&["vc-x1", "bookmark", "delete", "pub2@origin", "--push"])
+            .expect("origin's alone");
+        assert_eq!(origin.bookmark, "pub2");
+        assert_eq!(origin.skip, Some(Keep::Local));
+        published(&fx, "pub2");
+        delete_bookmark(&mut ctx, &fx.work, &origin.bookmark, origin.skip, false)
+            .expect("on origin");
+        assert_eq!(state(&fx.work, "pub2"), (true, false), "the local kept");
+        delete_bookmark(&mut ctx, &fx.work, &origin.bookmark, origin.skip, false)
+            .expect("not on origin, nothing to do");
     }
 }

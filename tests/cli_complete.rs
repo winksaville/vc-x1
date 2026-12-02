@@ -97,6 +97,9 @@ fn bookmark_arguments_complete() {
         (&["push", "new=ma"], "new=main"),
         (&["push", "-r", "a#ab"], "a#ab-one"),
         (&["bookmark", "delete", "wb"], "wb-one"),
+        // origin's bookmark, as jj names it, deleted there alone.
+        (&["bookmark", "delete", "main@"], "main@origin"),
+        (&["bookmark", "delete", "--push", "main@or"], "main@origin"),
         (&["bookmark", "move", "wb"], "wb-one"),
         (&["bookmark", "move", "wb-one", "ma"], "main"),
         (&["bookmark", "rename", "wb"], "wb-one"),

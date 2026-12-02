@@ -37,6 +37,9 @@
 //!   in, and a name with no label is the work-repo's, as a bookmark
 //!   command's default scope and a push's unlabeled value are. In a
 //!   plain repo it is that repo's.
+//! - `bookmark delete`'s name adds origin's bookmarks, with
+//!   [`delete_bookmark_names`]: a name on origin alone, and once an `@`
+//!   is typed `NAME@origin`, which deletes on origin alone.
 //! - `clap_complete` splits a `-b` list at its commas, so the name
 //!   after the last one is completed.
 //! - On any error nothing is offered: a completion never prints one.
@@ -113,6 +116,30 @@ fn labeled_bookmark_names_from(start: &Path, current: &str) -> Vec<String> {
     }
 }
 
+/// As [`bookmark_names_from`], for `bookmark delete`, which takes
+/// origin's bookmark as `NAME@origin`: with no `@` typed, the local
+/// names and the names on origin alone, which `--push` deletes there,
+/// and once an `@` is typed, `NAME@origin` for each name on origin.
+fn delete_names_from(start: &Path, current: &str) -> Vec<String> {
+    let Some(repos) = repos_from(start) else {
+        return Vec::new();
+    };
+    // OK: a repo whose remote cannot be read offers its local names
+    let on_origin = crate::jj::remote_bookmark_targets(&repos.work, "origin").unwrap_or_default();
+    if current.contains('@') {
+        return on_origin
+            .keys()
+            .map(|n| format!("{n}@origin"))
+            .filter(|n| n.starts_with(current))
+            .collect();
+    }
+    let mut names = names_in(&repos.work, current);
+    names.extend(on_origin.into_keys().filter(|n| n.starts_with(current)));
+    names.sort();
+    names.dedup();
+    names
+}
+
 /// The current directory, and the value typed so far as text.
 fn context(current: &OsStr) -> Option<(PathBuf, &str)> {
     // OK: no current directory, or a value that is no text, completes
@@ -125,6 +152,17 @@ fn context(current: &OsStr) -> Option<(PathBuf, &str)> {
 pub fn bookmark_names(current: &OsStr) -> Vec<CompletionCandidate> {
     context(current)
         .map(|(start, current)| bookmark_names_from(&start, current))
+        .unwrap_or_default()
+        .into_iter()
+        .map(CompletionCandidate::new)
+        .collect()
+}
+
+/// The candidates for `bookmark delete`'s name: the bookmark names, and
+/// `NAME@origin` for origin's alone.
+pub fn delete_bookmark_names(current: &OsStr) -> Vec<CompletionCandidate> {
+    context(current)
+        .map(|(start, current)| delete_names_from(&start, current))
         .unwrap_or_default()
         .into_iter()
         .map(CompletionCandidate::new)
@@ -188,6 +226,23 @@ mod tests {
             ["a#new=ab-one"]
         );
         assert!(labeled_bookmark_names_from(&fx.work, "a#new=wb").is_empty());
+
+        // `bookmark delete` adds origin's, as `NAME@origin` once an `@`
+        // is typed, and a name on origin alone with none.
+        jj_ok(&fx.work, &["git", "push", "--named", "pub-one=@-"]);
+        jj_ok(&fx.work, &["git", "push", "--named", "gone-one=@-"]);
+        jj_ok(&fx.work, &["bookmark", "delete", "gone-one"]);
+        assert_eq!(delete_names_from(&fx.work, "pub"), ["pub-one"]);
+        assert_eq!(delete_names_from(&fx.work, "gone"), ["gone-one"]);
+        assert_eq!(delete_names_from(&fx.work, "pub-one@"), ["pub-one@origin"]);
+        assert_eq!(
+            delete_names_from(&fx.work, "gone-one@o"),
+            ["gone-one@origin"]
+        );
+        assert!(
+            delete_names_from(&fx.work, "wb-one@").is_empty(),
+            "not on origin"
+        );
 
         let nowhere = fx.base.join("nowhere");
         std::fs::create_dir_all(&nowhere).expect("mkdir");
