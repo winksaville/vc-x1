@@ -669,6 +669,31 @@ wink's word, after his hand test found `bookmark delete` not completing.
 - The workspace is found from the current directory, since a completion runs before the options
   are parsed. On any error nothing is offered.
 
+What was built:
+
+* A new module, `src/complete.rs`, holds two completers, and its module doc is the map of where
+  vc-x1's completion comes from: clap from the arguments' definitions for subcommands, flags,
+  fixed values, and paths, this module for computed values, and `run_cmd::forward_completion`
+  for `run`'s words. An attribute stays on its argument, and a second kind of completer makes the
+  module a directory, a file per kind.
+* The two completers:
+  - `bookmark_names` offers the local bookmarks that open with what was typed: the work-repo's
+    of the workspace the current directory is in, from either repo or a directory below, or a
+    plain repo's.
+  - `labeled_bookmark_names`, for `push -b` and `-r`, reads a repo label first with `push`'s own
+    `split_side`, offers the repo it names, and keeps the label on each name.
+  - A directory in no repo, or a repo that cannot be read, offers nothing.
+* Each argument that takes an existing bookmark adds one: `push -b` and `-r`, `bookmark delete`,
+  `move`'s name and target, `rename`'s old name, `create`'s revision, `commit --bookmark`, and the
+  target of `cycle close` and `cycle land`. A new name, `create`'s and `rename`'s, completes
+  nothing.
+* `clap_complete` splits a `-b` list at its commas itself, so `-b wb-one,a#ab` completes to
+  `wb-one,a#ab-one`.
+* The README's **Shell completion** says what completes and from which repo.
+* The test **bookmark_names_are_the_repos_a_label_names** covers the completers, and
+  **bookmark_arguments_complete** in `tests/cli_complete.rs` asks the binary as the shell does,
+  for each argument.
+
 ##### feat: push asks before a move that is not forward
 
 Today the code detects a forced push as one case: the remote's commit is not an ancestor of the

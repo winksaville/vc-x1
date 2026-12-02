@@ -59,3 +59,57 @@ fn path_arguments_complete() {
         );
     }
 }
+
+/// Every argument that takes an existing bookmark completes its name,
+/// the work-repo's with no label, and `push`'s `-b` and `-r` read a repo
+/// label first, keep it on each name, and complete after a comma.
+#[test]
+fn bookmark_arguments_complete() {
+    let fx = CliFixture::new("complete-bookmarks");
+    run_ok(
+        fx.cmd()
+            .current_dir(&fx.base)
+            .args(["init", "./tr"])
+            .arg("--repo")
+            .arg(format!("local={}", fx.base.display())),
+    );
+    let work = fx.path("tr");
+    run_ok(
+        fx.cmd()
+            .current_dir(&work)
+            .args(["bookmark", "create", "-s", "w", "wb-one", "@-"]),
+    );
+    run_ok(
+        fx.cmd()
+            .current_dir(&work)
+            .args(["bookmark", "create", "-s", "a", "ab-one", "@-"]),
+    );
+
+    let cases: &[(&[&str], &str)] = &[
+        (&["push", "-b", "wb"], "wb-one"),
+        (&["push", "-b", "w#wb"], "w#wb-one"),
+        (&["push", "-b", "a#ab"], "a#ab-one"),
+        (&["push", "-b", "wb-one,a#ab"], "wb-one,a#ab-one"),
+        (&["push", "-r", "wb"], "wb-one"),
+        (&["push", "-r", "a#ab"], "a#ab-one"),
+        (&["bookmark", "delete", "wb"], "wb-one"),
+        (&["bookmark", "move", "wb"], "wb-one"),
+        (&["bookmark", "move", "wb-one", "ma"], "main"),
+        (&["bookmark", "rename", "wb"], "wb-one"),
+        (&["bookmark", "create", "new-one", "wb"], "wb-one"),
+        (&["commit", "--bookmark", "wb"], "wb-one"),
+        (&["cycle", "close", "ma"], "main"),
+        (&["cycle", "land", "ma"], "main"),
+    ];
+    for (args, want) in cases {
+        let got = complete(&fx, &work, args);
+        assert!(
+            got.iter().any(|c| c == want),
+            "{args:?} offers {want}: {got:?}"
+        );
+    }
+    // No label is the work-repo's, so the agent-repo's name is not
+    // offered.
+    let got = complete(&fx, &work, &["bookmark", "delete", "ab"]);
+    assert!(got.is_empty(), "{got:?}");
+}

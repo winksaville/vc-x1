@@ -42,12 +42,12 @@ const LABEL: &str = "bookmark move";
 #[derive(Args, Debug)]
 pub struct MoveArgs {
     /// The bookmark to move, which must already exist
-    #[arg(value_name = "NAME")]
+    #[arg(value_name = "NAME", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
     pub bookmark: String,
 
     /// Where it moves to, a revset of exactly one commit, a bookmark
     /// or a rev, resolved in each repo of the scope
-    #[arg(value_name = "TARGET")]
+    #[arg(value_name = "TARGET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
     pub target: String,
 
     /// Move it backward or sideways, as `jj` allows it

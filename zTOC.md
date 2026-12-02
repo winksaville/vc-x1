@@ -9,7 +9,7 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 2 (done) [feat: push sends bookmarks and changes no commit](TODO.md#feat-push-sends-bookmarks-and-changes-no-commit)
 - 3 (done) [feat: push says what to send, or lists and asks](TODO.md#feat-push-says-what-to-send-or-lists-and-asks)
 - 4 (done) [feat: a push of both names each bookmark's repo](TODO.md#feat-a-push-of-both-names-each-bookmarks-repo)
-- [feat: bookmark names complete](TODO.md#feat-bookmark-names-complete)
+- 5 (done) [feat: bookmark names complete](TODO.md#feat-bookmark-names-complete)
 - [feat: push asks before a move that is not forward](TODO.md#feat-push-asks-before-a-move-that-is-not-forward)
 - [docs: push is described as it now works](TODO.md#docs-push-is-described-as-it-now-works)
 - [feat: push only publishes closing](TODO.md#feat-push-only-publishes-closing)

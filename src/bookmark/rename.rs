@@ -33,7 +33,7 @@ const LABEL: &str = "bookmark rename";
 #[derive(Args, Debug)]
 pub struct RenameArgs {
     /// The bookmark's name now
-    #[arg(value_name = "OLD")]
+    #[arg(value_name = "OLD", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
     pub old: String,
 
     /// Its new name, not in use

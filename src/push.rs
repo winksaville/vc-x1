@@ -74,7 +74,7 @@ pub struct PushArgs {
     /// Send the bookmarks on these commits. With `-s b` a revset is the
     /// work-repo's, or `a#<REVSET>` the agent-repo's, and the agent-repo
     /// sends its `main` when none is. Repeatable
-    #[arg(short = 'r', long, value_name = "REVSET")]
+    #[arg(short = 'r', long, value_name = "REVSET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::labeled_bookmark_names))]
     pub revision: Vec<String>,
 
     /// Send this bookmark from the commit it is on: `<NAME>`, or
@@ -84,7 +84,13 @@ pub struct PushArgs {
     /// when none is.
     /// Repeatable, and a comma-separated list [default: with no `-b`
     /// and no `-r`, list what could be sent and ask]
-    #[arg(short = 'b', long, value_name = "BOOKMARK", value_delimiter = ',')]
+    #[arg(
+        short = 'b',
+        long,
+        value_name = "BOOKMARK",
+        value_delimiter = ',',
+        add = clap_complete::engine::ArgValueCompleter::new(crate::complete::labeled_bookmark_names)
+    )]
     pub bookmark: Vec<String>,
 
     /// Where: a path in the workspace for `-s b|w|a`, its root or
@@ -783,7 +789,7 @@ const LABELS: [(&str, Side); 4] = [
 /// Split the repo label off the front of a `-b` or a `-r` value, and
 /// return the label's side with the rest, or no side and the whole
 /// value.
-fn split_side(spec: &str) -> (Option<Side>, &str) {
+pub(crate) fn split_side(spec: &str) -> (Option<Side>, &str) {
     for (label, side) in LABELS {
         if let Some(rest) = spec.strip_prefix(label) {
             return (Some(side), rest);

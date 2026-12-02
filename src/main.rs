@@ -8,6 +8,7 @@ mod clone;
 mod command_list;
 mod commit;
 mod common;
+mod complete;
 mod config;
 mod config_cmd;
 mod config_md;

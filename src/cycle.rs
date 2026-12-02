@@ -315,7 +315,7 @@ pub struct PlanCommitArgs {
 pub struct CloseArgs {
     /// The target, the trapezoid's first parent, read where it is now:
     /// required for a trapezoid, the default shape
-    #[arg(value_name = "TARGET")]
+    #[arg(value_name = "TARGET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
     pub target: Option<String>,
 
     /// Make the cycle one commit: its rungs, and a closing already made,
@@ -406,7 +406,7 @@ pub struct CloseArgs {
 #[derive(Args, Debug)]
 pub struct LandArgs {
     /// The target, the bookmark the cycle lands on
-    #[arg(value_name = "TARGET")]
+    #[arg(value_name = "TARGET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
     pub target: String,
 
     #[command(flatten)]

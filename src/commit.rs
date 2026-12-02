@@ -141,7 +141,12 @@ pub struct CommitArgs {
 
     /// The bookmark to advance to the work commit, locally, any on the
     /// work commit's line, at or below it [default: the line's nearest]
-    #[arg(long, value_name = "NAME", conflicts_with = "no_advance")]
+    #[arg(
+        long,
+        value_name = "NAME",
+        conflicts_with = "no_advance",
+        add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names)
+    )]
     pub bookmark: Option<String>,
 
     /// Leave the line's bookmark where it is, rather than advancing it

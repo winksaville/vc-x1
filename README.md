@@ -274,8 +274,12 @@ and with what:
 
 vc-x1 provides tab completion for all subcommands and flags using claps
 [unstable-dynamic](https://docs.rs/clap_complete/latest/clap_complete/env/struct.CompleteEnv.html)
-only feature. It is a "simple" implementation and does not handle completing revisions but still
-useful. To enable it, add one of the following to your shell's startup file:
+only feature. It is a "simple" implementation and does not complete revsets, but an argument that
+takes an existing bookmark completes its name: `push -b` and `-r`, the `bookmark` subcommands,
+`commit --bookmark`, and the target of `cycle close` and `cycle land`. The names are the
+work-repo's of the workspace the current directory is in, since a completion sees no `-s` or `-R`,
+and a `push` value opening with `a#` completes the agent-repo's. To enable it, add one of the
+following to your shell's startup file:
 
 ```bash
 # bash (~/.bashrc)

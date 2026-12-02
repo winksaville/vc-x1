@@ -50,7 +50,7 @@ pub enum Keep {
 #[derive(Args, Debug)]
 pub struct DeleteArgs {
     /// The bookmark to delete
-    #[arg(value_name = "NAME")]
+    #[arg(value_name = "NAME", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
     pub bookmark: String,
 
     /// Delete it on `origin` too, a publish
