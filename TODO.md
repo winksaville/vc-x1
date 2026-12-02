@@ -854,6 +854,47 @@ bash cuts the word under the cursor at `=` and `@`, among others, before any com
   covers new names and =<REV>** and **fix: rename and delete finish the remote half** did, skipped
   where there is no bash.
 - From wink, 2026-12-02.
+- A revision completes origin's bookmarks too, once an `@` is typed, as `NAME@origin`: `push`'s
+  `<REV>` after an `=` and its `-r`, `bookmark create`'s `REV`, and `bookmark move`'s `TARGET`. So
+  `push w#new=add-files0@<TAB>` completes, giving a bookmark left on origin alone a local one. From
+  wink, 2026-12-02, added to this rung.
+
+What was built:
+
+* `src/complete/bash.rs`, a `Bash` of vc-x1's own, `clap_complete`'s `EnvCompleter`, which `main`
+  gives `CompleteEnv` in the place of clap's, the other shells clap's still.
+  - Its registration is clap's, with two variables more: the line up to the cursor,
+    `${COMP_LINE:0:COMP_POINT}`, and bash's word under the cursor, `$2`, the text an answer
+    replaces. A probe in a real bash found `COMP_LINE` the current command alone, after a pipe or
+    a `;`, and `$2` not always the last of `COMP_WORDS`: for `b@or` it is `@or`.
+  - Its answer splits the line with `shlex`, a new dependency, already in the lock through
+    `clap_complete`, so the last word is whole, asks clap's engine with the words, and trims
+    each candidate of what comes before bash's word. A line that does not split, an open quote,
+    or a last word that does not end with bash's, gets clap's answer.
+  - `run`'s completion forward removes the two variables, which describe `run`'s line and not the
+    words it forwards, so the binary it asks answers from the words.
+* The README's optional `COMP_WORDBREAKS` line is gone, and its text says vc-x1 completes the whole
+  word.
+* The register entry 4 in `clippy.toml`, the test helpers' interop checks, names the real bash test
+  and its probes as `Command::new` sites.
+* Tests: **the_registration_passes_the_line_and_bashs_word** checks clap's registration still holds
+  the line the variables go before, and that they are the only lines added.
+  **the_word_under_the_cursor_is_whole** covers `@`, `@or`, `=`, a space, a plain word, an open
+  quote, and a word that is not bash's. **bash_completes_a_word_it_cuts** types into an interactive
+  bash with bash's word breaks, through util-linux `script`, and finds `main@origin ` and
+  `w#new=wb-one `, skipped where there is no bash or no util-linux `script`. With the registration
+  made clap's again, it fails.
+* A revision completes `NAME@origin` once an `@` is typed, by `revisions_in` in
+  `src/complete.rs`, which `bookmark delete`'s `NAME@` shares. Two completers are new, `revisions`
+  for `bookmark create`'s `REV` and `bookmark move`'s `TARGET`, and `labeled_revisions` for
+  `push -r`. `push`'s names keep `labeled_bookmark_names`, a name to push being a local one, and
+  the `<REV>` after its `=` is completed as a revision. The unit test, the CLI test, and the real
+  bash test, with `push w#new=main@`, add the cases.
+* Checked by hand in a scratch workspace, its origin a local directory, what the push does with a
+  bookmark on origin alone. Deleted locally, origin's still tracked, `push w#new=lone@origin` makes
+  `new` and sends it as new, and `push lone=lone@origin` makes the local `lone` again, up to date
+  with origin, nothing sent. Untracked, `push lone2=lone2@origin` is refused before anything is
+  made, naming jj's `jj bookmark track lone2 --remote=origin`.
 
 ##### docs: push is described as it now works
 

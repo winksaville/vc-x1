@@ -40,7 +40,7 @@ pub struct CreateArgs {
 
     /// Where it is made, a revset of exactly one commit, resolved in
     /// each repo of the scope
-    #[arg(value_name = "REV", default_value = "@", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
+    #[arg(value_name = "REV", default_value = "@", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::revisions))]
     pub rev: String,
 
     /// Where: a path in the workspace for `-s w|a|b`, or the repo

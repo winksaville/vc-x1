@@ -79,7 +79,7 @@ pub struct PushArgs {
     /// Send the bookmarks on these commits. With `-s b` a revset is the
     /// work-repo's, or `a#<REVSET>` the agent-repo's, and the agent-repo
     /// sends its `main` when none is. Repeatable
-    #[arg(short = 'r', long, value_name = "REVSET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::labeled_bookmark_names))]
+    #[arg(short = 'r', long, value_name = "REVSET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::labeled_revisions))]
     pub revision: Vec<String>,
 
     /// Send this bookmark from the commit it is on: `<NAME>`, or

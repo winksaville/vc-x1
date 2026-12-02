@@ -278,21 +278,20 @@ only feature. It is a "simple" implementation and does not complete revsets, but
 takes an existing bookmark completes its name: `push -b` and `-r`, the `bookmark` subcommands,
 `commit --bookmark`, and the target of `cycle close` and `cycle land`. The names are the
 work-repo's of the workspace the current directory is in, since a completion sees no `-s` or `-R`,
-and a `push` value opening with `a#` completes the agent-repo's. To enable it, add one of the
-following to your shell's startup file:
+and a `push` value opening with `a#` completes the agent-repo's.
 
 A new name, `bookmark create`'s and `rename`'s, completes the existing ones, since it is often one
 of them edited, `push -b <NAME>=<REV>` completes the `<REV>` after the `=` from the same repo, and
-`bookmark delete <NAME>@` completes `<NAME>@origin`, origin's bookmark alone. bash breaks words at
-`=` and `@` by default, so in bash those two complete only with both taken out of
-`COMP_WORDBREAKS`, the optional second line below. It changes how bash completes every command:
-a path after `--opt=` in a command with no completion of its own, and a hostname after `user@`,
-no longer complete. So it is yours to choose. zsh and fish need nothing.
+`bookmark delete <NAME>@` completes `<NAME>@origin`, origin's bookmark alone, as does a revision
+once an `@` is typed, the `<REV>` after `=` among them. bash cuts a word at
+`=` and `@` before a completion runs, so vc-x1's bash registration passes the line up to the
+cursor too, and vc-x1 completes the whole word, with nothing changed for any other command.
+
+To enable it, add one of the following to your shell's startup file:
 
 ```bash
 # bash (~/.bashrc)
 source <(COMPLETE=bash vc-x1)
-COMP_WORDBREAKS=${COMP_WORDBREAKS//[=@]}  # optional: complete <NAME>=<REV> and <NAME>@origin
 
 # zsh (~/.zshrc)
 source <(COMPLETE=zsh vc-x1)

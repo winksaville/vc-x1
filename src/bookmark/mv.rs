@@ -47,7 +47,7 @@ pub struct MoveArgs {
 
     /// Where it moves to, a revset of exactly one commit, a bookmark
     /// or a rev, resolved in each repo of the scope
-    #[arg(value_name = "TARGET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
+    #[arg(value_name = "TARGET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::revisions))]
     pub target: String,
 
     /// Move it backward or sideways, as `jj` allows it

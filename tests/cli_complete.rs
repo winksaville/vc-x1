@@ -5,7 +5,8 @@
 //! `source <(COMPLETE=bash vc-x1)` hook asks. The fish protocol
 //! prints one candidate per line, so it is the one read here. A
 //! path argument completes only when clap knows it is one: a
-//! `PathBuf`, or a `value_hint` on anything else.
+//! `PathBuf`, or a `value_hint` on anything else. One test types into
+//! a real bash, since bash cuts a word before the binary is asked.
 
 mod common;
 
@@ -114,6 +115,13 @@ fn bookmark_arguments_complete() {
         (&["push", "-b", "new=ma"], "new=main"),
         (&["push", "-b", "a#new=ab"], "a#new=ab-one"),
         (&["push", "-b", "wb-one,w#new=wb"], "wb-one,w#new=wb-one"),
+        // A revision adds origin's once an `@` is typed.
+        (&["push", "-b", "w#new=main@"], "w#new=main@origin"),
+        (&["push", "new=main@or"], "new=main@origin"),
+        (&["push", "-b", "a#new=main@"], "a#new=main@origin"),
+        (&["push", "-r", "main@"], "main@origin"),
+        (&["bookmark", "create", "new-one", "main@"], "main@origin"),
+        (&["bookmark", "move", "wb-one", "main@"], "main@origin"),
     ];
     for (args, want) in cases {
         let got = complete(&fx, &work, args);
@@ -126,4 +134,97 @@ fn bookmark_arguments_complete() {
     // offered.
     let got = complete(&fx, &work, &["bookmark", "delete", "ab"]);
     assert!(got.is_empty(), "{got:?}");
+}
+
+/// Whether `prog` runs, asked with `arg`, and its output holds `want`.
+fn runs(prog: &str, arg: &str, want: &str) -> bool {
+    // Register entry 4 (clippy.toml): the probe for the real bash test.
+    #[allow(clippy::disallowed_methods)]
+    let out = std::process::Command::new(prog).arg(arg).output();
+    out.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains(want))
+}
+
+/// In a real bash, with bash's own word breaks, a word bash cuts at
+/// `@` or `=` completes whole: `NAME@` to `NAME@origin`, the `<REV>`
+/// of `NAME=<REV>`, and both at once. The keys are typed into an interactive bash
+/// through the pseudo-terminal util-linux `script` makes, a pause after
+/// each so bash reads them as typed. Skipped where there is no bash or
+/// no util-linux `script`.
+#[test]
+fn bash_completes_a_word_it_cuts() {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+    if !runs("bash", "--version", "GNU bash") || !runs("script", "--version", "util-linux") {
+        eprintln!("skipped: no bash, or no util-linux script");
+        return;
+    }
+    let fx = CliFixture::new("complete-bash");
+    run_ok(
+        fx.cmd()
+            .current_dir(&fx.base)
+            .args(["init", "./tr"])
+            .arg("--repo")
+            .arg(format!("local={}", fx.base.display())),
+    );
+    let work = fx.path("tr");
+    run_ok(
+        fx.cmd()
+            .current_dir(&work)
+            .args(["bookmark", "create", "-s", "w", "wb-one", "@-"]),
+    );
+    let bin_dir = std::path::Path::new(env!("CARGO_BIN_EXE_vc-x1"))
+        .parent()
+        .expect("the binary's directory");
+    let path = format!(
+        "{}:{}",
+        bin_dir.display(),
+        std::env::var("PATH").unwrap_or_default() // OK: no PATH leaves the binary's directory alone
+    );
+    // Register entry 4 (clippy.toml): a real bash, through a
+    // pseudo-terminal, checks the completion it is given.
+    #[allow(clippy::disallowed_methods)]
+    let mut shell = std::process::Command::new("script");
+    shell
+        .args(["-q", "-c", "bash --norc --noprofile -i", "/dev/null"])
+        .current_dir(&work)
+        .env("PATH", path)
+        .env("PS1", "$ ")
+        .env("HOME", &fx.home)
+        .env("XDG_CONFIG_HOME", fx.home.join(".config"))
+        .env_remove("JJ_CONFIG")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null());
+    let mut child = shell.spawn().expect("script runs");
+    let mut keys = child.stdin.take().expect("stdin");
+    for typed in [
+        "source <(COMPLETE=bash vc-x1)\n",
+        "vc-x1 bookmark delete main@\t",
+        "\x03",
+        "vc-x1 push -b w#new=wb\t",
+        "\x03",
+        "vc-x1 push w#new=main@\t",
+        "\x03",
+        "exit\n",
+    ] {
+        std::thread::sleep(Duration::from_millis(1500));
+        keys.write_all(typed.as_bytes()).expect("type");
+        keys.flush().expect("flush");
+    }
+    drop(keys);
+    let mut out = String::new();
+    child
+        .stdout
+        .take()
+        .expect("stdout")
+        .read_to_string(&mut out)
+        .expect("read");
+    child.wait().expect("bash exits");
+    for want in [
+        "delete main@origin ",
+        "-b w#new=wb-one ",
+        "push w#new=main@origin ",
+    ] {
+        assert!(out.contains(want), "bash completes {want:?}: {out:?}");
+    }
 }

@@ -65,6 +65,7 @@ use std::process::ExitCode;
 
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use clap_complete::CompleteEnv;
+use clap_complete::env::{Elvish, Fish, Powershell, Shells, Zsh};
 use log::error;
 
 use crate::subcommand::SubcommandRunner;
@@ -845,7 +846,15 @@ fn retired(fixit: String) -> ExitCode {
 
 fn main() -> ExitCode {
     run_cmd::forward_completion();
-    CompleteEnv::with_factory(cli_with_banner).complete();
+    CompleteEnv::with_factory(cli_with_banner)
+        .shells(Shells(&[
+            &complete::bash::Bash,
+            &Elvish,
+            &Fish,
+            &Powershell,
+            &Zsh,
+        ]))
+        .complete();
     let matches = cli_with_banner().get_matches();
     let cli = match Cli::from_arg_matches(&matches) {
         Ok(cli) => cli,

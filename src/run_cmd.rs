@@ -401,6 +401,10 @@ fn forward(plan: &Forward) -> i32 {
     #[allow(clippy::disallowed_methods)]
     let mut cmd = std::process::Command::new(&bin);
     cmd.arg("--").args(&plan.words);
+    // The line is `run`'s, not the forwarded words', so the binary
+    // answers from the words, as clap's bash does.
+    cmd.env_remove(crate::complete::bash::LINE_VAR)
+        .env_remove(crate::complete::bash::CUR_VAR);
     if let Some(index) = plan.index {
         cmd.env("_CLAP_COMPLETE_INDEX", index.to_string());
     }
