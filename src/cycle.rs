@@ -293,10 +293,11 @@ pub struct PlanCommitArgs {
     )]
     pub scope: Option<RepoScope>,
 
-    /// The opening's body, or @PATH to read it from a file [default:
-    /// `[opening] body`]
+    /// The opening's body, or @PATH to read it from a file, repeated a
+    /// paragraph each, and wrapped at 75 columns [default: `[opening]
+    /// body`]
     #[arg(long, value_name = "STR|@PATH")]
-    pub body: Option<String>,
+    pub body: Vec<String>,
 
     /// Publish the cycle's bookmark once committed, a draft push
     #[arg(long)]
@@ -340,10 +341,10 @@ pub struct CloseArgs {
     pub title: Option<String>,
 
     /// The commit's body, the problem and its solution, or @PATH to
-    /// read it from a file [default: `[closing] body` for a ladder's
-    /// closing]
+    /// read it from a file, repeated a paragraph each, and wrapped at 75
+    /// columns [default: `[closing] body` for a ladder's closing]
     #[arg(long, value_name = "STR|@PATH")]
-    pub body: Option<String>,
+    pub body: Vec<String>,
 
     /// With --squash, give the one commit the default body, `[closing]
     /// body`, a pointer at the record, in place of --body
@@ -424,9 +425,9 @@ pub struct LandArgs {
     pub title: Option<String>,
 
     /// With `--merge`, the merge commit's body, or @PATH to read it from
-    /// a file
+    /// a file, repeated a paragraph each, and wrapped at 75 columns
     #[arg(long, value_name = "STR|@PATH", requires = "merge")]
-    pub body: Option<String>,
+    pub body: Vec<String>,
 
     /// Which side of the cycle's bookmark is kept: `local`, `remote`, or
     /// `both`, none deleted
@@ -642,16 +643,13 @@ fn rung_params(
     agent: Option<PathBuf>,
     scope: Option<&RepoScope>,
     title: Option<&str>,
-    body: Option<&str>,
+    body: &[String],
     push: bool,
     same_version: bool,
     yes: bool,
     label: &str,
 ) -> Result<CommitRung, String> {
-    let body = match body {
-        Some(b) => Some(crate::desc_helpers::read_body(b, label)?),
-        None => None,
-    };
+    let body = crate::desc_helpers::read_bodies(body, label)?;
     if title.is_some_and(|t| t.trim().is_empty())
         || body.as_deref().is_some_and(|b| b.trim().is_empty())
     {
@@ -683,7 +681,7 @@ fn plan_params(a: &PlanArgs) -> Result<CycleParams, String> {
                 agent,
                 c.scope.as_ref(),
                 None,
-                c.body.as_deref(),
+                &c.body,
                 c.push,
                 c.same_version,
                 // The opening is the cycle's first push, so none is
@@ -764,7 +762,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
              plain repo"
         ));
     }
-    if a.squash && a.body.is_none() && !a.default_body {
+    if a.squash && a.body.is_empty() && !a.default_body {
         return Err(format!(
             "{label}: the one commit holds the work, so it gives --body, its problem and \
              solution, or --default-body for the pointer at the record"
@@ -806,7 +804,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
         agent,
         a.scope.scope.as_ref(),
         a.title.as_deref(),
-        a.body.as_deref(),
+        &a.body,
         // With a Land the push is the Land's, the target's.
         a.push && land.is_none(),
         a.same_version,
@@ -839,10 +837,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
 /// `cycle land`'s params.
 fn land_params(a: &LandArgs) -> Result<CycleParams, String> {
     let (running, agent) = a.at.running()?;
-    let body = match &a.body {
-        Some(b) => Some(crate::desc_helpers::read_body(b, "cycle land")?),
-        None => None,
-    };
+    let body = crate::desc_helpers::read_bodies(&a.body, "cycle land")?;
     Ok(CycleParams::Land(LandCycle {
         agent: publish_scope(a.scope.scope.as_ref(), agent, "cycle land")?,
         running,
@@ -932,6 +927,21 @@ fn with_pointer(body: &str, cycle: &str) -> String {
     format!(
         "{}\n\nSee details in {}:\n### {cycle}",
         body.trim_end(),
+        crate::commit::RECORD
+    )
+}
+
+/// A work rung's body with the pointer to its record, `See details in
+/// TODO.md:` and the rung's heading, added as its own paragraph when the
+/// body does not end with the heading already.
+fn with_rung_pointer(body: &str, title: &str) -> String {
+    let heading = format!("##### {title}");
+    let body = body.trim_end();
+    if body.ends_with(&heading) {
+        return body.to_string();
+    }
+    format!(
+        "{body}\n\nSee details in {}:\n{heading}",
         crate::commit::RECORD
     )
 }
@@ -1038,7 +1048,8 @@ fn commit_rung(
         .into());
     }
     let body = match (&c.body, first) {
-        (Some(b), _) => b.clone(),
+        (Some(b), true) => b.clone(),
+        (Some(b), false) => with_rung_pointer(b, &title),
         (None, true) => opening_body(work, &cycle)?,
         (None, false) => {
             return Err(
@@ -2643,8 +2654,9 @@ mod tests {
         );
     }
 
-    /// A work rung gives its title, a rung heading, and its body, and
-    /// the ladder in its commit shows it done.
+    /// A work rung gives its title, a rung heading, and its body, one
+    /// `--body` a paragraph, the pointer to its record added, and the
+    /// ladder in its commit shows it done.
     #[test]
     fn a_work_rung_is_committed_under_its_heading() {
         let fx = planned("cycle-commit-rung");
@@ -2658,7 +2670,9 @@ mod tests {
             "--title",
             "feat: one rung",
             "--body",
-            "Why.\n\nSolution: how.",
+            "Why.",
+            "--body",
+            "Solution: how.",
         ];
         commit(&fx.work, &rung).expect("the rung");
         assert_eq!(
@@ -2673,7 +2687,10 @@ mod tests {
         );
         let desc = description(&fx.work, "@-");
         assert!(
-            desc.starts_with("feat: one rung\n\nWhy.\n\nSolution: how.\n"),
+            desc.starts_with(
+                "feat: one rung\n\nWhy.\n\nSolution: how.\n\nSee details in TODO.md:\n##### \
+                 feat: one rung\n"
+            ),
             "{desc}"
         );
         assert!(

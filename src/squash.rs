@@ -36,7 +36,7 @@ use clap::Args;
 use log::{debug, info, warn};
 
 use crate::context::Context;
-use crate::desc_helpers::{read_body, repo_url_for, with_trailer, with_trailers};
+use crate::desc_helpers::{read_bodies, repo_url_for, with_trailer, with_trailers};
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::SCOPE_DEFAULT;
@@ -74,9 +74,10 @@ pub struct SquashArgs {
     #[arg(long, value_name = "STR", requires = "body")]
     pub title: Option<String>,
 
-    /// A new body, or @PATH to read it from a file, with --title
+    /// A new body, or @PATH to read it from a file, with --title,
+    /// repeated a paragraph each, and wrapped at 75 columns
     #[arg(long, value_name = "STR|@PATH", requires = "title")]
-    pub body: Option<String>,
+    pub body: Vec<String>,
 
     /// Rewrite a commit in jj's `immutable()`, `main@origin` among
     /// them, which is refused without it, as `jj` refuses it
@@ -116,9 +117,8 @@ impl TryFrom<&SquashArgs> for SquashParams {
     /// Resolve the scope, and read and join the description when one
     /// was given, refusing a blank one.
     fn try_from(a: &SquashArgs) -> Result<Self, String> {
-        let text = match (&a.title, &a.body) {
+        let text = match (&a.title, read_bodies(&a.body, "squash")?) {
             (Some(title), Some(body)) => {
-                let body = read_body(body, "squash")?;
                 if title.trim().is_empty() || body.trim().is_empty() {
                     return Err("squash: --title and --body must both be non-empty".into());
                 }

@@ -896,6 +896,59 @@ What was built:
   with origin, nothing sent. Untracked, `push lone2=lone2@origin` is refused before anything is
   made, naming jj's `jj bookmark track lone2 --remote=origin`.
 
+##### feat: a commit body is given by paragraphs and wrapped
+
+The bodies of seven rungs, **feat: a push of both names each bookmark's repo** through **feat:
+vc-x1's bash completion keeps = and @ in the word**, and of their agent partners, went out with
+each paragraph one line of 300 and more columns, where a body wraps at 75, and nothing in the
+commit commands looks. wink found it 2026-12-02, the last four first and the three before them in
+gitk after, and the rung is inserted here.
+
+- A body is wrapped to 75 columns in the one place every `--body` passes through. A paragraph of
+  prose with a line over 75 is re-flowed, and so is a list item, under its text. A line opening
+  with `#`, an indented line not under a list item, and a code fence are left as they are, as is
+  a word longer than 75 on a line of its own.
+  The trailers, stamped after the body, are never touched. A body changed is said, and
+  `--dry-run` shows it.
+- `--body` is repeatable, each value a paragraph, joined with a blank line, so a body is typed
+  without a newline in the shell. One `--body` holding newlines works as before. An escape such as
+  `\n` is not read, since a body may mean one literally.
+- `rung commit` writes the pointer, `See details in TODO.md:` and the rung's heading, when the body
+  does not end with it, so a rung's body is its problem and its solution.
+- The fourteen commits are then re-wrapped by this rung's wrap, each by `jj describe` with its
+  trailers copied byte for byte, which bends **No re-describe without coordinating** and **No
+  hand-written trailers**, by wink's word, 2026-12-02, for these fourteen commits alone. The change
+  ids the `ochid:` trailers name are kept, the commit ids change, and the next draft push of both
+  repos is forced, asked for on its own.
+
+What was built:
+
+* `wrap_body` and `read_bodies` in `src/desc_helpers.rs`, beside `read_body`.
+  - `read_bodies` reads each `--body` value as `read_body` does, a value or an `@PATH` file,
+    joins them as paragraphs, and wraps the result, saying so when the wrap changed it. One value
+    is taken as given, newlines and all.
+  - `wrap_body` re-flows a run of prose lines when one is over 75 columns and keeps a run within
+    the width as written, so a writer's own breaks stand. A list item, `- `, `* `, `+ `, or
+    `N. `, is re-flowed with its continuation indented under its text. A `#` line, an indented
+    line not under an item, and a code fence and what it holds are kept.
+* `--body` is repeatable on the six commands that take it: `commit`, `rung commit`, `cycle plan
+  commit`, `cycle close`, `cycle land --merge`, and `squash`, each reading it through
+  `read_bodies`.
+* `rung commit` adds a work rung's pointer, by `with_rung_pointer` in `src/cycle.rs`, when the body
+  does not end with the rung's heading. The opening keeps its own pointer, to the cycle's heading.
+* The fourteen commits were re-wrapped by a script filling each long paragraph by the same greedy
+  rule, checked to keep the title, the trailers, and every word in order, the last four pairs
+  first and the three before them once wink found them in gitk. The work side's seven are drafts,
+  and the agent side's seven are on the agent `main` that origin has, so their `jj describe` took
+  `--ignore-immutable`. The change ids are kept, every pair of the cycle is within 75 columns and
+  its `ochid:` resolves both ways, and both bookmarks are ahead of origin, the next draft push
+  forced.
+* Found beside it, and older: the work-repo has a divergent change, `vznzonllovrk`,
+  **agent-files(adoption): v0.2.0** of 2026-09-04, one copy on `main`. The re-wrap did not make it.
+* Tests: **a_body_wraps_its_prose_at_75** and **bodies_are_paragraphs** in `desc_helpers`, and
+  **a_work_rung_is_committed_under_its_heading** gives two `--body` paragraphs and finds the pointer
+  added.
+
 ##### docs: push is described as it now works
 
 The agent-files, `README.md`, and the help still describe a push that commits, squashes, and

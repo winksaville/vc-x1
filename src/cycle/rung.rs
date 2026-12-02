@@ -119,9 +119,10 @@ pub struct CommitArgs {
     pub scope: Option<RepoScope>,
 
     /// The commit's body, the problem and its solution, or @PATH to
-    /// read it from a file
+    /// read it from a file. Repeated, each a paragraph, wrapped at 75
+    /// columns, and the pointer to the rung's record added
     #[arg(long, value_name = "STR|@PATH")]
-    pub body: Option<String>,
+    pub body: Vec<String>,
 
     /// Publish the cycle's bookmark once committed, a draft push
     #[arg(long)]
@@ -227,7 +228,7 @@ impl TryFrom<&RungArgs> for RungParams {
                     agent,
                     c.scope.as_ref(),
                     c.title.as_deref(),
-                    c.body.as_deref(),
+                    &c.body,
                     // With a Land the push is the Land's, the target's.
                     c.push && land.is_none(),
                     c.same_version,

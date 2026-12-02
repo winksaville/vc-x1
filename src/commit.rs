@@ -123,9 +123,10 @@ pub struct CommitArgs {
     pub title: Option<String>,
 
     /// Commit body, the problem and its solutions, or @PATH to read
-    /// it from a file
+    /// it from a file, repeated a paragraph each, and wrapped at 75
+    /// columns
     #[arg(long, value_name = "STR|@PATH", required = true)]
-    pub body: Option<String>,
+    pub body: Vec<String>,
 
     /// Retired: the opening, now `rung commit`, refused naming it.
     #[arg(long = "opening", value_name = "RETIRED", hide = true, num_args = 0..=1)]
@@ -320,10 +321,7 @@ impl TryFrom<&CommitArgs> for CommitParams {
                 "commit -s a: -r is the work commit's, so the agent repo alone takes none".into(),
             );
         }
-        let body = match &a.body {
-            Some(b) => Some(crate::desc_helpers::read_body(b, "commit")?),
-            None => None,
-        };
+        let body = crate::desc_helpers::read_bodies(&a.body, "commit")?;
         if a.title.as_deref().is_some_and(|t| t.trim().is_empty())
             || body.as_deref().is_some_and(|b| b.trim().is_empty())
         {
@@ -1353,7 +1351,7 @@ mod tests {
         assert!(err.contains("--title"), "{err}");
         let fx = Fixture::new("commit-blank");
         let mut a = args("b", &fx.work);
-        a.body = Some("  \n".to_string());
+        a.body = vec!["  \n".to_string()];
         let err = CommitParams::try_from(&a).unwrap_err();
         assert!(err.contains("non-empty"), "{err}");
     }
@@ -1712,7 +1710,7 @@ mod tests {
         let agent_at = chid(&fx.bot, "@");
 
         let mut a = args("w", &fx.work);
-        a.body = Some(format!("@{}", body_path.display()));
+        a.body = vec![format!("@{}", body_path.display())];
         let params = CommitParams::try_from(&a).expect("params");
         assert_eq!(params.body.as_deref(), Some(body));
         commit(&mut test_ctx(), &params).expect("the work half is made");
@@ -1738,7 +1736,7 @@ mod tests {
             "false"
         );
 
-        a.body = Some(format!("@{}", fx.base.join("missing.md").display()));
+        a.body = vec![format!("@{}", fx.base.join("missing.md").display())];
         let err = CommitParams::try_from(&a).unwrap_err();
         assert!(err.contains("cannot read the file"), "{err}");
     }
