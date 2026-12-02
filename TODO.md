@@ -984,6 +984,23 @@ What was built:
   push", found by wink at the hand test. It now says what happens to each, as the module doc
   does, and the test **a_published_partner_is_left_as_it_is** is renamed from its `_for_push`.
 
+##### fix: push's -b and -r help name w#
+
+The acceptance check's third item, at the closing, found `push -h` naming `a#` for `-b` and `-r`
+and not `w#`, which the long help alone gave, and `-b` not saying `<NAME>=<REV>` is the one form
+that moves or makes a bookmark. wink chose a rung before the closing, 2026-12-02.
+
+- `-b`'s help names `w#<NAME>` beside `a#<NAME>` and says `<NAME>=<REV>` is the one form that
+  moves or makes a bookmark, and `-r`'s names `w#<REVSET>` beside `a#<REVSET>`.
+- The help test asserts both.
+
+What was built:
+
+* `PushArgs` in `src/push.rs`: `-b`'s help says `<NAME>=<REV>` is the one form that moves or makes
+  a bookmark and names `w#<NAME>`, saying a value is the work-repo's, beside `a#<NAME>`, and
+  `-r`'s names `w#<REVSET>` beside `a#<REVSET>`.
+* **the_help_shows_the_forms_and_the_sides** asserts the three phrases.
+
 ##### feat: push only publishes closing
 
 Closing out the cycle.
@@ -1672,6 +1689,32 @@ Claude Code appends each session's transcript through
   directory changed in the last minute or so, a heuristic, `--force` its override and `--yes` not;
   or the session lock, [session-lock.md](agent-data/session-lock.md), when it is adopted.
 - Until then the rule is a person's: close every session in a workspace before renaming it.
+
+### feat: vc-x1 desc describes a pair in an editor
+
+(2026-12-02, from **feat: push only publishes**) A title wrong after a commit, `def.txt` where
+`ghi.txt` was meant, has no easy fix in a dual workspace. `jj desc` opens the editor on one repo's
+commit, so the agent partner keeps the old title, and the trailers are text in the editor that one
+slip deletes, a link lost that `vc-x1 fix-desc` repairs after. `vc-x1 squash --title --body`
+rewrites both and keeps the trailers, but it squashes the working copies too and has the whole body
+retyped on the command line. wink fixed a hand test's title by `jj desc`, and asked for this.
+
+- **Solution**, open: `vc-x1 desc [-r REV]` opens `$EDITOR` on the work commit's title and body,
+  `@-` by default, the trailers kept out of the text edited, and writes what is saved to the work
+  commit and to its partner, the one its `ochid:` names, each restamped with its own trailers.
+  Nothing else changes: no squash, no bookmark moved.
+  - `--title` and `--body`, repeatable as paragraphs, for no editor, and the body wrapped at 75
+    columns as every `--body` is.
+  - `-s w` or `-s a` describes one side alone, and `-s p` a plain repo's commit.
+- A published commit goes as `squash` does: a draft is rewritten with a warning, the next push of
+  its bookmark forced, and one in jj's `immutable()` is refused without `--ignore-immutable`.
+- Shapes other than 1:1 need deciding. An agent commit covering several work commits, `commit -s a
+  --covers`'s, has a title of its own, so a work commit's new title may not be its. We think the
+  partner takes the edit only when it names this work commit alone, and is otherwise left with a
+  note.
+- Whether `squash --title --body` keeps its re-describe once `desc` exists, a squash being one act
+  and a description another, is the cycle's to weigh. `commit -r REV`, which describes a draft with
+  no trailer yet, stays.
 
 ### agent-files(proposal): v0.3.1
 

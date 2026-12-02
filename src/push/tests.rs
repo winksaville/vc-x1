@@ -73,8 +73,14 @@ fn the_help_shows_the_forms_and_the_sides() {
     assert!(help.contains("--bookmark <BOOKMARK>"), "{help}");
     assert!(help.contains("`<NAME>=<REV>`"), "{help}");
     assert!(help.contains("`a#<NAME>`"), "{help}");
+    assert!(help.contains("`w#<NAME>` saying so"), "{help}");
+    assert!(
+        help.contains("the one form that moves or makes a bookmark"),
+        "{help}"
+    );
     assert!(help.contains("--revision <REVSET>"), "{help}");
     assert!(help.contains("`a#<REVSET>`"), "{help}");
+    assert!(help.contains("`w#<REVSET>` saying so"), "{help}");
     assert!(
         help.contains("With `b` a `-b` or `-r` is the work-repo's, or the agent-repo's with `a#`, its `main` the default"),
         "{help}"
