@@ -24,7 +24,7 @@ fn parse_defaults_and_scope_optional() {
     let a = parse(&["test", "-s", "b"]).unwrap();
     assert!(a.bookmark.is_empty());
     assert!(a.revision.is_empty());
-    assert!(a.retired.is_none());
+    assert!(a.positional.is_empty());
     assert!(a.repo.is_none());
     assert_eq!(
         a.scope,
@@ -117,15 +117,20 @@ fn no_revset_opens_with_a_repo_label() {
     }
 }
 
-/// The retired positional parses, hidden, and `to_params` refuses it,
-/// naming `-r` for what is no bookmark in the repo.
+/// A positional is a `-b` value: any number of them, each a
+/// comma-separated list, labels and `=<REV>` among them, put before the
+/// `-b` values, and the help shows them.
 #[test]
-fn the_retired_positional_is_refused_naming_its_flag() {
-    let a = parse(&["test", "-s", "b", "@-"]).unwrap();
-    assert_eq!(a.retired.as_deref(), Some("@-"));
-    let err = a.to_params().err().expect("refused");
-    assert!(err.contains("the positional is retired"), "{err}");
-    assert!(err.contains("`-r @-`"), "{err}");
+fn positionals_are_bookmarks() {
+    let a = parse(&["test", "feat-x", "a#wip,rel=@-", "-b", "main", "w#other"]).unwrap();
+    let p = a.to_params().expect("params");
+    assert_eq!(
+        p.bookmarks,
+        ["feat-x", "a#wip", "rel=@-", "w#other", "main"]
+    );
+    use clap::CommandFactory;
+    let help = Cli::command().render_help().to_string();
+    assert!(help.contains("[BOOKMARK]..."), "{help}");
 }
 
 /// The description flags and the stage switch retired with the

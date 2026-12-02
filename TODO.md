@@ -127,6 +127,7 @@ How a user says what to push:
 - With `-b <NAME>=<REV>`, the bookmark of that name, put on `<REV>` first, as above.
 - The `-b` option may be repeated, and it takes a comma-separated list, so `-s w -b main,rel=abc123`
   sends `main` where it is and puts `rel` on `abc123`.
+- A positional is a `-b` value, so `-s w main rel=abc123` is the same push.
 - With `-r <REVSET>`, every bookmark that sits on one of those commits.
 - With `-s b`, the default in a workspace, each `-b` and each `-r` may open with a repo label:
   `w#` is the work-repo and `a#` the agent-repo, and `work#` and `agent#` are the long
@@ -774,6 +775,20 @@ What was built:
 - The refusal of the retired positional goes, and the Todo entry **Drop the retired flags,
   subcommands, and positionals** loses push's.
 - From wink, 2026-12-02.
+
+What was built:
+
+* `PushArgs` in `src/push.rs` takes any number of positional values, `BOOKMARK`, each a
+  comma-separated list, and `PushParams` puts them before the `-b` values, so the rest of push
+  sees one list and every rule of `-b` holds for them.
+  - The hidden `RETIRED` positional and its refusal, `retired_refusal`, are gone. A revision given
+    as a positional, `push @-`, is refused as a `-b` one is, `'@-' is a revision ..., not a
+    bookmark name`, naming `-r @-`.
+  - The positional completes with `labeled_bookmark_names`, as `-b` does, `=<REV>` included.
+  - The help shows `[BOOKMARK]...`, and the text of `-b` says a positional is the same.
+* The README's example of a retired positional is `list -s b @-` in place of `push -s b @-`.
+* The test **positionals_are_bookmarks** replaces the retired positional's, and
+  **bookmark_arguments_complete** adds three positional cases.
 
 ##### fix: rename --push finishes a rename made locally
 
@@ -2129,7 +2144,7 @@ wink, so a fix-it no longer pays for the argument carrying it, and every one goe
 
 - Flags: `init --por`, `build --dev`, `install --dev`, `run --dev`, and `config --validate`.
 - Subcommands: `bot-session`, `validate-bot`, `build-dev`, `install-dev`, and `run-dev`.
-- Positionals: the hidden `RETIRED` one in `init`, `clone`, `push`, `squash-push`, `commit`,
+- Positionals: the hidden `RETIRED` one in `init`, `clone`, `squash-push`, `commit`,
   `symlink`, `lookup`, `config`, `validate-anchors`, `validate-desc`, `fix-desc`, `validate-todo`,
   `fix-todo`, `agent-session`, and `agent-files copy`, `diff`, and `size`, and the rev and count
   pair `list`, `desc`, `chid`, and `show` share through `options_flags/common_args.rs`, with

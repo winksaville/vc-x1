@@ -26,7 +26,8 @@
 //! - `-b <NAME>` sends that bookmark from the commit it is on, and
 //!   `-b <NAME>=<REV>` puts it on a commit first, made there when the
 //!   name is new, the one way a push moves a bookmark. Repeatable, and
-//!   a comma-separated list.
+//!   a comma-separated list. A positional is a `-b` value, so `push
+//!   feat-x rel=@-` is `push -b feat-x,rel=@-`.
 //! - `-r <REVSET>` sends the bookmarks on those commits.
 //! - With `-s b` each `-b` and each `-r` may open with a repo label,
 //!   `w#` or `work#` the work-repo and `a#` or `agent#` the
@@ -52,7 +53,6 @@ use crate::common::{ForcedPush, prompt};
 use crate::context::Context;
 use crate::desc_helpers::{extract_bare_id, extract_ochids};
 use crate::jj::{self, Force};
-use crate::options_flags::retired_positional::refusal;
 use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, Scope, Side, repo_scope_parser,
@@ -66,10 +66,15 @@ const ON_ORIGIN: &str = "remote_bookmarks(remote=exact:\"origin\")";
 /// CLI arguments for the `push` subcommand.
 #[derive(Args, Debug)]
 pub struct PushArgs {
-    /// Retired: the bookmark, now `--bookmark`, or a revision, now
-    /// `-r`, refused naming the one it was.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired: Option<String>,
+    /// The bookmarks to send, each as `-b` takes it, and with it:
+    /// `<NAME>`, `<NAME>=<REV>`, a repo label first with `-s b`, a
+    /// comma-separated list, any number of them
+    #[arg(
+        value_name = "BOOKMARK",
+        value_delimiter = ',',
+        add = clap_complete::engine::ArgValueCompleter::new(crate::complete::labeled_bookmark_names)
+    )]
+    pub positional: Vec<String>,
 
     /// Send the bookmarks on these commits. With `-s b` a revset is the
     /// work-repo's, or `a#<REVSET>` the agent-repo's, and the agent-repo
@@ -81,9 +86,9 @@ pub struct PushArgs {
     /// `<NAME>=<REV>` to put it on that commit first, made there when
     /// the name is new. With `-s b` a bookmark is the work-repo's, or
     /// `a#<NAME>` the agent-repo's, and the agent-repo sends its `main`
-    /// when none is.
-    /// Repeatable, and a comma-separated list [default: with no `-b`
-    /// and no `-r`, list what could be sent and ask]
+    /// when none is. Repeatable, and a comma-separated list, as a
+    /// positional is [default: with no bookmark and no `-r`, list what
+    /// could be sent and ask]
     #[arg(
         short = 'b',
         long,
@@ -151,12 +156,12 @@ pub struct PushParams {
 }
 
 impl From<&PushArgs> for PushParams {
-    /// The flags straight over; the retired positional is
-    /// `to_params`'s to refuse.
+    /// The flags straight over, the positional bookmarks first among
+    /// the `-b` values.
     fn from(a: &PushArgs) -> Self {
         Self {
             revisions: a.revision.clone(),
-            bookmarks: a.bookmark.clone(),
+            bookmarks: a.positional.iter().chain(&a.bookmark).cloned().collect(),
             repo: a.repo.clone(),
             scope: crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "push"),
             step: a.step,
@@ -174,12 +179,8 @@ impl From<&PushArgs> for PushParams {
 impl SubcommandRunner for PushArgs {
     type Params = PushParams;
 
-    /// Refuse the retired positional, else delegate to the
-    /// `From<&PushArgs>` impl above.
+    /// Delegate to the `From<&PushArgs>` impl above.
     fn to_params(&self) -> Result<Self::Params, String> {
-        if let Some(value) = &self.retired {
-            return Err(retired_refusal(self.repo.as_deref(), value));
-        }
         Ok(PushParams::from(self))
     }
 
@@ -192,16 +193,6 @@ impl SubcommandRunner for PushArgs {
 /// Whether `stdin` is attached to a terminal, for the `--step` gates.
 fn is_stdin_tty() -> bool {
     crate::common::is_stdin_tty()
-}
-
-/// The refusal for the retired positional: `--bookmark` when `value`
-/// is a bookmark in the repo push runs in, which is what it meant, else
-/// `-r`, a revision being the other thing it could be.
-fn retired_refusal(repo: Option<&Path>, value: &str) -> String {
-    let repo = repo.unwrap_or(Path::new(".")); // OK: no -R is the current directory
-    // OK: a failed lookup only loses the hint, so it reads as no bookmark
-    let is_bookmark = jj::local_bookmark_exists(repo, value).unwrap_or(false);
-    refusal("push", value, if is_bookmark { "-b" } else { "-r" })
 }
 
 /// One bookmark to send: the repo it is in and its name.

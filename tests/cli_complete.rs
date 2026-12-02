@@ -91,6 +91,10 @@ fn bookmark_arguments_complete() {
         (&["push", "-b", "a#ab"], "a#ab-one"),
         (&["push", "-b", "wb-one,a#ab"], "wb-one,a#ab-one"),
         (&["push", "-r", "wb"], "wb-one"),
+        // A positional completes as `-b` does.
+        (&["push", "wb"], "wb-one"),
+        (&["push", "wb-one", "a#ab"], "a#ab-one"),
+        (&["push", "new=ma"], "new=main"),
         (&["push", "-r", "a#ab"], "a#ab-one"),
         (&["bookmark", "delete", "wb"], "wb-one"),
         (&["bookmark", "move", "wb"], "wb-one"),

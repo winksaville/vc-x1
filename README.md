@@ -197,8 +197,8 @@ A positional a command once took is kept hidden and refused, naming the flag tha
 the value in place, so a stale doc or a habit is told its own fix:
 
 ```
-$ vc-x1 push -s b @-
-error: push: the positional is retired, a flag naming what the word is: `-r @-`
+$ vc-x1 list -s b @-
+error: list: the positional is retired, a flag naming what the word is: `-r @-`
 ```
 
 `init --por` and `clone --por` are refused the same way, naming `--scope por`.
