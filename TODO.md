@@ -239,6 +239,49 @@ Validation runs one profile at every phase. The config names a list of profiles 
 rung, and the closing, `validate --fast`, `validate`, and `validate --closing` run them, and a pass
 records each profile's binary hash.
 
+* The phases' profiles are `[workspace.metadata.xtask.profiles]`, `review`, `rung`, and
+  `closing`, each a list, else `["dev"]`, and `["dev", "release"]` at the closing.
+  - A table named `profiles` keeps the three phase names, which read as nothing else, apart from the
+    other keys of `[workspace.metadata.xtask]`. A key no phase has is refused, naming the phases.
+  - The review runs the `validate-fast` list, and a rung and the closing the `validate` list.
+  - vc-x1's `Cargo.toml` writes the defaults out, so the profiles are read where they apply.
+* The list runs once per profile, a profile's pass whole before the next's, so a failure under
+  `dev` stops before the slower `release` builds.
+  - A cargo command that builds, `test`, `clippy`, `build`, and the rest, is given `--profile`
+    after its subcommand. One that builds nothing, `cargo fmt`, or names its own profile, or is no
+    cargo command, runs once, in the first pass.
+  - Measured, `cargo test --profile dev` reuses the plain `cargo test`'s build, so `["dev"]`
+    rebuilds nothing today's validation did not.
+* A pass builds each profile as `build` does and records each default member's binary.
+  - The build reuses what the tests built: `cargo test --profile release` leaves the
+    `target/release/vc-x1` that `cargo build --release` then reports fresh, the same bytes, as in
+    `dev`. After `--fast`, whose `cargo test --bins` builds no binary, it builds one.
+  - The record is `target/xtask/validated.json`, each binary's profiles by the hash of its bytes,
+    the phase, and the commit and state it was built from, a later pass replacing the entry.
+  - The hash is std's `DefaultHasher`, a second for the 300MB debug binary, where SHA-256 built
+    unoptimized, as a debug xtask builds its dependencies, took 7.8s. Its algorithm may change
+    with the toolchain, which rebuilds the binary anyway, so the cost is a validation run again.
+* `validate --closing` here took 67s, the release clippy 20s and the release tests 16s on a warm
+  `target/`, every test passing optimized as well.
+* xtask's own version is 0.2.0: `xtask/Cargo.toml` asks it raised whenever `xtask/` changes, and
+  **fix: a build state adds no build directories** and an earlier cycle changed it without.
+
+##### feat: validate checks xtask's version was raised
+
+xtask's own version, `[package] version` in `xtask/Cargo.toml`, is how a copy tells a newer xtask
+from an older one and from a local change, and it is raised by hand, which two cycles missed. A
+rung's and the closing's validation compare `xtask/` with the landed `main`'s, and when a file
+differs and the version is not higher, fail naming the version to raise. Once per Land is enough,
+since copies are taken from what landed. Added at wink's word.
+
+##### fix: xtask diff says what a copy would do
+
+`vc-x1 xtask diff` is read-only, and prints the wiring a copy would make with `copy`'s own words,
+"write Cargo.toml, a workspace of xtask", and a note about the workspace a copy would leave, "the
+workspace has xtask alone", so its output reads as done. Its count calls a file only in the source
+one that differs. The diff says "would" for every line about a copy, and counts each state apart,
+`copy`'s output unchanged. Wink's finding, added at wink's word.
+
 ##### feat: install places only validated bytes
 
 Install builds a profile and copies whatever it built, under a name the profile decides. It places
@@ -250,6 +293,18 @@ the default.
 The Land installs the plain `vc-x1` as its last step, after the publish. jj.md's Land drops the
 step, Dev artifact name's promotion becomes the install operation, and the per-rung flow,
 Close-out, and `CONTRIBUTING.md > ## Tasks` name each phase's validation.
+
+* Each reader has one home, the rest linking to it (wink + agent, 2026-12-04):
+  - `xtask/README.md`, new, the reference, travelling with every copy: the tasks, each
+    `[workspace.metadata.xtask]` key, the phases and their profiles, the record, and install. The
+    `-h` texts and the `Cargo.toml` comments shrink to a pointer and vc-x1's own choices.
+  - `README.md`, a short section for the user: what xtask is, `xtask copy` and `diff`, the
+    validate and install commands, and the link.
+  - `CONTRIBUTING.md > ## Tasks`, vc-x1's commands for each phase and for install.
+  - The agent-files name the phases by task, never a cargo profile, since they are any
+    language's.
+* The language skeletons' `tasks.md` are left, retiring under **chore: retire vc-dr-apply and its
+  skeletons**.
 
 ##### feat: validate by phase, install apart from Land closing
 
@@ -676,6 +731,38 @@ the built-in list, where an adopter is meant to carry a copy of the set a new re
   manifest.
 - Bears on **Initialization leaves no bad link**, whose skeleton this makes part of the set, and
   on how much of `vc-dr-apply.sh` is left.
+
+### chore: retire vc-dr-apply and its skeletons
+
+(wink + agent, 2026-12-04, from **feat: validate by phase, install apart from Land**) Two ways
+still start a workspace. `scripts/vc-dr-apply.sh` applies the set, the base skeleton, and a
+language skeleton to a workspace `vc-x1 init` made, and `init --from` now copies the set and its
+starters by `file-set.toml`, with `vc-x1 xtask copy` giving a Rust workspace its tasks. The
+script and the language skeletons are kept for nothing `init` and `xtask copy` do not do, and the
+agent-files still teach the script.
+
+- **Solution**, provisional: delete `scripts/vc-dr-apply.sh` and `scripts/vc-dr-apply-lang/`, and
+  rewrite what names them to name `init --from` and `xtask copy`.
+  - The rust skeleton's job is `xtask copy`'s. The python, c-cpp, and none skeletons were never
+    used, every project so far Rust, as **Initialization leaves no bad link** records.
+  - What the language skeleton alone does, filling `CONTRIBUTING.md > ## Tasks` with the
+    language's commands, is settled here: by `xtask copy` or `xtask/README.md` for Rust, and by
+    hand for any other.
+  - `scripts/vc-dr-apply-base/work/` stays live, the starters `file-set.toml` reads with `from`,
+    so it is renamed or moved, not deleted, its home being **feat: a workspace made by init
+    --from is a set**'s to decide. The two may run as one cycle.
+  - Check first that `init --from` writes the agent repo's `README.md` and `memory/MEMORY.md`,
+    which the script alone wrote at 2026-11-18.
+- **Where it is named**: AGENTS.md's Terminology (Set) and Changing the agent-files, the
+  CONTRIBUTING.md section's "`vc-dr-apply` starts one", `agent-data/notes.md` twice,
+  `agent-data/rationale.md`, the base `TODO.md` template, and `README.md`'s file-set example.
+  An agent-files change, so its closing adds a size row, and it goes to the adopters as a
+  proposal.
+- **Acceptance check**: neither the script nor `vc-dr-apply-lang/` exists, no file outside the
+  frozen history names them, and a workspace made by `init --from <vc-x1>` then `xtask copy`
+  validates.
+- Takes over the script's retirement from **Initialization leaves no bad link**, and the language
+  skeletons' narrowness noted there.
 
 ### refactor: xtask copy lists its files by file_set
 
@@ -1677,8 +1764,8 @@ the agent-files, so the fix is to ship it, not to drop the link.
   included, makes the repos and copies no agent-files, `scripts/vc-dr-apply.sh` copies the set,
   the base skeleton, and a language skeleton, and `vc-x1 agent-files copy` copies the set between
   adopters. Two ways to start a workspace is acceptable for now, and not for long: `init` takes
-  on what `vc-dr-apply` does and the script retires. Whether `agent-files copy` folds in too is
-  settled then.
+  on what `vc-dr-apply` does and the script retires, now **chore: retire vc-dr-apply and its
+  skeletons**. Whether `agent-files copy` folds in too is settled then.
   - Its building blocks (wink + agent, 2026-11-18): `vc-x1 agent-files copy --from` and `vc-x1
     xtask copy --from` each work in a repo fresh from `init`, the second making it a workspace of
     xtask alone, so `init --from DIR` is those two and the base skeleton, `TODO.md`, `zTOC.md`,

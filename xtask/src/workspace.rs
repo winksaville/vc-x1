@@ -9,6 +9,9 @@
 //!   - `validate` and `validate-fast`: the validation's commands, each
 //!     an array of words, `"cargo"` the cargo running the task, in
 //!     place of [`FULL`] and [`FAST`].
+//!   - `profiles`: a table of the cargo profiles each [`Phase`] of the
+//!     validation runs, `review`, `rung`, and `closing`, each a list,
+//!     in place of [`Phase::default_profiles`].
 //!   - `tasks`: the workspace's own tasks, each a name and its list of
 //!     commands in the same form, run as `cargo xtask <name>`, so a
 //!     project adds a task without changing `xtask/`.
@@ -31,6 +34,39 @@ pub const FULL: &[&[&str]] = &[
 
 /// The default fast validation, the binaries' unit tests alone.
 pub const FAST: &[&[&str]] = &[&["cargo", "test", "--bins"]];
+
+/// A phase of the validation, saying which commands run and in which
+/// profiles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    /// While a review iterates: the fast commands.
+    Review,
+    /// A rung's completion: the full commands.
+    Rung,
+    /// The closing: the full commands, in the closing's profiles.
+    Closing,
+}
+
+impl Phase {
+    /// The phase's key in `[workspace.metadata.xtask.profiles]`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Phase::Review => "review",
+            Phase::Rung => "rung",
+            Phase::Closing => "closing",
+        }
+    }
+
+    /// The profiles the phase runs when the workspace names none: `dev`,
+    /// and `release` too at the closing, so the binary a Land carries is
+    /// tested optimized once without slowing a rung.
+    pub fn default_profiles(self) -> &'static [&'static str] {
+        match self {
+            Phase::Review | Phase::Rung => &["dev"],
+            Phase::Closing => &["dev", "release"],
+        }
+    }
+}
 
 /// A bin target of a workspace member.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +95,9 @@ pub struct Workspace {
     pub validate: Option<Vec<Vec<String>>>,
     /// `[workspace.metadata.xtask] validate-fast`.
     pub validate_fast: Option<Vec<Vec<String>>>,
+    /// `[workspace.metadata.xtask.profiles]`, each phase's profiles by
+    /// its name.
+    pub profiles: BTreeMap<String, Vec<String>>,
     /// `[workspace.metadata.xtask.tasks]`, each task's commands by its
     /// name.
     pub tasks: BTreeMap<String, Vec<Vec<String>>>,
@@ -144,6 +183,7 @@ impl Workspace {
             default_run,
             validate: commands(&settings["validate"], "validate")?,
             validate_fast: commands(&settings["validate-fast"], "validate-fast")?,
+            profiles: profiles(&settings["profiles"])?,
             tasks: tasks(&settings["tasks"])?,
             versions,
         })
@@ -205,12 +245,13 @@ impl Workspace {
         ))
     }
 
-    /// The validation's commands, the workspace's when it gives them,
-    /// else the defaults.
-    pub fn validation(&self, fast: bool) -> Vec<Vec<String>> {
-        let (given, default) = match fast {
-            true => (&self.validate_fast, FAST),
-            false => (&self.validate, FULL),
+    /// The commands `phase` runs, the workspace's when it gives them,
+    /// else the defaults: the fast list at a review, the full list at a
+    /// rung and the closing.
+    pub fn validation(&self, phase: Phase) -> Vec<Vec<String>> {
+        let (given, default) = match phase {
+            Phase::Review => (&self.validate_fast, FAST),
+            Phase::Rung | Phase::Closing => (&self.validate, FULL),
         };
         match given {
             Some(lists) => lists.clone(),
@@ -220,6 +261,55 @@ impl Workspace {
                 .collect(),
         }
     }
+
+    /// The profiles `phase` runs, the workspace's when it names them,
+    /// else the phase's default.
+    pub fn phase_profiles(&self, phase: Phase) -> Vec<String> {
+        match self.profiles.get(phase.name()) {
+            Some(names) => names.clone(),
+            None => phase
+                .default_profiles()
+                .iter()
+                .map(|p| p.to_string())
+                .collect(),
+        }
+    }
+}
+
+/// Each phase's profiles, `[workspace.metadata.xtask.profiles]`, a
+/// table of phase names, each a non-empty list of profile names.
+/// Absent is none, each phase its default.
+fn profiles(value: &serde_json::Value) -> Result<BTreeMap<String, Vec<String>>, String> {
+    if value.is_null() {
+        return Ok(BTreeMap::new());
+    }
+    let phases = [Phase::Review, Phase::Rung, Phase::Closing].map(Phase::name);
+    let bad = || {
+        format!(
+            "[workspace.metadata.xtask] profiles is not a table of phases, {}, each a list of \
+             profiles, such as closing = [\"dev\", \"release\"]",
+            phases.join(", ")
+        )
+    };
+    let table = value.as_object().ok_or_else(bad)?;
+    let mut out = BTreeMap::new();
+    for (phase, value) in table {
+        if !phases.contains(&phase.as_str()) {
+            return Err(format!(
+                "[workspace.metadata.xtask] profiles names `{phase}`, not a phase, whose are {}",
+                phases.join(", ")
+            ));
+        }
+        let names = value
+            .as_array()
+            .filter(|l| !l.is_empty())
+            .ok_or_else(bad)?
+            .iter()
+            .map(|p| p.as_str().map(str::to_string).ok_or_else(bad))
+            .collect::<Result<Vec<_>, _>>()?;
+        out.insert(phase.clone(), names);
+    }
+    Ok(out)
 }
 
 /// The workspace's own tasks, `[workspace.metadata.xtask.tasks]`, a
@@ -405,18 +495,47 @@ mod tests {
             Workspace::from_metadata(&meta(&[("app", &["app"], None, true)], xtask), "xtask")
         };
         let plain = ws(json!(null)).unwrap();
-        assert_eq!(plain.validation(false).len(), 3);
-        assert_eq!(plain.validation(true), [["cargo", "test", "--bins"]]);
+        assert_eq!(plain.validation(Phase::Rung).len(), 3);
+        assert_eq!(plain.validation(Phase::Closing).len(), 3);
+        assert_eq!(
+            plain.validation(Phase::Review),
+            [["cargo", "test", "--bins"]]
+        );
         let given =
             ws(json!({"validate": [["cargo", "test", "--", "--include-ignored"]]})).unwrap();
         assert_eq!(
-            given.validation(false),
+            given.validation(Phase::Rung),
             [["cargo", "test", "--", "--include-ignored"]]
         );
-        assert_eq!(given.validation(true), [["cargo", "test", "--bins"]]);
+        assert_eq!(
+            given.validation(Phase::Review),
+            [["cargo", "test", "--bins"]]
+        );
         for bad in [json!([]), json!([[]]), json!(["cargo test"]), json!([[1]])] {
             let e = ws(json!({ "validate-fast": bad })).unwrap_err();
             assert!(e.contains("validate-fast is not a list of commands"), "{e}");
+        }
+    }
+
+    /// Each phase's profiles are the workspace's when named, else the
+    /// phase's default, and a malformed table is refused.
+    #[test]
+    fn each_phases_profiles_are_the_workspaces_or_the_defaults() {
+        let ws = |xtask| {
+            Workspace::from_metadata(&meta(&[("app", &["app"], None, true)], xtask), "xtask")
+        };
+        let plain = ws(json!(null)).unwrap();
+        assert_eq!(plain.phase_profiles(Phase::Review), ["dev"]);
+        assert_eq!(plain.phase_profiles(Phase::Rung), ["dev"]);
+        assert_eq!(plain.phase_profiles(Phase::Closing), ["dev", "release"]);
+        let given = ws(json!({"profiles": {"rung": ["release"]}})).unwrap();
+        assert_eq!(given.phase_profiles(Phase::Rung), ["release"]);
+        assert_eq!(given.phase_profiles(Phase::Review), ["dev"]);
+        let e = ws(json!({"profiles": {"land": ["dev"]}})).unwrap_err();
+        assert!(e.contains("names `land`, not a phase"), "{e}");
+        for bad in [json!(["dev"]), json!({"rung": []}), json!({"rung": "dev"})] {
+            let e = ws(json!({ "profiles": bad })).unwrap_err();
+            assert!(e.contains("profiles is not a table of phases"), "{e}");
         }
     }
 
