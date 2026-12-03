@@ -215,6 +215,24 @@ every run in a target directory it deletes. The first waits for bash's output in
 second keeps its target directory where cargo keeps an integration test's scratch, so the
 dependencies compile once.
 
+* The real-bash completion test waits on bash, not on the clock.
+  - A thread reads bash's output as it comes, and each line is typed once the one before it shows
+    what it waits for, the completed word or a new prompt, ten seconds the most before the
+    assertions say what is missing.
+  - 12.48s became 0.6s, five runs alike.
+* The xtask test's builds outlive the run.
+  - Its shared target directory is under `CARGO_TARGET_TMPDIR`, in `target/tmp/`, so the
+    dependencies of xtask compile on the first run alone, and the directory held at 212M across
+    runs.
+  - Its four scratch builds of xtask, about 0.7s each and most of the rest, build with no debug
+    info and no incremental state, which a scratch build has no use for, each about 0.45s.
+  - 6.89s became 2.4s after the first run.
+* The fixture builder's 3.2s is 107 processes building the fixture, and stays.
+  - The 9 `vc-x1 commit --push` take 1.49s debug-built and 0.64s optimized, so with an optimized
+    `vc-x1` the test takes 2.15s, which a phase validating in `release` gets without a change.
+  - The rest is 90 calls of the installed `jj` at about 14ms each, the floor short of a builder
+    that makes fewer calls.
+
 ##### feat: validate runs each phase's profiles
 
 Validation runs one profile at every phase. The config names a list of profiles for the review, a

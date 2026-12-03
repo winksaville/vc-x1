@@ -5,7 +5,10 @@
 //!
 //! Each workspace sits under the test tmp root, outside this one, so
 //! cargo sees no parent workspace, and every build shares one target
-//! directory, so xtask's dependencies compile once. Ignored by a plain
+//! directory, so xtask's dependencies compile once. That directory is
+//! under `CARGO_TARGET_TMPDIR`, which outlives the run, so they compile
+//! once across runs too, rather than taking most of the test's time
+//! every run. Ignored by a plain
 //! `cargo test`, since it builds xtask, and run by the full
 //! validation's `--include-ignored`.
 
@@ -54,14 +57,18 @@ fn xtask(fx: &CliFixture, args: &[&str]) -> Command {
     c
 }
 
-/// `cargo xtask <args>` in `dir`, offline, the builds in `target`.
+/// `cargo xtask <args>` in `dir`, offline, the builds in `target`, with
+/// no debug info and no incremental state, which a scratch xtask built
+/// once has no use for, each of its four builds the faster.
 fn cargo_xtask(dir: &Path, target: &Path, args: &[&str]) -> Output {
     let mut c = cargo();
     c.arg("xtask")
         .args(args)
         .current_dir(dir)
         .env("CARGO_NET_OFFLINE", "true")
-        .env("CARGO_TARGET_DIR", target);
+        .env("CARGO_TARGET_DIR", target)
+        .env("CARGO_PROFILE_DEV_DEBUG", "0")
+        .env("CARGO_INCREMENTAL", "0");
     run_ok(&mut c)
 }
 
@@ -85,7 +92,7 @@ fn stdout(out: &Output) -> String {
 #[ignore = "builds xtask in scratch workspaces"]
 fn xtask_copies_into_every_shape_and_updates() {
     let fx = CliFixture::new("xtask-shapes");
-    let target = fx.path("target");
+    let target = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-xtask");
     let src = source();
     let from = src.to_str().expect("a UTF-8 path");
 
