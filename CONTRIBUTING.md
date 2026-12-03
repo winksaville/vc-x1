@@ -20,7 +20,7 @@ the name the agent-files use for it.
 
 | Task | What it does | When | Command |
 |---|---|---|---|
-| bump | sets the version in `Cargo.toml` and refreshes `Cargo.lock`, `X.Y.Z-N` for a cycle's Nth commit and the bare `X.Y.Z` for its last ([Suffix scheme](agent-data/versioning.md#suffix-scheme)) | first, at each commit of a cycle | `cargo xtask bump next`, or `bump X.Y.Z` |
+| bump | sets the version in `Cargo.toml`, refreshes `Cargo.lock`, and removes the builds the old version left in `target/`, `X.Y.Z-N` for a cycle's Nth commit and the bare `X.Y.Z` for its last ([Suffix scheme](agent-data/versioning.md#suffix-scheme)) | first, at each commit of a cycle | `cargo xtask bump next`, or `bump X.Y.Z` |
 | validate | formats the code, runs the lints, and runs every test, the fixture tests included | before each review, and before every commit | `cargo xtask validate` |
 | validate fast | runs the binaries' unit tests only, changing no file | while a review iterates | `cargo xtask validate --fast` |
 | test | builds and runs the tests named | to run one test, or the tests matching a filter | `cargo test [<filter>]` |

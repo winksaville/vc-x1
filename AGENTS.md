@@ -356,6 +356,8 @@ status` says where the cycle stands and which rung is next:
    finding, reported and given a Todo entry. A rung that changes the artifact then runs the
    install task for the working copy's dev build, so the review runs the code under review, and
    again after each review fix ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)).
+   A bump changes the artifact, since `-V` prints the version, so a rung that bumps installs even
+   when its code changes are outside the artifact.
    A rung has its own test and no more, the acceptance check being the closing's.
 5. Work review: stop before writing any description and say "please review", as its own message with
    no title or body. The review is of the working-copy diff

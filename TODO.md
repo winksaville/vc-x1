@@ -83,15 +83,13 @@ installed, and the install is tied to the Land, an act it does not belong to.
   - Install is its own operation, and the binary it places is one a validation ran, by its bytes.
   - Its name is inferred from the profile, a release build the plain `vc-x1` and any other
     `vc-x1-<profile>`, where the user should say it.
-- No two builds are the same binary: we think `build.rs`'s `rerun-if-env-changed` on
-  `XTASK_BUILD_COMMIT` and `XTASK_BUILD_STATE` is the cause, every commit and every edit changing
-  one, so the build-script units rebuild under a new hash and cargo never removes the old ones.
+- A build left behind per version: cargo keys a package's build by its version and never removes
+  one a new version supersedes, so every rung's bump left a full build of `vc-x1` in `target/`.
   - At **feat: repo commands take the whole workspace**'s first rung (2026-11-28),
     `target/debug/build/vc-x1` held 2151 hashed directories, 33G of a 63G `target/`, and the full
     root filesystem failed a validation writing its log. One validation on a clean `target/` made
     34 of them, 698M.
-  - An optimized build per phase multiplies the growth, and "the bytes a validation ran" cannot
-    hold while a build state's change rebuilds the binary.
+  - An optimized build per phase multiplies the growth.
 - Pairs with **push refuses when no full validate passed on the current tree**, the same question
   asked at the push.
 
@@ -100,9 +98,8 @@ installed, and the install is tied to the Land, an act it does not belong to.
 Each phase validates in the profiles the user names, install is its own operation that places only
 bytes a validation ran, and the build stops making a new set of directories per build state.
 
-- The build: the first rung confirms what makes a new set of `target/` directories per build
-  state, then stops it, the provenance reaching the binary without a new unit hash, or xtask
-  pruning the sets a build supersedes.
+- The build: `cargo xtask bump` removes the builds of the packages it bumped from each profile's
+  directory, the dependencies' kept, so a version leaves nothing behind.
 - Validation by phase: `[workspace.metadata.xtask]` names a list of cargo profiles for each phase,
   `review`, `rung`, and `closing`. `cargo xtask validate --fast` runs the review's, `validate` a
   rung's, and `validate --closing` the closing's, each building command of the list run once per
@@ -158,13 +155,18 @@ bytes a validation ran, and the build stops making a new set of directories per 
 - The name is configured, not inferred: today the profile decides, a release build the plain
   `vc-x1` and any other `vc-x1-<profile>`, and the defaults keep exactly that, so a workspace
   that names nothing sees no change.
-- The `target/` Todo is absorbed as the first rung: its cause also rebuilds the binary on every
-  build state, so recorded bytes cannot match an install until it is fixed, and an optimized build
-  per phase multiplies the growth.
-  - The cause is not confirmed. `target/` was 50G again at this opening, 122 `vc-x1-*`
-    directories under `target/debug/build/`. We think the version bump every rung makes is a second
-    suspect beside the env vars, the package version being part of a unit's hash, so the rung
-    measures before it fixes.
+- The `target/` Todo is absorbed as the first rung: an optimized build per phase multiplies the
+  growth, so it is fixed before validation adds one.
+  - `target/` was 50G again at this opening, 122 `vc-x1-*` directories under
+    `target/debug/build/`.
+  - The Todo blamed the provenance's env vars. Measured, a change of commit or state rebuilds in
+    place, and a version bump makes a new set, the version being part of a package's build hash.
+  - The fix is the bump's: the old version's builds are removed when the version changes, at no
+    cost, since the new version rebuilds the package anyway.
+    - Weighed: xtask pruning after each build, which has to tell the current build's files from
+      the old ones, and a version kept out of `Cargo.toml`, which changes the versioning.
+  - A change of state still rebuilds the binary in place, so recorded bytes match an install only
+    on the build state the validation ran, which is the install rung's to hold.
 - Not this cycle: a `--merge` Land's tree, which no rung validated, stays as Close-out step 8 says,
   and a push that checks a validation passed stays **push refuses when no full validate passed on
   the current tree**.
@@ -184,6 +186,34 @@ Each build state, a commit, an edit, or a version bump, leaves a new set of dire
 `target/`, and nothing removes the old ones. Measure which of the provenance's env vars and the
 version makes a new set, then stop it, so ten builds leave what one leaves and `-V` still names the
 commit and state.
+
+* The version, not the provenance, makes a new set.
+  - A change of `XTASK_BUILD_COMMIT` or `XTASK_BUILD_STATE` reruns the build script and rebuilds
+    the binary in the same directories, `-V` following it.
+  - A version bump puts the package under a new build hash, and the set the old version left, over
+    a gigabyte for a dev build and its tests, stays until removed.
+* The bump removes what the old version left.
+  - Once the lock is refreshed, `cargo xtask bump` runs `cargo clean -p` for each workspace member
+    now at the new version, in each profile's directory the target directory holds, `debug` and
+    `release` and any declared profile's.
+  - `cargo clean -p` removes a package's builds of every version and leaves the dependencies', so
+    the next build recompiles only what the bump would have made it recompile anyway.
+  - Ten rounds of a bump, a build, a test build, and a change of commit or state, in a copy with
+    its own target directory, held 2 build directories and 2.4G throughout, each bump removing
+    1.4GiB.
+* The per-rung flow says a bump changes the artifact.
+  - This rung's changes were xtask's, outside the artifact, so its dev build was not installed for
+    the review, and `vc-x1-dev -V` still printed the opening's version. Wink's finding, added to
+    this rung at wink's word.
+  - Step 4 now says a rung that bumps installs, `-V` printing the version.
+
+##### test: slow tests wait on output, not the clock
+
+Two integration tests spend most of a validation's test time waiting. The real-bash completion test
+sleeps a fixed 1.5s before each keystroke, and the xtask test compiles xtask's dependencies afresh
+every run in a target directory it deletes. The first waits for bash's output instead, and the
+second keeps its target directory where cargo keeps an integration test's scratch, so the
+dependencies compile once.
 
 ##### feat: validate runs each phase's profiles
 

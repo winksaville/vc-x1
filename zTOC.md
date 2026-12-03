@@ -5,7 +5,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 ## Ladder
 
 - 0 (done) [feat: validate by phase, install apart from Land opening](TODO.md#feat-validate-by-phase-install-apart-from-land-opening)
-- [fix: a build state adds no build directories](TODO.md#fix-a-build-state-adds-no-build-directories)
+- 1 (done) [fix: a build state adds no build directories](TODO.md#fix-a-build-state-adds-no-build-directories)
+- [test: slow tests wait on output, not the clock](TODO.md#test-slow-tests-wait-on-output-not-the-clock)
 - [feat: validate runs each phase's profiles](TODO.md#feat-validate-runs-each-phases-profiles)
 - [feat: install places only validated bytes](TODO.md#feat-install-places-only-validated-bytes)
 - [docs: Land leaves install to its own operation](TODO.md#docs-land-leaves-install-to-its-own-operation)

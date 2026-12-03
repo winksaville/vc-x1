@@ -1,8 +1,15 @@
 //! `cargo xtask bump <next|bare|VERSION>`: set the version in
-//! `Cargo.toml` and refresh `Cargo.lock`.
+//! `Cargo.toml`, refresh `Cargo.lock`, and remove the builds the old
+//! version left.
 //!
-//! The manifest is edited by `toml_edit`, which keeps its comments,
-//! layout, and key order and changes the one value.
+//! - The manifest is edited by `toml_edit`, which keeps its comments,
+//!   layout, and key order and changes the one value.
+//! - Cargo keys a package's build by its version and never removes one
+//!   a new version supersedes, so each bump left a full build behind in
+//!   `target/`, hundreds of megabytes a profile. The bump removes the
+//!   bumped packages' builds, every version's, which costs nothing,
+//!   since the new version rebuilds them anyway, and the dependencies'
+//!   builds stay.
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -11,15 +18,19 @@ use clap_complete::engine::{ArgValueCandidates, CompletionCandidate};
 use toml_edit::{DocumentMut, value};
 
 use super::version::{manifest, read, version_in, version_path};
-use crate::util::{cargo_at, root, status};
+use crate::util::{cargo_at, profile_dirs, profiles, root, status};
+use crate::workspace::Workspace;
 
 /// The task's arguments.
 #[derive(clap::Args, Debug)]
 #[command(
-    about = "Set the version in Cargo.toml and refresh Cargo.lock",
+    about = "Set the version in Cargo.toml, refresh Cargo.lock, and remove the old builds",
     long_about = "\
         Set the package version in Cargo.toml, its comments and layout kept,\n\
-        and refresh Cargo.lock in the same step, the build being --locked.\n\n\
+        and refresh Cargo.lock in the same step, the build being --locked.\n\
+        Then remove the bumped packages' builds from each profile's directory\n\
+        under the target directory, since cargo keeps one per version and\n\
+        never removes them, and the new version rebuilds them anyway.\n\n\
         `next` adds one to the suffix's last number, 0.85.22-8 to 0.85.22-9,\n\
         and gives a bare version its first, -0. `bare` drops the suffix, a\n\
         close-out's version. Anything else is the version as written, X.Y.Z\n\
@@ -47,8 +58,10 @@ pub fn run(args: &Args) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
     std::fs::write(&path, with_version(&text, &new)?).map_err(|e| format!("Cargo.toml: {e}"))?;
-    refresh_lock(&root())?;
+    let root = root();
+    refresh_lock(&root)?;
     println!("{current} -> {new}, Cargo.lock refreshed");
+    remove_builds(&root, &new)?;
     Ok(ExitCode::SUCCESS)
 }
 
@@ -150,6 +163,32 @@ fn refresh_lock(root: &Path) -> Result<(), String> {
     let mut cmd = cargo_at(root, None);
     cmd.args(["update", "--workspace", "--offline", "--quiet"]);
     status(cmd, "cargo update --workspace --offline")
+}
+
+/// Remove the builds of the members now at `version`, in each
+/// profile's directory the target directory holds, by `cargo clean
+/// -p`, which removes a package's builds of every version and leaves
+/// the others'.
+fn remove_builds(root: &Path, version: &str) -> Result<(), String> {
+    let ws = Workspace::read(root)?;
+    let packages = ws.at_version(version);
+    if packages.is_empty() {
+        return Ok(());
+    }
+    let profiles = profiles();
+    for (profile, dir) in profile_dirs(&profiles) {
+        if !ws.target_dir.join(dir).is_dir() {
+            continue;
+        }
+        println!("removing the builds of {} in {dir}", packages.join(", "));
+        let mut cmd = cargo_at(root, None);
+        cmd.args(["clean", "--offline", "--profile", profile]);
+        for package in &packages {
+            cmd.args(["-p", package]);
+        }
+        status(cmd, "cargo clean")?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

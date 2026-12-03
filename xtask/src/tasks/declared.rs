@@ -132,6 +132,7 @@ mod tests {
                     (name.to_string(), lists)
                 })
                 .collect::<BTreeMap<_, _>>(),
+            versions: BTreeMap::new(),
         }
     }
 

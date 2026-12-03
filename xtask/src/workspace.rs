@@ -62,6 +62,8 @@ pub struct Workspace {
     /// `[workspace.metadata.xtask.tasks]`, each task's commands by its
     /// name.
     pub tasks: BTreeMap<String, Vec<Vec<String>>>,
+    /// Each member's version by its name, xtask's included.
+    pub versions: BTreeMap<String, String>,
 }
 
 impl Workspace {
@@ -104,7 +106,12 @@ impl Workspace {
         };
         let mut bins = Vec::new();
         let mut default_run = None;
+        let mut versions = BTreeMap::new();
         for package in meta["packages"].as_array().into_iter().flatten() {
+            if let (Some(name), Some(version)) = (text(&package["name"]), text(&package["version"]))
+            {
+                versions.insert(name, version);
+            }
             // OK: a package with no manifest path is no root package
             if Path::new(package["manifest_path"].as_str().unwrap_or_default()) == root_manifest {
                 default_run = text(&package["default_run"]);
@@ -138,7 +145,17 @@ impl Workspace {
             validate: commands(&settings["validate"], "validate")?,
             validate_fast: commands(&settings["validate-fast"], "validate-fast")?,
             tasks: tasks(&settings["tasks"])?,
+            versions,
         })
+    }
+
+    /// The members whose version is `version`, by name.
+    pub fn at_version(&self, version: &str) -> Vec<&str> {
+        self.versions
+            .iter()
+            .filter(|(_, v)| *v == version)
+            .map(|(name, _)| name.as_str())
+            .collect()
     }
 
     /// The binary a task takes: `requested`, else the default, refused
@@ -417,5 +434,32 @@ mod tests {
         assert!(e.contains("tasks.docs is not a list of commands"), "{e}");
         let e = ws(json!({"tasks": [["cargo", "doc"]]})).unwrap_err();
         assert!(e.contains("tasks is not a table of tasks"), "{e}");
+    }
+
+    /// The members at a version are those whose version it is, xtask's
+    /// among them when it is.
+    #[test]
+    fn the_members_at_a_version_are_named() {
+        let package = |name: &str, version: &str| {
+            json!({
+                "name": name,
+                "version": version,
+                "manifest_path": format!("/w/{name}/Cargo.toml"),
+                "targets": [],
+            })
+        };
+        let meta = json!({
+            "target_directory": "/w/target",
+            "workspace_root": "/w",
+            "packages": [
+                package("app", "0.2.0-1"),
+                package("lib", "0.2.0-1"),
+                package("xtask", "0.1.0"),
+            ],
+        });
+        let ws = Workspace::from_metadata(&meta, "xtask").unwrap();
+        assert_eq!(ws.at_version("0.2.0-1"), ["app", "lib"]);
+        assert_eq!(ws.at_version("0.1.0"), ["xtask"]);
+        assert!(ws.at_version("9.9.9").is_empty());
     }
 }
