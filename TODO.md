@@ -326,6 +326,43 @@ Install builds a profile and copies whatever it built, under a name the profile 
 only bytes a passing validation recorded, refusing others, and the name is the config's, today's
 the default.
 
+* The build's provenance is the jj change being built, `XTASK_BUILD_CHANGE`: `@`'s change id when
+  `@` holds edits, else `@-`'s. It was `@-`'s commit id and `clean` or `dirty`, which a commit
+  changes, so the binary validated before a commit was rebuilt after it, and an install of only
+  validated bytes would have refused every post-commit install. A commit keeps `@`'s change id and
+  leaves an empty `@` on it, so the value, and the bytes, stay. Wink's idea, at wink's word.
+  - The banner is `0.85.39-6+pvluyryvypop`, the first twelve letters, jj's short form, and
+    `vc-x1 version`'s build line names the whole id. The `.dirty` mark goes: a mid-rung build and
+    the committed one share a banner, their bytes told apart by the record's hash.
+  - `build.rs` reads `XTASK_BUILD_CHANGE` first, then the commit and state the deprecated `vc-x1
+    build` and `validate` pass, then git's `HEAD`, a plain `cargo` build's, marked `.unknown`.
+  - The record names the change in place of the commit and state.
+* Install copies and builds nothing, at wink's word: a validation keeps the file its tests ran,
+  `target/xtask/validated/<profile>/<bin>`, and install copies that file.
+  - The kept file is a hard link to the build's, else a copy. Measured, a rebuild writes a new
+    file, and the kept one held the validated bytes, so the file installed is the one tested
+    even after `target/` is rebuilt. A build writing in place would change a link's bytes, so
+    install hashes the kept file again.
+  - Install copies when the hash is still the recorded one and the record's change id is the
+    working copy's, refusing otherwise, naming the validation whose phase runs the profile:
+    `cargo xtask validate` for `dev`, `validate --closing` for `release`, or the table to name
+    it in when no phase does.
+  - An edit after the validation inside the same change is not seen, since nothing is built to
+    compare. The per-rung flow validates after the last edit, which covers it. Weighed: cargo's
+    rebuild as the freshness check, which replaces the file, and `jj diff` since the validation,
+    which sees the ladder `rung commit` writes into `zTOC.md` and refuses every post-commit
+    install.
+  - A dev install after a validation copied with no build. `install --release`, with no kept
+    release binary, refused, naming `validate --closing`, and the plain `vc-x1` was untouched.
+* `CONTRIBUTING.md`'s install rows say install copies what a validation kept, the rest of its
+  rewording the docs rung's.
+* The name is `[workspace.metadata.xtask.install-names]`'s for the profile, `{bin}` the binary's,
+  else `{bin}` for `release` and `{bin}-<profile>` for any other, so a workspace naming nothing
+  sees today's names.
+* Open for the closing: whether `cycle close`, whose trapezoid is a merge, keeps `@`'s change id.
+  If not, `install --release` at Land needs `validate --closing` on the closed tree, which
+  Close-out step 7, the acceptance check again, already runs.
+
 ##### docs: Land leaves install to its own operation
 
 The Land installs the plain `vc-x1` as its last step, after the publish. jj.md's Land drops the

@@ -12,6 +12,10 @@
 //!   - `profiles`: a table of the cargo profiles each [`Phase`] of the
 //!     validation runs, `review`, `rung`, and `closing`, each a list,
 //!     in place of [`Phase::default_profiles`].
+//!   - `install-names`: a table of the name `install` gives each
+//!     profile's binary, `{bin}` standing for the binary's name, in
+//!     place of `{bin}` for `release` and `{bin}-<profile>` for any
+//!     other.
 //!   - `version-check`: `true` where xtask is developed, so a rung's
 //!     and the closing's validation check that a change to `xtask/`
 //!     raised xtask's own version ([`crate::own_version`]).
@@ -101,6 +105,9 @@ pub struct Workspace {
     /// `[workspace.metadata.xtask.profiles]`, each phase's profiles by
     /// its name.
     pub profiles: BTreeMap<String, Vec<String>>,
+    /// `[workspace.metadata.xtask.install-names]`, each profile's
+    /// installed name by the profile's name, `{bin}` the binary's.
+    pub install_names: BTreeMap<String, String>,
     /// `[workspace.metadata.xtask] version-check`, false when absent.
     pub version_check: bool,
     /// `[workspace.metadata.xtask.tasks]`, each task's commands by its
@@ -189,6 +196,7 @@ impl Workspace {
             validate: commands(&settings["validate"], "validate")?,
             validate_fast: commands(&settings["validate-fast"], "validate-fast")?,
             profiles: profiles(&settings["profiles"])?,
+            install_names: install_names(&settings["install-names"])?,
             version_check: flag(&settings["version-check"], "version-check")?,
             tasks: tasks(&settings["tasks"])?,
             versions,
@@ -280,6 +288,27 @@ impl Workspace {
                 .collect(),
         }
     }
+}
+
+/// The installed names, `[workspace.metadata.xtask.install-names]`, a
+/// table of profile names, each a name with `{bin}` for the binary's.
+/// Absent is none, each profile its default.
+fn install_names(value: &serde_json::Value) -> Result<BTreeMap<String, String>, String> {
+    if value.is_null() {
+        return Ok(BTreeMap::new());
+    }
+    let bad = || {
+        "[workspace.metadata.xtask] install-names is not a table of profiles, each a name, \
+         `{bin}` standing for the binary's, such as dev = \"{bin}-dev\""
+            .to_string()
+    };
+    let table = value.as_object().ok_or_else(bad)?;
+    let mut out = BTreeMap::new();
+    for (profile, name) in table {
+        let name = name.as_str().filter(|n| !n.is_empty()).ok_or_else(bad)?;
+        out.insert(profile.clone(), name.to_string());
+    }
+    Ok(out)
 }
 
 /// A setting that is `true` or `false`, absent being false, and
@@ -554,6 +583,25 @@ mod tests {
         for bad in [json!(["dev"]), json!({"rung": []}), json!({"rung": "dev"})] {
             let e = ws(json!({ "profiles": bad })).unwrap_err();
             assert!(e.contains("profiles is not a table of phases"), "{e}");
+        }
+    }
+
+    /// The installed names are read by profile, none when absent, and
+    /// a malformed table is refused.
+    #[test]
+    fn the_installed_names_are_the_workspaces() {
+        let ws = |xtask| {
+            Workspace::from_metadata(&meta(&[("app", &["app"], None, true)], xtask), "xtask")
+        };
+        assert!(ws(json!(null)).unwrap().install_names.is_empty());
+        let given = ws(json!({"install-names": {"dev": "{bin}-next"}})).unwrap();
+        assert_eq!(given.install_names["dev"], "{bin}-next");
+        for bad in [json!(["dev"]), json!({"dev": ""}), json!({"dev": 1})] {
+            let e = ws(json!({ "install-names": bad })).unwrap_err();
+            assert!(
+                e.contains("install-names is not a table of profiles"),
+                "{e}"
+            );
         }
     }
 

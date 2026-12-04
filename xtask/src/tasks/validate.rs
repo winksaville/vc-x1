@@ -21,8 +21,8 @@
 //!   the landed `trunk()` raised xtask's own version
 //!   ([`crate::own_version`]).
 //! - A pass builds each profile, as `build` does, a build the tests
-//!   already made reused, and records each default member's binary by
-//!   its hash ([`crate::record`]), the bytes `install` then copies.
+//!   already made reused, and keeps each default member's binary with
+//!   its hash ([`crate::record`]), the file `install` then copies.
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -180,16 +180,18 @@ fn record_profile(
     status(cmd, &what).map_err(|e| format!("validate: {e}, building to record"))?;
     for bin in bins {
         let path = ws.binary(profile, bin);
-        let hash = record::hash(&path)?;
-        record::record(
+        let hash = record::record(
             &ws.target_dir,
             &bin.name,
+            &path,
             profile,
             phase.name(),
-            &hash,
             provenance,
         )?;
-        eprintln!("validate: recorded {} ({profile}) {hash}", path.display());
+        eprintln!(
+            "validate: kept {} ({profile}) {hash}",
+            record::kept(&ws.target_dir, &bin.name, profile).display()
+        );
     }
     Ok(())
 }

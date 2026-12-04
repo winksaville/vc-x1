@@ -111,8 +111,11 @@ cargo xtask completions cx > ~/.config/cargo-xtask-completion.bash
 echo 'source ~/.config/cargo-xtask-completion.bash' >> ~/.bashrc
 ```
 
-- Every build carries the commit it was built from, read from jj, so `vc-x1 -V` names it, with
-  `.dirty` when the working copy held changes.
+- Every build carries the jj change it was built from, so `vc-x1 -V` names it,
+  `0.85.39-6+kmrqxyzwuvts`: the working copy's change when it holds edits, else its parent's. A
+  commit keeps the working copy's change id, so committing rebuilds nothing, and the binary a
+  validation tested before a commit is the one installed after it. A build made by plain `cargo`
+  carries git's `HEAD` commit instead, marked `.unknown`.
 - A profile is Cargo's own, `[profile.<name>]` in `Cargo.toml`, `dev` by default and `--release`
   for the release one. The installed name is the binary's for `release` and `<binary>-<profile>`
   for any other, so a cycle's dev build sits beside the landed `vc-x1` and never replaces it.
@@ -264,8 +267,8 @@ and with what:
 │  args: jj diff --stat --no-pager
 ```
 
-- The value is the banner's program and build, the commit it was built from and `.dirty` when
-  edits were compiled in, then the arguments.
+- The value is the banner's program and build, the change or commit it was built from, then the
+  arguments.
 - A commit's `--body` is left out, since the commit carries it, and its `--title` is kept. Any
   other value with a newline or over 100 characters is shown as its length, `<N chars>`.
 - vc-x1 adds no view of its own: `jj op log` reads it, and `jj op restore` is the recovery by hand.

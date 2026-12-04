@@ -1,11 +1,17 @@
-//! The record of the binaries a validation passed on, by their bytes,
-//! `validated.json` in `xtask/` under cargo's target directory, so it
-//! goes with the builds it names.
+//! The binaries a validation passed on, kept in `xtask/` under cargo's
+//! target directory, so they go with the builds they came from.
 //!
-//! - It is a table of binaries, each a table of profiles, each the
-//!   hash of the binary's bytes, the phase whose validation passed, and
-//!   the provenance it was built from, the commit and the state. A
-//!   later pass of the same binary and profile replaces the entry.
+//! - Each is kept as the file the tests ran, linked, else copied, into
+//!   `validated/<profile>/<bin>`, so a later build of the target
+//!   directory leaves it, and `install` copies it and builds nothing.
+//! - `validated.json` records each: a table of binaries, each a table
+//!   of profiles, each the hash of the kept file's bytes, the phase
+//!   whose validation passed, and the change id it was built from. A
+//!   later pass of the same binary and profile replaces the entry and
+//!   the file.
+//! - A linked file shares its bytes with the build's, which a build
+//!   writing in place would change, so `install` hashes it again and
+//!   refuses a mismatch.
 //! - The hash is std's `DefaultHasher`, which a debug-built xtask runs
 //!   optimized, std being, a second where an unoptimized SHA-256 took
 //!   eight on a 300MB debug binary. Its algorithm may change with the
@@ -32,23 +38,35 @@ pub fn hash(path: &Path) -> Result<String, String> {
     Ok(format!("{:016x}", h.finish()))
 }
 
-/// Record that `phase`'s validation passed on `bin`'s build of
-/// `profile`, whose bytes hash to `hash`, built from `provenance`.
+/// Where `bin`'s validated build of `profile` is kept.
+pub fn kept(target_dir: &Path, bin: &str, profile: &str) -> PathBuf {
+    target_dir
+        .join("xtask")
+        .join("validated")
+        .join(profile)
+        .join(format!("{bin}{}", std::env::consts::EXE_SUFFIX))
+}
+
+/// Keep `binary`, `bin`'s build of `profile` that `phase`'s validation
+/// passed on, built from `provenance`, and record it, returning its
+/// hash.
 pub fn record(
     target_dir: &Path,
     bin: &str,
+    binary: &Path,
     profile: &str,
     phase: &str,
-    hash: &str,
     provenance: Option<&Provenance>,
-) -> Result<(), String> {
+) -> Result<String, String> {
+    let kept = kept(target_dir, bin, profile);
+    keep(binary, &kept)?;
+    let hash = hash(&kept)?;
     let path = path(target_dir);
     let mut all = read(&path);
     let entry = json!({
         "hash": hash,
         "phase": phase,
-        "commit": provenance.map(|p| p.commit.as_str()),
-        "state": provenance.map(|p| p.state),
+        "change": provenance.map(|p| p.change.as_str()),
     });
     let profiles = all.entry(bin).or_insert_with(|| Value::Object(Map::new()));
     match profiles.as_object_mut() {
@@ -57,7 +75,51 @@ pub fn record(
         }
         None => *profiles = json!({ profile: entry }),
     }
-    write(&path, &Value::Object(all))
+    write(&path, &Value::Object(all))?;
+    Ok(hash)
+}
+
+/// Put `from` at `to`, a hard link, else a copy, replacing what is
+/// there.
+fn keep(from: &Path, to: &Path) -> Result<(), String> {
+    if let Some(dir) = to.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("making '{}': {e}", dir.display()))?;
+    }
+    match std::fs::remove_file(to) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            return Err(format!("removing '{}': {e}", to.display()));
+        }
+        _ => {}
+    }
+    if std::fs::hard_link(from, to).is_ok() {
+        return Ok(());
+    }
+    std::fs::copy(from, to)
+        .map(|_| ())
+        .map_err(|e| format!("copying '{}' to '{}': {e}", from.display(), to.display()))
+}
+
+/// What a passing validation recorded for a binary's profile.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Entry {
+    /// The hash of the kept file's bytes.
+    pub hash: String,
+    /// The change id it was built from, `None` with no jj repo.
+    pub change: Option<String>,
+}
+
+/// What a passing validation recorded for `bin`'s build of `profile`,
+/// `None` when none did.
+pub fn recorded(target_dir: &Path, bin: &str, profile: &str) -> Option<Entry> {
+    let all = read(&path(target_dir));
+    let entry = all.get(bin)?.get(profile)?;
+    Some(Entry {
+        hash: entry.get("hash")?.as_str()?.to_string(),
+        change: entry
+            .get("change")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+    })
 }
 
 /// The record at `path`, empty when there is none or it is not a
@@ -103,18 +165,39 @@ mod tests {
         assert_eq!(one.len(), 16);
 
         let p = Provenance {
-            commit: "abc".to_string(),
-            state: "dirty",
+            change: "abc".to_string(),
         };
-        record(&dir, "app", "dev", "rung", &one, Some(&p)).unwrap();
-        record(&dir, "app", "release", "closing", &two, None).unwrap();
-        record(&dir, "app", "dev", "review", &two, Some(&p)).unwrap();
+        std::fs::write(&binary, b"one").unwrap();
+        assert_eq!(
+            record(&dir, "app", &binary, "dev", "rung", Some(&p)).unwrap(),
+            one
+        );
+        std::fs::write(dir.join("app.new"), b"two").unwrap();
+        std::fs::rename(dir.join("app.new"), &binary).unwrap();
+        record(&dir, "app", &binary, "release", "closing", None).unwrap();
+        assert_eq!(
+            std::fs::read(kept(&dir, "app", "dev")).unwrap(),
+            b"one",
+            "a build replacing its file leaves the kept one"
+        );
+        record(&dir, "app", &binary, "dev", "review", Some(&p)).unwrap();
+        assert_eq!(std::fs::read(kept(&dir, "app", "dev")).unwrap(), b"two");
+        assert_eq!(
+            recorded(&dir, "app", "dev"),
+            Some(Entry {
+                hash: two.clone(),
+                change: Some("abc".to_string())
+            })
+        );
+        assert_eq!(recorded(&dir, "app", "release").unwrap().change, None);
+        assert_eq!(recorded(&dir, "app", "soak"), None);
+        assert_eq!(recorded(&dir, "tool", "dev"), None);
         let all = read(&path(&dir));
         assert_eq!(
             all["app"],
             json!({
-                "dev": {"hash": two, "phase": "review", "commit": "abc", "state": "dirty"},
-                "release": {"hash": two, "phase": "closing", "commit": null, "state": null},
+                "dev": {"hash": two, "phase": "review", "change": "abc"},
+                "release": {"hash": two, "phase": "closing", "change": null},
             })
         );
         std::fs::remove_dir_all(&dir).unwrap();

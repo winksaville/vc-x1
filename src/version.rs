@@ -3,12 +3,15 @@
 //!
 //! They answer different questions and have different sources:
 //!
-//! - ours: `CARGO_PKG_VERSION`, compile time, and the commit the
-//!   build was made from with the state of its source, `VC_X1_COMMIT`
-//!   and `VC_X1_STATE` from `build.rs`, shown as semver build
-//!   metadata, `0.85.7+d70cf9ecdfd9`. `.dirty` follows for a build
-//!   with edits, and `.unknown` for one whose edits were not checked,
-//!   a hand-typed cargo build, whose commit comes from git's `HEAD`.
+//! - ours: `CARGO_PKG_VERSION`, compile time, and what the build was
+//!   made from, from `build.rs`, shown as semver build metadata. A
+//!   `cargo xtask` build carries the jj change being built,
+//!   `VC_X1_CHANGE`, `0.85.7+kmrqxyzwuvts`, which a commit keeps, so
+//!   committing rebuilds nothing. Any other carries a commit and the
+//!   state of its source, `VC_X1_COMMIT` and `VC_X1_STATE`,
+//!   `0.85.7+d70cf9ecdfd9`, `.dirty` following for a build with edits
+//!   and `.unknown` for one whose edits were not checked, a hand-typed
+//!   cargo build, whose commit comes from git's `HEAD`.
 //! - jj-lib's: `JJ_LIB_VERSION`, resolved from `Cargo.lock` by
 //!   `build.rs`, because jj-lib exports no version constant. It is
 //!   what writes ops, so it is compile-time by nature, not by
@@ -33,6 +36,13 @@ use jj_lib::workspace::Workspace;
 
 use crate::common;
 use crate::jj::session::home_dir;
+
+/// The jj change id this binary was built from, `None` for a build
+/// `cargo xtask` did not make: `@`'s change when it held edits, else
+/// `@-`'s, the change a commit keeps.
+pub fn build_change() -> Option<&'static str> {
+    option_env!("VC_X1_CHANGE").filter(|c| !c.is_empty())
+}
 
 /// The full commit id this binary was built from, `None` for a build
 /// with no git checkout to read, a source package's.
@@ -90,7 +100,21 @@ pub fn build_state() -> Option<SourceState> {
 /// `.unknown` for a source that was not clean, or empty for a build
 /// with no commit.
 pub fn build_metadata() -> String {
-    render_build_metadata(build_commit(), build_state())
+    match build_change() {
+        Some(change) => render_change_metadata(change),
+        None => render_build_metadata(build_commit(), build_state()),
+    }
+}
+
+/// The build metadata for a change id: `+` and its first twelve
+/// letters, jj's short form.
+fn render_change_metadata(change: &str) -> String {
+    format!("+{}", &change[..change.len().min(12)])
+}
+
+/// The `vc-x1 version` line for a build made from a change.
+fn change_line(change: &str) -> String {
+    format!("build change {change}, `@` when it held edits, else `@-`")
 }
 
 /// [`build_metadata`] over explicit facts, for the tests. A commit with
@@ -312,7 +336,10 @@ pub fn report(banner: &str) -> Vec<String> {
     let root = common::find_workspace_root();
     let mut lines = vec![
         banner.to_string(),
-        build_line(build_commit(), build_state()),
+        match build_change() {
+            Some(change) => change_line(change),
+            None => build_line(build_commit(), build_state()),
+        },
         crate::agent_files::report_line(root.as_deref()),
         format!("jj-lib {}", jj_lib_version()),
     ];
@@ -419,6 +446,15 @@ mod tests {
             render_build_metadata(Some(c), None),
             "+d70cf9ecdfd9.unknown"
         );
+    }
+
+    /// A change id's metadata is its first twelve letters with no
+    /// state, and its line names the whole id.
+    #[test]
+    fn a_change_is_shown_as_jj_shows_it() {
+        let c = "kmrqxyzwuvtslnopkmrqxyzwuvtslnop";
+        assert_eq!(render_change_metadata(c), "+kmrqxyzwuvts");
+        assert!(change_line(c).starts_with(&format!("build change {c}, ")));
     }
 
     /// The report's build line names the full commit and the state, or
