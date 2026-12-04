@@ -122,8 +122,9 @@ clobbers the binary consumers are running. The package keeps its plain name thro
   before it committed and the cycle's own Land tests a change to the Land. An install that is never
   run tests nothing. The plain name is the fallback when the dev build is broken for a step, said
   when it is used, or when the user says so ([why](rationale.md#tools-the-session-runs)).
-- **Promotion**: plain `<name>` updates only at Land, by the install task's release build, from
-  what is on the target.
+- **Promotion**: plain `<name>` updates only by the install release task, after a Land and on the
+  user's word, from the build validate closing passed on, so what is on the `PATH` was tested
+  optimized as it lands.
 - **Which binary**: the install task names the build it installs, so the release build, the one
   replacing plain `<name>`, is installed only by asking for it, never by a flag forgotten.
 

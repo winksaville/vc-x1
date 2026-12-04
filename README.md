@@ -85,10 +85,12 @@ needs nothing installed. `cargo xtask -h` lists its tasks, and
 [CONTRIBUTING.md](CONTRIBUTING.md#tasks) says when each is used:
 
 ```bash
-cargo xtask install            # the dev build, as ~/.cargo/bin/vc-x1-dev
-cargo xtask install --release  # the release build, as ~/.cargo/bin/vc-x1
-cargo xtask run st -sb         # build the dev binary, then run `vc-x1 st -sb`
-cargo xtask validate           # fmt, clippy, and every test
+cargo xtask validate --fast       # a review's: the unit tests, in dev
+cargo xtask validate              # a rung's: fmt, clippy, and every test, in dev
+cargo xtask validate --closing    # the closing's: the same, in dev, then in release
+cargo xtask install               # the dev binary a validation kept, as ~/.cargo/bin/vc-x1-dev
+cargo xtask install --release     # the release binary one kept, as ~/.cargo/bin/vc-x1
+cargo xtask run st -sb            # build the dev binary, then run `vc-x1 st -sb`
 ```
 
 `cx` is shorter to type, `cx install --release`, made by an alias in `~/.bashrc` or a script on the
@@ -111,13 +113,20 @@ cargo xtask completions cx > ~/.config/cargo-xtask-completion.bash
 echo 'source ~/.config/cargo-xtask-completion.bash' >> ~/.bashrc
 ```
 
-- Every build carries the commit it was built from, read from jj, so `vc-x1 -V` names it, with
-  `.dirty` when the working copy held changes.
-- A profile is Cargo's own, `[profile.<name>]` in `Cargo.toml`, `dev` by default and `--release`
-  for the release one. The installed name is the binary's for `release` and `<binary>-<profile>`
-  for any other, so a cycle's dev build sits beside the landed `vc-x1` and never replaces it.
-- The install copies to a temporary file beside its destination and renames it into place, so a
-  running copy keeps the old code, and prints the installed binary's `-V`.
+- Every build carries the jj change it was built from, so `vc-x1 -V` names it,
+  `0.85.39-6+kmrqxyzwuvts`: the working copy's change when it holds edits, else its parent's. A
+  commit keeps the working copy's change id, so committing rebuilds nothing, and the binary a
+  validation tested before a commit is the one installed after it. A build made by plain `cargo`
+  carries git's `HEAD` commit instead, marked `.unknown`.
+- A profile is Cargo's own, `dev` and `release` built in, `dev` by default and `--release` for the
+  release one. Each validation phase runs in the profiles `Cargo.toml` names, and a pass keeps the
+  binary its tests ran.
+- Install builds nothing: it copies the binary a validation kept, refusing when none of the
+  working copy's change was kept, so what is installed is what was tested. The installed name is
+  the binary's for `release` and `<binary>-<profile>` for any other, so a cycle's dev build sits
+  beside the landed `vc-x1` and never replaces it, and the copy is renamed into place, so a running
+  copy keeps the old code.
+- [xtask/README.md](xtask/README.md) is the reference: every task, the phases, and the settings.
 - `cargo install --path . --locked` works too, a plain release install without the commit.
 
 `target/debug/vc-x1 -V` names the exact rung, since the version-of-record carries the cycle's
@@ -264,8 +273,8 @@ and with what:
 │  args: jj diff --stat --no-pager
 ```
 
-- The value is the banner's program and build, the commit it was built from and `.dirty` when
-  edits were compiled in, then the arguments.
+- The value is the banner's program and build, the change or commit it was built from, then the
+  arguments.
 - A commit's `--body` is left out, since the commit carries it, and its `--title` is kept. Any
   other value with a newline or over 100 characters is shown as its length, `<N chars>`.
 - vc-x1 adds no view of its own: `jj op log` reads it, and `jj op restore` is the recovery by hand.
@@ -665,9 +674,9 @@ vc-x1 xtask copy --from ../vc-x1 --dry-run # the plan, nothing written
 vc-x1 xtask copy --from ../vc-x1           # copy, wire, and leave it uncommitted
 ```
 
-- The wiring is edited in place, the files keeping their comments and layout: `xtask` added to the
-  root `Cargo.toml`'s `[workspace] members`, a single package becoming a workspace of it and
-  xtask, and the `cargo xtask` alias added to `.cargo/config.toml`. A directory with no
+- The workspace's own files are edited in place, each keeping its comments and layout: `xtask`
+  added to the root `Cargo.toml`'s `[workspace] members`, a single package becoming a workspace
+  of it and xtask, and the `cargo xtask` alias added to `.cargo/config.toml`. A directory with no
   `Cargo.toml`, a repo fresh from `vc-x1 init`, gets a workspace of xtask alone with a version for
   `bump`, and `.gitignore` gains `/target` when nothing ignores it.
 - xtask's own version, `xtask/Cargo.toml`'s, decides: a newer source replaces the copy, deletions

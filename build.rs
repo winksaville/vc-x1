@@ -3,7 +3,7 @@
 //! - Generate the config schema from the `vc-config.md` prototype,
 //!   `$OUT_DIR/config_schema_gen.rs`, so the documented keys are the
 //!   schema (`generate_config_schema`).
-//! - Compile in the commit the build is made from and its state, the
+//! - Compile in the change or commit the build is made from, the
 //!   banner's build metadata (`emit_build_commit`).
 //! - Export the resolved `jj-lib` version as `JJ_LIB_VERSION`.
 //!
@@ -406,14 +406,16 @@ fn generate_config_schema(manifest_dir: &str) {
     }
 }
 
-/// Emit `VC_X1_COMMIT` and `VC_X1_STATE`, the commit this build is
-/// made from and the state of the source code being compiled relative
-/// to it, `clean`, `dirty`, or `unknown`, which `src/version.rs`
-/// compiles in.
+/// Emit what this build is made from, which `src/version.rs` compiles
+/// in: `VC_X1_CHANGE`, a jj change id, or `VC_X1_COMMIT` and
+/// `VC_X1_STATE`, a commit and the state of the source code relative
+/// to it, `clean`, `dirty`, or `unknown`.
 ///
-/// - From `XTASK_BUILD_COMMIT` and `XTASK_BUILD_STATE` when set, which
-///   every `cargo xtask` task that runs cargo passes with the facts read
-///   through jj, as the deprecated `vc-x1 build` and `validate` do.
+/// - From `XTASK_BUILD_CHANGE` when set, which every `cargo xtask`
+///   task that runs cargo passes: the change being built, which a
+///   commit keeps, so committing rebuilds nothing.
+/// - Else from `XTASK_BUILD_COMMIT` and `XTASK_BUILD_STATE` when set,
+///   as the deprecated `vc-x1 build` and `validate` pass them.
 /// - Else from git's `HEAD`, which in a jj colocated repo is `@-`, so
 ///   a hand-typed `cargo build` or `cargo install` carries the commit
 ///   too, with `VC_X1_STATE=unknown`: whether `@` holds edits is a jj
@@ -425,8 +427,16 @@ fn generate_config_schema(manifest_dir: &str) {
 /// so the compiled-in commit follows `HEAD`. A file that does not
 /// exist is never named, since cargo would rerun on every build.
 fn emit_build_commit(manifest_dir: &str) {
+    println!("cargo::rerun-if-env-changed=XTASK_BUILD_CHANGE");
     println!("cargo::rerun-if-env-changed=XTASK_BUILD_COMMIT");
     println!("cargo::rerun-if-env-changed=XTASK_BUILD_STATE");
+    if let Some(change) = std::env::var("XTASK_BUILD_CHANGE")
+        .ok()
+        .filter(|c| c.len() == 32 && c.bytes().all(|b| (b'k'..=b'z').contains(&b)))
+    {
+        println!("cargo::rustc-env=VC_X1_CHANGE={change}");
+        return;
+    }
     let passed = std::env::var("XTASK_BUILD_COMMIT")
         .ok()
         .filter(|c| git_head::is_commit_id(c));

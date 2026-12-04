@@ -1,13 +1,24 @@
 //! `cargo xtask install [--release | --profile NAME] [--bin NAME]
-//! [--dir DIR] [--dry-run]`: build a profile, dev by default, then copy
-//! the binary into cargo's bin directory.
+//! [--dir DIR] [--dry-run]`: copy the binary a passing validation kept
+//! for a profile, dev by default, into cargo's bin directory, building
+//! nothing.
 //!
 //! - Dev is the default, as `build`'s and `run`'s, where `cargo
 //!   install`'s is release, so the plain name, the binary every session
 //!   on the machine uses, is replaced only by a deliberate `--release`.
-//! - The copy is named by the profile: `<bin>` for `release` and
-//!   `<bin>-<profile>` for any other, so a dev build sits beside the
-//!   release and never replaces it.
+//! - Only validated bytes are placed: the file a validation kept
+//!   ([`crate::record`]) is copied when its hash is still the recorded
+//!   one and it was built from the change being worked on, the change
+//!   id the build's provenance names. Anything else is refused, naming
+//!   the validation that runs the profile. A commit keeps the change
+//!   id, so the binary a validation kept before a commit is installed
+//!   after it.
+//! - An edit after the validation, inside the same change, is not seen:
+//!   the per-rung flow validates after the last edit.
+//! - The copy is named by `[workspace.metadata.xtask.install-names]`,
+//!   else by the profile: `<bin>` for `release` and `<bin>-<profile>`
+//!   for any other, so a dev build sits beside the release and never
+//!   replaces it.
 //! - The copy is a temporary file beside the destination renamed into
 //!   place, so a running copy of the old binary is undisturbed and a
 //!   failed copy leaves it, and the installed binary's `-V` is printed.
@@ -15,19 +26,25 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use super::build::{build, build_args};
+use crate::provenance::Provenance;
+use crate::record;
 use crate::util::{BinArgs, ProfileArgs, command, root};
-use crate::workspace::{Bin, Workspace};
+use crate::workspace::{Bin, Phase, Workspace};
 
 /// The task's arguments.
 #[derive(clap::Args, Debug)]
 #[command(
-    about = "Build a profile and copy the binary onto the PATH, dev by default",
+    about = "Copy the binary a validation kept onto the PATH, dev by default",
     long_about = "\
-        Build a Cargo profile, dev by default, as build does, then copy the\n\
-        binary, --bin's or the workspace's default, into cargo's bin\n\
-        directory, `$CARGO_HOME/bin` or `~/.cargo/bin`: `<bin>` for release\n\
-        and `<bin>-<profile>` for any other, so `--profile dev` installs\n\
+        Copy the binary a passing `cargo xtask validate` kept for a Cargo\n\
+        profile, dev by default, --bin's or the workspace's default, into\n\
+        cargo's bin directory, `$CARGO_HOME/bin` or `~/.cargo/bin`. Nothing\n\
+        is built: the kept file is the one the tests ran, copied when its\n\
+        bytes are still the recorded ones and it is of the working copy's\n\
+        change, and refused otherwise, naming the validation to run.\n\
+        The name is [workspace.metadata.xtask.install-names]'s for the\n\
+        profile, `{bin}` the binary's, else `<bin>` for release and\n\
+        `<bin>-<profile>` for any other, so `--profile dev` installs\n\
         `<bin>-dev` beside the release and never replaces it.\n\n\
         Dev is the default, where `cargo install`'s is release, so the plain\n\
         name, which every session on the machine uses, is replaced only by\n\
@@ -69,12 +86,66 @@ pub fn run(args: &Args) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// The name `bin`'s build of `profile` is installed under.
-pub fn installed_name(bin: &str, profile: &str) -> String {
-    match profile {
-        "release" => bin.to_string(),
-        name => format!("{bin}-{name}"),
+/// The name `bin`'s build of `profile` is installed under: the
+/// workspace's for the profile, `{bin}` the binary's, else `bin` for
+/// `release` and `<bin>-<profile>` for any other.
+pub fn installed_name(ws: &Workspace, bin: &str, profile: &str) -> String {
+    match (ws.install_names.get(profile), profile) {
+        (Some(name), _) => name.replace("{bin}", bin),
+        (None, "release") => bin.to_string(),
+        (None, name) => format!("{bin}-{name}"),
     }
+}
+
+/// The file a validation kept for `bin`'s `profile`, refused unless
+/// it is there, its bytes are still the recorded ones, and it was built
+/// from `change`, the working copy's, naming the validation to run.
+fn validated(
+    ws: &Workspace,
+    bin: &Bin,
+    profile: &str,
+    change: Option<&str>,
+) -> Result<PathBuf, String> {
+    let run = [
+        (Phase::Rung, "cargo xtask validate"),
+        (Phase::Closing, "cargo xtask validate --closing"),
+        (Phase::Review, "cargo xtask validate --fast"),
+    ]
+    .into_iter()
+    .find(|(phase, _)| ws.phase_profiles(*phase).iter().any(|p| p == profile))
+    .map(|(_, cmd)| format!("run `{cmd}`, then install again"))
+    .unwrap_or_else(|| {
+        // OK: no phase runs the profile, which the message says
+        format!("no phase validates {profile}: name it in [workspace.metadata.xtask.profiles]")
+    });
+    let kept = record::kept(&ws.target_dir, &bin.name, profile);
+    let refuse = |why: String| format!("install: {why}: {run}");
+    let Some(entry) = record::recorded(&ws.target_dir, &bin.name, profile) else {
+        return Err(refuse(format!(
+            "no validation kept a {profile} `{}`",
+            bin.name
+        )));
+    };
+    if !kept.is_file() {
+        return Err(refuse(format!("'{}' is gone", kept.display())));
+    }
+    if record::hash(&kept)? != entry.hash {
+        return Err(refuse(format!(
+            "'{}' is not the bytes the validation passed on",
+            kept.display()
+        )));
+    }
+    if let (Some(now), Some(then)) = (change, entry.change.as_deref())
+        && now != then
+    {
+        return Err(refuse(format!(
+            "the kept {profile} `{}` is of change {}, the working copy's is {}",
+            bin.name,
+            &then[..then.len().min(12)],
+            &now[..now.len().min(12)]
+        )));
+    }
+    Ok(kept)
 }
 
 /// Cargo's bin directory, where `install` copies by default:
@@ -89,8 +160,9 @@ fn install_dir() -> Result<PathBuf, String> {
     }
 }
 
-/// Build `bin`'s `profile` and copy it into `dir`, else cargo's bin
-/// directory, under [`installed_name`], returning what to print.
+/// Copy the binary a validation kept for `bin`'s `profile` into `dir`,
+/// else cargo's bin directory, under [`installed_name`], returning
+/// what to print.
 fn install(
     root: &Path,
     ws: &Workspace,
@@ -105,22 +177,27 @@ fn install(
     };
     let name = format!(
         "{}{}",
-        installed_name(&bin.name, profile),
+        installed_name(ws, &bin.name, profile),
         std::env::consts::EXE_SUFFIX
     );
     let dest = dir.join(&name);
+    let provenance = Provenance::read(root);
+    let path = validated(
+        ws,
+        bin,
+        profile,
+        provenance.as_ref().map(|p| p.change.as_str()),
+    )?;
     if dry_run {
         return Ok(format!(
-            "install: would run `cargo {}`, then copy '{}' to '{}'",
-            build_args(profile, bin).join(" "),
-            ws.binary(profile, bin).display(),
+            "install: would copy '{}' to '{}'",
+            path.display(),
             dest.display()
         ));
     }
     if !dir.is_dir() {
         return Err(format!("no directory '{}' to install into", dir.display()));
     }
-    let path = build(root, ws, profile, bin)?;
     let tmp = dir.join(format!("{name}.new"));
     std::fs::copy(&path, &tmp)
         .map_err(|e| format!("copying '{}' to '{}': {e}", path.display(), tmp.display()))?;
@@ -136,14 +213,35 @@ fn install(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
 
-    /// The installed name is the binary's with the profile appended,
-    /// release's plain.
+    /// The installed name is the workspace's for the profile, else the
+    /// binary's with the profile appended, release's plain.
     #[test]
-    fn the_installed_name_is_the_binarys_and_the_profiles() {
-        assert_eq!(installed_name("app", "release"), "app");
-        assert_eq!(installed_name("app", "dev"), "app-dev");
-        assert_eq!(installed_name("tool", "soak"), "tool-soak");
+    fn the_installed_name_is_the_workspaces_or_the_profiles() {
+        let mut ws = Workspace {
+            target_dir: std::path::PathBuf::from("/w/target"),
+            bins: Vec::new(),
+            default_bin: None,
+            default_run: None,
+            validate: None,
+            validate_fast: None,
+            tasks: BTreeMap::new(),
+            profiles: BTreeMap::new(),
+            install_names: BTreeMap::new(),
+            version_check: false,
+            versions: BTreeMap::new(),
+        };
+        assert_eq!(installed_name(&ws, "app", "release"), "app");
+        assert_eq!(installed_name(&ws, "app", "dev"), "app-dev");
+        assert_eq!(installed_name(&ws, "tool", "soak"), "tool-soak");
+        ws.install_names
+            .insert("dev".to_string(), "{bin}-next".to_string());
+        ws.install_names
+            .insert("release".to_string(), "{bin}-stable".to_string());
+        assert_eq!(installed_name(&ws, "app", "dev"), "app-next");
+        assert_eq!(installed_name(&ws, "app", "release"), "app-stable");
     }
 }

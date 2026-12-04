@@ -1,12 +1,17 @@
-//! The build's provenance, `XTASK_BUILD_COMMIT` and
-//! `XTASK_BUILD_STATE`, read through `jj`: `@-`'s commit, and `clean`
-//! when `@` is empty, `dirty` when not.
+//! The build's provenance, `XTASK_BUILD_CHANGE`, read through `jj`:
+//! the change id of the commit the build is of, `@`'s when `@` holds
+//! edits, else `@-`'s.
 //!
-//! A workspace's `build.rs` may read them, to compile
-//! `<version>+<commit>.dirty` into a banner, say, rerunning when they
-//! change, so every task that runs cargo sets the same values and none
-//! recompiles for another. A workspace that reads them not is
-//! untouched.
+//! A commit keeps the working copy's change id, so a build made before
+//! a commit and one made after it carry the same value, and cargo
+//! rebuilds nothing: the bytes a validation recorded before the commit
+//! are the bytes an install after it copies. A commit id or a
+//! clean-or-dirty state would change with the commit and rebuild.
+//!
+//! A workspace's `build.rs` may read it, to compile `<version>+<change>`
+//! into a banner, say, rerunning when it changes, so every task that
+//! runs cargo sets the same value and none recompiles for another. A
+//! workspace that reads it not is untouched.
 //!
 //! - A workspace with no jj repo, or a machine with no `jj`, has none,
 //!   quietly, its `build.rs` left to read git's `HEAD` itself.
@@ -18,24 +23,18 @@ use std::process::Command;
 
 use crate::util::command;
 
-/// The variable carrying the build's commit to cargo.
-pub const COMMIT_VAR: &str = "XTASK_BUILD_COMMIT";
+/// The variable carrying the build's change id to cargo.
+pub const CHANGE_VAR: &str = "XTASK_BUILD_CHANGE";
 
-/// The variable carrying the state of the source code being compiled.
-pub const STATE_VAR: &str = "XTASK_BUILD_STATE";
-
-/// The template `jj log` reads the provenance with: the state, then
-/// `@`'s parents.
-const TEMPLATE: &str =
-    r#"if(empty, "clean", "dirty") ++ " " ++ parents.map(|c| c.commit_id()).join(" ")"#;
+/// The template `jj log` reads the provenance with: whether `@` is
+/// empty, `@`'s change id, then its parents'.
+const TEMPLATE: &str = r#"if(empty, "empty", "edits") ++ " " ++ change_id ++ " " ++ parents.map(|c| c.change_id()).join(" ")"#;
 
 /// What a build is made from.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Provenance {
-    /// The full commit id of the work repo's `@-`.
-    pub commit: String,
-    /// `clean` when `@` is empty, else `dirty`.
-    pub state: &'static str,
+    /// The full change id of the commit the build is of.
+    pub change: String,
 }
 
 impl Provenance {
@@ -71,61 +70,92 @@ impl Provenance {
         match read {
             Ok(p) => Some(p),
             Err(e) => {
-                eprintln!("xtask: warning: the provenance: {e}, so the build carries no commit");
+                eprintln!("xtask: warning: the provenance: {e}, so the build carries no change id");
                 None
             }
         }
     }
 
-    /// Put the two variables in `cmd`'s environment.
+    /// Put the variable in `cmd`'s environment.
     pub fn set_env(&self, cmd: &mut Command) {
-        cmd.env(COMMIT_VAR, &self.commit).env(STATE_VAR, self.state);
+        cmd.env(CHANGE_VAR, &self.change);
     }
 }
 
-/// The provenance in `jj log`'s output for [`TEMPLATE`], refused
-/// unless `@` has one parent, whose commit is the build's.
+/// The provenance in `jj log`'s output for [`TEMPLATE`]: `@`'s change
+/// id when it holds edits, else its one parent's, refused when an empty
+/// `@` has more or fewer parents than one.
 fn parse(out: &str) -> Result<Provenance, String> {
     let mut words = out.split_whitespace();
-    let state = match words.next() {
-        Some("clean") => "clean",
-        Some("dirty") => "dirty",
+    let edits = match words.next() {
+        Some("edits") => true,
+        Some("empty") => false,
         _ => return Err(format!("jj printed '{}', not a state", out.trim())),
     };
+    let own = words
+        .next()
+        .ok_or_else(|| format!("jj printed '{}', no change id", out.trim()))?;
     let parents: Vec<&str> = words.collect();
-    match parents.as_slice() {
-        [commit] if commit.len() == 40 && commit.chars().all(|c| c.is_ascii_hexdigit()) => {
-            Ok(Provenance {
-                commit: commit.to_string(),
-                state,
-            })
+    let change = match (edits, parents.as_slice()) {
+        (true, _) => own,
+        (false, [parent]) => parent,
+        (false, _) => {
+            return Err(format!(
+                "`@` is empty and has {} parents, not one",
+                parents.len()
+            ));
         }
-        [commit] => Err(format!("jj printed '{commit}', not a commit id")),
-        _ => Err(format!("`@` has {} parents, not one", parents.len())),
+    };
+    match is_change_id(change) {
+        true => Ok(Provenance {
+            change: change.to_string(),
+        }),
+        false => Err(format!("jj printed '{change}', not a change id")),
     }
+}
+
+/// True for a full jj change id: 32 letters from `k` to `z`.
+fn is_change_id(s: &str) -> bool {
+    s.len() == 32 && s.bytes().all(|b| (b'k'..=b'z').contains(&b))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// The provenance is the state and `@`'s one parent, and anything
-    /// else is refused, saying what jj printed.
+    /// The provenance is `@`'s change id when it holds edits, else its
+    /// one parent's, so a commit, which keeps `@`'s change id and leaves
+    /// an empty `@` on it, keeps the value. Anything else is refused,
+    /// saying what jj printed.
     #[test]
-    fn the_provenance_is_read_from_jj() {
-        let id = "a5026b80c1b2".repeat(4)[..40].to_string();
+    fn the_provenance_is_the_change_being_built() {
+        let own = "kmrqxyzwuvtslnopkmrqxyzwuvtslnop";
+        let parent = "zzwwyyxxvvuuttsszzwwyyxxvvuuttss";
         assert_eq!(
-            parse(&format!("dirty {id}\n")).unwrap(),
-            Provenance {
-                commit: id.clone(),
-                state: "dirty"
-            }
+            parse(&format!("edits {own} {parent}\n")).unwrap().change,
+            own
         );
-        assert_eq!(parse(&format!("clean {id}")).unwrap().state, "clean");
-        let merge = parse(&format!("clean {id} {id}")).unwrap_err();
+        assert_eq!(
+            parse(&format!("empty {parent} {own}")).unwrap().change,
+            own,
+            "after the commit, `@-` is the change that was `@`"
+        );
+        assert_eq!(
+            parse(&format!("edits {own} {parent} {parent}"))
+                .unwrap()
+                .change,
+            own,
+            "a merge with edits is its own change"
+        );
+        let merge = parse(&format!("empty {own} {parent} {parent}")).unwrap_err();
         assert!(merge.contains("2 parents"), "{merge}");
-        assert!(parse("clean").unwrap_err().contains("0 parents"));
-        assert!(parse("clean xyz").unwrap_err().contains("not a commit id"));
+        assert!(
+            parse(&format!("empty {own}"))
+                .unwrap_err()
+                .contains("0 parents")
+        );
+        let bad = parse("edits 0123abcd").unwrap_err();
+        assert!(bad.contains("not a change id"), "{bad}");
         assert!(parse("").unwrap_err().contains("not a state"));
     }
 }

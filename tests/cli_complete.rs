@@ -146,14 +146,16 @@ fn runs(prog: &str, arg: &str, want: &str) -> bool {
 
 /// In a real bash, with bash's own word breaks, a word bash cuts at
 /// `@` or `=` completes whole: `NAME@` to `NAME@origin`, the `<REV>`
-/// of `NAME=<REV>`, and both at once. The keys are typed into an interactive bash
-/// through the pseudo-terminal util-linux `script` makes, a pause after
-/// each so bash reads them as typed. Skipped where there is no bash or
-/// no util-linux `script`.
+/// of `NAME=<REV>`, and both at once. The keys are typed into an
+/// interactive bash through the pseudo-terminal util-linux `script`
+/// makes, each after bash has shown what the one before it waits for,
+/// a new prompt or the completed word, so bash reads them as typed.
+/// Skipped where there is no bash or no util-linux `script`.
 #[test]
 fn bash_completes_a_word_it_cuts() {
     use std::io::{Read, Write};
-    use std::time::Duration;
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
     if !runs("bash", "--version", "GNU bash") || !runs("script", "--version", "util-linux") {
         eprintln!("skipped: no bash, or no util-linux script");
         return;
@@ -197,29 +199,57 @@ fn bash_completes_a_word_it_cuts() {
         .stderr(std::process::Stdio::null());
     let mut child = shell.spawn().expect("script runs");
     let mut keys = child.stdin.take().expect("stdin");
-    for typed in [
-        "source <(COMPLETE=bash vc-x1)\n",
-        "vc-x1 bookmark delete main@\t",
-        "\x03",
-        "vc-x1 push -b w#new=wb\t",
-        "\x03",
-        "vc-x1 push w#new=main@\t",
-        "\x03",
-        "exit\n",
+    let mut stdout = child.stdout.take().expect("stdout");
+    let seen = Arc::new(Mutex::new(String::new()));
+    let reader = {
+        let seen = Arc::clone(&seen);
+        std::thread::spawn(move || {
+            let mut buf = [0u8; 4096];
+            while let Ok(n) = stdout.read(&mut buf)
+                && n > 0
+            {
+                let text = String::from_utf8_lossy(&buf[..n]);
+                seen.lock().expect("the output").push_str(&text);
+            }
+        })
+    };
+    let prompts = |out: &str| out.matches("$ ").count();
+    // Bash's output so far, once `done` holds of it or ten seconds
+    // pass, the assertions below then saying what was missing.
+    let wait_for = |done: &dyn Fn(&str) -> bool| {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(10) {
+            if done(&seen.lock().expect("the output")) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    wait_for(&|out| prompts(out) >= 1);
+    // Each line typed, and what bash shows once it has read it: the
+    // completed word, or with `None` a new prompt.
+    for (typed, shown) in [
+        ("source <(COMPLETE=bash vc-x1)\n", None),
+        ("vc-x1 bookmark delete main@\t", Some("delete main@origin ")),
+        ("\x03", None),
+        ("vc-x1 push -b w#new=wb\t", Some("-b w#new=wb-one ")),
+        ("\x03", None),
+        ("vc-x1 push w#new=main@\t", Some("push w#new=main@origin ")),
+        ("\x03", None),
     ] {
-        std::thread::sleep(Duration::from_millis(1500));
+        let before = prompts(&seen.lock().expect("the output"));
         keys.write_all(typed.as_bytes()).expect("type");
         keys.flush().expect("flush");
+        wait_for(&|out| match shown {
+            Some(word) => out.contains(word),
+            None => prompts(out) > before,
+        });
     }
+    keys.write_all(b"exit\n").expect("type");
     drop(keys);
-    let mut out = String::new();
-    child
-        .stdout
-        .take()
-        .expect("stdout")
-        .read_to_string(&mut out)
-        .expect("read");
     child.wait().expect("bash exits");
+    reader.join().expect("the reader");
+    let out = seen.lock().expect("the output").clone();
     for want in [
         "delete main@origin ",
         "-b w#new=wb-one ",

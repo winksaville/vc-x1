@@ -3,7 +3,8 @@
 //! copies verbatim into any Rust workspace.
 //!
 //! - [`tasks`]: the tasks, one module each, and how to add one.
-//! - [`util`], [`provenance`], and [`workspace`]: what the tasks share.
+//! - [`util`], [`provenance`], [`record`], [`own_version`], and
+//!   [`workspace`]: what the tasks share.
 //!
 //! This file parses the arguments and hands them to the task, and a
 //! new task never changes it.
@@ -13,7 +14,9 @@ use std::process::ExitCode;
 use clap::{CommandFactory, Parser};
 use clap_complete::CompleteEnv;
 
+mod own_version;
 mod provenance;
+mod record;
 mod tasks;
 mod util;
 mod workspace;
@@ -194,5 +197,11 @@ mod tests {
             parse(&["xtask", "validate", "--fast"]),
             Task::Validate(a) if a.fast
         ));
+        assert!(matches!(
+            parse(&["xtask", "validate", "--closing"]),
+            Task::Validate(a) if a.closing
+        ));
+        let both = Cli::try_parse_from(["xtask", "validate", "--fast", "--closing"]);
+        assert!(both.is_err(), "a validation is of one phase");
     }
 }

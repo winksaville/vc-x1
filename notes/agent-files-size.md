@@ -63,6 +63,7 @@ since its note is prose.
 | 2026-11-29 | fix: a local Land leaves both repos on the target | 10 | 2097 | the draft `v0.3.1-22`: a Land moves the agent `main` to the tip's partner and puts an empty work `@` on the landed commit, `jj.md` 2 more and `AGENTS.md` 1, and a cycle runs its own dev build, strongly recommended, the Dogfood rule in the Rules index and `versioning.md`, `AGENTS.md` 4 more and `versioning.md` 5, and its why 9 lines in `rationale.md`, out of the total |
 | 2026-11-29 | fix: cycle land lands on a target only ahead of origin | 10 | 2101 | a local change on the draft `v0.3.1-22`, its column updated in place: `jj.md`'s Land sequence says a target only ahead of its `origin` is landed on, and behind, diverged, or absent refused, 4 lines more |
 | 2026-12-02 | feat: push only publishes | 10 | 2119 | the draft `v0.3.1-23`: a push only sends bookmarks, "clean" at rest is the work `@` alone, and the agent names what it pushes, `AGENTS.md` 6 more, and `jj.md` 11 more for what a push does, a body as wrapped paragraphs, the Land's publish with no fold, and `REV` and `REVSET` defined; `custom.md`'s 10 where the last column read 9 is this machine's local file, no cycle's change, and the why 6 lines in `rationale.md`, out of the total |
+| 2026-12-04 | feat: validate by phase, install apart from Land | 10 | 2130 | a local change on the draft `v0.3.1-23`, its column updated in place: the Land is sync, integrate, and publish, install a task of its own after it from the build validate closing passed on, Close-out gaining an Install step, and the steps reflowed, `AGENTS.md` 10 more, `jj.md` the same length, and `versioning.md` 1, and the why 6 lines in `rationale.md`, out of the total |
 
 Per file for the three most recent rows, newest on the left, the window sliding at each close-out
 so the earlier history is in the commits. A column is labeled by the set version it carries, the
@@ -73,7 +74,7 @@ reader sees what it costs, and an empty cell is a file that was not in the set t
 
 | File | v0.3.1-23 | v0.3.1-22 | v0.3.1-21 |
 |---|---:|---:|---:|
-| AGENTS.md | 635 | 629 | 624 |
+| AGENTS.md | 645 | 629 | 624 |
 | custom.md | 10 | 9 | 9 |
 | agent-data/code.md | 90 | 90 | 90 |
 | agent-data/commit-model.md | 41 | 41 | 41 |
@@ -81,7 +82,7 @@ reader sees what it costs, and an empty cell is a file that was not in the set t
 | agent-data/jj.md | 361 | 350 | 344 |
 | agent-data/notes.md | 193 | 193 | 193 |
 | agent-data/prose.md | 395 | 395 | 395 |
-| agent-data/rationale.md | <934> | <928> | <919> |
+| agent-data/rationale.md | <940> | <928> | <919> |
 | agent-data/session-lock.md | 43 | 43 | 43 |
-| agent-data/versioning.md | 207 | 207 | 202 |
-| total | 2119 | 2101 | 2085 |
+| agent-data/versioning.md | 208 | 207 | 202 |
+| total | 2130 | 2101 | 2085 |

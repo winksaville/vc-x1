@@ -129,9 +129,17 @@ pub fn profile_of(release: bool, profile: Option<&str>, default: &str) -> String
     }
 }
 
-/// What `--profile` completes to: `dev`, `release`, and every
-/// `[profile.<name>]` the workspace's Cargo.toml declares.
+/// What `--profile` completes to: the workspace's [`profiles`].
 fn profile_candidates() -> Vec<CompletionCandidate> {
+    profiles()
+        .into_iter()
+        .map(CompletionCandidate::new)
+        .collect()
+}
+
+/// The profiles a workspace builds with: `dev`, `release`, and every
+/// `[profile.<name>]` its Cargo.toml declares.
+pub fn profiles() -> Vec<String> {
     let mut names = vec!["dev".to_string(), "release".to_string()];
     if let Ok(text) = std::fs::read_to_string(root().join("Cargo.toml"))
         && let Ok(doc) = text.parse::<DocumentMut>()
@@ -143,7 +151,21 @@ fn profile_candidates() -> Vec<CompletionCandidate> {
             }
         }
     }
-    names.into_iter().map(CompletionCandidate::new).collect()
+    names
+}
+
+/// Each profile of `profiles` that has a directory of its own, with
+/// that directory, the first profile kept when two share one, as `dev`
+/// and `test` share `debug`.
+pub fn profile_dirs(profiles: &[String]) -> Vec<(&str, &str)> {
+    let mut out: Vec<(&str, &str)> = Vec::new();
+    for profile in profiles {
+        let dir = profile_dir(profile);
+        if !out.iter().any(|(_, d)| *d == dir) {
+            out.push((profile, dir));
+        }
+    }
+    out
 }
 
 /// The directory under cargo's target directory a profile's binaries
@@ -172,5 +194,18 @@ mod tests {
         assert_eq!(profile_of(true, None, "dev"), "release");
         assert_eq!(profile_of(false, Some("soak"), "dev"), "soak");
         assert_eq!(profile_of(false, None, "dev"), "dev");
+    }
+
+    /// Each directory is named once, by the first profile that has it.
+    #[test]
+    fn each_profile_directory_is_named_once() {
+        let profiles: Vec<String> = ["dev", "release", "test", "bench", "soak"]
+            .iter()
+            .map(|p| p.to_string())
+            .collect();
+        assert_eq!(
+            profile_dirs(&profiles),
+            [("dev", "debug"), ("release", "release"), ("soak", "soak")]
+        );
     }
 }
