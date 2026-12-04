@@ -8,7 +8,7 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 1 (done) [fix: a build state adds no build directories](TODO.md#fix-a-build-state-adds-no-build-directories)
 - 2 (done) [test: slow tests wait on output, not the clock](TODO.md#test-slow-tests-wait-on-output-not-the-clock)
 - 3 (done) [feat: validate runs each phase's profiles](TODO.md#feat-validate-runs-each-phases-profiles)
-- [feat: validate checks xtask's version was raised](TODO.md#feat-validate-checks-xtasks-version-was-raised)
+- 4 (done) [feat: validate checks xtask's version was raised](TODO.md#feat-validate-checks-xtasks-version-was-raised)
 - [fix: xtask diff says what a copy would do](TODO.md#fix-xtask-diff-says-what-a-copy-would-do)
 - [feat: install places only validated bytes](TODO.md#feat-install-places-only-validated-bytes)
 - [docs: Land leaves install to its own operation](TODO.md#docs-land-leaves-install-to-its-own-operation)

@@ -274,6 +274,31 @@ rung's and the closing's validation compare `xtask/` with the landed `main`'s, a
 differs and the version is not higher, fail naming the version to raise. Once per Land is enough,
 since copies are taken from what landed. Added at wink's word.
 
+* The check compares the working copy with jj's `trunk()`, the landed `main`: the files `jj diff`
+  names under `xtask/`, and `[package] version` in `xtask/Cargo.toml` on each side.
+  - Changed and raised passes, saying from what to what. Changed and kept, or lowered, is refused
+    before any command runs, naming the version to raise above and which number to raise, the
+    patch for a fix and the minor for a feature.
+  - Unchanged passes, and so does an `xtask/` that `trunk()` lacks, or a workspace with no jj
+    repo, there being nothing landed to compare with.
+  - The versions are compared by their numbers in turn, so 0.10.0 is above 0.9.0, a release above
+    its own pre-release.
+* It runs at a rung and the closing, not at `--fast`, so a review iterates unchecked and no rung
+  commits without it.
+* It runs only where a workspace sets `[workspace.metadata.xtask] version-check = true`, which
+  vc-x1's `Cargo.toml` does, a change from the rung's intent.
+  - xtask's code is the same in every copy, so a check always on would run in every adopter too.
+    A copy's local edit to `xtask/` keeps its version, so the next `xtask copy` refuses it as a
+    local change. Raised to pass the check, a higher upstream version would replace it silently.
+  - So the check belongs where xtask is developed, which only the workspace can say.
+* Here it reported `xtask/ changed in 9 file(s) since trunk(), its version raised 0.1.0 -> 0.2.0`,
+  and with the version set back to 0.1.0 it refused, exit 1, with no command run.
+* vc-x1's `Cargo.toml` writes out `validate-fast`, the default `cargo test --bins`, and its xtask
+  comments are a list of the keys and what each does.
+  - Warm, `cargo test --bins` took 12.9s, a plain `cargo test` 16.8s, and the full list's
+    `cargo test -- --include-ignored` 22.9s, the 979 unit tests 12.7s of each.
+  - A bare `cargo` command carries no provenance, so the next `cargo xtask` rebuilds vc-x1, 2.6s.
+
 ##### fix: xtask diff says what a copy would do
 
 `vc-x1 xtask diff` is read-only, and prints the wiring a copy would make with `copy`'s own words,

@@ -16,13 +16,19 @@
 //! - The commands run with the build's provenance, as `build`'s do, so
 //!   the test build compiles with the commit and state the dev build
 //!   that follows it has, which then reuses it rather than recompiling.
+//! - Where the workspace sets `version-check`, a rung's and the
+//!   closing's validation first check that a change to `xtask/` since
+//!   the landed `trunk()` raised xtask's own version
+//!   ([`crate::own_version`]).
 //! - A pass builds each profile, as `build` does, a build the tests
 //!   already made reused, and records each default member's binary by
 //!   its hash ([`crate::record`]), the bytes `install` then copies.
 
+use std::path::Path;
 use std::process::ExitCode;
 
 use super::build::build_args;
+use crate::own_version;
 use crate::provenance::Provenance;
 use crate::record;
 use crate::util::{cargo_at, command_at, root, status};
@@ -111,6 +117,15 @@ pub fn run(args: &Args) -> Result<ExitCode, String> {
     let lists = ws.validation(phase);
     let profiles = ws.phase_profiles(phase);
     let provenance = Provenance::read(&root);
+    if ws.version_check && phase != Phase::Review {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let rel = dir
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .ok_or("xtask's own directory has no name")?;
+        let said = own_version::check(&root, &rel).map_err(|e| format!("validate: {e}"))?;
+        eprintln!("validate: {said}");
+    }
     let mut ran = 0;
     for (p, profile) in profiles.iter().enumerate() {
         for (i, words) in lists.iter().enumerate() {
@@ -147,7 +162,7 @@ pub fn run(args: &Args) -> Result<ExitCode, String> {
 /// Build `profile`, as `build` does, and record each default member's
 /// binary the build left, by its hash.
 fn record_profile(
-    root: &std::path::Path,
+    root: &Path,
     ws: &Workspace,
     provenance: Option<&Provenance>,
     phase: Phase,

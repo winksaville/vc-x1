@@ -133,6 +133,7 @@ mod tests {
                 })
                 .collect::<BTreeMap<_, _>>(),
             profiles: BTreeMap::new(),
+            version_check: false,
             versions: BTreeMap::new(),
         }
     }

@@ -12,6 +12,9 @@
 //!   - `profiles`: a table of the cargo profiles each [`Phase`] of the
 //!     validation runs, `review`, `rung`, and `closing`, each a list,
 //!     in place of [`Phase::default_profiles`].
+//!   - `version-check`: `true` where xtask is developed, so a rung's
+//!     and the closing's validation check that a change to `xtask/`
+//!     raised xtask's own version ([`crate::own_version`]).
 //!   - `tasks`: the workspace's own tasks, each a name and its list of
 //!     commands in the same form, run as `cargo xtask <name>`, so a
 //!     project adds a task without changing `xtask/`.
@@ -98,6 +101,8 @@ pub struct Workspace {
     /// `[workspace.metadata.xtask.profiles]`, each phase's profiles by
     /// its name.
     pub profiles: BTreeMap<String, Vec<String>>,
+    /// `[workspace.metadata.xtask] version-check`, false when absent.
+    pub version_check: bool,
     /// `[workspace.metadata.xtask.tasks]`, each task's commands by its
     /// name.
     pub tasks: BTreeMap<String, Vec<Vec<String>>>,
@@ -184,6 +189,7 @@ impl Workspace {
             validate: commands(&settings["validate"], "validate")?,
             validate_fast: commands(&settings["validate-fast"], "validate-fast")?,
             profiles: profiles(&settings["profiles"])?,
+            version_check: flag(&settings["version-check"], "version-check")?,
             tasks: tasks(&settings["tasks"])?,
             versions,
         })
@@ -273,6 +279,18 @@ impl Workspace {
                 .map(|p| p.to_string())
                 .collect(),
         }
+    }
+}
+
+/// A setting that is `true` or `false`, absent being false, and
+/// anything else refused naming `key`.
+fn flag(value: &serde_json::Value, key: &str) -> Result<bool, String> {
+    match value {
+        serde_json::Value::Null => Ok(false),
+        serde_json::Value::Bool(b) => Ok(*b),
+        _ => Err(format!(
+            "[workspace.metadata.xtask] {key} is not true or false"
+        )),
     }
 }
 
@@ -537,6 +555,19 @@ mod tests {
             let e = ws(json!({ "profiles": bad })).unwrap_err();
             assert!(e.contains("profiles is not a table of phases"), "{e}");
         }
+    }
+
+    /// The version check is off unless the workspace turns it on, and
+    /// anything but a boolean is refused.
+    #[test]
+    fn the_version_check_is_the_workspaces_to_turn_on() {
+        let ws = |xtask| {
+            Workspace::from_metadata(&meta(&[("app", &["app"], None, true)], xtask), "xtask")
+        };
+        assert!(!ws(json!(null)).unwrap().version_check);
+        assert!(ws(json!({"version-check": true})).unwrap().version_check);
+        let e = ws(json!({"version-check": "true"})).unwrap_err();
+        assert!(e.contains("version-check is not true or false"), "{e}");
     }
 
     /// The workspace's own tasks are read by name, none when absent,

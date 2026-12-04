@@ -1,6 +1,6 @@
 [package]
 name = "vc-x1"
-version = "0.85.39-3"
+version = "0.85.39-4"
 edition = "2024"
 default-run = "vc-x1"
 
@@ -17,33 +17,28 @@ default-run = "vc-x1"
 members = [".", "xtask"]
 default-members = [".", "xtask"]
 
-# The settings `cargo xtask` reads from this workspace. xtask's code is
-# the same in every workspace it is copied into, so what is particular
-# to vc-x1 is set here, not in `xtask/`. The validation is the
-# default's with `--include-ignored`, so the fixture tests run too. The
-# fast one is the default's, `cargo test --bins` alone (wink,
-# 2026-10-20): a plain `cargo test` measured the same 8 s as the full
-# list, so the only fast worth having skips fmt, clippy, and the
-# integration tests, and a rung's review still runs the full one. The
-# binary is `default-run`'s, above.
+# Settings for `cargo xtask`. xtask's code is the same in every
+# workspace, so vc-x1's choices go here.
+# - version-check: on because xtask is developed here, so validate
+#   refuses a change to `xtask/` that does not raise xtask's version.
+# - validate: what `validate` and `validate --closing` run.
+# - validate-fast: what `validate --fast` runs.
 [workspace.metadata.xtask]
+version-check = true
 validate = [
   ["cargo", "fmt"],
   ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
   ["cargo", "test", "--", "--include-ignored"],
 ]
+validate-fast = [
+  ["cargo", "test", "--bins"],
+]
 
-# The profiles each phase validates in: `validate --fast` the review's,
-# `validate` a rung's, and `validate --closing` the closing's, each
-# list run once per profile. The closing adds `release`, so the binary
-# a Land carries is tested optimized once without slowing a rung
-# (wink, 2026-12-03). These are xtask's defaults, written to be seen.
-# `dev` and `release` are Cargo's built-in profiles and need no
-# `[profile.*]` table. Any other profile is declared in this file, the
-# root Cargo.toml, where Cargo reads profiles, as `[profile.<name>]`,
-# and named here to be validated in. A change to `dev` or `release`, a
-# package's own among them, `[profile.dev.package.<name>]`, goes in
-# this file too.
+# The profiles each validate phase runs its list in: review is
+# `validate --fast`, rung is `validate`, and closing is
+# `validate --closing`. `dev` and `release` are Cargo's built-in
+# profiles. Any other profile, or a change to these, goes in a
+# `[profile.*]` table in this file.
 [workspace.metadata.xtask.profiles]
 review = ["dev"]
 rung = ["dev"]
