@@ -285,8 +285,15 @@ In a test workspace with the cycle's dev build:
   A commit id is not enough, since a description change moves it and the tree does not.
 - **No raw jj here**: the push goes through jj-lib, `jj_lib::git::push_refs`, and no `jj git push`
   is run, so the entry's raw-jj gap was a misreading and is dropped.
+- **Each step its own command, land last**, settled at the ff rung's start: close, squash, ff,
+  push, and sync are each a command, built or fixed in a rung of its own, and land is the last
+  rung, built on them. `vc-x1 sync` needs nothing new. `cycle squash` is the squash `cycle close
+  --squash` makes, given a stage of its own, and a general squash, `vc-x1 squash --from REV --into
+  REV`, `@` into `@-` by default as today, is **feat: an earlier commit is reworked as a pair, by
+  desc and squash**'s, `cycle squash` moving onto it once it is made. Each rung writes the docs of
+  what it changes, so there is no docs rung, the Terminology's Land the land rung's.
 - **Size**: the code is in `land.rs`, `cycle.rs`, and the push, and in `xtask install`. With Land
-  kept as the sequence the docs rung reads only the uses of "Land" that mean the step, the push, or
+  kept as the sequence the land rung reads only the uses of "Land" that mean the step, the push, or
   a commit.
 
 #### Rungs
@@ -302,33 +309,63 @@ Todo entry moved into this block.
 
 `cycle ff <target> [rev]` checks the cycle closed, the fast-forward, the range unconflicted, and the
 agent `main` at the partner, then moves the work target to the closing and deletes the cycle's
-bookmark locally, by `bookmark move`'s and `bookmark delete`'s code, each step a function, and
-takes no flag for another step. The agent
-commit for `-s w` rungs moves to the close, the trailer update to the close or retired, and
-`--merge` is retired.
+bookmark locally, by `bookmark move`'s and `bookmark delete`'s code, the step a function, and takes
+no flag for another step. `cycle land` is left as it is, the land rung rebuilding it on the steps.
+
+* A Land's fast-forward had no command of its own, only `land::run`'s moves among its other writes.
+  - `cycle ff <TARGET> [REV]` is a stage, `src/cycle/ff.rs`, its step a function in two, `check`,
+    every refusal made before anything moves, and `run`, so a sequence runs the checks of all its
+    steps first.
+  - The move is `bookmark move`'s code, a move backward or sideways refused, and the delete
+    `bookmark delete`'s, the local side alone, its `origin` side left to the push.
+* What it refuses, nothing moved: a cycle in progress when REV is not given, a target that moved
+  since the cycle forked, a conflicted commit in the range moved, and with `-s b` an agent `main`
+  behind REV's partner.
+  - The moved target's refusal names the closing made again onto it, and no merge, since a
+    fast-forward makes no commit.
+  - The agent `main` is checked and never moved, every agent commit moving it, so a lag names the
+    fix, `bookmark move -s a --yes main <partner>`.
+* The cycle's bookmark is found as `cycle land` finds it, `--bookmark`'s, the closed title's slug, or
+  the one local bookmark besides the target, and with REV given, the bookmark on it.
+* The `cycle` help and the README's `### cycle` name the stage, and five tests hold it: the target
+  and the bookmark alone changed for a trapezoid, a linear closing, and a squashed cycle, the
+  refusals, and a REV given.
+
+##### feat: cycle squash makes the cycle one commit
+
+`cycle squash` is its own stage, the squash `cycle close --squash` makes today, the rungs and the
+closing folded into the opening and the agent side re-pointed, and it ends naming the validate and
+install to run again, the change the build was made from folded away.
+
+##### fix: close makes the agent commit a land made
+
+`cycle close -s b` makes the agent commit naming the `-s w` rungs no agent commit covers, which
+`land::run` makes today, so a fast-forward finds the agent `main` at the closing's partner, and the
+trailer update is moved to the close or retired.
+
+##### fix: cycle push checks first and says what it left
+
+The push's checks, the target's and the agent `main`'s standing against `origin`, are a function a
+sequence runs before its first step, and a push refused or failed says what was left and the way
+on, the forced agent push after a squash named, `push -s a main --yes`.
 
 ##### fix: install refuses a binary a merge's tree outdates
 
 The validation record names the tree it built from, and install refuses a tree that differs, so a
 trapezoid closing onto a moved target is validated again before its binary is placed.
 
-##### fix: install after a squash and from a dirty @
+##### fix: install from a dirty @
 
 Install takes the validated build when `@` holds edits the build does not read, or names how to
-install, and `cycle close --squash` names the validate and install to run again.
+install from a clean `@`.
 
-##### feat: cycle land is local, and --push makes it global
+##### feat: cycle land is the sequence of steps
 
-`cycle close <target>` takes `--ff`, `--push`, `--title`, `--body`, and `--sync` where it is
-written, and `cycle land <target>` is it with a sync first and the ff, the close skipped when done,
-then the tidy, stopping local and naming the install, a push sure to be refused a warning. `--push`
-adds the push, its checks before the first step, and a push refused after the fast-forward says the
-land was made and the way on, each flag the function its own command calls.
-
-##### docs: Land is the sequence and ff the step
-
-Each use of "Land" in the agent-files and the README that means the step or a commit is rewritten,
-and the Terminology defines ff beside Land.
+`cycle land` is built on the steps, close or squash, sync, ff, and push, each the function its own
+command calls. `cycle close <target>` takes `--ff`, `--push`, `--title`, `--body`, and `--sync`
+where it is written, and `cycle land <target>` is it with a sync first and the ff, the close skipped
+when done, then the tidy, stopping local and naming the install. `land::run`'s other writes and
+`--merge` go, and the Terminology's Land becomes the sequence, the step the fast-forward.
 
 ##### feat: cycle ff is the step, land the sequence closing
 
@@ -842,6 +879,10 @@ trailer rewrite and the 1:M shape `cycle close --squash` leaves.
   code, the help, `README.md`, and `agent-data/jj.md` with the names they stand for, and define
   `REV` and `REVSET` in `agent-data/jj.md`.
 - **vc-x1 as the interface**: `jj desc` is the raw-jj reach this retires.
+- **A general squash**: `vc-x1 squash --from REV --into REV`, `@` into `@-` by default as today,
+  the pair kept, the destination's change id kept so every `ochid:` naming it resolves, the journal
+  an agent commit its trailer names, 1:M. `cycle squash`, made by **feat: cycle ff is the step, land
+  the sequence**, is this squash with the cycle's bookkeeping, and moves onto it once it is made.
 
 ### fix: cycle ladder takes a committed rung's new title
 

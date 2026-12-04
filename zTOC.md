@@ -5,11 +5,13 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 ## Ladder
 
 - 0 (done) [feat: cycle ff is the step, land the sequence opening](TODO.md#feat-cycle-ff-is-the-step-land-the-sequence-opening)
-- [feat: cycle ff is the fast-forward alone](TODO.md#feat-cycle-ff-is-the-fast-forward-alone)
+- 1 (done) [feat: cycle ff is the fast-forward alone](TODO.md#feat-cycle-ff-is-the-fast-forward-alone)
+- [feat: cycle squash makes the cycle one commit](TODO.md#feat-cycle-squash-makes-the-cycle-one-commit)
+- [fix: close makes the agent commit a land made](TODO.md#fix-close-makes-the-agent-commit-a-land-made)
+- [fix: cycle push checks first and says what it left](TODO.md#fix-cycle-push-checks-first-and-says-what-it-left)
 - [fix: install refuses a binary a merge's tree outdates](TODO.md#fix-install-refuses-a-binary-a-merges-tree-outdates)
-- [fix: install after a squash and from a dirty @](TODO.md#fix-install-after-a-squash-and-from-a-dirty-)
-- [feat: cycle land is local, and --push makes it global](TODO.md#feat-cycle-land-is-local-and---push-makes-it-global)
-- [docs: Land is the sequence and ff the step](TODO.md#docs-land-is-the-sequence-and-ff-the-step)
+- [fix: install from a dirty @](TODO.md#fix-install-from-a-dirty-)
+- [feat: cycle land is the sequence of steps](TODO.md#feat-cycle-land-is-the-sequence-of-steps)
 - [feat: cycle ff is the step, land the sequence closing](TODO.md#feat-cycle-ff-is-the-step-land-the-sequence-closing)
 
 ## The TOC

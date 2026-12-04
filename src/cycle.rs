@@ -20,6 +20,7 @@
 //!   project's, and no stage bumps it, `rung next --ver` running the
 //!   project's own bump.
 
+pub(crate) mod ff;
 pub(crate) mod record;
 pub(crate) mod rung;
 mod squash;
@@ -138,6 +139,24 @@ pub enum CycleCommand {
         --push publishes the target and deletes the cycle's bookmark on\n\
         origin. -s is `b` or `p`, the workspace's by default.")]
     Land(LandArgs),
+
+    /// Fast-forward TARGET to the closed cycle, and delete its bookmark locally
+    #[command(long_about = "\
+        The fast-forward of a Land, and nothing else: TARGET, a local\n\
+        bookmark, moved to REV, the closed cycle's closing by default, as\n\
+        `bookmark move` moves one, a move backward or sideways refused, then\n\
+        the cycle's bookmark deleted locally, as `bookmark delete` deletes\n\
+        one. No commit is made or rewritten, and nothing is pushed: the\n\
+        bookmark's delete on origin is `cycle push`'s. Refused before\n\
+        anything moves: a cycle in progress when REV is not given, a TARGET\n\
+        that is not an ancestor of REV, which a closing made again onto it\n\
+        puts right, a conflicted commit in the range moved, and with -s b\n\
+        an agent main behind REV's partner, since every agent commit moves\n\
+        it. The cycle's bookmark is --bookmark's, else the slug of the\n\
+        title `## Closed` holds, else the one local bookmark besides\n\
+        TARGET, and with REV given, the bookmark on it. -s is `b` or `p`,\n\
+        the workspace's by default.")]
+    Ff(FfArgs),
 
     /// Publish what the cycle's state calls for
     #[command(long_about = "\
@@ -448,6 +467,25 @@ pub struct LandArgs {
     pub at: Where,
 }
 
+/// `cycle ff`'s arguments.
+#[derive(Args, Debug)]
+pub struct FfArgs {
+    /// The target, the bookmark fast-forwarded
+    #[arg(value_name = "TARGET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
+    pub target: String,
+
+    /// The commit the target moves to, a revset of one [default: the
+    /// closed cycle's closing]
+    #[arg(value_name = "REV")]
+    pub rev: Option<String>,
+
+    #[command(flatten)]
+    pub scope: Scope,
+
+    #[command(flatten)]
+    pub at: Where,
+}
+
 /// `cycle push`'s arguments.
 #[derive(Args, Debug)]
 pub struct PushArgs {
@@ -557,6 +595,7 @@ pub enum CycleParams {
     Close(CloseCycle),
     Squash(SquashCycle),
     Land(LandCycle),
+    Ff(ff::FfCycle),
     Status(Running),
     Push(PushCycle),
 }
@@ -862,6 +901,15 @@ impl TryFrom<&CycleArgs> for CycleParams {
             CycleCommand::Status(w) => Ok(CycleParams::Status(w.running()?.0)),
             CycleCommand::Close(c) => close_params(c),
             CycleCommand::Land(l) => land_params(l),
+            CycleCommand::Ff(f) => {
+                let (running, agent) = f.at.running()?;
+                Ok(CycleParams::Ff(ff::FfCycle {
+                    agent: publish_scope(f.scope.scope.as_ref(), agent, "cycle ff")?,
+                    running,
+                    dest: f.target.clone(),
+                    rev: f.rev.clone(),
+                }))
+            }
             CycleCommand::Push(p) => {
                 let (running, agent) = p.at.running()?;
                 Ok(CycleParams::Push(PushCycle {
@@ -897,6 +945,7 @@ pub fn cycle(ctx: &mut Context, params: &CycleParams) -> Result<(), Box<dyn std:
         CycleParams::Close(c) => close(ctx, c, "cycle close"),
         CycleParams::Squash(c) => squash::squash(ctx, c),
         CycleParams::Land(l) => land(ctx, l),
+        CycleParams::Ff(f) => ff::ff(ctx, f),
         CycleParams::Push(p) => push(ctx, p),
         CycleParams::Status(r) => {
             for line in status(r)? {
@@ -2270,7 +2319,7 @@ mod tests {
     fn params(repo: &Path, args: &[&str]) -> Result<CycleParams, String> {
         let mut all = vec!["vc-x1", "cycle"];
         all.extend_from_slice(args);
-        let scoped = ["close", "squash", "land"];
+        let scoped = ["close", "squash", "land", "ff"];
         if args.first().is_some_and(|a| scoped.contains(a)) && !args.contains(&"-s") {
             all.extend_from_slice(&["-s", "b"]);
         }
@@ -4120,6 +4169,167 @@ mod tests {
             ),
             closing,
             "nothing rewritten"
+        );
+    }
+
+    /// Every commit id in `repo`, sorted, so a test sees one made or
+    /// rewritten.
+    fn all_commits(repo: &Path) -> Vec<String> {
+        let mut ids: Vec<String> = jj_ok(
+            repo,
+            &[
+                "log",
+                "-r",
+                "all()",
+                "--no-graph",
+                "-T",
+                "commit_id ++ \"\\n\"",
+            ],
+        )
+        .lines()
+        .map(String::from)
+        .collect();
+        ids.sort();
+        ids
+    }
+
+    /// The local bookmarks of `repo` and where each is, so a test sees
+    /// one moved.
+    fn bookmark_list(repo: &Path) -> String {
+        jj_ok(repo, &["bookmark", "list", "--all"])
+    }
+
+    /// `cycle ff` moves the target to the closing and deletes the
+    /// cycle's bookmark locally, and nothing else: no commit made or
+    /// rewritten in either repo, the agent repo's bookmarks, `@`, and
+    /// origin as they were, for a trapezoid, a linear closing, and a
+    /// squashed cycle. A dry run moves nothing.
+    #[test]
+    fn ff_moves_the_target_and_deletes_the_bookmark_alone() {
+        for (tag, close) in [
+            ("cycle-ff-trapezoid", vec!["close", "main"]),
+            ("cycle-ff-linear", vec!["close", "--linear"]),
+            (
+                "cycle-ff-squash",
+                vec!["close", "--squash", "--body", "Why."],
+            ),
+        ] {
+            let fx = laddered(tag);
+            run(&fx.work, &close).expect("closed");
+            let closing = cid(&fx.work, "feat-a-cycle");
+            let (work, agent) = (all_commits(&fx.work), all_commits(&fx.bot));
+            let agent_bookmarks = bookmark_list(&fx.bot);
+            let (at, origin) = (cid(&fx.work, "@"), cid(&fx.work, "main@origin"));
+
+            run(&fx.work, &["ff", "main", "--dry-run"]).expect("a dry run");
+            assert_ne!(
+                cid(&fx.work, "main"),
+                closing,
+                "{tag}: a dry run moves nothing"
+            );
+            assert!(
+                jj::local_bookmark_exists(&fx.work, "feat-a-cycle").expect("bookmarks"),
+                "{tag}: and deletes nothing"
+            );
+
+            run(&fx.work, &["ff", "main"]).expect("fast-forwarded");
+            assert_eq!(cid(&fx.work, "main"), closing, "{tag}: main at the closing");
+            assert!(
+                !jj::local_bookmark_exists(&fx.work, "feat-a-cycle").expect("bookmarks"),
+                "{tag}: the cycle's bookmark deleted"
+            );
+            assert_eq!(all_commits(&fx.work), work, "{tag}: no work commit made");
+            assert_eq!(all_commits(&fx.bot), agent, "{tag}: no agent commit made");
+            assert_eq!(
+                bookmark_list(&fx.bot),
+                agent_bookmarks,
+                "{tag}: agent unmoved"
+            );
+            assert_eq!(cid(&fx.work, "@"), at, "{tag}: @ left where it was");
+            assert_eq!(
+                cid(&fx.work, "main@origin"),
+                origin,
+                "{tag}: nothing pushed"
+            );
+        }
+    }
+
+    /// `cycle ff` is of a closing: a cycle in progress is refused, and it
+    /// takes no flag for another step.
+    #[test]
+    fn ff_is_of_a_closed_cycle_and_takes_no_step_flag() {
+        let fx = laddered("cycle-ff-in-progress");
+        let main = cid(&fx.work, "main");
+        let err = run(&fx.work, &["ff", "main"]).unwrap_err();
+        assert!(
+            err.contains("in progress") && err.contains("cycle close main"),
+            "{err}"
+        );
+        assert_eq!(cid(&fx.work, "main"), main, "nothing moved");
+        let err = params(&fx.work, &["ff", "main", "--push"]).unwrap_err();
+        assert!(err.contains("--push"), "{err}");
+    }
+
+    /// A target that moved after the cycle forked is refused before
+    /// anything moves, naming the closing made again, since a
+    /// fast-forward makes no commit.
+    #[test]
+    fn ff_refuses_a_target_that_moved() {
+        let fx = laddered("cycle-ff-moved");
+        run(&fx.work, &["close", "--linear"]).expect("closed");
+        let closing = cid(&fx.work, "feat-a-cycle");
+        jj_ok(&fx.work, &["new", "main", "-m", "elsewhere"]);
+        jj_ok(&fx.work, &["bookmark", "set", "main", "-r", "@"]);
+        let main = cid(&fx.work, "main");
+        let err = run(&fx.work, &["ff", "main"]).unwrap_err();
+        assert!(
+            err.contains("moved") && err.contains("cycle close main"),
+            "{err}"
+        );
+        assert!(!err.contains("--merge"), "no merge is offered: {err}");
+        assert_eq!(cid(&fx.work, "main"), main, "the target not moved");
+        assert_eq!(cid(&fx.work, "feat-a-cycle"), closing, "the bookmark kept");
+    }
+
+    /// An agent main behind the closing's partner is refused, naming the
+    /// fix, and neither it nor the work target is moved.
+    #[test]
+    fn ff_refuses_an_agent_main_behind_the_partner() {
+        let fx = laddered("cycle-ff-agent-behind");
+        run(&fx.work, &["close", "main"]).expect("closed");
+        jj_ok(
+            &fx.bot,
+            &[
+                "bookmark",
+                "set",
+                "main",
+                "-r",
+                "main-",
+                "--allow-backwards",
+            ],
+        );
+        let (main, agent_main) = (cid(&fx.work, "main"), cid(&fx.bot, "main"));
+        let err = run(&fx.work, &["ff", "main"]).unwrap_err();
+        assert!(
+            err.contains("agent main") && err.contains("bookmark move -s a"),
+            "{err}"
+        );
+        assert_eq!(cid(&fx.work, "main"), main, "the target not moved");
+        assert_eq!(cid(&fx.bot, "main"), agent_main, "the agent main not moved");
+    }
+
+    /// With a rev given, `cycle ff` moves the target to it and deletes
+    /// the bookmark on it, no cycle needed.
+    #[test]
+    fn ff_moves_the_target_to_a_rev_given() {
+        let fx = laddered("cycle-ff-rev");
+        run(&fx.work, &["close", "--linear"]).expect("closed");
+        let rung = cid(&fx.work, "feat-a-cycle-");
+        run(&fx.work, &["ff", "main", "feat-a-cycle-"]).expect("fast-forwarded");
+        assert_eq!(cid(&fx.work, "main"), rung, "main at the rev");
+        assert!(
+            jj::local_bookmark_exists(&fx.work, "feat-a-cycle").expect("bookmarks"),
+            "the bookmark above the rev kept, none being on it"
         );
     }
 

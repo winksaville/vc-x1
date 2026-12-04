@@ -2040,10 +2040,11 @@ Run a cycle by its stages, each a subcommand, beside [`rung`](#rung)'s acts, whi
 rung: `plan start` and `plan commit`, the plan a phase of its own and its commit the opening, then
 `rung next` and `rung commit` for each work rung, then `close`, its shape a trapezoid, `--linear`,
 or `--squash` one commit, then `land` and `push`, with `ladder` to rewrite the ladder and `status` to
-say where the cycle stands. A later stage chains as a flag, so `cycle close main -s b --land --push`
-closes, lands, and publishes in one invocation. `-s` is taken with `close`, `land`, and `push`, as on
-every command that writes, `b` by default with an agent repo and `p` without, and the other stages
-take none.
+say where the cycle stands. `ff` is the fast-forward alone, the target moved to the closing and the
+cycle's bookmark deleted locally. A later stage chains as a flag, so `cycle close main -s b --land
+--push` closes, lands, and publishes in one invocation. `-s` is taken with `close`, `land`, `ff`,
+and `push`, as on every command that writes, `b` by default with an agent repo and `p` without, and
+the other stages take none.
 
 ```bash
 vc-x1 cycle plan start "feat: a cycle" --ver 0.86.0-0  # the bookmark, the record, the version
@@ -2058,6 +2059,7 @@ vc-x1 cycle close --linear -s b                         # a plain closing on the
 vc-x1 cycle close --squash -s b --body @body.txt        # the cycle made one commit
 vc-x1 cycle land main -s b                              # land the closed cycle, locally
 vc-x1 cycle land main -s b --push                       # and publish it
+vc-x1 cycle ff main -s b                                # the fast-forward alone, locally
 vc-x1 cycle push -s b                                   # publish what the cycle's state calls for
 vc-x1 cycle close main -s b --land --push               # close, land on main, publish
 vc-x1 cycle land main -s b --merge                      # join a main that moved, then land
@@ -2212,6 +2214,15 @@ it refuses a push that would be forced, which `push` and `squash-push` ask about
 it is the draft push of the cycle's bookmark, one that would be forced asked about, `--yes`
 answering. Without `--push` the Land stays on the machine, and
 `cycle push` publishes it later. The install after a Land is the project's own.
+
+`ff <TARGET> [REV]` is the fast-forward of a Land and nothing else: the target moved to REV, the
+closed cycle's closing by default, as [`bookmark move`](#bookmark) moves one, a move backward or
+sideways refused, and the cycle's bookmark deleted locally, as `bookmark delete` deletes one. It
+makes and rewrites no commit and pushes nothing, the bookmark's delete on `origin` being `push`'s.
+Before anything moves it refuses a cycle in progress when REV is not given, a target that moved
+after the cycle forked, naming the closing made again onto it, since a fast-forward makes no commit,
+a conflicted commit in the range moved, and with `-s b` an agent `main` behind REV's partner,
+naming the fix, since every agent commit moves it and the fast-forward moves the work target alone.
 
 `push` is a stage of its own, publishing what the cycle's state calls for, so no push needs its
 bookmark or its flags worked out:
