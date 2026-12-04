@@ -1990,7 +1990,7 @@ place.
 The line's bookmark advances to the work commit, locally: the nearest bookmark below the work
 `@-`, as `push` resolves it, or the one `--bookmark` names. jj moves a bookmark with
 its commit through a later squash or amend, so the advance holds through the review's fixes, and
-the remote moves only at `push`. `--no-advance` leaves the bookmark where it is, and a line with no
+the remote moves only at `push`. `--no-move` leaves the bookmark where it is, and a line with no
 bookmark or several is refused before anything is made. The agent commit advances the agent-repo's
 bookmark the same way, the nearest at or below the agent `@`, `main` in a cycle's commands.
 
@@ -2023,7 +2023,7 @@ The commit is pushed in the same invocation, as `vc-x1 push` would after it: a p
 b`, a plain repo by `push -s p`, and an agent commit by publishing the agent repo's `main`. The diff
 and the description are reviewed before the commit, so what is pushed is what was reviewed.
 A commit stays on the machine unless `--push` asks, for a look at it
-before `vc-x1 push`, and `--local`, or its alias `--no-push`, says so outright. A commit with `--no-advance` pushes only
+before `vc-x1 push`, and `--local`, or its alias `--no-push`, says so outright. A commit with `--no-move` pushes only
 with `--push`, since its bookmark was left where it was.
 Both sides carry `orepo:` then `ochid:`, a work commit's `orepo:` naming the agent repo and an agent
 commit's the work repo ([Cross-repo Linking](#cross-repo-linking-with-git-trailers)). Nothing is a

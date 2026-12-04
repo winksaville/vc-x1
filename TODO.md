@@ -10,12 +10,10 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
+- **feat: commit --no-advance becomes --no-move** closed as one commit, 0.85.40: the next session
+  checks `vc-x1 -V` names it, and if not, `cargo xtask install --release` on wink's word.
 - Asked in that cycle and not answered: whether "sent" should be "pushed" throughout. Whether the
   attribution marks return as dates alone is now **docs: attributions go, history holds them**.
-- **feat: validate by phase, install apart from Land** landed with nothing installed as `vc-x1`:
-  the next session checks `vc-x1 -V` and, on wink's word, `cargo xtask install --release`, which
-  copies the release binary validate closing kept. A Land that merged a moved target needs
-  `cargo xtask validate --closing` first, which install does not yet enforce.
 - Found in that cycle and left: the work-repo has a divergent change, `vznzonllovrk`,
   **agent-files(adoption): v0.2.0** of 2026-09-04, one copy on `main`, wink's to decide.
 - Wink's hand-test workspace of that cycle, `~/tmp/tv0-38-4-d5a4`, with its symlink in
@@ -125,16 +123,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### commit --no-advance becomes --no-move
-
-(wink + agent, 2026-10-30, from **bookmark takes create, delete, and move**, folded into **feat:
-every required argument is a positional**, which left this item) `commit --no-advance` keeps the
-bookmark from moving to the new commit. It becomes `--no-move`, the word `bookmark move` uses, the
-old flag refused naming it.
-
-- `commit` alone takes it, so the change is `src/commit.rs`, its tests, and the README's `commit`
-  section.
 
 ### The help lists subcommands and options in alphabetical order
 
@@ -705,7 +693,7 @@ The proposal has two parts.
     out" could not also mean the nearest for the agent-repo, which is why the value exists.
   - The command line takes it too, `--bookmark agent:NearestBookmark`, so one command can
     override a default of `main` without an edit of the config.
-  - The option `--no-advance` is unchanged. It moves no bookmark, which is a third thing, and it
+  - The option `--no-move` is unchanged. It moves no bookmark, which is a third thing, and it
     has no config value.
   - The agent-repo's default is `main`. So the name leaves the code, and each command above reads
     it from the config. A user who keeps the agent-repo's history on another bookmark changes one
@@ -2733,7 +2721,7 @@ What is known going in:
     `zTOC.md`, and `TODO.md`. It is **Two cycles in flight conflict in the record and the
     version** met inside one cycle.
   - `cycle --commit` cannot commit the inserted rung, since the cycle's bookmark is above it and
-    the bookmark advanced must be at or below the commit. `commit -r <rev> --no-advance` stamps a
+    the bookmark advanced must be at or below the commit. `commit -r <rev> --no-move` stamps a
     commit made by hand, the way that works today.
   - Each rung above is a tree no validation saw, so each is validated again.
 - Agent-repo: the node goes in first, so the session's record of the work accrues in it.
@@ -5195,377 +5183,40 @@ own directory) are separate traversals over the same three values today, and fou
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### feat: validate by phase, install apart from Land
+### feat: commit --no-advance becomes --no-move
 
 #### Problem
 
-(Absorbing **fix: target/ stops growing a build directory per build state**.) What is validated
-is not what is installed, and the install is tied to the Land, an act it does not belong to.
+(wink + agent, 2026-10-30, from **bookmark takes create, delete, and move**, folded into **feat:
+every required argument is a positional**, which left this item) `commit --no-advance` keeps the
+bookmark from moving to the new commit. It becomes `--no-move`, the word `bookmark move` uses, the
+old flag refused naming it.
 
-- One profile for every phase: `cargo xtask validate` runs the unoptimized `test` profile at a
-  review, at a rung's completion, and at the closing, and the plain `vc-x1` is a release build no
-  validation ran.
-  - The profiles each phase runs are the user's to choose, each a list, since an optimized run is
-    slow and an unoptimized one keeps the overflow checks and `debug_assert!`.
-  - Testing inside a rung, while a review iterates, may run different profiles from those that
-    complete the rung, and the closing's may differ from a rung's.
-- Install inside the Land: the Land installs the plain `vc-x1` as its last step, after the publish
-  ([Land](agent-data/jj.md#cycle-bookmarks-create-and-land)), though landing the source and
-  installing a binary on the machine are separate acts.
-  - Install is its own operation, and the binary it places is one a validation ran, by its bytes.
-  - Its name is inferred from the profile, a release build the plain `vc-x1` and any other
-    `vc-x1-<profile>`, where the user should say it.
-- A build left behind per version: cargo keys a package's build by its version and never removes
-  one a new version supersedes, so every rung's bump left a full build of `vc-x1` in `target/`.
-  - At **feat: repo commands take the whole workspace**'s first rung (2026-11-28),
-    `target/debug/build/vc-x1` held 2151 hashed directories, 33G of a 63G `target/`, and the full
-    root filesystem failed a validation writing its log. One validation on a clean `target/` made
-    34 of them, 698M.
-  - An optimized build per phase multiplies the growth.
-- Pairs with **push refuses when no full validate passed on the current tree**, the same question
-  asked at the push.
+- `commit` alone takes it, so the change is `src/commit.rs`, its tests, and the README's `commit`
+  section.
 
 #### Solution
 
-Each phase validates in the profiles the user names, install is its own operation that copies
-only a binary a validation kept, and a bump removes the build its old version left.
-
-- The build: `cargo xtask bump` removes the builds of the packages it bumped from each profile's
-  directory, the dependencies' kept, so a version leaves nothing behind.
-- The slow tests wait on a command's output rather than a fixed sleep, and the xtask tests build
-  without debug info or incremental state.
-- Validation by phase: `[workspace.metadata.xtask.profiles]` names a list of Cargo profiles for each
-  phase, `review`, `rung`, and `closing`, `["dev"]`, `["dev"]`, and `["dev", "release"]` by
-  default. `cargo xtask validate --fast` runs the review's, `validate-fast`'s list, `validate` a
-  rung's, and `validate --closing` the closing's, each list run once per profile.
-- xtask's own version: with `version-check`, set in vc-x1, a rung's and the closing's validation
-  refuse a change to `xtask/` since `trunk()` that does not raise xtask's version.
-- `xtask diff` says what a copy would do, each line a "would" and the workspace edits counted.
-- The provenance is the jj change being built, `XTASK_BUILD_CHANGE`, which a commit keeps, so a
-  commit rebuilds nothing and `-V` names the change.
-- The kept binary: a passing validation keeps each profile's binary in
-  `target/xtask/validated/<profile>/<bin>` and records its hash and change.
-- Install: `cargo xtask install` copies a kept binary, building nothing, only when its hash is the
-  recorded one and its change the working copy's, under the name `install-names` gives the
-  profile, today's names the default.
-- The docs: `xtask/README.md` is the reference, and the agent-files name tasks, the Land sync,
-  integrate, and publish, install release a task of its own after it.
+`commit`'s flag that keeps the line's bookmark where it is is `--no-move`, the word `bookmark
+move` uses, its field `no_move`, still conflicting with `--bookmark`. `--no-advance` is gone
+outright, with no hidden flag kept to refuse it, so clap rejects it as an unknown argument. Every
+message, doc comment, and test that named the flag says `--no-move`, as do the README's `commit`
+section and the two Todo entries that named it, **feat: a bookmark is named per side** and **feat:
+add a capability in vc-x1 to insert rung with -sw|a|b|p**. The cycle is one commit, by `cycle close
+--squash`.
 
 #### Acceptance check
 
-- Ten builds across commits and dirty states leave the count of `target/debug/build/vc-x1-*`
-  directories one build leaves, and `vc-x1 -V` names each build's commit and state.
-- With `closing = ["dev", "release"]`, `cargo xtask validate --closing` runs its list under both
-  profiles and records two hashes, and `--fast` and the bare `validate` run their own phases'.
-- `cargo xtask install --profile release` places the bytes the closing's validation recorded,
-  under the configured name, and after an edit rebuilds them it refuses, naming the validation to
-  run.
-- jj.md's Land has no install step, and `CONTRIBUTING.md > ## Tasks` names each phase's
-  validation.
+- `commit --no-move` leaves the line's bookmark where it is, as the `commit` tests show.
+- `rg -- '--no-advance|no_advance|no-advance' src README.md` finds nothing.
+- The validate task passes.
+
+Result: pass. The `commit` tests pass, `--no-move` among them, the `rg` finds nothing, validate
+closing passes, and `vc-x1-dev commit --no-advance` is rejected as an unexpected argument.
 
 #### Deliberation
 
-- Validation is in the problem: what is validated matters as much as when the install runs.
-  - The plain `vc-x1` is a release build, and every validation runs the unoptimized `test` profile,
-    so no test ever ran the binary on the PATH.
-  - A fast-forward Land lands the tree the closing validated, which covers the code and not the
-    binary.
-  - Weighed and dropped: the problem as the install's order alone.
-- Land is not install: landing the source and installing a binary on the machine are separate
-  acts, so the Land drops its install step rather than moving it before the publish.
-  - The entry as written in 2026-09 moved the install before the `main` push. With install apart,
-    there is no order inside the Land to fix.
-  - Weighed and made moot: `cycle land` running a config-named check before its publish, as `rung
-    next --ver` runs `[version] bump`, and `cycle land --push` refusing.
-- Profiles per phase, each a list, the user's to name: review, rung completion, and the closing
-  may each run different profiles.
-  - An unoptimized run keeps the overflow checks and `debug_assert!`, and an optimized one tests
-    what is installed, so neither replaces the other.
-  - An optimized build is slow, so a review that iterates is the one most likely to want less.
-  - The defaults are provisional, `["dev"]` for the review and a rung and `["dev", "release"]` for
-    the closing, so the binary a Land carries has been tested optimized once without slowing the
-    rungs.
-- Install places recorded bytes: the hash a passing validation records is what install checks.
-  - The tests run the binary cargo built for them, and a later build of the same tree is not
-    provably the same file, so "the binary a validation ran" is checked rather than assumed.
-  - Weighed: `cargo install --root` into `tmp/` and a copy from there. We think it builds in its
-    own target directory, and it runs without xtask's provenance, so the staging stays xtask's.
-- The name is configured, not inferred: today the profile decides, a release build the plain
-  `vc-x1` and any other `vc-x1-<profile>`, and the defaults keep exactly that, so a workspace
-  that names nothing sees no change.
-- The `target/` Todo is absorbed as the first rung: an optimized build per phase multiplies the
-  growth, so it is fixed before validation adds one.
-  - `target/` was 50G again at this opening, 122 `vc-x1-*` directories under
-    `target/debug/build/`.
-  - The Todo blamed the provenance's env vars. Measured, a change of commit or state rebuilds in
-    place, and a version bump makes a new set, the version being part of a package's build hash.
-  - The fix is the bump's: the old version's builds are removed when the version changes, at no
-    cost, since the new version rebuilds the package anyway.
-    - Weighed: xtask pruning after each build, which has to tell the current build's files from
-      the old ones, and a version kept out of `Cargo.toml`, which changes the versioning.
-  - A change of state still rebuilds the binary in place, so recorded bytes match an install only
-    on the build state the validation ran, which is the install rung's to hold.
-- Install copies, never builds: the binary placed is the file the tests ran, checked by its hash,
-  rather than a later build of the same tree, which is not provably the same file.
-  - The provenance had to stop changing at a commit, so it became the change id, which jj keeps.
-  - Weighed: cargo's rebuild as the freshness check, and `jj diff` since the validation, which sees
-    the ladder `rung commit` writes and refuses every post-commit install.
-- One reference travels with xtask: `xtask/README.md`, so a copied workspace carries the settings'
-  documentation, and the README, `CONTRIBUTING.md`, and the agent-files link to it.
-- Not this cycle: a `--merge` Land's tree, which no rung validated, stays as Close-out step 8 says,
-  and a push that checks a validation passed stays **push refuses when no full validate passed on
-  the current tree**.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: validate by phase, install apart from Land opening
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### fix: a build state adds no build directories
-
-Each build state, a commit, an edit, or a version bump, leaves a new set of directories under
-`target/`, and nothing removes the old ones. Measure which of the provenance's env vars and the
-version makes a new set, then stop it, so ten builds leave what one leaves and `-V` still names the
-commit and state.
-
-* The version, not the provenance, makes a new set.
-  - A change of `XTASK_BUILD_COMMIT` or `XTASK_BUILD_STATE` reruns the build script and rebuilds
-    the binary in the same directories, `-V` following it.
-  - A version bump puts the package under a new build hash, and the set the old version left, over
-    a gigabyte for a dev build and its tests, stays until removed.
-* The bump removes what the old version left.
-  - Once the lock is refreshed, `cargo xtask bump` runs `cargo clean -p` for each workspace member
-    now at the new version, in each profile's directory the target directory holds, `debug` and
-    `release` and any declared profile's.
-  - `cargo clean -p` removes a package's builds of every version and leaves the dependencies', so
-    the next build recompiles only what the bump would have made it recompile anyway.
-  - Ten rounds of a bump, a build, a test build, and a change of commit or state, in a copy with
-    its own target directory, held 2 build directories and 2.4G throughout, each bump removing
-    1.4GiB.
-* The per-rung flow says a bump changes the artifact.
-  - This rung's changes were xtask's, outside the artifact, so its dev build was not installed for
-    the review, and `vc-x1-dev -V` still printed the opening's version.
-  - Step 4 now says a rung that bumps installs, `-V` printing the version.
-
-##### test: slow tests wait on output, not the clock
-
-Two integration tests spend most of a validation's test time waiting. The real-bash completion test
-sleeps a fixed 1.5s before each keystroke, and the xtask test compiles xtask's dependencies afresh
-every run in a target directory it deletes. The first waits for bash's output instead, and the
-second keeps its target directory where cargo keeps an integration test's scratch, so the
-dependencies compile once.
-
-* The real-bash completion test waits on bash, not on the clock.
-  - A thread reads bash's output as it comes, and each line is typed once the one before it shows
-    what it waits for, the completed word or a new prompt, ten seconds the most before the
-    assertions say what is missing.
-  - 12.48s became 0.6s, five runs alike.
-* The xtask test's builds outlive the run.
-  - Its shared target directory is under `CARGO_TARGET_TMPDIR`, in `target/tmp/`, so the
-    dependencies of xtask compile on the first run alone, and the directory held at 212M across
-    runs.
-  - Its four scratch builds of xtask, about 0.7s each and most of the rest, build with no debug
-    info and no incremental state, which a scratch build has no use for, each about 0.45s.
-  - 6.89s became 2.4s after the first run.
-* The fixture builder's 3.2s is 107 processes building the fixture, and stays.
-  - The 9 `vc-x1 commit --push` take 1.49s debug-built and 0.64s optimized, so with an optimized
-    `vc-x1` the test takes 2.15s, which a phase validating in `release` gets without a change.
-  - The rest is 90 calls of the installed `jj` at about 14ms each, the floor short of a builder
-    that makes fewer calls.
-
-##### feat: validate runs each phase's profiles
-
-Validation runs one profile at every phase. The config names a list of profiles for the review, a
-rung, and the closing, `validate --fast`, `validate`, and `validate --closing` run them, and a pass
-records each profile's binary hash.
-
-* The phases' profiles are `[workspace.metadata.xtask.profiles]`, `review`, `rung`, and
-  `closing`, each a list, else `["dev"]`, and `["dev", "release"]` at the closing.
-  - A table named `profiles` keeps the three phase names, which read as nothing else, apart from the
-    other keys of `[workspace.metadata.xtask]`. A key no phase has is refused, naming the phases.
-  - The review runs the `validate-fast` list, and a rung and the closing the `validate` list.
-  - vc-x1's `Cargo.toml` writes the defaults out, so the profiles are read where they apply.
-* The list runs once per profile, a profile's pass whole before the next's, so a failure under
-  `dev` stops before the slower `release` builds.
-  - A cargo command that builds, `test`, `clippy`, `build`, and the rest, is given `--profile`
-    after its subcommand. One that builds nothing, `cargo fmt`, or names its own profile, or is no
-    cargo command, runs once, in the first pass.
-  - Measured, `cargo test --profile dev` reuses the plain `cargo test`'s build, so `["dev"]`
-    rebuilds nothing today's validation did not.
-* A pass builds each profile as `build` does and records each default member's binary.
-  - The build reuses what the tests built: `cargo test --profile release` leaves the
-    `target/release/vc-x1` that `cargo build --release` then reports fresh, the same bytes, as in
-    `dev`. After `--fast`, whose `cargo test --bins` builds no binary, it builds one.
-  - The record is `target/xtask/validated.json`, each binary's profiles by the hash of its bytes,
-    the phase, and the commit and state it was built from, a later pass replacing the entry.
-  - The hash is std's `DefaultHasher`, a second for the 300MB debug binary, where SHA-256 built
-    unoptimized, as a debug xtask builds its dependencies, took 7.8s. Its algorithm may change
-    with the toolchain, which rebuilds the binary anyway, so the cost is a validation run again.
-* `validate --closing` here took 67s, the release clippy 20s and the release tests 16s on a warm
-  `target/`, every test passing optimized as well.
-* xtask's own version is 0.2.0: `xtask/Cargo.toml` asks it raised whenever `xtask/` changes, and
-  **fix: a build state adds no build directories** and an earlier cycle changed it without.
-
-##### feat: validate checks xtask's version was raised
-
-xtask's own version, `[package] version` in `xtask/Cargo.toml`, is how a copy tells a newer xtask
-from an older one and from a local change, and it is raised by hand, which two cycles missed. A
-rung's and the closing's validation compare `xtask/` with the landed `main`'s, and when a file
-differs and the version is not higher, fail naming the version to raise. Once per Land is enough,
-since copies are taken from what landed.
-
-* The check compares the working copy with jj's `trunk()`, the landed `main`: the files `jj diff`
-  names under `xtask/`, and `[package] version` in `xtask/Cargo.toml` on each side.
-  - Changed and raised passes, saying from what to what. Changed and kept, or lowered, is refused
-    before any command runs, naming the version to raise above and which number to raise, the
-    patch for a fix and the minor for a feature.
-  - Unchanged passes, and so does an `xtask/` that `trunk()` lacks, or a workspace with no jj
-    repo, there being nothing landed to compare with.
-  - The versions are compared by their numbers in turn, so 0.10.0 is above 0.9.0, a release above
-    its own pre-release.
-* It runs at a rung and the closing, not at `--fast`, so a review iterates unchecked and no rung
-  commits without it.
-* It runs only where a workspace sets `[workspace.metadata.xtask] version-check = true`, which
-  vc-x1's `Cargo.toml` does, a change from the rung's intent.
-  - xtask's code is the same in every copy, so a check always on would run in every adopter too.
-    A copy's local edit to `xtask/` keeps its version, so the next `xtask copy` refuses it as a
-    local change. Raised to pass the check, a higher upstream version would replace it silently.
-  - So the check belongs where xtask is developed, which only the workspace can say.
-* Here it reported `xtask/ changed in 9 file(s) since trunk(), its version raised 0.1.0 -> 0.2.0`,
-  and with the version set back to 0.1.0 it refused, exit 1, with no command run.
-* vc-x1's `Cargo.toml` writes out `validate-fast`, the default `cargo test --bins`, and its xtask
-  comments are a list of the keys and what each does.
-  - Warm, `cargo test --bins` took 12.9s, a plain `cargo test` 16.8s, and the full list's
-    `cargo test -- --include-ignored` 22.9s, the 979 unit tests 12.7s of each.
-  - A bare `cargo` command carries no provenance, so the next `cargo xtask` rebuilds vc-x1, 2.6s.
-
-##### fix: xtask diff says what a copy would do
-
-`vc-x1 xtask diff` is read-only, and prints the wiring a copy would make with `copy`'s own words,
-"write Cargo.toml, a workspace of xtask", and a note about the workspace a copy would leave, "the
-workspace has xtask alone", so its output reads as done. Its count calls a file only in the source
-one that differs. The diff says "would" for every line about a copy, and counts each state apart,
-`copy`'s output unchanged.
-
-* The edits to the workspace's own files are introduced as a copy's, `xtask diff: a copy would
-  also edit 3 workspace file(s):`, each line `would write  Cargo.toml, a workspace of xtask`, and
-  each note follows `after a copy, `.
-* The output says "workspace edits" where it said "wiring", a word the code keeps for its own
-  names, and the `.gitignore` line reads `add    /target to .gitignore`, in `copy`'s plan too,
-  where `ignore .gitignore + /target` read as ignoring the file. The two commands' help and the
-  README say it the same way.
-* The count names each state apart and leaves out a zero, `16 only in source, 3 workspace
-  edit(s)` where it read `0 file(s) the same, 16 differ`, and says `no workspace edit` when there
-  is none.
-* What `diff` prints after its version line is one function, `diff_report`, tested by its lines.
-* The exit status is unchanged: non-zero when a copy would change anything.
-
-##### feat: install places only validated bytes
-
-Install builds a profile and copies whatever it built, under a name the profile decides. It places
-only bytes a passing validation recorded, refusing others, and the name is the config's, today's
-the default.
-
-* The build's provenance is the jj change being built, `XTASK_BUILD_CHANGE`: `@`'s change id when
-  `@` holds edits, else `@-`'s. It was `@-`'s commit id and `clean` or `dirty`, which a commit
-  changes, so the binary validated before a commit was rebuilt after it, and an install of only
-  validated bytes would have refused every post-commit install. A commit keeps `@`'s change id and
-  leaves an empty `@` on it, so the value, and the bytes, stay.
-  - The banner is `0.85.39-6+pvluyryvypop`, the first twelve letters, jj's short form, and
-    `vc-x1 version`'s build line names the whole id. The `.dirty` mark goes: a mid-rung build and
-    the committed one share a banner, their bytes told apart by the record's hash.
-  - `build.rs` reads `XTASK_BUILD_CHANGE` first, then the commit and state the deprecated `vc-x1
-    build` and `validate` pass, then git's `HEAD`, a plain `cargo` build's, marked `.unknown`.
-  - The record names the change in place of the commit and state.
-* Install copies and builds nothing: a validation keeps the file its tests ran,
-  `target/xtask/validated/<profile>/<bin>`, and install copies that file.
-  - The kept file is a hard link to the build's, else a copy. Measured, a rebuild writes a new
-    file, and the kept one held the validated bytes, so the file installed is the one tested
-    even after `target/` is rebuilt. A build writing in place would change a link's bytes, so
-    install hashes the kept file again.
-  - Install copies when the hash is still the recorded one and the record's change id is the
-    working copy's, refusing otherwise, naming the validation whose phase runs the profile:
-    `cargo xtask validate` for `dev`, `validate --closing` for `release`, or the table to name
-    it in when no phase does.
-  - An edit after the validation inside the same change is not seen, since nothing is built to
-    compare. The per-rung flow validates after the last edit, which covers it. Weighed: cargo's
-    rebuild as the freshness check, which replaces the file, and `jj diff` since the validation,
-    which sees the ladder `rung commit` writes into `zTOC.md` and refuses every post-commit
-    install.
-  - A dev install after a validation copied with no build. `install --release`, with no kept
-    release binary, refused, naming `validate --closing`, and the plain `vc-x1` was untouched.
-* `CONTRIBUTING.md`'s install rows say install copies what a validation kept, the rest of its
-  rewording the docs rung's.
-* The name is `[workspace.metadata.xtask.install-names]`'s for the profile, `{bin}` the binary's,
-  else `{bin}` for `release` and `{bin}-<profile>` for any other, so a workspace naming nothing
-  sees today's names.
-* Open for the closing: whether `cycle close`, whose trapezoid is a merge, keeps `@`'s change id.
-  If not, `install --release` at Land needs `validate --closing` on the closed tree, which
-  Close-out step 7, the acceptance check again, already runs.
-
-##### docs: Land leaves install to its own operation
-
-The Land installs the plain `vc-x1` as its last step, after the publish. jj.md's Land drops the
-step, Dev artifact name's promotion becomes the install operation, and the per-rung flow,
-Close-out, and `CONTRIBUTING.md > ## Tasks` name each phase's validation.
-
-* Each reader has one home, the rest linking to it:
-  - `xtask/README.md`, new, the reference, travelling with every copy: the tasks, each
-    `[workspace.metadata.xtask]` key, the phases and their profiles, the record, and install. The
-    `-h` texts and the `Cargo.toml` comments shrink to a pointer and vc-x1's own choices.
-  - `README.md`, a short section for the user: what xtask is, `xtask copy` and `diff`, the
-    validate and install commands, and the link.
-  - `CONTRIBUTING.md > ## Tasks`, vc-x1's commands for each phase and for install.
-  - The agent-files name the phases by task, never a cargo profile, since they are any
-    language's.
-* The language skeletons' `tasks.md` are left, retiring under **chore: retire vc-dr-apply and its
-  skeletons**.
-* `xtask/README.md` is new and travels with every copy: the tasks, the three phases and their
-  profiles, what a pass keeps, the copy-only install, the build's provenance, every setting with
-  an example, and xtask's own version. `Cargo.toml`'s comment and `CONTRIBUTING.md` point to it.
-* `CONTRIBUTING.md > ## Tasks` has a row per phase, validate fast, validate, and validate closing,
-  each naming its profiles and the binary it keeps, and install release runs after a Land, on the
-  user's word. Its preamble says what the phases are and that install builds nothing.
-* `README.md`'s Build and install shows the three validations and the two installs, says install
-  copies what a validation kept, and links the reference.
-* The agent-files name tasks, never profiles:
-  - AGENTS.md's Terminology drops install from the Land's sequence, "Install is a task of its own
-    after it", and Artifact defines the plain name, `<name>`, placed by the install release task,
-    beside it the dev build's `<name>-dev`. Step 4's install is of the build the validation passed on.
-    Close-out step 3 runs validate closing, and a new step 9, Install, runs install release on the
-    user's word after the Land, Restart becoming step 10.
-  - jj.md's Land loses its fifth step, a bullet saying the Land installs nothing, and the stack
-    bullet loses "nothing is installed".
-  - versioning.md's Promotion is the install release task, after a Land, from the build validate
-    closing passed on.
-  - rationale.md's Cycle bookmarks gains why the Land installs nothing.
-* The Land's last line, `src/land.rs`, says installing is its own step and names the task.
-
-##### feat: validate by phase, install apart from Land closing
-
-Closing out the cycle: the acceptance check, the record finalized, the version bare, and the
-agent-files size row.
-
-* The acceptance check:
-  - Builds across edits held two `target/debug/build/vc-x1-*` directories throughout, one build's
-    count, and `-V` names each build's change, `0.85.39+rtwuskvmooyt`, which replaced the commit
-    and state the check names.
-  - `validate --closing` ran its list in `dev`, then `release`, keeping both binaries and recording
-    two hashes, and `--fast` and `validate` ran the review's and a rung's.
-  - `install --release --dry-run` would copy the kept release binary as `vc-x1`, and from a new
-    change holding an edit refuses, naming `validate --closing`. An edit inside the validated
-    change is not seen, as the install rung says.
-  - jj.md's Land has no install step, and `CONTRIBUTING.md > ## Tasks` names each phase's
-    validation.
-* The trapezoid keeps `@`'s change id: `cycle close` sets `@`'s parents in place, so the release
-  binary validate closing kept before the closing installs after the Land. When the target moved,
-  the merge's tree differs from the validated one under the same change id, left as **fix: install
-  refuses a binary a merge's tree outdates**.
-* `notes/agent-files-size.md` gains the row, the draft's column updated in place.
+_None._
 
 # References
 

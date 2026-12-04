@@ -190,7 +190,7 @@ fn push_of_both_refuses_an_agent_commit_its_bookmark_does_not_reach() {
     let fx = Fixture::new("push-links-unreached");
     let (_, agent_at) = make_pair_with(&fx, "feat: unplaced", true, crate::commit::Advance::Off);
     jj_ok(&fx.work, &["bookmark", "set", "main", "-r", "@-"]);
-    assert_ne!(chid(&fx.bot, "main"), agent_at, "--no-advance moved none");
+    assert_ne!(chid(&fx.bot, "main"), agent_at, "--no-move moved none");
 
     let names = |n: &str| vec![n.to_string()];
     let err = check_links(&pair(&fx), &names("main"), &names("main"), "push", None)

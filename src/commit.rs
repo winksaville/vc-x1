@@ -60,7 +60,7 @@
 //!   of the user's. jj moves a bookmark
 //!   with its commit through a later squash or amend, so the advance
 //!   holds through the review's fixes, and the remote moves only at
-//!   `push`. `--no-advance` leaves it, and none or several candidates
+//!   `push`. `--no-move` leaves it, and none or several candidates
 //!   are refused before anything is made. The agent repo's `main` is
 //!   push's to set.
 //! - A failure after the first commit restores both repos from the
@@ -145,7 +145,7 @@ pub struct CommitArgs {
     #[arg(
         long,
         value_name = "NAME",
-        conflicts_with = "no_advance",
+        conflicts_with = "no_move",
         add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names)
     )]
     pub bookmark: Option<String>,
@@ -153,7 +153,7 @@ pub struct CommitArgs {
     /// Leave the line's bookmark where it is, rather than advancing it
     /// to the work commit
     #[arg(long)]
-    pub no_advance: bool,
+    pub no_move: bool,
 
     /// Publish what was committed, a commit otherwise staying on the
     /// machine
@@ -199,7 +199,7 @@ pub enum Advance {
     Line,
     /// The one `--bookmark` names.
     Named(String),
-    /// None, `--no-advance`.
+    /// None, `--no-move`.
     Off,
 }
 
@@ -362,7 +362,7 @@ impl TryFrom<&CommitArgs> for CommitParams {
             target,
             title: a.title.clone(),
             body,
-            advance: match (&a.bookmark, a.no_advance) {
+            advance: match (&a.bookmark, a.no_move) {
                 (_, true) => Advance::Off,
                 (Some(b), false) => Advance::Named(b.clone()),
                 (None, false) => Advance::Line,
@@ -820,7 +820,7 @@ impl RecordMove {
 enum Publish {
     /// Both repos, the links between them checked: the work bookmark,
     /// and the agent bookmark the agent commit advanced, the nearest
-    /// when `--no-advance` moved none.
+    /// when `--no-move` moved none.
     Pair { pair: Pair, agent: Option<String> },
     /// The work-repo alone, `commit -s w`, whose agent commit is not
     /// made yet.
@@ -1002,7 +1002,7 @@ fn commit_agent(
 /// anything is made: `named`, `-s a`'s `--bookmark`, which must be at
 /// or below the agent `@`, else the one a cycle's command names, else
 /// the nearest at or below the agent `@`, refused when there is none
-/// or several, as in the work-repo. `None` with `--no-advance`.
+/// or several, as in the work-repo. `None` with `--no-move`.
 fn plan_agent_bookmark(
     agent: &Path,
     params: &CommitParams,
@@ -1033,7 +1033,7 @@ fn plan_agent_bookmark(
     }
     Ok(Some(
         crate::squash_push::current_bookmark(agent, "@").map_err(|e| {
-            format!("commit: the agent-repo: {e} with -s a --bookmark <NAME>, or pass --no-advance")
+            format!("commit: the agent-repo: {e} with -s a --bookmark <NAME>, or pass --no-move")
         })?,
     ))
 }
@@ -1183,12 +1183,13 @@ fn plan_bookmarks(
         None => ("@".to_string(), "@-".to_string()),
         Some(d) => (d.rev.clone(), jj::chid_of(repo, &d.rev)?),
     };
-    let advance = match &params.advance {
-        Advance::Off => None,
-        Advance::Named(b) => {
-            let on_line = jj::local_bookmarks_at(repo, &format!("::({below}) & bookmarks()"))?;
-            if !on_line.contains(b) {
-                return Err(format!(
+    let advance =
+        match &params.advance {
+            Advance::Off => None,
+            Advance::Named(b) => {
+                let on_line = jj::local_bookmarks_at(repo, &format!("::({below}) & bookmarks()"))?;
+                if !on_line.contains(b) {
+                    return Err(format!(
                     "commit --bookmark: '{b}' is not on the work commit's line in {}, at or below \
                      '{below}', whose bookmarks are {}",
                     repo.display(),
@@ -1199,15 +1200,13 @@ fn plan_bookmarks(
                     }
                 )
                 .into());
+                }
+                Some(b.clone())
             }
-            Some(b.clone())
-        }
-        Advance::Line => Some(
-            crate::squash_push::current_bookmark(repo, &below).map_err(|e| {
-                format!("commit: {e} with --bookmark <NAME>, or pass --no-advance to move none")
-            })?,
-        ),
-    };
+            Advance::Line => Some(crate::squash_push::current_bookmark(repo, &below).map_err(
+                |e| format!("commit: {e} with --bookmark <NAME>, or pass --no-move to move none"),
+            )?),
+        };
     Ok(BookmarkPlan { advance, target })
 }
 
@@ -1405,7 +1404,7 @@ mod tests {
     /// `-s a` advances the agent-repo's bookmark to the commit it
     /// makes with no `--push`, as `-s w` advances the work-repo's: the
     /// nearest, so a bookmark the user made above `main` is the one
-    /// moved, `--bookmark` naming another, and `--no-advance` none.
+    /// moved, `--bookmark` naming another, and `--no-move` none.
     #[test]
     fn an_agent_commit_advances_the_nearest_bookmark_unpushed() {
         let fx = Fixture::new("commit-agent-advance");
@@ -1424,8 +1423,8 @@ mod tests {
         assert_eq!(chid(&fx.bot, "main"), at, "main, the nearest, is advanced");
         assert_eq!(commit_id(&fx.bot, "main@origin"), origin, "and not pushed");
 
-        let kept = agent_commit(&fx, &|a| a.no_advance = true);
-        assert_eq!(chid(&fx.bot, "main"), at, "--no-advance moves none");
+        let kept = agent_commit(&fx, &|a| a.no_move = true);
+        assert_eq!(chid(&fx.bot, "main"), at, "--no-move moves none");
 
         jj_ok(&fx.bot, &["bookmark", "create", "marker", "-r", "@-"]);
         let above = agent_commit(&fx, &|_| {});
@@ -1794,7 +1793,7 @@ mod tests {
 
     /// The line's bookmark advances to the work commit locally, and
     /// stays advanced through a squash into it, while origin's is
-    /// untouched. `--no-advance` leaves it, `--bookmark` names any on
+    /// untouched. `--no-move` leaves it, `--bookmark` names any on
     /// the line, nearest or not, one off the line is refused, and a
     /// line with several nearest is refused before anything is
     /// committed.
@@ -1813,7 +1812,7 @@ mod tests {
             .expect_err("ambiguous")
             .to_string();
         assert!(
-            err.contains("several bookmarks") && err.contains("--no-advance"),
+            err.contains("several bookmarks") && err.contains("--no-move"),
             "{err}"
         );
         assert_eq!(chid(&fx.work, "@"), work_at, "nothing was committed");
@@ -1884,10 +1883,10 @@ mod tests {
         assert!(jj_ok(&fx.work, &["file", "list", "-r", "topic"]).contains("fix.txt"));
 
         fs::write(fx.work.join("three.txt"), "three\n").expect("write");
-        a.no_advance = true;
+        a.no_move = true;
         let params = CommitParams::try_from(&a).expect("params");
         commit(&mut test_ctx(), &params).expect("the commit is made");
-        assert_eq!(chid(&fx.work, "topic"), two, "--no-advance leaves it");
+        assert_eq!(chid(&fx.work, "topic"), two, "--no-move leaves it");
         assert!(
             parse(&[
                 "vc-x1",
@@ -1900,7 +1899,7 @@ mod tests {
                 "b",
                 "--bookmark",
                 "x",
-                "--no-advance",
+                "--no-move",
             ])
             .is_err()
         );
