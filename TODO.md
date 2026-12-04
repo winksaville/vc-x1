@@ -66,9 +66,8 @@ block](agent-data/notes.md#the-in-progress-block).
 
 #### Problem
 
-(wink, 2026-09-01, restated by wink and the agent 2026-12-03, absorbing **fix: target/ stops
-growing a build directory per build state** of 2026-11-28) What is validated is not what is
-installed, and the install is tied to the Land, an act it does not belong to.
+(Absorbing **fix: target/ stops growing a build directory per build state**.) What is validated
+is not what is installed, and the install is tied to the Land, an act it does not belong to.
 
 - One profile for every phase: `cargo xtask validate` runs the unoptimized `test` profile at a
   review, at a rung's completion, and at the closing, and the plain `vc-x1` is a release build no
@@ -132,7 +131,7 @@ bytes a validation ran, and the build stops making a new set of directories per 
     so no test ever ran the binary on the PATH.
   - A fast-forward Land lands the tree the closing validated, which covers the code and not the
     binary.
-  - Weighed and dropped (2026-12-03): the problem as the install's order alone.
+  - Weighed and dropped: the problem as the install's order alone.
 - Land is not install: landing the source and installing a binary on the machine are separate
   acts, so the Land drops its install step rather than moving it before the publish.
   - The entry as written in 2026-09 moved the install before the `main` push. With install apart,
@@ -203,8 +202,7 @@ commit and state.
     1.4GiB.
 * The per-rung flow says a bump changes the artifact.
   - This rung's changes were xtask's, outside the artifact, so its dev build was not installed for
-    the review, and `vc-x1-dev -V` still printed the opening's version. Wink's finding, added to
-    this rung at wink's word.
+    the review, and `vc-x1-dev -V` still printed the opening's version.
   - Step 4 now says a rung that bumps installs, `-V` printing the version.
 
 ##### test: slow tests wait on output, not the clock
@@ -272,7 +270,7 @@ xtask's own version, `[package] version` in `xtask/Cargo.toml`, is how a copy te
 from an older one and from a local change, and it is raised by hand, which two cycles missed. A
 rung's and the closing's validation compare `xtask/` with the landed `main`'s, and when a file
 differs and the version is not higher, fail naming the version to raise. Once per Land is enough,
-since copies are taken from what landed. Added at wink's word.
+since copies are taken from what landed.
 
 * The check compares the working copy with jj's `trunk()`, the landed `main`: the files `jj diff`
   names under `xtask/`, and `[package] version` in `xtask/Cargo.toml` on each side.
@@ -305,7 +303,7 @@ since copies are taken from what landed. Added at wink's word.
 "write Cargo.toml, a workspace of xtask", and a note about the workspace a copy would leave, "the
 workspace has xtask alone", so its output reads as done. Its count calls a file only in the source
 one that differs. The diff says "would" for every line about a copy, and counts each state apart,
-`copy`'s output unchanged. Wink's finding, added at wink's word.
+`copy`'s output unchanged.
 
 * The edits to the workspace's own files are introduced as a copy's, `xtask diff: a copy would
   also edit 3 workspace file(s):`, each line `would write  Cargo.toml, a workspace of xtask`, and
@@ -330,14 +328,14 @@ the default.
   `@` holds edits, else `@-`'s. It was `@-`'s commit id and `clean` or `dirty`, which a commit
   changes, so the binary validated before a commit was rebuilt after it, and an install of only
   validated bytes would have refused every post-commit install. A commit keeps `@`'s change id and
-  leaves an empty `@` on it, so the value, and the bytes, stay. Wink's idea, at wink's word.
+  leaves an empty `@` on it, so the value, and the bytes, stay.
   - The banner is `0.85.39-6+pvluyryvypop`, the first twelve letters, jj's short form, and
     `vc-x1 version`'s build line names the whole id. The `.dirty` mark goes: a mid-rung build and
     the committed one share a banner, their bytes told apart by the record's hash.
   - `build.rs` reads `XTASK_BUILD_CHANGE` first, then the commit and state the deprecated `vc-x1
     build` and `validate` pass, then git's `HEAD`, a plain `cargo` build's, marked `.unknown`.
   - The record names the change in place of the commit and state.
-* Install copies and builds nothing, at wink's word: a validation keeps the file its tests ran,
+* Install copies and builds nothing: a validation keeps the file its tests ran,
   `target/xtask/validated/<profile>/<bin>`, and install copies that file.
   - The kept file is a hard link to the build's, else a copy. Measured, a rebuild writes a new
     file, and the kept one held the validated bytes, so the file installed is the one tested
@@ -369,7 +367,7 @@ The Land installs the plain `vc-x1` as its last step, after the publish. jj.md's
 step, Dev artifact name's promotion becomes the install operation, and the per-rung flow,
 Close-out, and `CONTRIBUTING.md > ## Tasks` name each phase's validation.
 
-* Each reader has one home, the rest linking to it (wink + agent, 2026-12-04):
+* Each reader has one home, the rest linking to it:
   - `xtask/README.md`, new, the reference, travelling with every copy: the tasks, each
     `[workspace.metadata.xtask]` key, the phases and their profiles, the record, and install. The
     `-h` texts and the `Cargo.toml` comments shrink to a pointer and vc-x1's own choices.
@@ -380,6 +378,27 @@ Close-out, and `CONTRIBUTING.md > ## Tasks` name each phase's validation.
     language's.
 * The language skeletons' `tasks.md` are left, retiring under **chore: retire vc-dr-apply and its
   skeletons**.
+
+* `xtask/README.md` is new and travels with every copy: the tasks, the three phases and their
+  profiles, what a pass keeps, the copy-only install, the build's provenance, every setting with
+  an example, and xtask's own version. `Cargo.toml`'s comment and `CONTRIBUTING.md` point to it.
+* `CONTRIBUTING.md > ## Tasks` has a row per phase, validate fast, validate, and validate closing,
+  each naming its profiles and the binary it keeps, and install release runs after a Land, on the
+  user's word. Its preamble says what the phases are and that install builds nothing.
+* `README.md`'s Build and install shows the three validations and the two installs, says install
+  copies what a validation kept, and links the reference.
+* The agent-files name tasks, never profiles:
+  - AGENTS.md's Terminology drops install from the Land's sequence, "Install is a task of its own
+    after it", and Artifact defines the plain name, `<name>`, placed by the install release task,
+    beside it the dev build's `<name>-dev`. Step 4's install is of the build the validation passed on.
+    Close-out step 3 runs validate closing, and a new step 9, Install, runs install release on the
+    user's word after the Land, Restart becoming step 10.
+  - jj.md's Land loses its fifth step, a bullet saying the Land installs nothing, and the stack
+    bullet loses "nothing is installed".
+  - versioning.md's Promotion is the install release task, after a Land, from the build validate
+    closing passed on.
+  - rationale.md's Cycle bookmarks gains why the Land installs nothing.
+* The Land's last line, `src/land.rs`, says installing is its own step and names the task.
 
 ##### feat: validate by phase, install apart from Land closing
 
@@ -809,7 +828,7 @@ the built-in list, where an adopter is meant to carry a copy of the set a new re
 
 ### chore: retire vc-dr-apply and its skeletons
 
-(wink + agent, 2026-12-04, from **feat: validate by phase, install apart from Land**) Two ways
+(From **feat: validate by phase, install apart from Land**.) Two ways
 still start a workspace. `scripts/vc-dr-apply.sh` applies the set, the base skeleton, and a
 language skeleton to a workspace `vc-x1 init` made, and `init --from` now copies the set and its
 starters by `file-set.toml`, with `vc-x1 xtask copy` giving a Rust workspace its tasks. The
@@ -838,6 +857,24 @@ agent-files still teach the script.
   validates.
 - Takes over the script's retirement from **Initialization leaves no bad link**, and the language
   skeletons' narrowness noted there.
+
+### docs: attributions go, history holds them
+
+(From **feat: validate by phase, install apart from Land**.) Durable text carries who said a thing
+and when, `(wink, 2026-08-21)` after a rule, `(wink + agent, <date>)` opening a Todo entry, "at
+wink's word" in a cycle block. jj and git keep who changed a line and when, `jj file annotate` and
+`git blame` read it, and the marks make each sentence longer and go stale as the text is reworded.
+
+- **Solution**, provisional: a rule in `agent-data/prose.md` that durable text carries no
+  attribution, history holding it, and a sweep removing the marks from the agent-files, `TODO.md`,
+  `notes/` outside the frozen history, and code comments.
+  - Decide whether dates go too, or stay where the date is the content, a measurement's or a
+    state's as of then.
+  - A Todo entry keeps where it came from, `(From **<cycle>**.)`, a link and not an attribution.
+  - Answers the continuation notes' question, whether the cycle block's attribution marks return as
+    dates alone, which the cycle that dropped names from new Todo entries left open.
+- **Acceptance check**: no `(wink`, `wink's word`, or `(wink + agent` outside the frozen history
+  and the closed cycles' records, and `prose.md` states the rule.
 
 ### refactor: xtask copy lists its files by file_set
 

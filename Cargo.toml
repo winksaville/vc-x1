@@ -1,6 +1,6 @@
 [package]
 name = "vc-x1"
-version = "0.85.39-6"
+version = "0.85.39-7"
 edition = "2024"
 default-run = "vc-x1"
 
@@ -17,8 +17,9 @@ default-run = "vc-x1"
 members = [".", "xtask"]
 default-members = [".", "xtask"]
 
-# Settings for `cargo xtask`. xtask's code is the same in every
-# workspace, so vc-x1's choices go here.
+# Settings for `cargo xtask`, whose reference is xtask/README.md.
+# xtask's code is the same in every workspace, so vc-x1's choices go
+# here.
 # - version-check: on because xtask is developed here, so validate
 #   refuses a change to `xtask/` that does not raise xtask's version.
 # - validate: what `validate` and `validate --closing` run.

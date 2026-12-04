@@ -192,12 +192,12 @@ before it and silence after ([At rest](../AGENTS.md#at-rest)):
    session, by `vc-x1 squash-push -s b` ([At rest](../AGENTS.md#at-rest)).
 4. Remote bookmark: `vc-x1 bookmark delete <bookmark> -s w --push`, when the topic
    was ever pushed, which by default it was.
-5. Install: the install task's release build, its `-V` the smoke check, so the plain name is
-   replaced only by what is on the target ([Tasks](../CONTRIBUTING.md#tasks)).
 
+- The Land installs nothing. The plain name is placed by the install release task after it, on the
+  user's word, from the build validate closing passed on ([Close-out](../AGENTS.md#close-out),
+  [Tasks](../CONTRIBUTING.md#tasks)).
 - `cycle land` onto another cycle's bookmark, a stack of cycles landing together, is the command
-  and not the sequence: nothing is installed, and the cycle is permanent only when the stack lands
-  on its target.
+  and not the sequence: the cycle is permanent only when the stack lands on its target.
 - Landing is the moment the cycle's commits become permanent. No record cites their SHAs
   ([Cycle-record](../AGENTS.md#cycle-record)): the landed commits are the record.
 - A Land fast-forwards by default, so what lands is the tree the closed cycle was tested as. A

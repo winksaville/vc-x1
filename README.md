@@ -85,10 +85,12 @@ needs nothing installed. `cargo xtask -h` lists its tasks, and
 [CONTRIBUTING.md](CONTRIBUTING.md#tasks) says when each is used:
 
 ```bash
-cargo xtask install            # the dev build, as ~/.cargo/bin/vc-x1-dev
-cargo xtask install --release  # the release build, as ~/.cargo/bin/vc-x1
-cargo xtask run st -sb         # build the dev binary, then run `vc-x1 st -sb`
-cargo xtask validate           # fmt, clippy, and every test
+cargo xtask validate --fast       # a review's: the unit tests, in dev
+cargo xtask validate              # a rung's: fmt, clippy, and every test, in dev
+cargo xtask validate --closing    # the closing's: the same, in dev, then in release
+cargo xtask install               # the dev binary a validation kept, as ~/.cargo/bin/vc-x1-dev
+cargo xtask install --release     # the release binary one kept, as ~/.cargo/bin/vc-x1
+cargo xtask run st -sb            # build the dev binary, then run `vc-x1 st -sb`
 ```
 
 `cx` is shorter to type, `cx install --release`, made by an alias in `~/.bashrc` or a script on the
@@ -116,11 +118,15 @@ echo 'source ~/.config/cargo-xtask-completion.bash' >> ~/.bashrc
   commit keeps the working copy's change id, so committing rebuilds nothing, and the binary a
   validation tested before a commit is the one installed after it. A build made by plain `cargo`
   carries git's `HEAD` commit instead, marked `.unknown`.
-- A profile is Cargo's own, `[profile.<name>]` in `Cargo.toml`, `dev` by default and `--release`
-  for the release one. The installed name is the binary's for `release` and `<binary>-<profile>`
-  for any other, so a cycle's dev build sits beside the landed `vc-x1` and never replaces it.
-- The install copies to a temporary file beside its destination and renames it into place, so a
-  running copy keeps the old code, and prints the installed binary's `-V`.
+- A profile is Cargo's own, `dev` and `release` built in, `dev` by default and `--release` for the
+  release one. Each validation phase runs in the profiles `Cargo.toml` names, and a pass keeps the
+  binary its tests ran.
+- Install builds nothing: it copies the binary a validation kept, refusing when none of the
+  working copy's change was kept, so what is installed is what was tested. The installed name is
+  the binary's for `release` and `<binary>-<profile>` for any other, so a cycle's dev build sits
+  beside the landed `vc-x1` and never replaces it, and the copy is renamed into place, so a running
+  copy keeps the old code.
+- [xtask/README.md](xtask/README.md) is the reference: every task, the phases, and the settings.
 - `cargo install --path . --locked` works too, a plain release install without the commit.
 
 `target/debug/vc-x1 -V` names the exact rung, since the version-of-record carries the cycle's

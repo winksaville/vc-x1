@@ -750,6 +750,12 @@ survived only by being copied across by hand.
 we think a `vc-x1 start-change <bookmark>` will eventually own the create half, replacing the
 create bullets and nothing else, while the rule in AGENTS.md stays as it is.
 
+**The Land installs nothing**: landing the source and placing a binary on the machine are separate
+acts. The Land's install ran after the publish and placed a release build no validation had run,
+since every validation ran the unoptimized test build. Install now copies only a binary a
+validation kept, and the closing's validation tests the release build, so the plain name is placed
+by its own task, the user's to run after the Land or not.
+
 ## notes.md
 
 ### File reads: read the slice you need

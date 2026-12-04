@@ -234,14 +234,17 @@ fn short(id: &str) -> String {
         .collect()
 }
 
-/// The install the Land's last line names, the project's own task:
+/// The install the Land's last line names, a step of its own after the
+/// Land, never part of it, the project's own task:
 /// `cargo xtask install --release` where the workspace carries xtask,
 /// else the deprecated `vc-x1 install` where its config still has an
 /// `[install]` or a `[build]`, and nothing in a workspace with
 /// neither, since the artifact is the project's.
 fn install_hint(repo: &Path) -> String {
     if repo.join("xtask").join("Cargo.toml").is_file() {
-        return " `cargo xtask install --release` installs the artifact".to_string();
+        return " Installing is its own step, `cargo xtask install --release`, the binary \
+             `cargo xtask validate --closing` kept"
+            .to_string();
     }
     let configured = crate::config_md::load(repo)
         .ok()
@@ -252,7 +255,7 @@ fn install_hint(repo: &Path) -> String {
                 .any(|k| k.starts_with("install.") || k.starts_with("build."))
         });
     match configured {
-        true => " `vc-x1 install`, deprecated, installs the artifact".to_string(),
+        true => " Installing is its own step, `vc-x1 install`, deprecated".to_string(),
         false => String::new(),
     }
 }

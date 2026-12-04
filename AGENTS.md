@@ -36,9 +36,10 @@ the shape said by the stage that ends it, `cycle close` and its option
 made unless the user decides otherwise.
 
 Land: the sequence that makes a cycle permanent, on the user's go at the close-out: sync, integrate,
-publish, install ([Land](agent-data/jj.md#cycle-bookmarks-create-and-land)). `vc-x1 cycle land`
-names its integrate step alone, and a rule writes "Land" for the sequence and `cycle land` for
-the command. Land is onto the cycle's target, a fast-forward unless the user asks for a merge.
+publish ([Land](agent-data/jj.md#cycle-bookmarks-create-and-land)). Install is a task of its own
+after it ([Close-out](#close-out)). `vc-x1 cycle land` names its integrate step alone, and a rule
+writes "Land" for the sequence and `cycle land` for the command. Land is onto the cycle's target, a
+fast-forward unless the user asks for a merge.
 Before it the cycle is a draft on its bookmark, after it the commits are permanent.
 
 Target: the bookmark a cycle lands on, named on the command each time, `cycle land <target>` and
@@ -55,9 +56,10 @@ Trapezoid: the default close-out shape, a merge commit whose first parent is the
 whose second is the cycle's ladder ([Close-out shapes](agent-data/jj.md#close-out-shapes)). Names
 both the merge commit and the figure the graph draws around it.
 
-Artifact: the work-repo's built product. A cycle runs its own dev build, installed beside the plain
-name ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)), and the plain name is
-installed at Land.
+Artifact: the work-repo's built product, installed under its plain name, `<name>`, by the install
+release task after the Land, from the build validate closing passed on. A cycle runs its own dev
+build, installed beside it as `<name>-dev`
+([Dev artifact name](agent-data/versioning.md#dev-artifact-name)).
 
 Rationale: a rule's why, in [rationale.md](agent-data/rationale.md) under the heading that mirrors
 the rule's, reached by `[why](agent-data/rationale.md#<same-slug>)`. Read when changing a rule,
@@ -354,11 +356,12 @@ status` says where the cycle stands and which rung is next:
    rewrite files, a formatter's, so use validate fast while a review iterates. A failure is read
    and its cause named before validation runs again, and a failure that does not repeat is a
    finding, reported and given a Todo entry. A rung that changes the artifact then runs the
-   install task for the working copy's dev build, so the review runs the code under review, and
-   again after each review fix ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)).
-   A bump changes the artifact, since `-V` prints the version, so a rung that bumps installs even
-   when its code changes are outside the artifact.
-   A rung has its own test and no more, the acceptance check being the closing's.
+   install task for the working copy's dev build, the one the validation passed on, so the review
+   runs the code under review, and again after each review fix's validation
+   ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). A bump changes the artifact,
+   since `-V` prints the version, so a rung that bumps installs even when its code changes are
+   outside the artifact. A rung has its own test and no more, the acceptance check being the
+   closing's.
 5. Work review: stop before writing any description and say "please review", as its own message with
    no title or body. The review is of the working-copy diff
    ([jj basics](agent-data/jj.md#jj-basics)). Iterate over steps 2 through 5 until the user
@@ -373,8 +376,9 @@ status` says where the cycle stands and which rung is next:
    `vc-x1 rung commit -s b --push --body "..."`, a pair, its title the current rung's, the
    approval covering the push ([Committing vs pushing](#committing-vs-pushing),
    [A cycle is pushed by default](#a-cycle-is-pushed-by-default)). The opening is `vc-x1 cycle plan
-   commit -s b --push` and needs neither title nor body. A cycle made local drops `--push`. The ladder is rewritten into the commit, the rung `(done)` and
-   none current, so no marker is typed or flipped, and `rung next` starts the next. The end is
+   commit -s b --push` and needs neither title nor body. A cycle made local drops `--push`. The
+   ladder is rewritten into the commit, the rung `(done)` and none current, so no marker is typed
+   or flipped, and `rung next` starts the next. The end is
    `vc-x1 cycle close <target> -s b`, `--linear`, or `--squash` ([Cycle shape](#cycle-shape),
    [Close-out](#close-out)). A rung that changes the artifact then installs its dev build again, so
    the next rung runs the committed code, not the working copy's, and the cycle's own commands run
@@ -508,7 +512,8 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
    - the block is moved whole to `## Closed`, leaving `## In Progress` reading
      `_No cycle currently in progress._`, and `zTOC.md`'s ladder is rewritten with every marker
      final, both by `vc-x1 cycle close`.
-3. Validate: full validation, and update `notes/README.md` if functionality changed.
+3. Validate: the validate closing task, which may test more than a rung's, an optimized build for
+   one, and update `notes/README.md` if functionality changed.
 4. Size: when an agent-file changed, record the line count in `notes/agent-files-size.md`,
    smaller being the quasi-goal. A cycle that touched none adds no row.
 5. Close-out shape ([Close-out shapes](agent-data/jj.md#close-out-shapes)): a ladder closes as a
@@ -531,7 +536,10 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
    A Land is a fast-forward, and a target that moved is refused naming the ways on: a merge at the
    Land, `cycle land <target> -s b --merge`, which the user asks for and which lands a tree no
    rung validated, the closing made again, or a rebase.
-9. Restart: the user restarts the agent.
+9. Install: on the user's word after the Land, the install release task places the build validate
+   closing passed on as the plain name. It is not part of the Land, since landing the source and
+   placing a binary on the machine are separate acts.
+10. Restart: the user restarts the agent.
 
 ### Local ladders
 
