@@ -665,9 +665,9 @@ vc-x1 xtask copy --from ../vc-x1 --dry-run # the plan, nothing written
 vc-x1 xtask copy --from ../vc-x1           # copy, wire, and leave it uncommitted
 ```
 
-- The wiring is edited in place, the files keeping their comments and layout: `xtask` added to the
-  root `Cargo.toml`'s `[workspace] members`, a single package becoming a workspace of it and
-  xtask, and the `cargo xtask` alias added to `.cargo/config.toml`. A directory with no
+- The workspace's own files are edited in place, each keeping its comments and layout: `xtask`
+  added to the root `Cargo.toml`'s `[workspace] members`, a single package becoming a workspace
+  of it and xtask, and the `cargo xtask` alias added to `.cargo/config.toml`. A directory with no
   `Cargo.toml`, a repo fresh from `vc-x1 init`, gets a workspace of xtask alone with a version for
   `bump`, and `.gitignore` gains `/target` when nothing ignores it.
 - xtask's own version, `xtask/Cargo.toml`'s, decides: a newer source replaces the copy, deletions

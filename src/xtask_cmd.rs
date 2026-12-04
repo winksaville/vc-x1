@@ -46,8 +46,9 @@ pub enum XtaskCommand {
     #[command(
         long_about = "Compare the source's xtask/ with the target's, one line per\n\
         file that differs, and name xtask's version on each side and the\n\
-        wiring a copy would add: the workspace member in Cargo.toml and the\n\
-        `cargo xtask` alias in .cargo/config.toml. The source is --from,\n\
+        workspace edits a copy would make: the member in Cargo.toml, the\n\
+        `cargo xtask` alias in .cargo/config.toml, and /target in\n\
+        .gitignore. The source is --from,\n\
         else the config's xtask.dir, and the target --to, else this\n\
         workspace. Exits non-zero when a copy would change anything, as\n\
         diff does."
@@ -57,13 +58,14 @@ pub enum XtaskCommand {
     /// Copy xtask/ into a Rust workspace, or bring it up to date, uncommitted
     #[command(
         long_about = "Make the target's xtask/ a copy of the source's, deletions\n\
-        included, its target/ left alone, and wire it in: `xtask` added to\n\
-        the root Cargo.toml's [workspace] members, a single package\n\
-        becoming a workspace of it and xtask, and the `cargo xtask` alias\n\
-        added to .cargo/config.toml. Each file keeps its comments and\n\
-        layout. A directory with no Cargo.toml, a repo fresh from\n\
+        included, its target/ left alone, and edit the workspace to use it:\n\
+        `xtask` added to the root Cargo.toml's [workspace] members, a\n\
+        single package becoming a workspace of it and xtask, and the\n\
+        `cargo xtask` alias added to .cargo/config.toml. Each file keeps its\n\
+        comments and layout. A directory with no Cargo.toml, a repo fresh from\n\
         `vc-x1 init`, gets one, a workspace of xtask alone and a version\n\
-        for bump, and .gitignore gains /target when nothing ignores it. The source is --from, a directory holding xtask/, else the\n\
+        for bump, and .gitignore gains /target when nothing ignores it.\n\
+        The source is --from, a directory holding xtask/, else the\n\
         config's xtask.dir, and the target --to, else this workspace.\n\n\
         xtask's own version, xtask/Cargo.toml's, decides. A target with no\n\
         xtask/ takes the copy. A newer source replaces it. An older one is\n\
@@ -471,7 +473,7 @@ fn wiring_lines(w: &Wiring) -> Vec<String> {
         (None, _) => {}
     }
     if w.gitignore.is_some() {
-        out.push("ignore .gitignore + /target".to_string());
+        out.push("add    /target to .gitignore".to_string());
     }
     if let Alias::Add(_) = w.alias {
         out.push(format!(
@@ -538,29 +540,62 @@ fn diff(e: &Ends) -> Result<bool, String> {
     let dst_v = version_at(&dst.path)?;
     info!("xtask diff: {}", version_line(&src_v, dst_v.as_deref()));
     let rows = compare(&src.path, &dst.path)?;
-    let mut same = 0;
-    for (path, state) in &rows {
-        match state {
-            State::Same => same += 1,
-            State::Differs => info!("  differs        {path}"),
-            State::OnlyInSource => info!("  only in source {path}"),
-            State::OnlyInTarget => info!("  only in target {path}"),
-        }
-    }
     let w = wiring_at(&dst.path)?;
     let lines = wiring_lines(&w);
-    for line in &lines {
-        info!("  wiring: {line}");
+    for line in diff_report(&rows, &lines, &w.notes) {
+        info!("{line}");
     }
-    for note in &w.notes {
-        info!("xtask diff: {note}");
+    let same = rows.iter().all(|(_, state)| *state == State::Same);
+    Ok(same && lines.is_empty())
+}
+
+/// What `diff` prints after its version line: each file not the same,
+/// then the `wiring` and `notes` a copy would make, each said as a
+/// copy's, since `diff` writes nothing, then the count of each state.
+fn diff_report(rows: &[(String, State)], wiring: &[String], notes: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    for (path, state) in rows {
+        match state {
+            State::Same => {}
+            State::Differs => out.push(format!("  differs        {path}")),
+            State::OnlyInSource => out.push(format!("  only in source {path}")),
+            State::OnlyInTarget => out.push(format!("  only in target {path}")),
+        }
     }
-    let changed = rows.len() - same;
-    info!(
-        "xtask diff: {same} file(s) the same, {changed} differ, {} wiring edit(s)",
-        lines.len()
-    );
-    Ok(changed == 0 && lines.is_empty())
+    if !wiring.is_empty() {
+        out.push(format!(
+            "xtask diff: a copy would also edit {} workspace file(s):",
+            wiring.len()
+        ));
+        for line in wiring {
+            out.push(format!("  would {line}"));
+        }
+    }
+    for note in notes {
+        out.push(format!("xtask diff: after a copy, {note}"));
+    }
+    let count = |of: State| rows.iter().filter(|(_, state)| *state == of).count();
+    let mut counts: Vec<String> = [
+        (State::Same, "the same"),
+        (State::Differs, "differ"),
+        (State::OnlyInSource, "only in source"),
+        (State::OnlyInTarget, "only in target"),
+    ]
+    .into_iter()
+    .filter_map(|(state, said)| match count(state) {
+        0 => None,
+        n => Some(format!("{n} {said}")),
+    })
+    .collect();
+    if counts.is_empty() {
+        counts.push("no files".to_string());
+    }
+    counts.push(match wiring.len() {
+        0 => "no workspace edit".to_string(),
+        n => format!("{n} workspace edit(s)"),
+    });
+    out.push(format!("xtask diff: {}", counts.join(", ")));
+    out
 }
 
 /// Resolve, compare, judge, print the plan, apply it.
@@ -710,6 +745,42 @@ mod tests {
         assert_eq!(
             verdict("0.1.0", Some("0.1.0"), &differs),
             Verdict::LocalChange
+        );
+    }
+
+    /// The diff says what a copy would do as a copy's, and counts each
+    /// state apart, a zero left out.
+    #[test]
+    fn the_diff_says_what_a_copy_would_do() {
+        let rows = vec![
+            ("xtask/Cargo.toml".to_string(), State::OnlyInSource),
+            ("xtask/src/main.rs".to_string(), State::OnlyInSource),
+        ];
+        let wiring = vec!["write  Cargo.toml, a workspace of xtask".to_string()];
+        let notes = vec!["the workspace has xtask alone: add your packages".to_string()];
+        assert_eq!(
+            diff_report(&rows, &wiring, &notes),
+            [
+                "  only in source xtask/Cargo.toml",
+                "  only in source xtask/src/main.rs",
+                "xtask diff: a copy would also edit 1 workspace file(s):",
+                "  would write  Cargo.toml, a workspace of xtask",
+                "xtask diff: after a copy, the workspace has xtask alone: add your packages",
+                "xtask diff: 2 only in source, 1 workspace edit(s)",
+            ]
+        );
+        let same = vec![
+            ("xtask/Cargo.toml".to_string(), State::Same),
+            ("xtask/a.rs".to_string(), State::Differs),
+            ("xtask/b.rs".to_string(), State::OnlyInTarget),
+        ];
+        assert_eq!(
+            diff_report(&same, &[], &[]),
+            [
+                "  differs        xtask/a.rs",
+                "  only in target xtask/b.rs",
+                "xtask diff: 1 the same, 1 differ, 1 only in target, no workspace edit",
+            ]
         );
     }
 

@@ -307,6 +307,19 @@ workspace has xtask alone", so its output reads as done. Its count calls a file 
 one that differs. The diff says "would" for every line about a copy, and counts each state apart,
 `copy`'s output unchanged. Wink's finding, added at wink's word.
 
+* The edits to the workspace's own files are introduced as a copy's, `xtask diff: a copy would
+  also edit 3 workspace file(s):`, each line `would write  Cargo.toml, a workspace of xtask`, and
+  each note follows `after a copy, `.
+* The output says "workspace edits" where it said "wiring", a word the code keeps for its own
+  names, and the `.gitignore` line reads `add    /target to .gitignore`, in `copy`'s plan too,
+  where `ignore .gitignore + /target` read as ignoring the file. The two commands' help and the
+  README say it the same way.
+* The count names each state apart and leaves out a zero, `16 only in source, 3 workspace
+  edit(s)` where it read `0 file(s) the same, 16 differ`, and says `no workspace edit` when there
+  is none.
+* What `diff` prints after its version line is one function, `diff_report`, tested by its lines.
+* The exit status is unchanged: non-zero when a copy would change anything.
+
 ##### feat: install places only validated bytes
 
 Install builds a profile and copies whatever it built, under a name the profile decides. It places
