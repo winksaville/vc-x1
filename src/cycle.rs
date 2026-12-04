@@ -158,6 +158,23 @@ pub enum CycleCommand {
         the workspace's by default.")]
     Ff(FfArgs),
 
+    /// Make the cycle one commit, under its bare title
+    #[command(long_about = "\
+        The squash, a stage of its own, the one `cycle close --squash`\n\
+        makes: the cycle made one commit under its bare title, its rungs,\n\
+        and a closing already made, squashed into the opening, whose change\n\
+        id is kept. The agent side is re-pointed first, each agent commit\n\
+        naming a rung rewritten, its description alone, to name the one\n\
+        work commit, so every ochid: still resolves. With no commit on the\n\
+        branch the work @ is committed now, so a one-off is `plan start`,\n\
+        the work, and `cycle squash`. A cycle closed and not landed is\n\
+        converted from an empty @ on its closing. An agent commit\n\
+        main@origin reaches is rewritten only with --yes. It pushes\n\
+        nothing, the next push of a rewritten rung a forced one, and it ends\n\
+        naming the validate and install to run again, since the build was\n\
+        made from a change the squash folded away.")]
+    Squash(SquashArgs),
+
     /// Publish what the cycle's state calls for
     #[command(long_about = "\
         Publish what the cycle's state calls for. A cycle in progress, or\n\
@@ -486,6 +503,36 @@ pub struct FfArgs {
     pub at: Where,
 }
 
+/// `cycle squash`'s arguments.
+#[derive(Args, Debug)]
+pub struct SquashArgs {
+    #[command(flatten)]
+    pub scope: Scope,
+
+    /// The one commit's body, the problem and its solution, or @PATH to
+    /// read it from a file, repeated a paragraph each, and wrapped at 75
+    /// columns
+    #[arg(long, value_name = "STR|@PATH")]
+    pub body: Vec<String>,
+
+    /// Give the one commit the default body, `[closing] body`, a pointer
+    /// at the record, in place of --body
+    #[arg(long, conflicts_with = "body")]
+    pub default_body: bool,
+
+    /// Rewrite agent commits `main@origin` reaches, the next agent push
+    /// then a forced one
+    #[arg(long)]
+    pub yes: bool,
+
+    /// Commit although the version's line is unchanged
+    #[arg(long)]
+    pub same_version: bool,
+
+    #[command(flatten)]
+    pub at: Where,
+}
+
 /// `cycle push`'s arguments.
 #[derive(Args, Debug)]
 pub struct PushArgs {
@@ -561,6 +608,9 @@ pub struct CloseCycle {
 pub struct SquashCycle {
     pub one: CloseCycle,
     pub yes: bool,
+    /// The command asked for, `cycle squash` or `cycle close --squash`,
+    /// which the squash's lines name.
+    pub label: &'static str,
 }
 
 /// `cycle land`'s inputs: the cycle's work repo, the agent repo of a
@@ -867,6 +917,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
         CycleParams::Squash(SquashCycle {
             one: close,
             yes: a.yes,
+            label,
         })
     } else {
         CycleParams::Close(close)
@@ -874,6 +925,49 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
 }
 
 /// `cycle land`'s params.
+/// `cycle squash`'s params: `cycle close --squash`'s, with no Land or
+/// push, which are steps of their own.
+fn squash_params(a: &SquashArgs) -> Result<CycleParams, String> {
+    let label = "cycle squash";
+    if matches!(a.scope.scope.as_ref(), Some(RepoScope::Sides(s)) if !s.is_both()) {
+        return Err(format!(
+            "{label} -s w: the agent side is re-pointed with the work side: -s b, or -s p for a \
+             plain repo"
+        ));
+    }
+    if a.body.is_empty() && !a.default_body {
+        return Err(format!(
+            "{label}: the one commit holds the work, so it gives --body, its problem and \
+             solution, or --default-body for the pointer at the record"
+        ));
+    }
+    let (running, agent) = a.at.running()?;
+    let rung = rung_params(
+        running,
+        agent,
+        a.scope.scope.as_ref(),
+        None,
+        &a.body,
+        false,
+        a.same_version,
+        a.yes,
+        label,
+    )?;
+    Ok(CycleParams::Squash(SquashCycle {
+        one: CloseCycle {
+            rung,
+            heads: Vec::new(),
+            trapezoid: None,
+            default_body: a.default_body,
+            dead_end: false,
+            single_step: true,
+            land: None,
+        },
+        yes: a.yes,
+        label,
+    }))
+}
+
 fn land_params(a: &LandArgs) -> Result<CycleParams, String> {
     let (running, agent) = a.at.running()?;
     let body = crate::desc_helpers::read_bodies(&a.body, "cycle land")?;
@@ -901,6 +995,7 @@ impl TryFrom<&CycleArgs> for CycleParams {
             CycleCommand::Status(w) => Ok(CycleParams::Status(w.running()?.0)),
             CycleCommand::Close(c) => close_params(c),
             CycleCommand::Land(l) => land_params(l),
+            CycleCommand::Squash(s) => squash_params(s),
             CycleCommand::Ff(f) => {
                 let (running, agent) = f.at.running()?;
                 Ok(CycleParams::Ff(ff::FfCycle {
@@ -3902,8 +3997,6 @@ mod tests {
             let err = parse(&["vc-x1", "cycle", "close", "-s", "b", gone]).unwrap_err();
             assert!(err.contains("unexpected argument"), "{gone}: {err}");
         }
-        let err = parse(&["vc-x1", "cycle", "squash", "-s", "b"]).unwrap_err();
-        assert!(err.contains("unrecognized subcommand"), "{err}");
         let err = params(&fx.work, &["close"]).unwrap_err();
         assert!(
             err.contains("a trapezoid by default") && err.contains("cycle close <TARGET>"),
@@ -4564,6 +4657,66 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("cannot be used with"), "{err}");
+    }
+
+    /// `cycle squash` is the stage `cycle close --squash` runs: a ladder
+    /// made one commit under the bare title, the opening's change id
+    /// kept, and a closed draft converted the same way, nothing pushed.
+    #[test]
+    fn cycle_squash_makes_the_cycle_one_commit() {
+        let fx = laddered("cycle-squash-stage");
+        let opening = jj_ok(
+            &fx.work,
+            &[
+                "log",
+                "-r",
+                "@--",
+                "--no-graph",
+                "-T",
+                "change_id.short(12)",
+            ],
+        );
+        let pushed = cid(&fx.work, "main@origin");
+        run(&fx.work, &["squash", "--body", "Why.", "--dry-run"]).expect("a dry run");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: one rung", "nothing made");
+        run(&fx.work, &["squash", "--body", "Why."]).expect("squashed");
+        assert_eq!(above_main(&fx.work), ["feat: a cycle"]);
+        assert_eq!(
+            jj_ok(
+                &fx.work,
+                &["log", "-r", "@-", "--no-graph", "-T", "change_id.short(12)"]
+            ),
+            opening,
+            "the opening's change id is kept"
+        );
+        assert_eq!(cid(&fx.work, "main@origin"), pushed, "nothing pushed");
+
+        let fx = laddered("cycle-squash-stage-closed");
+        run(&fx.work, &["close", "main"]).expect("closed as a trapezoid");
+        run(&fx.work, &["squash", "--default-body"]).expect("converted");
+        assert_eq!(above_main(&fx.work), ["feat: a cycle"]);
+        assert_eq!(parents(&fx.work, "@-").len(), 1, "no merge left");
+    }
+
+    /// `cycle squash` needs the one commit's body, or the pointer, takes
+    /// both repos or a plain one, and no flag for another step.
+    #[test]
+    fn cycle_squash_needs_a_body_and_takes_no_step_flag() {
+        let fx = planned("cycle-squash-stage-args");
+        let err = params(&fx.work, &["squash"]).unwrap_err();
+        assert!(
+            err.contains("cycle squash") && err.contains("--default-body"),
+            "{err}"
+        );
+        params(&fx.work, &["squash", "--default-body"]).expect("the pointer");
+        let err = params(&fx.work, &["squash", "--body", "b", "-s", "w"]).unwrap_err();
+        assert!(err.contains("-s w") && err.contains("-s b"), "{err}");
+        for flag in [&["--push"][..], &["--land", "main"], &["--linear"]] {
+            let mut args = vec!["squash", "--body", "b"];
+            args.extend_from_slice(flag);
+            let err = params(&fx.work, &args).unwrap_err();
+            assert!(err.contains(flag[0]), "{err}");
+        }
     }
 
     /// A cycle title is a Conventional Commit of 50 characters at most,

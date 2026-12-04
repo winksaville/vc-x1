@@ -729,7 +729,8 @@ pub(crate) enum Commands {
         start` makes the bookmark and writes the record, `plan commit`\n\
         commits the plan, the opening, `rung next` and `rung commit` run\n\
         each work rung, `close` makes the\n\
-        closing, `squash` makes the cycle one commit instead, `land` lands\n\
+        closing, `squash`, or `close --squash`, makes the cycle one commit\n\
+        instead, `land` lands\n\
         it on a target, `ff` fast-forwards a target to it and nothing else,\n\
         and `push` publishes what the\n\
         cycle's state calls for. `ladder` rewrites zTOC.md's ladder from the\n\

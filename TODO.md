@@ -337,6 +337,20 @@ no flag for another step. `cycle land` is left as it is, the land rung rebuildin
 closing folded into the opening and the agent side re-pointed, and it ends naming the validate and
 install to run again, the change the build was made from folded away.
 
+* The squash had no stage of its own, only `cycle close --squash`, so a Land's steps had no command
+  for it.
+  - `cycle squash` is a stage, its params `close --squash`'s with no Land or push, which are steps of
+    their own, and it runs the same function, a closed draft converted as before.
+  - It takes `--body`, `--default-body`, `--yes`, `--same-version`, and `-s b` or `-s p`, and no
+    flag for another step.
+  - The squash's lines name the command asked for, `cycle squash` or `cycle close --squash`.
+* Both end by naming the validate and install to run again, `cargo xtask validate` and `cargo xtask
+  install` where the workspace carries xtask, since the build was made from a change the squash
+  folded away and its version names a commit no longer on the branch.
+* The `cycle` help, the README's `### cycle`, `AGENTS.md`'s One commit, and the Cycle shape
+  rationale name the stage, the rationale saying why it came back. Two tests hold it: a ladder and
+  a closed draft each made one commit, nothing pushed, and the body, scope, and step flags.
+
 ##### fix: close makes the agent commit a land made
 
 `cycle close -s b` makes the agent commit naming the `-s w` rungs no agent commit covers, which

@@ -175,8 +175,9 @@ The stage that ends a cycle says its shape, `cycle close`, a trapezoid by defaul
 shape before its end (wink + agent, 2026-11-20). One ending stage, its shape an option (wink,
 2026-11-23), where `cycle squash` was a second: a cycle closed as a trapezoid could not then be made
 one commit, and `close --squash` on the closed draft now converts it, as the trapezoid and linear
-closings were to convert. A dead end lands because its commits are named by agent-repo trailers,
-and landing keeps every rung reachable.
+closings were to convert. `cycle squash` came back as that squash's own stage, the convert included,
+once each step of a Land became a command of its own. A dead end lands because its commits are named
+by agent-repo trailers, and landing keeps every rung reachable.
 
 **A ladder may be squashed, its agent side re-pointed** (wink, 2026-11-20): the rule "a ladder lands
 as a trapezoid, never squashed" stood because a squash kept one rung's change id and left every

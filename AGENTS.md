@@ -240,7 +240,8 @@ guessed at ([why](agent-data/rationale.md#cycle-shape)).
   rewritten, its description alone, to name the one work commit, which names every agent commit,
   the 1:M shape, so every `ochid:` still resolves and the agent-repo keeps its per-rung history. A
   work commit a remote bookmark other than the cycle's reaches is never rewritten, and an agent
-  commit `main@origin` reaches only with `--yes`.
+  commit `main@origin` reaches only with `--yes`. `cycle squash` is the same squash, a stage of its
+  own.
 - A closed draft converts: `close --squash` on a cycle closed and not landed, from an empty `@` on
   its closing, squashes the closing in with the rungs and makes the closed record a single-step's,
   refused when the trapezoid's target moved since.

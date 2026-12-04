@@ -32,7 +32,7 @@ use crate::jj;
 
 /// `cycle close --squash`: make the cycle one commit.
 pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn std::error::Error>> {
-    let label = "cycle close --squash";
+    let label = s.label;
     let c = &s.one;
     let r = &c.rung.running;
     let work = r.work.as_path();
@@ -94,6 +94,7 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
         ..c.clone()
     };
     plan.make(ctx, work, label, |ctx| close(ctx, &one, label))?;
+    rebuild(work, label);
     after(ctx, c, bookmark, plan.agent)
 }
 
@@ -106,7 +107,7 @@ fn convert(
     cycle: &str,
     todo: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let label = "cycle close --squash";
+    let label = s.label;
     let c = &s.one;
     let r = &c.rung.running;
     let work = r.work.as_path();
@@ -221,6 +222,7 @@ fn convert(
         info!("{label}: the record is a single-step's, and the ladder one rung");
         crate::commit::finalize(ctx, work, pair.as_ref(), cycle, &body, false)
     })?;
+    rebuild(work, label);
     after(ctx, c, bookmark, plan.agent)
 }
 
@@ -431,6 +433,24 @@ impl Fold {
             }
         }
         made
+    }
+}
+
+/// The validate and install to run again after a squash: the build
+/// validated and installed was made from a change the squash folded
+/// away, so its version names a commit no longer on the branch. The
+/// project's own tasks where the workspace carries xtask, else said
+/// plainly, since the artifact is the project's.
+fn rebuild(work: &Path, label: &str) {
+    match work.join("xtask").join("Cargo.toml").is_file() {
+        true => info!(
+            "{label}: the build was made from a change the squash folded away: run `cargo xtask \
+             validate`, then `cargo xtask install`, again"
+        ),
+        false => info!(
+            "{label}: the build was made from a change the squash folded away: validate and \
+             install again"
+        ),
     }
 }
 

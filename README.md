@@ -2039,12 +2039,13 @@ stands. A failure after the first commit restores both repos from `jj op` snapsh
 Run a cycle by its stages, each a subcommand, beside [`rung`](#rung)'s acts, which run each work
 rung: `plan start` and `plan commit`, the plan a phase of its own and its commit the opening, then
 `rung next` and `rung commit` for each work rung, then `close`, its shape a trapezoid, `--linear`,
-or `--squash` one commit, then `land` and `push`, with `ladder` to rewrite the ladder and `status` to
-say where the cycle stands. `ff` is the fast-forward alone, the target moved to the closing and the
-cycle's bookmark deleted locally. A later stage chains as a flag, so `cycle close main -s b --land
---push` closes, lands, and publishes in one invocation. `-s` is taken with `close`, `land`, `ff`,
-and `push`, as on every command that writes, `b` by default with an agent repo and `p` without, and
-the other stages take none.
+or `--squash` one commit, then `land` and `push`, with `ladder` to rewrite the ladder and `status`
+to say where the cycle stands. `squash` is `close --squash` as a stage of its own, and `ff` is the
+fast-forward alone, the target moved to the closing and the cycle's bookmark deleted locally. A
+later stage chains as a flag, so `cycle close main -s b --land --push` closes, lands, and publishes
+in one invocation. `-s` is taken with `close`, `squash`, `land`, `ff`, and `push`, as on every
+command that writes, `b` by default with an agent repo and `p` without, and the other stages take
+none.
 
 ```bash
 vc-x1 cycle plan start "feat: a cycle" --ver 0.86.0-0  # the bookmark, the record, the version
@@ -2057,6 +2058,7 @@ vc-x1 rung commit -s b --body @body.txt                 # a work rung
 vc-x1 cycle close main -s b                             # a trapezoid, main its first parent
 vc-x1 cycle close --linear -s b                         # a plain closing on the ladder
 vc-x1 cycle close --squash -s b --body @body.txt        # the cycle made one commit
+vc-x1 cycle squash -s b --body @body.txt                # the same, a stage of its own
 vc-x1 cycle land main -s b                              # land the closed cycle, locally
 vc-x1 cycle land main -s b --push                       # and publish it
 vc-x1 cycle ff main -s b                                # the fast-forward alone, locally
@@ -2181,6 +2183,14 @@ branch holds:
 - `-s` is `b` or `p`, the agent side being rewritten with the work side. It takes no TARGET,
   `--linear`, `--join`, `--dead-end`, or `--title`, and `--land <TARGET>` and `--push` chain as on
   a trapezoid.
+- It ends naming the validate and install to run again, `cargo xtask validate` and `cargo xtask
+  install` where the workspace carries xtask, since the build was made from a change the squash
+  folded away, and its version names a commit no longer on the branch.
+
+`squash` is the same squash as a stage of its own, `cycle squash -s b --body ...`, the step a Land
+may take in place of the close. It takes `--body`, `--default-body`, `--yes`, and
+`--same-version`, and no flag for another step, `--land` and `--push` being `cycle land`'s and
+`cycle push`'s.
 
 `land <TARGET>` lands a closed cycle on the destination: the agent `@` is committed when the
 cycle's commits name it, or when every rung is a pair the agent `main` is moved forward to the

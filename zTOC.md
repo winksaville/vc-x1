@@ -6,7 +6,7 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 - 0 (done) [feat: cycle ff is the step, land the sequence opening](TODO.md#feat-cycle-ff-is-the-step-land-the-sequence-opening)
 - 1 (done) [feat: cycle ff is the fast-forward alone](TODO.md#feat-cycle-ff-is-the-fast-forward-alone)
-- [feat: cycle squash makes the cycle one commit](TODO.md#feat-cycle-squash-makes-the-cycle-one-commit)
+- 2 (done) [feat: cycle squash makes the cycle one commit](TODO.md#feat-cycle-squash-makes-the-cycle-one-commit)
 - [fix: close makes the agent commit a land made](TODO.md#fix-close-makes-the-agent-commit-a-land-made)
 - [fix: cycle push checks first and says what it left](TODO.md#fix-cycle-push-checks-first-and-says-what-it-left)
 - [fix: install refuses a binary a merge's tree outdates](TODO.md#fix-install-refuses-a-binary-a-merges-tree-outdates)
