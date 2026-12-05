@@ -428,18 +428,20 @@ taking its own approval ([why](agent-data/rationale.md#a-cycle-is-pushed-by-defa
   forced one, asked about and answered by the user, as the routine `squash-push -s a` after a
   session rewrites the agent's `main`.
 - Any mix of work and agent commits is valid. `rung commit -s b` makes a 1:1 pair, `rung commit -s
-  w` rungs then `commit -s a --covers <REVSET>` or the Land make N:1, and several agent commits
-  naming one work commit make 1:M, as `cycle close --squash` leaves a squashed ladder. The rule is
-  the links: a work commit's `ochid:` names each agent change it pairs with, an agent commit's names
-  each work commit it covers, each below an `orepo:` naming the other repo, and a squash folds into
-  a commit an `ochid:` names, never that commit away, since jj keeps the change id of the commit
-  squashed into ([Cross-repo linking](agent-data/jj.md#cross-repo-linking-ochid-trailers)).
+  w` rungs then `commit -s a --covers <REVSET>`, the next `-s b` commit, or the Land make N:1, the
+  `-s b` commit's agent commit naming each work commit below that names it, and several agent
+  commits naming one work commit make 1:M, as `cycle close --squash` leaves a squashed ladder. The
+  rule is the links: a work commit's `ochid:` names each agent change it pairs with, an agent
+  commit's names each work commit it covers, each below an `orepo:` naming the other repo, and a
+  squash folds into a commit an `ochid:` names, never that commit away, since jj keeps the change id
+  of the commit squashed into
+  ([Cross-repo linking](agent-data/jj.md#cross-repo-linking-ochid-trailers)).
 - A local cycle is draft-pushed by `push -s b <bookmark>`, for a backup, a move between machines,
   or someone else to see it, and `-s w` rungs first get their agent commit, `commit -s a --covers
   <REVSET>`.
 - The Land commits the agent `@` first, one `ochid:` per work commit it has not yet covered, none
-  when every rung is a pair, the agent `main` then moved to the tip's partner, an older work
-  commit's `ocid:` and `pcid:` giving way to `orepo:`, trees unchanged.
+  when every rung is a pair or a `-s b` commit followed the `-s w` rungs, the agent `main` then
+  moved to the tip's partner, and the trailers landed as made.
 
 ### Commit description
 

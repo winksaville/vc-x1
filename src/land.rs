@@ -16,8 +16,7 @@
 //!   it, oldest first, or with none naming it, every rung a pair, the
 //!   agent `main` is moved forward to the tip's partner
 //!   ([`agent_main_partner`]), the trailers the cycle's commits carry are
-//!   updated by [`crate::trailers::update`], an older commit's `ocid:`
-//!   and `pcid:` giving way to `orepo:`, `--onto` is fast-forwarded, an
+//!   landed as made, `--onto` is fast-forwarded, an
 //!   empty work `@` off the landed line is put on it, and the cycle's
 //!   bookmark is deleted, `--skip` keeping a side. A dry run makes every
 //!   check and says each step, and does none: each step is its line and
@@ -608,20 +607,10 @@ pub(crate) fn run(
             ctx.session(&pair.agent)?.bookmark_set("main", partner)?;
         }
     }
-    // By change id, since restamping a commit's trailers changes its SHA.
+    // The cycle's trailers are landed as made: no command writes the
+    // older `ocid:` or `pcid:`, and `vc-x1 trailers` restamps a commit
+    // that still carries one.
     let tip_chid = jj::chid_of(repo, tip)?;
-    if let Some(pair) = &pair {
-        crate::trailers::update(
-            ctx,
-            pair,
-            &crate::trailers::Update {
-                label,
-                revset: &format!("{onto_cid}..({tip})"),
-                add: false,
-                dry,
-            },
-        )?;
-    }
     info!(
         "{label}:{tag} fast-forward '{onto}' from {} to {what}",
         short(onto_cid)
@@ -1144,10 +1133,10 @@ mod tests {
         assert!(jj::is_empty(&fx.work, "@").expect("empty"));
     }
 
-    /// An older rung's `ocid:` gives way to `orepo:` at the Land, a pushed
-    /// one's included, the remote's copy going stale.
+    /// An older rung's `ocid:` is landed as made, a Land rewriting no
+    /// commit: `vc-x1 trailers update` is the restamp.
     #[test]
-    fn an_older_rungs_links_become_orepo() {
+    fn an_older_rungs_links_are_landed_as_made() {
         let fx = Fixture::new("land-older-links");
         local_cycle(&fx);
         let placeholder = "https://h/o/r.agent-session/commit/xxxx";
@@ -1183,10 +1172,9 @@ mod tests {
         for rev in ["main-", "main"] {
             let desc = crate::test_helpers::description(&fx.work, rev);
             assert!(
-                desc.contains("\n\norepo: https://h/o/r.agent-session\nochid: "),
+                desc.contains(&format!("ocid: {placeholder}")),
                 "{rev}: {desc}"
             );
-            assert!(!desc.contains("ocid:"), "{rev}: {desc}");
         }
     }
 

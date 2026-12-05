@@ -2001,7 +2001,9 @@ and `@PATH` reads a value from a file.
 
 `--dry-run` prints the descriptions it would write, trailers included, and commits nothing. `-s`
 is required: `b` makes both commits now, `w` makes the work commit now, its trailer naming
-the agent `@` all the same, and leaves the agent half to `commit -s a --covers`, `a` commits the
+the agent `@` all the same, and leaves the agent half to `commit -s a --covers` or the next `-s b`
+commit, whose agent commit names every mutable work commit below that names its agent `@`, oldest
+first, and its own last, `a` commits the
 agent repo alone, unpaired, with no trailer, a fix-up that belongs to no rung, and `p` commits a
 plain repo. An agent `@` that is a work commit's pending partner is
 committed with a warning, its change id kept, so the work commit's trailer still resolves.

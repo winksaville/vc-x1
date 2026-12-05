@@ -10,25 +10,23 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-- Asked in **feat: commit --no-advance becomes --no-move** and not answered: whether "sent" should
-  be "pushed" throughout. Whether the attribution marks return as dates alone is now **docs:
-  attributions go, history holds them**, in **agent-files(proposal): v0.3.1**.
-- Found in the same cycle and left: the work-repo has a divergent change, `vznzonllovrk`,
-  **agent-files(adoption): v0.2.0** of 2026-09-04, one copy on `main`, wink's to decide.
-- Wink's hand-test workspace of that cycle, `~/tmp/tv0-38-4-d5a4`, with its symlink in
-  `~/.claude/projects/` and bare repos in `~/tmp/remotes`, wink's to remove.
+- The cycle in flight is **feat: cycle ff is the step, land the sequence**, its ladder in `zTOC.md`,
+  four commits on its bookmark, all draft-pushed, at `0.85.41-3`, `vc-x1-dev` installed from the
+  last. The next rung is **fix: the close, not the land, makes the agent-repo commit**, started by
+  `rung next --ver 0.85.41-4`.
+- Every item of the hand-test bug file `~/tmp/bugs-test-vc-x1-cycle-squash.md` is filed: 7 to 10,
+  and 2's nit, in the land rung, 3 and 7's nit in the push rung, 2 fixed by rung 3, and 1, 4, 5,
+  6's edits, 8's rename, and 11 as Todos. Wink keeps the file while the bugs are worked.
+- Wink keeps the test leftovers (2026-12-05): `~/tmp/tv0`, its symlink, and its bare repos in
+  `~/tmp/remotes`, to be a base test workspace, and the bare repos of the gone
+  `~/tmp/tv0-38-4-d5a4`, and the dangling symlinks `-home-wink-tmp-tv0-85-26-1-c031` and
+  `-home-wink-tmp-tv0-85-26-2-9888` in `~/.claude/projects/`. The `t31-*` rename test workspaces
+  and their GitHub repos are gone.
 - The checkout `../vc-x1-messages` was found at a detached `b1af8df`, one behind its `origin/main`,
   and left as found.
 - The messages: our `m-13-3`, `m-14-1`, and `m-15-1` were pushed. `m-15-1` owes a line giving the
   sha-link of **feat: a clone per member, the remote as the mutex**, which `main@origin` now holds,
   wink's to say when, and `m-13` is io-uring-x1's to close.
-- The rename test workspaces, left for wink (2026-11-29): `~/tmp/t31-gh-pub2`, its directory
-  `t31-gh-pub2`, its remotes `winksaville/t31-gh-pub2.work` and `t31-gh-pub2.agent-session`, its
-  agent directory `.agent-session`. Its earlier renames predate the former keys, so `check desc`
-  there flags their commits until the old URLs are added to `[remote] work-former` and
-  `agent-former` by hand. Also `t31-gh-priv2` and `t31-gh-priv2.agentsession`, private, with
-  `~/tmp/t31-gh-priv2`, and `~/tmp/t31-6-b` with its bare repos in `~/tmp/remotes`: `repo delete
-  --local-repos --yes` removes the last, and the GitHub ones are `gh repo delete`'s.
 - `zc-ring-x1`'s agent directory is still `.claude`, wink's to rename with `repo rename
   zc-ring-x1/.claude .agent-session`, no session open there. Its `.claude/settings.json` and
   `settings.local.json` leave with the agent repo, so a new `zc-ring-x1/.claude/` for them, and its
@@ -123,9 +121,9 @@ Provisional, the rungs revising it.
      push, and goes with the push step.
 
   What `land::run` does besides leaves the step:
-  - the agent commit covering `-s w` rungs to `cycle close`, which makes commits.
+  - the agent-repo commit covering `-s w` rungs to `cycle close`, which makes commits.
   - the agent `main` moved over a lag, now refused.
-  - the trailer update to the close, or retired, since it rewrites commits.
+  - the trailer update retired.
   - the empty work `@` put on the target to the tidy, `cycle land`'s.
   - `--merge` retired, its way on the closing made again onto the moved target.
 - **Sync is optional**: it brings `origin`'s state in early so a push is less likely to be refused,
@@ -292,6 +290,11 @@ In a test workspace with the cycle's dev build:
   REV`, `@` into `@-` by default as today, is **feat: an earlier commit is reworked as a pair, by
   desc and squash**'s, `cycle squash` moving onto it once it is made. Each rung writes the docs of
   what it changes, so there is no docs rung, the Terminology's Land the land rung's.
+- **The trailer update is retired, not moved**, settled in **fix: the close, not the land, makes
+  the agent-repo commit** (wink, 2026-12-05).
+  - It rewrote only the older `ocid:` and `pcid:`, which no command writes now, and `vc-x1
+    trailers update` stays the restamp, dropping them.
+  - At the close it would rewrite draft-pushed rungs, forcing the next push.
 - **Size**: the code is in `land.rs`, `cycle.rs`, and the push, and in `xtask install`. With Land
   kept as the sequence the land rung reads only the uses of "Land" that mean the step, the push, or
   a commit.
@@ -367,11 +370,18 @@ it.
     locally and tracked on `origin`, and finds it back at its commit.
 * The README's `bookmark create` and `bookmark delete` say so.
 
-##### fix: close makes the agent commit a land made
+##### fix: the close, not the land, makes the agent-repo commit
 
-`cycle close -s b` makes the agent commit naming the `-s w` rungs no agent commit covers, which
-`land::run` makes today, so a fast-forward finds the agent `main` at the closing's partner, and the
-trailer update is moved to the close or retired.
+When commits are made on the work-repo alone, with `-s w`, the agent-repo must be committed at some
+point. Today the land does it, which is wrong: the close is the better place, and the land then only
+moves bookmarks.
+
+* The close's agent-repo commit named the closing alone, so the `-s w` rungs named it and it did
+  not name them back. Every `-s b` commit now also names each earlier work-repo commit waiting for
+  it, so the close covers the `-s w` rungs, and so does a `-s b` rung mid-ladder (wink,
+  2026-12-05).
+* The land's own agent-repo commit stays until the land rung, finding nothing to do after a `-s b`
+  close. A `-s w` close still leaves the agent-repo uncommitted, which `cycle ff` refuses.
 
 ##### fix: cycle push checks first and says what it left
 
@@ -379,7 +389,9 @@ The push's checks, the target's and the agent `main`'s standing against `origin`
 sequence runs before its first step, and a push refused or failed says what was left and the way
 on, the forced agent push after a squash named, `push -s a main --yes`. `cycle push` says it would
 ask before a forced draft push "unless --yes" and refuses `--yes`, so it takes `--yes`, a forced
-push the user approved, the draft push after a squash among them.
+push the user approved, the draft push after a squash among them. A refusal naming the push of a
+target not landed here gives the target's own scope, `push -s w -r <target>` for a work-repo
+bookmark, not `-s b`.
 
 ##### fix: install refuses a binary a merge's tree outdates
 
@@ -400,11 +412,33 @@ when done, then the tidy, stopping local and naming the install. `land::run`'s o
 `--merge` go, and the Terminology's Land becomes the sequence, the step the fast-forward. A closed
 draft converted by `cycle squash` warns that the record's prose may still describe the shape before
 the conversion, a trapezoid and its target, the edits that would correct it in the same step being
-**feat: a closed draft's conversion takes edits in @**'s.
+**feat: a closed draft's conversion takes edits in @**'s. From the hand test of `cycle land`:
+
+- A local Land fast-forwards a target that is not on `origin`, the published check being the
+  push's, `--push`'s alone, where today it refuses "is not on origin, so a Land has nothing
+  published to fast-forward from".
+- `-h` names both ends: the target fast-forwarded to the cycle's bookmark, the slug of the title in
+  `TODO.md > ## Closed` or `--bookmark NAME`, which is then deleted, and points at `--dry-run`, which
+  prints the resolved source. The source may be given, `cycle land <target> [REV]`, as `cycle ff`
+  takes it.
+- The install hint is read from `CONTRIBUTING.md > ## Tasks`, and left out when the project has no
+  install task, where today it names `cargo xtask install --release` in every project.
+- The Land ends with a labelled list in place of commands in sentences, the undo given in the
+  workspace's scope, `-s w` in a dual one, not `-s p -R <path>`, and the cleanup saying it removes
+  the bookmark from `origin` too, so the undo's "locally" reads against it:
+
+  ```
+  next:
+    publish:  vc-x1 cycle push -s b
+    cleanup:  vc-x1 bookmark delete <bookmark> -s w --push
+    undo:     vc-x1 bookmark create <bookmark> <commit> -s w
+  ```
 
 ##### feat: cycle ff is the step, land the sequence closing
 
-Closing out the cycle.
+Closing out the cycle. The agent-files changed in this cycle's rungs, so the closing bumps the
+draft to `v0.3.1-24`, its marker file and `CONTRIBUTING.md > ## Agents`, and records its row in
+`notes/agent-files-size.md`, once for the cycle (wink, 2026-12-05).
 
 ## Waiting
 
@@ -919,18 +953,6 @@ trailer rewrite and the 1:M shape `cycle close --squash` leaves.
   an agent commit its trailer names, 1:M. `cycle squash`, made by **feat: cycle ff is the step, land
   the sequence**, is this squash with the cycle's bookkeeping, and moves onto it once it is made.
 
-### feat: reparent gives a commit its parents
-
-(From **feat: cycle ff is the step, land the sequence**, a hand test of `cycle squash`.) A closed
-trapezoid not yet landed cannot be re-targeted without raw jj, since `vc-x1 merge` only appends
-parents.
-
-- **Solution**, open: `vc-x1 reparent [-r REV] <PARENT>...`, REV `@-` by default, given the parents
-  in order, the first its first parent, so a trapezoid re-targeted is `vc-x1 reparent <target>
-  <tip>`, both repos' trailers kept, as the rework Todo's `desc` and `squash` keep them.
-- A target that moved need not be re-targeted when it is an ancestor of the opening's parent: `cycle
-  squash` converted such a trapezoid as it was.
-
 ### fix: cycle ladder takes a committed rung's new title
 
 (From **feat: the new cycle flow**.) `cycle ladder` refuses while a committed rung's title is being
@@ -939,6 +961,9 @@ retitle needs `zTOC.md`'s ladder edited by hand.
 
 - **Solution**, open: the ladder is made from the headings while a rework is under way, the rung
   whose commit no heading names reported and not refused, or the refusal names the way through.
+- **The current rung retitled** (from **feat: cycle ff is the step, land the sequence**,
+  2026-12-05): `cycle ladder` drops the `(current)` marker with a warning, its old title no heading,
+  where it could carry it to the heading at the same position. A bare `rung next` marks it again.
 - **Acceptance check**: a local rung's heading retitled, `cycle ladder` rewrites the ladder with the
   new title, and the rung's commit, re-described to it, is `(done)`.
 
@@ -1653,6 +1678,88 @@ Each run on its own:
 
 - A rung inserted before pushed rungs: a `jj.md` recipe, once **lookup is tested on a reordered
   ladder** has its results.
+
+### feat: reparent gives a commit its parents
+
+(From **feat: cycle ff is the step, land the sequence**, a hand test of `cycle squash`.) A closed
+trapezoid not yet landed cannot be re-targeted without raw jj, since `vc-x1 merge` only appends
+parents.
+
+- **Solution**, open: `vc-x1 reparent [-r REV] <PARENT>...`, REV `@-` by default, given the parents
+  in order, the first its first parent, so a trapezoid re-targeted is `vc-x1 reparent <target>
+  <tip>`, both repos' trailers kept, as the rework Todo's `desc` and `squash` keep them.
+- A target that moved need not be re-targeted when it is an ancestor of the opening's parent: `cycle
+  squash` converted such a trapezoid as it was.
+
+### feat: a land is undone by one command
+
+(From **feat: cycle ff is the step, land the sequence**, a hand test of `cycle land`.) The undo a
+Land prints restores its last act alone, the cycle's bookmark, while a Land is three: the target
+moved, the bookmark deleted, and on the agent side a commit made and its `main` moved when the
+cycle's commits name it. Undoing the test's Land took the hint and a `bookmark move main <commit>
+--allow-backwards` by hand.
+
+- **Solution**, open: one printed undo, or `cycle land --undo` or `cycle unland <target>`, restoring
+  every "before" the Land knows, refused, or asked about as a rewrite, once the Land is published.
+  Not `jj op restore`, which in the agent-repo also rolls back the session data written since.
+- jj (0.46) has the undo: `jj op revert <op>` inverts one past operation on top of the current
+  state, any one, reporting a conflict when a later operation touched the same bookmark, so the
+  "until something changes" check is built in. vc-x1's part: a Land made one jj transaction per
+  repo, described `vc-x1 cycle land <target>`, or its operation ids recorded and the revert
+  printed, and the revert run in both repos' operation logs together under `-s b`.
+- Tried: a Land onto a published throwaway target was two work-repo operations, the target moved
+  and the bookmark deleted, and two `jj op revert`s, newest first, undid it whole, the bookmark
+  back and tracked on `origin`, where `jj bookmark create` refused, and the target level with its
+  `@origin`. That Land made no agent commit, every rung a pair, so the agent-repo side of a revert
+  is untried.
+- An alternative with no stored state: a compare-and-swap, the undo carrying the values it expects,
+  the target at the landed commit, the bookmark absent, the agent `main` at the Land's commit, and
+  running only while they hold.
+
+### docs: TARGET is named for where it goes
+
+(From **feat: cycle ff is the step, land the sequence**, a hand test of `cycle land`.) "Target"
+means opposite things: in `bookmark move NAME TARGET` it is where the bookmark goes, and in `cycle
+land TARGET` and `cycle close TARGET` it is the bookmark that moves, the way the Terminology
+defines it.
+
+- **Solution**, open: one meaning throughout, the Terminology's term renamed, `ONTO` or `DEST`, or
+  `bookmark move`'s argument renamed, or the help worded around "onto", the agent-files and the
+  help changed together.
+
+### docs: sent is pushed
+
+(From **feat: commit --no-advance becomes --no-move**, wink's yes 2026-12-05.) The help, the
+messages, and the agent-files say "sent" for what a push does in places and "pushed" in others.
+Every "sent" and "unsent" meaning a push becomes "pushed" and "unpushed", frozen history and the
+messages repo's notes copies aside.
+
+- **Acceptance check**: `rg -w -i 'sent|unsent'` over `src/`, `agent-data/`, `README.md`, and
+  `notes/` outside the frozen history finds no use meaning a push.
+
+### docs: an agent commit is an agent-repo commit
+
+(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-05.) "Agent commit" reads as
+a commit the agent made, where it means a commit in the agent-repo, whoever ran the command, and
+"work commit" likewise a commit in the work-repo. Which entity makes a commit does not matter, so
+the term should not suggest it.
+
+- **Solution**, open: "agent-repo commit" and "work-repo commit" throughout, or the Terminology
+  defining the short forms once by their repo, the agent-files, the README, the help, and the
+  code's messages changed together.
+
+### fix: a moved test repo's remotes are updated
+
+(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-05.) A test repo made by
+`init --test-repo <REMOTES>` names its local remotes by path in each repo's `.git/config`,
+`[remote "origin"] url`. A workspace moved by `vc-x1 repo move` is fine, its symlink updated and
+its remotes where they were, but the remotes themselves have no move of their own: moved by `mv`,
+every workspace naming them keeps the old path, and its fetches and pushes fail.
+
+- **Solution**, open: a move for the remotes, or a command that points each repo's `origin` at
+  where its remote now is, both repos under `-s b`, by `jj git remote set-url`, shown first and
+  run on the user's word. Several test repos may share one REMOTES, so each workspace naming it
+  is updated.
 
 ### feat: a cycle continues on the branch of a closed draft
 

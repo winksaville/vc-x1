@@ -74,8 +74,8 @@ use log::{debug, info, warn};
 
 use crate::context::Context;
 use crate::desc_helpers::{
-    Trailers, extract_bare_id, extract_ochid_from_desc, orepo_for, repo_url_for, with_ochids,
-    with_trailer, with_trailers,
+    Trailers, extract_bare_id, extract_ochid_from_desc, extract_ochids, orepo_for, repo_url_for,
+    with_ochids, with_trailers,
 };
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
@@ -573,7 +573,14 @@ fn commit_pair(
         &text,
         &Trailers::new(orepo_for(agent, links)?, vec![agent_chid.clone()]),
     );
-    let agent_desc = with_trailer(&text, orepo_for(work, links)?, &work_chid);
+    // The agent commit covers the work commits below that name the agent
+    // `@` already, `-s w` rungs, so each link resolves both ways.
+    let mut covered = match agent_now {
+        true => pending_partners(work, work_at, &agent_chid)?,
+        false => Vec::new(),
+    };
+    covered.push(work_chid.clone());
+    let agent_desc = with_ochids(&text, orepo_for(work, links)?, &covered);
 
     if params.dry_run {
         dry_run_bookmarks(&plan);
@@ -1036,6 +1043,27 @@ fn plan_agent_bookmark(
             format!("commit: the agent-repo: {e} with -s a --bookmark <NAME>, or pass --no-move")
         })?,
     ))
+}
+
+/// The change ids of the mutable work commits below `work_at` whose
+/// `ochid:` names `agent_at`, oldest first: the work halves committed
+/// alone, `-s w`, whose partner is the agent `@` a pair's commit now
+/// makes, so that agent commit names each of them as well as its own.
+fn pending_partners(
+    work: &Path,
+    work_at: &str,
+    agent_at: &str,
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let mut chids = Vec::new();
+    for cid in jj::mutable_cids_of(work, &format!("::({work_at}) ~ ({work_at})"))? {
+        let names = extract_ochids(&jj::desc_of(work, &cid)?)
+            .iter()
+            .any(|ochid| extract_bare_id(ochid) == agent_at);
+        if names {
+            chids.push(jj::chid_of(work, &cid)?);
+        }
+    }
+    Ok(chids)
 }
 
 /// The change ids of the work commits `revset` names, oldest first,
@@ -1533,6 +1561,37 @@ mod tests {
     /// change id, carries the title and body, and names the other
     /// in its trailer, so the pair passes check desc in both
     /// directions with nothing pushed.
+    /// A pair's commit after a `-s w` work half commits the agent `@`
+    /// the half names, so its agent commit names the half too, oldest
+    /// first, each link resolving both ways with no Land to make it.
+    #[test]
+    fn a_pair_covers_the_work_halves_naming_its_agent_at() {
+        let fx = Fixture::new("commit-pair-covers");
+        let agent_at = chid(&fx.bot, "@");
+        fs::write(fx.work.join("rung.txt"), "work\n").expect("write");
+        let mut a = args("w", &fx.work);
+        a.title = Some("feat: a work half".into());
+        commit(
+            &mut test_ctx(),
+            &CommitParams::try_from(&a).expect("params"),
+        )
+        .expect("the work half is made");
+        let half = chid(&fx.work, "@-");
+        assert_eq!(chid(&fx.bot, "@"), agent_at, "the agent @ is left");
+
+        fs::write(fx.work.join("closing.txt"), "work\n").expect("write");
+        let params = CommitParams::try_from(&args("b", &fx.work)).expect("params");
+        commit(&mut test_ctx(), &params).expect("the pair is made");
+
+        let closing = chid(&fx.work, "@-");
+        assert_eq!(chid(&fx.bot, "@-"), agent_at);
+        assert_eq!(
+            Trailers::of(&description(&fx.bot, "@-")).ochids,
+            [half, closing],
+            "the agent commit names the work half and its own, oldest first"
+        );
+    }
+
     #[test]
     fn both_makes_the_pair_with_trailers_naming_each_other() {
         let fx = Fixture::new("commit-pair");

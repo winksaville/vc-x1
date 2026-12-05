@@ -8,7 +8,7 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 1 (done) [feat: cycle ff is the fast-forward alone](TODO.md#feat-cycle-ff-is-the-fast-forward-alone)
 - 2 (done) [feat: cycle squash makes the cycle one commit](TODO.md#feat-cycle-squash-makes-the-cycle-one-commit)
 - 3 (done) [fix: a deleted bookmark is brought back by bookmark create](TODO.md#fix-a-deleted-bookmark-is-brought-back-by-bookmark-create)
-- [fix: close makes the agent commit a land made](TODO.md#fix-close-makes-the-agent-commit-a-land-made)
+- 4 (done) [fix: the close, not the land, makes the agent-repo commit](TODO.md#fix-the-close-not-the-land-makes-the-agent-repo-commit)
 - [fix: cycle push checks first and says what it left](TODO.md#fix-cycle-push-checks-first-and-says-what-it-left)
 - [fix: install refuses a binary a merge's tree outdates](TODO.md#fix-install-refuses-a-binary-a-merges-tree-outdates)
 - [fix: install from a dirty @](TODO.md#fix-install-from-a-dirty-)

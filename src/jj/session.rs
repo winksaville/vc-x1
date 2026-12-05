@@ -803,6 +803,19 @@ impl RepoSession {
         Ok(!ids.is_empty())
     }
 
+    /// The full commit ids of `revset` less jj's `immutable()`, newest
+    /// first, the aliases from the user's and the repo's config.
+    pub fn mutable_ids(&self, revset: &str) -> Result<Vec<String>> {
+        let aliases = revset_aliases(self.settings.config())?;
+        let ids = crate::common::resolve_revset_with(
+            &self.workspace,
+            &self.repo,
+            &format!("({revset}) ~ immutable()"),
+            &aliases,
+        )?;
+        Ok(ids.iter().map(|id| id.hex()).collect())
+    }
+
     fn one_commit(&self, rev: &str) -> Result<Commit> {
         let ids = crate::common::resolve_revset(&self.workspace, &self.repo, rev)?;
         match ids.as_slice() {
