@@ -223,9 +223,21 @@ pub fn delete_bookmark(
             "{LABEL}: done, the local '{name}' kept, and a push of it would bring it back to origin"
         );
     } else {
-        info!("{LABEL}: done, `jj bookmark set {name} -r {at}` would bring it back");
+        info!("{LABEL}: done, {}", bring_back(repo, name, &at));
     }
     Ok(())
+}
+
+/// The command that brings a deleted bookmark back, locally: `bookmark
+/// create` in the one repo it was deleted in, `-s p` taking that repo
+/// as it is, so the work repo, the agent repo, and a plain repo alike,
+/// and it makes one that `origin` still tracks, which `jj bookmark
+/// create` refuses.
+pub(crate) fn bring_back(repo: &Path, name: &str, at: &str) -> String {
+    format!(
+        "`vc-x1 bookmark create {name} {at} -s p -R {}` would bring it back, locally",
+        repo.display()
+    )
 }
 
 #[cfg(test)]
@@ -286,6 +298,59 @@ mod tests {
         )
         .expect("local deleted");
         assert_eq!(state(&fx.work, "keep-remote"), (false, true));
+    }
+
+    /// A bookmark deleted locally and still tracked on `origin` is
+    /// brought back by the command the hint names, run as written.
+    #[test]
+    fn the_hint_brings_a_deleted_bookmark_back() {
+        use crate::{Cli, Commands};
+        use clap::Parser;
+        let fx = Fixture::new("bm-delete-bring-back");
+        published(&fx, "back");
+        let at = jj_ok(
+            &fx.work,
+            &["log", "-r", "back", "--no-graph", "-T", "commit_id"],
+        );
+        delete_bookmark(&mut test_ctx(), &fx.work, "back", Some(Keep::Remote), false)
+            .expect("local deleted");
+        assert_eq!(
+            state(&fx.work, "back"),
+            (false, true),
+            "origin still tracks it"
+        );
+
+        let hint = bring_back(&fx.work, "back", &at);
+        let cmd = hint
+            .split('`')
+            .nth(1)
+            .expect("the hint quotes a command")
+            .to_string();
+        let mut argv: Vec<&str> = cmd.split(' ').collect();
+        assert_eq!(argv[..3], ["vc-x1", "bookmark", "create"], "{hint}");
+        argv.retain(|a| !a.is_empty());
+        let a = match Cli::try_parse_from(&argv) {
+            Ok(Cli {
+                command: Some(Commands::Bookmark(b)),
+                ..
+            }) => b,
+            other => panic!("expected bookmark: {:?}", other.err()),
+        };
+        let crate::bookmark::BookmarkCommand::Create(c) = a.command else {
+            panic!("expected bookmark create");
+        };
+        let p =
+            <super::super::create::CreateArgs as SubcommandRunner>::to_params(&c).expect("params");
+        super::super::create::create(&mut test_ctx(), &p).expect("brought back");
+        assert_eq!(state(&fx.work, "back"), (true, true));
+        assert_eq!(
+            jj_ok(
+                &fx.work,
+                &["log", "-r", "back", "--no-graph", "-T", "commit_id"]
+            ),
+            at,
+            "at the commit it was deleted from"
+        );
     }
 
     /// The CLI deletes locally, and on origin with `--push`, the

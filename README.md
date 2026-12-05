@@ -2558,7 +2558,8 @@ vc-x1 bookmark delete old -s p -R ../other --dry-run  # print, delete nothing
 ```
 
 - `create NAME [REV]` makes a new local bookmark at REV, `@` by default, as `jj bookmark create`
-  does. A name in use is refused, `move` being for that. Nothing is pushed.
+  does, and also one deleted locally that `origin` still tracks, which `jj bookmark create` refuses.
+  A name in use is refused, `move` being for that. Nothing is pushed.
 - `move NAME TARGET` points an existing local bookmark at one commit, `jj bookmark set NAME -r
   TARGET`, the repositioning a bookmark needs before it is pushed, since `push` only sets the line's
   bookmark to `@-`. The target is a revset of exactly one commit, a bookmark or a rev. A move
@@ -2573,8 +2574,9 @@ vc-x1 bookmark delete old -s p -R ../other --dry-run  # print, delete nothing
   on `origin`, and said so. `--push` deletes it on `origin` too, the disposal a cycle's bookmark gets
   at Land: the remote goes first, so a failed push leaves the local bookmark, and a side already
   gone is no error, so a rerun finishes the job, and a bookmark whose local is gone has its remote
-  deleted alone. The commits stay, and the commit the bookmark was at is printed so it can be
-  recreated. The retired `--skip` is refused naming the two forms.
+  deleted alone. The commits stay, and the line it ends with names the command that recreates it,
+  `bookmark create NAME COMMIT -s p -R REPO`, which makes it although `origin` still tracks it,
+  where `jj bookmark create` refuses. The retired `--skip` is refused naming the two forms.
 - `move` and `rename` in the agent repo, `-s a` or `-s b`, take `--yes`, since the agent repo's
   `main` is otherwise set by push's agent half. With `-s b` each verb acts in both repos, the same
   name in each and the target resolved in each, every repo checked before any changes.

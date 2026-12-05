@@ -351,6 +351,22 @@ install to run again, the change the build was made from folded away.
   rationale name the stage, the rationale saying why it came back. Two tests hold it: a ladder and
   a closed draft each made one commit, nothing pushed, and the body, scope, and step flags.
 
+##### fix: a deleted bookmark is brought back by bookmark create
+
+`bookmark delete`, and so `cycle ff` and `cycle land`, end with the hint `jj bookmark set <NAME> -r
+<COMMIT>` would bring it back, raw jj, which refuses a bookmark still tracked on `origin`. The hint
+names `vc-x1 bookmark create <NAME> <COMMIT>`, which brings it back in that case too, a test holding
+it.
+
+* The hint named raw jj, which refuses a bookmark `origin` still tracks, the state a local delete
+  leaves after `cycle ff` and `cycle land`.
+  - It is one function, `bring_back`, naming `vc-x1 bookmark create <NAME> <COMMIT> -s p -R
+    <REPO>`, `-s p` taking the repo it was deleted in as it is, the work repo, the agent repo, or a
+    plain one.
+  - A test runs the command the hint quotes, parsed as the CLI parses it, on a bookmark deleted
+    locally and tracked on `origin`, and finds it back at its commit.
+* The README's `bookmark create` and `bookmark delete` say so.
+
 ##### fix: close makes the agent commit a land made
 
 `cycle close -s b` makes the agent commit naming the `-s w` rungs no agent commit covers, which
@@ -361,7 +377,9 @@ trailer update is moved to the close or retired.
 
 The push's checks, the target's and the agent `main`'s standing against `origin`, are a function a
 sequence runs before its first step, and a push refused or failed says what was left and the way
-on, the forced agent push after a squash named, `push -s a main --yes`.
+on, the forced agent push after a squash named, `push -s a main --yes`. `cycle push` says it would
+ask before a forced draft push "unless --yes" and refuses `--yes`, so it takes `--yes`, a forced
+push the user approved, the draft push after a squash among them.
 
 ##### fix: install refuses a binary a merge's tree outdates
 
@@ -379,7 +397,10 @@ install from a clean `@`.
 command calls. `cycle close <target>` takes `--ff`, `--push`, `--title`, `--body`, and `--sync`
 where it is written, and `cycle land <target>` is it with a sync first and the ff, the close skipped
 when done, then the tidy, stopping local and naming the install. `land::run`'s other writes and
-`--merge` go, and the Terminology's Land becomes the sequence, the step the fast-forward.
+`--merge` go, and the Terminology's Land becomes the sequence, the step the fast-forward. A closed
+draft converted by `cycle squash` warns that the record's prose may still describe the shape before
+the conversion, a trapezoid and its target, the edits that would correct it in the same step being
+**feat: a closed draft's conversion takes edits in @**'s.
 
 ##### feat: cycle ff is the step, land the sequence closing
 
@@ -897,6 +918,18 @@ trailer rewrite and the 1:M shape `cycle close --squash` leaves.
   the pair kept, the destination's change id kept so every `ochid:` naming it resolves, the journal
   an agent commit its trailer names, 1:M. `cycle squash`, made by **feat: cycle ff is the step, land
   the sequence**, is this squash with the cycle's bookkeeping, and moves onto it once it is made.
+
+### feat: reparent gives a commit its parents
+
+(From **feat: cycle ff is the step, land the sequence**, a hand test of `cycle squash`.) A closed
+trapezoid not yet landed cannot be re-targeted without raw jj, since `vc-x1 merge` only appends
+parents.
+
+- **Solution**, open: `vc-x1 reparent [-r REV] <PARENT>...`, REV `@-` by default, given the parents
+  in order, the first its first parent, so a trapezoid re-targeted is `vc-x1 reparent <target>
+  <tip>`, both repos' trailers kept, as the rework Todo's `desc` and `squash` keep them.
+- A target that moved need not be re-targeted when it is an ancestor of the opening's parent: `cycle
+  squash` converted such a trapezoid as it was.
 
 ### fix: cycle ladder takes a committed rung's new title
 
@@ -1620,6 +1653,34 @@ Each run on its own:
 
 - A rung inserted before pushed rungs: a `jj.md` recipe, once **lookup is tested on a reordered
   ladder** has its results.
+
+### feat: a cycle continues on the branch of a closed draft
+
+(From **feat: cycle ff is the step, land the sequence**, a hand test of `cycle squash`.) `cycle plan
+start --bookmark <NAME>` refuses a bookmark that exists, "open moves none", so a cycle cannot
+continue on the branch of a cycle closed and not landed, and the refusal is by design.
+
+- **Solution**, open: a new opening taken on the closed draft's bookmark, which settles where the
+  opening sits, on the closing or beside it, which bookmark lands, and whether the two cycles land
+  as one or in order.
+
+### fix: sync names the repos its summary counts
+
+(From **feat: cycle ff is the step, land the sequence**, a hand test of `cycle squash`.) `sync -s b`
+with work in the work `@` and `origin` unmoved settles the work repo, leaving it untouched under a
+line easy to miss, and then says "1 repo is up to date, nothing to sync" of the agent repo alone, so
+it reads as the agent repo skipped. `--dry-run` reported both.
+
+- **Solution**: the summary names each repo and says the settled one was left as it is, the counts
+  then matching the repos the scope names.
+
+### feat: a closed draft's conversion takes edits in @
+
+(From **feat: cycle ff is the step, land the sequence**, a hand test of `cycle squash`.) `cycle
+squash` and `cycle close --squash` convert a closed draft from an empty `@`, so the record, whose
+prose still describes the shape before the conversion, a trapezoid and its target, cannot be
+corrected in the same step. The land rung's warning says so, and this takes the edits: the work `@`
+folded into the one commit, its edits limited to the record or not.
 
 ### fix: a new workspace's manifest warns of an unused version
 
