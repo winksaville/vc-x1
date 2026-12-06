@@ -8,13 +8,14 @@
 //!   on the machine uses, is replaced only by a deliberate `--release`.
 //! - Only validated bytes are placed: the file a validation kept
 //!   ([`crate::record`]) is copied when its hash is still the recorded
-//!   one and it was built from the change being worked on, the change
-//!   id the build's provenance names. Anything else is refused, naming
-//!   the validation that runs the profile. A commit keeps the change
-//!   id, so the binary a validation kept before a commit is installed
-//!   after it.
-//! - An edit after the validation, inside the same change, is not seen:
-//!   the per-rung flow validates after the last edit.
+//!   one, it was built from a clean `@`, and its commit is still `@-`,
+//!   the commit the build's provenance names. Anything else is refused,
+//!   naming what to run: a dirty build names a commit not holding what
+//!   was built, so the edits are squashed or committed first, and a
+//!   commit rewritten since, a squash's, is validated again.
+//! - So the version an installed build prints names the commit it is
+//!   made of, and an edit after the validation is seen: it leaves `@`
+//!   dirty, which is refused.
 //! - The copy is named by `[workspace.metadata.xtask.install-names]`,
 //!   else by the profile: `<bin>` for `release` and `<bin>-<profile>`
 //!   for any other, so a dev build sits beside the release and never
@@ -40,8 +41,10 @@ use crate::workspace::{Bin, Phase, Workspace};
         profile, dev by default, --bin's or the workspace's default, into\n\
         cargo's bin directory, `$CARGO_HOME/bin` or `~/.cargo/bin`. Nothing\n\
         is built: the kept file is the one the tests ran, copied when its\n\
-        bytes are still the recorded ones and it is of the working copy's\n\
-        change, and refused otherwise, naming the validation to run.\n\
+        bytes are still the recorded ones and it was built clean from `@-`,\n\
+        `@` empty then and now, and refused otherwise, naming what to run:\n\
+        a build with edits in `@` would print a version naming a commit not\n\
+        holding what was built.\n\
         The name is [workspace.metadata.xtask.install-names]'s for the\n\
         profile, `{bin}` the binary's, else `<bin>` for release and\n\
         `<bin>-<profile>` for any other, so `--profile dev` installs\n\
@@ -99,12 +102,13 @@ pub fn installed_name(ws: &Workspace, bin: &str, profile: &str) -> String {
 
 /// The file a validation kept for `bin`'s `profile`, refused unless
 /// it is there, its bytes are still the recorded ones, and it was built
-/// from `change`, the working copy's, naming the validation to run.
+/// clean from `now`, the provenance of the working copy, itself clean,
+/// naming what to run.
 fn validated(
     ws: &Workspace,
     bin: &Bin,
     profile: &str,
-    change: Option<&str>,
+    now: Option<&Provenance>,
 ) -> Result<PathBuf, String> {
     let run = [
         (Phase::Rung, "cargo xtask validate"),
@@ -135,14 +139,31 @@ fn validated(
             kept.display()
         )));
     }
-    if let (Some(now), Some(then)) = (change, entry.change.as_deref())
-        && now != then
+    let dirty = |what: String| {
+        format!(
+            "install: {what}, so its version would name a commit not holding what was built: \
+             fold the edits into `@-` or commit them, then {run}"
+        )
+    };
+    if let Some(now) = now
+        && now.dirty
+    {
+        return Err(dirty(format!("`@` holds edits on {}", now.short())));
+    }
+    if entry.dirty {
+        return Err(dirty(format!(
+            "the kept {profile} `{}` was built with edits in `@`",
+            bin.name
+        )));
+    }
+    if let (Some(now), Some(then)) = (now, entry.commit.as_deref())
+        && now.commit != then
     {
         return Err(refuse(format!(
-            "the kept {profile} `{}` is of change {}, the working copy's is {}",
+            "the kept {profile} `{}` is of commit {}, `@-` is {} now",
             bin.name,
             &then[..then.len().min(12)],
-            &now[..now.len().min(12)]
+            now.short()
         )));
     }
     Ok(kept)
@@ -182,12 +203,7 @@ fn install(
     );
     let dest = dir.join(&name);
     let provenance = Provenance::read(root);
-    let path = validated(
-        ws,
-        bin,
-        profile,
-        provenance.as_ref().map(|p| p.change.as_str()),
-    )?;
+    let path = validated(ws, bin, profile, provenance.as_ref())?;
     if dry_run {
         return Ok(format!(
             "install: would copy '{}' to '{}'",

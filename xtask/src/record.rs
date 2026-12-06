@@ -6,7 +6,8 @@
 //!   directory leaves it, and `install` copies it and builds nothing.
 //! - `validated.json` records each: a table of binaries, each a table
 //!   of profiles, each the hash of the kept file's bytes, the phase
-//!   whose validation passed, and the change id it was built from. A
+//!   whose validation passed, and the commit it was built from with
+//!   whether `@` held edits then, `dirty`. A
 //!   later pass of the same binary and profile replaces the entry and
 //!   the file.
 //! - A linked file shares its bytes with the build's, which a build
@@ -66,7 +67,8 @@ pub fn record(
     let entry = json!({
         "hash": hash,
         "phase": phase,
-        "change": provenance.map(|p| p.change.as_str()),
+        "commit": provenance.map(|p| p.commit.as_str()),
+        "dirty": provenance.is_some_and(|p| p.dirty),
     });
     let profiles = all.entry(bin).or_insert_with(|| Value::Object(Map::new()));
     match profiles.as_object_mut() {
@@ -104,8 +106,11 @@ fn keep(from: &Path, to: &Path) -> Result<(), String> {
 pub struct Entry {
     /// The hash of the kept file's bytes.
     pub hash: String,
-    /// The change id it was built from, `None` with no jj repo.
-    pub change: Option<String>,
+    /// The commit id it was built from, `None` with no jj repo.
+    pub commit: Option<String>,
+    /// Whether `@` held edits compiled with it, so it is not exactly
+    /// `commit`'s tree.
+    pub dirty: bool,
 }
 
 /// What a passing validation recorded for `bin`'s build of `profile`,
@@ -115,10 +120,12 @@ pub fn recorded(target_dir: &Path, bin: &str, profile: &str) -> Option<Entry> {
     let entry = all.get(bin)?.get(profile)?;
     Some(Entry {
         hash: entry.get("hash")?.as_str()?.to_string(),
-        change: entry
-            .get("change")
+        commit: entry
+            .get("commit")
             .and_then(Value::as_str)
             .map(str::to_string),
+        // OK: an entry without the key is from before it, a clean build's
+        dirty: entry.get("dirty").and_then(Value::as_bool).unwrap_or(false),
     })
 }
 
@@ -165,7 +172,8 @@ mod tests {
         assert_eq!(one.len(), 16);
 
         let p = Provenance {
-            change: "abc".to_string(),
+            commit: "abc".to_string(),
+            dirty: false,
         };
         std::fs::write(&binary, b"one").unwrap();
         assert_eq!(
@@ -186,18 +194,19 @@ mod tests {
             recorded(&dir, "app", "dev"),
             Some(Entry {
                 hash: two.clone(),
-                change: Some("abc".to_string())
+                commit: Some("abc".to_string()),
+                dirty: false,
             })
         );
-        assert_eq!(recorded(&dir, "app", "release").unwrap().change, None);
+        assert_eq!(recorded(&dir, "app", "release").unwrap().commit, None);
         assert_eq!(recorded(&dir, "app", "soak"), None);
         assert_eq!(recorded(&dir, "tool", "dev"), None);
         let all = read(&path(&dir));
         assert_eq!(
             all["app"],
             json!({
-                "dev": {"hash": two, "phase": "review", "change": "abc"},
-                "release": {"hash": two, "phase": "closing", "change": null},
+                "dev": {"hash": two, "phase": "review", "commit": "abc", "dirty": false},
+                "release": {"hash": two, "phase": "closing", "commit": null, "dirty": false},
             })
         );
         std::fs::remove_dir_all(&dir).unwrap();

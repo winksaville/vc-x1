@@ -65,15 +65,17 @@ pub enum CycleCommand {
         headings under `#### Rungs` of the cycle in progress in TODO.md, in\n\
         their order, so a rung is written once. Each line is marked\n\
         `(done)` and numbered by its position when a commit of the rung's\n\
-        title is on the cycle's branch, a rung `rung next` started is kept\n\
-        `(current)`, and every other rung is its link alone. No marker is\n\
-        made here. Refused, with nothing edited: a commit on the branch that\n\
-        is no rung's, a rung written twice, a ladder not opened and closed\n\
-        by the cycle title plus \" opening\" and \" closing\", and a line of\n\
-        the ladder there that is no rung by its grammar. The branch is the\n\
-        commits the cycle's bookmark reaches that no other local bookmark\n\
-        does, the bookmark the title's slug or --bookmark's, and before the\n\
-        bookmark is made the ladder has no rung done.")]
+        title is on the cycle's branch, but the rung `(current)` in the\n\
+        working copy, `rung next` started and not yet followed by the next,\n\
+        which is kept, its review commit made or not. Every other rung is its\n\
+        link alone. No marker is made here. Refused, with nothing edited: a\n\
+        commit on the branch that is no rung's, a rung written twice, a\n\
+        ladder not opened and closed by the cycle title plus \" opening\" and\n\
+        \" closing\", and a line of the ladder there that is no rung by its\n\
+        grammar. The branch is the commits the cycle's bookmark reaches that\n\
+        no other local bookmark does, the bookmark the title's slug or\n\
+        --bookmark's, and before the bookmark is made the ladder has no rung\n\
+        done.")]
     Ladder(Where),
 
     /// Say where the cycle stands, changing nothing
@@ -285,7 +287,8 @@ pub enum PlanCommand {
     #[command(long_about = "\
         Commit the plan, the cycle's opening: the ladder in zTOC.md is made\n\
         from the rung headings under `#### Rungs` and rewritten into the\n\
-        commit, the opening `(done)`, and the working copies committed by\n\
+        commit, the opening `(current)` while it is reviewed, and the\n\
+        working copies committed by\n\
         the code `vc-x1 commit` runs, the title the cycle title plus \"\n\
         opening\" and the body `[opening] body`, a --body given taking its\n\
         place. Refused when the plan is committed already. -s is\n\
@@ -1232,9 +1235,12 @@ fn commit_rung(
     crate::commit::check_version(work, "@", c.same_version, label)?;
     let mut with = commits.clone();
     with.push(title.clone());
-    // A commit ends its rung, so the ladder it carries marks none
-    // current: the next rung is started by `rung next`.
-    let plan = record::plan_ladder(work, &with, None).map_err(|e| format!("{label}: {e}"))?;
+    // A commit is the rung's review, not its end, so the ladder it
+    // carries keeps the rung current: `rung next`, after the approval,
+    // marks it done and the next current, the commit approved left as
+    // tested.
+    let plan = record::plan_ladder(work, &with, Some(title.as_str()))
+        .map_err(|e| format!("{label}: {e}"))?;
     for finding in &plan.ladder.findings {
         warn!("{label}: {finding}");
     }
@@ -1345,11 +1351,13 @@ fn ladder(r: &Running) -> Result<(), Box<dyn std::error::Error>> {
         let path = r.work.join(record::LADDER_FILE);
         let text = std::fs::read_to_string(&path)
             .map_err(|e| format!("cycle ladder: {}: {e}", path.display()))?;
-        if record::has_done(&text) {
+        // A rung is current only after the plan's commit, `rung next`
+        // refusing before it, so a current rung says commits exist too.
+        if record::has_done(&text) || record::current_of(&text).is_some() {
             return Err(format!(
                 "cycle ladder: the cycle's bookmark '{bookmark}' is not in {}, and the ladder \
-                 in {} has a rung done, which a ladder made without the cycle's commits would \
-                 lose: name the bookmark, --bookmark <NAME>",
+                 in {} has a rung done or current, which a ladder made without the cycle's \
+                 commits would lose: name the bookmark, --bookmark <NAME>",
                 r.work.display(),
                 record::LADDER_FILE
             )
@@ -2496,6 +2504,26 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
         ));
     }
     let closing = format!("{cycle} closing");
+    // A committed rung still marked is under review until `rung next`,
+    // the ladder having dropped a marker a later commit makes stale.
+    if let Some(c) = current.as_ref().filter(|c| {
+        commits.contains(c)
+            && ladder
+                .lines
+                .iter()
+                .any(|l| l.contains(" (current) ") && record::unlinked(l).ends_with(c.as_str()))
+    }) {
+        out.push(match local {
+            0 => format!(
+                "review: '{c}' is approved and pushed, and `rung next` marks it done and starts \
+                 the next"
+            ),
+            _ => format!(
+                "review: '{c}' is under review, its commit not pushed: `rung squash -s <SCOPE>` \
+                 folds a fix into it, and `cycle push -s <SCOPE>`, the draft push, approves it"
+            ),
+        });
+    }
     let started = current.filter(|c| rungs.contains(c) && !commits.contains(c));
     let next = rungs.iter().find(|r| !commits.contains(r));
     out.push(match (&started, commits.len(), next) {
@@ -2889,7 +2917,7 @@ mod tests {
     }
 
     /// The cycle's first commit is its opening, titled and bodied by
-    /// default, the ladder in it showing it done and no rung current,
+    /// default, the ladder in it showing it current, under review,
     /// the cycle's bookmark on it, and the pair stamped.
     #[test]
     fn the_first_commit_is_the_opening() {
@@ -2922,11 +2950,11 @@ mod tests {
         );
         assert!(
             file_at(&fx.work, "@-", "zTOC.md").contains(
-                "- 0 (done) [feat: a cycle opening](TODO.md#feat-a-cycle-opening)\n\
+                "- 0 (current) [feat: a cycle opening](TODO.md#feat-a-cycle-opening)\n\
                  - [feat: one rung](TODO.md#feat-one-rung)\n\
                  - [feat: a cycle closing](TODO.md#feat-a-cycle-closing)\n"
             ),
-            "the commit carries the ladder"
+            "the commit carries the ladder, the opening current while it is reviewed"
         );
         assert!(
             description(&fx.bot, "@-").starts_with("feat: a cycle opening\n"),
@@ -2975,10 +3003,11 @@ mod tests {
         );
         assert!(
             file_at(&fx.work, "@-", "zTOC.md").contains(
-                "- 1 (done) [feat: one rung](TODO.md#feat-one-rung)\n\
+                "- 0 (done) [feat: a cycle opening](TODO.md#feat-a-cycle-opening)\n\
+                 - 1 (current) [feat: one rung](TODO.md#feat-one-rung)\n\
                  - [feat: a cycle closing](TODO.md#feat-a-cycle-closing)\n"
             ),
-            "the commit carries the ladder"
+            "the commit carries the ladder, the rung current while it is reviewed"
         );
         assert_eq!(
             jj_ok(
@@ -3542,10 +3571,9 @@ mod tests {
         assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle opening");
         let committed = file_at(&fx.work, "@-", "zTOC.md");
         assert!(
-            committed.contains("- 0 (done) [feat: a cycle opening]"),
-            "{committed}"
+            committed.contains("- 0 (current) [feat: a cycle opening]"),
+            "the opening is current while it is reviewed: {committed}"
         );
-        assert!(!committed.contains("(current)"), "{committed}");
         let err = run(&fx.work, &["plan", "commit", "-s", "b"]).unwrap_err();
         assert!(err.contains("committed already"), "{err}");
 
@@ -3888,10 +3916,10 @@ mod tests {
         commit(&fx.work, &[]).expect("the plan");
         let err = rung(&fx.work, &["next", "--ver", "1.2.3-1"]).unwrap_err();
         assert!(err.contains("no `[version] bump`"), "{err}");
-        assert!(
-            !ladder_lines(&fx.work)
-                .iter()
-                .any(|l| l.contains("(current)"))
+        assert_eq!(
+            ladder_lines(&fx.work)[1],
+            "- [feat: one rung](TODO.md#feat-one-rung)",
+            "no rung is marked"
         );
     }
 
@@ -3931,7 +3959,11 @@ mod tests {
         let s = status(&fx);
         assert!(s.contains("commits: 1 on the branch, 1 not pushed"), "{s}");
         assert!(s.contains("  - feat: one rung\n"), "{s}");
-        assert!(!s.contains("(current)"), "{s}");
+        assert!(s.contains("  - 0 (current) feat: a cycle opening\n"), "{s}");
+        assert!(
+            s.contains("review: 'feat: a cycle opening' is under review"),
+            "{s}"
+        );
         assert!(s.contains("work @: empty"), "{s}");
         assert!(!s.contains("differs"), "{s}");
         assert!(
@@ -3941,7 +3973,15 @@ mod tests {
 
         fs::write(fx.work.join("work.txt"), "work\n").expect("write");
         commit(&fx.work, &["--title", "feat: one rung", "--body", "b"]).expect("the rung");
-        assert!(status(&fx).contains("next: `rung next` starts 'feat: a cycle closing'"));
+        let s = status(&fx);
+        assert!(
+            s.contains("next: `rung next` starts 'feat: a cycle closing'"),
+            "{s}"
+        );
+        assert!(
+            s.contains("review: 'feat: one rung' is under review") && s.contains("rung squash"),
+            "{s}"
+        );
         jj_ok(&fx.work, &["commit", "-m", "wip: by hand"]);
         let s = status(&fx);
         assert!(
@@ -4677,6 +4717,66 @@ mod tests {
         yes.push("--yes");
         run(&fx.work, &yes).expect("squashed");
         assert_eq!(above_main(&fx.work), ["feat: a cycle"]);
+    }
+
+    /// `rung squash` folds a fix into the current rung's review commit,
+    /// the pair's two halves, the rung kept current, and refuses, with
+    /// nothing changed, a rung with no review commit, an `@-` that is
+    /// not it, and a rung pushed.
+    #[test]
+    fn rung_squash_folds_a_fix_into_the_review_commit() {
+        let fx = planned("cycle-rung-squash");
+        commit(&fx.work, &[]).expect("the opening");
+        rung(&fx.work, &["next"]).expect("the rung started");
+        let err = rung(&fx.work, &["squash", "-s", "b"]).unwrap_err();
+        assert!(
+            err.contains("no review commit yet") && err.contains("rung commit"),
+            "{err}"
+        );
+
+        fs::write(fx.work.join("work.txt"), "work\n").expect("write");
+        rung(&fx.work, &["commit", "-s", "b", "--body", "b"]).expect("the review commit");
+        let (work_at, agent_at) = (
+            crate::test_helpers::chid(&fx.work, "@-"),
+            crate::test_helpers::chid(&fx.bot, "@-"),
+        );
+        fs::write(fx.work.join("work.txt"), "work, fixed\n").expect("write");
+        fs::write(fx.bot.join("journal.txt"), "the review\n").expect("write");
+        rung(&fx.work, &["squash", "-s", "b"]).expect("folded");
+        assert_eq!(file_at(&fx.work, "@-", "work.txt"), "work, fixed");
+        assert_eq!(file_at(&fx.bot, "@-", "journal.txt"), "the review");
+        assert_eq!(
+            (
+                crate::test_helpers::chid(&fx.work, "@-"),
+                crate::test_helpers::chid(&fx.bot, "@-")
+            ),
+            (work_at, agent_at),
+            "both change ids kept, so the trailers hold"
+        );
+        assert_eq!(title_of(&fx.work, "@-"), "feat: one rung");
+        assert_eq!(
+            ladder_lines(&fx.work)[1],
+            "- 1 (current) [feat: one rung](TODO.md#feat-one-rung)",
+            "the rung stays current while it is reviewed"
+        );
+
+        jj_ok(&fx.work, &["commit", "-m", "wip: by hand"]);
+        fs::write(fx.work.join("work.txt"), "work, again\n").expect("write");
+        let err = rung(&fx.work, &["squash", "-s", "b"]).unwrap_err();
+        assert!(
+            err.contains("'wip: by hand'") && err.contains("'feat: one rung'"),
+            "{err}"
+        );
+        assert_eq!(title_of(&fx.work, "@-"), "wip: by hand", "nothing folded");
+        jj_ok(&fx.work, &["abandon", "@-"]);
+
+        run(&fx.work, &["push", "-s", "b"]).expect("approved, the draft pushed");
+        let err = rung(&fx.work, &["squash", "-s", "b"]).unwrap_err();
+        assert!(
+            err.contains("on origin") && err.contains("approved and pushed"),
+            "{err}"
+        );
+        assert_eq!(file_at(&fx.work, "@-", "work.txt"), "work, fixed");
     }
 
     /// `cycle push` publishes what the cycle's state calls for: the

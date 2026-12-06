@@ -85,6 +85,21 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
         info!("{label}: [dry-run] then fold the work @ into it as '{cycle}', the record closed");
         return Ok(());
     }
+    // A rung committed for review stays `(current)` until `rung next`,
+    // and the fold ends every rung's review: the marker is cleared, so
+    // the closing's check finds no rung started, the one commit's ladder
+    // being rewritten whole anyway.
+    if record::current_rung(work)
+        .map_err(|e| format!("{label}: {e}"))?
+        .is_some()
+    {
+        let cleared =
+            record::plan_ladder(work, &commits, None).map_err(|e| format!("{label}: {e}"))?;
+        if let Some(edit) = cleared.edit {
+            std::fs::write(&edit.path, &edit.text)
+                .map_err(|e| format!("{label}: {}: {e}", edit.path.display()))?;
+        }
+    }
     let one = CloseCycle {
         land: None,
         rung: super::CommitRung {

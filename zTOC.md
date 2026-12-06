@@ -10,9 +10,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 3 (done) [fix: a deleted bookmark is brought back by bookmark create](TODO.md#fix-a-deleted-bookmark-is-brought-back-by-bookmark-create)
 - 4 (done) [fix: the close, not the land, makes the agent-repo commit](TODO.md#fix-the-close-not-the-land-makes-the-agent-repo-commit)
 - 5 (done) [fix: cycle push takes --force and checks before it sends](TODO.md#fix-cycle-push-takes---force-and-checks-before-it-sends)
-- [feat: a rung is reviewed as a local commit, its version naming it](TODO.md#feat-a-rung-is-reviewed-as-a-local-commit-its-version-naming-it)
+- 6 (current) [feat: a rung is reviewed as a local commit, its version naming it](TODO.md#feat-a-rung-is-reviewed-as-a-local-commit-its-version-naming-it)
 - [fix: install refuses a binary a merge's tree outdates](TODO.md#fix-install-refuses-a-binary-a-merges-tree-outdates)
-- [fix: install from a dirty @](TODO.md#fix-install-from-a-dirty-)
 - [feat: cycle land is the sequence of steps](TODO.md#feat-cycle-land-is-the-sequence-of-steps)
 - [feat: cycle ff is the step, land the sequence closing](TODO.md#feat-cycle-ff-is-the-step-land-the-sequence-closing)
 

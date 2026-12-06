@@ -3,7 +3,7 @@
 //! change id, before anything is pushed.
 //!
 //! The pair is what the per-rung flow reviews: the description and
-//! the diff together, as a commit, by `vc-x1 show -s both @-`.
+//! the diff together, as a commit, by `vc-x1 show -s b -r @-`.
 //! Nothing here reaches a remote, so a fix after the review is a
 //! fold into the pair and never a remote rewrite, and `vc-x1 push`
 //! has nothing left to write: it publishes what was reviewed.
@@ -530,6 +530,27 @@ pub(crate) fn check_version(
     .into())
 }
 
+/// The version's file, when `rev` changes its line: the config's
+/// `[version] file` and `pattern`, `None` with no `[version]`, either
+/// key missing, or the line unchanged. `rung squash` warns of a fix
+/// that changes it, since the review keeps the version its rung set.
+pub(crate) fn version_changed(
+    repo: &Path,
+    rev: &str,
+) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let Some(cfg) = crate::config_md::load(repo)? else {
+        return Ok(None);
+    };
+    let key = |k: &str| crate::toml_simple::toml_get(&cfg.map, k).cloned();
+    let (Some(file), Some(pattern)) = (key("version.file"), key("version.pattern")) else {
+        return Ok(None);
+    };
+    let changed = jj::changed_lines(repo, rev, Path::new(&file))?
+        .iter()
+        .any(|line| line.starts_with(&pattern));
+    Ok(changed.then_some(file))
+}
+
 /// Make the pair: both change ids read from the working copies
 /// first, then the work commit with the agent's id in its trailer
 /// and, with `agent_now`, the agent commit with the work's id in
@@ -651,14 +672,17 @@ fn commit_pair(
         if let Some(name) = &agent_plan {
             crate::pair::set_agent_bookmark(ctx, agent, name, &agent_chid)?;
         }
+        // The commit made is `@-` once `@` is committed, a new empty `@`
+        // on it, and the revision `-r` named when one was described.
+        let made_at = draft.as_ref().map_or("@-", |d| d.rev.as_str());
         info!(
-            "commit: the pair is made, review it with `vc-x1 show -s both {work_at} -R {}`",
+            "commit: the pair is made, review it with `vc-x1 show -s b -r {made_at} -R {}`",
             work.display()
         );
     } else {
         info!(
             "commit: the work half is made, its trailer naming the agent @ {agent_chid}, which \
-             `commit -s a --covers` or a Land commits. Review it with `vc-x1 show -s work @- -R {}`",
+             `commit -s a --covers` or a Land commits. Review it with `vc-x1 show -r @- -R {}`",
             work.display()
         );
     }
@@ -1180,7 +1204,7 @@ pub(crate) fn finalize(
     }
     info!(
         "commit: the single-step cycle's one commit is finalized, the agent @ left as it is. \
-         Review it with `vc-x1 show -s work @- -R {}`",
+         Review it with `vc-x1 show -r @- -R {}`",
         repo.display()
     );
     Ok(())

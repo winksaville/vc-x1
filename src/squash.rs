@@ -391,7 +391,8 @@ fn squash_pair(
     }
     say_all(pair, &work_published, &agent_published, false)?;
     info!(
-        "squash: done, review it with `vc-x1 show -s both @- -R {}`",
+        "squash: done, review it with `vc-x1 show{} -r @- -R {}`",
+        if sides.has_bot() { " -s b" } else { "" },
         pair.work.display()
     );
     Ok(())

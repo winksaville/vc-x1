@@ -133,9 +133,9 @@ under a program heading, each one deeper):
   rung's number, its position in the ladder from `0`, then the marker, `(done)` or `(current)`, both
   first so they read down their columns, and a rung not yet started has neither, and an inline link
   so the ladder is one list with nothing beside it to keep in step, its line as long as the title
-  makes it. A rung is `(done)` when a commit of its title is on the cycle's branch, and `(current)`
-  when `rung next` started it and no commit has ended it, a marker of the working copy alone that no
-  commit carries, so no marker is typed. `<title>` is the rung's commit title, `<type>: <desc>` per
+  makes it. A rung is `(current)` from `rung next` until the next `rung next`, its review commit
+  carrying the marker, and otherwise `(done)` when a commit of its title is on the cycle's branch,
+  so no marker is typed. `<title>` is the rung's commit title, `<type>: <desc>` per
   [Conventional-commit shape](prose.md#conventional-commit-shape-ladder--commit), so a `## Todo`
   entry is retitled as its cycle title before `cycle plan start` moves it. The first rung is `<cycle
   title> opening` and the last `<cycle title> closing`, linked like the rest

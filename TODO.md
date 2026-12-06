@@ -411,35 +411,64 @@ and what was not.
 
 (Inserted by wink, 2026-12-06.) A rung's review was of the working copy, and its build's version
 carried the working copy's change id, which no edit changes, so every build of a review printed one
-version and what was tested was not known for certain. From **fix: cycle push takes --force and
-checks before it sends** on, the review is of a local work commit: `rung commit -s w --body "..."` makes it, each fix is folded in by
-`vc-x1 squash -s w`, its description kept unless the fix warrants new words, nothing is pushed,
-and on the user's approval the agent-repo commit covering it is made and the draft pushed.
+version and what was tested was not known for certain. The review is now of a local commit, a pair
+from the first so a crash loses at most the session's tail, each fix folded in by a squash that
+checks it is the rung's, and approving changes nothing in the commit, so the commit approved is the
+one tested.
 
-- The version embeds the commit id of `@-`, which every squash changes, so each review iteration
-  has its own version and the commit approved is the one tested.
-- A rung committed for review is not `(done)` until its approval, the ladder saying it is under
-  review.
-- The approval is one command, the covering agent-repo commit and the draft push, as `rung commit
-  -s a --push` would make it.
-- An install from a dirty `@` is refused, since its version would name a commit not holding what
-  was built: **fix: install from a dirty @** folds in here, or is dropped.
-- The per-rung flow in the agent-files says it, tried locally first.
-- The hints `commit` and `squash` print to review what they made, `vc-x1 show -s work @- -R ...`
-  and its kind, name the retired positional and fail: they say `show -r @- -R ...`, `-s work` left
-  out as the default. The pair's, after `cycle plan commit` and `rung commit` with `-s b`, names
-  `@`, the new empty working copy, where the commit made is `@-` (tv0 findings 2, 2026-12-06). Whether `show` defaults to `@-`, `@` being the empty working copy in a
-  review, is left for later (wink, 2026-12-06).
+- **The version names the commit**: `cargo xtask`'s provenance is `@-`'s commit id and `clean`, or
+  `dirty` when `@` holds edits, `XTASK_BUILD_COMMIT` and `XTASK_BUILD_STATE`, in place of the change
+  id `XTASK_BUILD_CHANGE`, which `build.rs` and `version.rs` no longer read. Every squash rewrites
+  `@-`, so each iteration's build prints its own version, `0.85.41-6+<commit>`, and the record of a
+  validation keeps the commit and whether it was dirty.
+- **Install refuses a dirty build**: one validated with edits in `@`, or installed while `@` holds
+  them, would print a version naming a commit not holding what was built, so it is refused, naming
+  the fold or the commit and the validation to run. This is **fix: install from a dirty @**, folded
+  in here, its rung dropped: a build from a clean `@` is the one way, said by the refusal.
+- **Two markers**: `(current)` from `rung next` until the next `rung next`, written into the review
+  commit too, and `(done)` otherwise when a commit has the rung's title, so `rung commit` keeps its
+  rung current and the approval, the draft push, changes nothing in the commit. A committed rung
+  marked current with a later rung committed is done, the stale marker dropped as a finding. `cycle
+  status` says a rung is under review or approved and pushed, and `cycle ladder` guards a current
+  rung as it guards a done one. `cycle squash` and `close --squash` clear the marker before they
+  fold, the one commit's ladder rewritten whole.
+- **`rung squash`**: folds the working copies into the current rung's review commit, as `squash`
+  does, after checking a rung is current and committed, the work `@-` titled as it with the cycle's
+  bookmark on it and not on `origin`, and under `-s b` the pair linked both ways by `ochid:` and
+  `orepo:`, warning of a version change in `@`. `rung commit` on a rung committed already names it.
+- **Approval** is a last `rung squash -s b`, folding the session's tail, then `cycle push -s b`, no
+  command of its own.
+- **The hints**: `commit`'s and `squash`'s review hints say `show -r @- -R ...`, `-s b` for a pair,
+  in place of the retired positional, and the pair's names `@-`, the commit made, not `@`, the new
+  empty working copy (tv0 findings 2). Whether `show` defaults to `@-` is left for later (wink,
+  2026-12-06).
+- **The help defines a cycle and a rung**: `cycle --help` and `rung --help` open by saying what
+  each is, for a reader who has read nothing, and end with a `See:` link to the README's section,
+  `cycle`'s to the agent-files' Terminology too, built from the `[vc-config] reference-base`
+  `build.rs` now exports as `VC_X1_REFERENCE_BASE`. `cycle`'s help names `rung squash` and is
+  wrapped evenly. The other helps, a glossary, and a configured base are **docs: every help defines
+  its terms and links the documentation** and **feat: a command's defaults are configured per repo
+  and per user**'s, after the proposal (wink, 2026-12-06).
+- **The README's examples give `--body "..."`**, not `--body @body.txt`, which read as a file the
+  tool made, `@PATH` said once in the prose (wink, 2026-12-06).
+- **A multi-step example**: the README's `#### A multi-step`, beside **A single-step**, runs a cycle
+  of rungs end to end, each a review commit, its fixes by `rung squash`, its approval the draft
+  push, and shows `rung stop` leaving a rung for one inserted ahead of it. `cycle`'s, `rung`'s, and
+  each rung act's `-h` and `--help` end with links, by `after_help`, to the README's section and to
+  the example, `cycle`'s to the agent-files' Terminology too, and the top-level `vc-x1 -h` to the
+  README and the example (wink, 2026-12-06).
+- **The solution's list**: a commit body's solution may list what the commit does after its sentence,
+  in the same `--body`, a local trial in `prose.md`'s **Commit-body form**, `commit-model.md`, and
+  `rationale.md`, this rung's description its first use, kept to agent-files v0.3.1 if the cycle
+  likes it and decided in the proposal (wink, 2026-12-06).
+- **The agent-files**: the per-rung flow's steps 4 to 7 are the review commit, validate on the
+  clean `@`, the review of the commit, and the approval, with the marker's text in the Rules,
+  Cycle-record, `cycle-model.md`, and `notes.md`, and the why in `rationale.md`, tried locally first.
 
 ##### fix: install refuses a binary a merge's tree outdates
 
 The validation record names the tree it built from, and install refuses a tree that differs, so a
 trapezoid closing onto a moved target is validated again before its binary is placed.
-
-##### fix: install from a dirty @
-
-Install takes the validated build when `@` holds edits the build does not read, or names how to
-install from a clean `@`.
 
 ##### feat: cycle land is the sequence of steps
 
@@ -1379,6 +1408,10 @@ shape before its first commit: it is single-step until a second commit makes it 
   rule, specimens, and
   subsection change. The bookends stay pointers, "Opens the cycle ..." and "Closes the cycle ...",
   with the same pointer after them.
+- Decided here: the solution's list, a local trial since **feat: a rung is reviewed as a local
+  commit, its version naming it** (wink, 2026-12-06), the sentence followed, when the commit does
+  several things, by a list of them, a few words an item, in the same `--body`. Kept to v0.3.1 if
+  that cycle likes it, then made final or dropped, `no bullets` above going with it.
 
 ##### Why: two paragraphs
 
@@ -1748,6 +1781,104 @@ Each run on its own:
 - A rung inserted before pushed rungs: a `jj.md` recipe, once **lookup is tested on a reordered
   ladder** has its results.
 
+### feat: a command's defaults are configured per repo and per user
+
+(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06, split from **feat:
+bookmark list says each bookmark's standing and role**.) A command's defaults are built in, and
+they disagree, most commands `-s b` and the `bookmark` verbs and `status` `-s w`, with no way for a
+repo or a user to set their own.
+
+- **Solution**, open: prototyped on `bookmark list`'s `-s`, its resolver written to serve every
+  command, then rolled out, taking in the default-scope question of **feat: the help lists in
+  alphabetical order and names each command's scopes**. `bookmark list` is new, so the prototype
+  changes no existing behavior.
+  - **Layers**: as git's config, each over the one before: the built-in default, the repo's in a
+    committed `[defaults]` table of `.vc-config.md` keyed by command path, `"bookmark list" = {
+    scope = "b" }`, the user's in a file not committed, and the command line. `custom.md` is prose
+    for agents, not the tool's config.
+  - **The built-in defaults stay per command**: one universal default does not fit, since `status`
+    defaults to `w` because the agent-repo's `@` always holds the session's data, so `-s b` would
+    always read dirty. Each built-in is simple, an exception says why, and configuration is for
+    taste, not correctness.
+  - **An allowlist**: scope and output format, perhaps `--dry-run`, and never `--force`, `--yes`, or
+    `--push`, since a configured approval defeats the per-push approval.
+  - **Said where it came from**: a configured default makes a command mean different things in
+    different repos, so the command prints the source of a defaulted value, "`-s b` (from
+    .vc-config.md)", and the agent-files keep the agent naming the scope anyway, configuration
+    being the user's at the keyboard.
+  - **Implementation**: clap's defaults are fixed at build, so a configurable flag is an
+    `Option<T>` a resolver fills after parsing, the command line, then the user, then the repo,
+    then the built-in, one key per command path and flag. The help says "[default: w,
+    configurable]", since the effective default in it means reading the config before clap builds
+    the help.
+  - **The documentation's base**: a `docs.base` key, a repo and a user layer over the built-in
+    `[vc-config] reference-base`, for a fork, a mirror, or a machine with no network pointing at a
+    local checkout, the docs being vc-x1's, so the user's layer is the likely one. The help's links
+    carry a `{docs}` placeholder a startup pass fills across the command tree, the same early read
+    of the config the defaults need, since clap's help is fixed at build. From **feat: a rung is
+    reviewed as a local commit, its version naming it**, which linked `cycle` and `rung`'s help to
+    the README (wink, 2026-12-06).
+
+### docs: every help defines its terms and links the documentation
+
+(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06.) A help assumes its
+reader knows the protocol: `rung help` and `cycle help` named neither a rung nor a cycle until
+**feat: a rung is reviewed as a local commit, its version naming it** defined both and linked the
+README, and the rest still use ladder, opening, closing, Land, target, draft push, and trapezoid
+undefined. The reader is assumed to have read nothing.
+
+- **Solution**, open:
+  - **Defined where used**: each command's `--help` opens by saying what its subject is, in a
+    sentence that stands alone, and ends with a `See:` line, the README section that documents it,
+    built from `VC_X1_REFERENCE_BASE`, the `[vc-config] reference-base` `build.rs` exports.
+  - **A glossary**: one list of the terms, `vc-x1 help terms` or a hidden subcommand, since clap has
+    no help topics, matching the agent-files' Terminology and each help pointing at it.
+  - **The links checked**: a test that each help link's anchor is a heading of the file it names,
+    by `check anchors`' slug, so a renamed heading fails the build rather than a reader's click.
+  - **Which version**: a link to `blob/HEAD` can describe a newer tool than the one installed. A
+    release could link its tag, and a dev build, whose review commit is not pushed, `HEAD`.
+  - The base is overridable by **feat: a command's defaults are configured per repo and per
+    user**'s `docs.base`.
+  - **Clickable already**: a terminal that finds a `https://` in its text makes it a link, so a
+    `See:` line is followed with a Ctrl+click, no escape needed (wink, 2026-12-06). OSC 8 hyperlinks
+    would show short text, `README > rung`, over the url, but a terminal without them prints the
+    bare text or stray escapes, so they want a check of the terminal first, plain urls the fallback.
+  - **Links in errors and hints**: a refusal or a hint that rests on a rule of the protocol links
+    the section that states it, the README's or the agent-files', so the why is a click away.
+
+### feat: a plan is written by commands, plan start --commit and rung add
+
+(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06, reading the README's
+**A single-step**.) A plan is written by editing `TODO.md`: the record's items under the cycle,
+and each rung's `##### ` heading under `#### Rungs` with its intent, so even a single-step needs
+an editor between `plan start` and `plan commit`.
+
+- **Solution**, open:
+  - **`plan start --commit`**: the opening committed in the same invocation, a later stage chained
+    as a flag as `close --land --push` is, `-s` its scope. The agent-files let the user commit the
+    setup first, and with the items below given as flags the opening holds a plan, not a scaffold.
+  - **`plan start`'s items**: `--problem`, `--solution`, `--acceptance`, and perhaps
+    `--deliberation`, each repeatable a paragraph each, `@PATH` reading a file, filling the
+    record's items in place of the scaffold's text.
+  - **`rung add "<title>" [--before|--after <rung>]`**: writes the rung's `##### ` heading under
+    `#### Rungs`, before the closing by default, with its intent, and rewrites the ladder. Named
+    under `rung`, the noun with its verbs, since a rung is added mid-cycle too, the agent-files'
+    **Unplanned work**, not only at the plan. It writes a heading for a rung not yet made, and is
+    not **feat: add a capability in vc-x1 to insert rung with -sw|a|b|p**, which inserts a
+    committed rung into history.
+  - **`--paragraph`**: a visible alias of `--body` wherever `--body` is, `commit`, `rung commit`,
+    `cycle close`, `cycle squash`, `squash`, and `plan commit`, since repeated `--body` is a
+    paragraph each and the name says neither, and `rung add`'s own name for its intent, `--body`
+    its alias. Whether `--body` retires is decided after `--paragraph` has run a while.
+- A single-step, then, with no editor:
+
+  ```
+  vc-x1 cycle plan start "fix: a typo" --ver 0.86.1-0 --problem "..." --solution "..." \
+    --acceptance "..."
+  vc-x1 rung add "fix: the typo in the README" --paragraph "Its intent."
+  vc-x1 cycle plan commit -s b
+  ```
+
 ### feat: reparent gives a commit its parents
 
 (From **feat: cycle ff is the step, land the sequence**, a hand test of `cycle squash`.) A closed
@@ -1896,37 +2027,6 @@ before, and a lookup that knew every old form would carry the fallback forever.
     naming a path that does not exist, and where it now is.
   - Later: an agent-files version behind the adopter's, a record of an older shape, a
     `.vc-config.md` missing a key a newer version expects.
-
-### feat: a command's defaults are configured per repo and per user
-
-(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06, split from **feat:
-bookmark list says each bookmark's standing and role**.) A command's defaults are built in, and
-they disagree, most commands `-s b` and the `bookmark` verbs and `status` `-s w`, with no way for a
-repo or a user to set their own.
-
-- **Solution**, open: prototyped on `bookmark list`'s `-s`, its resolver written to serve every
-  command, then rolled out, taking in the default-scope question of **feat: the help lists in
-  alphabetical order and names each command's scopes**. `bookmark list` is new, so the prototype
-  changes no existing behavior.
-  - **Layers**: as git's config, each over the one before: the built-in default, the repo's in a
-    committed `[defaults]` table of `.vc-config.md` keyed by command path, `"bookmark list" = {
-    scope = "b" }`, the user's in a file not committed, and the command line. `custom.md` is prose
-    for agents, not the tool's config.
-  - **The built-in defaults stay per command**: one universal default does not fit, since `status`
-    defaults to `w` because the agent-repo's `@` always holds the session's data, so `-s b` would
-    always read dirty. Each built-in is simple, an exception says why, and configuration is for
-    taste, not correctness.
-  - **An allowlist**: scope and output format, perhaps `--dry-run`, and never `--force`, `--yes`, or
-    `--push`, since a configured approval defeats the per-push approval.
-  - **Said where it came from**: a configured default makes a command mean different things in
-    different repos, so the command prints the source of a defaulted value, "`-s b` (from
-    .vc-config.md)", and the agent-files keep the agent naming the scope anyway, configuration
-    being the user's at the keyboard.
-  - **Implementation**: clap's defaults are fixed at build, so a configurable flag is an
-    `Option<T>` a resolver fills after parsing, the command line, then the user, then the repo,
-    then the built-in, one key per command path and flag. The help says "[default: w,
-    configurable]", since the effective default in it means reading the config before clap builds
-    the help.
 
 ### feat: a cycle continues on the branch of a closed draft
 

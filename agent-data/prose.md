@@ -137,14 +137,19 @@ opening what it intended to do.
 
 ### Commit-body form
 
-The specimen is [commit-model.md](commit-model.md). A commit body is two plain paragraphs, and the
-rung's subsection in the record holds the full account, so the breakdown is written once.
+The specimen is [commit-model.md](commit-model.md). A commit body is the problem and the solution,
+two paragraphs, the solution's list of what the commit does when it does several things, and the
+rung's subsection in the record holds the full account, so the breakdown is written once. The list
+is a local trial (wink, 2026-12-06), kept to agent-files v0.3.1 if this cycle likes it, its fate
+decided there.
 
 - **The problem**, and it defines any word the title assumes. It is *this commit's*, never the
   cycle's: a body whose problem outruns what the diff resolves is describing something larger than
   the commit.
-- **The solution**, opening "Solution:". No bullets, so a `--body` flag cannot mistake it for an
-  option.
+- **The solution**, opening "Solution:", a sentence, and when the commit does several things a list
+  of them after it, a feature or fix an item in a few words, so each is read at a glance. The list
+  is in the same `--body` value as the sentence, joined by a blank line, so no value opens with a
+  hyphen that a flag parser would take for an option.
 - **The pointer**, a paragraph of its own, two lines, to the record where it is at that commit:
   `See details in TODO.md:` and the heading exactly as written in `TODO.md`, with no quotes and no
   period, never wrapped, `##### <rung title>` for a work rung, its subsection holding the full

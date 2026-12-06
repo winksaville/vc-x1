@@ -113,11 +113,12 @@ silently.
 - Read the step before the action: [The per-rung flow](#the-per-rung-flow) before commit work,
   [Before any push](#before-any-push) before a push, from the file, not from memory.
 - Commit by the tool: a cycle's commits are made only by `vc-x1 cycle` and `vc-x1 rung`, the plan by
-  `cycle plan commit`, a rung by `rung commit`, and the end by `cycle close`
+  `cycle plan commit`, a rung by `rung commit` and its fixes by `rung squash`, and the end by
+  `cycle close`
   ([Committing vs pushing](#committing-vs-pushing)).
 - The ladder is the tool's: a rung is written once, as its heading under `#### Rungs`, and no
-  marker is typed, `rung next` marking a rung `(current)` in the working copy alone
-  ([Cycle-record](#cycle-record)).
+  marker is typed, `rung next` marking a rung `(current)` until the next `rung next`, its review
+  commit included ([Cycle-record](#cycle-record)).
 - The version is the project's: `vc-x1` never writes it, `--ver` running the project's own bump at a
   step's start, and it refuses a commit that leaves it unchanged when the config asks
   ([The per-rung flow](#the-per-rung-flow)).
@@ -280,8 +281,8 @@ A cycle's record is its `TODO.md > ## In Progress` block and nothing else, the c
   - `## In Progress` reads `_No cycle currently in progress._` between cycles.
   - Its ladder, each rung with its marker, is `zTOC.md`'s, made by the tool from the rung headings
     under `#### Rungs` and rewritten into every cycle commit, `(done)` computed from the cycle's
-    commits. `(current)` is the working copy's alone, written by `rung next` and cleared by the
-    rung's commit, so no commit's tree claims work not yet begun. The ladder is kept by the closing
+    commits. `(current)` is written by `rung next` and kept by the rung's review commit until the
+    next `rung next` marks it done, so no commit's tree claims work not yet begun or approved. The ladder is kept by the closing
     so the landmark holds it and replaced by the next opening
     ([zTOC format](agent-data/notes.md#ztoc-format)).
   - Every commit of a cycle is a rung's: a commit whose title is no rung heading is refused, so an
@@ -353,39 +354,42 @@ status` says where the cycle stands and which rung is next:
    ([Stop and ask](#stop-and-ask)).
 3. Rung subsection: write what this rung changed, conceptually, into its subsection under `####
    Rungs`.
-4. Validate: the validate task before every review, doc-only commits included. The full run may
-   rewrite files, a formatter's, so use validate fast while a review iterates. A failure is read
-   and its cause named before validation runs again, and a failure that does not repeat is a
-   finding, reported and given a Todo entry. A rung that changes the artifact then runs the
-   install task for the working copy's dev build, the one the validation passed on, so the review
-   runs the code under review, and again after each review fix's validation
+4. Review commit: the review is of a local commit, so the build reviewed names it. The first is
+   `vc-x1 rung commit -s b --body "..."`, its description written in
+   [Commit-body form](agent-data/prose.md#commit-body-form), read from the file first with its
+   specimen, [commit-model.md](agent-data/commit-model.md)
+   ([Commit description](#commit-description)), the rung kept `(current)`, and nothing pushed. Each
+   fix after it is folded in by `vc-x1 rung squash -s b`, which checks `@-` is the rung's review
+   commit first, the description kept unless the fix warrants new words. A local description can
+   still be changed before the Land, so it has no review of its own.
+5. Validate: the validate task before every review, doc-only commits included, run on the clean
+   `@` the commit or the squash left. The full run may rewrite files, a formatter's, so use
+   validate fast while a review iterates. A failure is read and its cause named before validation
+   runs again, and a failure that does not repeat is a finding, reported and given a Todo entry. A
+   rung that changes the artifact then runs the install task for the review commit's dev build, so
+   the review runs the code under review, its version naming `@-`'s commit, which every squash
+   rewrites, and install refusing a build made with edits in `@`
    ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). A bump changes the artifact,
    since `-V` prints the version, so a rung that bumps installs even when its code changes are
    outside the artifact. A rung has its own test and no more, the acceptance check being the
    closing's.
-5. Work review: stop before writing any description and say "please review", as its own message with
-   no title or body. The review is of the working-copy diff
-   ([jj basics](agent-data/jj.md#jj-basics)). Iterate over steps 2 through 5 until the user
-   approves, and the word approving says what follows the commit: "commit" commits and stops, so the
-   user reviews the commit, the ladder, and the Todos and says what is next, and "go" or "continue"
-   commits and starts the next rung.
-6. Describe: write the description in [Commit-body form](agent-data/prose.md#commit-body-form),
-   read from the file first with its specimen, [commit-model.md](agent-data/commit-model.md)
-   ([Commit description](#commit-description)). A local description can still be changed before
-   the Land, so it has no review of its own.
-7. Commit: after approval, the work and agent repos are committed and draft-pushed by
-   `vc-x1 rung commit -s b --push --body "..."`, a pair, its title the current rung's, the
-   approval covering the push ([Committing vs pushing](#committing-vs-pushing),
-   [A cycle is pushed by default](#a-cycle-is-pushed-by-default)). The opening is `vc-x1 cycle plan
-   commit -s b --push` and needs neither title nor body. A cycle made local drops `--push`. The
-   ladder is rewritten into the commit, the rung `(done)` and none current, so no marker is typed
-   or flipped, and `rung next` starts the next. The end is
-   `vc-x1 cycle close <target> -s b`, `--linear`, or `--squash` ([Cycle shape](#cycle-shape),
-   [Close-out](#close-out)). A rung that changes the artifact then installs its dev build again, so
-   the next rung runs the committed code, not the working copy's, and the cycle's own commands run
+6. Work review: say "please review", as its own message, the review being of the commit, `vc-x1
+   show -s b -r @-`. Iterate over steps 2 through 6, each fix a `rung squash`, until the user
+   approves, and the word approving says what follows: "commit" approves and stops, so the user
+   reviews the commit, the ladder, and the Todos and says what is next, and "go" or "continue"
+   approves and starts the next rung.
+7. Approve: a last `vc-x1 rung squash -s b` folds the session's tail into the pair, and `vc-x1
+   cycle push -s b` draft-pushes it, the approval covering the push
+   ([Committing vs pushing](#committing-vs-pushing),
+   [A cycle is pushed by default](#a-cycle-is-pushed-by-default)). Approving changes nothing in the
+   commit, so the commit approved is the one tested. The opening is `vc-x1 cycle plan commit -s b`
+   and needs neither title nor body, its review and approval a rung's. A cycle made local pushes
+   nothing. The next `rung next` marks the rung `(done)`, so no marker is typed or flipped. The end
+   is `vc-x1 cycle close <target> -s b`, `--linear`, or `--squash` ([Cycle shape](#cycle-shape),
+   [Close-out](#close-out)). Then, by step 6's word, the turn stops or the next rung begins at its
+   step 0, and a rung that changed the artifact runs the committed build, the cycle's own commands
    `vc-x1-dev`, strongly recommended
-   ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). Then, by step 5's word, the
-   turn stops or the next rung begins at its step 0.
+   ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)).
 
 ### Committing vs pushing
 
@@ -405,8 +409,9 @@ published only by a push ([why](agent-data/rationale.md#committing-vs-pushing)).
   one bookmark and `cycle land <target>` lands it once. `--bookmark [NAME]` makes or moves one
   first, the title's slug when bare: made when absent, moved forward when behind `@-`, asked about
   when sideways or ahead, `--yes` answering, and never a target, `main` among them.
-- `vc-x1 squash` continues a rung, folding the working copy into it. `squash --title --body` is the
-  sanctioned re-describe of `@-`. `vc-x1 commit` is the plain commit of a pair, for work outside a
+- `vc-x1 rung squash` continues a rung under review, folding the working copies into its review
+  commit after checking `@-` is it, and `vc-x1 squash` is the same fold unchecked, for a commit
+  outside a cycle. `squash --title --body` is the sanctioned re-describe of `@-`. `vc-x1 commit` is the plain commit of a pair, for work outside a
   cycle, and `commit -r REV --title --body` describes a commit made by hand.
 - A bare `jj commit` is asked for by name and is for local saves and [local ladder](#local-ladders)
   intermediates, which collapse before the rung commits. What the commands do is in
@@ -418,9 +423,10 @@ Each commit of a cycle is draft-pushed as it is made, so a copy is off the machi
 step, and the user decides when a cycle, a session, or a machine is local instead, the Land still
 taking its own approval ([why](agent-data/rationale.md#a-cycle-is-pushed-by-default)).
 
-- The default: every commit is `-s b --push`, `vc-x1 rung commit -s b --push` for a rung, a pair,
-  the agent commit holding the session to that moment, and the cycle's bookmark on `origin` from
-  the opening on. The approval of a commit, "commit", "go", or "continue", covers its draft push.
+- The default: every commit is a pair, `vc-x1 rung commit -s b` for a rung's review commit, the
+  agent commit holding the session to that moment, draft-pushed by `cycle push -s b` on its
+  approval, and the cycle's bookmark on `origin` from the opening on. The approval of a commit,
+  "commit", "go", or "continue", covers its draft push.
 - Local: the user's word makes a cycle or a session local, a flight's or a disconnected one's, and
   `custom.md` a machine, recorded as any bend is ([Rules](#rules)). A local cycle's commits stay on
   this machine until its Land, a draft push then being asked for.
@@ -447,8 +453,9 @@ taking its own approval ([why](agent-data/rationale.md#a-cycle-is-pushed-by-defa
 
 The title is a Conventional Commit, distinct within its cycle
 ([Commit titles and descriptions][cdd]). The body is in
-[Commit-body form](agent-data/prose.md#commit-body-form), two plain paragraphs: no version, file
-list, or deliberation ([why](agent-data/rationale.md#commit-description)).
+[Commit-body form](agent-data/prose.md#commit-body-form), the problem and the solution, the
+solution's list of what the commit does when it does several things: no version, file list, or
+deliberation ([why](agent-data/rationale.md#commit-description)).
 
 ### Pushing
 

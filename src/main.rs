@@ -148,7 +148,13 @@ fn cli_with_banner() -> clap::Command {
 }
 
 #[derive(Parser, Debug)]
-#[command(about = top_about(), max_term_width = 80)]
+#[command(
+    about = top_about(),
+    max_term_width = 80,
+    after_help = concat!(
+        "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md\n\
+         A cycle, by example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step")
+)]
 pub struct Cli {
     /// Version detail on stdout: -V the banner, -VV the full
     /// report (as `vc-x1 version`). Counted like -v/-vv.
@@ -621,7 +627,7 @@ pub(crate) enum Commands {
         --push publish it in the same invocation, as `vc-x1 push` would.\n\n\
         The diff and the description are reviewed before the commit, so the\n\
         push publishes what was reviewed. It stays on the machine unless\n\
-        --push asks, for a look at it by `vc-x1 show -s both @-` before\n\
+        --push asks, for a look at it by `vc-x1 show -s b -r @-` before\n\
         `vc-x1 push`. --local says so outright.\n\n\
         -r REV is the commit the description is for: `@` by default,\n\
         committed as the working copy, else `@-` or any draft below it,\n\
@@ -724,33 +730,49 @@ pub(crate) enum Commands {
     },
 
     /// Run a cycle's stages: plan, ladder, status, close, squash, land, ff, and push
-    #[command(long_about = "\
-        A cycle's stages, each a subcommand, beside `rung`'s acts: `plan\n\
-        start` makes the bookmark and writes the record, `plan commit`\n\
-        commits the plan, the opening, `rung next` and `rung commit` run\n\
-        each work rung, `close` makes the\n\
-        closing, `squash`, or `close --squash`, makes the cycle one commit\n\
-        instead, `land` lands\n\
-        it on a target, `ff` fast-forwards a target to it and nothing else,\n\
-        and `push` publishes what the\n\
-        cycle's state calls for. `ladder` rewrites zTOC.md's ladder from the\n\
-        rung headings, and `status` says where the cycle stands. A later\n\
-        stage chains as a flag, `cycle close --land main --push`.\n\n\
+    #[command(long_about = concat!("\
+        A cycle is one change, run on a bookmark of its own from its plan\n\
+        to its Land: an opening that commits the plan, the work in rungs,\n\
+        each one commit, and a closing, the ladder of them landed on a\n\
+        target, `main` by convention, or squashed to one commit first. Its\n\
+        record is TODO.md's `## In Progress`, and its ladder, each rung\n\
+        with its marker, is zTOC.md's.\n\n\
+        Its stages, each a subcommand, beside `rung`'s acts: `plan start`\n\
+        makes the bookmark and writes the record, `plan commit` commits the\n\
+        plan, the opening, `rung next`, `rung commit`, and `rung squash` run\n\
+        each work rung, `close` makes the closing, `squash`, or `close\n\
+        --squash`, makes the cycle one commit instead, `land` lands it on a\n\
+        target, `ff` fast-forwards a target to it and nothing else, and\n\
+        `push` publishes what the cycle's state calls for. `ladder`\n\
+        rewrites zTOC.md's ladder from the rung headings, and `status` says\n\
+        where the cycle stands. A later stage chains as a flag, `cycle\n\
+        close --land main --push`.\n\n\
         The version is the project's, and no stage writes it, `rung next\n\
         --ver` running the config's `[version] bump`. -R is optional and\n\
-        says where, a workspace or a plain repo.")]
+        says where, a workspace or a plain repo."),
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#cycle\n\
+             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step\n\
+             The terms: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#terminology"))]
     Cycle(cycle::CycleArgs),
 
-    /// Run a rung's acts: start the next, leave it, or commit it
-    #[command(
-        long_about = "A rung's acts, each a subcommand: `next` starts the next rung,\n\
-        the first not done, marking it `(current)` in the working copy's\n\
-        zTOC.md and with --ver setting the version by the config's\n\
-        `[version] bump`, `stop` clears the marker, and `commit` commits\n\
-        it, the ladder it carries marking it `(done)` and none current.\n\
-        The marker is the working copy's alone, so no commit's tree claims\n\
-        a rung not yet begun."
-    )]
+    /// Run a rung's acts: start the next, leave it, commit it, or fold a fix into it
+    #[command(long_about = concat!("\
+        A rung is one step of a cycle, one commit on its ladder, between the\n\
+        opening and the closing. Its title is a `##### ` heading under\n\
+        `#### Rungs` in TODO.md, the commit's title, and its subsection there\n\
+        says what it changed.\n\n\
+        Its acts, each a subcommand, in its order: `next` starts the next\n\
+        rung, the first not done, marking it `(current)` in zTOC.md, with\n\
+        --ver setting the version by the config's `[version] bump`,\n\
+        `commit` makes its review commit, the rung kept `(current)`, and\n\
+        `squash` folds each fix of the review into it. The draft push,\n\
+        `cycle push`, is the approval, and the next `rung next` marks it\n\
+        `(done)`, so no commit's tree claims a rung not yet begun or not yet\n\
+        approved. `stop` clears the marker, the edits left alone."),
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
+             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"))]
     Rung(cycle::rung::RungArgs),
 
     /// Retired: `land`, now `cycle land`, refused naming it.

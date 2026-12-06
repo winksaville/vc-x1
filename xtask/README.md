@@ -53,9 +53,9 @@ which Cargo profiles, is the phase's:
 `install` copies the binary a validation kept into cargo's bin directory, `$CARGO_HOME/bin` or
 `~/.cargo/bin`, and builds nothing, so the file placed is the one the tests ran.
 
-- It copies when the kept file's hash is still the recorded one and it was built from the working
-  copy's change, and refuses otherwise, naming the validation to run. An edit after the validation,
-  inside the same change, is not seen, so validate after the last edit.
+- It copies when the kept file's hash is still the recorded one and it was built clean from `@-`,
+  `@` empty then and now, and refuses otherwise, naming what to run. An edit after the validation
+  leaves `@` dirty, which is refused, so the build placed is the commit its version names.
 - `dev` is the default, so the plain name is replaced only by `install --release`.
 - The name is `install-names`' for the profile, else the binary's for `release` and
   `<bin>-<profile>` for any other, so a dev build sits beside the release.
@@ -64,11 +64,12 @@ which Cargo profiles, is the phase's:
 
 ## The build's provenance
 
-Every task that runs cargo passes `XTASK_BUILD_CHANGE`, the jj change id being built: the working
-copy's when it holds edits, else its parent's. A `build.rs` may compile it into a banner,
-rerunning when it changes. A commit keeps the working copy's change id, so committing rebuilds
-nothing, and the binary validated before a commit is the one installed after it. With no jj repo
-nothing is passed.
+Every task that runs cargo passes `XTASK_BUILD_COMMIT`, the commit id of `@-`, and
+`XTASK_BUILD_STATE`, `clean` when `@` is empty and `dirty` when it holds edits. A `build.rs` may
+compile them into a banner, `<version>+<commit>`, rerunning when they change. A squash rewrites
+`@-`, so each build of a review names the commit it was made from, and `install` refuses a dirty
+build, whose version would name a commit not holding what was built. With no jj repo nothing is
+passed.
 
 ## Settings
 
