@@ -312,10 +312,12 @@ fn not_at_origin(
     };
     let scope = if plain { "p" } else { "b" };
     // `-r` publishes the bookmark where it is, which `--bookmark` does
-    // only when it sits at the work `@-`.
+    // only when it sits at the work `@-`. A target not landed here is
+    // the work-repo's alone, so its push leaves the agent-repo out.
     let push = format!(
         "`vc-x1 cycle push -s {scope}` publishes it when it is a Land made here, and `vc-x1 push \
-         -s {scope} -r {onto}` when it is not"
+         -s {} -r {onto}` when it is not",
+        if plain { "p" } else { "w" }
     );
     let Some(remote) = remote else {
         return Ok(format!(
@@ -644,6 +646,7 @@ pub(crate) fn run(
             forced: crate::common::ForcedPush::Refuse,
             asked: false,
             dry_run: dry,
+            suggest_forced_push: None,
         };
         if !dry {
             match &pair {

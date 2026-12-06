@@ -468,6 +468,9 @@ fn after(
             &PushCycle {
                 running: c.rung.running.clone(),
                 agent,
+                // The squash rewrote pushed rungs, so its draft push is
+                // forced, asked about as the stage's --yes says.
+                forced: c.rung.forced,
             },
         ),
         None => Ok(()),

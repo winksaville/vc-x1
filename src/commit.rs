@@ -898,6 +898,7 @@ fn push_after(
         forced: params.forced,
         asked: false,
         dry_run: dry,
+        suggest_forced_push: None,
     };
     let nearest = |repo: &Path| crate::squash_push::current_bookmark(repo, "@-");
     let work_bookmark = match bookmark {
@@ -1001,6 +1002,7 @@ fn commit_agent(
             forced: crate::common::ForcedPush::Refuse,
             asked: false,
             dry_run: false,
+            suggest_forced_push: None,
         },
     )
 }

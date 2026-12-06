@@ -10,18 +10,24 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-- The cycle in flight is **feat: cycle ff is the step, land the sequence**, its ladder in `zTOC.md`,
-  four commits on its bookmark, all draft-pushed, at `0.85.41-3`, `vc-x1-dev` installed from the
-  last. The next rung is **fix: the close, not the land, makes the agent-repo commit**, started by
-  `rung next --ver 0.85.41-4`.
-- Every item of the hand-test bug file `~/tmp/bugs-test-vc-x1-cycle-squash.md` is filed: 7 to 10,
-  and 2's nit, in the land rung, 3 and 7's nit in the push rung, 2 fixed by rung 3, and 1, 4, 5,
-  6's edits, 8's rename, and 11 as Todos. Wink keeps the file while the bugs are worked.
-- Wink keeps the test leftovers (2026-12-05): `~/tmp/tv0`, its symlink, and its bare repos in
-  `~/tmp/remotes`, to be a base test workspace, and the bare repos of the gone
-  `~/tmp/tv0-38-4-d5a4`, and the dangling symlinks `-home-wink-tmp-tv0-85-26-1-c031` and
-  `-home-wink-tmp-tv0-85-26-2-9888` in `~/.claude/projects/`. The `t31-*` rename test workspaces
-  and their GitHub repos are gone.
+- The cycle in flight is **feat: cycle ff is the step, land the sequence**, its ladder in `zTOC.md`.
+  Rungs 0 to 4 are committed and draft-pushed. Rung 5, **fix: cycle push takes --force and checks
+  before it sends**, is the local `-s w` review commit `trtqzywxryqu` at `0.85.41-5`, unpushed,
+  `vc-x1-dev` installed from it, awaiting wink's approval: then its agent-repo commit, `commit -s a
+  --covers`, and the draft push of both. The next rung is **feat: a rung is reviewed as a local
+  commit, its version naming it**, the review workflow wink chose at rung 5 (2026-12-06).
+- The hand-test files are in `../test-repos/`, each item marked "(vc-x1 status: ...)" with where it
+  is filed or what fixed it:
+  - `bugs-test-vc-x1-cycle-squash.md` (vc-x1-dev 0.85.41-2 and -3): 2, 3, and 7's nit fixed, 7 to 10
+    and 2's nit in the land rung, and 1, 4, 5, 6, 8's rename, and 11 Todos.
+  - `findings-vc-x1.md` (tv0, vc-x1-dev 0.85.41-5+trtqzywxryqu): rung 5 passed, 1 and 3 in the land
+    rung, 2 in the next rung, and 4 a Todo.
+  Wink keeps the files while the bugs are worked.
+- The test workspace is `../test-repos/tv0`, its bare repos in `../test-repos/remotes`, its symlink
+  `-home-wink-data-prgs-rust-test-repos-tv0` in `~/.claude/projects/` (2026-12-06). `~/tmp` is empty,
+  so the symlinks `-home-wink-tmp-tv-0-56-25-0f754`, `-home-wink-tmp-tv-0-85-25-0f754`,
+  `-home-wink-tmp-tv-0-85-25-5-1ead2`, `-home-wink-tmp-tv0-85-26-1-c031`, and
+  `-home-wink-tmp-tv0-85-26-2-9888` there dangle, wink's to remove.
 - The checkout `../vc-x1-messages` was found at a detached `b1af8df`, one behind its `origin/main`,
   and left as found.
 - The messages: our `m-13-3`, `m-14-1`, and `m-15-1` were pushed. `m-15-1` owes a line giving the
@@ -35,9 +41,10 @@ acquaint, acted on, and reset to `_None._` by the reader.
   cycles first, each its own cycle under a Conventional title, then the proposal as one commit.
   They are the `## Todo` entries above the proposal's, in order, set by **chore: the Todo is
   ordered for agent-files v0.3.1**, and **feat: vc-x1 desc describes a pair in an editor** joined
-  them, just above the proposal, at wink's word (2026-12-02).
+  them at wink's word (2026-12-02), and **feat: bookmark list says each bookmark's standing and
+  role** just above the proposal (2026-12-06).
 - **feat: init copies a file set and finishes what it starts**'s closing was not reviewed before
-  its commit, by wink's word, so his review of it, the `README.md` sections **The file set** and
+  its commit, by wink's word, so wink's review of it, the `README.md` sections **The file set** and
   **A directory a Claude Code session was started in** among it, comes after the Land, and a fix
   is a cycle on top.
 - Wink's hand test of that cycle, outside the agent's sandbox: `vc-x1-dev init ../hello`, with
@@ -48,11 +55,6 @@ acquaint, acted on, and reset to `_None._` by the reader.
   at a directory holding a jj user (`[user] name` and `email` in `.config/jj/config.toml`), so
   `init`'s symlink lands there: `HOME=<scratch>/home XDG_CONFIG_HOME=<scratch>/home/.config
   scripts/cycle-rehearsal.sh <scratch>/run`.
-- Wink's test workspaces `~/tmp/tv-0-85-25-5-1ead2` and `~/tmp/tv0-85-26-9-37bc`, with their
-  symlinks in `~/.claude/projects/` and bare repos in `~/tmp/remotes`, are **feat: the new cycle
-  flow**'s hand test, wink's to run outside the agent's sandbox: `vc-x1-dev repo delete -s b
-  --dry-run <dir>`, then `--local-repos --yes`. `~/tmp/t29-3-8c8d` is **feat: init copies a file
-  set and finishes what it starts**'s, made at its `agent-files` rung's review.
 
 ## In Progress
 
@@ -383,15 +385,51 @@ moves bookmarks.
 * The land's own agent-repo commit stays until the land rung, finding nothing to do after a `-s b`
   close. A `-s w` close still leaves the agent-repo uncommitted, which `cycle ff` refuses.
 
-##### fix: cycle push checks first and says what it left
+##### fix: cycle push takes --force and checks before it sends
 
-The push's checks, the target's and the agent `main`'s standing against `origin`, are a function a
-sequence runs before its first step, and a push refused or failed says what was left and the way
-on, the forced agent push after a squash named, `push -s a main --yes`. `cycle push` says it would
-ask before a forced draft push "unless --yes" and refuses `--yes`, so it takes `--yes`, a forced
-push the user approved, the draft push after a squash among them. A refusal naming the push of a
-target not landed here gives the target's own scope, `push -s w -r <target>` for a work-repo
-bookmark, not `-s b`.
+`cycle push` refused a draft push that would be forced, a squash's among them, and had no flag to
+allow it, though its dry run said "unless --yes". Its checks ran inside its sends, so the coming
+land sequence could not run them first, and a refusal or a failure said nothing of what was pushed
+and what was not.
+
+- **`--force`**: a draft push that would be forced is asked about at a terminal, and `--force`
+  allows it. Without either, the refusal names `cycle push -s b --force`. A target's own push is
+  never forced. The agent `main`'s push with it is handled like a draft's, and a Land's publish
+  refuses it, naming `--force`. The other push commands keep `--yes` until the `--force` Todo.
+- **Checks before sends**: `push_check` makes every refusal and answers every question, the agent
+  `main`'s move to its partner included, and sends nothing. `push_run` then sends, as `cycle ff` is
+  `check` then `run`. Beneath it, a push of both repos is `check_pair` then `send_pair`.
+- **What is left**: an agent push that fails after the work-repo's says the work bookmark went and
+  the agent `main` didn't, naming `vc-x1 push -s a main`, with `--yes` when it's forced. A failed
+  delete of the cycle's bookmark on `origin` names `bookmark delete <NAME> --push`.
+- **Scope in suggestions**: a target not landed here belongs to the work-repo alone, so the
+  suggestions say `push -s w -r <target>`, or `-s p` in a plain repo.
+- The README's Land paragraph, which rung 4 left saying the trailers are updated, now says they
+  land as made.
+
+##### feat: a rung is reviewed as a local commit, its version naming it
+
+(Inserted by wink, 2026-12-06.) A rung's review was of the working copy, and its build's version
+carried the working copy's change id, which no edit changes, so every build of a review printed one
+version and what was tested was not known for certain. From **fix: cycle push takes --force and
+checks before it sends** on, the review is of a local work commit: `rung commit -s w --body "..."` makes it, each fix is folded in by
+`vc-x1 squash -s w`, its description kept unless the fix warrants new words, nothing is pushed,
+and on the user's approval the agent-repo commit covering it is made and the draft pushed.
+
+- The version embeds the commit id of `@-`, which every squash changes, so each review iteration
+  has its own version and the commit approved is the one tested.
+- A rung committed for review is not `(done)` until its approval, the ladder saying it is under
+  review.
+- The approval is one command, the covering agent-repo commit and the draft push, as `rung commit
+  -s a --push` would make it.
+- An install from a dirty `@` is refused, since its version would name a commit not holding what
+  was built: **fix: install from a dirty @** folds in here, or is dropped.
+- The per-rung flow in the agent-files says it, tried locally first.
+- The hints `commit` and `squash` print to review what they made, `vc-x1 show -s work @- -R ...`
+  and its kind, name the retired positional and fail: they say `show -r @- -R ...`, `-s work` left
+  out as the default. The pair's, after `cycle plan commit` and `rung commit` with `-s b`, names
+  `@`, the new empty working copy, where the commit made is `@-` (tv0 findings 2, 2026-12-06). Whether `show` defaults to `@-`, `@` being the empty working copy in a
+  review, is left for later (wink, 2026-12-06).
 
 ##### fix: install refuses a binary a merge's tree outdates
 
@@ -416,13 +454,17 @@ the conversion, a trapezoid and its target, the edits that would correct it in t
 
 - A local Land fast-forwards a target that is not on `origin`, the published check being the
   push's, `--push`'s alone, where today it refuses "is not on origin, so a Land has nothing
-  published to fast-forward from".
+  published to fast-forward from". Found again in tv0 by vc-x1-dev 0.85.41-5 on `bug5-target`
+  (findings 1, 2026-12-06), where the refusal's first suggestion, `cycle push -s b` "when it is a
+  Land made here", reads oddly before any Land is made: a refusal kept for `--push` says why.
 - `-h` names both ends: the target fast-forwarded to the cycle's bookmark, the slug of the title in
   `TODO.md > ## Closed` or `--bookmark NAME`, which is then deleted, and points at `--dry-run`, which
   prints the resolved source. The source may be given, `cycle land <target> [REV]`, as `cycle ff`
   takes it.
 - The install hint is read from `CONTRIBUTING.md > ## Tasks`, and left out when the project has no
-  install task, where today it names `cargo xtask install --release` in every project.
+  install task, where today it names `cargo xtask install --release` in every project. `cycle
+  close --squash`'s "run `cargo xtask validate`, then `cargo xtask install`, again" is read the
+  same way: tv0, whose one member is `xtask`, has neither (findings 3, 2026-12-06).
 - The Land ends with a labelled list in place of commands in sentences, the undo given in the
   workspace's scope, `-s w` in a dual one, not `-s p -R <path>`, and the cleanup saying it removes
   the bookmark from `origin` too, so the undo's "locally" reads against it:
@@ -1017,6 +1059,33 @@ private. `AGENTS.md > custom.md` calls it one machine's today, and vc-x1's own i
   what is one person's or one machine's.
 - **Acceptance check**: `AGENTS.md > custom.md` and its rationale say committed or ignored,
   vc-x1's `custom.md` is tracked, and `agent-files copy` copies it only with `-c`.
+
+### feat: bookmark list says each bookmark's standing and role
+
+(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06.) `bookmark` makes,
+moves, renames, and deletes, and has no verb to read with, so a look is `jj bookmark list` in each
+repo, which says neither whether a push would add commits or be forced nor what a bookmark is to
+the cycle.
+
+- **Solution**, open: `vc-x1 bookmark list`, a line per bookmark, its name, short change id,
+  standing, and commit title, an optional name or glob positional, and `--all` taking in the
+  bookmarks on `origin` alone, as `bookmark delete --push` leaves to clean up.
+  - **Both repos**: `-s b` lists the work-repo's and the agent-repo's, grouped by repo.
+  - **Standing**: against `origin`, as `push.rs` computes it, New, UpToDate, Ahead, Behind(n), or
+    Diverged(n), so whether a push adds commits or is forced is seen before it is tried.
+  - **Role**: the open cycle's draft bookmark, a target holding landed work not yet published, the
+    `push -s w -r <target>` case, and one on `origin` alone.
+  - **The default scope**, open: most commands default to `-s b`, `SCOPE_DEFAULT`, and the
+    `bookmark` verbs and `status` to `-s w`, so whether a reading verb follows `bookmark`'s or
+    `b`'s is decided here, a built-in default, with the default's inconsistency in **feat: the help
+    lists in alphabetical order and names each command's scopes**. A default a repo or a user
+    configures is **feat: a command's defaults are configured per repo and per user**, after the
+    proposal, its prototype this command's `-s`.
+- **The proposal**: ranked above **agent-files(proposal): v0.3.1** at wink's word (2026-12-06), so
+  the proposal's acquaint repo check names `vc-x1 bookmark list -s b` for "not up to date" and "work
+  off `main`", a vc-x1 command in place of a look in each repo.
+- **doctor**: **feat: vc-x1 doctor finds and converts outdated forms** finds a bookmark under an old
+  slug by this list and a filter.
 
 ### agent-files(proposal): v0.3.1
 
@@ -1759,7 +1828,105 @@ every workspace naming them keeps the old path, and its fetches and pushes fail.
 - **Solution**, open: a move for the remotes, or a command that points each repo's `origin` at
   where its remote now is, both repos under `-s b`, by `jj git remote set-url`, shown first and
   run on the user's word. Several test repos may share one REMOTES, so each workspace naming it
-  is updated.
+  is updated. It may be a case of **feat: vc-x1 doctor finds and converts outdated forms**, which
+  finds an `origin` url naming a path that does not exist.
+
+### feat: a forced push is asked for by --force, and a protected bookmark refuses it
+
+(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06.) A push only adds
+commits, and a forced one drops commits from `origin`, which the user must know they are doing.
+`--yes` names how a question is answered, not what it does, and answers unrelated questions: a
+forced push on `push`, `cycle push`, `rung commit --push`, and `cycle close --push`, the rewrite of
+agent commits `main@origin` reaches on `close --squash`, and `push`'s list of what to send. A forced
+push is needed, since mistakes happen, but on a target, `main` or a release branch, it should
+rarely if ever be done: a public repo's contributions land as a fast-forward or a merge, and a bad
+commit there is undone by a revert, never by a rewrite.
+
+- **Solution**, open:
+  - **`--force`**: a forced push is made by `--force` alone, as git names it, refused without it,
+    the refusal saying what is lost, and `--yes` kept for the questions that drop nothing, its
+    forced meaning deprecated with a warning naming `--force`. Whether the prompt at a terminal
+    stays is decided here. `cycle push` has `--force` already, from **fix: cycle push takes
+    --force and checks before it sends**, and the rest follow it.
+  - **The consequences said**: the refusal lists each commit `origin` would drop, its id and title,
+    and whether it is held locally. We think jj's push refuses a remote bookmark that moved since
+    it was last fetched, git's `--force-with-lease`, so every commit dropped is one we hold: this
+    is confirmed first.
+  - **An undo**: a forced push puts a backup bookmark on the commit it moved from, local or pushed,
+    and prints the undo, the push of that commit back, itself refused when `origin` moved since.
+    jj's operation log holds it already on this machine until a `jj util gc`, so the bookmark is
+    for another clone or after one. The agent `main` is forced after every `squash-push`, so the
+    backups need a policy: work-repo bookmarks alone, the last N, or deleted at the next Land.
+  - **Protected bookmarks**: a configured set, `main` and `release/*` for one, that `--force` does
+    not touch, the refusal naming a revert, a deliberate override kept for an emergency. The
+    host's branch protection is the guard that holds for everyone, since vc-x1 cannot stop a raw
+    `git push --force`, so `init` recommends it for a public repo, or a check reports it.
+  - **The agent-files**: an agent never forces a protected bookmark, and forces a draft only on the
+    user's word, as now.
+- Where force is legitimate: a cycle's draft bookmark before its Land, the agent-repo, and a fork.
+  A Land's publish already never forces, and **fix: cycle push takes --force and checks before it
+  sends** splits a draft's push, which may force, from a target's, which does not.
+
+### fix: a bookmark's slug collapses a run of dashes
+
+(From tv0's findings 4, testing **feat: cycle ff is the step, land the sequence**, 2026-12-06.) A
+cycle's bookmark is its title's slug, `anchor_slug`, the heading-anchor algorithm, so a title with
+`--` in it, `test: vc-x1 cycle push --force`, gives `test-vc-x1-cycle-push---force`.
+
+- **Solution**, open: a bookmark slug of its own that collapses a run of dashes to one and trims
+  them at the ends, the anchor slug kept for the links, which must match the renderer's. Every
+  place that derives the cycle's bookmark from the title, a dozen, calls the one function, so a
+  name made and a name looked up agree. No lookup knows the old slug: the fix lands with no
+  affected cycle open, one being closed or renamed first, and a later one is converted by **feat:
+  vc-x1 doctor finds and converts outdated forms**, a failed lookup naming it.
+
+### feat: vc-x1 doctor finds and converts outdated forms
+
+(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06.) A form the tool
+retires, a slug, a remote's path, a record's shape, is left behind in the few workspaces made
+before, and a lookup that knew every old form would carry the fallback forever.
+
+- **Solution**, open: `vc-x1 doctor` reports what in the workspace is outdated, and `--fix`
+  converts it, a push it needs named for the user to run, as any push takes approval. It runs on
+  demand, not at every startup: acquaint runs it with the repo check, and a lookup that fails names
+  it. Only it knows the old forms. Its first cases:
+  - A cycle's bookmark under the old slug, from **fix: a bookmark's slug collapses a run of
+    dashes**, renamed locally and, when draft-pushed, on `origin` by the push it names.
+  - A remote's moved path, from **fix: a moved test repo's remotes are updated**: an `origin` url
+    naming a path that does not exist, and where it now is.
+  - Later: an agent-files version behind the adopter's, a record of an older shape, a
+    `.vc-config.md` missing a key a newer version expects.
+
+### feat: a command's defaults are configured per repo and per user
+
+(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06, split from **feat:
+bookmark list says each bookmark's standing and role**.) A command's defaults are built in, and
+they disagree, most commands `-s b` and the `bookmark` verbs and `status` `-s w`, with no way for a
+repo or a user to set their own.
+
+- **Solution**, open: prototyped on `bookmark list`'s `-s`, its resolver written to serve every
+  command, then rolled out, taking in the default-scope question of **feat: the help lists in
+  alphabetical order and names each command's scopes**. `bookmark list` is new, so the prototype
+  changes no existing behavior.
+  - **Layers**: as git's config, each over the one before: the built-in default, the repo's in a
+    committed `[defaults]` table of `.vc-config.md` keyed by command path, `"bookmark list" = {
+    scope = "b" }`, the user's in a file not committed, and the command line. `custom.md` is prose
+    for agents, not the tool's config.
+  - **The built-in defaults stay per command**: one universal default does not fit, since `status`
+    defaults to `w` because the agent-repo's `@` always holds the session's data, so `-s b` would
+    always read dirty. Each built-in is simple, an exception says why, and configuration is for
+    taste, not correctness.
+  - **An allowlist**: scope and output format, perhaps `--dry-run`, and never `--force`, `--yes`, or
+    `--push`, since a configured approval defeats the per-push approval.
+  - **Said where it came from**: a configured default makes a command mean different things in
+    different repos, so the command prints the source of a defaulted value, "`-s b` (from
+    .vc-config.md)", and the agent-files keep the agent naming the scope anyway, configuration
+    being the user's at the keyboard.
+  - **Implementation**: clap's defaults are fixed at build, so a configurable flag is an
+    `Option<T>` a resolver fills after parsing, the command line, then the user, then the repo,
+    then the built-in, one key per command path and flag. The help says "[default: w,
+    configurable]", since the effective default in it means reading the config before clap builds
+    the help.
 
 ### feat: a cycle continues on the branch of a closed draft
 

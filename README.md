@@ -2240,18 +2240,23 @@ naming the fix, since every agent commit moves it and the fast-forward moves the
 bookmark or its flags worked out:
 
 - A cycle in progress, or closed and not landed, is a draft: its bookmark is pushed, with its pair
-  when it is at the work `@-`.
+  when it is at the work `@-`. A draft push that would be forced, a pushed rung rewritten, a
+  squash's among them, is asked about, `--force` allowing it.
 - A cycle landed here: the target its landmark is on, the one such bookmark not where its
-  `origin` is, is published, and the cycle's bookmark is deleted on `origin` when it is there.
-  Several such bookmarks are refused, naming them.
+  `origin` is, is published, and the cycle's bookmark is deleted on `origin` when it is there. A
+  target's push is never forced, and the agent `main`'s with it is asked about as a draft's is.
+  Several such bookmarks are refused, naming them and `push -s w -r <target>`.
 - Nothing to publish is said, and exits 0.
 
-`-s` is `b` or `p`, the workspace's by default, `w` alone being refused as it is for a Land.
+Every check is made before anything is sent, so a refusal leaves both repos as they were, and an
+agent push that fails after the work-repo's says what went and what was left, with the command
+that sends the rest, `push -s a main`, `--yes` added when it is forced. `-s` is `b` or `p`, the
+workspace's by default, `w` alone being refused as it is for a Land.
 
 The agent commit a Land makes carries the last commit's text and one `ochid:` per work commit
-naming the agent `@`, oldest first, none when every rung is a pair. The links the cycle's commits
-carry are then updated by the pass [`trailers`](#trailers) runs, so a commit that links by an
-older `ocid:` or `pcid:` gets `orepo:` in their place, trees checked unchanged. A conflicted last
+naming the agent `@`, oldest first, none when every rung is a pair or a `-s b` commit covered the
+`-s w` rungs. The links the cycle's commits carry are landed as made, and a commit that still
+links by an older `ocid:` or `pcid:` is restamped by [`trailers`](#trailers). A conflicted last
 commit is not landed.
 
 `--skip local|remote|both` keeps that side of the cycle's bookmark, and with no `--push` the
