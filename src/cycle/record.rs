@@ -473,7 +473,9 @@ pub(crate) fn ladder_of(
     if !strays.is_empty() {
         return Err(format!(
             "{} on the cycle's branch match no rung under `#### Rungs`, and every commit of a \
-             cycle is a rung's: {}",
+             cycle is a rung's: {}. A rung retitled after its commit takes the new heading when \
+             the commit is re-described to it, `vc-x1 squash -s <SCOPE> --title --body` for \
+             the work @-",
             if strays.len() == 1 {
                 "a commit's title".to_string()
             } else {
@@ -610,11 +612,54 @@ pub(crate) fn has_done(text: &str) -> bool {
 }
 
 /// The rung marked `(current)` in the workspace at `root`, read from
-/// its `zTOC.md`.
+/// its `zTOC.md`, and carried through a retitle as [`carried`] does, so
+/// every stage sees the heading the marker now belongs to.
 pub(crate) fn current_rung(root: &Path) -> Result<Option<String>, String> {
     let p = root.join(LADDER_FILE);
     let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-    Ok(current_of(&text))
+    let Some(current) = current_of(&text) else {
+        return Ok(None);
+    };
+    let rungs = std::fs::read_to_string(root.join(RECORD))
+        .ok()
+        .and_then(|todo| rung_titles(&todo).ok());
+    Ok(Some(match rungs {
+        Some(rungs) => carried(&ladder_titles(&text), &rungs, &current).unwrap_or(current),
+        None => current,
+    }))
+}
+
+/// The titles of the rungs of the ladder in `zTOC.md`'s `text`, in its
+/// order, marked or not.
+fn ladder_titles(text: &str) -> Vec<String> {
+    section(text, LADDER).map_or_else(Vec::new, |(start, end)| {
+        text[start..end]
+            .lines()
+            .filter_map(rung_parts)
+            .map(|(_, title)| title.to_string())
+            .collect()
+    })
+}
+
+/// The heading a `(current)` marker on `current` moves to when its rung
+/// was retitled: `current` is no heading of `rungs` but a rung of the
+/// ladder `ladder`, exactly one heading is new to the ladder and one
+/// rung gone from it, `current` that one, and the new heading is at its
+/// position. `None` otherwise, the marker then dropped as before.
+fn carried(ladder: &[String], rungs: &[String], current: &str) -> Option<String> {
+    if rungs.iter().any(|r| r == current) {
+        return None;
+    }
+    let gone: Vec<usize> = (0..ladder.len())
+        .filter(|&i| !rungs.contains(&ladder[i]))
+        .collect();
+    let new: Vec<usize> = (0..rungs.len())
+        .filter(|&i| !ladder.contains(&rungs[i]))
+        .collect();
+    match (gone.as_slice(), new.as_slice()) {
+        ([g], [n]) if g == n && ladder[*g] == current => Some(rungs[*n].clone()),
+        _ => None,
+    }
 }
 
 /// Whether `line`, a left-margin bullet, is a rung by the ladder's
@@ -675,8 +720,18 @@ pub(crate) fn plan_ladder(
         std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))
     };
     let todo = read(RECORD)?;
-    let ladder = ladder_of(&cycle_title(&todo)?, &rung_titles(&todo)?, commits, current)?;
+    let mut ladder = ladder_of(&cycle_title(&todo)?, &rung_titles(&todo)?, commits, current)?;
     let old = read(LADDER_FILE)?;
+    if let (Some(was), Some(now)) = (current_of(&old), current)
+        && was != now
+        && ladder_titles(&old).contains(&was)
+        && !rung_titles(&todo)?.contains(&was)
+    {
+        ladder.findings.push(format!(
+            "the rung marked (current), '{was}', is retitled '{now}', so the marker is carried \
+             to it"
+        ));
+    }
     let text = written_ladder(&old, &ladder.lines)?;
     let edit = (text != old).then(|| FileEdit {
         path: root.join(LADDER_FILE),
@@ -1140,6 +1195,21 @@ The last cycle's record.
             err.contains("none") && err.contains("not an opening"),
             "{err}"
         );
+    }
+
+    /// A marker is carried only when one rung is retitled, at its own
+    /// position, the marked one, and is otherwise left as it is.
+    #[test]
+    fn the_marker_is_carried_through_one_retitle() {
+        let ladder = titles(&["o opening", "a", "b", "o closing"]);
+        let renamed = titles(&["o opening", "a2", "b", "o closing"]);
+        assert_eq!(carried(&ladder, &renamed, "a").as_deref(), Some("a2"));
+        assert_eq!(carried(&ladder, &ladder, "a"), None, "no retitle");
+        assert_eq!(carried(&ladder, &renamed, "b"), None, "not the marked one");
+        let two = titles(&["o opening", "a2", "b2", "o closing"]);
+        assert_eq!(carried(&ladder, &two, "a"), None, "two retitled");
+        let moved = titles(&["o opening", "b", "a2", "o closing"]);
+        assert_eq!(carried(&ladder, &moved, "a"), None, "moved too");
     }
 
     /// The bookmark's names are the slug of the title, then of the title

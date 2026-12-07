@@ -3767,6 +3767,51 @@ mod tests {
         assert!(!closed.contains("(current)"), "{closed}");
     }
 
+    /// A current rung's heading retitled keeps its `(current)` marker,
+    /// carried to the new heading, so `rung commit` commits it under the
+    /// new title; a committed rung retitled is refused, naming the
+    /// re-describe, and done once its commit carries the new heading.
+    #[test]
+    fn a_retitled_rung_keeps_its_marker() {
+        let fx = planned("cycle-rung-retitled");
+        run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the plan committed");
+        rung(&fx.work, &["next"]).expect("the work rung started");
+        let retitle = |from: &str, to: &str| {
+            let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+            fs::write(
+                fx.work.join("TODO.md"),
+                todo.replace(&format!("##### {from}\n"), &format!("##### {to}\n")),
+            )
+            .expect("write");
+        };
+        retitle("feat: one rung", "feat: a rung renamed");
+        run(&fx.work, &["ladder"]).expect("laddered");
+        assert_eq!(
+            ladder_lines(&fx.work)[1],
+            "- 1 (current) [feat: a rung renamed](TODO.md#feat-a-rung-renamed)"
+        );
+        fs::write(fx.work.join("work.txt"), "work\n").expect("write");
+        rung(&fx.work, &["commit", "-s", "b", "--body", "Why.\n\nHow."]).expect("the rung");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a rung renamed");
+
+        retitle("feat: a rung renamed", "feat: a rung renamed again");
+        let err = run(&fx.work, &["ladder"]).unwrap_err();
+        assert!(
+            err.contains("'feat: a rung renamed'") && err.contains("--title --body"),
+            "{err}"
+        );
+        jj_ok(
+            &fx.work,
+            &["describe", "-r", "@-", "-m", "feat: a rung renamed again"],
+        );
+        run(&fx.work, &["ladder"]).expect("laddered");
+        assert_eq!(
+            ladder_lines(&fx.work)[1],
+            "- 1 (current) [feat: a rung renamed again](TODO.md#feat-a-rung-renamed-again)",
+            "committed and under review"
+        );
+    }
+
     /// `TODO.md` is the ladder's source: with the cycle's bookmark not
     /// made, the ladder is made with no rung done, and refused when the
     /// ladder there has one done, which it would lose.

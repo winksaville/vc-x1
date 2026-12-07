@@ -145,6 +145,11 @@ heading, by `vc-x1 squash --title`, is `(done)`.
 - The bookmark is found, not stored: **feat: the bookmark is made first** would store its name in
   the record, a second copy that a rename must also follow. Finding it from the opening commit
   needs none, and a `--bookmark` given still wins.
+- A delegation (wink, 2026-12-07, during **fix: cycle ladder carries the current marker through a
+  retitle**): "complete the cycle, except for landing on main". It covers the reviews and approvals
+  of that rung and every rung after it, their draft pushes, the acceptance check, and the closing
+  commit and its draft push. It does not cover the Land, its publish, or the install, each wink's
+  word.
 - A rung's retitle needs no command: its heading is edited, `cycle ladder` carries its marker, and
   a committed rung is re-described by `squash --title`, the sanctioned re-describe, so `cycle
   retitle` is the cycle's alone.
@@ -199,6 +204,16 @@ winning.
 A current rung's heading retitled drops its `(current)` marker with a warning. The ladder carries
 it to the heading at the old one's position when exactly one heading is new and one gone, saying
 so.
+
+* The marker is kept in `zTOC.md` by title, so a heading retitled under it left it naming no rung,
+  and the ladder dropped it.
+  - `current_rung`, which every stage reads the marker through, carries it to the new heading when
+    exactly one heading is new to the ladder and one rung gone from it, the marked one, at the same
+    position, so `rung commit` commits the rung under its new title and `cycle close` sees it.
+  - The ladder's rewrite says so, a finding naming both titles.
+* A committed rung retitled was refused as a commit no rung matches, with no way on named.
+  - The refusal names it: the commit re-described to the new heading, `vc-x1 squash --title
+    --body` for the work `@-`, and the rung is then done, or current while under review.
 
 ##### feat: cycle retitle renames the cycle and its references
 
