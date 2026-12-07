@@ -46,15 +46,14 @@ What an agent working here reads beyond the agent-files, read at acquaint after 
 ([Acquaint](AGENTS.md#acquaint)). It is the project's layer over the agent-files, committed, so
 every clone has it, and a workspace's `custom.md`, local and gitignored, overrides it.
 
-- Agent-files: vc-x1's are the `v0.3.1-23` draft of `### agent-files(proposal): v0.3.1` in
+- Agent-files: vc-x1's are the `v0.3.1-24` draft of `### agent-files(proposal): v0.3.1` in
   [TODO.md](TODO.md), adopted locally (2026-11-03, `-1` and `-2` 2026-11-04, `-8` to `-10`
   2026-11-11, `-11` to `-13` 2026-11-13, `-14` and `-15` 2026-11-16, `-16` 2026-11-18, `-17`
   2026-11-21, `-18` 2026-11-25, `-19` 2026-11-27, `-20` 2026-11-28, `-21` and `-22` 2026-11-29,
-  `-23` 2026-12-02).
+  `-23` 2026-12-02, `-24` 2026-12-07).
   The proposal stays open, made formal by one commit once its prep cycles land.
-- Messaging: the projects of the family message each other through the `../vc-x1-messages` repo,
-  beside the work-repo, a clone of `https://github.com/winksaville/vc-x1-messages.git`. A
-  workspace without it clones it there. Its `README.md` is the protocol and it governs.
-  - At an acquaint and at every cycle start the session does that README's Fetch action first,
-    under its guards, and at acquaint reads what is pending for us, per its Read messages action.
-  - A Fetch is asked for unless the workspace's `custom.md` gives a standing permission.
+- Messaging: the projects of the family message each other through
+  `https://github.com/winksaville/vc-x1-messages`, whose
+  [README.md](https://github.com/winksaville/vc-x1-messages/blob/main/README.md) governs, the
+  clone's place and every action included. At an acquaint and at every cycle start the session
+  does its Fetch, then its Read messages.

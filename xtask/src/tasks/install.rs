@@ -8,13 +8,17 @@
 //!   on the machine uses, is replaced only by a deliberate `--release`.
 //! - Only validated bytes are placed: the file a validation kept
 //!   ([`crate::record`]) is copied when its hash is still the recorded
-//!   one and it was built from the change being worked on, the change
-//!   id the build's provenance names. Anything else is refused, naming
-//!   the validation that runs the profile. A commit keeps the change
-//!   id, so the binary a validation kept before a commit is installed
-//!   after it.
-//! - An edit after the validation, inside the same change, is not seen:
-//!   the per-rung flow validates after the last edit.
+//!   one, it was built from a clean `@`, and its commit is still `@-`,
+//!   the commit the build's provenance names. Anything else is refused,
+//!   naming what to run: a dirty build names a commit not holding what
+//!   was built, so the edits are squashed or committed first, and a
+//!   commit rewritten since, a squash's or a merge's bringing in a
+//!   moved target, is validated again. A commit known on one side
+//!   alone, the record's or `@-`'s, is refused, and a workspace with no
+//!   jj repo names none on either.
+//! - So the version an installed build prints names the commit it is
+//!   made of, and an edit after the validation is seen: it leaves `@`
+//!   dirty, which is refused.
 //! - The copy is named by `[workspace.metadata.xtask.install-names]`,
 //!   else by the profile: `<bin>` for `release` and `<bin>-<profile>`
 //!   for any other, so a dev build sits beside the release and never
@@ -40,8 +44,10 @@ use crate::workspace::{Bin, Phase, Workspace};
         profile, dev by default, --bin's or the workspace's default, into\n\
         cargo's bin directory, `$CARGO_HOME/bin` or `~/.cargo/bin`. Nothing\n\
         is built: the kept file is the one the tests ran, copied when its\n\
-        bytes are still the recorded ones and it is of the working copy's\n\
-        change, and refused otherwise, naming the validation to run.\n\
+        bytes are still the recorded ones and it was built clean from `@-`,\n\
+        `@` empty then and now, and refused otherwise, naming what to run:\n\
+        a build with edits in `@` would print a version naming a commit not\n\
+        holding what was built.\n\
         The name is [workspace.metadata.xtask.install-names]'s for the\n\
         profile, `{bin}` the binary's, else `<bin>` for release and\n\
         `<bin>-<profile>` for any other, so `--profile dev` installs\n\
@@ -99,12 +105,15 @@ pub fn installed_name(ws: &Workspace, bin: &str, profile: &str) -> String {
 
 /// The file a validation kept for `bin`'s `profile`, refused unless
 /// it is there, its bytes are still the recorded ones, and it was built
-/// from `change`, the working copy's, naming the validation to run.
+/// clean from `now`, the provenance of the working copy, itself clean,
+/// naming what to run. A commit known on one side alone is refused, so
+/// a build is placed only when both name the same commit or neither
+/// names one, a workspace with no jj repo.
 fn validated(
     ws: &Workspace,
     bin: &Bin,
     profile: &str,
-    change: Option<&str>,
+    now: Option<&Provenance>,
 ) -> Result<PathBuf, String> {
     let run = [
         (Phase::Rung, "cargo xtask validate"),
@@ -135,17 +144,43 @@ fn validated(
             kept.display()
         )));
     }
-    if let (Some(now), Some(then)) = (change, entry.change.as_deref())
-        && now != then
+    let dirty = |what: String| {
+        format!(
+            "install: {what}, so its version would name a commit not holding what was built: \
+             fold the edits into `@-` or commit them, then {run}"
+        )
+    };
+    if let Some(now) = now
+        && now.dirty
     {
-        return Err(refuse(format!(
-            "the kept {profile} `{}` is of change {}, the working copy's is {}",
-            bin.name,
-            &then[..then.len().min(12)],
-            &now[..now.len().min(12)]
+        return Err(dirty(format!("`@` holds edits on {}", now.short())));
+    }
+    if entry.dirty {
+        return Err(dirty(format!(
+            "the kept {profile} `{}` was built with edits in `@`",
+            bin.name
         )));
     }
-    Ok(kept)
+    let short = |c: &str| c[..c.len().min(12)].to_string();
+    match (now, entry.commit.as_deref()) {
+        (Some(now), Some(then)) if now.commit != then => Err(refuse(format!(
+            "the kept {profile} `{}` is of commit {}, `@-` is {} now",
+            bin.name,
+            short(then),
+            now.short()
+        ))),
+        (Some(now), None) => Err(refuse(format!(
+            "the kept {profile} `{}` names no commit, so it may not be `@-`, {}",
+            bin.name,
+            now.short()
+        ))),
+        (None, Some(then)) => Err(refuse(format!(
+            "the kept {profile} `{}` is of commit {}, and `@-` cannot be read to match it",
+            bin.name,
+            short(then)
+        ))),
+        _ => Ok(kept),
+    }
 }
 
 /// Cargo's bin directory, where `install` copies by default:
@@ -182,12 +217,7 @@ fn install(
     );
     let dest = dir.join(&name);
     let provenance = Provenance::read(root);
-    let path = validated(
-        ws,
-        bin,
-        profile,
-        provenance.as_ref().map(|p| p.change.as_str()),
-    )?;
+    let path = validated(ws, bin, profile, provenance.as_ref())?;
     if dry_run {
         return Ok(format!(
             "install: would copy '{}' to '{}'",
@@ -243,5 +273,69 @@ mod tests {
             .insert("release".to_string(), "{bin}-stable".to_string());
         assert_eq!(installed_name(&ws, "app", "dev"), "app-next");
         assert_eq!(installed_name(&ws, "app", "release"), "app-stable");
+    }
+
+    /// A kept build is placed only when it was built clean from the
+    /// commit `@-` is now, both naming it or neither: a merge or a
+    /// squash since, which makes a new commit, edits in `@` on either
+    /// side, and a commit known on one side alone are refused.
+    #[test]
+    fn install_takes_only_a_clean_build_of_the_commit_at_at_parent() {
+        let dir = std::env::temp_dir().join(format!("xtask-install-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let ws = Workspace {
+            target_dir: dir.clone(),
+            bins: Vec::new(),
+            default_bin: None,
+            default_run: None,
+            validate: None,
+            validate_fast: None,
+            tasks: BTreeMap::new(),
+            profiles: BTreeMap::new(),
+            install_names: BTreeMap::new(),
+            version_check: false,
+            versions: BTreeMap::new(),
+        };
+        let bin = Bin {
+            name: "app".to_string(),
+            package: "app".to_string(),
+            default_member: true,
+        };
+        let at = |commit: &str, dirty: bool| Provenance {
+            commit: commit.to_string(),
+            dirty,
+        };
+        let binary = dir.join("built");
+        std::fs::write(&binary, b"bytes").unwrap();
+        let keep = |p: Option<&Provenance>| {
+            record::record(&dir, "app", &binary, "dev", "rung", p).unwrap();
+        };
+        let check = |now: Option<&Provenance>| validated(&ws, &bin, "dev", now);
+        let refused = |now: Option<&Provenance>, why: &str| {
+            let e = check(now).unwrap_err();
+            assert!(e.contains(why), "{e:?} lacks {why:?}");
+        };
+
+        refused(Some(&at("c1", false)), "no validation kept");
+        keep(Some(&at("c1", false)));
+        assert_eq!(
+            check(Some(&at("c1", false))).unwrap(),
+            record::kept(&dir, "app", "dev")
+        );
+        refused(Some(&at("c2", false)), "is of commit c1, `@-` is c2 now");
+        refused(Some(&at("c1", true)), "`@` holds edits on c1.dirty");
+        refused(None, "`@-` cannot be read");
+
+        keep(Some(&at("c1", true)));
+        refused(Some(&at("c1", false)), "was built with edits in `@`");
+
+        keep(None);
+        refused(Some(&at("c1", false)), "names no commit");
+        assert!(check(None).is_ok(), "no jj repo on either side");
+
+        std::fs::write(record::kept(&dir, "app", "dev"), b"other").unwrap();
+        refused(None, "is not the bytes the validation passed on");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

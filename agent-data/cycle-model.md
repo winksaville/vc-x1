@@ -14,8 +14,10 @@ Who writes what:
   as a `#####` heading under `#### Rungs` with its intent, between the bookends.
 - The tool makes the ladder from those headings, `cycle ladder` and every cycle commit, each
   rung's number its position and `(done)` computed from the commits, so no marker is typed, and
-  `rung next` marks the rung it starts `(current)` in the working copy alone.
-- `cycle plan commit` commits the plan, the opening, and `rung commit` each work rung.
+  `rung next` marks the rung it starts `(current)` until the next `rung next`, its review commit
+  included.
+- `cycle plan commit` commits the plan, the opening, `rung commit` each work rung's review commit,
+  and `rung squash` each fix into it.
 - `cycle close <target>` moves the block to `## Closed`, and `cycle close --squash`, the cycle made
   one commit, moves it without its `#### Rungs`.
 

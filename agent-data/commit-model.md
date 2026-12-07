@@ -26,6 +26,29 @@ The second opens "Solution:", nothing names a file that the diff already lists, 
 is the rung's subsection heading, a line of its own, which a search of `TODO.md` finds at any
 commit.
 
+## A work rung that does several things
+
+Title: `feat: the loader reads includes`
+
+```
+A config cannot include another, so a shared setting is copied into each
+config that needs it, and a loop of includes would hang the loader.
+
+Solution: the loader follows `include =` lines, each file read once:
+
+- an include is read relative to the file naming it
+- a file included twice is read once, and a loop is refused, naming it
+- `--show-includes` prints the files read, in order
+
+See details in TODO.md:
+##### feat: the loader reads includes
+```
+
+The sentence says what the commit does as a whole, and the list names each thing it does, a few
+words an item, the record holding the why. One `--body` carries the sentence, a blank line, and
+the list, the newlines in the value, so no value opens with a hyphen. The list is a local trial,
+its fate decided at agent-files v0.3.1.
+
 ## A bookend
 
 Title: `refactor: extract config loader opening`

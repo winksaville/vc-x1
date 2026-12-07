@@ -227,6 +227,9 @@ pub(crate) struct PushOpts<'a> {
     pub asked: bool,
     /// Say what would be sent, and send nothing.
     pub dry_run: bool,
+    /// The command suggested when a push is refused because it is not
+    /// append-only and so must be forced.
+    pub suggest_forced_push: Option<&'a str>,
 }
 
 /// Where a bookmark stands against `origin`'s, which says what its push
@@ -312,7 +315,7 @@ impl Item {
 
 /// A bookmark checked and ready to send.
 #[derive(Debug)]
-struct Checked {
+pub(crate) struct Checked {
     item: Item,
     standing: Standing,
 }
@@ -325,7 +328,18 @@ pub(crate) fn push_bookmarks(
     sends: &[Send],
     opts: PushOpts,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let checked = sends
+    let checked = check_bookmarks(ctx, sends, opts)?;
+    send_checked(ctx, &checked, opts)
+}
+
+/// Check each bookmark before any is sent, a forced push answered as
+/// `opts` says: [`push_bookmarks`]'s first half.
+pub(crate) fn check_bookmarks(
+    ctx: &Context,
+    sends: &[Send],
+    opts: PushOpts,
+) -> Result<Vec<Checked>, Box<dyn std::error::Error>> {
+    sends
         .iter()
         .map(|s| {
             check(
@@ -337,16 +351,23 @@ pub(crate) fn push_bookmarks(
                 opts,
             )
         })
-        .collect::<Result<Vec<_>, _>>()?;
-    for c in &checked {
+        .collect()
+}
+
+/// Send the bookmarks [`check_bookmarks`] checked, in order.
+pub(crate) fn send_checked(
+    ctx: &mut Context,
+    checked: &[Checked],
+    opts: PushOpts,
+) -> Result<(), Box<dyn std::error::Error>> {
+    for c in checked {
         send(ctx, c, opts)?;
     }
     Ok(())
 }
 
-/// A push of both repos: the links between them checked, then the work
-/// bookmark and the agent bookmark sent, the work-repo first, since it
-/// is the shared one and so the push likely refused.
+/// A push of both repos: [`check_pair`], then [`send_pair`], each
+/// repo's forced push answered as `opts` says.
 pub(crate) fn push_pair(
     ctx: &mut Context,
     pair: &Pair,
@@ -354,26 +375,124 @@ pub(crate) fn push_pair(
     agent_bookmark: &str,
     opts: PushOpts,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let plan = check_pair(
+        ctx,
+        pair,
+        work_bookmark,
+        None,
+        agent_bookmark,
+        None,
+        opts,
+        opts,
+    )?;
+    send_pair(ctx, &plan, opts)
+}
+
+/// A push of both repos checked, every forced push answered and nothing
+/// sent: [`check_pair`]'s, sent by [`send_pair`].
+#[derive(Debug)]
+pub(crate) struct PairPlan {
+    work: Checked,
+    agent: Checked,
+}
+
+/// Check a push of both repos before anything is sent: the links
+/// between them, then the work bookmark and the agent bookmark, each
+/// sent from the commit it is on, or put on the commit `*_to` names
+/// first, a forced push answered as its repo's opts say.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn check_pair(
+    ctx: &Context,
+    pair: &Pair,
+    work_bookmark: &str,
+    work_to: Option<&str>,
+    agent_bookmark: &str,
+    agent_to: Option<&str>,
+    work_opts: PushOpts,
+    agent_opts: PushOpts,
+) -> Result<PairPlan, Box<dyn std::error::Error>> {
+    let work = item(&pair.work, work_bookmark, work_to)?;
+    let agent = item(&pair.agent, agent_bookmark, agent_to)?;
     // A missing bookmark is `check`'s to refuse, by name.
-    if jj::local_bookmark_exists(&pair.work, work_bookmark)?
-        && jj::local_bookmark_exists(&pair.agent, agent_bookmark)?
+    if (work.place.is_some() || jj::local_bookmark_exists(&pair.work, work_bookmark)?)
+        && (agent.place.is_some() || jj::local_bookmark_exists(&pair.agent, agent_bookmark)?)
     {
         check_links(
             pair,
-            &[work_bookmark.to_string()],
-            &[agent_bookmark.to_string()],
-            opts.cmd,
+            &[work.rev().to_string()],
+            &[agent.rev().to_string()],
+            work_opts.cmd,
             None,
         )?;
     }
-    push_bookmarks(
-        ctx,
-        &[
-            Send::new(&pair.work, work_bookmark),
-            Send::new(&pair.agent, agent_bookmark),
-        ],
-        opts,
-    )
+    Ok(PairPlan {
+        work: check(ctx, &work, work_opts)?,
+        agent: check(ctx, &agent, agent_opts)?,
+    })
+}
+
+/// Send a push of both repos [`check_pair`] checked, the work-repo
+/// first, since it is the shared one and so the push likely refused. An
+/// agent push that fails after it says what went, what was left, and
+/// the command that sends the rest.
+pub(crate) fn send_pair(
+    ctx: &mut Context,
+    plan: &PairPlan,
+    opts: PushOpts,
+) -> Result<(), Box<dyn std::error::Error>> {
+    send(ctx, &plan.work, opts)?;
+    send(ctx, &plan.agent, opts).map_err(|e| {
+        let work = &plan.work.item.send.bookmark;
+        let agent = &plan.agent.item.send.bookmark;
+        format!(
+            "{e}\n{}: '{work}' is {} and the agent '{agent}' is not: `vc-x1 push -s a {agent}{}` \
+             pushes it",
+            opts.cmd,
+            match plan.work.standing {
+                Standing::UpToDate => "on origin already",
+                _ => "pushed",
+            },
+            if plan.agent.standing.forced() {
+                " --yes"
+            } else {
+                ""
+            }
+        )
+        .into()
+    })
+}
+
+/// The bookmark `name` of `repo` to send: from the commit it is on, or
+/// put on the commit `to` names first, a placement where it already is
+/// none.
+fn item(repo: &Path, name: &str, to: Option<&str>) -> Result<Item, Box<dyn std::error::Error>> {
+    let place = match to {
+        Some(to) => place(repo, name, &jj::cid_of(repo, to)?)?,
+        None => None,
+    };
+    Ok(Item {
+        send: Send::new(repo, name),
+        place,
+    })
+}
+
+/// Where the bookmark `name` of `repo` is put to land on the commit
+/// `to`: none when it is there already, else from where it is, forward
+/// when it is new there or every commit it is on is an ancestor of `to`.
+fn place(repo: &Path, name: &str, to: &str) -> Result<Option<Place>, Box<dyn std::error::Error>> {
+    let here = format!("bookmarks(exact:{name:?})");
+    let from = match jj::local_bookmark_exists(repo, name)? {
+        true => jj::cids_of(repo, &here)?,
+        false => Vec::new(),
+    };
+    if from.as_slice() == [to.to_string()] {
+        return Ok(None);
+    }
+    Ok(Some(Place {
+        forward: from.is_empty() || !jj::matches(repo, &format!("{here} ~ ::{to}"))?,
+        to: to.to_string(),
+        from,
+    }))
 }
 
 /// The commits `revs` would send: their ancestors `origin` lacks.
@@ -382,23 +501,33 @@ fn going_out(revs: &[&str]) -> String {
 }
 
 /// Ask a yes-or-no `question`, as `forced` says: `Yes` passes, `Refuse`
-/// is an error, and `Ask` prompts at a terminal, an error without one
-/// or on a no. `refused` says what is not done. Called before anything
-/// changes, so every error leaves the repos as they were.
+/// is an error, and `Ask` prompts at a terminal, an error without one or
+/// on a no. `refused` says what is not done, and a refusal names
+/// `suggest_forced_push` when given, the command that makes the push, else
+/// `--yes`. Called before anything changes, so every error leaves the
+/// repos as they were.
 fn ask(
     ctx: &Context,
     cmd: &str,
     question: &str,
     refused: &str,
     forced: ForcedPush,
+    suggest_forced_push: Option<&str>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     match forced {
         ForcedPush::Yes => Ok(()),
-        ForcedPush::Refuse => Err(format!("{cmd}: {refused}, so nothing is changed").into()),
-        ForcedPush::Ask if !ctx.stdin_is_tty => Err(format!(
-            "{cmd}: {refused}, so nothing is changed: --yes answers yes, or run it at a \
-             terminal to be asked"
-        )
+        ForcedPush::Refuse => Err(match suggest_forced_push {
+            Some(with) => format!("{cmd}: {refused}, so nothing is changed: {with}"),
+            None => format!("{cmd}: {refused}, so nothing is changed"),
+        }
+        .into()),
+        ForcedPush::Ask if !ctx.stdin_is_tty => Err(match suggest_forced_push {
+            Some(with) => format!("{cmd}: {refused}, so nothing is changed: {with}"),
+            None => format!(
+                "{cmd}: {refused}, so nothing is changed: --yes answers yes, or run it at a \
+                 terminal to be asked"
+            ),
+        }
         .into()),
         ForcedPush::Ask => {
             let answer = prompt(&format!("{cmd}: {question} [y/N] "))?;
@@ -507,10 +636,15 @@ fn check(
             }
         );
         if opts.dry_run {
-            info!(
-                "{cmd}: [dry-run] would ask before the push of '{name}', since {said}, unless \
-                 --yes"
-            );
+            match opts.suggest_forced_push {
+                Some(with) => info!(
+                    "{cmd}: [dry-run] would ask before the push of '{name}', since {said}: {with}"
+                ),
+                None => info!(
+                    "{cmd}: [dry-run] would ask before the push of '{name}', since {said}, \
+                     unless --yes"
+                ),
+            }
         } else {
             ask(
                 ctx,
@@ -518,6 +652,7 @@ fn check(
                 &format!("push '{name}' although it {}?", why.join(", and it ")),
                 &refused,
                 opts.forced,
+                opts.suggest_forced_push,
             )?;
         }
     }
@@ -704,6 +839,7 @@ fn opts(params: &PushParams) -> PushOpts<'static> {
         forced: params.forced,
         asked: false,
         dry_run: params.dry_run,
+        suggest_forced_push: None,
     }
 }
 
@@ -959,21 +1095,8 @@ fn select(
                 .into());
             }
         };
-        let here = format!("bookmarks(exact:{name:?})");
-        let from = match jj::local_bookmark_exists(repo, name)? {
-            true => jj::cids_of(repo, &here)?,
-            false => Vec::new(),
-        };
-        let place = if from.as_slice() == [to.clone()] {
-            // Already there, so it is sent as it stands.
-            None
-        } else {
-            Some(Place {
-                forward: from.is_empty() || !jj::matches(repo, &format!("{here} ~ ::{to}"))?,
-                to,
-                from,
-            })
-        };
+        // Already there, it is sent as it stands.
+        let place = place(repo, name, &to)?;
         add(Item {
             send: Send::new(repo, name),
             place,

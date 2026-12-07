@@ -175,8 +175,9 @@ The stage that ends a cycle says its shape, `cycle close`, a trapezoid by defaul
 shape before its end (wink + agent, 2026-11-20). One ending stage, its shape an option (wink,
 2026-11-23), where `cycle squash` was a second: a cycle closed as a trapezoid could not then be made
 one commit, and `close --squash` on the closed draft now converts it, as the trapezoid and linear
-closings were to convert. A dead end lands because its commits are named by agent-repo trailers,
-and landing keeps every rung reachable.
+closings were to convert. `cycle squash` came back as that squash's own stage, the convert included,
+once each step of a Land became a command of its own. A dead end lands because its commits are named
+by agent-repo trailers, and landing keeps every rung reachable.
 
 **A ladder may be squashed, its agent side re-pointed** (wink, 2026-11-20): the rule "a ladder lands
 as a trapezoid, never squashed" stood because a squash kept one rung's change id and left every
@@ -332,8 +333,15 @@ a full validation failed once with no code changed, the retry passed and was rep
 result, and the cause, found later, was a test that changed a process-wide environment variable
 while another test read it.
 
-**The work-review stop carries no description** because a description beside the work review
-collapses two stops into one and describes work the review may still change.
+**The review is of a local commit, its fixes squashed in** (wink, 2026-12-06) because a review of
+the working copy ran a build whose version carried the working copy's change id, which no edit
+changes, so every build of a review printed one version and what was tested was not known for
+certain. A commit's id changes with every squash, so each iteration's build names the commit it was
+made from, and approving changes nothing in it, the draft push being the approval, so the commit
+approved is the one tested. The review commit is a pair from the first, so a crash mid-review loses
+at most the session's tail, and `rung squash` checks `@-` is the rung's before it folds, so a fix
+never lands in the wrong commit. Its description is written with it, a local one that can still
+change before the Land, so the review of the work is not of the words.
 
 **The approving word says what follows the commit** (wink, 2026-11-18) because "continue" and "go"
 were both approval and nothing said whether the next rung began, so an agent read the word as
@@ -410,6 +418,12 @@ Neither repo could be left clean. `orepo:` with `ochid:` says where the partner 
 squash-push. Lost: GitHub's one click to the agent commit, and the transcript pinned by a hash.
 
 ### Commit description
+
+**The solution may list what the commit does** (wink, 2026-12-06, a local trial) because a rung that
+does several things forced them into one sentence, a run-on a reader parses to find each, where a
+list of a few words an item is read at a glance. It stays one `--body` with its sentence, so no value
+opens with a hyphen, and the record keeps the full account. Kept to agent-files v0.3.1 if the cycle
+that tried it likes it, and decided there.
 
 No version in title or body because a version is stable only once it lands, and a history rewrite
 can renumber it. No file list because the diff is the mechanical record. No deliberation because the

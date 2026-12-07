@@ -4,9 +4,11 @@
 //!   `(current)` in the working copy's `zTOC.md`, and with `--ver`
 //!   sets the version by the config's `[version] bump`.
 //! - `stop` clears the marker, the edits in `@` left as they are.
-//! - `commit` commits the current rung, by the code `cycle close`
-//!   shares, its title the rung's, the ladder it carries marking it
-//!   `(done)` and none current.
+//! - `commit` makes the current rung's review commit, by the code
+//!   `cycle close` shares, its title the rung's, the ladder it carries
+//!   keeping it `(current)` until it is approved.
+//! - `squash` folds a review's fix into that commit, after checking
+//!   `@-` is it, so the version built names the commit reviewed.
 //!
 //! A single-step is the plan, one rung, and `cycle close --squash`, so
 //! a rung is always a ladder's.
@@ -18,8 +20,10 @@
 //! when bare: made when absent, moved forward when behind `@-`, asked
 //! about when sideways or ahead, `--yes` answering, and never a target.
 //!
-//! The marker lives in the working copy alone: a commit ends its rung
-//! and starts none, so no commit's tree claims work not yet begun.
+//! `(current)` marks a rung from `rung next` until the next `rung
+//! next`, its review commit included, so no commit's tree claims work
+//! not yet begun or not yet approved, and approving changes nothing in
+//! the commit tested: the draft push is the approval.
 
 use std::path::Path;
 
@@ -27,13 +31,13 @@ use clap::{Args, Subcommand};
 use log::info;
 
 use super::{
-    CommitRung, LandCycle, Running, Where, branch_titles, commit_params, commit_rung,
+    CommitRung, LandCycle, Running, Where, branch_titles, commit_params, commit_rung, commit_scope,
     cycle_bookmark, land_checks, land_closed, publish_scope, record, rung_params,
 };
 use crate::context::Context;
 use crate::jj;
 use crate::options_flags::scope::SCOPE_DEFAULT;
-use crate::options_flags::scope::{RepoScope, repo_scope_parser};
+use crate::options_flags::scope::{RepoScope, Scope, Side, repo_scope_parser};
 use crate::subcommand::SubcommandRunner;
 
 /// Run a rung's acts.
@@ -54,21 +58,35 @@ pub enum RungCommand {
         opening, which is no rung started here.\n\
         With --ver, set the version first, by the command the config's\n\
         `[version] bump` names, `{ver}` the version given, so the dev\n\
-        build under review carries it. No commit is made."
+        build under review carries it. No commit is made.",
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
+             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
     )]
     Next(NextArgs),
 
     /// Leave the current rung: clear its `(current)` marker, the edits left alone
+    #[command(
+        long_about = "Leave the current rung: clear its `(current)` marker in zTOC.md,\n\
+        the edits in @ left as they are, as when other work must come\n\
+        first. A rung inserted ahead of it gets its `##### ` heading,\n\
+        `cycle ladder` rewrites the ladder, and `rung next` starts the first\n\
+        rung not done.",
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
+             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
+    )]
     Stop(Where),
 
-    /// Commit the current rung: its title the rung's, the ladder marking it `(done)`
+    /// Make the current rung's review commit: its title the rung's, the rung kept `(current)`
     #[command(
         long_about = "Commit the working copies as the current rung, its title the\n\
         rung's, by the code `vc-x1 commit` runs, so a dual workspace gets\n\
         the pair, each half stamped with the other's change id. The ladder\n\
-        is rewritten into the commit, the rung `(done)` and none current,\n\
-        so the next rung starts by `rung next`, and the cycle's bookmark is\n\
-        the one advanced.\n\n\
+        is rewritten into the commit, the rung kept `(current)`, since the\n\
+        commit is its review: each fix is folded in by `rung squash`, the\n\
+        draft push is the approval, and `rung next` marks it `(done)` and\n\
+        starts the next. The cycle's bookmark is the one advanced.\n\n\
         A work rung gives --body, its problem and its solution, each\n\
         --body a paragraph, or @PATH to read one from a file. The body is\n\
         wrapped at 75 columns, and the pointer to the rung's record,\n\
@@ -93,9 +111,56 @@ pub enum RungCommand {
         said when behind @-, and asked about when sideways or ahead, `[y/N]`,\n\
         --yes answering and no terminal refused. `main` is never moved.\n\
         --land <TARGET> lands the commit in the same invocation, as `cycle\n\
-        land` does, and with it --push publishes the target."
+        land` does, and with it --push publishes the target.",
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
+             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
     )]
     Commit(CommitArgs),
+
+    /// Fold a review's fix into the current rung's commit, after checking it is that
+    #[command(
+        long_about = "Fold the working copies into the current rung's review commit,\n\
+        the squash `vc-x1 squash` makes, after checking that `@-` is that\n\
+        commit, so a fix lands in the rung it is for. Checked first, and\n\
+        refused with nothing changed:\n\
+        \x20 - a rung is current and committed, `rung commit` having made its\n\
+        \x20   review commit, and the work @- is titled as it\n\
+        \x20 - the cycle's bookmark is on the work @-\n\
+        \x20 - the work @- is not on origin, the rung not yet approved and\n\
+        \x20   pushed, since a fold would then force the next push\n\
+        \x20 - with `b`, the pair is linked both ways: the work @-'s `ochid:`\n\
+        \x20   names the agent @-, whose `ochid:` names the work @-, each\n\
+        \x20   `orepo:` naming the other repo\n\
+        A change in @ to the version's line is warned of, the review keeping\n\
+        the version `rung next --ver` set. The description is kept, `vc-x1\n\
+        squash --title --body` rewording it. Approval is the draft push,\n\
+        `cycle push -s b`, after a last `rung squash` folds the session in.\n\n\
+        -s, `b` with an agent repo and `p` without by default: `b` the pair,\n\
+        `w` the work half alone, `p` a plain repo.",
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
+             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
+    )]
+    Squash(SquashArgs),
+}
+
+/// `rung squash`'s arguments.
+#[derive(Args, Debug)]
+pub struct SquashArgs {
+    /// Which repos: `b|both` a dual workspace's pair, `w|work` the work
+    /// half, and `p|por` a plain repo
+    #[arg(
+        short = 's',
+        long,
+        value_name = "SCOPE",
+        value_parser = repo_scope_parser(&["work", "both", "por"]),
+        help = format!("Which repos: `w|work`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
+    )]
+    pub scope: Option<RepoScope>,
+
+    #[command(flatten)]
+    pub at: Where,
 }
 
 /// `rung next`'s arguments.
@@ -181,6 +246,12 @@ pub enum RungParams {
     },
     Stop(Running),
     Commit(Box<RungCommit>),
+    Squash {
+        running: Running,
+        /// The agent repo, and whether its half is folded too, `None`
+        /// for a plain repo.
+        agent: Option<(std::path::PathBuf, bool)>,
+    },
 }
 
 impl TryFrom<&RungArgs> for RungParams {
@@ -196,6 +267,13 @@ impl TryFrom<&RungArgs> for RungParams {
                 },
             }),
             RungCommand::Stop(w) => Ok(RungParams::Stop(w.running()?.0)),
+            RungCommand::Squash(q) => {
+                let (running, agent) = q.at.running()?;
+                Ok(RungParams::Squash {
+                    agent: commit_scope(q.scope.as_ref(), agent, "rung squash")?,
+                    running,
+                })
+            }
             RungCommand::Commit(c) => {
                 let (running, agent) = match &c.title {
                     Some(_) => c.at.running_bare()?,
@@ -265,6 +343,7 @@ impl SubcommandRunner for RungArgs {
             RungParams::Next { running, ver } => next(running, ver.as_deref()),
             RungParams::Stop(r) => stop(r),
             RungParams::Commit(c) => commit(ctx, c),
+            RungParams::Squash { running, agent } => squash(ctx, running, agent.as_ref()),
         }
     }
 }
@@ -387,6 +466,130 @@ fn stop(r: &Running) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// `rung squash`: fold the working copies into the current rung's
+/// review commit, each check made first, so a fix lands in the rung it
+/// is for and a refusal changes nothing.
+fn squash(
+    ctx: &mut Context,
+    r: &Running,
+    agent: Option<&(std::path::PathBuf, bool)>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let label = "rung squash";
+    let work = r.work.as_path();
+    let s = state(r, "squash")?;
+    let Some(current) = s.current.clone() else {
+        return Err(format!(
+            "{label}: no rung is current: `rung next` starts the next, and `rung commit` makes \
+             its review commit"
+        )
+        .into());
+    };
+    if !s.commits.contains(&current) {
+        return Err(format!(
+            "{label}: the rung '{current}' is started and has no review commit yet: `rung commit \
+             --body ...` makes it, and `rung squash` then folds each fix into it"
+        )
+        .into());
+    }
+    let at = jj::desc_of(work, "@-")?;
+    // OK: an empty description has no title, which the check names
+    let title = at.lines().next().unwrap_or_default();
+    if title != current {
+        return Err(format!(
+            "{label}: the work @- is '{title}', not the current rung's review commit '{current}': \
+             a fix is folded only into its rung, `jj new` putting @ on that commit"
+        )
+        .into());
+    }
+    let bookmark = cycle_bookmark(r, label)?;
+    if !jj::local_bookmarks_at(work, "@-")?.contains(&bookmark) {
+        return Err(format!(
+            "{label}: the cycle's bookmark '{bookmark}' is not on the work @-, so @- is not the \
+             cycle's tip"
+        )
+        .into());
+    }
+    if !jj::cids_of(work, "@- & ::remote_bookmarks()")?.is_empty() {
+        return Err(format!(
+            "{label}: the rung '{current}' is on origin, approved and pushed, so its review is \
+             over and a fold would force the next push: a fix is the next rung's, or `vc-x1 \
+             squash` folds it in anyway"
+        )
+        .into());
+    }
+    if let Some((agent, true)) = agent {
+        check_pair(work, agent, label)?;
+    }
+    if let Some(file) = crate::commit::version_changed(work, "@")? {
+        log::warn!(
+            "{label}: the work @ changes the version's line in {file}, and a rung's review keeps \
+             the version `rung next --ver` set"
+        );
+    }
+    let target = match agent {
+        None => crate::squash::Target::Por(work.to_path_buf()),
+        Some((agent, both)) => crate::squash::Target::Pair {
+            pair: crate::pair::Pair {
+                work: work.to_path_buf(),
+                agent: agent.clone(),
+            },
+            sides: match both {
+                true => Scope(vec![Side::Work, Side::Bot]),
+                false => Scope(vec![Side::Work]),
+            },
+        },
+    };
+    info!("{label}: the rung '{current}', its review commit at the work @-");
+    crate::squash::squash(
+        ctx,
+        &crate::squash::SquashParams {
+            target,
+            text: None,
+            dry_run: r.dry_run,
+            ignore_immutable: false,
+        },
+    )
+}
+
+/// Refuse a pair not linked both ways: the work `@-`'s `ochid:` naming
+/// the agent `@-`, whose own names the work `@-`, each `orepo:` the
+/// other repo's url when both are known.
+fn check_pair(work: &Path, agent: &Path, label: &str) -> Result<(), Box<dyn std::error::Error>> {
+    use crate::desc_helpers::{Trailers, extract_bare_id, repo_url_for};
+    let (work_at, agent_at) = (jj::chid_of(work, "@-")?, jj::chid_of(agent, "@-")?);
+    let (work_t, agent_t) = (
+        Trailers::of(&jj::desc_of(work, "@-")?),
+        Trailers::of(&jj::desc_of(agent, "@-")?),
+    );
+    let names = |t: &Trailers, id: &str| t.ochids.iter().any(|o| extract_bare_id(o) == id);
+    if !names(&work_t, &agent_at) {
+        return Err(format!(
+            "{label}: the work @- {work_at} names no agent @- {agent_at} in its `ochid:`, so the \
+             review commit is not the pair `rung commit -s b` made: `-s w` folds the work half \
+             alone"
+        )
+        .into());
+    }
+    if !names(&agent_t, &work_at) {
+        return Err(format!(
+            "{label}: the agent @- {agent_at} names no work @- {work_at} in its `ochid:`, so the \
+             agent repo moved since the review commit: `-s w` folds the work half alone"
+        )
+        .into());
+    }
+    for (t, other, side) in [(&work_t, agent, "work"), (&agent_t, work, "agent")] {
+        if let (Some(have), Some(want)) = (t.orepo.as_deref(), repo_url_for(other)?)
+            && have != want
+        {
+            return Err(format!(
+                "{label}: the {side} @-'s `orepo:` is {have}, and the other repo is {want}"
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
 /// `rung commit`: with a cycle in progress, commit the current rung
 /// under its title, the closing refused for `cycle close`, and with
 /// none, `--title` commits the work `@` as a cycle of its own.
@@ -421,8 +624,8 @@ fn commit_current(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std:
     let Some(rung) = s.started().map(String::from) else {
         return Err(match &s.current {
             Some(done) => format!(
-                "rung commit: the rung marked current, '{done}', is committed already: `vc-x1 \
-                 squash` continues it, and `rung next` starts the next"
+                "rung commit: the rung marked current, '{done}', is committed already: `rung \
+                 squash` folds a fix into it, and `rung next` starts the next"
             ),
             None => "rung commit: no rung is current: `rung next` starts the next".to_string(),
         }

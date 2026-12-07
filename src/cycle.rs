@@ -20,6 +20,7 @@
 //!   project's, and no stage bumps it, `rung next --ver` running the
 //!   project's own bump.
 
+pub(crate) mod ff;
 pub(crate) mod record;
 pub(crate) mod rung;
 mod squash;
@@ -64,15 +65,17 @@ pub enum CycleCommand {
         headings under `#### Rungs` of the cycle in progress in TODO.md, in\n\
         their order, so a rung is written once. Each line is marked\n\
         `(done)` and numbered by its position when a commit of the rung's\n\
-        title is on the cycle's branch, a rung `rung next` started is kept\n\
-        `(current)`, and every other rung is its link alone. No marker is\n\
-        made here. Refused, with nothing edited: a commit on the branch that\n\
-        is no rung's, a rung written twice, a ladder not opened and closed\n\
-        by the cycle title plus \" opening\" and \" closing\", and a line of\n\
-        the ladder there that is no rung by its grammar. The branch is the\n\
-        commits the cycle's bookmark reaches that no other local bookmark\n\
-        does, the bookmark the title's slug or --bookmark's, and before the\n\
-        bookmark is made the ladder has no rung done.")]
+        title is on the cycle's branch, but the rung `(current)` in the\n\
+        working copy, `rung next` started and not yet followed by the next,\n\
+        which is kept, its review commit made or not. Every other rung is its\n\
+        link alone. No marker is made here. Refused, with nothing edited: a\n\
+        commit on the branch that is no rung's, a rung written twice, a\n\
+        ladder not opened and closed by the cycle title plus \" opening\" and\n\
+        \" closing\", and a line of the ladder there that is no rung by its\n\
+        grammar. The branch is the commits the cycle's bookmark reaches that\n\
+        no other local bookmark does, the bookmark the title's slug or\n\
+        --bookmark's, and before the bookmark is made the ladder has no rung\n\
+        done.")]
     Ladder(Where),
 
     /// Say where the cycle stands, changing nothing
@@ -139,13 +142,53 @@ pub enum CycleCommand {
         origin. -s is `b` or `p`, the workspace's by default.")]
     Land(LandArgs),
 
+    /// Fast-forward TARGET to the closed cycle, and delete its bookmark locally
+    #[command(long_about = "\
+        The fast-forward of a Land, and nothing else: TARGET, a local\n\
+        bookmark, moved to REV, the closed cycle's closing by default, as\n\
+        `bookmark move` moves one, a move backward or sideways refused, then\n\
+        the cycle's bookmark deleted locally, as `bookmark delete` deletes\n\
+        one. No commit is made or rewritten, and nothing is pushed: the\n\
+        bookmark's delete on origin is `cycle push`'s. Refused before\n\
+        anything moves: a cycle in progress when REV is not given, a TARGET\n\
+        that is not an ancestor of REV, which a closing made again onto it\n\
+        puts right, a conflicted commit in the range moved, and with -s b\n\
+        an agent main behind REV's partner, since every agent commit moves\n\
+        it. The cycle's bookmark is --bookmark's, else the slug of the\n\
+        title `## Closed` holds, else the one local bookmark besides\n\
+        TARGET, and with REV given, the bookmark on it. -s is `b` or `p`,\n\
+        the workspace's by default.")]
+    Ff(FfArgs),
+
+    /// Make the cycle one commit, under its bare title
+    #[command(long_about = "\
+        The squash, a stage of its own, the one `cycle close --squash`\n\
+        makes: the cycle made one commit under its bare title, its rungs,\n\
+        and a closing already made, squashed into the opening, whose change\n\
+        id is kept. The agent side is re-pointed first, each agent commit\n\
+        naming a rung rewritten, its description alone, to name the one\n\
+        work commit, so every ochid: still resolves. With no commit on the\n\
+        branch the work @ is committed now, so a one-off is `plan start`,\n\
+        the work, and `cycle squash`. A cycle closed and not landed is\n\
+        converted from an empty @ on its closing. An agent commit\n\
+        main@origin reaches is rewritten only with --yes. It pushes\n\
+        nothing, the next push of a rewritten rung a forced one, and it ends\n\
+        naming the validate and install to run again, since the build was\n\
+        made from a change the squash folded away.")]
+    Squash(SquashArgs),
+
     /// Publish what the cycle's state calls for
     #[command(long_about = "\
         Publish what the cycle's state calls for. A cycle in progress, or\n\
         closed and not landed, is a draft, and its bookmark is pushed. A\n\
         cycle landed here publishes the target its landmark is on and\n\
         deletes the cycle's bookmark on origin, and with nothing to publish\n\
-        it says so. -s is `b` or `p`, the workspace's by default.")]
+        it says so. Every check is made before anything is sent. A draft\n\
+        push that would be forced, a pushed rung rewritten, is asked about,\n\
+        --force allowing it, and a target's is refused, the agent main's\n\
+        with it asked about. An agent push that fails after the work-repo's says\n\
+        what was left and the command that sends it. -s is `b` or `p`, the\n\
+        workspace's by default.")]
     Push(PushArgs),
 }
 
@@ -244,7 +287,8 @@ pub enum PlanCommand {
     #[command(long_about = "\
         Commit the plan, the cycle's opening: the ladder in zTOC.md is made\n\
         from the rung headings under `#### Rungs` and rewritten into the\n\
-        commit, the opening `(done)`, and the working copies committed by\n\
+        commit, the opening `(current)` while it is reviewed, and the\n\
+        working copies committed by\n\
         the code `vc-x1 commit` runs, the title the cycle title plus \"\n\
         opening\" and the body `[opening] body`, a --body given taking its\n\
         place. Refused when the plan is committed already. -s is\n\
@@ -448,11 +492,66 @@ pub struct LandArgs {
     pub at: Where,
 }
 
+/// `cycle ff`'s arguments.
+#[derive(Args, Debug)]
+pub struct FfArgs {
+    /// The target, the bookmark fast-forwarded
+    #[arg(value_name = "TARGET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
+    pub target: String,
+
+    /// The commit the target moves to, a revset of one [default: the
+    /// closed cycle's closing]
+    #[arg(value_name = "REV")]
+    pub rev: Option<String>,
+
+    #[command(flatten)]
+    pub scope: Scope,
+
+    #[command(flatten)]
+    pub at: Where,
+}
+
+/// `cycle squash`'s arguments.
+#[derive(Args, Debug)]
+pub struct SquashArgs {
+    #[command(flatten)]
+    pub scope: Scope,
+
+    /// The one commit's body, the problem and its solution, or @PATH to
+    /// read it from a file, repeated a paragraph each, and wrapped at 75
+    /// columns
+    #[arg(long, value_name = "STR|@PATH")]
+    pub body: Vec<String>,
+
+    /// Give the one commit the default body, `[closing] body`, a pointer
+    /// at the record, in place of --body
+    #[arg(long, conflicts_with = "body")]
+    pub default_body: bool,
+
+    /// Rewrite agent commits `main@origin` reaches, the next agent push
+    /// then a forced one
+    #[arg(long)]
+    pub yes: bool,
+
+    /// Commit although the version's line is unchanged
+    #[arg(long)]
+    pub same_version: bool,
+
+    #[command(flatten)]
+    pub at: Where,
+}
+
 /// `cycle push`'s arguments.
 #[derive(Args, Debug)]
 pub struct PushArgs {
     #[command(flatten)]
     pub scope: Scope,
+
+    /// Allow a forced push, one that drops commits from origin: a
+    /// draft's, a pushed rung rewritten, a squash's among them, and the
+    /// agent `main`'s with a target's, which itself is never forced
+    #[arg(long)]
+    pub force: bool,
 
     #[command(flatten)]
     pub at: Where,
@@ -523,6 +622,9 @@ pub struct CloseCycle {
 pub struct SquashCycle {
     pub one: CloseCycle,
     pub yes: bool,
+    /// The command asked for, `cycle squash` or `cycle close --squash`,
+    /// which the squash's lines name.
+    pub label: &'static str,
 }
 
 /// `cycle land`'s inputs: the cycle's work repo, the agent repo of a
@@ -546,6 +648,10 @@ pub struct LandCycle {
 pub struct PushCycle {
     pub running: Running,
     pub agent: Option<PathBuf>,
+    /// Who answers a draft's push that would be forced, and the agent
+    /// `main`'s with a target's: asked, `--yes` answering, and refused
+    /// by a Land's publish. A target's own push is never forced.
+    pub forced: crate::common::ForcedPush,
 }
 
 /// Inputs to the cycle op, flat, owned, clap-free, a stage each.
@@ -557,6 +663,7 @@ pub enum CycleParams {
     Close(CloseCycle),
     Squash(SquashCycle),
     Land(LandCycle),
+    Ff(ff::FfCycle),
     Status(Running),
     Push(PushCycle),
 }
@@ -828,6 +935,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
         CycleParams::Squash(SquashCycle {
             one: close,
             yes: a.yes,
+            label,
         })
     } else {
         CycleParams::Close(close)
@@ -835,6 +943,49 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
 }
 
 /// `cycle land`'s params.
+/// `cycle squash`'s params: `cycle close --squash`'s, with no Land or
+/// push, which are steps of their own.
+fn squash_params(a: &SquashArgs) -> Result<CycleParams, String> {
+    let label = "cycle squash";
+    if matches!(a.scope.scope.as_ref(), Some(RepoScope::Sides(s)) if !s.is_both()) {
+        return Err(format!(
+            "{label} -s w: the agent side is re-pointed with the work side: -s b, or -s p for a \
+             plain repo"
+        ));
+    }
+    if a.body.is_empty() && !a.default_body {
+        return Err(format!(
+            "{label}: the one commit holds the work, so it gives --body, its problem and \
+             solution, or --default-body for the pointer at the record"
+        ));
+    }
+    let (running, agent) = a.at.running()?;
+    let rung = rung_params(
+        running,
+        agent,
+        a.scope.scope.as_ref(),
+        None,
+        &a.body,
+        false,
+        a.same_version,
+        a.yes,
+        label,
+    )?;
+    Ok(CycleParams::Squash(SquashCycle {
+        one: CloseCycle {
+            rung,
+            heads: Vec::new(),
+            trapezoid: None,
+            default_body: a.default_body,
+            dead_end: false,
+            single_step: true,
+            land: None,
+        },
+        yes: a.yes,
+        label,
+    }))
+}
+
 fn land_params(a: &LandArgs) -> Result<CycleParams, String> {
     let (running, agent) = a.at.running()?;
     let body = crate::desc_helpers::read_bodies(&a.body, "cycle land")?;
@@ -862,11 +1013,26 @@ impl TryFrom<&CycleArgs> for CycleParams {
             CycleCommand::Status(w) => Ok(CycleParams::Status(w.running()?.0)),
             CycleCommand::Close(c) => close_params(c),
             CycleCommand::Land(l) => land_params(l),
+            CycleCommand::Squash(s) => squash_params(s),
+            CycleCommand::Ff(f) => {
+                let (running, agent) = f.at.running()?;
+                Ok(CycleParams::Ff(ff::FfCycle {
+                    agent: publish_scope(f.scope.scope.as_ref(), agent, "cycle ff")?,
+                    running,
+                    dest: f.target.clone(),
+                    rev: f.rev.clone(),
+                }))
+            }
             CycleCommand::Push(p) => {
                 let (running, agent) = p.at.running()?;
                 Ok(CycleParams::Push(PushCycle {
                     agent: publish_scope(p.scope.scope.as_ref(), agent, "cycle push")?,
                     running,
+                    forced: if p.force {
+                        crate::common::ForcedPush::Yes
+                    } else {
+                        crate::common::ForcedPush::Ask
+                    },
                 }))
             }
         }
@@ -897,6 +1063,7 @@ pub fn cycle(ctx: &mut Context, params: &CycleParams) -> Result<(), Box<dyn std:
         CycleParams::Close(c) => close(ctx, c, "cycle close"),
         CycleParams::Squash(c) => squash::squash(ctx, c),
         CycleParams::Land(l) => land(ctx, l),
+        CycleParams::Ff(f) => ff::ff(ctx, f),
         CycleParams::Push(p) => push(ctx, p),
         CycleParams::Status(r) => {
             for line in status(r)? {
@@ -1068,9 +1235,12 @@ fn commit_rung(
     crate::commit::check_version(work, "@", c.same_version, label)?;
     let mut with = commits.clone();
     with.push(title.clone());
-    // A commit ends its rung, so the ladder it carries marks none
-    // current: the next rung is started by `rung next`.
-    let plan = record::plan_ladder(work, &with, None).map_err(|e| format!("{label}: {e}"))?;
+    // A commit is the rung's review, not its end, so the ladder it
+    // carries keeps the rung current: `rung next`, after the approval,
+    // marks it done and the next current, the commit approved left as
+    // tested.
+    let plan = record::plan_ladder(work, &with, Some(title.as_str()))
+        .map_err(|e| format!("{label}: {e}"))?;
     for finding in &plan.ladder.findings {
         warn!("{label}: {finding}");
     }
@@ -1181,11 +1351,13 @@ fn ladder(r: &Running) -> Result<(), Box<dyn std::error::Error>> {
         let path = r.work.join(record::LADDER_FILE);
         let text = std::fs::read_to_string(&path)
             .map_err(|e| format!("cycle ladder: {}: {e}", path.display()))?;
-        if record::has_done(&text) {
+        // A rung is current only after the plan's commit, `rung next`
+        // refusing before it, so a current rung says commits exist too.
+        if record::has_done(&text) || record::current_of(&text).is_some() {
             return Err(format!(
                 "cycle ladder: the cycle's bookmark '{bookmark}' is not in {}, and the ladder \
-                 in {} has a rung done, which a ladder made without the cycle's commits would \
-                 lose: name the bookmark, --bookmark <NAME>",
+                 in {} has a rung done or current, which a ladder made without the cycle's \
+                 commits would lose: name the bookmark, --bookmark <NAME>",
                 r.work.display(),
                 record::LADDER_FILE
             )
@@ -1757,6 +1929,8 @@ fn finish_land(
             &PushCycle {
                 running: l.running.clone(),
                 agent: l.agent.clone(),
+                // A Land's publish forces nothing.
+                forced: crate::common::ForcedPush::Refuse,
             },
         );
     }
@@ -1967,13 +2141,40 @@ fn landed_bookmarks(
     Ok(Vec::new())
 }
 
-/// `cycle push`: publish what the cycle's state calls for. A cycle
-/// in progress, or closed and not landed, is a draft, and its bookmark
-/// is pushed. A cycle landed here publishes the target its landmark is
-/// on, the one such bookmark not where its `origin` is, and its own
-/// bookmark is deleted on `origin` when it is there. Nothing to publish
-/// is said, and no error.
+/// `cycle push`: publish what the cycle's state calls for, every check
+/// made by [`push_check`] before [`push_run`] sends anything.
 fn push(ctx: &mut Context, p: &PushCycle) -> Result<(), Box<dyn std::error::Error>> {
+    let plan = push_check(ctx, p)?;
+    push_run(ctx, p, &plan)
+}
+
+/// What `cycle push` publishes, found by [`push_check`] with every
+/// refusal made and every forced push answered, nothing sent yet.
+#[derive(Debug)]
+pub struct PushPlan {
+    /// Why the push does what it does, said when it runs.
+    said: String,
+    /// The bookmark's push checked, none when nothing is published.
+    publish: Option<Checks>,
+    /// The cycle's bookmark, still on `origin` after its Land, to
+    /// delete there.
+    stale: Option<String>,
+}
+
+/// A checked push: of both repos, or of a plain repo's bookmark.
+#[derive(Debug)]
+enum Checks {
+    Pair(Box<crate::push::PairPlan>),
+    One(Vec<crate::push::Checked>),
+}
+
+/// The checks of `cycle push`, nothing sent. A cycle in progress, or
+/// closed and not landed, is a draft, and its bookmark is pushed. A
+/// cycle landed here publishes the target its landmark is on, the one
+/// such bookmark not where its `origin` is, and its own bookmark is
+/// deleted on `origin` when it is there. Nothing to publish is said, and
+/// no error.
+pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std::error::Error>> {
     let label = "cycle push";
     let r = &p.running;
     let work = r.work.as_path();
@@ -1985,33 +2186,6 @@ fn push(ctx: &mut Context, p: &PushCycle) -> Result<(), Box<dyn std::error::Erro
             path.display()
         )
     })?;
-    let publish = |ctx: &mut Context, name: &str| -> Result<(), Box<dyn std::error::Error>> {
-        // A target's push never forces, and a draft's forced push is
-        // `vc-x1 push`'s to ask about.
-        let opts = crate::push::PushOpts {
-            cmd: label,
-            forced: crate::common::ForcedPush::Refuse,
-            asked: false,
-            dry_run: r.dry_run,
-        };
-        let Some(agent) = &p.agent else {
-            return crate::push::push_bookmarks(ctx, &[crate::push::Send::new(work, name)], opts);
-        };
-        let pair = crate::pair::Pair {
-            work: r.work.clone(),
-            agent: agent.clone(),
-        };
-        // The stage places what it sends: the agent `main` goes to the
-        // partner of the work `@-` when the bookmark is there, for a
-        // pair made before a commit placed it.
-        let at_head = jj::local_bookmarks_at(work, "@-")?
-            .iter()
-            .any(|b| b == name);
-        if at_head && !r.dry_run {
-            crate::pair::place_agent_main(ctx, &pair)?;
-        }
-        crate::push::push_pair(ctx, &pair, name, crate::pair::AGENT_BOOKMARK, opts)
-    };
     let remote = jj::remote_bookmark_targets(work, "origin")?;
     // A draft: a cycle in progress, or one closed whose bookmark stands.
     let draft = match record::cycle_title(&todo) {
@@ -2025,15 +2199,21 @@ fn push(ctx: &mut Context, p: &PushCycle) -> Result<(), Box<dyn std::error::Erro
             .filter(|b| jj::local_bookmark_exists(work, b).unwrap_or(false)),
     };
     if let Some(bookmark) = draft {
-        info!("{label}: the cycle is a draft, so its bookmark '{bookmark}' is pushed");
-        return publish(ctx, &bookmark);
+        return Ok(PushPlan {
+            said: format!("{label}: the cycle is a draft, so its bookmark '{bookmark}' is pushed"),
+            publish: Some(push_checks(ctx, p, &bookmark, true)?),
+            stale: None,
+        });
     }
     let Some(cycle) = record::closed_title(&todo) else {
-        info!(
-            "{label}: no cycle in progress or closed in {}, so nothing is published",
-            path.display()
-        );
-        return Ok(());
+        return Ok(PushPlan {
+            said: format!(
+                "{label}: no cycle in progress or closed in {}, so nothing is published",
+                path.display()
+            ),
+            publish: None,
+            stale: None,
+        });
     };
     let landed = landed_bookmarks(work, &cycle)?;
     if landed.is_empty() {
@@ -2051,46 +2231,154 @@ fn push(ctx: &mut Context, p: &PushCycle) -> Result<(), Box<dyn std::error::Erro
         })
         .collect();
     let slug = crate::check::anchors::anchor_slug(&cycle);
-    let stale = remote.contains_key(&slug);
-    match ahead.as_slice() {
-        [] if !stale => {
-            info!(
-                "{label}: '{cycle}' is landed on {} and published, so nothing is published",
+    let stale = remote.contains_key(&slug).then_some(slug);
+    let (said, publish) = match ahead.as_slice() {
+        [] => (
+            format!(
+                "{label}: '{cycle}' is landed on {} and published",
                 landed
                     .iter()
                     .map(|b| format!("'{b}'"))
                     .collect::<Vec<_>>()
                     .join(", ")
-            );
-            return Ok(());
-        }
-        [] => {}
-        [target] => {
-            info!("{label}: '{cycle}' is landed on '{target}' here, so '{target}' is published");
-            publish(ctx, target)?;
-        }
+            ),
+            None,
+        ),
+        [target] => (
+            format!("{label}: '{cycle}' is landed on '{target}' here, so '{target}' is published"),
+            Some(push_checks(ctx, p, target, false)?),
+        ),
         several => {
             return Err(format!(
                 "{label}: '{cycle}' is landed on several bookmarks not yet published, {}, so \
-                 which is the target is not known: `vc-x1 push -s b -r <target>` publishes one",
+                 which is the target is not known: `vc-x1 push -s {} -r <target>` publishes one",
                 several
                     .iter()
                     .map(|b| format!("'{b}'"))
                     .collect::<Vec<_>>()
-                    .join(", ")
+                    .join(", "),
+                if p.agent.is_some() { "w" } else { "p" }
             )
             .into());
         }
+    };
+    let said = match (&publish, &stale) {
+        (None, None) => format!("{said}, so nothing is published"),
+        _ => said,
+    };
+    Ok(PushPlan {
+        said,
+        publish,
+        stale,
+    })
+}
+
+/// The checks of the push of `name`, a draft's bookmark or a target,
+/// with the agent `main` in a dual workspace. The stage places what it
+/// sends: the agent `main` goes to the partner of the work `@-` when
+/// `name` is there, for a pair made before a commit placed it. A
+/// draft's push that would be forced is answered as `p.forced` says, a
+/// target's is refused, and the agent `main`'s is answered as
+/// `p.forced` says either way.
+fn push_checks(
+    ctx: &Context,
+    p: &PushCycle,
+    name: &str,
+    draft: bool,
+) -> Result<Checks, Box<dyn std::error::Error>> {
+    let r = &p.running;
+    let work = r.work.as_path();
+    let opts = crate::push::PushOpts {
+        cmd: "cycle push",
+        forced: match draft {
+            true => p.forced,
+            false => crate::common::ForcedPush::Refuse,
+        },
+        asked: false,
+        dry_run: r.dry_run,
+        suggest_forced_push: None,
+    };
+    let scope = if p.agent.is_some() { "b" } else { "p" };
+    let draft_with = format!("`vc-x1 cycle push -s {scope} --force` pushes it, if you approve");
+    // A target's own push is never forced, so its refusal names nothing.
+    let opts = crate::push::PushOpts {
+        suggest_forced_push: draft.then_some(draft_with.as_str()),
+        ..opts
+    };
+    let Some(agent) = &p.agent else {
+        return Ok(Checks::One(crate::push::check_bookmarks(
+            ctx,
+            &[crate::push::Send::new(work, name)],
+            opts,
+        )?));
+    };
+    let pair = crate::pair::Pair {
+        work: r.work.clone(),
+        agent: agent.clone(),
+    };
+    let at_head = jj::local_bookmarks_at(work, "@-")?
+        .iter()
+        .any(|b| b == name);
+    let to = match at_head {
+        true => crate::pair::agent_main_partner(&pair)?,
+        false => None,
+    };
+    let agent_opts = crate::push::PushOpts {
+        forced: p.forced,
+        suggest_forced_push: Some(
+            "`vc-x1 cycle push -s b --force` pushes it, the agent main forced, if you approve",
+        ),
+        ..opts
+    };
+    Ok(Checks::Pair(Box::new(crate::push::check_pair(
+        ctx,
+        &pair,
+        name,
+        None,
+        crate::pair::AGENT_BOOKMARK,
+        to.as_deref(),
+        opts,
+        agent_opts,
+    )?)))
+}
+
+/// `cycle push`'s sends, [`push_check`] made: the bookmark's push, then
+/// the cycle's bookmark deleted on `origin` when the plan holds it.
+pub fn push_run(
+    ctx: &mut Context,
+    p: &PushCycle,
+    plan: &PushPlan,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let label = "cycle push";
+    let r = &p.running;
+    info!("{}", plan.said);
+    let opts = crate::push::PushOpts {
+        cmd: label,
+        forced: p.forced,
+        asked: false,
+        dry_run: r.dry_run,
+        suggest_forced_push: None,
+    };
+    match &plan.publish {
+        Some(Checks::Pair(c)) => crate::push::send_pair(ctx, c, opts)?,
+        Some(Checks::One(c)) => crate::push::send_checked(ctx, c, opts)?,
+        None => {}
     }
-    if stale {
+    if let Some(slug) = &plan.stale {
         info!("{label}: the cycle's bookmark '{slug}' is still on origin, and is deleted there");
         crate::bookmark::delete::delete_bookmark(
             ctx,
-            work,
-            &slug,
+            r.work.as_path(),
+            slug,
             Some(crate::bookmark::delete::Keep::Local),
             r.dry_run,
-        )?;
+        )
+        .map_err(|e| {
+            format!(
+                "{e}\n{label}: what was to be published is, and '{slug}' is left on origin: \
+                 `vc-x1 bookmark delete {slug} --push` deletes it there"
+            )
+        })?;
     }
     Ok(())
 }
@@ -2216,6 +2504,26 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
         ));
     }
     let closing = format!("{cycle} closing");
+    // A committed rung still marked is under review until `rung next`,
+    // the ladder having dropped a marker a later commit makes stale.
+    if let Some(c) = current.as_ref().filter(|c| {
+        commits.contains(c)
+            && ladder
+                .lines
+                .iter()
+                .any(|l| l.contains(" (current) ") && record::unlinked(l).ends_with(c.as_str()))
+    }) {
+        out.push(match local {
+            0 => format!(
+                "review: '{c}' is approved and pushed, and `rung next` marks it done and starts \
+                 the next"
+            ),
+            _ => format!(
+                "review: '{c}' is under review, its commit not pushed: `rung squash -s <SCOPE>` \
+                 folds a fix into it, and `cycle push -s <SCOPE>`, the draft push, approves it"
+            ),
+        });
+    }
     let started = current.filter(|c| rungs.contains(c) && !commits.contains(c));
     let next = rungs.iter().find(|r| !commits.contains(r));
     out.push(match (&started, commits.len(), next) {
@@ -2270,7 +2578,7 @@ mod tests {
     fn params(repo: &Path, args: &[&str]) -> Result<CycleParams, String> {
         let mut all = vec!["vc-x1", "cycle"];
         all.extend_from_slice(args);
-        let scoped = ["close", "squash", "land"];
+        let scoped = ["close", "squash", "land", "ff"];
         if args.first().is_some_and(|a| scoped.contains(a)) && !args.contains(&"-s") {
             all.extend_from_slice(&["-s", "b"]);
         }
@@ -2609,7 +2917,7 @@ mod tests {
     }
 
     /// The cycle's first commit is its opening, titled and bodied by
-    /// default, the ladder in it showing it done and no rung current,
+    /// default, the ladder in it showing it current, under review,
     /// the cycle's bookmark on it, and the pair stamped.
     #[test]
     fn the_first_commit_is_the_opening() {
@@ -2642,11 +2950,11 @@ mod tests {
         );
         assert!(
             file_at(&fx.work, "@-", "zTOC.md").contains(
-                "- 0 (done) [feat: a cycle opening](TODO.md#feat-a-cycle-opening)\n\
+                "- 0 (current) [feat: a cycle opening](TODO.md#feat-a-cycle-opening)\n\
                  - [feat: one rung](TODO.md#feat-one-rung)\n\
                  - [feat: a cycle closing](TODO.md#feat-a-cycle-closing)\n"
             ),
-            "the commit carries the ladder"
+            "the commit carries the ladder, the opening current while it is reviewed"
         );
         assert!(
             description(&fx.bot, "@-").starts_with("feat: a cycle opening\n"),
@@ -2695,10 +3003,11 @@ mod tests {
         );
         assert!(
             file_at(&fx.work, "@-", "zTOC.md").contains(
-                "- 1 (done) [feat: one rung](TODO.md#feat-one-rung)\n\
+                "- 0 (done) [feat: a cycle opening](TODO.md#feat-a-cycle-opening)\n\
+                 - 1 (current) [feat: one rung](TODO.md#feat-one-rung)\n\
                  - [feat: a cycle closing](TODO.md#feat-a-cycle-closing)\n"
             ),
-            "the commit carries the ladder"
+            "the commit carries the ladder, the rung current while it is reviewed"
         );
         assert_eq!(
             jj_ok(
@@ -3262,10 +3571,9 @@ mod tests {
         assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle opening");
         let committed = file_at(&fx.work, "@-", "zTOC.md");
         assert!(
-            committed.contains("- 0 (done) [feat: a cycle opening]"),
-            "{committed}"
+            committed.contains("- 0 (current) [feat: a cycle opening]"),
+            "the opening is current while it is reviewed: {committed}"
         );
-        assert!(!committed.contains("(current)"), "{committed}");
         let err = run(&fx.work, &["plan", "commit", "-s", "b"]).unwrap_err();
         assert!(err.contains("committed already"), "{err}");
 
@@ -3608,10 +3916,10 @@ mod tests {
         commit(&fx.work, &[]).expect("the plan");
         let err = rung(&fx.work, &["next", "--ver", "1.2.3-1"]).unwrap_err();
         assert!(err.contains("no `[version] bump`"), "{err}");
-        assert!(
-            !ladder_lines(&fx.work)
-                .iter()
-                .any(|l| l.contains("(current)"))
+        assert_eq!(
+            ladder_lines(&fx.work)[1],
+            "- [feat: one rung](TODO.md#feat-one-rung)",
+            "no rung is marked"
         );
     }
 
@@ -3651,7 +3959,11 @@ mod tests {
         let s = status(&fx);
         assert!(s.contains("commits: 1 on the branch, 1 not pushed"), "{s}");
         assert!(s.contains("  - feat: one rung\n"), "{s}");
-        assert!(!s.contains("(current)"), "{s}");
+        assert!(s.contains("  - 0 (current) feat: a cycle opening\n"), "{s}");
+        assert!(
+            s.contains("review: 'feat: a cycle opening' is under review"),
+            "{s}"
+        );
         assert!(s.contains("work @: empty"), "{s}");
         assert!(!s.contains("differs"), "{s}");
         assert!(
@@ -3661,7 +3973,15 @@ mod tests {
 
         fs::write(fx.work.join("work.txt"), "work\n").expect("write");
         commit(&fx.work, &["--title", "feat: one rung", "--body", "b"]).expect("the rung");
-        assert!(status(&fx).contains("next: `rung next` starts 'feat: a cycle closing'"));
+        let s = status(&fx);
+        assert!(
+            s.contains("next: `rung next` starts 'feat: a cycle closing'"),
+            "{s}"
+        );
+        assert!(
+            s.contains("review: 'feat: one rung' is under review") && s.contains("rung squash"),
+            "{s}"
+        );
         jj_ok(&fx.work, &["commit", "-m", "wip: by hand"]);
         let s = status(&fx);
         assert!(
@@ -3817,6 +4137,15 @@ mod tests {
             err.contains("diverged") && !err.contains("vc-x1 push"),
             "{err}"
         );
+        // Absent: a target of the work-repo alone, so its push is `-s w`.
+        jj_ok(&fx.work, &["bookmark", "create", "local-only", "-r", "@-"]);
+        let err = land_checks(&fx.work, "local-only", None, false)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("not on origin") && err.contains("`vc-x1 push -s w -r local-only`"),
+            "{err}"
+        );
     }
 
     /// A Land with no cycle-record finds the one other bookmark, and with
@@ -3853,8 +4182,6 @@ mod tests {
             let err = parse(&["vc-x1", "cycle", "close", "-s", "b", gone]).unwrap_err();
             assert!(err.contains("unexpected argument"), "{gone}: {err}");
         }
-        let err = parse(&["vc-x1", "cycle", "squash", "-s", "b"]).unwrap_err();
-        assert!(err.contains("unrecognized subcommand"), "{err}");
         let err = params(&fx.work, &["close"]).unwrap_err();
         assert!(
             err.contains("a trapezoid by default") && err.contains("cycle close <TARGET>"),
@@ -4123,6 +4450,167 @@ mod tests {
         );
     }
 
+    /// Every commit id in `repo`, sorted, so a test sees one made or
+    /// rewritten.
+    fn all_commits(repo: &Path) -> Vec<String> {
+        let mut ids: Vec<String> = jj_ok(
+            repo,
+            &[
+                "log",
+                "-r",
+                "all()",
+                "--no-graph",
+                "-T",
+                "commit_id ++ \"\\n\"",
+            ],
+        )
+        .lines()
+        .map(String::from)
+        .collect();
+        ids.sort();
+        ids
+    }
+
+    /// The local bookmarks of `repo` and where each is, so a test sees
+    /// one moved.
+    fn bookmark_list(repo: &Path) -> String {
+        jj_ok(repo, &["bookmark", "list", "--all"])
+    }
+
+    /// `cycle ff` moves the target to the closing and deletes the
+    /// cycle's bookmark locally, and nothing else: no commit made or
+    /// rewritten in either repo, the agent repo's bookmarks, `@`, and
+    /// origin as they were, for a trapezoid, a linear closing, and a
+    /// squashed cycle. A dry run moves nothing.
+    #[test]
+    fn ff_moves_the_target_and_deletes_the_bookmark_alone() {
+        for (tag, close) in [
+            ("cycle-ff-trapezoid", vec!["close", "main"]),
+            ("cycle-ff-linear", vec!["close", "--linear"]),
+            (
+                "cycle-ff-squash",
+                vec!["close", "--squash", "--body", "Why."],
+            ),
+        ] {
+            let fx = laddered(tag);
+            run(&fx.work, &close).expect("closed");
+            let closing = cid(&fx.work, "feat-a-cycle");
+            let (work, agent) = (all_commits(&fx.work), all_commits(&fx.bot));
+            let agent_bookmarks = bookmark_list(&fx.bot);
+            let (at, origin) = (cid(&fx.work, "@"), cid(&fx.work, "main@origin"));
+
+            run(&fx.work, &["ff", "main", "--dry-run"]).expect("a dry run");
+            assert_ne!(
+                cid(&fx.work, "main"),
+                closing,
+                "{tag}: a dry run moves nothing"
+            );
+            assert!(
+                jj::local_bookmark_exists(&fx.work, "feat-a-cycle").expect("bookmarks"),
+                "{tag}: and deletes nothing"
+            );
+
+            run(&fx.work, &["ff", "main"]).expect("fast-forwarded");
+            assert_eq!(cid(&fx.work, "main"), closing, "{tag}: main at the closing");
+            assert!(
+                !jj::local_bookmark_exists(&fx.work, "feat-a-cycle").expect("bookmarks"),
+                "{tag}: the cycle's bookmark deleted"
+            );
+            assert_eq!(all_commits(&fx.work), work, "{tag}: no work commit made");
+            assert_eq!(all_commits(&fx.bot), agent, "{tag}: no agent commit made");
+            assert_eq!(
+                bookmark_list(&fx.bot),
+                agent_bookmarks,
+                "{tag}: agent unmoved"
+            );
+            assert_eq!(cid(&fx.work, "@"), at, "{tag}: @ left where it was");
+            assert_eq!(
+                cid(&fx.work, "main@origin"),
+                origin,
+                "{tag}: nothing pushed"
+            );
+        }
+    }
+
+    /// `cycle ff` is of a closing: a cycle in progress is refused, and it
+    /// takes no flag for another step.
+    #[test]
+    fn ff_is_of_a_closed_cycle_and_takes_no_step_flag() {
+        let fx = laddered("cycle-ff-in-progress");
+        let main = cid(&fx.work, "main");
+        let err = run(&fx.work, &["ff", "main"]).unwrap_err();
+        assert!(
+            err.contains("in progress") && err.contains("cycle close main"),
+            "{err}"
+        );
+        assert_eq!(cid(&fx.work, "main"), main, "nothing moved");
+        let err = params(&fx.work, &["ff", "main", "--push"]).unwrap_err();
+        assert!(err.contains("--push"), "{err}");
+    }
+
+    /// A target that moved after the cycle forked is refused before
+    /// anything moves, naming the closing made again, since a
+    /// fast-forward makes no commit.
+    #[test]
+    fn ff_refuses_a_target_that_moved() {
+        let fx = laddered("cycle-ff-moved");
+        run(&fx.work, &["close", "--linear"]).expect("closed");
+        let closing = cid(&fx.work, "feat-a-cycle");
+        jj_ok(&fx.work, &["new", "main", "-m", "elsewhere"]);
+        jj_ok(&fx.work, &["bookmark", "set", "main", "-r", "@"]);
+        let main = cid(&fx.work, "main");
+        let err = run(&fx.work, &["ff", "main"]).unwrap_err();
+        assert!(
+            err.contains("moved") && err.contains("cycle close main"),
+            "{err}"
+        );
+        assert!(!err.contains("--merge"), "no merge is offered: {err}");
+        assert_eq!(cid(&fx.work, "main"), main, "the target not moved");
+        assert_eq!(cid(&fx.work, "feat-a-cycle"), closing, "the bookmark kept");
+    }
+
+    /// An agent main behind the closing's partner is refused, naming the
+    /// fix, and neither it nor the work target is moved.
+    #[test]
+    fn ff_refuses_an_agent_main_behind_the_partner() {
+        let fx = laddered("cycle-ff-agent-behind");
+        run(&fx.work, &["close", "main"]).expect("closed");
+        jj_ok(
+            &fx.bot,
+            &[
+                "bookmark",
+                "set",
+                "main",
+                "-r",
+                "main-",
+                "--allow-backwards",
+            ],
+        );
+        let (main, agent_main) = (cid(&fx.work, "main"), cid(&fx.bot, "main"));
+        let err = run(&fx.work, &["ff", "main"]).unwrap_err();
+        assert!(
+            err.contains("agent main") && err.contains("bookmark move -s a"),
+            "{err}"
+        );
+        assert_eq!(cid(&fx.work, "main"), main, "the target not moved");
+        assert_eq!(cid(&fx.bot, "main"), agent_main, "the agent main not moved");
+    }
+
+    /// With a rev given, `cycle ff` moves the target to it and deletes
+    /// the bookmark on it, no cycle needed.
+    #[test]
+    fn ff_moves_the_target_to_a_rev_given() {
+        let fx = laddered("cycle-ff-rev");
+        run(&fx.work, &["close", "--linear"]).expect("closed");
+        let rung = cid(&fx.work, "feat-a-cycle-");
+        run(&fx.work, &["ff", "main", "feat-a-cycle-"]).expect("fast-forwarded");
+        assert_eq!(cid(&fx.work, "main"), rung, "main at the rev");
+        assert!(
+            jj::local_bookmark_exists(&fx.work, "feat-a-cycle").expect("bookmarks"),
+            "the bookmark above the rev kept, none being on it"
+        );
+    }
+
     /// A Land made here whose publish was not made, as a push that
     /// failed leaves it, the target ahead of origin and the cycle's
     /// bookmark still on it, is finished by `cycle land --push` again:
@@ -4231,6 +4719,66 @@ mod tests {
         assert_eq!(above_main(&fx.work), ["feat: a cycle"]);
     }
 
+    /// `rung squash` folds a fix into the current rung's review commit,
+    /// the pair's two halves, the rung kept current, and refuses, with
+    /// nothing changed, a rung with no review commit, an `@-` that is
+    /// not it, and a rung pushed.
+    #[test]
+    fn rung_squash_folds_a_fix_into_the_review_commit() {
+        let fx = planned("cycle-rung-squash");
+        commit(&fx.work, &[]).expect("the opening");
+        rung(&fx.work, &["next"]).expect("the rung started");
+        let err = rung(&fx.work, &["squash", "-s", "b"]).unwrap_err();
+        assert!(
+            err.contains("no review commit yet") && err.contains("rung commit"),
+            "{err}"
+        );
+
+        fs::write(fx.work.join("work.txt"), "work\n").expect("write");
+        rung(&fx.work, &["commit", "-s", "b", "--body", "b"]).expect("the review commit");
+        let (work_at, agent_at) = (
+            crate::test_helpers::chid(&fx.work, "@-"),
+            crate::test_helpers::chid(&fx.bot, "@-"),
+        );
+        fs::write(fx.work.join("work.txt"), "work, fixed\n").expect("write");
+        fs::write(fx.bot.join("journal.txt"), "the review\n").expect("write");
+        rung(&fx.work, &["squash", "-s", "b"]).expect("folded");
+        assert_eq!(file_at(&fx.work, "@-", "work.txt"), "work, fixed");
+        assert_eq!(file_at(&fx.bot, "@-", "journal.txt"), "the review");
+        assert_eq!(
+            (
+                crate::test_helpers::chid(&fx.work, "@-"),
+                crate::test_helpers::chid(&fx.bot, "@-")
+            ),
+            (work_at, agent_at),
+            "both change ids kept, so the trailers hold"
+        );
+        assert_eq!(title_of(&fx.work, "@-"), "feat: one rung");
+        assert_eq!(
+            ladder_lines(&fx.work)[1],
+            "- 1 (current) [feat: one rung](TODO.md#feat-one-rung)",
+            "the rung stays current while it is reviewed"
+        );
+
+        jj_ok(&fx.work, &["commit", "-m", "wip: by hand"]);
+        fs::write(fx.work.join("work.txt"), "work, again\n").expect("write");
+        let err = rung(&fx.work, &["squash", "-s", "b"]).unwrap_err();
+        assert!(
+            err.contains("'wip: by hand'") && err.contains("'feat: one rung'"),
+            "{err}"
+        );
+        assert_eq!(title_of(&fx.work, "@-"), "wip: by hand", "nothing folded");
+        jj_ok(&fx.work, &["abandon", "@-"]);
+
+        run(&fx.work, &["push", "-s", "b"]).expect("approved, the draft pushed");
+        let err = rung(&fx.work, &["squash", "-s", "b"]).unwrap_err();
+        assert!(
+            err.contains("on origin") && err.contains("approved and pushed"),
+            "{err}"
+        );
+        assert_eq!(file_at(&fx.work, "@-", "work.txt"), "work, fixed");
+    }
+
     /// `cycle push` publishes what the cycle's state calls for: the
     /// draft's bookmark, then the target it landed on here with the
     /// draft's bookmark deleted on origin, then nothing.
@@ -4336,6 +4884,77 @@ mod tests {
         );
     }
 
+    /// `cycle push` asks before a draft push that would be forced, a
+    /// pushed rung squashed into, so without a terminal it is refused
+    /// naming `--force`, and `--force` sends it. Its checks send nothing, and
+    /// an agent push that fails after the work-repo's says what went and
+    /// what was left, with the command that sends the rest.
+    #[test]
+    fn cycle_push_checks_first_and_says_what_it_left() {
+        let fx = planned("cycle-push-yes");
+        commit(&fx.work, &["--push"]).expect("the opening, pushed");
+        fs::write(fx.work.join("one.txt"), "one\n").expect("write");
+        commit(
+            &fx.work,
+            &["--title", "feat: one rung", "--body", "b", "--push"],
+        )
+        .expect("a rung, pushed");
+        let pushed = cid(&fx.work, "feat-a-cycle@origin");
+        fs::write(fx.work.join("one.txt"), "one, fixed\n").expect("write");
+        jj_ok(&fx.work, &["squash"]);
+
+        let err = run(&fx.work, &["push", "-s", "b"]).unwrap_err();
+        assert!(
+            err.contains("would be forced")
+                && err.contains("`vc-x1 cycle push -s b --force` pushes it"),
+            "{err}"
+        );
+        assert_eq!(cid(&fx.work, "feat-a-cycle@origin"), pushed, "nothing sent");
+
+        let Ok(CycleParams::Push(p)) = params(&fx.work, &["push", "-s", "b", "--force"]) else {
+            panic!("cycle push --force parses");
+        };
+        push_check(&test_ctx(), &p).expect("checked, allowed by --force");
+        assert_eq!(
+            cid(&fx.work, "feat-a-cycle@origin"),
+            pushed,
+            "the check sends nothing"
+        );
+
+        // An agent commit to send, and its remote gone after the check.
+        fs::write(fx.bot.join("session.txt"), "lines\n").expect("write");
+        jj_ok(&fx.bot, &["commit", "-m", "session"]);
+        jj_ok(&fx.bot, &["bookmark", "set", "main", "-r", "@-"]);
+        let plan = push_check(&test_ctx(), &p).expect("checked again");
+        let url = jj_ok(&fx.bot, &["git", "remote", "list"]);
+        let url = url
+            .split_whitespace()
+            .nth(1)
+            .expect("origin's url")
+            .to_string();
+        jj_ok(
+            &fx.bot,
+            &["git", "remote", "set-url", "origin", "/no/such/remote.git"],
+        );
+        let err = push_run(&mut test_ctx(), &p, &plan)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("'feat-a-cycle' is pushed and the agent 'main' is not")
+                && err.contains("`vc-x1 push -s a main` pushes it"),
+            "{err}"
+        );
+        assert_eq!(
+            cid(&fx.work, "feat-a-cycle@origin"),
+            cid(&fx.work, "feat-a-cycle"),
+            "the work-repo's went"
+        );
+
+        jj_ok(&fx.bot, &["git", "remote", "set-url", "origin", &url]);
+        run(&fx.work, &["push", "-s", "b"]).expect("the rest sent, nothing forced now");
+        assert_eq!(cid(&fx.bot, "main@origin"), cid(&fx.bot, "main"));
+    }
+
     /// `cycle close --squash` needs the one commit's body, or the pointer, and
     /// a ladder's closing has its own.
     #[test]
@@ -4354,6 +4973,66 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("cannot be used with"), "{err}");
+    }
+
+    /// `cycle squash` is the stage `cycle close --squash` runs: a ladder
+    /// made one commit under the bare title, the opening's change id
+    /// kept, and a closed draft converted the same way, nothing pushed.
+    #[test]
+    fn cycle_squash_makes_the_cycle_one_commit() {
+        let fx = laddered("cycle-squash-stage");
+        let opening = jj_ok(
+            &fx.work,
+            &[
+                "log",
+                "-r",
+                "@--",
+                "--no-graph",
+                "-T",
+                "change_id.short(12)",
+            ],
+        );
+        let pushed = cid(&fx.work, "main@origin");
+        run(&fx.work, &["squash", "--body", "Why.", "--dry-run"]).expect("a dry run");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: one rung", "nothing made");
+        run(&fx.work, &["squash", "--body", "Why."]).expect("squashed");
+        assert_eq!(above_main(&fx.work), ["feat: a cycle"]);
+        assert_eq!(
+            jj_ok(
+                &fx.work,
+                &["log", "-r", "@-", "--no-graph", "-T", "change_id.short(12)"]
+            ),
+            opening,
+            "the opening's change id is kept"
+        );
+        assert_eq!(cid(&fx.work, "main@origin"), pushed, "nothing pushed");
+
+        let fx = laddered("cycle-squash-stage-closed");
+        run(&fx.work, &["close", "main"]).expect("closed as a trapezoid");
+        run(&fx.work, &["squash", "--default-body"]).expect("converted");
+        assert_eq!(above_main(&fx.work), ["feat: a cycle"]);
+        assert_eq!(parents(&fx.work, "@-").len(), 1, "no merge left");
+    }
+
+    /// `cycle squash` needs the one commit's body, or the pointer, takes
+    /// both repos or a plain one, and no flag for another step.
+    #[test]
+    fn cycle_squash_needs_a_body_and_takes_no_step_flag() {
+        let fx = planned("cycle-squash-stage-args");
+        let err = params(&fx.work, &["squash"]).unwrap_err();
+        assert!(
+            err.contains("cycle squash") && err.contains("--default-body"),
+            "{err}"
+        );
+        params(&fx.work, &["squash", "--default-body"]).expect("the pointer");
+        let err = params(&fx.work, &["squash", "--body", "b", "-s", "w"]).unwrap_err();
+        assert!(err.contains("-s w") && err.contains("-s b"), "{err}");
+        for flag in [&["--push"][..], &["--land", "main"], &["--linear"]] {
+            let mut args = vec!["squash", "--body", "b"];
+            args.extend_from_slice(flag);
+            let err = params(&fx.work, &args).unwrap_err();
+            assert!(err.contains(flag[0]), "{err}");
+        }
     }
 
     /// A cycle title is a Conventional Commit of 50 characters at most,

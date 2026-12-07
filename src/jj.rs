@@ -425,6 +425,14 @@ pub fn is_immutable(repo: &Path, rev: &str) -> Result<bool> {
     session::RepoSession::open(repo)?.is_immutable(rev)
 }
 
+/// The full commit ids of `revset` outside jj's `immutable()`, oldest
+/// first, as `jj` evaluates it with the user's and the repo's config.
+pub fn mutable_cids_of(repo: &Path, revset: &str) -> Result<Vec<String>> {
+    let mut ids = session::RepoSession::open(repo)?.mutable_ids(revset)?;
+    ids.reverse();
+    Ok(ids)
+}
+
 /// The 12-character commit id of `rev`.
 pub fn cid_short_of(repo: &Path, rev: &str) -> Result<String> {
     Ok(cids_short_of(repo, rev)?.concat())

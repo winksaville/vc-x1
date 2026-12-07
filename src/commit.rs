@@ -3,7 +3,7 @@
 //! change id, before anything is pushed.
 //!
 //! The pair is what the per-rung flow reviews: the description and
-//! the diff together, as a commit, by `vc-x1 show -s both @-`.
+//! the diff together, as a commit, by `vc-x1 show -s b -r @-`.
 //! Nothing here reaches a remote, so a fix after the review is a
 //! fold into the pair and never a remote rewrite, and `vc-x1 push`
 //! has nothing left to write: it publishes what was reviewed.
@@ -74,8 +74,8 @@ use log::{debug, info, warn};
 
 use crate::context::Context;
 use crate::desc_helpers::{
-    Trailers, extract_bare_id, extract_ochid_from_desc, orepo_for, repo_url_for, with_ochids,
-    with_trailer, with_trailers,
+    Trailers, extract_bare_id, extract_ochid_from_desc, extract_ochids, orepo_for, repo_url_for,
+    with_ochids, with_trailers,
 };
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
@@ -530,6 +530,27 @@ pub(crate) fn check_version(
     .into())
 }
 
+/// The version's file, when `rev` changes its line: the config's
+/// `[version] file` and `pattern`, `None` with no `[version]`, either
+/// key missing, or the line unchanged. `rung squash` warns of a fix
+/// that changes it, since the review keeps the version its rung set.
+pub(crate) fn version_changed(
+    repo: &Path,
+    rev: &str,
+) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let Some(cfg) = crate::config_md::load(repo)? else {
+        return Ok(None);
+    };
+    let key = |k: &str| crate::toml_simple::toml_get(&cfg.map, k).cloned();
+    let (Some(file), Some(pattern)) = (key("version.file"), key("version.pattern")) else {
+        return Ok(None);
+    };
+    let changed = jj::changed_lines(repo, rev, Path::new(&file))?
+        .iter()
+        .any(|line| line.starts_with(&pattern));
+    Ok(changed.then_some(file))
+}
+
 /// Make the pair: both change ids read from the working copies
 /// first, then the work commit with the agent's id in its trailer
 /// and, with `agent_now`, the agent commit with the work's id in
@@ -573,7 +594,14 @@ fn commit_pair(
         &text,
         &Trailers::new(orepo_for(agent, links)?, vec![agent_chid.clone()]),
     );
-    let agent_desc = with_trailer(&text, orepo_for(work, links)?, &work_chid);
+    // The agent commit covers the work commits below that name the agent
+    // `@` already, `-s w` rungs, so each link resolves both ways.
+    let mut covered = match agent_now {
+        true => pending_partners(work, work_at, &agent_chid)?,
+        false => Vec::new(),
+    };
+    covered.push(work_chid.clone());
+    let agent_desc = with_ochids(&text, orepo_for(work, links)?, &covered);
 
     if params.dry_run {
         dry_run_bookmarks(&plan);
@@ -644,14 +672,17 @@ fn commit_pair(
         if let Some(name) = &agent_plan {
             crate::pair::set_agent_bookmark(ctx, agent, name, &agent_chid)?;
         }
+        // The commit made is `@-` once `@` is committed, a new empty `@`
+        // on it, and the revision `-r` named when one was described.
+        let made_at = draft.as_ref().map_or("@-", |d| d.rev.as_str());
         info!(
-            "commit: the pair is made, review it with `vc-x1 show -s both {work_at} -R {}`",
+            "commit: the pair is made, review it with `vc-x1 show -s b -r {made_at} -R {}`",
             work.display()
         );
     } else {
         info!(
             "commit: the work half is made, its trailer naming the agent @ {agent_chid}, which \
-             `commit -s a --covers` or a Land commits. Review it with `vc-x1 show -s work @- -R {}`",
+             `commit -s a --covers` or a Land commits. Review it with `vc-x1 show -r @- -R {}`",
             work.display()
         );
     }
@@ -891,6 +922,7 @@ fn push_after(
         forced: params.forced,
         asked: false,
         dry_run: dry,
+        suggest_forced_push: None,
     };
     let nearest = |repo: &Path| crate::squash_push::current_bookmark(repo, "@-");
     let work_bookmark = match bookmark {
@@ -994,6 +1026,7 @@ fn commit_agent(
             forced: crate::common::ForcedPush::Refuse,
             asked: false,
             dry_run: false,
+            suggest_forced_push: None,
         },
     )
 }
@@ -1036,6 +1069,27 @@ fn plan_agent_bookmark(
             format!("commit: the agent-repo: {e} with -s a --bookmark <NAME>, or pass --no-move")
         })?,
     ))
+}
+
+/// The change ids of the mutable work commits below `work_at` whose
+/// `ochid:` names `agent_at`, oldest first: the work halves committed
+/// alone, `-s w`, whose partner is the agent `@` a pair's commit now
+/// makes, so that agent commit names each of them as well as its own.
+fn pending_partners(
+    work: &Path,
+    work_at: &str,
+    agent_at: &str,
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let mut chids = Vec::new();
+    for cid in jj::mutable_cids_of(work, &format!("::({work_at}) ~ ({work_at})"))? {
+        let names = extract_ochids(&jj::desc_of(work, &cid)?)
+            .iter()
+            .any(|ochid| extract_bare_id(ochid) == agent_at);
+        if names {
+            chids.push(jj::chid_of(work, &cid)?);
+        }
+    }
+    Ok(chids)
 }
 
 /// The change ids of the work commits `revset` names, oldest first,
@@ -1150,7 +1204,7 @@ pub(crate) fn finalize(
     }
     info!(
         "commit: the single-step cycle's one commit is finalized, the agent @ left as it is. \
-         Review it with `vc-x1 show -s work @- -R {}`",
+         Review it with `vc-x1 show -r @- -R {}`",
         repo.display()
     );
     Ok(())
@@ -1533,6 +1587,37 @@ mod tests {
     /// change id, carries the title and body, and names the other
     /// in its trailer, so the pair passes check desc in both
     /// directions with nothing pushed.
+    /// A pair's commit after a `-s w` work half commits the agent `@`
+    /// the half names, so its agent commit names the half too, oldest
+    /// first, each link resolving both ways with no Land to make it.
+    #[test]
+    fn a_pair_covers_the_work_halves_naming_its_agent_at() {
+        let fx = Fixture::new("commit-pair-covers");
+        let agent_at = chid(&fx.bot, "@");
+        fs::write(fx.work.join("rung.txt"), "work\n").expect("write");
+        let mut a = args("w", &fx.work);
+        a.title = Some("feat: a work half".into());
+        commit(
+            &mut test_ctx(),
+            &CommitParams::try_from(&a).expect("params"),
+        )
+        .expect("the work half is made");
+        let half = chid(&fx.work, "@-");
+        assert_eq!(chid(&fx.bot, "@"), agent_at, "the agent @ is left");
+
+        fs::write(fx.work.join("closing.txt"), "work\n").expect("write");
+        let params = CommitParams::try_from(&args("b", &fx.work)).expect("params");
+        commit(&mut test_ctx(), &params).expect("the pair is made");
+
+        let closing = chid(&fx.work, "@-");
+        assert_eq!(chid(&fx.bot, "@-"), agent_at);
+        assert_eq!(
+            Trailers::of(&description(&fx.bot, "@-")).ochids,
+            [half, closing],
+            "the agent commit names the work half and its own, oldest first"
+        );
+    }
+
     #[test]
     fn both_makes_the_pair_with_trailers_naming_each_other() {
         let fx = Fixture::new("commit-pair");

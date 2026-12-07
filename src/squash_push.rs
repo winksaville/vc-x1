@@ -647,6 +647,7 @@ pub fn squash_push(
             },
             asked: forced.is_some(),
             dry_run: false,
+            suggest_forced_push: None,
         },
     )?;
 

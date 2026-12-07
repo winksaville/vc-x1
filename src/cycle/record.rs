@@ -318,12 +318,13 @@ pub(crate) struct Ladder {
 
 /// The ladder of the cycle `cycle`, a line per rung in `rungs`' order,
 /// `commits` being the titles of the commits on its branch and
-/// `current` the rung started and not yet committed. A rung is
-/// `(done)`, numbered by its position, when a commit has its title, the
-/// current rung `(current)`, numbered too, and every other rung is its
-/// link alone. The marker `(current)` is the working copy's, written by
-/// `rung next` and never by a commit, so no commit's tree claims work
-/// not yet begun. A single-step cycle, its one commit under the bare
+/// `current` the rung begun and not yet approved, committed for review
+/// or not. The current rung is `(current)`, numbered by its position, a
+/// rung a commit has the title of otherwise `(done)`, numbered too, and
+/// every other rung is its link alone. `rung next` writes `(current)`
+/// into the working copy, and `rung commit` keeps it in the commit it
+/// makes, the rung's review, so a commit's tree claims no work not yet
+/// begun and none not yet approved: the next `rung next` marks it done. A single-step cycle, its one commit under the bare
 /// cycle title, is one unlinked rung, and so is a plan of one heading,
 /// the cycle title itself, the simple single-step, its heading's
 /// anchor being the cycle's own.
@@ -333,8 +334,8 @@ pub(crate) struct Ladder {
 /// by it plus " closing", and a
 /// commit whose title is no rung's, each naming what it found. A done
 /// rung below the first rung not done is a finding, the ladder still
-/// made, and so is a `current` that is done or no rung, its marker
-/// dropped.
+/// made, and so is a `current` that is no rung, or a committed one with
+/// a later rung committed, its marker dropped.
 pub(crate) fn ladder_of(
     cycle: &str,
     rungs: &[String],
@@ -396,25 +397,32 @@ pub(crate) fn ladder_of(
     let next = rungs.iter().position(|r| !commits.contains(r));
     let mut findings = Vec::new();
     let current = current.filter(|c| {
-        let started = rungs.iter().any(|r| r == c) && !commits.iter().any(|r| r == c);
-        if !started {
+        let Some(at) = rungs.iter().position(|r| r == c) else {
             findings.push(format!(
-                "the rung marked (current), '{c}', is {}, so the marker is dropped",
-                if rungs.iter().any(|r| r == c) {
-                    "done"
-                } else {
-                    "no rung under `#### Rungs`"
-                }
+                "the rung marked (current), '{c}', is no rung under `#### Rungs`, so the marker \
+                 is dropped"
+            ));
+            return false;
+        };
+        // A committed rung is current while it is reviewed, so until a
+        // later rung is committed.
+        let later = rungs[at + 1..].iter().find(|r| commits.contains(r));
+        if let Some(later) = later {
+            findings.push(format!(
+                "the rung marked (current), '{c}', is done, '{later}' after it committed, so the \
+                 marker is dropped"
             ));
         }
-        started
+        later.is_none()
     });
     let lines = rungs
         .iter()
         .enumerate()
         .map(|(i, r)| {
             let link = rung_link(r);
-            if commits.contains(r) {
+            if current == Some(r.as_str()) {
+                format!("- {i} (current) {link}")
+            } else if commits.contains(r) {
                 if let Some(n) = next
                     && n < i
                 {
@@ -424,8 +432,6 @@ pub(crate) fn ladder_of(
                     ));
                 }
                 format!("- {i} (done) {link}")
-            } else if current == Some(r.as_str()) {
-                format!("- {i} (current) {link}")
             } else {
                 format!("- {link}")
             }
@@ -999,6 +1005,8 @@ The last cycle's record.
         assert_eq!(done.lines, ["- 0 (done) feat: c"]);
     }
 
+    /// The current rung is marked from `rung next` until the next
+    /// `rung next`, its review commit included, and done after.
     #[test]
     fn the_current_rung_is_marked_until_it_is_done() {
         let opened = titles(&["feat: c opening"]);
@@ -1019,14 +1027,35 @@ The last cycle's record.
             "- 0 (current) [feat: c opening](TODO.md#feat-c-opening)"
         );
 
-        let done = ladder_of("feat: c", &rungs(), &opened, Some("feat: c opening")).expect("made");
-        assert!(
-            !done.lines.iter().any(|l| l.contains("(current)")),
-            "{done:?}"
+        // Committed, the rung stays current while it is reviewed, and the
+        // rungs before it are done.
+        let one = titles(&["feat: c opening", "feat: one"]);
+        let review = ladder_of("feat: c", &rungs(), &one, Some("feat: one")).expect("made");
+        assert_eq!(
+            review.lines[..3],
+            [
+                "- 0 (done) [feat: c opening](TODO.md#feat-c-opening)",
+                "- 1 (current) [feat: one](TODO.md#feat-one)",
+                "- [feat: two](TODO.md#feat-two)",
+            ]
         );
+        assert!(review.findings.is_empty(), "{:?}", review.findings);
+
+        // `rung next` moves the marker on, the reviewed rung done.
+        let next = ladder_of("feat: c", &rungs(), &one, Some("feat: two")).expect("made");
+        assert_eq!(next.lines[1], "- 1 (done) [feat: one](TODO.md#feat-one)");
+        assert_eq!(next.lines[2], "- 2 (current) [feat: two](TODO.md#feat-two)");
+
+        // A later rung committed makes it done, the marker dropped.
+        let two = titles(&["feat: c opening", "feat: one", "feat: two"]);
+        let done = ladder_of("feat: c", &rungs(), &two, Some("feat: one")).expect("made");
+        assert_eq!(done.lines[1], "- 1 (done) [feat: one](TODO.md#feat-one)");
         assert_eq!(
             done.findings,
-            ["the rung marked (current), 'feat: c opening', is done, so the marker is dropped"]
+            [
+                "the rung marked (current), 'feat: one', is done, 'feat: two' after it committed, \
+                 so the marker is dropped"
+            ]
         );
         let gone = ladder_of("feat: c", &rungs(), &opened, Some("feat: renamed")).expect("made");
         assert!(gone.findings[0].contains("no rung"), "{gone:?}");

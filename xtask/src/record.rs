@@ -1,17 +1,23 @@
 //! The binaries a validation passed on, kept in `xtask/` under cargo's
 //! target directory, so they go with the builds they came from.
 //!
-//! - Each is kept as the file the tests ran, linked, else copied, into
+//! - Each is kept as a copy of the file the tests ran, in
 //!   `validated/<profile>/<bin>`, so a later build of the target
 //!   directory leaves it, and `install` copies it and builds nothing.
+//!   A copy, never a hard link: a link shares its bytes with cargo's
+//!   output, so an edit in place of either changes both, cargo's
+//!   fingerprint, of the inputs, not seeing it, and the next
+//!   validation, rebuilding nothing, would record the edited bytes as
+//!   passed. std's copy clones the file where the filesystem can, so a
+//!   copy-on-write one pays little for it.
 //! - `validated.json` records each: a table of binaries, each a table
 //!   of profiles, each the hash of the kept file's bytes, the phase
-//!   whose validation passed, and the change id it was built from. A
+//!   whose validation passed, and the commit it was built from with
+//!   whether `@` held edits then, `dirty`. A
 //!   later pass of the same binary and profile replaces the entry and
 //!   the file.
-//! - A linked file shares its bytes with the build's, which a build
-//!   writing in place would change, so `install` hashes it again and
-//!   refuses a mismatch.
+//! - `install` hashes the kept file again and refuses a mismatch, so
+//!   an edit to it after the validation is seen.
 //! - The hash is std's `DefaultHasher`, which a debug-built xtask runs
 //!   optimized, std being, a second where an unoptimized SHA-256 took
 //!   eight on a 300MB debug binary. Its algorithm may change with the
@@ -66,7 +72,8 @@ pub fn record(
     let entry = json!({
         "hash": hash,
         "phase": phase,
-        "change": provenance.map(|p| p.change.as_str()),
+        "commit": provenance.map(|p| p.commit.as_str()),
+        "dirty": provenance.is_some_and(|p| p.dirty),
     });
     let profiles = all.entry(bin).or_insert_with(|| Value::Object(Map::new()));
     match profiles.as_object_mut() {
@@ -79,8 +86,8 @@ pub fn record(
     Ok(hash)
 }
 
-/// Put `from` at `to`, a hard link, else a copy, replacing what is
-/// there.
+/// Put a copy of `from` at `to`, replacing what is there, never a hard
+/// link, which would share its bytes with `from`.
 fn keep(from: &Path, to: &Path) -> Result<(), String> {
     if let Some(dir) = to.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("making '{}': {e}", dir.display()))?;
@@ -90,9 +97,6 @@ fn keep(from: &Path, to: &Path) -> Result<(), String> {
             return Err(format!("removing '{}': {e}", to.display()));
         }
         _ => {}
-    }
-    if std::fs::hard_link(from, to).is_ok() {
-        return Ok(());
     }
     std::fs::copy(from, to)
         .map(|_| ())
@@ -104,8 +108,11 @@ fn keep(from: &Path, to: &Path) -> Result<(), String> {
 pub struct Entry {
     /// The hash of the kept file's bytes.
     pub hash: String,
-    /// The change id it was built from, `None` with no jj repo.
-    pub change: Option<String>,
+    /// The commit id it was built from, `None` with no jj repo.
+    pub commit: Option<String>,
+    /// Whether `@` held edits compiled with it, so it is not exactly
+    /// `commit`'s tree.
+    pub dirty: bool,
 }
 
 /// What a passing validation recorded for `bin`'s build of `profile`,
@@ -115,10 +122,12 @@ pub fn recorded(target_dir: &Path, bin: &str, profile: &str) -> Option<Entry> {
     let entry = all.get(bin)?.get(profile)?;
     Some(Entry {
         hash: entry.get("hash")?.as_str()?.to_string(),
-        change: entry
-            .get("change")
+        commit: entry
+            .get("commit")
             .and_then(Value::as_str)
             .map(str::to_string),
+        // OK: an entry without the key is from before it, a clean build's
+        dirty: entry.get("dirty").and_then(Value::as_bool).unwrap_or(false),
     })
 }
 
@@ -165,7 +174,8 @@ mod tests {
         assert_eq!(one.len(), 16);
 
         let p = Provenance {
-            change: "abc".to_string(),
+            commit: "abc".to_string(),
+            dirty: false,
         };
         std::fs::write(&binary, b"one").unwrap();
         assert_eq!(
@@ -186,18 +196,32 @@ mod tests {
             recorded(&dir, "app", "dev"),
             Some(Entry {
                 hash: two.clone(),
-                change: Some("abc".to_string())
+                commit: Some("abc".to_string()),
+                dirty: false,
             })
         );
-        assert_eq!(recorded(&dir, "app", "release").unwrap().change, None);
+        assert_eq!(recorded(&dir, "app", "release").unwrap().commit, None);
+        {
+            use std::io::Write;
+            let mut out = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&binary)
+                .unwrap();
+            out.write_all(b"!").unwrap();
+        }
+        assert_eq!(
+            std::fs::read(kept(&dir, "app", "dev")).unwrap(),
+            b"two",
+            "an edit in place of the build leaves the kept copy"
+        );
         assert_eq!(recorded(&dir, "app", "soak"), None);
         assert_eq!(recorded(&dir, "tool", "dev"), None);
         let all = read(&path(&dir));
         assert_eq!(
             all["app"],
             json!({
-                "dev": {"hash": two, "phase": "review", "change": "abc"},
-                "release": {"hash": two, "phase": "closing", "change": null},
+                "dev": {"hash": two, "phase": "review", "commit": "abc", "dirty": false},
+                "release": {"hash": two, "phase": "closing", "commit": null, "dirty": false},
             })
         );
         std::fs::remove_dir_all(&dir).unwrap();
