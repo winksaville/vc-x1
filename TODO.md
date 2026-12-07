@@ -25,7 +25,62 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### fix: cycle retitle before the opening renames the bookends
+
+(wink + agent, 2026-12-07, found at the opening of **docs: a fix is reviewed before its squash**)
+The third of the six prep cycles before **agent-files(proposal): v0.3.1**, under wink's delegation
+of 2026-12-07, recorded in **feat: validate names the file its lists come from**: reviews waived and
+wink's after, nothing pushed, the cycle landed locally on `main`.
+
+#### Problem
+
+Between `cycle plan start` and `cycle plan commit` nothing is committed, yet `cycle retitle` keeps
+the bookend headings and the bookmark under the first title, and a second retitle to the same title
+is refused, so both were renamed by hand. `--force`, which retitles the headings, refuses there
+too: the bookmark is on the working copy, so the branch's first commit is `@`, no opening, and
+`--force` says "there is no opening to re-describe".
+
+#### Solution
+
+- The branch's commits are counted without the working copy, so before the opening there are none:
+  the cycle is unopened, and `--force` retitles the bookend headings with nothing to re-describe.
+- An unopened cycle's retitle is a forced one without asking, nothing being committed or
+  published, and its bookmark, when it is the old title's slug, is renamed to the new title's, as
+  `--rename-bookmark` would. A bookmark named otherwise, by `--bookmark` at `plan start`, is kept
+  unless `--rename-bookmark` is given.
+- What `retitle` prints says whether the headings were kept or retitled.
+
+#### Acceptance check
+
+- A unit test retitles a cycle after `plan start`, before `plan commit`: the record's title, both
+  bookend headings, the ladder, and the bookmark all follow the new title, and `plan commit` then
+  makes the opening under it.
+- The existing retitle tests still pass, a committed opening keeping its headings without
+  `--force`.
+
+#### Deliberation
+
+- This cycle's title is 58 characters, over the 50 a title keeps to: retitling it was the very bug,
+  so the title stands.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### fix: cycle retitle before the opening renames the bookends opening
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### fix: an unopened cycle's retitle takes its bookends
+
+`retitle` counts the branch's commits without `@`, so an unopened cycle has none: its retitle is a
+forced one, the bookend headings and the ladder retitled, and its bookmark renamed to the new
+title's slug when it is the old one's. `--force` before the opening no longer refuses.
+
+##### fix: cycle retitle before the opening renames the bookends closing
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -140,16 +195,6 @@ single-step`, are code blocks, which hold no link, so each step's detail is rest
 - `README.md`'s `cycle` and `rung` sections reduced to links, its Terminology's bot repo and
   `.claude` made the agent-repo and `.vc-config.md`'s directory, and its Contributing section's
   "per-rung flow with `vc-x1 validate`" corrected.
-
-### fix: cycle retitle before the opening renames the bookends
-
-(wink + agent, 2026-12-07, found at the opening of **docs: a fix is reviewed before its squash**)
-Between `cycle plan start` and `cycle plan commit` nothing is committed, yet `cycle retitle` keeps
-the bookend headings and the bookmark under the first title, and a second retitle to the same title
-is refused, so both were renamed by hand: the headings by an edit, the bookmark by `jj bookmark
-rename`, and `cycle ladder` run again. With no opening committed, a retitle renames the bookends'
-headings and the bookmark too, as `--force` and `--rename-bookmark` would, asking nothing, since
-nothing is published.
 
 ### agent-files(proposal): v0.3.1
 
@@ -5610,73 +5655,6 @@ own directory) are separate traversals over the same three values today, and fou
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### fix: rung squash folds into a closed draft
-
-(wink + agent, 2026-12-07, found at the closing of **docs: a fix is reviewed before its squash**)
-The second of the six prep cycles before **agent-files(proposal): v0.3.1**, under wink's
-delegation of 2026-12-07, recorded in **feat: validate names the file its lists come from**: reviews
-waived and wink's after, nothing pushed, the cycle landed locally on `main`.
-
-#### Problem
-
-Every commit of a cycle is a rung's, the opening and the closing as much as a work rung, and `rung
-squash` folds into the opening, yet after `cycle close` it refuses, "TODO.md has no cycle in
-progress", since the closing moved the record to `## Closed`. The per-rung flow's step 7, a last
-`rung squash` before the approval's draft push, so cannot run at the closing, and a fix the
-closing's review finds has no checked way in.
-
-#### Solution
-
-- `rung squash` recognizes a closed draft, as `cycle close --squash` does: no cycle in progress,
-  the cycle `## Closed` holds, its closing at the work `@-` and its bookmark on it, and folds into
-  it, the description and both change ids kept.
-- The same refusals as a work rung's: an `@-` that is not the closing, a closing on `origin`, since
-  a fold would force the next push and `vc-x1 squash` is the way then, and a cycle landed, its
-  bookmark gone or another bookmark reaching the closing, the session's tail then going into the
-  next opening.
-- The help and `README.md` say the closing is a rung as the opening is.
-
-#### Acceptance check
-
-- A unit test closes a trapezoid and folds a fix and a journal line into its closing, both change
-  ids kept and the merge kept, then refuses with nothing changed an `@-` that is not the closing, the
-  closing pushed, and the cycle landed.
-
-#### Deliberation
-
-- The Todo had a pushed closing folded and force-pushed, asked about. `rung squash` already refuses
-  a work rung on `origin`, its review over, so the closing does the same, consistent with its
-  sibling, and `vc-x1 squash` remains for the case.
-- Run before **feat: the rehearsal is a task a user runs** although ranked after it, and so
-  **fix: cycle retitle before the opening renames the bookends** too, since the rehearsal's
-  scenarios include both fixes. The title dropped "'s closing", a title ending " closing" being a
-  bookend's and refused by `cycle plan start`.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### fix: rung squash folds into a closed draft opening
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block, renamed from "... a closed draft's closing".
-
-##### fix: rung squash takes the closing as a rung
-
-`rung squash` with no cycle in progress takes the closed draft's closing at `@-`, its bookmark on
-it, and folds into it through the fold a work rung uses, refused when `@-` is not the closing, the
-closing is on `origin`, or the cycle is landed. Its help, the module's doc, and `README.md` say so.
-
-##### fix: rung squash folds into a closed draft closing
-
-The acceptance check passed: **rung_squash_folds_into_a_closed_drafts_closing** folds a fix and a
-journal line into a trapezoid's closing, both change ids and the merge kept, and refuses with
-nothing changed an `@-` not the closing, the closing pushed, and the cycle landed. This closing
-dogfoods it: after `cycle close`, `vc-x1-dev rung squash -s b` folded the session's tail into it.
-The code was written before the plan's commit, so it was set aside as a jj commit with a local
-bookmark, the plan committed alone, and the code brought back for the work rung. No agent-file
-changed, so no size row.
 
 # References
 
