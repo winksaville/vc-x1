@@ -23,7 +23,66 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### fix: rung squash folds into a closed draft
+
+(wink + agent, 2026-12-07, found at the closing of **docs: a fix is reviewed before its squash**)
+The second of the six prep cycles before **agent-files(proposal): v0.3.1**, under wink's
+delegation of 2026-12-07, recorded in **feat: validate names the file its lists come from**: reviews
+waived and wink's after, nothing pushed, the cycle landed locally on `main`.
+
+#### Problem
+
+Every commit of a cycle is a rung's, the opening and the closing as much as a work rung, and `rung
+squash` folds into the opening, yet after `cycle close` it refuses, "TODO.md has no cycle in
+progress", since the closing moved the record to `## Closed`. The per-rung flow's step 7, a last
+`rung squash` before the approval's draft push, so cannot run at the closing, and a fix the
+closing's review finds has no checked way in.
+
+#### Solution
+
+- `rung squash` recognizes a closed draft, as `cycle close --squash` does: no cycle in progress,
+  the cycle `## Closed` holds, its closing at the work `@-` and its bookmark on it, and folds into
+  it, the description and both change ids kept.
+- The same refusals as a work rung's: an `@-` that is not the closing, a closing on `origin`, since
+  a fold would force the next push and `vc-x1 squash` is the way then, and a cycle landed, its
+  bookmark gone or another bookmark reaching the closing, the session's tail then going into the
+  next opening.
+- The help and `README.md` say the closing is a rung as the opening is.
+
+#### Acceptance check
+
+- A unit test closes a trapezoid and folds a fix and a journal line into its closing, both change
+  ids kept and the merge kept, then refuses with nothing changed an `@-` that is not the closing, the
+  closing pushed, and the cycle landed.
+
+#### Deliberation
+
+- The Todo had a pushed closing folded and force-pushed, asked about. `rung squash` already refuses
+  a work rung on `origin`, its review over, so the closing does the same, consistent with its
+  sibling, and `vc-x1 squash` remains for the case.
+- Run before **feat: the rehearsal is a task a user runs** although ranked after it, and so
+  **fix: cycle retitle before the opening renames the bookends** too, since the rehearsal's
+  scenarios include both fixes. The title dropped "'s closing", a title ending " closing" being a
+  bookend's and refused by `cycle plan start`.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### fix: rung squash folds into a closed draft opening
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block, renamed from "... a closed draft's closing".
+
+##### fix: rung squash takes the closing as a rung
+
+`rung squash` with no cycle in progress takes the closed draft's closing at `@-`, its bookmark on
+it, and folds into it through the fold a work rung uses, refused when `@-` is not the closing, the
+closing is on `origin`, or the cycle is landed. Its help, the module's doc, and `README.md` say so.
+
+##### fix: rung squash folds into a closed draft closing
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -138,22 +197,6 @@ single-step`, are code blocks, which hold no link, so each step's detail is rest
 - `README.md`'s `cycle` and `rung` sections reduced to links, its Terminology's bot repo and
   `.claude` made the agent-repo and `.vc-config.md`'s directory, and its Contributing section's
   "per-rung flow with `vc-x1 validate`" corrected.
-
-### fix: rung squash folds into a closed draft's closing
-
-(wink + agent, 2026-12-07, found at the closing of **docs: a fix is reviewed before its squash**)
-Every commit of a cycle is a rung's, the opening and the closing as much as a work rung, and `rung
-squash` folds into the opening, yet after `cycle close` it refuses, "TODO.md has no cycle in
-progress", since the closing moved the record to `## Closed`. The per-rung flow's step 7, a last
-`rung squash` before the approval's draft push, so cannot run at the closing, and a fix the
-closing's review finds has no checked way in.
-
-- `rung squash` recognizes a closed draft, the closing at `@-` and its record in `## Closed`, as
-  `cycle close --squash` already does, and folds into it, the description kept.
-- `cycle push -s b` then draft-pushes it, a forced push when the closing was pushed already, asked
-  about and answered by `--yes` on the user's approval.
-- After the Land the closing is published, so `rung squash` refuses it, naming the next opening as
-  where the session's tail goes.
 
 ### fix: cycle retitle before the opening renames the bookends
 
@@ -342,9 +385,9 @@ Revised at **docs: a fix is reviewed before its squash** (wink, 2026-12-07):
   vc-x1's commands: **feat: validate names the file its lists come from**, **feat: the rehearsal
   is a task a user runs**, **chore: the deprecated commands are deleted**, so v0.3.1 carries no
   deprecated command, **docs: a cycle is a list of commands, each linked to its definition**,
-  since it changes what the set carries, and **fix: rung squash folds into a closed draft's
-  closing** and **fix: cycle retitle before the opening renames the bookends**, the tool's gaps in
-  the flow the proposal states (wink, 2026-12-07). The draft is `v0.3.1-25` from that cycle,
+  since it changes what the set carries, and **fix: rung squash folds into a closed draft** and
+  **fix: cycle retitle before the opening renames the bookends**, the tool's gaps in the flow the
+  proposal states (wink, 2026-12-07). The draft is `v0.3.1-25` from that cycle,
   which made a fix's diff read before its squash.
 - Close-out step 2 already says a published rung title and the bookend pair keep their names on a
   retitle, so `cycle retitle` is a line the proposal may add there.
@@ -5624,97 +5667,6 @@ own directory) are separate traversals over the same three values today, and fou
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### feat: validate names the file its lists come from
-
-(wink + agent, 2026-12-07, from **docs: a fix is reviewed before its squash**) The first of the
-four prep cycles before **agent-files(proposal): v0.3.1**.
-
-#### Problem
-
-`cargo xtask validate -h` opens "Check the source: fmt, clippy, and the tests, by default", the
-built-in fallback stated as fact, while the lists run are `Cargo.toml`'s
-`[workspace.metadata.xtask]` `validate` and `validate-fast`, vc-x1's own differing from the
-fallback. Nothing a user reads names that table: `--help` names the keys but not the file, and
-nothing prints the lists as they will run.
-
-#### Solution
-
-- `validate --list` prints each phase, review, rung, and closing, its profiles and its commands as
-  they will run, each marked as the manifest's key or the built-in fallback, under the path of the
-  workspace's `Cargo.toml`, and exits without running anything.
-- `-h` ends with a note naming the workspace's `Cargo.toml` by its path, its `validate-fast` and
-  `validate` keys, the fallback as what runs where a key is absent, and `--list`, and `--help` says
-  the same in its text. The path is xtask's own root, set at run time and known without reading the
-  manifest, so help prints whatever the manifest holds, and the task list's line stays short.
-- `CONTRIBUTING.md > Tasks`' validate rows and `xtask/README.md` point at the table and `--list`.
-
-#### Acceptance check
-
-- `cargo xtask validate --list` in vc-x1 prints `<root>/Cargo.toml`, the three phases, the review's
-  `cargo test --bins` and the rung's and closing's three commands, and each phase's profiles, the
-  closing's dev and release, every list and profile marked from the manifest, vc-x1's manifest
-  setting them all, and runs nothing.
-- Unit tests check the listing against a workspace with no settings, each phase marked the
-  fallback, and one setting some, each marked as it is.
-- `cargo xtask validate -h` names `<root>/Cargo.toml` and `--list`, and states no list as fact, and
-  `cargo xtask -h`'s task list keeps validate's line short.
-
-#### Deliberation
-
-- By wink's delegation (2026-12-07), "complete the todos upto but not v0.3.1, I'll review when I get
-  back": this cycle and the five Todos after it run with each rung's review and approval waived,
-  wink reviewing after. Nothing is pushed, draft or publish: each cycle is closed and landed locally
-  on `main`, so the next opens on it, and the publishes, by `squash-push`, and the install release
-  are wink's. The delegation does not reach the proposal, nor a message pushed to the family.
-- `--list` prints every phase rather than the one the flags name: the question it answers is "what
-  does validate run", and the phases differ only in list and profiles, so one listing shows all
-  three side by side. `--list --fast` and `--list --closing` are refused, a phase flag having no
-  meaning beside it. We think that is simpler than a per-phase listing, and a phase is one line of
-  the output to find.
-- The help's path is computed at run time, since clap's derive takes a static string: the parse
-  sets the validate subcommand's `about` and `long_about` from the root before matching, the
-  completion factory included, so `-h` and completion agree.
-- A change to `xtask/` raises xtask's own version, `version-check` being set here, so each rung
-  that touches it bumps `xtask/Cargo.toml`.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: validate names the file its lists come from opening
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, the
-Todo entry moved into this block, the continuation notes reset, and **fix: rung squash folds into a
-closed draft's closing** filed, it and **fix: cycle retitle before the opening renames the
-bookends** ranked above the proposal.
-
-##### feat: validate --list prints what each phase runs
-
-`validate --list`: for each phase, review, rung, and closing, the command that runs it, its
-profiles and its commands, each marked by its key, `profiles.<phase>` and `validate` or
-`validate-fast`, as from the manifest or absent and so the fallback, under the manifest's path,
-running nothing, `--fast` and `--closing` refused beside it. `Workspace` says whether a phase's
-list and profiles are given, and `Phase` its command and its list's key. xtask's own version to
-0.3.1.
-
-##### feat: validate's help names the workspace's Cargo.toml
-
-`-h` ends with a note naming `<root>/Cargo.toml [workspace.metadata.xtask]`, its `validate-fast`
-and `validate` keys, the fallback as what runs where a key is absent, and `--list`, and `--help`
-says the same in its text, wrapped by clap, the note left out there. The path is set at run time,
-for the parse and the completion alike, so the task list's one line stays short, "Run the
-workspace's validation lists, which --list shows". `--fast` and `--closing` name their lists, no
-longer "by default". `CONTRIBUTING.md > Tasks`' validate rows and `xtask/README.md` point at the
-table and `--list`.
-
-##### feat: validate names the file its lists come from closing
-
-The acceptance check passed: `cargo xtask validate --list` printed vc-x1's `Cargo.toml`, the three
-phases with their commands and profiles, each from the manifest, and ran nothing, `validate -h`
-named the manifest and `--list` and stated no list as fact, and the unit tests of both listings
-passed. No agent-file changed, so no size row. Each rung's full validate ran `cargo fmt`, which
-reformatted the rung's code, so each rung was squashed and validated again before its install.
 
 # References
 
