@@ -13,9 +13,6 @@
 //!   `add = ArgValueCompleter::new(crate::complete::<completer>)`.
 //!   One kind is here, bookmark names. A second kind makes this a
 //!   directory, a file per kind under `src/complete/`.
-//! - `vc-x1 run`'s words: [`crate::run_cmd::forward_completion`],
-//!   which asks the binary `run` would run, since the rest is `run`'s
-//!   own lookup of the config, the profile, and the binary.
 //! - The shell's request is answered in `main`, by
 //!   `CompleteEnv::with_factory(...).complete()`, after the forward,
 //!   bash's by vc-x1's own [`bash::Bash`], which keeps a word bash cuts

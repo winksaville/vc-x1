@@ -94,7 +94,11 @@ Todo entry moved into this block.
 
 `validate`, `build`, `run`, `install`, and their `-dev` forms refused, one line each naming `cargo
 xtask <task>`, and `validate.rs`, `build_cmd.rs`, `run_cmd.rs`, `install_cmd.rs`, and
-`command_list.rs` deleted, with `run`'s completion forwarding and land's deprecated hint.
+`command_list.rs` deleted, with `run`'s completion forwarding and land's deprecated hint, about
+3,650 lines. Each refusal parses any flags, as `validate-bot`'s does, so `vc-x1 install --profile
+dev` is refused naming `cargo xtask install`, not met by clap's flag error. The retired `[build]`
+and `[install]` keys, `build.release-bin` and the rest, lost their own message with `build_cmd.rs`
+and are unknown keys until the next rung makes each table one finding.
 
 ##### chore: the task tables are check config findings
 

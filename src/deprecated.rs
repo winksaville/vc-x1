@@ -1,29 +1,7 @@
-//! What vc-x1 handed to the project at 0.85.25: its `validate`,
-//! `build`, `run`, and `install`, and the `[validate]`, `[build]`,
-//! `[install]`, and `[profile.*]` config tables they read.
-//!
-//! The work's tasks are the project's own, `cargo xtask <task>` in a
-//! Rust workspace that carries xtask, and whatever `CONTRIBUTING.md >
-//! ## Tasks` names elsewhere. The commands still run and the tables
-//! still load, each with a warning naming what replaced it, since
-//! every project on the machine shares one `vc-x1` and a refusal would
-//! stop their sessions mid-cycle. A later release refuses them, once
-//! each has migrated.
-
-use log::warn;
-
-/// The warning for the deprecated task command `old`, `validate`,
-/// `build`, `run`, or `install`, each now the project's task of the
-/// same name, `cx` being the shell alias `cargo xtask completions`
-/// suggests.
-pub fn task(old: &str) -> String {
-    format!("Deprecated `vc-x1 {old}`: use `cargo xtask {old}` or `cx {old}` instead")
-}
-
-/// Warn that the task command `old` is deprecated, before it runs.
-pub fn warn_task(old: &str) {
-    warn!("{}", task(old));
-}
+//! The `[validate]`, `[build]`, `[install]`, and `[profile.*]` config
+//! tables vc-x1 handed to the project at 0.85.25 with the commands
+//! that read them, retired since, each still loading with a warning
+//! naming what replaced it.
 
 /// The deprecated tables, each by the prefix its keys carry, its
 /// label, and the warning's tail, what to use instead.
@@ -66,16 +44,6 @@ pub fn table(label: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// A task's warning names it and its xtask task, in full and by
-    /// the alias.
-    #[test]
-    fn a_task_names_its_replacement() {
-        assert_eq!(
-            task("install"),
-            "Deprecated `vc-x1 install`: use `cargo xtask install` or `cx install` instead"
-        );
-    }
 
     /// Each table's keys find it, any other key none, and each
     /// table's warning names what replaced it.
