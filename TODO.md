@@ -143,6 +143,13 @@ lines naming the commands and pointing at the recipes and the per-rung flow.
 The per-command prose and the recipe code blocks cut to an overview naming the commands, what
 defines no command kept, the Terminology and Contributing sections corrected, and the rest of the
 README's cut filed as a Todo.
+The two sections went from 501 lines to 117, each command a bullet naming its `--help`, and
+testing a candidate before its Land, the version, xtask's completions, and the rehearsal kept
+verbatim under headings of their own. A sample of the prose's details was checked against the
+help, and `cycle ladder`'s lacked two, a single-step's ladder being one unlinked rung and a done
+rung below one not done a warning, so they were added to it. The Terminology names the work-repo
+and the agent-repo, noting the bot of before 0.80.0 that some sections still say, and the rest of
+the README is **docs: the README names each command and its --help**, filed after the proposal.
 
 ##### docs: a cycle is a list of commands, each linked to its definition closing
 
@@ -899,6 +906,16 @@ Each run on its own:
 
 - A rung inserted before pushed rungs: a `jj.md` recipe, once **lookup is tested on a reordered
   ladder** has its results.
+
+### docs: the README names each command and its --help
+
+(wink + agent, 2026-12-07, from **docs: a cycle is a list of commands, each linked to its
+definition**) The README is about 2,800 lines after that cycle cut its `cycle` and `rung` sections
+to an overview, and much of the rest restates `--help`: `sync`, `squash-push`, `check`, `agent-files`,
+`init`, `config`, `push`, and the others. The same cut for each: a short overview naming the
+commands and their `--help`, a detail only the README has moved into the help first, and what
+defines no command kept. Its 51 uses of bot for the agent side, `.claude` its directory, made the
+agent-repo with it, as the Terminology already says.
 
 ### Review the init closing and hand-test init
 
