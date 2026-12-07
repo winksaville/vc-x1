@@ -4,12 +4,12 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (done) [chore: the deprecated commands are deleted opening](TODO.md#chore-the-deprecated-commands-are-deleted-opening)
-- 1 (done) [chore: the task commands are refused naming cargo xtask](TODO.md#chore-the-task-commands-are-refused-naming-cargo-xtask)
-- 2 (done) [chore: the task tables are check config findings](TODO.md#chore-the-task-tables-are-check-config-findings)
-- 3 (done) [chore: the validate check names are refused](TODO.md#chore-the-validate-check-names-are-refused)
-- 4 (done) [docs: the deprecated commands leave the docs](TODO.md#docs-the-deprecated-commands-leave-the-docs)
-- 5 (done) [chore: the deprecated commands are deleted closing](TODO.md#chore-the-deprecated-commands-are-deleted-closing)
+- 0 (current) [docs: a cycle is a list of commands, each linked to its definition opening](TODO.md#docs-a-cycle-is-a-list-of-commands-each-linked-to-its-definition-opening)
+- [test: every command the docs name is one](TODO.md#test-every-command-the-docs-name-is-one)
+- [docs: AGENTS.md's recipes name each step's command](TODO.md#docs-agentsmds-recipes-name-each-steps-command)
+- [docs: CONTRIBUTING.md gives the cycle's overview](TODO.md#docs-contributingmd-gives-the-cycles-overview)
+- [docs: README's cycle and rung sections are an overview](TODO.md#docs-readmes-cycle-and-rung-sections-are-an-overview)
+- [docs: a cycle is a list of commands, each linked to its definition closing](TODO.md#docs-a-cycle-is-a-list-of-commands-each-linked-to-its-definition-closing)
 
 ## The TOC
 

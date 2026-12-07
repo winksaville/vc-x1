@@ -15,8 +15,9 @@ acquaint, acted on, and reset to `_None._` by the reader.
   **feat: validate names the file its lists come from**, at `0.85.44`, and **fix: rung squash folds
   into a closed draft**, at `0.85.45`, and **fix: cycle retitle before the opening renames the
   bookends**, at `0.85.46`, **feat: the rehearsal is a task a user runs**, at `0.85.47`, and
-  **chore: the deprecated commands are deleted**, at `0.85.48`, are done, the cycle's recipes
-  next. The next session checks how far
+  **chore: the deprecated commands are deleted**, at `0.85.48`, are done. **docs: a cycle is a
+  list of commands, each linked to its definition** is opened and its plan committed at
+  `0.85.49-0`, its plan reworked on wink's word, the command reference being `--help`. The next session checks how far
   the run got, the cycles in `git log main` since `4f77cfab`, `main@origin` still there, and that
   the installed `vc-x1` is 0.85.43, the publishes by `squash-push -s b` and the install release
   wink's. `cargo xtask rehearse --bin vc-x1` after the install release rehearses the release.
@@ -38,7 +39,101 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### docs: a cycle is a list of commands, each linked to its definition
+
+(wink + agent, 2026-12-07, from **docs: a fix is reviewed before its squash**) The sixth of the
+six prep cycles before **agent-files(proposal): v0.3.1**, under wink's delegation of 2026-12-07,
+recorded in **feat: validate names the file its lists come from**. Opened and its plan committed,
+then stopped at the plan's review for wink's word on where the command reference lives, and the plan
+reworked on it: each audience gets its own place, and the reference is the binary's own help.
+
+#### Problem
+
+A search for `rung squash` finds the cycle in `AGENTS.md` and again in `README.md`, the flow
+restated in each, and the restatement drifts: the README's review loop went stale the day the
+per-rung flow changed, and its Terminology still says bot repo and `.claude`. Its recipes, `#### A
+multi-step` and `#### A single-step`, are code blocks whose comments restate each step's detail.
+
+#### Solution
+
+Each fact has one home, and the others name it rather than restate it:
+
+- The order of commands, the recipes, in `AGENTS.md`'s Cycle protocol: one bulleted list per
+  shape, multi-step, single-step, one-off, commits with no cycle, dead end, and a rung stopped or
+  inserted, each step a command named, a task, validate or install, linked to `CONTRIBUTING.md >
+  Tasks`, and a step's when and why left to the per-rung flow. What a command does is its `--help`,
+  said once, so the agent asks the binary it runs and no reference is carried in the set.
+- What a command does, its clap help alone: no generated reference, the help always the binary's
+  own, a `vc-x1-dev` mid-cycle included. A test finds every command the docs name, `vc-x1 <words>`
+  in `AGENTS.md`, `agent-data/`, `CONTRIBUTING.md`, and `README.md`, and fails on a word that is no
+  listed command, so a rename or a retirement cannot leave a doc naming the old one.
+- How a change is made here, for a contributor, `CONTRIBUTING.md`: a short overview of the cycle,
+  its shapes, and where review, validate, and install come, each pointing at its recipe and the
+  per-rung flow.
+- How vc-x1's commands behave, for a user, `README.md`: its `cycle` and `rung` sections cut to an
+  overview naming the commands and their `--help`, what defines no command kept, the candidate
+  tested before its Land, the `[version]` keys, xtask's completions, and the rehearsal, and a detail
+  only the README had moved into the help first. Its Terminology made the agent-repo and
+  `.vc-config.md`'s directory, and its Contributing section's "per-rung flow with `vc-x1 validate`"
+  corrected.
+- The same cut for the rest of the README, about 3,200 lines, a `## Todo` of its own.
+
+#### Acceptance check
+
+- The docs-name-commands test passes, and fails when a doc names a retired or misspelled command.
+- `AGENTS.md` holds the recipes, `CONTRIBUTING.md` the overview pointing at them, and `README.md`
+  no recipe code block, `check anchors` passing on all three.
+- Validate closing passes.
+
+#### Deliberation
+
+- The reference's place, wink's word, 2026-12-07: a generated reference in the set was about 1,750
+  lines, nearly doubling the agent-files' 2,182, and one outside it a file to keep. The binary's
+  help is the one source, always matching the binary run, and costs nothing, and a browsable page
+  is cheap to generate from it later if one is wanted. What it loses is a cross-linked page to read
+  before installing.
+- The agent needs the order and the rules, a user the behaviour, and a contributor how work is done
+  here, so the three places name one another and hold no copy. Whether any should later combine is
+  left to living with it.
+- `CONTRIBUTING.md` is the project's and seeded per adopter by `vc-dr-apply`, so its overview stays
+  short and mostly pointers, so that copies in other adopters drift little.
+- The agent-files version goes to `v0.3.1-26` with `AGENTS.md`'s change, and a size row is added.
+- This cycle's title is 66 characters, over the 50 a title keeps to, the Todo's as filed.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### docs: a cycle is a list of commands, each linked to its definition opening
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### test: every command the docs name is one
+
+A test reading `AGENTS.md`, `agent-data/*.md`, `CONTRIBUTING.md`, and `README.md` for `vc-x1
+<words>` in code and checking each word against the command tree, a hidden, retired command counted
+as none, and the docs it finds naming a command that is not one corrected.
+
+##### docs: AGENTS.md's recipes name each step's command
+
+The recipes in the Cycle protocol, a bulleted list per shape, each step a command named, and
+`--help` said once as where a command is defined. The agent-files version `v0.3.1-26`.
+
+##### docs: CONTRIBUTING.md gives the cycle's overview
+
+A short overview of how a change is made here, the shapes and where review, validate, and install
+come, each pointing at its recipe.
+
+##### docs: README's cycle and rung sections are an overview
+
+The per-command prose and the recipe code blocks cut to an overview naming the commands, what
+defines no command kept, the Terminology and Contributing sections corrected, and the rest of the
+README's cut filed as a Todo.
+
+##### docs: a cycle is a list of commands, each linked to its definition closing
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -89,28 +184,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### docs: a cycle is a list of commands, each linked to its definition
-
-(wink + agent, 2026-12-07, from **docs: a fix is reviewed before its squash**) A search for `rung
-squash` finds the cycle in `AGENTS.md` and again in `README.md`, the flow restated in each, and the
-restatement drifts: the README's review loop went stale the day the per-rung flow changed, and its
-Terminology still says bot repo and `.claude`. Its recipes, `#### A multi-step` and `#### A
-single-step`, are code blocks, which hold no link, so each step's detail is restated in a comment.
-
-- A cycle is defined by its recipes: one concise bulleted list of steps per shape, multi-step,
-  single-step, one-off, commits with no cycle, dead end, and a rung stopped or inserted, each step
-  a link to its full definition, a `vc-x1` command to its reference and a task, validate or
-  install, to `CONTRIBUTING.md > Tasks`, so nothing is restated.
-- The recipes and the reference in separate files, wink's lean, one file possible: the recipes in
-  `AGENTS.md`'s Cycle protocol, which is already an index of sentences and links, the per-rung flow
-  keeping the when and why. The reference travels with the set, `agent-data/commands.md` or the
-  like, one heading per command, since a link into `README.md` breaks in every other adopter.
-- The reference generated from clap's long help, as `vc-config-model.md` is from the schema, so it
-  and `-h` cannot disagree, and a check that every recipe link resolves.
-- `README.md`'s `cycle` and `rung` sections reduced to links, its Terminology's bot repo and
-  `.claude` made the agent-repo and `.vc-config.md`'s directory, and its Contributing section's
-  "per-rung flow with `vc-x1 validate`" corrected.
 
 ### agent-files(proposal): v0.3.1
 
@@ -5571,112 +5644,6 @@ own directory) are separate traversals over the same three values today, and fou
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### chore: the deprecated commands are deleted
-
-#### Problem
-
-vc-x1 still carries what it handed to the project at 0.85.25, each warning and still working:
-`validate`, `build`, `run`, and `install`, about 3,700 lines in six modules, the `validate-config`,
-`validate-desc`, `validate-agent`, `validate-anchors`, and `validate-todo` check names, and the
-`[validate]`, `[build]`, `[install]`, and `[profile.*]` config tables. For v0.3.1 vc-x1 carries no
-deprecated command.
-
-#### Solution
-
-- The task commands are refused, each with one line naming its `cargo xtask` replacement, as the
-  retired `validate-bot` already is, not clap's bare "unrecognized subcommand": a member that runs
-  one is told what to use. The six modules are deleted, with `run`'s completion forwarding, and
-  `cycle land`'s hint names `cargo xtask install --release` alone.
-- The tables leave the schema, and `check config` makes each one present a finding naming its
-  replacement, one per table, in place of a warning that counted nothing.
-- The five `validate-<what>` names are refused naming their `check`, as `validate-bot` is.
-- `README.md` and `CONTRIBUTING.md` lose what they say of the deprecated commands, and sync's
-  comments lose the verify-only mode, already gone from its code.
-
-#### Acceptance check
-
-- `vc-x1-dev validate`, `build`, `run`, `install`, their `-dev` forms, and the five `validate-<what>`
-  names each exit non-zero with one line naming the replacement, whatever flags follow.
-- `check config` on a `.vc-config.md` holding `[validate]` and `[build]` reports two findings, each
-  naming its replacement, and exits non-zero.
-- A sweep of `deprecat` in `src/` finds no deprecated command or table, and validate closing and
-  `cargo xtask rehearse` pass.
-
-#### Deliberation
-
-- The members still use all of it. Searched read-only on 2026-12-07:
-  - iiac-perf, agent-files v0.2.9, no `xtask/`: `vc-x1 validate` in `AGENTS.md`, and `[validate]`
-    in `.vc-config.md`.
-  - zc-ring-x1, v0.3.1-13, no `xtask/`: `vc-x1 validate` and `vc-x1 install --profile dev` in
-    `AGENTS.md`, `custom.md`, and `agent-data/hooks.sh`, and `[validate]` in `.vc-config.md`.
-  - io-uring-x1, v0.3.1-13, with `xtask/`: `vc-x1 validate` and `install --profile dev` in
-    `AGENTS.md` and `agent-data/versioning.md`, `vc-x1 build` and `install` in `README.md`, and
-    `[build]`, `[install]`, and `[profile.*]` in `.vc-config.md`.
-  - vc-x1-template, no `xtask/`: `vc-x1 validate` in `AGENTS.md` and `work/`, and `[validate]` in
-    `.vc-config.md`.
-- So the installed `vc-x1` must not be this cycle's build until the members adopt v0.3.1, the
-  adoption being the migration as the Todo said: once it is, a member's `vc-x1 validate` is refused,
-  naming `cargo xtask validate`, which three of the four do not have yet. Under the delegation
-  nothing is installed or published, and saying this in the thread is wink's, a message being
-  outside it.
-- A one-line refusal, not clap's error: it costs a hidden variant per name and tells a member what
-  replaced the command, which clap's error cannot.
-- The other "retired" names in `src/`, flags and positionals of `merge`, `symlink`, `config`, and
-  `squash-push`, are refusals already, so they stay.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### chore: the deprecated commands are deleted opening
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### chore: the task commands are refused naming cargo xtask
-
-`validate`, `build`, `run`, `install`, and their `-dev` forms refused, one line each naming `cargo
-xtask <task>`, and `validate.rs`, `build_cmd.rs`, `run_cmd.rs`, `install_cmd.rs`, and
-`command_list.rs` deleted, with `run`'s completion forwarding and land's deprecated hint, about
-3,650 lines. Each refusal parses any flags, as `validate-bot`'s does, so `vc-x1 install --profile
-dev` is refused naming `cargo xtask install`, not met by clap's flag error. The retired `[build]`
-and `[install]` keys, `build.release-bin` and the rest, lost their own message with `build_cmd.rs`
-and are unknown keys until the next rung makes each table one finding.
-
-##### chore: the task tables are check config findings
-
-`[validate]`, `[build]`, `[install]`, and `[profile.*]` out of the schema, their twelve sections out
-of `vc-config.md` and so out of the generated `vc-config-model.md`, `deprecated.rs` deleted, and
-each table present one `check config` finding naming its replacement, "retired `[build]`, remove it:
-use `cargo xtask build`", its keys not checked one by one, so `build.release-bin` and the other keys
-the profiles retired are no finding of their own. The summary's "deprecated table(s)" count goes,
-those being findings now. Only `check config` reads a key against the schema, so a member's config
-still holding the tables loads for every other command.
-
-##### chore: the validate check names are refused
-
-`validate-config`, `validate-desc`, `validate-agent`, `validate-anchors`, and `validate-todo`
-refused naming their `check`, as `validate-bot` is.
-
-##### docs: the deprecated commands leave the docs
-
-`README.md`, `CONTRIBUTING.md`, and the code's comments, a sweep of `deprecat` and the old names.
-The README's section is **Retired: the task commands** now, its refusal shown, and the config
-tables' and the check names' paragraphs say what 0.85.48 retired. `ARCHITECTURE.md` loses the
-`deprecated` module, sync's comments the verify-only mode, and `notes/vc-x1-history.md`, a
-reference, names `check desc`. `notes/chores/` and `notes/done.md` are frozen, and the backlog's and
-bugs' mentions of `validate-desc` name the past, so they stay.
-
-##### chore: the deprecated commands are deleted closing
-
-The acceptance check passed against this cycle's `vc-x1-dev` 0.85.48-4: `validate`, `build`,
-`run`, `install`, their `-dev` forms, the five `validate-<what>` names, and `validate-bot`, with
-flags and with `-h`, each exit 1 with one line naming the replacement. `check config` on a config
-holding `[validate]` and `[build]` reported two findings, each naming its replacement, and exited 1.
-A sweep of `deprecat` in `src/` finds nothing, and `cargo xtask rehearse` passed. About 4,100 lines
-went, the six modules and their tests. No agent-file changed, so no size row. The members' use of
-the commands, and so when the plain `vc-x1` may be installed, is in the continuation notes.
 
 # References
 
