@@ -45,10 +45,12 @@ nothing prints the lists as they will run.
 #### Acceptance check
 
 - `cargo xtask validate --list` in vc-x1 prints `<root>/Cargo.toml`, the three phases, the review's
-  `cargo test --bins` and the rung's and closing's three commands marked from the manifest, the
-  closing's profiles dev and release marked as the fallback, and runs nothing.
+  `cargo test --bins` and the rung's and closing's three commands, and each phase's profiles, the
+  closing's dev and release, every list and profile marked from the manifest, vc-x1's manifest
+  setting them all, and runs nothing.
+- Unit tests check the listing against a workspace with no settings, each phase marked the
+  fallback, and one setting some, each marked as it is.
 - `cargo xtask validate -h` names `<root>/Cargo.toml` and `--list`, and states no list as fact.
-- A unit test checks the listing against a workspace with no settings, each phase marked fallback.
 
 #### Deliberation
 
@@ -81,8 +83,12 @@ bookends** ranked above the proposal.
 
 ##### feat: validate --list prints what each phase runs
 
-`validate --list`: for each phase its profiles and commands, each marked as the manifest's key or
-the fallback, under the manifest's path, running nothing. `Workspace` says which it used.
+`validate --list`: for each phase, review, rung, and closing, the command that runs it, its
+profiles and its commands, each marked by its key, `profiles.<phase>` and `validate` or
+`validate-fast`, as from the manifest or absent and so the fallback, under the manifest's path,
+running nothing, `--fast` and `--closing` refused beside it. `Workspace` says whether a phase's
+list and profiles are given, and `Phase` its command and its list's key. xtask's own version to
+0.3.1.
 
 ##### feat: validate's help names the workspace's Cargo.toml
 

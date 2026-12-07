@@ -203,5 +203,16 @@ mod tests {
         ));
         let both = Cli::try_parse_from(["xtask", "validate", "--fast", "--closing"]);
         assert!(both.is_err(), "a validation is of one phase");
+        assert!(matches!(
+            parse(&["xtask", "validate", "--list"]),
+            Task::Validate(a) if a.list
+        ));
+        for phase in ["--fast", "--closing"] {
+            let listed = Cli::try_parse_from(["xtask", "validate", "--list", phase]);
+            assert!(
+                listed.is_err(),
+                "--list lists every phase, so {phase} is refused"
+            );
+        }
     }
 }
