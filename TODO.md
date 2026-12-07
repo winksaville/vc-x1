@@ -113,10 +113,10 @@ Provisional. A cycle's names are read from where they already live instead of de
 title, so a title can change and nothing that carries the old one breaks, and `cycle retitle` makes
 the change:
 
-- The bookends are the first and the last `##### ` heading under `#### Rungs`, whatever they read,
-  so `cycle close`, `ladder`, `rung`, `squash`, and `status` take the opening and the closing from
-  the record, and a dead-end closing is the closing's heading with "closing" made "dead-end
-  closing".
+- The bookends are the first and the last `##### ` heading under `#### Rungs`, each still ending "
+  opening" or " closing", so `cycle close`, `ladder`, `rung`, `squash`, and `status` take the
+  opening and the closing from the record, and a dead-end closing is the closing's heading with
+  "closing" made "dead-end closing".
 - The cycle's bookmark is the one on its branch, found from the opening commit as `cycle_bookmark`
   finds a Land's, not the slug of the title, the slug left as `plan start`'s default name.
 - `cycle ladder` carries a `(current)` marker to the heading at its old position when one heading
@@ -162,6 +162,18 @@ Todo entry moved into this block.
 `ladder_of`, `cycle close`, `rung`, and `squash` derive the opening and the closing as the cycle
 title plus " opening" or " closing", so a retitled cycle refuses its own published opening. Each
 takes them from the first and last heading under `#### Rungs` instead.
+
+* The bookends were the cycle title plus a suffix, in each stage that needed one.
+  - `record::Bookends` is the first and the last heading under `#### Rungs`, refused unless the
+    first ends " opening" and the last " closing", so a ladder missing a bookend is still caught,
+    and its dead-end form is the closing's heading with "closing" made "dead-end closing".
+  - `ladder_of`, the plan's commit, `cycle close`, `rung next`, `rung commit`, and `cycle squash`
+    read them, so a cycle retitled by hand ladders, closes, and squashes under its headings.
+* A closed cycle's landmark was found by the bare title and its derived closings.
+  - `record::landmarks` reads the closing from the closed block's `#### Rungs`, and
+    `landed_bookmarks` searches each title, so `cycle land`, `push`, and `status` find a retitled
+    cycle's closing, and a closed draft's conversion reads its bookends there too.
+* The help says the bookends are the headings, the cycle title plus the suffix unless retitled.
 
 ##### feat: the cycle's bookmark is found from its opening
 

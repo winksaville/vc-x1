@@ -376,6 +376,12 @@ fn state(r: &Running, act: &str) -> Result<State, Box<dyn std::error::Error>> {
 }
 
 impl State {
+    /// The cycle's bookends, read from its rung headings, `None` when
+    /// they do not fit, which the ladder's rewrite then refuses.
+    fn ends(&self) -> Option<record::Bookends> {
+        record::Bookends::of(&self.rungs).ok()
+    }
+
     /// The rung marked `(current)` that is started, a rung not done.
     fn started(&self) -> Option<&str> {
         self.current
@@ -432,7 +438,7 @@ fn next(r: &Running, ver: Option<&str>) -> Result<(), Box<dyn std::error::Error>
     };
     // The opening is the plan's commit, `cycle plan commit`'s, and no
     // rung `rung next` starts.
-    if rung == format!("{} opening", s.cycle) {
+    if s.ends().is_some_and(|b| b.opening == rung) {
         return Err(
             "rung next: the plan is not committed: `cycle plan commit -s <SCOPE>` commits it, the \
              opening, and `rung next` then starts the first work rung, or for one commit the work \
@@ -631,7 +637,7 @@ fn commit_current(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std:
         }
         .into());
     };
-    if rung == format!("{} closing", s.cycle) {
+    if s.ends().is_some_and(|b| b.closing == rung) {
         return Err(format!(
             "rung commit: '{rung}' is the cycle's closing, which `cycle close` makes"
         )

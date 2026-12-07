@@ -281,8 +281,14 @@ pub(crate) fn closed_title(text: &str) -> Option<String> {
 /// that level or above. Refused when there is no `#### Rungs` or it
 /// holds no rung.
 pub(crate) fn rung_titles(text: &str) -> Result<Vec<String>, String> {
-    let (start, end) = section(text, "## In Progress")
-        .ok_or_else(|| format!("{RECORD} has no `## In Progress`"))?;
+    rungs_in(text, "## In Progress")
+}
+
+/// The rung headings of the cycle the section `heading` of `TODO.md`'s
+/// `text` holds, as [`rung_titles`] reads them.
+fn rungs_in(text: &str, heading: &str) -> Result<Vec<String>, String> {
+    let (start, end) =
+        section(text, heading).ok_or_else(|| format!("{RECORD} has no `{heading}`"))?;
     let mut lines =
         prose_lines(&text[start..end]).skip_while(|(_, l)| l.trim_end() != "#### Rungs");
     if lines.next().is_none() {
@@ -308,6 +314,85 @@ pub(crate) fn rung_titles(text: &str) -> Result<Vec<String>, String> {
     Ok(rungs)
 }
 
+/// A cycle's bookends, its opening and its closing: the first and the
+/// last heading under its `#### Rungs`, read and never derived from the
+/// cycle title, so a retitled cycle keeps the names its commits carry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Bookends {
+    pub opening: String,
+    pub closing: String,
+}
+
+impl Bookends {
+    /// The bookends of a ladder of `rungs`, in their order. Refused
+    /// unless there are two rungs or more, the first ending " opening"
+    /// and the last " closing", so a ladder missing a bookend is not
+    /// read as one whose first work rung is its opening.
+    pub(crate) fn of(rungs: &[String]) -> Result<Self, String> {
+        let first = rungs.first().filter(|r| r.ends_with(" opening"));
+        let Some(opening) = first else {
+            return Err(format!(
+                "the first rung under `#### Rungs`, {}, is not an opening, a heading ending \" \
+                 opening\": a single-step is the plan, one rung, and `cycle close --squash`",
+                rungs
+                    .first()
+                    .map_or("none".to_string(), |r| format!("'{r}'"))
+            ));
+        };
+        let last = rungs[1..].last().filter(|r| r.ends_with(" closing"));
+        let Some(closing) = last else {
+            return Err(format!(
+                "the last rung under `#### Rungs`, {}, is not a closing, a heading ending \" \
+                 closing\"",
+                rungs[1..]
+                    .last()
+                    .map_or("none".to_string(), |r| format!("'{r}'"))
+            ));
+        };
+        Ok(Bookends {
+            opening: opening.clone(),
+            closing: closing.clone(),
+        })
+    }
+
+    /// The closing of a cycle abandoned, the closing's heading with
+    /// "closing" made "dead-end closing".
+    pub(crate) fn dead_end(&self) -> String {
+        let stem = self
+            .closing
+            .strip_suffix(" closing")
+            .unwrap_or(&self.closing); // OK: `of` made it end " closing"
+        format!("{stem} dead-end closing")
+    }
+}
+
+/// The bookends of the cycle in progress in `TODO.md`'s `text`.
+pub(crate) fn bookends(text: &str) -> Result<Bookends, String> {
+    Bookends::of(&rung_titles(text)?)
+}
+
+/// The titles the landmark of the cycle `## Closed` holds may carry:
+/// the bare cycle title, a single-step's, and when the block keeps its
+/// `#### Rungs`, a ladder's closing and its dead-end form, read from its
+/// headings. Empty when `## Closed` holds no cycle.
+pub(crate) fn landmarks(text: &str) -> Vec<String> {
+    let Some(cycle) = closed_title(text) else {
+        return Vec::new();
+    };
+    let mut titles = vec![cycle];
+    if let Ok(b) = rungs_in(text, "## Closed").and_then(|r| Bookends::of(&r)) {
+        titles.push(b.dead_end());
+        titles.push(b.closing);
+    }
+    titles
+}
+
+/// The bookends of the cycle `## Closed` holds, a ladder's, read from
+/// its `#### Rungs`.
+pub(crate) fn closed_bookends(text: &str) -> Result<Bookends, String> {
+    Bookends::of(&rungs_in(text, "## Closed")?)
+}
+
 /// A ladder made: its lines, and what a reader should know that the
 /// lines do not refuse, a line each.
 #[derive(Debug, PartialEq, Eq)]
@@ -330,9 +415,9 @@ pub(crate) struct Ladder {
 /// anchor being the cycle's own.
 ///
 /// Refused: a title written twice, a ladder of more than the one
-/// heading not opened by the cycle title plus " opening" or not closed
-/// by it plus " closing", and a
-/// commit whose title is no rung's, each naming what it found. A done
+/// heading not opened by an opening or not closed by a closing, as
+/// [`Bookends::of`] reads them, and a commit whose title is no rung's,
+/// each naming what it found. A done
 /// rung below the first rung not done is a finding, the ladder still
 /// made, and so is a `current` that is no rung, or a committed one with
 /// a later rung committed, its marker dropped.
@@ -349,18 +434,7 @@ pub(crate) fn ladder_of(
             ));
         }
     }
-    let (opening, closing) = (format!("{cycle} opening"), format!("{cycle} closing"));
-    if rungs.first() != Some(&opening) {
-        return Err(format!(
-            "the first rung under `#### Rungs` is not the cycle's opening, '{opening}': a \
-             single-step is the plan, one rung, and `cycle close --squash`"
-        ));
-    }
-    if rungs.len() < 2 || rungs.last() != Some(&closing) {
-        return Err(format!(
-            "the last rung under `#### Rungs` is not the cycle's closing, '{closing}'"
-        ));
-    }
+    Bookends::of(rungs)?;
     let strays: Vec<&String> = commits
         .iter()
         .filter(|c| c.as_str() != cycle && !rungs.contains(c))
@@ -998,11 +1072,67 @@ The last cycle's record.
         let one = titles(&["feat: c"]);
         let err = ladder_of("feat: c", &one, &[], None).unwrap_err();
         assert!(
-            err.contains("not the cycle's opening") && err.contains("cycle close --squash"),
+            err.contains("is not an opening") && err.contains("cycle close --squash"),
             "{err}"
         );
         let done = ladder_of("feat: c", &rungs(), &one, None).expect("made");
         assert_eq!(done.lines, ["- 0 (done) feat: c"]);
+    }
+
+    /// The bookends are the first and the last heading, read and not
+    /// derived, so a cycle retitled after its opening is committed keeps
+    /// the opening's old title and ladders it done.
+    #[test]
+    fn the_bookends_are_read_from_the_headings() {
+        let kept = titles(&["feat: old opening", "feat: one", "feat: old closing"]);
+        let ends = Bookends::of(&kept).expect("bookends");
+        assert_eq!(ends.opening, "feat: old opening");
+        assert_eq!(ends.closing, "feat: old closing");
+        assert_eq!(ends.dead_end(), "feat: old dead-end closing");
+        let made =
+            ladder_of("feat: new", &kept, &titles(&["feat: old opening"]), None).expect("made");
+        assert_eq!(
+            made.lines,
+            [
+                "- 0 (done) [feat: old opening](TODO.md#feat-old-opening)",
+                "- [feat: one](TODO.md#feat-one)",
+                "- [feat: old closing](TODO.md#feat-old-closing)",
+            ]
+        );
+        let err = Bookends::of(&titles(&["feat: old opening"])).unwrap_err();
+        assert!(
+            err.contains("none") && err.contains("not a closing"),
+            "{err}"
+        );
+        let err = Bookends::of(&[]).unwrap_err();
+        assert!(
+            err.contains("none") && err.contains("not an opening"),
+            "{err}"
+        );
+    }
+
+    /// A closed ladder's landmark may carry its closing's heading or the
+    /// dead-end form, read from the closed block, and a single-step's the
+    /// bare title, whatever the cycle is titled now.
+    #[test]
+    fn the_landmarks_are_read_from_the_closed_block() {
+        let ladder = "## Closed\n\n### feat: new\n\n#### Rungs\n\n##### feat: old opening\n\n\
+                      ##### feat: old closing\n";
+        assert_eq!(
+            landmarks(ladder),
+            [
+                "feat: new",
+                "feat: old dead-end closing",
+                "feat: old closing"
+            ]
+        );
+        assert_eq!(
+            closed_bookends(ladder).expect("bookends").opening,
+            "feat: old opening"
+        );
+        let single = "## Closed\n\n### feat: one\n\n#### Problem\n\nx\n";
+        assert_eq!(landmarks(single), ["feat: one"]);
+        assert!(landmarks("## Closed\n").is_empty());
     }
 
     /// The current rung is marked from `rung next` until the next

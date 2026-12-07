@@ -70,9 +70,9 @@ pub enum CycleCommand {
         which is kept, its review commit made or not. Every other rung is its\n\
         link alone. No marker is made here. Refused, with nothing edited: a\n\
         commit on the branch that is no rung's, a rung written twice, a\n\
-        ladder not opened and closed by the cycle title plus \" opening\" and\n\
-        \" closing\", and a line of the ladder there that is no rung by its\n\
-        grammar. The branch is the commits the cycle's bookmark reaches that\n\
+        ladder whose first heading is no opening, one ending \" opening\", or\n\
+        whose last is no closing, one ending \" closing\", and a line of the\n\
+        ladder there that is no rung by its grammar. The branch is the commits the cycle's bookmark reaches that\n\
         no other local bookmark does, the bookmark the title's slug or\n\
         --bookmark's, and before the bookmark is made the ladder has no rung\n\
         done.")]
@@ -106,11 +106,12 @@ pub enum CycleCommand {
         \x20   holding the work, unless --default-body asks for the pointer\n\
         \x20   at the record, and an agent commit `main@origin` reaches is\n\
         \x20   rewritten only with --yes.\n\n\
-        A trapezoid's or a linear closing is titled the cycle title plus\n\
-        \" closing\" with `[closing] body`, unless --title or --body is given,\n\
+        A trapezoid's or a linear closing is titled the last heading under\n\
+        `#### Rungs`, the cycle title plus \" closing\" unless the cycle was\n\
+        retitled, with `[closing] body`, unless --title or --body is given,\n\
         and refused with no opening committed. --join REV,... joins other\n\
-        heads, each a parent after @'s, and --dead-end titles the closing \"\n\
-        dead-end closing\". The ladder is rewritten, every rung done, and the\n\
+        heads, each a parent after @'s, and --dead-end makes the heading's\n\
+        \"closing\" \"dead-end closing\". The ladder is rewritten, every rung done, and the\n\
         record moved to `## Closed`, both in the commit. The acceptance check\n\
         comes first, by hand, and again after. Refused, nothing rewritten, by\n\
         --squash: a work commit of the branch a remote bookmark other than\n\
@@ -289,8 +290,8 @@ pub enum PlanCommand {
         from the rung headings under `#### Rungs` and rewritten into the\n\
         commit, the opening `(current)` while it is reviewed, and the\n\
         working copies committed by\n\
-        the code `vc-x1 commit` runs, the title the cycle title plus \"\n\
-        opening\" and the body `[opening] body`, a --body given taking its\n\
+        the code `vc-x1 commit` runs, the title the first heading under\n\
+        `#### Rungs`, the cycle title plus \" opening\", and the body `[opening] body`, a --body given taking its\n\
         place. Refused when the plan is committed already. -s is\n\
         required: `b` the pair, `w` the work half alone, `p` a plain repo's\n\
         commit. --push publishes the cycle's bookmark, a draft.")]
@@ -379,8 +380,8 @@ pub struct CloseArgs {
     #[command(flatten)]
     pub scope: Scope,
 
-    /// The closing's title [default: the cycle title, plus " closing"
-    /// on a ladder]
+    /// The closing's title [default: the last heading under `#### Rungs`
+    /// on a ladder, the cycle title plus " closing"]
     #[arg(long, value_name = "STR")]
     pub title: Option<String>,
 
@@ -1173,7 +1174,8 @@ fn commit_rung(
         std::fs::read_to_string(&path).map_err(|e| format!("{label}: {}: {e}", path.display()))?;
     let cycle = record::cycle_title(&todo).map_err(|e| format!("{label}: {e}"))?;
     let rungs = record::rung_titles(&todo).map_err(|e| format!("{label}: {e}"))?;
-    let (opening, closing) = (format!("{cycle} opening"), format!("{cycle} closing"));
+    let record::Bookends { opening, closing } =
+        record::Bookends::of(&rungs).map_err(|e| format!("{label}: {e}"))?;
     let first = commits.is_empty();
     let title = match (&c.title, first) {
         (None, true) => opening.clone(),
@@ -1600,6 +1602,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
     let todo =
         std::fs::read_to_string(&path).map_err(|e| format!("{label}: {}: {e}", path.display()))?;
     let cycle = record::cycle_title(&todo).map_err(|e| format!("{label}: {e}"))?;
+    let ends = record::bookends(&todo).map_err(|e| format!("{label}: {e}"))?;
     if !jj::local_bookmarks_at(work, "@ | @-")?.contains(&bookmark) {
         return Err(format!(
             "{label}: the cycle's bookmark '{bookmark}' is not on the work @ or @-, and a \
@@ -1612,8 +1615,8 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
     // one rung, which its one commit is.
     if let Some(current) = record::current_rung(work).map_err(|e| format!("{label}: {e}"))?
         && !commits.contains(&current)
-        && current != format!("{cycle} closing")
-        && !(c.single_step && current == format!("{cycle} opening"))
+        && current != ends.closing
+        && !(c.single_step && current == ends.opening)
     {
         return Err(format!(
             "{label}: the rung '{current}' is started and not committed: `rung commit` \
@@ -1649,11 +1652,11 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
         }
         _ => {}
     }
-    let closing = format!("{cycle} closing");
+    let closing = ends.closing.clone();
     let title = match (&c.rung.title, single, c.dead_end) {
         (Some(t), ..) => t.clone(),
         (None, true, _) => cycle.clone(),
-        (None, false, true) => format!("{cycle} dead-end closing"),
+        (None, false, true) => ends.dead_end(),
         (None, false, false) => closing.clone(),
     };
     let body = match (&c.rung.body, single && !c.default_body) {
@@ -1892,7 +1895,7 @@ fn landed_here(l: &LandCycle) -> Result<Option<LandedHere>, Box<dyn std::error::
     if jj::local_bookmark_exists(work, &source)? {
         return Ok((jj::cid_of(work, &source)? == at).then_some((cycle, Some(source))));
     }
-    Ok(landed_bookmarks(work, &cycle)?
+    Ok(landed_bookmarks(work, &record::landmarks(&todo))?
         .contains(&l.dest)
         .then_some((cycle, None)))
 }
@@ -2093,13 +2096,13 @@ fn land_merge(
 }
 
 /// The bookmarks a closed cycle landed on, named and quoted: those at
-/// or after its landmark, the commit titled with the bare cycle title
-/// or its closing's. `None` when no bookmark holds it.
+/// or after its landmark, the commit titled with one of `titles`, as
+/// [`landed_bookmarks`] finds them. `None` when no bookmark holds it.
 fn landed_on(
     work: &std::path::Path,
-    cycle: &str,
+    titles: &[String],
 ) -> Result<Option<String>, Box<dyn std::error::Error>> {
-    let on = landed_bookmarks(work, cycle)?;
+    let on = landed_bookmarks(work, titles)?;
     Ok((!on.is_empty()).then(|| {
         on.iter()
             .map(|b| format!("'{b}'"))
@@ -2109,22 +2112,24 @@ fn landed_on(
 }
 
 /// The local bookmarks at or after a closed cycle's landmark, the commit
-/// titled with the bare cycle title or its closing's, the newest such
-/// commit a bookmark holds. Empty when none does.
+/// titled with one of `titles`, [`record::landmarks`]' for the record,
+/// the newest such commit a bookmark holds. Empty when none does.
 fn landed_bookmarks(
     work: &std::path::Path,
-    cycle: &str,
+    titles: &[String],
 ) -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    let escaped = cycle.replace('\\', "\\\\").replace('"', "\\\"");
-    let candidates = jj::cids_of(
-        work,
-        &format!("::bookmarks() & description(substring:\"{escaped}\")"),
-    )?;
-    let titles = [
-        cycle.to_string(),
-        format!("{cycle} closing"),
-        format!("{cycle} dead-end closing"),
-    ];
+    if titles.is_empty() {
+        return Ok(Vec::new());
+    }
+    let any = titles
+        .iter()
+        .map(|t| {
+            let escaped = t.replace('\\', "\\\\").replace('"', "\\\"");
+            format!("description(substring:\"{escaped}\")")
+        })
+        .collect::<Vec<_>>()
+        .join(" | ");
+    let candidates = jj::cids_of(work, &format!("::bookmarks() & ({any})"))?;
     for cid in candidates.iter().rev() {
         let desc = jj::desc_of(work, cid)?;
         if !titles
@@ -2215,7 +2220,7 @@ pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std:
             stale: None,
         });
     };
-    let landed = landed_bookmarks(work, &cycle)?;
+    let landed = landed_bookmarks(work, &record::landmarks(&todo))?;
     if landed.is_empty() {
         return Err(format!(
             "{label}: the cycle '{cycle}' is closed and its bookmark gone, and no bookmark holds \
@@ -2411,14 +2416,14 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
                 out.push("next: `cycle land <TARGET> -s <SCOPE>` lands it".to_string());
             }
             (Some(c), _) => {
-                out.push(match landed_on(work, &c)? {
+                out.push(match landed_on(work, &record::landmarks(&todo))? {
                     Some(on) => format!("closed: '{c}', landed on {on}"),
                     None => {
                         format!("closed: '{c}', its bookmark gone and its commits on no bookmark")
                     }
                 });
                 let remote = jj::remote_bookmark_targets(work, "origin")?;
-                let unpublished: Vec<String> = landed_bookmarks(work, &c)?
+                let unpublished: Vec<String> = landed_bookmarks(work, &record::landmarks(&todo))?
                     .into_iter()
                     .filter(|b| remote.get(b.as_str()) != jj::cid_of(work, b).ok().as_ref())
                     .collect();
@@ -3404,6 +3409,57 @@ mod tests {
         assert_eq!(
             above_main(&fx.work),
             ["feat: a cycle opening", "feat: a cycle dead-end closing"]
+        );
+    }
+
+    /// A cycle retitled after its opening is committed closes, the
+    /// bookends read from the rung headings, so the closing carries the
+    /// name its heading keeps and the opening's old title fits the
+    /// ladder, and a dead end takes the same stem.
+    #[test]
+    fn a_retitled_cycle_closes_under_its_headings() {
+        let fx = laddered("cycle-close-retitled");
+        let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        fs::write(
+            fx.work.join("TODO.md"),
+            todo.replace("### feat: a cycle\n", "### feat: a renamed cycle\n"),
+        )
+        .expect("write");
+        run(&fx.work, &["ladder", "--bookmark", "feat-a-cycle"]).expect("the ladder fits");
+        run(
+            &fx.work,
+            &[
+                "close",
+                "--linear",
+                "--dead-end",
+                "--bookmark",
+                "feat-a-cycle",
+                "--dry-run",
+            ],
+        )
+        .expect("a dead end fits");
+        run(
+            &fx.work,
+            &["close", "--linear", "--bookmark", "feat-a-cycle"],
+        )
+        .expect("closed");
+        assert_eq!(
+            above_main(&fx.work),
+            [
+                "feat: a cycle opening",
+                "feat: one rung",
+                "feat: a cycle closing"
+            ]
+        );
+        let todo = file_at(&fx.work, "@-", "TODO.md");
+        assert!(todo.contains("### feat: a renamed cycle\n"), "{todo}");
+        assert_eq!(
+            record::landmarks(&todo),
+            [
+                "feat: a renamed cycle",
+                "feat: a cycle dead-end closing",
+                "feat: a cycle closing"
+            ]
         );
     }
 

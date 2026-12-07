@@ -51,7 +51,8 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
         return close(ctx, c, label);
     }
     let cycle = record::cycle_title(&todo).map_err(|e| format!("{label}: {e}"))?;
-    refuse_not_opening(work, &cids, &cycle, label)?;
+    let ends = record::bookends(&todo).map_err(|e| format!("{label}: {e}"))?;
+    refuse_not_opening(work, &cids, &ends.opening, label)?;
     if !jj::local_bookmarks_at(work, "@ | @-")?.contains(&bookmark) {
         return Err(format!(
             "{label}: the cycle's bookmark '{bookmark}' is not on the work @ or @-, and the squash \
@@ -66,7 +67,7 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
         .collect::<Result<_, _>>()?;
     if let Some(current) = record::current_rung(work).map_err(|e| format!("{label}: {e}"))?
         && !commits.contains(&current)
-        && current != format!("{cycle} closing")
+        && current != ends.closing
     {
         return Err(format!(
             "{label}: the rung '{current}' is started and not committed: `rung commit` commits \
@@ -145,7 +146,8 @@ fn convert(
         )
         .into());
     }
-    let closing = format!("{cycle} closing");
+    let ends = record::closed_bookends(todo).map_err(|e| format!("{label}: {e}"))?;
+    let closing = ends.closing.clone();
     let title = jj::desc_of(work, "@-")?
         .lines()
         .next()
@@ -169,7 +171,7 @@ fn convert(
     }
     let branch = branch_revset(&bookmark);
     let cids = jj::cids_of(work, &branch)?;
-    refuse_not_opening(work, &cids, cycle, label)?;
+    refuse_not_opening(work, &cids, &ends.opening, label)?;
     refuse_published(work, &branch, &bookmark, label)?;
     let parents = jj::parent_cids_of(work, "@-")?;
     if parents.len() > 2 {
@@ -241,19 +243,19 @@ fn convert(
     after(ctx, c, bookmark, plan.agent)
 }
 
-/// Refuse a branch whose first commit is not the cycle's opening.
+/// Refuse a branch whose first commit is not the cycle's opening, the
+/// title `opening`, the first heading under `#### Rungs`.
 fn refuse_not_opening(
     work: &Path,
     cids: &[String],
-    cycle: &str,
+    opening: &str,
     label: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let opening = format!("{cycle} opening");
     let first = match cids.first() {
         Some(cid) => jj::desc_of(work, cid)?,
         None => String::new(),
     };
-    if first.lines().next().map(str::trim_end) != Some(opening.as_str()) {
+    if first.lines().next().map(str::trim_end) != Some(opening) {
         return Err(format!(
             "{label}: the branch's first commit is not the cycle's opening, '{opening}', so there \
              is no commit to squash the rungs into"
