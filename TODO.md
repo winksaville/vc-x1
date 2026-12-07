@@ -97,6 +97,16 @@ bookends** and **Review the init closing and hand-test init**. Outside the repo,
 written into `custom.md`, the nine dangling `-home-wink-tmp-*` symlinks removed, and the `m-15`
 line written and pushed.
 
+##### docs: the README's review loop links the per-rung flow
+
+Inserted at wink's word (2026-12-07): `README.md`'s `rung` section restated the review loop, edit,
+`rung squash`, validate fast, install, review, which the review-flow rung made wrong, so it now
+links the per-rung flow and keeps what the commands do. Its `#### A multi-step` example had the
+same loop in its comments, so a fix is read as its diff there too, and the full validate runs
+before a review and a test, as step 5 says. Found by a search for `rung squash`, which
+also showed the flow restated in the README at all, filed as **docs: a cycle is a list of commands,
+each linked to its definition**, above the proposal.
+
 ##### docs: a fix is reviewed before its squash closing
 
 Closing out the cycle.
@@ -205,6 +215,28 @@ tables each warn and still work.
 - The tables become `check config` findings or unknown keys, and whether a removed command gets a
   one-line refusal naming its `cargo xtask` replacement or clap's own error is the cycle's to say.
 - `README.md` and `CONTRIBUTING.md` lose what they say of the deprecated commands.
+
+### docs: a cycle is a list of commands, each linked to its definition
+
+(wink + agent, 2026-12-07, from **docs: a fix is reviewed before its squash**) A search for `rung
+squash` finds the cycle in `AGENTS.md` and again in `README.md`, the flow restated in each, and the
+restatement drifts: the README's review loop went stale the day the per-rung flow changed, and its
+Terminology still says bot repo and `.claude`. Its recipes, `#### A multi-step` and `#### A
+single-step`, are code blocks, which hold no link, so each step's detail is restated in a comment.
+
+- A cycle is defined by its recipes: one concise bulleted list of steps per shape, multi-step,
+  single-step, one-off, commits with no cycle, dead end, and a rung stopped or inserted, each step
+  a link to its full definition, a `vc-x1` command to its reference and a task, validate or
+  install, to `CONTRIBUTING.md > Tasks`, so nothing is restated.
+- The recipes and the reference in separate files, wink's lean, one file possible: the recipes in
+  `AGENTS.md`'s Cycle protocol, which is already an index of sentences and links, the per-rung flow
+  keeping the when and why. The reference travels with the set, `agent-data/commands.md` or the
+  like, one heading per command, since a link into `README.md` breaks in every other adopter.
+- The reference generated from clap's long help, as `vc-config-model.md` is from the schema, so it
+  and `-h` cannot disagree, and a check that every recipe link resolves.
+- `README.md`'s `cycle` and `rung` sections reduced to links, its Terminology's bot repo and
+  `.claude` made the agent-repo and `.vc-config.md`'s directory, and its Contributing section's
+  "per-rung flow with `vc-x1 validate`" corrected.
 
 ### agent-files(proposal): v0.3.1
 
@@ -379,10 +411,11 @@ Decided at the closing of **feat: cycle ff is the step, land the sequence** (win
 
 Revised at **docs: a fix is reviewed before its squash** (wink, 2026-12-07):
 
-- Three prep cycles run before the proposal, the entries above this one, though two change only
+- Four prep cycles run before the proposal, the entries above this one, though two change only
   vc-x1's commands: **feat: validate names the file its lists come from**, **feat: the rehearsal
-  is a task a user runs**, and **chore: the deprecated commands are deleted**, so v0.3.1 carries no
-  deprecated command. The draft is `v0.3.1-25` from that cycle, which made a fix's diff read before
+  is a task a user runs**, **chore: the deprecated commands are deleted**, so v0.3.1 carries no
+  deprecated command, and **docs: a cycle is a list of commands, each linked to its definition**,
+  since it changes what the set carries. The draft is `v0.3.1-25` from that cycle, which made a fix's diff read before
   its squash.
 - Close-out step 2 already says a published rung title and the bookend pair keep their names on a
   retitle, so `cycle retitle` is a line the proposal may add there.

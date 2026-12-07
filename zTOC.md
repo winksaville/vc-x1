@@ -6,7 +6,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 - 0 (done) [docs: a fix is reviewed before its squash opening](TODO.md#docs-a-fix-is-reviewed-before-its-squash-opening)
 - 1 (done) [docs: the review reads a fix as a diff first](TODO.md#docs-the-review-reads-a-fix-as-a-diff-first)
-- 2 (current) [chore: the continuation notes are cleared](TODO.md#chore-the-continuation-notes-are-cleared)
+- 2 (done) [chore: the continuation notes are cleared](TODO.md#chore-the-continuation-notes-are-cleared)
+- 3 (current) [docs: the README's review loop links the per-rung flow](TODO.md#docs-the-readmes-review-loop-links-the-per-rung-flow)
 - [docs: a fix is reviewed before its squash closing](TODO.md#docs-a-fix-is-reviewed-before-its-squash-closing)
 
 ## The TOC
