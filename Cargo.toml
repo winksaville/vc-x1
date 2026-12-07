@@ -1,6 +1,6 @@
 [package]
 name = "vc-x1"
-version = "0.85.47-2"
+version = "0.85.47-3"
 edition = "2024"
 default-run = "vc-x1"
 
@@ -44,6 +44,13 @@ validate-fast = [
 review = ["dev"]
 rung = ["dev"]
 closing = ["dev", "release"]
+
+# The workspace's own tasks, `cargo xtask <name> [ARGS]`, the arguments
+# appended to the last command. `rehearse` runs every cycle shape, plan
+# to Land, against an installed binary in a throwaway workspace and
+# home: `cargo xtask rehearse [--keep] [--bin NAME] [DIR]`.
+[workspace.metadata.xtask.tasks]
+rehearse = [["bash", "scripts/cycle-rehearsal.sh"]]
 
 [lints.clippy]
 # The process-spawn ban: `Command::new` is disallowed via

@@ -2366,11 +2366,15 @@ script completing `cargo`, not another completer's, and bash-completion 2.12 or 
 an alias for `cargo xtask`, is completed directly and needs neither. A request takes about 50
 ms once the xtask is built, and the first after its source changes waits for the build.
 
-`scripts/cycle-rehearsal.sh` runs the flow end to end: it makes a throwaway dual workspace with
-local remotes and no cargo project under `~/tmp/cycle-rehearsal`, runs seven cycles through these
-subcommands, single-step, ladder, squashed ladder, and commits with no cycle, plan to Land, checks what each command left, and tries each way
-back from a fault found after a closing, naming the ones the tool refuses. `VC` names the binary,
-`vc-x1-dev` by default.
+`cargo xtask rehearse [--keep] [--bin NAME] [DIR]` runs the flow end to end, by
+`scripts/cycle-rehearsal.sh`: it makes a throwaway dual workspace with local remotes and no cargo
+project, in a fresh temporary directory by default, runs eleven cycles through these subcommands,
+single-step, ladder, squashed ladder, commits with no cycle, retitles, and a fix folded into a
+closing, plan to Land, checks what each command left, and tries each way back from a fault found
+after a closing, naming the ones the tool refuses. It runs in a home of its own under the directory,
+`HOME`, `XDG_CONFIG_HOME`, and `JJ_CONFIG`, your jj user carried in, so nothing outside it is
+written. The directory is removed on a pass unless `--keep`, and kept on a failure. `--bin` names
+the binary, `vc-x1-dev` by default and `vc-x1` after an install release.
 
 ### rung
 
