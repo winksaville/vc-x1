@@ -418,6 +418,66 @@ pub(crate) fn closed_bookmark_names(text: &str) -> Vec<String> {
     bookmark_names(&cycle, closed_bookends(text).ok().as_ref())
 }
 
+/// `text` with the cycle `old` retitled `new`, outside fenced code, and
+/// how many references were rewritten: a `### old` heading, each anchor
+/// `#<old's slug>` whole, so a bookend's anchor that only begins with it
+/// is kept, and each bold `**old**`.
+pub(crate) fn retitled(text: &str, old: &str, new: &str) -> (String, usize) {
+    let (old_anchor, new_anchor) = (
+        format!("#{}", anchor_slug(old)),
+        format!("#{}", anchor_slug(new)),
+    );
+    let (old_bold, new_bold) = (format!("**{old}**"), format!("**{new}**"));
+    let heading = format!("### {old}");
+    let mut out = String::with_capacity(text.len());
+    let mut count = 0;
+    let mut fenced = false;
+    for line in text.split_inclusive('\n') {
+        let bare = line.trim_end_matches(['\n', '\r']);
+        if bare.starts_with("```") {
+            fenced = !fenced;
+        }
+        if fenced || bare.starts_with("```") {
+            out.push_str(line);
+            continue;
+        }
+        if bare.trim_end() == heading {
+            out.push_str(&format!("### {new}{}", &line[bare.len()..]));
+            count += 1;
+            continue;
+        }
+        let mut rest = line;
+        while let Some(at) = [rest.find(&old_anchor), rest.find(&old_bold)]
+            .into_iter()
+            .flatten()
+            .min()
+        {
+            let (before, from) = rest.split_at(at);
+            out.push_str(before);
+            if let Some(after) = from.strip_prefix(&old_bold) {
+                out.push_str(&new_bold);
+                count += 1;
+                rest = after;
+                continue;
+            }
+            let after = &from[old_anchor.len()..];
+            let whole = !after
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+            if whole {
+                out.push_str(&new_anchor);
+                count += 1;
+            } else {
+                out.push_str(&old_anchor);
+            }
+            rest = after;
+        }
+        out.push_str(rest);
+    }
+    (out, count)
+}
+
 /// The bookends of the cycle `## Closed` holds, a ladder's, read from
 /// its `#### Rungs`.
 pub(crate) fn closed_bookends(text: &str) -> Result<Bookends, String> {
@@ -1195,6 +1255,27 @@ The last cycle's record.
             err.contains("none") && err.contains("not an opening"),
             "{err}"
         );
+    }
+
+    /// A retitle rewrites the cycle's heading, each whole anchor, and each
+    /// bold reference, keeping a bookend's anchor that only begins with
+    /// the old slug, and nothing inside fenced code.
+    #[test]
+    fn a_retitle_rewrites_every_reference() {
+        let text = "## In Progress\n\n### feat: old\n\nSee **feat: old** and \
+                    [it](TODO.md#feat-old), not [o](TODO.md#feat-old-opening) or #feat-older.\n\n\
+                    ```\n### feat: old\n**feat: old**\n```\n\n#### Rungs\n\n\
+                    ##### feat: old opening\n\n##### feat: old closing\n";
+        let (new, count) = retitled(text, "feat: old", "feat: new");
+        assert_eq!(count, 3);
+        assert!(new.contains("### feat: new\n\nSee **feat: new** and [it](TODO.md#feat-new)"));
+        assert!(new.contains("[o](TODO.md#feat-old-opening) or #feat-older."));
+        assert!(
+            new.contains("```\n### feat: old\n**feat: old**\n```"),
+            "{new}"
+        );
+        assert!(new.contains("##### feat: old opening\n\n##### feat: old closing\n"));
+        assert_eq!(cycle_title(&new).unwrap(), "feat: new");
     }
 
     /// A marker is carried only when one rung is retitled, at its own

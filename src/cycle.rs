@@ -22,6 +22,7 @@
 
 pub(crate) mod ff;
 pub(crate) mod record;
+mod retitle;
 pub(crate) mod rung;
 mod squash;
 
@@ -193,6 +194,21 @@ pub enum CycleCommand {
         what was left and the command that sends it. -s is `b` or `p`, the\n\
         workspace's by default.")]
     Push(PushArgs),
+
+    /// Retitle the cycle in progress, every reference to it following
+    #[command(long_about = "\
+        Retitle the cycle in progress: its `### ` heading in TODO.md, and\n\
+        every anchor and bold reference to it in TODO.md and zTOC.md, are\n\
+        rewritten to the new title, outside fenced code. The bookends'\n\
+        headings, and so the opening's and the closing's titles, are kept,\n\
+        since a published commit carries them, and every stage reads them\n\
+        from the headings and finds the bookmark by the titles it was made\n\
+        under. --rename-bookmark renames the cycle's bookmark locally, to\n\
+        NAME or the new title's slug, the next draft push sending it, and\n\
+        the old name staying on origin until deleted there. Refused: no\n\
+        cycle in progress, the same title, a title ending \" opening\" or\n\
+        \" closing\", and one whose anchor another heading has.")]
+    Retitle(RetitleArgs),
 }
 
 /// Where, and the cycle's bookmark when it is not found, the arguments
@@ -545,6 +561,21 @@ pub struct SquashArgs {
     pub at: Where,
 }
 
+/// `cycle retitle`'s arguments.
+#[derive(Args, Debug)]
+pub struct RetitleArgs {
+    /// The cycle's new title, a Conventional Commit
+    pub title: String,
+
+    /// Rename the cycle's bookmark too, to NAME or, bare, the new title's
+    /// slug, locally
+    #[arg(long, value_name = "NAME", num_args = 0..=1, default_missing_value = "")]
+    pub rename_bookmark: Option<String>,
+
+    #[command(flatten)]
+    pub at: Where,
+}
+
 /// `cycle push`'s arguments.
 #[derive(Args, Debug)]
 pub struct PushArgs {
@@ -670,6 +701,7 @@ pub enum CycleParams {
     Ff(ff::FfCycle),
     Status(Running),
     Push(PushCycle),
+    Retitle(retitle::RetitleCycle),
 }
 
 /// The work repo and, in a dual workspace, the agent repo that `-R`
@@ -1027,6 +1059,11 @@ impl TryFrom<&CycleArgs> for CycleParams {
                     rev: f.rev.clone(),
                 }))
             }
+            CycleCommand::Retitle(t) => Ok(CycleParams::Retitle(retitle::RetitleCycle {
+                running: t.at.running()?.0,
+                title: t.title.clone(),
+                rename_bookmark: t.rename_bookmark.clone(),
+            })),
             CycleCommand::Push(p) => {
                 let (running, agent) = p.at.running()?;
                 Ok(CycleParams::Push(PushCycle {
@@ -1069,6 +1106,7 @@ pub fn cycle(ctx: &mut Context, params: &CycleParams) -> Result<(), Box<dyn std:
         CycleParams::Land(l) => land(ctx, l),
         CycleParams::Ff(f) => ff::ff(ctx, f),
         CycleParams::Push(p) => push(ctx, p),
+        CycleParams::Retitle(t) => retitle::retitle(ctx, t),
         CycleParams::Status(r) => {
             for line in status(r)? {
                 info!("{line}");
@@ -3536,6 +3574,56 @@ mod tests {
             !jj_ok(&fx.work, &["bookmark", "list"]).contains("feat-a-cycle"),
             "the cycle's bookmark, found under its first title, is deleted"
         );
+    }
+
+    /// `cycle retitle` rewrites the record and its references, keeps the
+    /// bookends' headings, so the cycle closes and lands under them, and
+    /// renames the bookmark when asked; what would be ambiguous or
+    /// unchanged is refused, writing nothing.
+    #[test]
+    fn retitle_renames_the_cycle_and_its_references() {
+        let fx = laddered("cycle-retitle");
+        let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        fs::write(
+            fx.work.join("TODO.md"),
+            todo.replace(
+                "Its intent.",
+                "Its intent, for **feat: a cycle**, [here](TODO.md#feat-a-cycle).",
+            ),
+        )
+        .expect("write");
+        let before = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        for (title, says) in [
+            ("feat: a cycle", "titled 'feat: a cycle' already"),
+            ("feat: x opening", "ends \" opening\""),
+            ("feat: one rung", "whose anchor is the new title's"),
+        ] {
+            let err = run(&fx.work, &["retitle", title]).unwrap_err();
+            assert!(err.contains(says), "{title}: {err}");
+        }
+        run(&fx.work, &["retitle", "feat: renamed", "--dry-run"]).expect("a dry run");
+        assert_eq!(
+            fs::read_to_string(fx.work.join("TODO.md")).unwrap(),
+            before,
+            "nothing written"
+        );
+
+        run(&fx.work, &["retitle", "feat: renamed", "--rename-bookmark"]).expect("retitled");
+        let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        assert!(todo.contains("### feat: renamed\n"), "{todo}");
+        assert!(
+            todo.contains("Its intent, for **feat: renamed**, [here](TODO.md#feat-renamed)."),
+            "{todo}"
+        );
+        assert!(todo.contains("##### feat: a cycle opening\n"), "{todo}");
+        let bookmarks = jj_ok(&fx.work, &["bookmark", "list"]);
+        assert!(
+            bookmarks.contains("feat-renamed") && !bookmarks.contains("feat-a-cycle:"),
+            "{bookmarks}"
+        );
+        run(&fx.work, &["close", "--linear"]).expect("closed");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle closing");
+        run(&fx.work, &["land", "main"]).expect("landed");
     }
 
     /// A cycle whose bookmark is named at `plan start`, no title's slug,

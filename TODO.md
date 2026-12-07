@@ -123,7 +123,8 @@ the change:
 - `cycle ladder` carries a `(current)` marker to the heading at its old position when one heading
   is new and one gone, saying so.
 - `cycle retitle "<new>"` rewrites the `### ` heading and every anchor and bold reference to it,
-  the bookends' headings kept, and `--bookmark [NAME]` renames the bookmark.
+  the bookends' headings kept, and `--rename-bookmark [NAME]` renames the bookmark, `--bookmark`
+  being every stage's name for the cycle's bookmark already.
 - `cycle retitle --force` re-describes the bookends to the new title, and their headings with
   them, while the cycle is a draft, the next draft push a forced one.
 
@@ -218,8 +219,19 @@ so.
 ##### feat: cycle retitle renames the cycle and its references
 
 The new command: the `### ` heading and every anchor and bold reference to the cycle in `TODO.md`
-and `zTOC.md` rewritten, the bookends' headings kept, and `--bookmark [NAME]` renaming the
+and `zTOC.md` rewritten, the bookends' headings kept, and `--rename-bookmark [NAME]` renaming the
 bookmark, locally, its push the next draft push's.
+
+* A retitle was a hand edit of every reference, and the cycle then refused its own opening.
+  - `record::retitled` rewrites the `### ` heading, each anchor that is the old slug whole, so a
+    bookend's anchor beginning with it is kept, and each bold reference, none inside fenced code.
+  - `cycle retitle` applies it to `TODO.md` and `zTOC.md`, refusing the same title, a title ending
+    " opening" or " closing", and one whose anchor another heading has, each before anything is
+    written, `--dry-run` saying what it would do.
+  - `--rename-bookmark [NAME]` renames the bookmark locally, to `NAME` or the new title's slug, and
+    says the old name stays on `origin` until `vc-x1 bookmark delete <old>@origin --push`, a
+    publish, deletes it.
+* `README.md` names the stage and says how a cycle and a rung are retitled.
 
 ##### feat: cycle retitle --force re-describes the bookends
 
