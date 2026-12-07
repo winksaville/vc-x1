@@ -440,6 +440,46 @@ that takes a reader from nothing to a first cycle, and Build and install names n
   `CONTRIBUTING.md > ## Tasks` names.
 - What `init` needs beyond jj is checked, not assumed, and each step is run before it is written.
 
+Done as `README.md > ## Getting started`, after the overview and before Terminology: What to
+install first, Install vc-x1, Start a project, A first cycle, and Updating.
+
+- `init` makes GitHub repos by `gh repo create`, so `gh` is named, needed only then.
+- jj is pinned in the install line, `jj-cli` being at 0.48.0 and vc-x1's jj-lib at 0.46.0, so a
+  plain install of jj fails the version gate.
+- Run in a scratch home before it was written: `init ./demo --from <vc-x1> --test-repo`, the
+  one-off cycle to its Land and a clean `st -s b`, and `agent-files diff` and `copy --from`. The
+  URL and account forms of `init` and the `cargo install --path` line were not run.
+- Build and install stays as it is, the contributor's, its move **docs: the README's contributor
+  material moves to CONTRIBUTING.md**'s.
+
+##### docs: the README is the user's and CONTRIBUTING.md the developer's
+
+Inserted at wink's word (2026-12-08). The rule: `README.md` says how to install and use vc-x1,
+`CONTRIBUTING.md` how to change, build, and test it, and `--help` is each command's reference.
+
+- Move to `CONTRIBUTING.md`, under headings of their own, `## Tasks` and `## Agents` keeping their
+  names: Build and install with all of `cargo xtask`, the manual testing procedures, testing a
+  candidate before its Land, the rehearsal, and Thoughts for the future. The long manual
+  procedures may go to `notes/`, linked.
+- `xtask/README.md` and `ARCHITECTURE.md` are linked, not absorbed.
+- What to install first is split by reader: git, Rust, and jj to use vc-x1, since it refuses to
+  run when `jj -V` cannot, `gh` only for `init` and `repo rename` against GitHub, and nothing more
+  to develop it, `cargo xtask` being the workspace's own.
+- Retires the Todo **docs: the README's contributor material moves to CONTRIBUTING.md**. The
+  `--help` trim, **docs: the README names each command and its --help**, stays a Todo.
+
+##### feat: xtask install --build installs a build no validation kept
+
+Inserted at wink's word (2026-12-08): after `cargo clean`, `cargo xtask install` refuses, no
+validation having kept a binary, and the only way on is the whole of validate.
+
+- `cargo xtask install --build` builds the profile and installs it, saying it is untested. The
+  default still refuses, so a review's dev build is one a validation tested, and the refusal names
+  both ways on.
+- To settle: whether `-V` marks an untested build, as a plain cargo build is marked `.unknown`.
+- xtask's version rises, its `version-check` asking, and `xtask/README.md` and `CONTRIBUTING.md`
+  say it.
+
 ##### agent-files(proposal): v0.3.1 closing
 
 Closing out the cycle.

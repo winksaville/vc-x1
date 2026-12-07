@@ -1,11 +1,18 @@
 # vc-x1
 
-- [Overview](#vc-x1)
+- [Overview](#overview)
 - [Architecture](ARCHITECTURE.md)
 - [Terminology](#terminology)
+- [Getting started](#getting-started)
+  - [What to install first](#what-to-install-first)
+  - [Install vc-x1](#install-vc-x1)
+  - [Shell completion](#shell-completion)
+  - [xtask completion](#xtask-completion)
+  - [Starting a new dual-repo project](#starting-a-new-dual-repo-project)
+  - [A first cycle](#a-first-cycle)
+  - [Updating](#updating)
 - [Build and install](#build-and-install)
 - [Usage](#usage)
-  - [Shell completion](#shell-completion)
   - [status](#status)
   - [agent-files](#agent-files)
   - [xtask](#xtask)
@@ -37,7 +44,9 @@
 - [Contributing](#contributing)
 - [License](#license)
 
-This is experiment 1 to explore creating a Vibe Coding (vc) environment. We will investigate ways of
+## Overview
+
+This is experiment 1 that explores creating a Vibe Coding (vc) environment. We will investigate ways of
 using the dual jj-git repo concept, explored in
 [hw-jjg-bot](https://github.com/winksaville/hw-jjg-bot.git) to initially make it easy to see how the
 code base evolved. This is made possible by the fact that we have two repos one with the code and
@@ -82,11 +91,210 @@ A few naming conventions this project keeps, to avoid ambiguous jargon:
 - a datum in a transcript's `--fields` inventory is a **field**, e.g. `message.content[].type`, its
   levels joined by `.`, with `[]` marking array elements.
 
+## Getting started
+
+From nothing to a first change landed: the tools, vc-x1 itself, a project made of the two repos
+with the agent-files in it, and one cycle. Each command's reference is its `--help`.
+
+### What to install first
+
+- [jj](https://jj-vcs.github.io/jj/latest/install-and-setup/), at the version vc-x1's jj-lib is,
+  `0.46.0` today: `cargo install --locked --bin jj jj-cli --version 0.46.0`. vc-x1 refuses to run
+  beside any other ([jj version gate](#jj-version-gate)), and `vc-x1 version` prints both. A plain
+  install of jj takes the latest, which is likely newer.
+- [Rust](https://rustup.rs), by rustup, 1.85 or later for the 2024 edition, which brings `cargo`.
+- [git](https://git-scm.com/downloads), which jj stores its commits in.
+- [gh](https://cli.github.com), GitHub's CLI, signed in by `gh auth login`, when `init` is to
+  create the project's two repos on GitHub. A project whose remotes are elsewhere, or a
+  `--test-repo`, needs none.
+
+### Install vc-x1
+
+```bash
+git clone https://github.com/winksaville/vc-x1.git
+cd vc-x1
+cargo install --path . --locked     # ~/.cargo/bin/vc-x1
+vc-x1 version                       # vc-x1's version, its jj-lib's, and the installed jj's
+```
+
+### Shell completion
+
+vc-x1 provides tab completion for all subcommands and flags using clap's
+[unstable-dynamic](https://docs.rs/clap_complete/latest/clap_complete/env/struct.CompleteEnv.html)
+only feature. It is a "simple" implementation and does not complete revsets, but an argument that
+takes an existing bookmark completes its name: `push -b` and `-r`, the `bookmark` subcommands,
+`commit --bookmark`, and the target of `cycle close` and `cycle land`. The names are the
+work-repo's of the workspace the current directory is in, since a completion sees no `-s` or `-R`,
+and a `push` value opening with `a#` completes the agent-repo's.
+
+A new name, `bookmark create`'s and `rename`'s, completes the existing ones, since it is often one
+of them edited, `push -b <NAME>=<REV>` completes the `<REV>` after the `=` from the same repo, and
+`bookmark delete <NAME>@` completes `<NAME>@origin`, origin's bookmark alone, as does a revision
+once an `@` is typed, the `<REV>` after `=` among them. bash cuts a word at
+`=` and `@` before a completion runs, so vc-x1's bash registration passes the line up to the
+cursor too, and vc-x1 completes the whole word, with nothing changed for any other command.
+
+To enable it, add one of the following to your shell's startup file:
+
+```bash
+# bash (~/.bashrc)
+source <(COMPLETE=bash vc-x1)
+
+# zsh (~/.zshrc)
+source <(COMPLETE=zsh vc-x1)
+
+# fish (~/.config/fish/config.fish)
+source (COMPLETE=fish vc-x1 | psub)
+```
+
+Completions are generated dynamically by the binary, so they stay in sync with the installed version
+automatically.
+
+### xtask completion
+
+`cargo xtask completions cx` prints the bash completion for `cargo xtask` and its shorthand `cx`
+to stdout. Install it once by saving that output to `~/.config/cargo-xtask-completion.bash` and
+sourcing it from `~/.bashrc`:
+
+```bash
+cargo xtask completions cx > ~/.config/cargo-xtask-completion.bash
+echo 'source ~/.config/cargo-xtask-completion.bash' >> ~/.bashrc
+```
+
+### Starting a new dual-repo project
+
+`vc-x1 init` makes a dual workspace, the work-repo and the agent-repo inside it, each with its
+remote and its first commit, the two cross-linked. `--from` copies a file set into it, the
+agent-files and the starters of the project's own files, from a workspace that carries one, the
+clone of vc-x1 for one. The from option, `--from <path-to-existing-dual-repo-project>`, can
+be used to initialize the agent-files from an existing project such as vc-x1 which in the
+examples below are assumed to exist at `~/src/vc-x1`:
+
+Here is an example of using a URL to set the remote project on GitHub, with the remote
+and project name of `my-project`:
+```bash
+vc-x1 init https://github.com/git-hub-user/my-project --from ~/src/vc-x1 --dry-run
+vc-x1 init https://github.com/git-hub-user/my-project --from ~/src/vc-x1
+cd my-project
+bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
+```
+
+With an account in vc-x1's user config, `~/.config/vc-x1/config.toml` ([init](#init)), the URL
+is not necessary: provide just the path to the project, and the file-name portion of the path,
+such as `my-project`, will be the remote and local name:
+```bash
+vc-x1 init ./my-project --from ~/src/vc-x1 --dry-run
+vc-x1 init ./my-project --from ~/src/vc-x1
+cd my-project
+bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
+```
+
+It is also possible to have remotes local, which is useful for testing, use option
+`--test-repo <DIR>`:
+```bash
+vc-x1 init ./demo --from ~/src/vc-x1 --test-repo ./remotes
+```
+
+The workspace then holds:
+
+- `AGENTS.md` and `agent-data/`: the agent-files, the rules an agent reads, kept identical to the
+  set's.
+- `TODO.md` and `zTOC.md`: the project's record, its todo list and the running cycle's ladder.
+- `CONTRIBUTING.md`: the project's own layer. Its `## Tasks` is where the project says how it is
+  validated and installed, in whatever language and tools it uses. vc-x1 uses Rust and `cargo
+  xtask`, and a Rust project gets the same tasks by `vc-x1 xtask copy` ([xtask](#xtask)).
+- `.vc-config.md`: where the two repos are.
+- `.agent-session/`: the agent-repo, the conversation that makes the work, which Claude Code
+  writes through the symlink `init` made.
+
+### A first cycle
+
+A change is a cycle, run on a bookmark and landed on `main`. The shortest, a one-off, is one
+commit:
+
+```bash
+vc-x1 sync -s b                                   # both repos up to date
+vc-x1 cycle plan start "docs: say hello"          # the bookmark and the cycle's record
+echo hello > hello.md                             # the work
+vc-x1 cycle close --squash -s b --body "The project said nothing. It says hello."
+vc-x1 sync -s b
+vc-x1 cycle land main -s b --push                 # main moves and is published
+vc-x1 st -s b                                     # both repos clean
+```
+
+A larger change is a ladder of rungs, each reviewed before the next:
+[CONTRIBUTING.md](CONTRIBUTING.md#how-a-change-is-made) is the overview and
+[AGENTS.md > Recipes](AGENTS.md#recipes) each shape's commands. With an agent, start it in the
+project's directory and say "acquaint": `AGENTS.md` tells it the rest.
+
+### Updating
+
+vc-x1 itself, from its clone:
+
+```bash
+cd ~/src/vc-x1
+git pull
+cargo install --path . --locked
+vc-x1 version
+```
+
+A new vc-x1 may link a newer jj-lib, and `vc-x1 version` then says the installed `jj` disagrees:
+install the jj it names, as above.
+
+A project's agent-files, from a workspace carrying the newer set, as a cycle of the project's own
+so the change is reviewed and landed like any other:
+
+```bash
+vc-x1 agent-files diff --from ~/src/vc-x1     # what differs, file by file
+vc-x1 agent-files copy --from ~/src/vc-x1     # take the set
+vc-x1 agent-files diff --from ~/src/vc-x1     # zero when the copies are the same
+```
+
+The copy replaces the agent-files and leaves the project's own files, `TODO.md`,
+`CONTRIBUTING.md`, and the rest, as they are. `ls agent-data/agent-files-v*` names the set's
+version ([agent-files](#agent-files)).
+
 ## Build and install
 
-To build and install `vc-x1`, use the workspace's own `cargo xtask`, the `xtask/` package, which
-needs nothing installed. `cargo xtask -h` lists its tasks, and
-[CONTRIBUTING.md](CONTRIBUTING.md#tasks) says when each is used:
+`vc-x1` is using [cargo-xtask](https://github.com/matklad/cargo-xtask) for automation
+of building, installing and testing. And it is a local rust package so no other code
+needs to be installed. The cargo alias for xtask is defined in `.cargo/config.toml`, at the
+root of the `vc-x1/` workspace:
+```bash
+$ cat ./.cargo/config.toml
+# `cargo xtask <task>` runs the project's own tasks, the `xtask`
+# package in this workspace: `cargo xtask bump next` for one.
+[alias]
+xtask = "run --quiet --package xtask --"
+```
+
+Then from within `vc-x1/` verify that `cargo xtask` works:
+```bash
+$ cargo xtask
+The project's own tasks
+
+Usage: cargo xtask <COMMAND>
+
+Commands:
+  version      Print the version in Cargo.toml
+  bump         Set the version in Cargo.toml, refres/c/h Cargo.lock, and remove the
+               old builds
+  completions  Print a bash function that completes `cargo xtask` and its
+               aliases
+  validate     Run the workspace's validation lists, which --list shows
+  build        Build a profile, dev by default
+  run          Build a profile and run the workspace's binary, its arguments
+               untouched
+  install      Copy the binary a validation kept onto the PATH, dev by default
+  help         Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+```
+
+Here are some of the subcommands and options available use `cargo xtask <subcommand> -h`
+or `cargo xtask <subcommand> --help` for event more detailed help:
+[CONTRIBUTING.md](CONTRIBUTING.md#tasks) some additional information.
 
 ```bash
 cargo xtask validate --fast       # a review's: the unit tests, in dev
@@ -97,8 +305,7 @@ cargo xtask install --release     # the release binary one kept, as ~/.cargo/bin
 cargo xtask run st -sb            # build the dev binary, then run `vc-x1 st -sb`
 ```
 
-`cx` is shorter to type, `cx install --release`, made by an alias in `~/.bashrc` or a script on the
-`PATH`:
+Also, you should install a short alias for `cargo xtask ..` such as cx:
 
 ```bash
 alias cx='cargo xtask'
@@ -109,17 +316,12 @@ alias cx='cargo xtask'
 exec cargo xtask "$@"
 ```
 
-`cargo xtask completions cx` prints the bash completion for `cargo xtask` and `cx`, installed once
-by saving it and sourcing it from `~/.bashrc`:
+If you followed the instructions above to install the xtask completions `cx` is an alias and will
+have the same completion capabilities as `cargo xtask`:
 
-```bash
-cargo xtask completions cx > ~/.config/cargo-xtask-completion.bash
-echo 'source ~/.config/cargo-xtask-completion.bash' >> ~/.bashrc
-```
-
-- Every build carries the jj change it was built from, so `vc-x1 -V` names it,
-  `0.85.39-6+kmrqxyzwuvts`: the working copy's change when it holds edits, else its parent's. A
-  commit keeps the working copy's change id, so committing rebuilds nothing, and the binary a
+- Every build carries the commit-id it was built from, and printed by `vc-x1 -V`, such as
+  `vc-x1 0.85.43+4f77cfabc002`: the working copy's commit-id when it holds edits, else its parent's.
+  A commit keeps the working copy's change id, so committing rebuilds nothing, and the binary a
   validation tested before a commit is the one installed after it. A build made by plain `cargo`
   carries git's `HEAD` commit instead, marked `.unknown`.
 - A profile is Cargo's own, `dev` and `release` built in, `dev` by default and `--release` for the
@@ -281,39 +483,6 @@ and with what:
 - A commit's `--body` is left out, since the commit carries it, and its `--title` is kept. Any
   other value with a newline or over 100 characters is shown as its length, `<N chars>`.
 - vc-x1 adds no view of its own: `jj op log` reads it, and `jj op restore` is the recovery by hand.
-
-### Shell completion
-
-vc-x1 provides tab completion for all subcommands and flags using claps
-[unstable-dynamic](https://docs.rs/clap_complete/latest/clap_complete/env/struct.CompleteEnv.html)
-only feature. It is a "simple" implementation and does not complete revsets, but an argument that
-takes an existing bookmark completes its name: `push -b` and `-r`, the `bookmark` subcommands,
-`commit --bookmark`, and the target of `cycle close` and `cycle land`. The names are the
-work-repo's of the workspace the current directory is in, since a completion sees no `-s` or `-R`,
-and a `push` value opening with `a#` completes the agent-repo's.
-
-A new name, `bookmark create`'s and `rename`'s, completes the existing ones, since it is often one
-of them edited, `push -b <NAME>=<REV>` completes the `<REV>` after the `=` from the same repo, and
-`bookmark delete <NAME>@` completes `<NAME>@origin`, origin's bookmark alone, as does a revision
-once an `@` is typed, the `<REV>` after `=` among them. bash cuts a word at
-`=` and `@` before a completion runs, so vc-x1's bash registration passes the line up to the
-cursor too, and vc-x1 completes the whole word, with nothing changed for any other command.
-
-To enable it, add one of the following to your shell's startup file:
-
-```bash
-# bash (~/.bashrc)
-source <(COMPLETE=bash vc-x1)
-
-# zsh (~/.zshrc)
-source <(COMPLETE=zsh vc-x1)
-
-# fish (~/.config/fish/config.fish)
-source (COMPLETE=fish vc-x1 | psub)
-```
-
-Completions are generated dynamically by the binary, so they stay in sync with the installed version
-automatically.
 
 ### Revision and count
 
