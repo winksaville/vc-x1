@@ -4,11 +4,10 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (done) [docs: a fix is reviewed before its squash opening](TODO.md#docs-a-fix-is-reviewed-before-its-squash-opening)
-- 1 (done) [docs: the review reads a fix as a diff first](TODO.md#docs-the-review-reads-a-fix-as-a-diff-first)
-- 2 (done) [chore: the continuation notes are cleared](TODO.md#chore-the-continuation-notes-are-cleared)
-- 3 (done) [docs: the README's review loop links the per-rung flow](TODO.md#docs-the-readmes-review-loop-links-the-per-rung-flow)
-- 4 (done) [docs: a fix is reviewed before its squash closing](TODO.md#docs-a-fix-is-reviewed-before-its-squash-closing)
+- 0 (current) [feat: validate names the file its lists come from opening](TODO.md#feat-validate-names-the-file-its-lists-come-from-opening)
+- [feat: validate --list prints what each phase runs](TODO.md#feat-validate---list-prints-what-each-phase-runs)
+- [feat: validate's help names the workspace's Cargo.toml](TODO.md#feat-validates-help-names-the-workspaces-cargotoml)
+- [feat: validate names the file its lists come from closing](TODO.md#feat-validate-names-the-file-its-lists-come-from-closing)
 
 ## The TOC
 
