@@ -6,8 +6,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 - 0 (done) [docs: a cycle is a list of commands, each linked to its definition opening](TODO.md#docs-a-cycle-is-a-list-of-commands-each-linked-to-its-definition-opening)
 - 1 (done) [test: every command the docs name is one](TODO.md#test-every-command-the-docs-name-is-one)
-- 2 (current) [docs: AGENTS.md's recipes name each step's command](TODO.md#docs-agentsmds-recipes-name-each-steps-command)
-- [docs: CONTRIBUTING.md gives the cycle's overview](TODO.md#docs-contributingmd-gives-the-cycles-overview)
+- 2 (done) [docs: AGENTS.md's recipes name each step's command](TODO.md#docs-agentsmds-recipes-name-each-steps-command)
+- 3 (current) [docs: CONTRIBUTING.md gives the cycle's overview](TODO.md#docs-contributingmd-gives-the-cycles-overview)
 - [docs: README's cycle and rung sections are an overview](TODO.md#docs-readmes-cycle-and-rung-sections-are-an-overview)
 - [docs: a cycle is a list of commands, each linked to its definition closing](TODO.md#docs-a-cycle-is-a-list-of-commands-each-linked-to-its-definition-closing)
 

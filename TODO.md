@@ -134,6 +134,9 @@ rung, the test having to pass in this one.
 
 A short overview of how a change is made here, the shapes and where review, validate, and install
 come, each pointing at its recipe.
+It is `## How a change is made`, before `## Tasks`, whose intro gave its first sentences: the plan,
+each rung, the closing and the Land, the shapes, and where validate and install come, about a dozen
+lines naming the commands and pointing at the recipes and the per-rung flow.
 
 ##### docs: README's cycle and rung sections are an overview
 
