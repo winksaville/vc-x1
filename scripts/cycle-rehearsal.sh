@@ -2,8 +2,8 @@
 # cycle-rehearsal.sh - run the cycle flow end to end, by `cycle` and `rung`.
 #
 # Makes a throwaway dual workspace with local bare remotes and no cargo
-# project, and runs seven cycles through it, plan to Land, checking
-# what each command left:
+# project, and runs its cycles through it, plan to Land, checking what
+# each command left:
 #
 #   1. a single-step cycle with nothing committed before its closing
 #   2. a single-step cycle whose opening is committed first
@@ -16,11 +16,25 @@
 #      --squash`
 #   7. a ladder made one commit by `cycle close --squash`, its agent commits
 #      re-pointed to it
+#   8. a pushed cycle retitled, its rungs retitled, closed and landed under
+#      its bookends
+#   9. `cycle retitle --force`, the bookends carrying the new title and the
+#      draft push forced
+#  10. an unopened cycle retitled whole, then opened under the new title
+#  11. a fix folded into a closed draft's closing by `rung squash`, refused
+#      once the closing is pushed
 #
-# Usage: scripts/cycle-rehearsal.sh [DIR]
-#   DIR  where the workspace and its remotes go, removed first
-#        [default: ~/tmp/cycle-rehearsal]
-#   VC   the binary under test [default: vc-x1-dev]
+# Usage: scripts/cycle-rehearsal.sh [--keep] [--bin NAME] [DIR]
+#   DIR     where the workspace and its remotes go, removed first
+#           [default: a fresh directory under $TMPDIR, else /tmp]
+#   --bin   the binary under test [default: $VC, else vc-x1-dev]
+#   --keep  keep DIR after a pass; a failure always keeps it
+#
+# It runs in a home of its own, DIR/home: HOME, XDG_CONFIG_HOME, and
+# JJ_CONFIG point there, holding a jj user, your own `jj config get
+# user.*` read before the switch, else the rehearsal's. So `init`'s
+# symlink in ~/.claude/projects and every config read stay inside DIR,
+# in a sandbox or not.
 #
 # Exits zero when every check passed. The ways back the tool refuses
 # are reported, not failed: the rehearsal's job there is to say which.
@@ -28,11 +42,52 @@
 set -uo pipefail
 
 VC=${VC:-vc-x1-dev}
-ROOT=${1:-$HOME/tmp/cycle-rehearsal}
+KEEP=0
+ROOT=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --keep) KEEP=1 ;;
+    --bin)
+        shift
+        VC=${1:?--bin needs a NAME}
+        ;;
+    -h | --help)
+        sed -n '2,/^$/s/^# \{0,1\}//p' "$0"
+        exit 0
+        ;;
+    -*)
+        echo "cycle-rehearsal: unknown option $1" >&2
+        exit 2
+        ;;
+    *) ROOT=$1 ;;
+    esac
+    shift
+done
+command -v "$VC" >/dev/null || {
+    echo "cycle-rehearsal: no $VC on the PATH" >&2
+    exit 2
+}
+if [ -z "$ROOT" ]; then
+    ROOT=$(mktemp -d "${TMPDIR:-/tmp}/vc-x1-rehearsal.XXXXXX") || exit 1
+fi
+mkdir -p "$(dirname "$ROOT")"
+ROOT=$(cd "$(dirname "$ROOT")" && pwd)/$(basename "$ROOT")
 WS=$ROOT/ws
 AGENT=$WS/.agent-session
 LOG=$ROOT/rehearsal.log
-LINK=$HOME/.claude/projects/$(printf '%s' "$WS" | tr '/.' '--')
+
+# The user's jj identity, read before HOME moves, carried into the
+# scratch home.
+NAME=$(jj config get user.name 2>/dev/null || true)
+EMAIL=$(jj config get user.email 2>/dev/null || true)
+rm -rf "$ROOT"
+mkdir -p "$ROOT/home/.config/jj"
+printf '[user]\nname = "%s"\nemail = "%s"\n' \
+    "${NAME:-vc-x1 rehearsal}" "${EMAIL:-rehearsal@example.invalid}" \
+    >"$ROOT/home/.config/jj/config.toml"
+export HOME=$ROOT/home
+export XDG_CONFIG_HOME=$HOME/.config
+export JJ_CONFIG=$XDG_CONFIG_HOME/jj/config.toml
 
 checks=0
 failed=0
@@ -66,6 +121,26 @@ tries() {
         say "  refused: $what"
         refused+=("$what")
     fi
+}
+
+# refuses <what> <command>...: a check that the command is refused.
+refuses() {
+    local what=$1
+    shift
+    say "  \$ $*" | tee -a "$LOG"
+    checks=$((checks + 1))
+    if "$@" >>"$LOG" 2>&1; then
+        say "  NOT OK: not refused: $what"
+        failed=$((failed + 1))
+    else
+        say "  ok: refused: $what"
+    fi
+}
+
+# heading <from> <to>: rename a whole line of TODO.md, `\n` in <to>
+# making several.
+heading() {
+    sed -i "s/^$(printf '%s' "$1" | sed 's/[]\/$*.^[]/\\&/g')\$/$2/" "$WS/TODO.md"
 }
 
 # check <what> <actual> <expected>
@@ -124,10 +199,7 @@ check_landed() {
     : "$slug"
 }
 
-step "Workspace: $WS, with $VC"
-if [ -L "$LINK" ]; then rm "$LINK"; fi
-rm -rf "$ROOT"
-mkdir -p "$ROOT"
+step "Workspace: $WS, with $VC, in the home $HOME"
 : >"$LOG"
 run "$VC" init "$WS" --test-repo "$ROOT/remotes" || exit 1
 cd "$WS" || exit 1
@@ -218,8 +290,9 @@ echo "first" >first.txt
 run "$VC" rung commit -s b --body "Why.
 
 Solution: how."
-check "the first rung is done and the second unmarked" "$(ladder | sed -n 2,3p)" \
-    "- 1 (done) [feat: the first rung](TODO.md#feat-the-first-rung)
+check "the review commit keeps the first rung current, the second unmarked" \
+    "$(ladder | sed -n 2,3p)" \
+    "- 1 (current) [feat: the first rung](TODO.md#feat-the-first-rung)
 - [feat: the second rung](TODO.md#feat-the-second-rung)"
 echo "stray" >stray.txt
 tries "a commit with no rung started" "$VC" rung commit -s b --body "b"
@@ -366,11 +439,125 @@ check "the ladder is the one rung done" "$(ladder)" "- 0 (done) feat: squashed l
 run "$VC" cycle land main -s b --push
 check_landed "cycle 7" feat-squashed-ladder
 
+step "Cycle 8: a pushed cycle retitled, its rungs retitled, closed under its bookends"
+run "$VC" cycle plan start "feat: alpha"
+heading "##### feat: alpha closing" "##### feat: one\n\nIntent, for **feat: alpha**, [here](TODO.md#feat-alpha).\n\n##### feat: two\n\nIntent.\n\n##### feat: alpha closing"
+run "$VC" cycle plan commit -s b --push
+run "$VC" rung next
+heading "##### feat: one" "##### feat: one renamed"
+run "$VC" cycle ladder
+check "a current rung retitled keeps its marker" "$(ladder | sed -n 2p)" \
+    "- 1 (current) [feat: one renamed](TODO.md#feat-one-renamed)"
+echo one >one.txt
+run "$VC" rung commit -s b --body "Why.
+
+Solution: how."
+check "the rung commits under its new title" "$(title @-)" "feat: one renamed"
+heading "##### feat: one renamed" "##### feat: one again"
+refuses "a committed rung retitled, its commit not re-described" "$VC" cycle ladder
+run "$VC" squash -s b --title "feat: one again" --body "Why.
+
+Solution: how."
+run "$VC" rung next
+check "a committed rung re-described to its new heading is done" "$(ladder | sed -n 2p)" \
+    "- 1 (done) [feat: one again](TODO.md#feat-one-again)"
+echo two >two.txt
+run "$VC" rung commit -s b --body "Why.
+
+Solution: how."
+run "$VC" cycle push -s b
+run "$VC" cycle retitle "feat: alpha renamed"
+check_has "the record's heading follows" "$(cat TODO.md)" "### feat: alpha renamed"
+check_has "every reference follows" "$(cat TODO.md)" \
+    "Intent, for **feat: alpha renamed**, [here](TODO.md#feat-alpha-renamed)."
+check_has "the bookends' headings are kept" "$(cat TODO.md)" "##### feat: alpha opening"
+run "$VC" cycle close main -s b
+check "the closing keeps the old title" "$(title @-)" "feat: alpha closing"
+check "the opening keeps the old title" "$(title 'roots(main..@-)')" "feat: alpha opening"
+run "$VC" cycle push -s b
+run "$VC" cycle land main -s b --push
+check "landed at the closing" "$(title main)" "feat: alpha closing"
+check_landed "cycle 8" feat-alpha
+
+step "Cycle 9: --force, the bookends carry the new title, the draft push forced"
+run "$VC" cycle plan start "feat: gamma"
+heading "##### feat: gamma closing" "##### feat: three\n\nIntent.\n\n##### feat: gamma closing"
+run "$VC" cycle plan commit -s b --push
+run "$VC" cycle retitle "feat: delta" --force
+check "the opening carries the new title" "$(title 'roots(main..@)')" "feat: delta opening"
+check_has "its body names the new title" \
+    "$(jjw log -r 'roots(main..@)' --no-graph -T description)" 'Opens the cycle "feat: delta".'
+check_has "its trailers are kept" "$(jjw log -r 'roots(main..@)' --no-graph -T description)" \
+    "ochid: "
+check "the bookmark keeps its name" "$(bookmarks)" "feat-gamma main "
+refuses "the draft push of the rewritten opening without --force" "$VC" cycle push -s b
+run "$VC" rung next
+echo three >three.txt
+run "$VC" rung commit -s b --body "Why.
+
+Solution: how."
+run "$VC" cycle push -s b --force
+check "the draft is on origin" "$(cid feat-gamma@origin)" "$(cid feat-gamma)"
+run "$VC" cycle close main -s b
+check "the closing carries the new title" "$(title @-)" "feat: delta closing"
+run "$VC" cycle push -s b
+run "$VC" cycle land main -s b --push
+check "landed at the closing" "$(title main)" "feat: delta closing"
+check_landed "cycle 9" feat-gamma
+
+step "Cycle 10: an unopened cycle retitled whole, then opened under the new title"
+base=$(cid main)
+run "$VC" cycle plan start "feat: before"
+run "$VC" cycle retitle "feat: after"
+check_has "the record's heading follows" "$(cat TODO.md)" "### feat: after"
+check_has "the opening's heading follows" "$(cat TODO.md)" "##### feat: after opening"
+check_has "the closing's heading follows" "$(cat TODO.md)" "##### feat: after closing"
+check "the bookmark follows" "$(bookmarks)" "feat-after main "
+run "$VC" cycle plan commit -s b
+check "the opening is made under the new title" "$(title @-)" "feat: after opening"
+echo ten >ten.txt
+run "$VC" cycle close --squash -s b --default-body
+check "one commit above main" "$(above_main "$base" @-)" "feat: after"
+run "$VC" cycle land main -s b --push
+check_landed "cycle 10" feat-after
+
+step "Cycle 11: a fix folded into a closed draft's closing by rung squash"
+run "$VC" cycle plan start "fix: folded"
+heading "##### fix: folded closing" "##### fix: the folded rung\n\nIntent.\n\n##### fix: folded closing"
+run "$VC" cycle plan commit -s b
+run "$VC" rung next
+echo eleven >eleven.txt
+run "$VC" rung commit -s b --body "Why.
+
+Solution: how."
+run "$VC" cycle close main -s b
+echo folded >folded.txt
+run "$VC" rung squash -s b
+check "the closing holds the fix" "$(jjw file list -r @- 'root:"folded.txt"')" "folded.txt"
+check "the closing keeps its title" "$(title @-)" "fix: folded closing"
+check "the closing is still a merge of two" "$(nparents @-)" "2"
+run "$VC" cycle push -s b
+echo late >late.txt
+refuses "rung squash into a pushed closing" "$VC" rung squash -s b
+rm late.txt
+run "$VC" cycle land main -s b --push
+check "landed at the closing" "$(title main)" "fix: folded closing"
+check_landed "cycle 11" fix-folded
+
 step "Result"
-if [ -L "$LINK" ]; then rm "$LINK"; fi
-say "  $checks checks, $failed failed, the log in $LOG"
+say "  $checks checks, $failed failed"
 if [ ${#refused[@]} -gt 0 ]; then
     say "  refused by the tool:"
     for r in "${refused[@]}"; do say "    - $r"; done
 fi
-[ "$failed" -eq 0 ]
+cd / || exit 1
+if [ "$failed" -ne 0 ]; then
+    say "  kept for a look: $ROOT, the log $LOG"
+    exit 1
+fi
+if [ "$KEEP" -eq 1 ]; then
+    say "  kept: $ROOT, the log $LOG"
+else
+    rm -rf "$ROOT"
+    say "  passed, $ROOT removed"
+fi

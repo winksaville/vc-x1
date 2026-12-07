@@ -35,6 +35,7 @@ the name the agent-files use for it.
 | run | builds the dev binary, then runs it with the arguments, no `--` needed | to try the change | `cargo xtask run <args>` |
 | install | copies the dev binary the last validation kept, building nothing, into `~/.cargo/bin` as `vc-x1-dev`, beside the installed `vc-x1` | after a rung's validation, and again after its commit | `cargo xtask install` |
 | install release | copies the release binary validate closing kept into `~/.cargo/bin` as `vc-x1`, printing its version | after a Land, on the user's word | `cargo xtask install --release` |
+| rehearse | runs every cycle shape, plan to Land, against an installed binary in a throwaway workspace and home, removed on a pass, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] rehearse` | after an install, to try the cycle flow end to end, `--bin vc-x1` after install release | `cargo xtask rehearse [--keep] [--bin NAME] [DIR]` |
 
 Each building task takes `--release` or `--profile NAME`, a `Cargo.toml` profile, dev by default,
 and `--bin NAME` for another binary. vc-x1's own `validate`, `build`, `run`, and `install` are

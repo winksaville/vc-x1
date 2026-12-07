@@ -14,10 +14,13 @@ acquaint, acted on, and reset to `_None._` by the reader.
   reviews waived and nothing pushed: each cycle closed as a trapezoid and landed locally on `main`.
   **feat: validate names the file its lists come from**, at `0.85.44`, and **fix: rung squash folds
   into a closed draft**, at `0.85.45`, and **fix: cycle retitle before the opening renames the
-  bookends**, at `0.85.46`, are done, the rehearsal next, then the deprecated commands and the
-  cycle's recipes. The next session checks how far the run got, the cycles in `git log main` since `4f77cfab`, `main@origin`
-  still there, and that the installed `vc-x1` is 0.85.43, the publishes by `squash-push -s b` and
-  the install release wink's.
+  bookends**, at `0.85.46`, and **feat: the rehearsal is a task a user runs**, at `0.85.47`, are
+  done, the deprecated commands next, then the cycle's recipes. The next session checks how far
+  the run got, the cycles in `git log main` since `4f77cfab`, `main@origin` still there, and that
+  the installed `vc-x1` is 0.85.43, the publishes by `squash-push -s b` and the install release
+  wink's. `cargo xtask rehearse --bin vc-x1` after the install release rehearses the release.
+- Seen in the rehearsal, not fixed: `cycle ladder`'s refusal reads "a commit's title on the cycle's
+  branch match no rung", "matches" meant. For wink: fix it in a cycle, or a Todo.
 
 ## In Progress
 
@@ -76,29 +79,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### feat: the rehearsal is a task a user runs
-
-(wink + agent, 2026-12-07, from **docs: a fix is reviewed before its squash**)
-`scripts/cycle-rehearsal.sh` runs seven cycles, plan to Land, in a throwaway dual workspace and
-checks what each command left, the one end-to-end test of `cycle` and `rung`. No task names it, and
-it writes outside its run directory: its symlink into the real `~/.claude/projects/`, the jj user
-read from the real config, and `~/tmp/cycle-rehearsal` left behind.
-
-- A scratch home by default: `HOME` and `XDG_CONFIG_HOME` under the run directory, holding a jj
-  user, its name and email the user's `jj config get user.*` or a rehearsal's own, so `init`'s
-  symlink lands there and nothing outside the run directory is touched, in the agent's sandbox or
-  not. Today that is done by hand: `HOME=<scratch>/home XDG_CONFIG_HOME=<scratch>/home/.config
-  scripts/cycle-rehearsal.sh <scratch>/run`.
-- A task, `cargo xtask rehearse [--bin NAME] [DIR]`, a row in `CONTRIBUTING.md > Tasks`, the binary
-  `vc-x1-dev` by default and `vc-x1` after an install release.
-- A summary of the checks at the end, the log kept on a failure and the run directory removed on a
-  pass unless `--keep`.
-- The retitle scenarios: the two of **feat: a cycle or a rung is retitled**'s acceptance check,
-  `tmp/acceptance-retitle.sh` while it lasts, and a retitle before the opening, which keeps the
-  bookend headings and the bookmark (**fix: cycle retitle before the opening renames the
-  bookends**).
-- Whether validate closing runs it, decided once its run time is known.
 
 ### chore: the deprecated commands are deleted
 
@@ -5601,66 +5581,86 @@ own directory) are separate traversals over the same three values today, and fou
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### fix: cycle retitle before the opening renames the bookends
+### feat: the rehearsal is a task a user runs
 
-(wink + agent, 2026-12-07, found at the opening of **docs: a fix is reviewed before its squash**)
-The third of the six prep cycles before **agent-files(proposal): v0.3.1**, under wink's delegation
-of 2026-12-07, recorded in **feat: validate names the file its lists come from**: reviews waived and
-wink's after, nothing pushed, the cycle landed locally on `main`.
+(wink + agent, 2026-12-07, from **docs: a fix is reviewed before its squash**) The fourth of the
+six prep cycles before **agent-files(proposal): v0.3.1**, under wink's delegation of 2026-12-07,
+recorded in **feat: validate names the file its lists come from**: reviews waived and wink's after,
+nothing pushed, the cycle landed locally on `main`.
 
 #### Problem
 
-Between `cycle plan start` and `cycle plan commit` nothing is committed, yet `cycle retitle` keeps
-the bookend headings and the bookmark under the first title, and a second retitle to the same title
-is refused, so both were renamed by hand. `--force`, which retitles the headings, refuses there
-too: the bookmark is on the working copy, so the branch's first commit is `@`, no opening, and
-`--force` says "there is no opening to re-describe".
+`scripts/cycle-rehearsal.sh` runs seven cycles, plan to Land, in a throwaway dual workspace and
+checks what each command left, the one end-to-end test of `cycle` and `rung`. No task names it, and
+it writes outside its run directory: its symlink into the real `~/.claude/projects/`, the jj user
+read from the real config, and `~/tmp/cycle-rehearsal` left behind. It covers neither retitle nor
+the closing's fold, both changed in the cycles just before this one.
 
 #### Solution
 
-- The branch's commits are counted without the working copy, so before the opening there are none:
-  the cycle is unopened, and `--force` retitles the bookend headings with nothing to re-describe.
-- An unopened cycle's retitle is a forced one without asking, nothing being committed or
-  published, and its bookmark, when it is the old title's slug, is renamed to the new title's, as
-  `--rename-bookmark` would. A bookmark named otherwise, by `--bookmark` at `plan start`, is kept
-  unless `--rename-bookmark` is given.
-- What `retitle` prints says whether the headings were kept or retitled.
+- The script takes `[--keep] [--bin NAME] [DIR]`, the binary `vc-x1-dev` by default and `VC` still
+  read, and runs in a scratch home of its own: `HOME`, `XDG_CONFIG_HOME`, and `JJ_CONFIG` under the
+  run directory, its jj user the user's own, read before the switch, or the rehearsal's, so
+  `init`'s symlink and every config read stay inside it. The run directory is a fresh temporary one
+  by default, removed on a pass unless `--keep`, and kept on a failure, named in the summary.
+- Four cycles more: a pushed cycle retitled, its rungs retitled, closed and landed under its
+  bookends, and `--force` carrying the new title into the bookends, from `tmp/acceptance-retitle.sh`;
+  an unopened cycle retitled whole; and a fix folded into a closed draft's closing by `rung squash`,
+  refused once the closing is pushed. A `refuses` check makes a refusal the rehearsal expects a
+  check of its own.
+- `cargo xtask rehearse` runs it, a task `Cargo.toml` declares, its arguments the script's, and
+  `CONTRIBUTING.md > Tasks` and `README.md` name it.
 
 #### Acceptance check
 
-- A unit test retitles a cycle after `plan start`, before `plan commit`: the record's title, both
-  bookend headings, the ladder, and the bookmark all follow the new title, and `plan commit` then
-  makes the opening under it.
-- The existing retitle tests still pass, a committed opening keeping its headings without
-  `--force`.
+- `cargo xtask rehearse` passes with every check, leaves no directory behind and no symlink in the
+  real `~/.claude/projects/`, and `--keep` keeps its directory.
+- The new cycles run and their checks pass against this cycle's `vc-x1-dev`.
 
 #### Deliberation
 
-- This cycle's title is 58 characters, over the 50 a title keeps to: retitling it was the very bug,
-  so the title stands.
+- Validate closing does not run the rehearsal: it tests an installed binary, while validate tests
+  the source before the install, so at the closing it would rehearse the previous build. It is a
+  task of its own, run after an install, `--bin vc-x1` after the install release.
+- A declared task in `Cargo.toml`, not a built-in of `xtask/`, since the script is this project's
+  and `xtask/` copies verbatim into any workspace.
 
 #### Rungs
 
 The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
 
-##### fix: cycle retitle before the opening renames the bookends opening
+##### feat: the rehearsal is a task a user runs opening
 
 The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
 Todo entry moved into this block.
 
-##### fix: an unopened cycle's retitle takes its bookends
+##### feat: the rehearsal runs in a scratch home
 
-`retitle` counts the branch's commits without `@`, so an unopened cycle has none: its retitle is a
-forced one, the bookend headings and the ladder retitled, and its bookmark renamed to the new
-title's slug when it is the old one's. `--force` before the opening no longer refuses.
+`[--keep] [--bin NAME] [DIR]`, a temporary run directory by default, removed on a pass, and `HOME`,
+`XDG_CONFIG_HOME`, and `JJ_CONFIG` under it, the user's jj identity carried in, so `init`'s symlink
+is made in the run directory's `.claude/projects` and none in the real one. Its first run found one
+stale check: it expected `rung commit` to mark the rung `(done)`, which the review commit no longer
+does, the rung kept `(current)` until the next `rung next`, so the check now expects that.
 
-##### fix: cycle retitle before the opening renames the bookends closing
+##### feat: the rehearsal covers retitle and the closing's fold
 
-The acceptance check passed: **an_unopened_cycles_retitle_takes_its_bookends** retitles a cycle
-after `plan start`, the record, both bookend headings, the ladder, and the bookmark following, the
-opening then made under the new title, and a bookmark named otherwise kept, and the six other
-retitle tests still pass. A bookmark named otherwise before the opening is found only by
-`--bookmark`, as for every stage. No agent-file changed, so no size row.
+Cycles 8 to 11: the two retitles of `tmp/acceptance-retitle.sh`, a pushed cycle's and `--force`'s,
+an unopened cycle retitled whole, and `rung squash` into a closed draft's closing, refused once it is
+pushed, with a `refuses` check for what must be refused, each refusal's message read once to be the
+one intended. 147 checks pass against `vc-x1-dev` 0.85.47-1.
+
+##### feat: cargo xtask rehearse runs the rehearsal
+
+`[workspace.metadata.xtask.tasks] rehearse`, and the rows naming it in `CONTRIBUTING.md` and
+`README.md`.
+
+##### feat: the rehearsal is a task a user runs closing
+
+The acceptance check passed: `cargo xtask rehearse`, against this cycle's `vc-x1-dev` 0.85.47-3,
+ran eleven cycles, 147 checks, none failed, removed its run directory, and made no symlink in the
+real `~/.claude/projects`, and a `--keep` run kept its directory, which was read and removed by
+hand. `--help` and a missing `--bin` pass through the task. No agent-file changed, so no size row.
+`tmp/acceptance-retitle.sh` is superseded by cycles 8 and 9 and stays a scratch file.
 
 # References
 
