@@ -1,11 +1,9 @@
 mod agent_files;
 mod bookmark;
 mod bot_session;
-mod build_cmd;
 mod check;
 mod chid;
 mod clone;
-mod command_list;
 mod commit;
 mod common;
 mod complete;
@@ -15,7 +13,6 @@ mod config_md;
 mod config_schema;
 mod context;
 mod cycle;
-mod deprecated;
 mod desc;
 mod desc_helpers;
 mod file_set;
@@ -24,7 +21,6 @@ mod fix_todo;
 #[cfg(test)]
 mod git_head;
 mod init;
-mod install_cmd;
 mod jj;
 mod land;
 mod legacy_vc_config;
@@ -39,7 +35,6 @@ mod pair;
 mod push;
 mod repo;
 mod repo_utils;
-mod run_cmd;
 mod show;
 mod squash;
 mod squash_push;
@@ -56,7 +51,6 @@ mod toml_simple;
 mod trailers;
 mod transcript;
 mod url;
-mod validate;
 mod version;
 mod xtask_cmd;
 
@@ -284,132 +278,33 @@ pub(crate) enum Commands {
         rest: Vec<String>,
     },
 
-    /// Deprecated, now `cargo xtask validate`: run the configured validation commands
-    #[command(
-        hide = true,
-        long_about = "Run the workspace's configured validation commands.\n\n\
-        Deprecated at 0.85.25: the project's own task replaces it, `cargo xtask validate`\n\
-        in a workspace with xtask, and a later release refuses it.\n\n\
-        Reads `[validate] full` (or `fast` with --fast) from the work\n\
-        side's config and runs each element as one command, in order,\n\
-        from the work repo root, printing each before it runs. The\n\
-        first failure stops the run, naming the command and its exit\n\
-        status, and the subcommand exits non-zero. An empty or missing\n\
-        table is an error, not a pass. See `vc-x1 config -s work` for the\n\
-        table's shape."
-    )]
-    Validate(validate::ValidateArgs),
-
-    /// Deprecated, now `cargo xtask build`: build the chosen profile, off the PATH
-    #[command(
-        hide = true,
-        long_about = "Build the chosen profile, off the PATH.\n\n\
-        Deprecated at 0.85.25: the project's own task replaces it, `cargo xtask build`\n\
-        in a workspace with xtask, and a later release refuses it.\n\n\
-        A profile is a `[profile.<NAME>]` table, chosen by --profile NAME,\n\
-        else `[build] default-profile`, else release. Runs `[build] commands`\n\
-        from the work repo root, here\n\
-        `cargo build --profile {profile.cargo} --locked`, each\n\
-        {profile.<property>} filled from the profile and a list-valued one,\n\
-        such as {profile.flags}, filling a word per item, and checks it left\n\
-        the profile's `bin`, the binary the config says the build leaves.\n\
-        The commands see the commit `@-` and the state of the source code,\n\
-        clean when `@` was empty and dirty when not, as XTASK_BUILD_COMMIT\n\
-        and XTASK_BUILD_STATE, as validate's do, so vc-x1's\n\
-        own banner carries the commit. Cargo decides what to rebuild, so a\n\
-        build with nothing changed is quick. A build is run by `vc-x1 run`\n\
-        and copied into the install directory by `vc-x1 install`, which run\n\
-        this same build first.\n\n\
-        Nothing is checked first: a release may be built from a cycle's\n\
-        bookmark to try the release profile. The list runs as `validate`'s\n\
-        does, each element one command, the first failure stopping the run.\n\
-        --dry-run prints the list and runs nothing. See `vc-x1 config -s work`\n\
-        for the keys.\n\n\
-        --profile dev builds this workspace's dev profile, leaving\n\
-        `target/debug/vc-x1`. After a validation it reuses the test build,\n\
-        so it takes under a second. The old `build-dev` and `build --dev`\n\
-        are refused, naming `build --profile dev`."
-    )]
-    Build(build_cmd::BuildArgs),
-
-    /// Retired: `build-dev`, now `build --profile dev`, refused naming it
+    /// Retired: `validate`, now `cargo xtask validate`, refused naming it
     #[command(hide = true)]
-    BuildDev(build_cmd::BuildDevArgs),
+    Validate(check::RetiredArgs),
 
-    /// Deprecated, now `cargo xtask install`: build, then copy into the install directory
-    #[command(
-        hide = true,
-        long_about = "Build the chosen profile if out of date, then copy it into the install\n\
-        directory.\n\n\
-        Deprecated at 0.85.25: the project's own task replaces it, `cargo xtask install`\n\
-        in a workspace with xtask, and a later release refuses it.\n\n\
-        The profile is --profile NAME, else `[build] default-profile`, else\n\
-        release. It first runs `[build] commands`, exactly as `vc-x1 build`\n\
-        does. Cargo rebuilds only what changed, so with nothing changed\n\
-        the binary already tested is the one copied. The build leaves the\n\
-        profile's `bin` (here `target/release/vc-x1` for release), and\n\
-        `install` copies it into the one directory `[install] dir` names\n\
-        (here `~/.cargo/bin`, `~` expanded), under the same file name with\n\
-        the profile's `suffix` appended (here `vc-x1-dev` for dev), so the\n\
-        profiles sit side by side on the PATH. A copy that would land on\n\
-        another profile's destination is refused before the build.\n\
-        It does not search $PATH. The copy goes to a temporary file renamed\n\
-        into place, so a running copy of the old binary is undisturbed and a\n\
-        failed copy leaves the old one. An `[install] commands` list, when\n\
-        present, runs in place of the copy, each word's {profile.<property>}\n\
-        and {install.dir} filled with the values resolved for the run,\n\
-        --dir applied, so the list names every path it writes. This\n\
-        workspace's list is the copy written out.\n\n\
-        Before copying it reports what it is copying: the version and commit\n\
-        the binary's -V shows, whether that commit is `main` and\n\
-        `main@origin`, clean or dirty, and a version with a cycle's suffix.\n\
-        A binary whose -V carries no commit is reported as unknown. The\n\
-        report is for you to judge, and refuses nothing: which builds may be\n\
-        installed is the release process's call, not the tool's. It refuses\n\
-        only when the copy itself would be wrong: no binary at the profile's\n\
-        `bin` after the build, a binary whose -V will not run, or a missing\n\
-        install directory. --dry-run builds and reports, and copies nothing.\n\
-        --dir DIR copies into DIR instead of `[install] dir` for this run, so\n\
-        a test of install leaves the PATH alone, a relative DIR taken\n\
-        against the current directory. A workspace with no `[install] dir`\n\
-        and no --dir has nothing to install, and builds nothing.\n\n\
-        The old `install-dev` and `install --dev` are refused, naming\n\
-        `install --profile dev`."
-    )]
-    Install(install_cmd::InstallArgs),
-
-    /// Retired: `install-dev`, now `install --profile dev`, refused naming it
+    /// Retired: `build`, now `cargo xtask build`, refused naming it
     #[command(hide = true)]
-    InstallDev(install_cmd::InstallDevArgs),
+    Build(check::RetiredArgs),
 
-    /// Deprecated, now `cargo xtask run`: build the chosen profile, then run it
-    #[command(
-        hide = true,
-        long_about = "Build the chosen profile, then run it with the given arguments.\n\n\
-        Deprecated at 0.85.25: the project's own task replaces it, `cargo xtask run`\n\
-        in a workspace with xtask, and a later release refuses it.\n\n\
-        The profile is --profile NAME, given before the arguments, else\n\
-        `[build] default-profile`, else release. It first runs\n\
-        `[build] commands`, exactly as `vc-x1 build` does, then runs the\n\
-        profile's `bin` (here `target/release/vc-x1` for release) in the\n\
-        current directory, as `cargo run` builds before it runs, so what\n\
-        runs is always the current code. The arguments go to the binary\n\
-        untouched. One that starts with `-` comes after --, as with cargo\n\
-        run, since vc-x1's own flags are read first: `vc-x1 run -- -V` is\n\
-        the smoke check before install, and `vc-x1 run --profile dev -- -V`\n\
-        the dev build's. The binary's exit code is vc-x1's.\n\n\
-        Its -V is read first, and a version other than the manifest's is a\n\
-        warning naming the profile's `bin`. --dry-run prints the build's list\n\
-        and the command, and runs nothing. Completion of the arguments is\n\
-        the binary's own, asked in clap's completion mode and never built.\n\n\
-        The old `run-dev` and `run --dev` are refused, naming\n\
-        `run --profile dev`."
-    )]
-    Run(run_cmd::RunArgs),
-
-    /// Retired: `run-dev`, now `run --profile dev`, refused naming it
+    /// Retired: `build-dev`, now `cargo xtask build`, refused naming it
     #[command(hide = true)]
-    RunDev(run_cmd::RunDevArgs),
+    BuildDev(check::RetiredArgs),
+
+    /// Retired: `install`, now `cargo xtask install`, refused naming it
+    #[command(hide = true)]
+    Install(check::RetiredArgs),
+
+    /// Retired: `install-dev`, now `cargo xtask install`, refused naming it
+    #[command(hide = true)]
+    InstallDev(check::RetiredArgs),
+
+    /// Retired: `run`, now `cargo xtask run`, refused naming it
+    #[command(hide = true)]
+    Run(check::RetiredArgs),
+
+    /// Retired: `run-dev`, now `cargo xtask run`, refused naming it
+    #[command(hide = true)]
+    RunDev(check::RetiredArgs),
 
     /// Check the workspace: its config, records, descriptions, and agent repo
     #[command(
@@ -419,40 +314,34 @@ pub(crate) enum Commands {
         commit descriptions' trailers, and `check agent` that the agent\n\
         repo is published. They were `validate-config`, `validate-anchors`,\n\
         `validate-todo`, `validate-desc`, and `validate-agent` before\n\
-        0.85.25, names that still run, deprecated, each warning with its\n\
-        check, and a later release refuses."
+        0.85.25, names now refused, each naming its check."
     )]
     Check(check::CheckArgs),
 
-    /// Deprecated: `validate-agent`, now `check agent`, run with a
-    /// warning naming it
+    /// Retired: `validate-agent`, now `check agent`, refused naming it
     #[command(name = "validate-agent", hide = true)]
-    ValidateAgentDeprecated(check::agent::CheckAgentArgs),
+    ValidateAgentOld(check::RetiredArgs),
 
     /// Retired: `validate-bot`, the pre-0.80.0 `validate-agent`, refused
     /// naming `check agent`
     #[command(name = "validate-bot", hide = true)]
     ValidateBotOld(check::RetiredArgs),
 
-    /// Deprecated: `validate-desc`, now `check desc`, run with a
-    /// warning naming it
+    /// Retired: `validate-desc`, now `check desc`, refused naming it
     #[command(name = "validate-desc", hide = true)]
-    ValidateDescDeprecated(check::desc::CheckDescArgs),
+    ValidateDescOld(check::RetiredArgs),
 
-    /// Deprecated: `validate-config`, now `check config`, run with a
-    /// warning naming it
+    /// Retired: `validate-config`, now `check config`, refused naming it
     #[command(name = "validate-config", hide = true)]
-    ValidateConfigDeprecated(check::config::CheckConfigArgs),
+    ValidateConfigOld(check::RetiredArgs),
 
-    /// Deprecated: `validate-anchors`, now `check anchors`, run with a
-    /// warning naming it
+    /// Retired: `validate-anchors`, now `check anchors`, refused naming it
     #[command(name = "validate-anchors", hide = true)]
-    ValidateAnchorsDeprecated(check::anchors::CheckAnchorsArgs),
+    ValidateAnchorsOld(check::RetiredArgs),
 
-    /// Deprecated: `validate-todo`, now `check todo`, run with a
-    /// warning naming it
+    /// Retired: `validate-todo`, now `check todo`, refused naming it
     #[command(name = "validate-todo", hide = true)]
-    ValidateTodoDeprecated(check::todo::CheckTodoArgs),
+    ValidateTodoOld(check::RetiredArgs),
 
     /// Fix commit descriptions against the other repo (dry-run by default)
     #[command(long_about = "Fix commit descriptions against the other repo.\n\n\
@@ -862,8 +751,14 @@ fn retired(fixit: String) -> ExitCode {
     ExitCode::FAILURE
 }
 
+/// The fix-it for the retired task command `old`, the project's own
+/// task `cargo xtask <task>` now, `cx` the alias `cargo xtask
+/// completions` suggests.
+fn retired_task(old: &str, task: &str) -> String {
+    format!("Retired `vc-x1 {old}`: use `cargo xtask {task}` or `cx {task}` instead")
+}
+
 fn main() -> ExitCode {
-    run_cmd::forward_completion();
     CompleteEnv::with_factory(cli_with_banner)
         .shells(Shells(&[
             &complete::bash::Bash,
@@ -1003,47 +898,22 @@ fn main() -> ExitCode {
             );
             ExitCode::FAILURE
         }
-        Commands::Validate(args) => {
-            deprecated::warn_task("validate");
-            args.dispatch(&mut ctx)
-        }
-        Commands::Build(args) => {
-            deprecated::warn_task("build");
-            args.dispatch(&mut ctx)
-        }
-        Commands::BuildDev(args) => args.dispatch(&mut ctx),
-        Commands::Install(args) => {
-            deprecated::warn_task("install");
-            args.dispatch(&mut ctx)
-        }
-        Commands::InstallDev(args) => args.dispatch(&mut ctx),
-        Commands::Run(args) => {
-            deprecated::warn_task("run");
-            run_cmd::dispatch(run_cmd::RunParams::try_from(&args))
-        }
-        Commands::RunDev(args) => run_cmd::dispatch(run_cmd::RunParams::try_from(&args)),
+        Commands::Validate(_) => retired(retired_task("validate", "validate")),
+        Commands::Build(_) => retired(retired_task("build", "build")),
+        Commands::BuildDev(_) => retired(retired_task("build-dev", "build")),
+        Commands::Install(_) => retired(retired_task("install", "install")),
+        Commands::InstallDev(_) => retired(retired_task("install-dev", "install")),
+        Commands::Run(_) => retired(retired_task("run", "run")),
+        Commands::RunDev(_) => retired(retired_task("run-dev", "run")),
         Commands::Check(args) => args.dispatch(&mut ctx),
         Commands::ValidateBotOld(_) => retired(check::retired_name("validate-bot", "agent")),
-        Commands::ValidateAgentDeprecated(args) => {
-            check::deprecated_name("validate-agent", "agent");
-            args.dispatch(&mut ctx)
+        Commands::ValidateAgentOld(_) => retired(check::retired_name("validate-agent", "agent")),
+        Commands::ValidateDescOld(_) => retired(check::retired_name("validate-desc", "desc")),
+        Commands::ValidateConfigOld(_) => retired(check::retired_name("validate-config", "config")),
+        Commands::ValidateAnchorsOld(_) => {
+            retired(check::retired_name("validate-anchors", "anchors"))
         }
-        Commands::ValidateDescDeprecated(args) => {
-            check::deprecated_name("validate-desc", "desc");
-            args.dispatch(&mut ctx)
-        }
-        Commands::ValidateConfigDeprecated(args) => {
-            check::deprecated_name("validate-config", "config");
-            args.dispatch(&mut ctx)
-        }
-        Commands::ValidateAnchorsDeprecated(args) => {
-            check::deprecated_name("validate-anchors", "anchors");
-            args.dispatch(&mut ctx)
-        }
-        Commands::ValidateTodoDeprecated(args) => {
-            check::deprecated_name("validate-todo", "todo");
-            args.dispatch(&mut ctx)
-        }
+        Commands::ValidateTodoOld(_) => retired(check::retired_name("validate-todo", "todo")),
         Commands::FixDesc(args) => args.dispatch(&mut ctx),
         Commands::FixTodo(args) => args.dispatch(&mut ctx),
         Commands::Clone(args) => args.dispatch(&mut ctx),
@@ -1097,6 +967,50 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The task commands are retired: each, and each `-dev` form,
+    /// still parses, hidden, with any arguments, for its refusal to
+    /// name the project's `cargo xtask` task, and none is listed.
+    #[test]
+    fn the_task_commands_are_retired() {
+        for (old, task, flags) in [
+            ("validate", "validate", &["--fast"][..]),
+            ("build", "build", &["--profile", "dev"][..]),
+            ("build-dev", "build", &[][..]),
+            ("install", "install", &["--profile", "dev", "-R", "x"][..]),
+            ("install-dev", "install", &[][..]),
+            ("run", "run", &["st", "-s", "b"][..]),
+            ("run-dev", "run", &["--", "--help"][..]),
+        ] {
+            let mut args = vec!["vc-x1", old];
+            args.extend(flags);
+            let parsed = Cli::try_parse_from(&args).expect("parses").command;
+            let refused = matches!(
+                parsed,
+                Some(
+                    Commands::Validate(_)
+                        | Commands::Build(_)
+                        | Commands::BuildDev(_)
+                        | Commands::Install(_)
+                        | Commands::InstallDev(_)
+                        | Commands::Run(_)
+                        | Commands::RunDev(_)
+                )
+            );
+            assert!(refused, "{old}: {parsed:?}");
+            assert_eq!(
+                retired_task(old, task),
+                format!("Retired `vc-x1 {old}`: use `cargo xtask {task}` or `cx {task}` instead")
+            );
+        }
+        let help = Cli::command().render_help().to_string();
+        for old in ["validate ", "build ", "install ", "run "] {
+            assert!(
+                !help.lines().any(|l| l.trim_start().starts_with(old)),
+                "{old}is hidden: {help}"
+            );
+        }
+    }
 
     /// `open` and `land` are retired: each still parses, hidden, with
     /// any arguments, for its refusal to name `cycle`'s stage.

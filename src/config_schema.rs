@@ -33,8 +33,7 @@ pub enum ValueKind {
     Bool,
     /// A comma-separated list inside one string.
     ItemList,
-    /// A TOML array of strings, one element per item (the
-    /// `[validate]` command lists, each element one invocation).
+    /// A TOML array of strings, one element per item.
     StrList,
 }
 
@@ -345,91 +344,30 @@ mod tests {
         }
     }
 
-    /// The family and validate tables are work-side only, the
-    /// command lists typed `str-list` with array examples.
+    /// The family table is work-side only, its keys strings.
     #[test]
-    fn family_and_validate_tables() {
+    fn family_table() {
         let find = |p: &str| schema().iter().find(|k| k.path == p).expect(p);
         for p in ["family.member", "family.template", "family.messages"] {
             let k = find(p);
             assert_eq!(k.homes, &[Home::WorkspaceCode], "{p} homes");
             assert_eq!(k.kind, ValueKind::Str, "{p} kind");
         }
-        for p in ["validate.full", "validate.fast"] {
-            let k = find(p);
-            assert_eq!(k.homes, &[Home::WorkspaceCode], "{p} homes");
-            assert_eq!(k.kind, ValueKind::StrList, "{p} kind");
-            let ex = k.example.expect("example");
-            assert!(
-                ex.starts_with('[') && ex.ends_with(']'),
-                "{p} example: {ex}"
-            );
-            assert_eq!(
-                format_value(k.kind, ex),
-                ex,
-                "{p} renders its array verbatim"
-            );
-        }
     }
 
-    /// The profile form: `[build] commands` and `[install] commands`
-    /// lists, `default-profile` defaulting to `release`, and a
-    /// profile's properties dynamic, `flags` a list and the rest
-    /// strings, any other property known by the catch-all.
+    /// The task tables vc-x1 handed to the project, `[validate]`,
+    /// `[build]`, `[install]`, and `[profile.*]`, are no key's home:
+    /// check config names each one a config still holds.
     #[test]
-    fn profile_form() {
-        let find = |p: &str| schema().iter().find(|k| k.path == p).expect(p);
-        for p in ["build.commands", "install.commands"] {
-            assert_eq!(find(p).kind, ValueKind::StrList, "{p} kind");
-        }
-        assert_eq!(find("build.default-profile").default, Some("release"));
-        for (p, kind) in [
-            ("profile.<name>.cargo", ValueKind::Str),
-            ("profile.<name>.flags", ValueKind::StrList),
-            ("profile.<name>.bin", ValueKind::Str),
-            ("profile.<name>.suffix", ValueKind::Str),
-            ("profile.<name>.<property>", ValueKind::Str),
-        ] {
-            let k = find(p);
-            assert!(k.dynamic, "{p} dynamic");
-            assert_eq!(k.kind, kind, "{p} kind");
-            assert_eq!(k.homes, &[Home::WorkspaceCode], "{p} homes");
-        }
-    }
-
-    /// The build and install tables are work-side only and hold the
-    /// profile form alone: the per-build keys they held before the
-    /// profiles are retired from the schema, and check config names
-    /// each one's replacement.
-    #[test]
-    fn build_table() {
-        let paths = |prefix: &str| -> Vec<&str> {
-            schema()
+    fn the_task_tables_are_gone() {
+        for prefix in ["validate.", "build.", "install.", "profile."] {
+            let left: Vec<&str> = schema()
                 .iter()
                 .map(|k| k.path)
                 .filter(|p| p.starts_with(prefix))
-                .collect()
-        };
-        assert_eq!(
-            paths("build."),
-            ["build.commands", "build.default-profile"],
-            "[build] holds the profile form's keys alone"
-        );
-        assert_eq!(
-            paths("install."),
-            ["install.dir", "install.commands"],
-            "[install] holds the profile form's keys alone"
-        );
-        for p in paths("build.").into_iter().chain(paths("install.")) {
-            let k = schema().iter().find(|k| k.path == p).expect(p);
-            assert_eq!(k.homes, &[Home::WorkspaceCode], "{p} homes");
+                .collect();
+            assert!(left.is_empty(), "{prefix}: {left:?}");
         }
-        let dir = schema()
-            .iter()
-            .find(|k| k.path == "install.dir")
-            .expect("dir");
-        assert_eq!(dir.kind, ValueKind::Str, "install.dir kind");
-        assert_eq!(dir.example, Some("~/.cargo/bin"), "install.dir example");
     }
 
     /// The agent-files tables are work-side only: each command's

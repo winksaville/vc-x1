@@ -4,11 +4,12 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (done) [feat: the rehearsal is a task a user runs opening](TODO.md#feat-the-rehearsal-is-a-task-a-user-runs-opening)
-- 1 (done) [feat: the rehearsal runs in a scratch home](TODO.md#feat-the-rehearsal-runs-in-a-scratch-home)
-- 2 (done) [feat: the rehearsal covers retitle and the closing's fold](TODO.md#feat-the-rehearsal-covers-retitle-and-the-closings-fold)
-- 3 (done) [feat: cargo xtask rehearse runs the rehearsal](TODO.md#feat-cargo-xtask-rehearse-runs-the-rehearsal)
-- 4 (done) [feat: the rehearsal is a task a user runs closing](TODO.md#feat-the-rehearsal-is-a-task-a-user-runs-closing)
+- 0 (done) [chore: the deprecated commands are deleted opening](TODO.md#chore-the-deprecated-commands-are-deleted-opening)
+- 1 (done) [chore: the task commands are refused naming cargo xtask](TODO.md#chore-the-task-commands-are-refused-naming-cargo-xtask)
+- 2 (done) [chore: the task tables are check config findings](TODO.md#chore-the-task-tables-are-check-config-findings)
+- 3 (done) [chore: the validate check names are refused](TODO.md#chore-the-validate-check-names-are-refused)
+- 4 (done) [docs: the deprecated commands leave the docs](TODO.md#docs-the-deprecated-commands-leave-the-docs)
+- 5 (done) [chore: the deprecated commands are deleted closing](TODO.md#chore-the-deprecated-commands-are-deleted-closing)
 
 ## The TOC
 

@@ -39,7 +39,7 @@ the name the agent-files use for it.
 
 Each building task takes `--release` or `--profile NAME`, a `Cargo.toml` profile, dev by default,
 and `--bin NAME` for another binary. vc-x1's own `validate`, `build`, `run`, and `install` are
-deprecated, each warning and naming its task, and a later release refuses them.
+retired, each refused naming its task.
 
 ## Agents
 

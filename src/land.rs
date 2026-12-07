@@ -234,27 +234,14 @@ fn short(id: &str) -> String {
 }
 
 /// The install the Land's last line names, a step of its own after the
-/// Land, never part of it, the project's own task:
-/// `cargo xtask install --release` where the workspace carries xtask,
-/// else the deprecated `vc-x1 install` where its config still has an
-/// `[install]` or a `[build]`, and nothing in a workspace with
-/// neither, since the artifact is the project's.
+/// Land, never part of it, the project's own task: `cargo xtask install
+/// --release` where the workspace carries xtask, and nothing elsewhere,
+/// since the artifact is the project's.
 fn install_hint(repo: &Path) -> String {
-    if repo.join("xtask").join("Cargo.toml").is_file() {
-        return " Installing is its own step, `cargo xtask install --release`, the binary \
+    match repo.join("xtask").join("Cargo.toml").is_file() {
+        true => " Installing is its own step, `cargo xtask install --release`, the binary \
              `cargo xtask validate --closing` kept"
-            .to_string();
-    }
-    let configured = crate::config_md::load(repo)
-        .ok()
-        .flatten()
-        .is_some_and(|cfg| {
-            cfg.map
-                .keys()
-                .any(|k| k.starts_with("install.") || k.starts_with("build."))
-        });
-    match configured {
-        true => " Installing is its own step, `vc-x1 install`, deprecated".to_string(),
+            .to_string(),
         false => String::new(),
     }
 }
@@ -1485,19 +1472,22 @@ mod tests {
         assert_eq!(commit_id(&fx.work, "main"), moved, "main stays");
     }
 
-    /// The Land names the project's install: xtask's where the
-    /// workspace carries it, the deprecated `vc-x1 install` where only
-    /// the config has an install or a build, and none in a workspace
-    /// with neither, the artifact being the project's.
+    /// The Land names the project's install, xtask's, where the
+    /// workspace carries it, and none elsewhere, an `[install]` table
+    /// included, the artifact being the project's.
     #[test]
-    fn the_install_is_named_only_when_configured() {
+    fn the_install_is_named_only_with_xtask() {
         let fx = Fixture::new("land-install-hint");
         assert_eq!(install_hint(&fx.work), "", "a fresh workspace has none");
         let path = fx.work.join(".vc-config.md");
         let mut cfg = fs::read_to_string(&path).expect("read the config");
         cfg.push_str("\n```toml\n[install]\ndir = \"~/.cargo/bin\"\n```\n");
         fs::write(&path, cfg).expect("write the config");
-        assert!(install_hint(&fx.work).contains("`vc-x1 install`, deprecated"));
+        assert_eq!(
+            install_hint(&fx.work),
+            "",
+            "an `[install]` table names nothing, the retired `vc-x1 install` with it"
+        );
         fs::create_dir(fx.work.join("xtask")).expect("make xtask/");
         fs::write(fx.work.join("xtask").join("Cargo.toml"), "").expect("write its manifest");
         assert!(install_hint(&fx.work).contains("`cargo xtask install --release`"));
