@@ -4,13 +4,10 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (done) [feat: a cycle or a rung is retitled opening](TODO.md#feat-a-cycle-or-a-rung-is-retitled-opening)
-- 1 (done) [feat: the bookends are read from the rung headings](TODO.md#feat-the-bookends-are-read-from-the-rung-headings)
-- 2 (done) [feat: the cycle's bookmark is found from its opening](TODO.md#feat-the-cycles-bookmark-is-found-from-its-opening)
-- 3 (done) [fix: cycle ladder carries the current marker through a retitle](TODO.md#fix-cycle-ladder-carries-the-current-marker-through-a-retitle)
-- 4 (done) [feat: cycle retitle renames the cycle and its references](TODO.md#feat-cycle-retitle-renames-the-cycle-and-its-references)
-- 5 (done) [feat: cycle retitle --force re-describes the bookends](TODO.md#feat-cycle-retitle---force-re-describes-the-bookends)
-- 6 (done) [feat: a cycle or a rung is retitled closing](TODO.md#feat-a-cycle-or-a-rung-is-retitled-closing)
+- 0 (current) [docs: a fix is reviewed before its squash opening](TODO.md#docs-a-fix-is-reviewed-before-its-squash-opening)
+- [docs: the review reads a fix as a diff first](TODO.md#docs-the-review-reads-a-fix-as-a-diff-first)
+- [chore: the continuation notes are cleared](TODO.md#chore-the-continuation-notes-are-cleared)
+- [docs: a fix is reviewed before its squash closing](TODO.md#docs-a-fix-is-reviewed-before-its-squash-closing)
 
 ## The TOC
 

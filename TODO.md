@@ -10,11 +10,6 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-- **feat: a cycle or a rung is retitled** was closed as a trapezoid onto `main` at `0.85.42`, by
-  wink's delegation, "complete the cycle, except for landing on main", and is not landed: its Land,
-  `cycle land main -s b`, its publish, and the install are wink's word. The next session checks
-  whether `main@origin` is at the closing or the cycle's bookmark still stands, and which commit
-  the installed `vc-x1` names.
 - The next cycle is **agent-files(proposal): v0.3.1**, a single-step cycle under a Conventional
   title, its decisions of 2026-12-07 in its entry under "Decided at the closing of **feat: cycle ff
   is the step, land the sequence**". Close-out's step 2 already says a published rung title and the
@@ -73,7 +68,81 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### docs: a fix is reviewed before its squash
+
+(wink + agent, 2026-12-07) A prep cycle for **agent-files(proposal): v0.3.1**: the review flow's
+change, and the continuation notes, uncleared for many cycles, sorted and emptied.
+
+#### Problem
+
+After a rung's first review commit, each fix is folded in by `rung squash` before the user sees it,
+so `show -r @-` always shows the whole rung and the fix under review is buried in it. What changed
+since the last look is a `jj interdiff` the user has to ask for.
+
+The continuation notes have grown to nine bullets, most of them facts with a home elsewhere, some
+work with no home, and some small acts never done.
+
+#### Solution
+
+- The per-rung flow, steps 4 to 7: the first review is of the rung's commit, as now. Each fix after
+  it stays in the work `@`, validated fast, and "please review the diff" is of `jj diff`, the fix
+  alone. On its approval `rung squash -s b` folds it in, validate and install run on the clean `@`,
+  and "please test" is of the `-dev` build, which names `@-`. A fix needing no test, a comment or a
+  typo, takes one word for both. The agent-files version goes to `v0.3.1-25`.
+- The continuation notes, by wink's sorting (2026-12-07):
+  - Deleted, their facts already homed: the next cycle, cycles landed by hand, and the review flow,
+    the next cycle's retitle line moved into the proposal's entry. The hand-test files' note, their
+    items each marked in the files.
+  - Made Todos: the rehearsal a task a user runs, ranked above the proposal, holding the scratch
+    home and the retitle scenarios (wink, 2026-12-07), and the init closing's review with its hand
+    test.
+  - Done: the test workspace in `custom.md` and the dangling `~/.claude/projects/` symlinks
+    removed, and the v0.4.0 announcement in `m-15`, carrying the sha-link `m-15-1` owes.
+  - Kept: zc-ring-x1's agent directory rename, wink's.
+
+#### Acceptance check
+
+- The rungs after the review-flow rung run the new flow: each fix after a rung's first commit is
+  reviewed as `jj diff` before its squash, then tested as the installed `-dev` build.
+- `ls agent-data` shows `agent-files-v0.3.1-25`, and `CONTRIBUTING.md > ## Agents` names it.
+- `## Continuation notes` holds only the zc-ring-x1 bullet, and `m-15` ends with vc-x1's line.
+
+#### Deliberation
+
+- A local ladder, each fix a jj commit reviewed by `show -r @-`, gives an installable build per fix
+  but must be collapsed after. The diff in `@` is simpler, and the build is tested once the fix is
+  approved, which is when it matters.
+- Found at this opening: `cycle retitle` before any commit keeps the bookend headings and the
+  bookmark, and a second retitle to the same title is refused, so both were renamed by hand. A
+  Todo, filed by the notes rung, and a scenario of the rehearsal's Todo.
+- The rehearsal's scratch home was a rung of this cycle, a line in the script's usage, dropped at
+  wink's word (2026-12-07) for the rehearsal's Todo, which makes the scratch home the script's
+  default.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### docs: a fix is reviewed before its squash opening
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+first continuation note, the retitle cycle's Land, deleted as done.
+
+##### docs: the review reads a fix as a diff first
+
+`AGENTS.md`'s per-rung flow, steps 4 to 7, and their why in `rationale.md`: after the first review
+commit a fix is read as `jj diff` before its squash, then tested as the `-dev` build. The
+agent-files version to `v0.3.1-25`, and `CONTRIBUTING.md > ## Agents` naming it.
+
+##### chore: the continuation notes are cleared
+
+The notes sorted as the Solution says: the Todos written, the retitle line moved into the proposal,
+the test workspace into `custom.md`, the symlinks removed, the `m-15` line written and pushed, and
+the section left with the zc-ring-x1 bullet.
+
+##### docs: a fix is reviewed before its squash closing
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -5563,209 +5632,6 @@ own directory) are separate traversals over the same three values today, and fou
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### feat: a cycle or a rung is retitled
-
-#### Problem
-
-(From **feat: cycle ff is the step, land the sequence**'s closing, wink, 2026-12-07, ahead of
-**agent-files(proposal): v0.3.1** at wink's word.) A title is the key the tool finds things by, and
-it cannot be changed once anything carries it. That cycle was retitled at its closing, its land rung
-deferred, and `cycle close` refused: it derives the opening's title from the cycle's, the cycle
-title plus " opening", and the published opening carries the old one. The title was kept, the
-record saying why. A rung meets the same at a smaller scale.
-
-- **Folded in**:
-  - **fix: cycle ladder takes a committed rung's new title** (from **feat: the new cycle flow**):
-    `cycle ladder` refuses while a committed rung's heading is no longer its commit's title, so a
-    retitle needs `zTOC.md`'s ladder edited by hand.
-  - **fix: cycle ladder keeps the current marker through a rename** (from **fix: install refuses a
-    binary of an unknown commit**, 2026-12-07): retitling the current rung's heading, then `cycle
-    ladder`, dropped its `(current)` marker with a warning, and a bare `rung next` put it back.
-- **Solution**, open:
-  - **Titles read, not derived**: the bookends' titles are read from the cycle's commits, the
-    opening the first commit on its bookmark and the closing the commit `cycle close` makes, so a
-    renamed cycle closes with no flag, its published bookends keeping their names, as the rules
-    already ask. `cycle close`, `ladder`, `status`, `ff`, and `land`, and the bookmark found from
-    the title's slug, are each checked for a derivation.
-  - **`cycle retitle "<new>"`**: rewrites the block's heading and every anchor and bold reference to
-    it, so no hand edit or script does. The bookmark keeps its name unless one is given, a
-    bookmark on `origin` renamed by a push and so by approval.
-  - **`--force`** for the one rewrite of history: re-describing the published bookends, and a
-    rung's commit, to the new title, allowed while the cycle is a draft, the next draft push then a
-    forced one, as `cycle push --force` is. Not `--yes`, which **feat: a forced push is asked for
-    by --force, and a protected bookmark refuses it** moves away from for this.
-  - **Rungs**: `cycle ladder` carries a marker to the heading at the old one's position when one
-    heading is new and one gone, saying so, and takes a committed rung whose commit was re-described
-    to the new heading as `(done)`.
-- **Where a name lives**: read from the commits rather than stored, so no second copy goes stale,
-  where **feat: the bookmark is made first** stores the bookmark's name in a `toml` block of the
-  record. The cycle settles whether the two meet.
-- **Acceptance check**, in a test workspace with the cycle's dev build: a cycle with a pushed
-  opening is retitled by `cycle retitle`, every reference following, and closes and lands with its
-  bookends' old titles; with `--force` the bookends carry the new title and the draft push is
-  forced; a current rung's heading retitled keeps its `(current)` marker; and a committed rung
-  re-described to its new heading is `(done)`.
-
-#### Solution
-
-A cycle's names are read from where they already live instead of derived from its title, so a
-title can change and nothing that carries the old one breaks, and `cycle retitle` makes the change:
-
-- The bookends are the first and the last `##### ` heading under `#### Rungs`, each still ending "
-  opening" or " closing", so the plan's commit, `cycle close`, `ladder`, `rung`, and `squash` take
-  the opening and the closing from the record, a dead-end closing is the closing's heading with
-  "closing" made "dead-end closing", and a closed cycle's landmark is read from its closed block.
-- The cycle's bookmark is found by the slugs of its titles, the current one and the one its
-  bookends were made under, else, for a cycle in progress, as the one bookmark above its opening,
-  the slug left as `plan start`'s default name.
-- The `(current)` marker is carried to a retitled heading at the old one's position when one
-  heading is new and one gone, every stage reading it so, and the ladder saying so.
-- `cycle retitle "<new>"` rewrites the `### ` heading and every anchor and bold reference to it,
-  the bookends' headings kept, and `--rename-bookmark [NAME]` renames the bookmark, `--bookmark`
-  being every stage's name for the cycle's bookmark already.
-- `cycle retitle --force` re-describes the opening to the new title, and the bookends' headings
-  with it, while the cycle is a draft, the next draft push a forced one, the agent commits keeping
-  their titles.
-
-#### Acceptance check
-
-In a test workspace, `../test-repos/tv0`, with the cycle's dev build: a cycle with a pushed opening
-is retitled by `cycle retitle`, every reference following, and closes and lands with its bookends'
-old titles; with `--force` the bookends carry the new title and the draft push is forced; a current
-rung's heading retitled keeps its `(current)` marker; and a committed rung re-described to its new
-heading, by `vc-x1 squash --title`, is `(done)`.
-
-**Result: pass**, 22 checks of 22, with `vc-x1-dev 0.85.42-5+e656af0e8b1a`, run at the closing
-in a scratch dual workspace with local bare remotes, the rehearsal's setup, and not in tv0, which
-has an agent of its own and so is not written. Each clause is a check, and the two refusals, a
-committed rung not re-described and the draft push without `--force`, were read in the log as
-refused for their own reasons.
-
-#### Deliberation
-
-- Where the bookends' names are read from: the rung headings, not the commits. The headings exist
-  before any commit, so the opening's name is known at `plan commit`, and the ladder already
-  refuses a commit whose title is no heading, so a heading and its commit cannot drift apart
-  unnoticed. Reading the first commit on the bookmark would need the bookmark first, which is the
-  other name being freed.
-- The bookmark is found, not stored: **feat: the bookmark is made first** would store its name in
-  the record, a second copy that a rename must also follow. Finding it from the opening commit
-  needs none, and a `--bookmark` given still wins.
-- A delegation (wink, 2026-12-07, during **fix: cycle ladder carries the current marker through a
-  retitle**): "complete the cycle, except for landing on main". It covers the reviews and approvals
-  of that rung and every rung after it, their draft pushes, the acceptance check, and the closing
-  commit and its draft push. It does not cover the Land, its publish, or the install, each wink's
-  word.
-- A rung's retitle needs no command: its heading is edited, `cycle ladder` carries its marker, and
-  a committed rung is re-described by `squash --title`, the sanctioned re-describe, so `cycle
-  retitle` is the cycle's alone.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: a cycle or a rung is retitled opening
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### feat: the bookends are read from the rung headings
-
-`ladder_of`, `cycle close`, `rung`, and `squash` derive the opening and the closing as the cycle
-title plus " opening" or " closing", so a retitled cycle refuses its own published opening. Each
-takes them from the first and last heading under `#### Rungs` instead.
-
-* The bookends were the cycle title plus a suffix, in each stage that needed one.
-  - `record::Bookends` is the first and the last heading under `#### Rungs`, refused unless the
-    first ends " opening" and the last " closing", so a ladder missing a bookend is still caught,
-    and its dead-end form is the closing's heading with "closing" made "dead-end closing".
-  - `ladder_of`, the plan's commit, `cycle close`, `rung next`, `rung commit`, and `cycle squash`
-    read them, so a cycle retitled by hand ladders, closes, and squashes under its headings.
-* A closed cycle's landmark was found by the bare title and its derived closings.
-  - `record::landmarks` reads the closing from the closed block's `#### Rungs`, and
-    `landed_bookmarks` searches each title, so `cycle land`, `push`, and `status` find a retitled
-    cycle's closing, and a closed draft's conversion reads its bookends there too.
-* The help says the bookends are the headings, the cycle title plus the suffix unless retitled.
-
-##### feat: the cycle's bookmark is found from its opening
-
-The bookmark is the slug of the cycle title in `cycle`, `ff`, `squash`, and the Land, so a retitle
-loses it. Each finds it on the cycle's branch from the opening commit, a `--bookmark` given still
-winning.
-
-* The bookmark was the slug of the cycle title, so a retitle, or a name given at `plan start`,
-  needed `--bookmark` at every stage.
-  - `record::bookmark_names` is the slug of the title, then of the title each bookend was made
-    under, its heading less the suffix, and the first that is made is the bookmark, so a retitled
-    cycle finds the one `plan start` made.
-  - For a cycle in progress the last resort is the one bookmark at or above its opening, refused
-    when a remote bookmark other than that one reaches the opening, a cycle landed, so a name given
-    at `plan start` is found once the opening is made. Several there still need `--bookmark`.
-  - A closed cycle's bookmark, in `cycle land`, `ff`, `push`, `status`, and a closed draft's
-    conversion, is found by its names alone, since its target sits above its closing once it lands.
-* The help says the bookmark is found, `--bookmark` naming it when it is not.
-
-##### fix: cycle ladder carries the current marker through a retitle
-
-A current rung's heading retitled drops its `(current)` marker with a warning. The ladder carries
-it to the heading at the old one's position when exactly one heading is new and one gone, saying
-so.
-
-* The marker is kept in `zTOC.md` by title, so a heading retitled under it left it naming no rung,
-  and the ladder dropped it.
-  - `current_rung`, which every stage reads the marker through, carries it to the new heading when
-    exactly one heading is new to the ladder and one rung gone from it, the marked one, at the same
-    position, so `rung commit` commits the rung under its new title and `cycle close` sees it.
-  - The ladder's rewrite says so, a finding naming both titles.
-* A committed rung retitled was refused as a commit no rung matches, with no way on named.
-  - The refusal names it: the commit re-described to the new heading, `vc-x1 squash --title
-    --body` for the work `@-`, and the rung is then done, or current while under review.
-
-##### feat: cycle retitle renames the cycle and its references
-
-The new command: the `### ` heading and every anchor and bold reference to the cycle in `TODO.md`
-and `zTOC.md` rewritten, the bookends' headings kept, and `--rename-bookmark [NAME]` renaming the
-bookmark, locally, its push the next draft push's.
-
-* A retitle was a hand edit of every reference, and the cycle then refused its own opening.
-  - `record::retitled` rewrites the `### ` heading, each anchor that is the old slug whole, so a
-    bookend's anchor beginning with it is kept, and each bold reference, none inside fenced code.
-  - `cycle retitle` applies it to `TODO.md` and `zTOC.md`, refusing the same title, a title ending
-    " opening" or " closing", and one whose anchor another heading has, each before anything is
-    written, `--dry-run` saying what it would do.
-  - `--rename-bookmark [NAME]` renames the bookmark locally, to `NAME` or the new title's slug, and
-    says the old name stays on `origin` until `vc-x1 bookmark delete <old>@origin --push`, a
-    publish, deletes it.
-* `README.md` names the stage and says how a cycle and a rung are retitled.
-
-##### feat: cycle retitle --force re-describes the bookends
-
-While the cycle is a draft, `--force` re-describes the opening, and the closing when made, to the
-new title, their headings with them and the trailers kept, the next draft push a forced one.
-
-* A published opening kept the old title forever, so a cycle's bookends could not follow a rename.
-  - `--force` re-describes the opening's work commit, the title it was made under made the new one
-    in every line but the trailers, and retitles both bookends' headings. The closing is never
-    made while a cycle is in progress, so the opening is the one commit rewritten.
-  - The ladder is made from the new headings before anything is written, so a refusal changes
-    nothing, and the run says the next draft push is forced, and that a bookmark no title names
-    now is found above the opening, `--rename-bookmark` naming it.
-  - The agent commits keep their titles: the agent `main` is published, and an `ochid:` resolves by
-    change id, which a re-describe keeps.
-* A bug found by this rung's test: the check that no other remote bookmark reaches a branch,
-  `cycle squash`'s and rung 2's, subtracted the cycle's own remote bookmark as commits, so another
-  one at the same commit passed unseen. `published_by_other` tests each bookmark on `origin` by
-  name, and both checks use it.
-
-##### feat: a cycle or a rung is retitled closing
-
-Closing out the cycle.
-
-* The acceptance check passed, in a scratch workspace in place of tv0, the record saying why.
-* The record finalized: the solution as done, and a line in **feat: the bookmark is made first**
-  saying a bookmark is now found without a stored name.
-* `notes/agent-files-size.md` gets no row, since no agent-file changed.
 
 # References
 
