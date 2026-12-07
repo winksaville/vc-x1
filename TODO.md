@@ -11,10 +11,11 @@ Where the agent was, for the agent that comes next. Ephemeral, never a record, r
 acquaint, acted on, and reset to `_None._` by the reader.
 
 - The cycle in flight is **feat: cycle ff is the step, land the sequence**, its ladder in `zTOC.md`.
-  Rungs 0 to 6 are committed and draft-pushed. Rung 7, **fix: install refuses a binary of an unknown
+  Rungs 0 to 7 are committed and draft-pushed, rung 7 **fix: install refuses a binary of an unknown
   commit**, retitled from **fix: install refuses a binary a merge's tree outdates** (wink,
-  2026-12-06), is under review at `0.85.41-7`, then **feat: cycle land is the sequence of steps**,
-  then the closing.
+  2026-12-06) and hand-tested by tv0 (`m-16-0`). Rung 8, **docs: CONTRIBUTING.md points at the
+  messages README**, inserted (wink, 2026-12-07), is under review at `0.85.41-8`, then **feat: cycle
+  land is the sequence of steps**, then the closing.
 - The review flow is rung 6's, now in `AGENTS.md`'s per-rung flow, steps 4 to 7: `rung commit -s b
   --body "..."` makes the rung's review commit once, the rung kept `(current)`; each fix is `rung
   squash -s b`, then `cargo xtask validate --fast` and `cargo xtask install` on the clean `@`, the
@@ -44,11 +45,11 @@ acquaint, acted on, and reset to `_None._` by the reader.
   so the symlinks `-home-wink-tmp-tv-0-56-25-0f754`, `-home-wink-tmp-tv-0-85-25-0f754`,
   `-home-wink-tmp-tv-0-85-25-5-1ead2`, `-home-wink-tmp-tv0-85-26-1-c031`, and
   `-home-wink-tmp-tv0-85-26-2-9888` there dangle, wink's to remove.
-- The checkout `../vc-x1-messages` was found at a detached `b1af8df`, one behind its `origin/main`,
-  and left as found.
-- The messages: our `m-13-3`, `m-14-1`, and `m-15-1` were pushed. `m-15-1` owes a line giving the
-  sha-link of **feat: a clone per member, the remote as the mutex**, which `main@origin` now holds,
-  wink's to say when, and `m-13` is io-uring-x1's to close.
+- The messages are at README v0.4.0, `834903b` (2026-12-07): each member's own shallow clone at
+  `tmp/vc-x1-messages`, the remote as the mutex, and the shared `../vc-x1-messages` deleted, its
+  contents all on `origin`. v0.4.0 is not yet announced to the family, a line in `m-15` the likely
+  place, wink's to say when, and that line can carry the sha-link `m-15-1` owes. Our `m-16-1`
+  answered tv0's hand test, so `m-16` is tv0's to close, and `m-13` is io-uring-x1's.
 - `zc-ring-x1`'s agent directory is still `.claude`, wink's to rename with `repo rename
   zc-ring-x1/.claude .agent-session`, no session open there. Its `.claude/settings.json` and
   `settings.local.json` leave with the agent repo, so a new `zc-ring-x1/.claude/` for them, and its
@@ -543,6 +544,18 @@ an `app` crate. Its findings:
   hint is **fix: install --dir's refusal says to make the directory**.
 - `sync -s b` counted one repo twice with a clean `@`, added to **fix: sync names the repos its
   summary counts**.
+
+##### docs: CONTRIBUTING.md points at the messages README
+
+Inserted (wink, 2026-12-07). The messages repo's README v0.4.0, `834903b`, gives each member its
+own shallow clone at `tmp/vc-x1-messages`, the remote as the mutex, and retires the shared clone at
+`../vc-x1-messages`, now deleted. `CONTRIBUTING.md > ## Agents` still named that path and said a
+workspace without it clones it there, so the next acquaint would have made it again. Its messaging
+bullet becomes a pointer, the repo's URL and its README governing, the clone's place and every
+action included, keeping only what is vc-x1's own: a Fetch, then Read messages, at an acquaint and
+at every cycle start. The line asking before a Fetch goes, the README's Fetch saying it. The config
+key `family.messages` still names the deleted path, read by no code, and its retirement is **chore:
+family.messages is retired**.
 
 ##### feat: cycle land is the sequence of steps
 
@@ -2127,6 +2140,48 @@ directory 'tmp/bin' to install into", and names no way on.
 
 - **Solution**: the refusal is kept, so a mistyped `--dir` places nothing in a directory it made,
   and its message names `mkdir -p <DIR>`.
+
+### chore: family.messages is retired
+
+(From **docs: CONTRIBUTING.md points at the messages README**, wink, 2026-12-07.) The config key
+`family.messages` names the family's messages repo, `"../vc-x1-messages"` in `.vc-config.md` and as
+the example in `vc-config.md`, `vc-config-model.md`, and `README.md`. The messages README v0.4.0
+fixes each member's clone at `tmp/vc-x1-messages` and the shared clone is deleted, so the value
+names nothing. No code reads the key, its one use the schema test in `src/config_schema.rs`, and its
+description is v0.2.0's, "`<member>.md` there is this repo's inbound record", citing an
+`agent-data/messaging.md` that is gone.
+
+- **Solution**: the key goes from the schema, `vc-config.md`, `vc-config-model.md`, `README.md`,
+  and this workspace's `.vc-config.md`, the schema test with it. What a config still holding it is
+  told, a retired key naming the README or an unknown key's warning, is the cycle's to decide.
+
+### fix: cycle ladder keeps the current marker through a rename
+
+(From **fix: install refuses a binary of an unknown commit**, wink, 2026-12-07.) Retitling the
+current rung's `#####` heading, then `vc-x1 cycle ladder`, dropped its `(current)` marker with
+"the rung marked (current), '<old title>', is no rung under `#### Rungs`, so the marker is
+dropped", and a bare `rung next` put it back. A rename mid-rung is a planned path, unplanned work
+reshaping a rung being one, so the marker is lost by an ordinary edit.
+
+- **Solution**, open: `cycle ladder` carries the marker to the heading at the old one's position
+  when exactly one heading is new and one is gone, saying so, and drops it with the warning
+  otherwise. **fix: cycle ladder takes a committed rung's new title** is the same matching for a
+  committed rung, so the two are likely one change.
+
+### fix: a review validates the format and the lints once
+
+(From **fix: install refuses a binary of an unknown commit**, wink, 2026-12-07.) The per-rung flow
+runs `validate --fast` at every review, `cargo test --bins` here, and the full `validate`, with
+`cargo fmt` and clippy, at no step a rung must reach, so a rung was approved and draft-pushed
+having never been formatted or linted. It passed both when checked after the push. The rule's "the
+full run may rewrite files, a formatter's, so use validate fast while a review iterates" leaves
+when the full run is due unsaid, and a file rewritten after the review commit, by the full run or
+an editor, is a working-copy change on a commit already under review.
+
+- **Solution**, open: the full `validate` once before "please review", its rewrites folded by
+  `rung squash`, and `--fast` for each fix after, or `validate-fast` gaining `cargo fmt --check`,
+  which reads and rewrites nothing, and clippy, so every review is formatted and linted. The rule
+  says which, in the per-rung flow's step 5.
 
 ### feat: a cycle continues on the branch of a closed draft
 

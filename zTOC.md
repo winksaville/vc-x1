@@ -11,7 +11,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 4 (done) [fix: the close, not the land, makes the agent-repo commit](TODO.md#fix-the-close-not-the-land-makes-the-agent-repo-commit)
 - 5 (done) [fix: cycle push takes --force and checks before it sends](TODO.md#fix-cycle-push-takes---force-and-checks-before-it-sends)
 - 6 (done) [feat: a rung is reviewed as a local commit, its version naming it](TODO.md#feat-a-rung-is-reviewed-as-a-local-commit-its-version-naming-it)
-- 7 (current) [fix: install refuses a binary of an unknown commit](TODO.md#fix-install-refuses-a-binary-of-an-unknown-commit)
+- 7 (done) [fix: install refuses a binary of an unknown commit](TODO.md#fix-install-refuses-a-binary-of-an-unknown-commit)
+- 8 (current) [docs: CONTRIBUTING.md points at the messages README](TODO.md#docs-contributingmd-points-at-the-messages-readme)
 - [feat: cycle land is the sequence of steps](TODO.md#feat-cycle-land-is-the-sequence-of-steps)
 - [feat: cycle ff is the step, land the sequence closing](TODO.md#feat-cycle-ff-is-the-step-land-the-sequence-closing)
 

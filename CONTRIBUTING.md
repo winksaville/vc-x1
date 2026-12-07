@@ -52,9 +52,8 @@ every clone has it, and a workspace's `custom.md`, local and gitignored, overrid
   2026-11-21, `-18` 2026-11-25, `-19` 2026-11-27, `-20` 2026-11-28, `-21` and `-22` 2026-11-29,
   `-23` 2026-12-02).
   The proposal stays open, made formal by one commit once its prep cycles land.
-- Messaging: the projects of the family message each other through the `../vc-x1-messages` repo,
-  beside the work-repo, a clone of `https://github.com/winksaville/vc-x1-messages.git`. A
-  workspace without it clones it there. Its `README.md` is the protocol and it governs.
-  - At an acquaint and at every cycle start the session does that README's Fetch action first,
-    under its guards, and at acquaint reads what is pending for us, per its Read messages action.
-  - A Fetch is asked for unless the workspace's `custom.md` gives a standing permission.
+- Messaging: the projects of the family message each other through
+  `https://github.com/winksaville/vc-x1-messages`, whose
+  [README.md](https://github.com/winksaville/vc-x1-messages/blob/main/README.md) governs, the
+  clone's place and every action included. At an acquaint and at every cycle start the session
+  does its Fetch, then its Read messages.
