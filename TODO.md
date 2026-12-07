@@ -11,11 +11,27 @@ Where the agent was, for the agent that comes next. Ephemeral, never a record, r
 acquaint, acted on, and reset to `_None._` by the reader.
 
 - The cycle in flight is **feat: cycle ff is the step, land the sequence**, its ladder in `zTOC.md`.
-  Rungs 0 to 4 are committed and draft-pushed. Rung 5, **fix: cycle push takes --force and checks
-  before it sends**, is the local `-s w` review commit `trtqzywxryqu` at `0.85.41-5`, unpushed,
-  `vc-x1-dev` installed from it, awaiting wink's approval: then its agent-repo commit, `commit -s a
-  --covers`, and the draft push of both. The next rung is **feat: a rung is reviewed as a local
-  commit, its version naming it**, the review workflow wink chose at rung 5 (2026-12-06).
+  Rungs 0 to 6 are committed and draft-pushed. Rung 7, **fix: install refuses a binary of an unknown
+  commit**, retitled from **fix: install refuses a binary a merge's tree outdates** (wink,
+  2026-12-06), is under review at `0.85.41-7`, then **feat: cycle land is the sequence of steps**,
+  then the closing.
+- The review flow is rung 6's, now in `AGENTS.md`'s per-rung flow, steps 4 to 7: `rung commit -s b
+  --body "..."` makes the rung's review commit once, the rung kept `(current)`; each fix is `rung
+  squash -s b`, then `cargo xtask validate --fast` and `cargo xtask install` on the clean `@`, the
+  version naming `@-`'s commit, install refusing a dirty build; "please review" is of the commit,
+  `vc-x1-dev show -s b -r @-`. On approval: a last `rung squash -s b`, then `cycle push -s b`, the
+  draft push. "commit" stops after it, "go" or "continue" runs `rung next`. A description rewrite is
+  `vc-x1-dev squash -s b --title "..." --body "..."`, the pointer `See details in TODO.md:` and the
+  heading given as the last `--body`.
+- A commit body's solution may list what the commit does after its sentence, in the same `--body`,
+  a local trial in `prose.md`'s Commit-body form, decided in the v0.3.1 proposal (wink, 2026-12-06).
+- Filed this session, after the proposal in order: **feat: a command's defaults are configured per
+  repo and per user**, **docs: every help defines its terms and links the documentation**, and
+  **feat: a plan is written by commands, plan start --commit and rung add**, then later **feat:
+  vc-x1 doctor finds and converts outdated forms** and **fix: a bookmark's slug collapses a run of
+  dashes**, and after doctor **fix: bash-guard catches an accidental whole-output command**.
+  **feat: bookmark list says each bookmark's standing and role** is just above the proposal (wink,
+  2026-12-06).
 - The hand-test files are in `../test-repos/`, each item marked "(vc-x1 status: ...)" with where it
   is filed or what fixed it:
   - `bugs-test-vc-x1-cycle-squash.md` (vc-x1-dev 0.85.41-2 and -3): 2, 3, and 7's nit fixed, 7 to 10
@@ -465,10 +481,68 @@ one tested.
   clean `@`, the review of the commit, and the approval, with the marker's text in the Rules,
   Cycle-record, `cycle-model.md`, and `notes.md`, and the why in `rationale.md`, tried locally first.
 
-##### fix: install refuses a binary a merge's tree outdates
+##### fix: install refuses a binary of an unknown commit
 
-The validation record names the tree it built from, and install refuses a tree that differs, so a
-trapezoid closing onto a moved target is validated again before its binary is placed.
+Planned as **fix: install refuses a binary a merge's tree outdates**, the record to name the tree it
+built from. **feat: a rung is reviewed as a local commit, its version naming it** had already made
+the record name the commit, and install refuse one that is not `@-` now, so a merge bringing in a
+moved target, a new commit under the same change id, is refused, as is an edit squashed in after the
+validation. The commit stays the key, being stricter than the tree: a description-only rewrite keeps
+the tree, and a binary placed under it would print a commit that no longer exists.
+
+What remained was a commit known on one side alone: a record naming one when `@-` cannot be read,
+and a record naming none, its validation having run without provenance, where `@-` can be read. Both
+were placed unchecked, and both are now refused, naming the validation to run, while a workspace
+with no jj repo names none on either side and installs as before. Install's checks gain their first
+test, each refusal and the two acceptances. The hand test below found the kept file a hard link to
+cargo's output, which an edit in place changes with it, so it is now always a copy.
+
+A hand test on `../test-repos/tv0`, run by tv0's session, whose only member is `xtask`, at 0.2.0,
+so it first gets this xtask, vc-x1's agent-files, and a binary to install. Its set reads
+`v0.3.1-23` as vc-x1's does, but six files differ, vc-x1's local changes on the draft, so the copy
+is checked by `agent-files diff`, not by the version. Moving `.jj` aside is how a side is made to
+read no commit, the provenance reading none without a `.jj` directory, and it is moved back after
+each step. Every install goes to `--dir tmp/bin`, so nothing lands in `~/.cargo/bin`.
+
+1. Set up, from tv0:
+   - `vc-x1-dev agent-files copy --from ../../vc-x1`, then `vc-x1-dev agent-files diff --from
+     ../../vc-x1` to see every file the same.
+   - `vc-x1-dev xtask copy --from ../../vc-x1`.
+   - `cargo new --vcs none app`, with `"app"` added to the root `Cargo.toml`'s `members`, or any
+     binary of tv0's own, as tv0 ran it.
+   - `mkdir -p tmp/bin`, install refusing a `--dir` that does not exist.
+   - Committed by `vc-x1-dev rung commit -s w --title "test: install refuses a binary of an
+     unknown commit" --body "..." --bookmark`.
+   - The session reacquaints, or is restarted, so steps 2 to 7 run under the copied agent-files,
+     a session's rules being the ones it started with.
+2. Accepted: `cargo xtask validate --fast`, then `cargo xtask install --bin app --dir tmp/bin`,
+   which places `tmp/bin/app-dev`.
+3. Moved commit, the merge's case: a new commit on top, an edit to `abc.txt` committed as in 1,
+   then install, refused with "is of commit X, `@-` is Y now".
+4. Dirty `@`: validate again, edit `abc.txt` without committing, then install, refused with "`@`
+   holds edits", and the edit restored by `jj restore abc.txt`.
+5. The record names no commit: `mv .jj .jj-off`, validate, `mv .jj-off .jj`, then install, refused
+   with "names no commit".
+6. `@-` cannot be read: validate, `mv .jj .jj-off`, install, refused with "`@-` cannot be read",
+   then `mv .jj-off .jj`.
+7. No jj repo on either side: `mv .jj .jj-off`, validate, install, which places it, then `mv .jj-off
+   .jj`.
+
+The test's commits stay on its bookmark, not landed, and are abandoned with it afterwards.
+
+tv0 ran it at `0.85.41-7+f0e1e615f2f8` and reported by `m-16-0` (2026-12-07): every step passed,
+with two it added, a build validated with edits in `@` and a kept file whose bytes were changed,
+each refused. Its set-up was a landed tv0 cycle giving tv0 a binary of its own, `tv0`, in place of
+an `app` crate. Its findings:
+
+- The kept file was a hard link to cargo's output, so a byte appended to it changed cargo's file
+  too, and the next validation, cargo seeing no change to rebuild, recorded the appended bytes as
+  passed. Install refused them only until then. The kept file is now always a copy, the record's
+  test appending to the build after the keep to see the copy unchanged.
+- `install --dir` refuses a directory that does not exist, so step 1 makes it, and the refusal's
+  hint is **fix: install --dir's refusal says to make the directory**.
+- `sync -s b` counted one repo twice with a clean `@`, added to **fix: sync names the repos its
+  summary counts**.
 
 ##### feat: cycle land is the sequence of steps
 
@@ -2028,6 +2102,32 @@ before, and a lookup that knew every old form would carry the fallback forever.
   - Later: an agent-files version behind the adopter's, a record of an older shape, a
     `.vc-config.md` missing a key a newer version expects.
 
+### fix: bash-guard catches an accidental whole-output command
+
+(From a look at the session logs, wink, 2026-12-06.) A session's jsonl holds every Bash output
+twice, the message and its `toolUseResult`, so an unbounded output is paid for twice. In
+`5b72d153` (9.1 MB), two bare `cargo xtask validate --fast` runs logged 62,564 bytes each against
+about 1.8 KB for a tailed one, and whole-file reads, `cat`, a wide `sed -n`, or several reads
+bundled into one command, were the largest controllable share, `sed -n` alone 670 KB. The
+Long-output rule already asks for `tee tmp/last.log | tail -25`, and `bash-guard.sh` misses both
+slips, since it denies only a `cargo` or `vc-x1` command piped into `tail` without `pipefail`. About
+half the file is the harness's own records, prompt snapshots and api-request entries, which no rule
+reaches.
+
+- **Solution**, open: `bash-guard.sh` denies a bare `cargo xtask validate`, `cargo test`, or
+  `cargo build`, its message giving the tee-and-tail form, and denies or warns on a `cat` of a file
+  over a size threshold, its message naming the Read tool's slice or `sed -n` of a range. We think a
+  warning is enough for the reads, since a whole small file is often what is wanted.
+
+### fix: install --dir's refusal says to make the directory
+
+(From tv0's hand test of **fix: install refuses a binary of an unknown commit**, `m-16-0`, finding
+2, 2026-12-07.) `cargo xtask install --dir tmp/bin` refuses a directory that does not exist, "no
+directory 'tmp/bin' to install into", and names no way on.
+
+- **Solution**: the refusal is kept, so a mistyped `--dir` places nothing in a directory it made,
+  and its message names `mkdir -p <DIR>`.
+
 ### feat: a cycle continues on the branch of a closed draft
 
 (From **feat: cycle ff is the step, land the sequence**, a hand test of `cycle squash`.) `cycle plan
@@ -2043,7 +2143,10 @@ continue on the branch of a cycle closed and not landed, and the refusal is by d
 (From **feat: cycle ff is the step, land the sequence**, a hand test of `cycle squash`.) `sync -s b`
 with work in the work `@` and `origin` unmoved settles the work repo, leaving it untouched under a
 line easy to miss, and then says "1 repo is up to date, nothing to sync" of the agent repo alone, so
-it reads as the agent repo skipped. `--dry-run` reported both.
+it reads as the agent repo skipped. `--dry-run` reported both. tv0 met it again with a clean work
+`@` and a local bookmark ahead of `origin`, "local work left untouched: bookmark ... has commits
+origin does not" then "1 repo is up to date, nothing to sync", so any local work that settles a
+repo does it, not a dirty `@` alone (`m-16-0`, finding 3, 2026-12-07).
 
 - **Solution**: the summary names each repo and says the settled one was left as it is, the counts
   then matching the repos the scope names.
