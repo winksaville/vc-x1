@@ -13,7 +13,6 @@ mod config_md;
 mod config_schema;
 mod context;
 mod cycle;
-mod deprecated;
 mod desc;
 mod desc_helpers;
 mod file_set;

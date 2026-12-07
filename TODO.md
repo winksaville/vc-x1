@@ -102,8 +102,13 @@ and are unknown keys until the next rung makes each table one finding.
 
 ##### chore: the task tables are check config findings
 
-`[validate]`, `[build]`, `[install]`, and `[profile.*]` out of the schema, `deprecated.rs` deleted,
-and each table present one `check config` finding naming its replacement.
+`[validate]`, `[build]`, `[install]`, and `[profile.*]` out of the schema, their twelve sections out
+of `vc-config.md` and so out of the generated `vc-config-model.md`, `deprecated.rs` deleted, and
+each table present one `check config` finding naming its replacement, "retired `[build]`, remove it:
+use `cargo xtask build`", its keys not checked one by one, so `build.release-bin` and the other keys
+the profiles retired are no finding of their own. The summary's "deprecated table(s)" count goes,
+those being findings now. Only `check config` reads a key against the schema, so a member's config
+still holding the tables loads for every other command.
 
 ##### chore: the validate check names are refused
 

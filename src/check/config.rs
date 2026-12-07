@@ -82,8 +82,8 @@ pub fn check_config(
     // checked something from one that had nothing to check.
     info!(
         "check config: {} file(s), {} key(s) and {} link(s) checked, {} required key(s), \
-         {} deprecated table(s), {} problem(s) found",
-        c.files, c.keys, c.links, c.required, c.deprecated, c.findings
+         {} problem(s) found",
+        c.files, c.keys, c.links, c.required, c.findings
     );
     if c.findings > 0 {
         debug!("check config: exit with findings");
@@ -136,8 +136,6 @@ pub struct Counts {
     pub links: usize,
     /// Required keys confirmed present.
     pub required: usize,
-    /// Deprecated tables present, each a warning and never a finding.
-    pub deprecated: usize,
     pub findings: usize,
 }
 
@@ -148,7 +146,6 @@ impl Counts {
         self.keys += other.keys;
         self.links += other.links;
         self.required += other.required;
-        self.deprecated += other.deprecated;
         self.findings += other.findings;
     }
 
@@ -159,15 +156,52 @@ impl Counts {
     }
 }
 
+/// The tables vc-x1 handed to the project at 0.85.25 with `validate`,
+/// `build`, `run`, and `install`, retired with them: each by the prefix
+/// its keys carry, its label, and what replaced it.
+const RETIRED_TABLES: &[(&str, &str, &str)] = &[
+    (
+        "validate.",
+        "[validate]",
+        "use `cargo xtask validate`, its lists in Cargo.toml's `[workspace.metadata.xtask]`",
+    ),
+    ("build.", "[build]", "use `cargo xtask build`"),
+    ("install.", "[install]", "use `cargo xtask install`"),
+    (
+        "profile.",
+        "[profile.*]",
+        "use Cargo's own `[profile.<name>]` in Cargo.toml, chosen by `cargo xtask build \
+         --profile NAME`",
+    ),
+];
+
+/// The label of the retired table `key` is in, `None` when it is in
+/// none.
+fn retired_table(key: &str) -> Option<&'static str> {
+    RETIRED_TABLES
+        .iter()
+        .find(|(prefix, _, _)| key.starts_with(prefix))
+        .map(|(_, label, _)| *label)
+}
+
+/// The finding for the retired table `label`, one of
+/// [`retired_table`]'s, naming what replaced it.
+fn retired_finding(label: &str) -> String {
+    let instead = RETIRED_TABLES
+        .iter()
+        .find(|(_, l, _)| *l == label)
+        .map_or("", |(_, _, r)| *r);
+    format!("retired `{label}`, remove it: {instead}")
+}
+
 /// Validate one config file against the schema, filtered to the
 /// homes accepted at that file by `home_pred`.
 ///
 /// - A missing file is not an error: `info!`s that it's absent and
 ///   returns an empty [`Counts`].
-/// - A table vc-x1 deprecated at 0.85.25 ([`crate::deprecated`]),
-///   `[validate]`, `[build]`, `[install]`, or `[profile.*]`, is one
-///   `warn!` naming what replaced it, counted and never a finding,
-///   its keys still checked as below.
+/// - A table vc-x1 retired ([`RETIRED_TABLES`]), `[validate]`,
+///   `[build]`, `[install]`, or `[profile.*]`, is one finding naming
+///   what replaced it, its keys not checked one by one.
 /// - Each other key not recognized by `key_known` is reported with
 ///   `warn!`, naming `label` and the key. Keys are checked in
 ///   sorted order for stable output.
@@ -195,13 +229,14 @@ fn validate_file(
         files: 1,
         ..Counts::default()
     };
-    let mut deprecated: Vec<&str> = Vec::new();
+    let mut retired: Vec<&str> = Vec::new();
     for key in keys {
         counts.keys += 1;
-        if let Some(table) = crate::deprecated::table_of(key)
-            && !deprecated.contains(&table)
-        {
-            deprecated.push(table);
+        if let Some(table) = retired_table(key) {
+            if !retired.contains(&table) {
+                retired.push(table);
+            }
+            continue;
         }
         if !key_known(key, home_pred) {
             warn!("{label} ({}): unknown key {key:?}", path.display());
@@ -229,14 +264,10 @@ fn validate_file(
         trace!("{label} ({}): {key} is known", path.display());
     }
 
-    for table in &deprecated {
-        warn!(
-            "{label} ({}): {}",
-            path.display(),
-            crate::deprecated::table(table)
-        );
+    for table in &retired {
+        warn!("{label} ({}): {}", path.display(), retired_finding(table));
+        counts.findings += 1;
     }
-    counts.deprecated = deprecated.len();
 
     if require_structural {
         for key in schema().iter().filter(|k| k.required && home_pred(k.homes)) {
@@ -567,22 +598,29 @@ member = \"x\"
         let _ = std::fs::remove_dir_all(path.parent().expect("temp dir"));
     }
 
-    /// The four deprecated tables are counted once each, the two
-    /// profiles one `[profile.*]`, and none is a finding, so a config
-    /// that still holds them passes.
+    /// The four retired tables are one finding each, the two profiles
+    /// one `[profile.*]`, each naming what replaced it, the retired
+    /// keys among them, `build.release-bin` for one, no finding of
+    /// their own, and a key outside them still checked.
     #[test]
-    fn deprecated_tables_are_counted_not_found() {
+    fn retired_tables_are_one_finding_each() {
         let body = "# c\n\n```toml\n[repos]\nwork = \".\"\n\
                     [validate]\nfull = [\"cargo test\"]\nfast = [\"cargo test --bins\"]\n\
-                    [build]\ncommands = [\"cargo build\"]\n\
+                    [build]\ncommands = [\"cargo build\"]\nrelease-bin = \"target/release/app\"\n\
                     [install]\ndir = \"~/.cargo/bin\"\n\
                     [profile.dev]\ncargo = \"dev\"\nbin = \"target/debug/app\"\n\
                     [profile.release]\ncargo = \"release\"\nbin = \"target/release/app\"\n```\n";
-        let path = config_file("config-deprecated", body);
+        let path = config_file("config-retired-tables", body);
         let counts = validate_file(&path, "work config", in_work_side, true).expect("validate");
-        assert_eq!(counts.deprecated, 4, "validate, build, install, profile.*");
-        assert_eq!(counts.findings, 0, "a warning, never a finding");
+        assert_eq!(counts.findings, 4, "validate, build, install, profile.*");
         let _ = std::fs::remove_dir_all(path.parent().expect("temp dir"));
+        assert_eq!(retired_table("profile.dev.bin"), Some("[profile.*]"));
+        assert_eq!(retired_table("version.file"), None);
+        assert_eq!(
+            retired_finding("[build]"),
+            "retired `[build]`, remove it: use `cargo xtask build`"
+        );
+        assert!(retired_finding("[validate]").contains("`[workspace.metadata.xtask]`"));
     }
 
     /// `repos.work` is the one key every instance config carries,

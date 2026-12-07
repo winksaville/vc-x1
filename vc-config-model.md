@@ -91,61 +91,10 @@ The `[squash-push]` table
 yes = true
 ```
 
-The `[validate]` table
-- full: Full validation, in order, one invocation per element, run by `vc-x1 validate` [[18]]
-- fast: Fast validation, in order, one invocation per element, run by `vc-x1 validate --fast` [[19]]
-```toml
-[validate]
-full = [
-  "cargo fmt",
-  "cargo clippy --all-targets -- -D warnings",
-  "cargo test -- --include-ignored",
-]
-fast = ["cargo test --bins"]
-```
-
-The `[build]` table
-- commands: The build for every profile, in order, `{profile.<property>}` filled from the chosen
-  profile [[20]]
-- default-profile: The profile used when --profile is left out [[21]]
-```toml
-[build]
-commands = ["cargo build --profile {profile.cargo} --locked"]
-default-profile = "release"
-```
-
-The `[install]` table
-- dir: Where `vc-x1 install` copies the chosen profile's binary, `~` expanded [[22]]
-- commands: Optional, the install for every profile, run in place of the built-in copy [[23]]
-```toml
-[install]
-dir = "~/.cargo/bin"
-commands = [
-  "cp {profile.bin} {install.dir}/vc-x1{profile.suffix}.new",
-  "mv {install.dir}/vc-x1{profile.suffix}.new {install.dir}/vc-x1{profile.suffix}",
-]
-```
-
-The `[profile.<name>]` table
-- cargo: The Cargo.toml profile this profile builds, filled as {profile.cargo} [[24]]
-- flags: The build's flags, filled as {profile.flags}, one word per item [[25]]
-- bin: The binary the profile's build leaves, run by `vc-x1 run` and copied by `vc-x1 install`
-  [[26]]
-- suffix: Appended to the installed binary's file name, empty when absent [[27]]
-- <property>: Any other property of a profile, filled as {profile.<property>} [[28]]
-```toml
-[profile.<name>]
-cargo = "release"
-flags = ["--release"]
-bin = "target/release/vc-x1"
-suffix = "-dev"
-<property> = "value"
-```
-
 The `[version]` table
-- file: The file holding the version, whose change a work commit is checked for [[29]]
-- pattern: What the version's line starts with, in `version.file` [[30]]
-- bump: The command that sets the version, `{ver}` the version given [[31]]
+- file: The file holding the version, whose change a work commit is checked for [[18]]
+- pattern: What the version's line starts with, in `version.file` [[19]]
+- bump: The command that sets the version, `{ver}` the version given [[20]]
 ```toml
 [version]
 file = "Cargo.toml"
@@ -154,14 +103,14 @@ bump = "cargo xtask bump {ver}"
 ```
 
 The `[opening]` table
-- body: The opening commit's default body, `{title}` the cycle title [[32]]
+- body: The opening commit's default body, `{title}` the cycle title [[21]]
 ```toml
 [opening]
 body = "Opens the cycle {title}."
 ```
 
 The `[closing]` table
-- body: The closing commit's default body, `{title}` the cycle title [[33]]
+- body: The closing commit's default body, `{title}` the cycle title [[22]]
 ```toml
 [closing]
 body = "Closes the cycle {title}."
@@ -169,7 +118,7 @@ body = "Closes the cycle {title}."
 
 The `[test]` table
 - fixtures: Directory of the acceptance-test fixtures, one dual workspace per name, read by `cargo
-  test` [[34]]
+  test` [[23]]
 ```toml
 [test]
 fixtures = ".fixtures"
@@ -194,20 +143,9 @@ fixtures = ".fixtures"
 [15]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filescopycustom
 [16]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#xtaskdir
 [17]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes
-[18]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#validatefull
-[19]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#validatefast
-[20]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#buildcommands
-[21]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#builddefault-profile
-[22]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#installdir
-[23]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#installcommands
-[24]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#profilenamecargo
-[25]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#profilenameflags
-[26]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#profilenamebin
-[27]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#profilenamesuffix
-[28]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#profilenameproperty
-[29]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionfile
-[30]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionpattern
-[31]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionbump
-[32]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#openingbody
-[33]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#closingbody
-[34]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#testfixtures
+[18]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionfile
+[19]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionpattern
+[20]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionbump
+[21]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#openingbody
+[22]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#closingbody
+[23]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#testfixtures
