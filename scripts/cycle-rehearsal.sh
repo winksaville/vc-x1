@@ -2,8 +2,8 @@
 # cycle-rehearsal.sh - run the cycle flow end to end, by `cycle` and `rung`.
 #
 # Makes a throwaway dual workspace with local bare remotes and no cargo
-# project, and runs seven cycles through it, plan to Land, checking
-# what each command left:
+# project, and runs its cycles through it, plan to Land, checking what
+# each command left:
 #
 #   1. a single-step cycle with nothing committed before its closing
 #   2. a single-step cycle whose opening is committed first
@@ -17,10 +17,17 @@
 #   7. a ladder made one commit by `cycle close --squash`, its agent commits
 #      re-pointed to it
 #
-# Usage: scripts/cycle-rehearsal.sh [DIR]
-#   DIR  where the workspace and its remotes go, removed first
-#        [default: ~/tmp/cycle-rehearsal]
-#   VC   the binary under test [default: vc-x1-dev]
+# Usage: scripts/cycle-rehearsal.sh [--keep] [--bin NAME] [DIR]
+#   DIR     where the workspace and its remotes go, removed first
+#           [default: a fresh directory under $TMPDIR, else /tmp]
+#   --bin   the binary under test [default: $VC, else vc-x1-dev]
+#   --keep  keep DIR after a pass; a failure always keeps it
+#
+# It runs in a home of its own, DIR/home: HOME, XDG_CONFIG_HOME, and
+# JJ_CONFIG point there, holding a jj user, your own `jj config get
+# user.*` read before the switch, else the rehearsal's. So `init`'s
+# symlink in ~/.claude/projects and every config read stay inside DIR,
+# in a sandbox or not.
 #
 # Exits zero when every check passed. The ways back the tool refuses
 # are reported, not failed: the rehearsal's job there is to say which.
@@ -28,11 +35,52 @@
 set -uo pipefail
 
 VC=${VC:-vc-x1-dev}
-ROOT=${1:-$HOME/tmp/cycle-rehearsal}
+KEEP=0
+ROOT=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --keep) KEEP=1 ;;
+    --bin)
+        shift
+        VC=${1:?--bin needs a NAME}
+        ;;
+    -h | --help)
+        sed -n '2,/^$/s/^# \{0,1\}//p' "$0"
+        exit 0
+        ;;
+    -*)
+        echo "cycle-rehearsal: unknown option $1" >&2
+        exit 2
+        ;;
+    *) ROOT=$1 ;;
+    esac
+    shift
+done
+command -v "$VC" >/dev/null || {
+    echo "cycle-rehearsal: no $VC on the PATH" >&2
+    exit 2
+}
+if [ -z "$ROOT" ]; then
+    ROOT=$(mktemp -d "${TMPDIR:-/tmp}/vc-x1-rehearsal.XXXXXX") || exit 1
+fi
+mkdir -p "$(dirname "$ROOT")"
+ROOT=$(cd "$(dirname "$ROOT")" && pwd)/$(basename "$ROOT")
 WS=$ROOT/ws
 AGENT=$WS/.agent-session
 LOG=$ROOT/rehearsal.log
-LINK=$HOME/.claude/projects/$(printf '%s' "$WS" | tr '/.' '--')
+
+# The user's jj identity, read before HOME moves, carried into the
+# scratch home.
+NAME=$(jj config get user.name 2>/dev/null || true)
+EMAIL=$(jj config get user.email 2>/dev/null || true)
+rm -rf "$ROOT"
+mkdir -p "$ROOT/home/.config/jj"
+printf '[user]\nname = "%s"\nemail = "%s"\n' \
+    "${NAME:-vc-x1 rehearsal}" "${EMAIL:-rehearsal@example.invalid}" \
+    >"$ROOT/home/.config/jj/config.toml"
+export HOME=$ROOT/home
+export XDG_CONFIG_HOME=$HOME/.config
+export JJ_CONFIG=$XDG_CONFIG_HOME/jj/config.toml
 
 checks=0
 failed=0
@@ -124,10 +172,7 @@ check_landed() {
     : "$slug"
 }
 
-step "Workspace: $WS, with $VC"
-if [ -L "$LINK" ]; then rm "$LINK"; fi
-rm -rf "$ROOT"
-mkdir -p "$ROOT"
+step "Workspace: $WS, with $VC, in the home $HOME"
 : >"$LOG"
 run "$VC" init "$WS" --test-repo "$ROOT/remotes" || exit 1
 cd "$WS" || exit 1
@@ -218,8 +263,9 @@ echo "first" >first.txt
 run "$VC" rung commit -s b --body "Why.
 
 Solution: how."
-check "the first rung is done and the second unmarked" "$(ladder | sed -n 2,3p)" \
-    "- 1 (done) [feat: the first rung](TODO.md#feat-the-first-rung)
+check "the review commit keeps the first rung current, the second unmarked" \
+    "$(ladder | sed -n 2,3p)" \
+    "- 1 (current) [feat: the first rung](TODO.md#feat-the-first-rung)
 - [feat: the second rung](TODO.md#feat-the-second-rung)"
 echo "stray" >stray.txt
 tries "a commit with no rung started" "$VC" rung commit -s b --body "b"
@@ -367,10 +413,19 @@ run "$VC" cycle land main -s b --push
 check_landed "cycle 7" feat-squashed-ladder
 
 step "Result"
-if [ -L "$LINK" ]; then rm "$LINK"; fi
-say "  $checks checks, $failed failed, the log in $LOG"
+say "  $checks checks, $failed failed"
 if [ ${#refused[@]} -gt 0 ]; then
     say "  refused by the tool:"
     for r in "${refused[@]}"; do say "    - $r"; done
 fi
-[ "$failed" -eq 0 ]
+cd / || exit 1
+if [ "$failed" -ne 0 ]; then
+    say "  kept for a look: $ROOT, the log $LOG"
+    exit 1
+fi
+if [ "$KEEP" -eq 1 ]; then
+    say "  kept: $ROOT, the log $LOG"
+else
+    rm -rf "$ROOT"
+    say "  passed, $ROOT removed"
+fi

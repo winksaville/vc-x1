@@ -81,7 +81,10 @@ Todo entry moved into this block.
 ##### feat: the rehearsal runs in a scratch home
 
 `[--keep] [--bin NAME] [DIR]`, a temporary run directory by default, removed on a pass, and `HOME`,
-`XDG_CONFIG_HOME`, and `JJ_CONFIG` under it, the user's jj identity carried in.
+`XDG_CONFIG_HOME`, and `JJ_CONFIG` under it, the user's jj identity carried in, so `init`'s symlink
+is made in the run directory's `.claude/projects` and none in the real one. Its first run found one
+stale check: it expected `rung commit` to mark the rung `(done)`, which the review commit no longer
+does, the rung kept `(current)` until the next `rung next`, so the check now expects that.
 
 ##### feat: the rehearsal covers retitle and the closing's fold
 
