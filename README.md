@@ -2405,7 +2405,10 @@ refuses a build made with edits in `@`. How a review iterates, each fix read as 
   pushed, since a fold would then force the next push, and with `-s b` that the pair is linked both
   ways, each `ochid:` naming the other half and each `orepo:` the other repo. A change in `@` to the
   version's line is warned of, the review keeping the version `rung next --ver` set. Any check that
-  fails refuses it with nothing changed.
+  fails refuses it with nothing changed. The closing is a rung as the opening is: after `cycle
+  close`, with no cycle in progress, a closed draft's closing at the work `@-`, its bookmark on it,
+  takes a fold the same way, refused once it is on `origin` or the cycle is landed, when the
+  session's tail goes into the next opening.
 
 `commit` commits the working copies by the code [`commit`](#commit) runs, so a dual workspace gets
 the pair, each half stamped with the other's change id, and a plain repo one commit with no
