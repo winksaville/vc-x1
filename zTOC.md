@@ -5,8 +5,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 ## Ladder
 
 - 0 (done) [feat: a cycle or a rung is retitled opening](TODO.md#feat-a-cycle-or-a-rung-is-retitled-opening)
-- 1 (current) [feat: the bookends are read from the rung headings](TODO.md#feat-the-bookends-are-read-from-the-rung-headings)
-- [feat: the cycle's bookmark is found from its opening](TODO.md#feat-the-cycles-bookmark-is-found-from-its-opening)
+- 1 (done) [feat: the bookends are read from the rung headings](TODO.md#feat-the-bookends-are-read-from-the-rung-headings)
+- 2 (current) [feat: the cycle's bookmark is found from its opening](TODO.md#feat-the-cycles-bookmark-is-found-from-its-opening)
 - [fix: cycle ladder carries the current marker through a retitle](TODO.md#fix-cycle-ladder-carries-the-current-marker-through-a-retitle)
 - [feat: cycle retitle renames the cycle and its references](TODO.md#feat-cycle-retitle-renames-the-cycle-and-its-references)
 - [feat: cycle retitle --force re-describes the bookends](TODO.md#feat-cycle-retitle---force-re-describes-the-bookends)

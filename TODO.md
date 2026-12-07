@@ -117,8 +117,9 @@ the change:
   opening" or " closing", so `cycle close`, `ladder`, `rung`, `squash`, and `status` take the
   opening and the closing from the record, and a dead-end closing is the closing's heading with
   "closing" made "dead-end closing".
-- The cycle's bookmark is the one on its branch, found from the opening commit as `cycle_bookmark`
-  finds a Land's, not the slug of the title, the slug left as `plan start`'s default name.
+- The cycle's bookmark is found by the slugs of its titles, the current one and the one its
+  bookends were made under, else as the one bookmark above its opening, the slug left as `plan
+  start`'s default name.
 - `cycle ladder` carries a `(current)` marker to the heading at its old position when one heading
   is new and one gone, saying so.
 - `cycle retitle "<new>"` rewrites the `### ` heading and every anchor and bold reference to it,
@@ -180,6 +181,18 @@ takes them from the first and last heading under `#### Rungs` instead.
 The bookmark is the slug of the cycle title in `cycle`, `ff`, `squash`, and the Land, so a retitle
 loses it. Each finds it on the cycle's branch from the opening commit, a `--bookmark` given still
 winning.
+
+* The bookmark was the slug of the cycle title, so a retitle, or a name given at `plan start`,
+  needed `--bookmark` at every stage.
+  - `record::bookmark_names` is the slug of the title, then of the title each bookend was made
+    under, its heading less the suffix, and the first that is made is the bookmark, so a retitled
+    cycle finds the one `plan start` made.
+  - For a cycle in progress the last resort is the one bookmark at or above its opening, refused
+    when a remote bookmark other than that one reaches the opening, a cycle landed, so a name given
+    at `plan start` is found once the opening is made. Several there still need `--bookmark`.
+  - A closed cycle's bookmark, in `cycle land`, `ff`, `push`, `status`, and a closed draft's
+    conversion, is found by its names alone, since its target sits above its closing once it lands.
+* The help says the bookmark is found, `--bookmark` naming it when it is not.
 
 ##### fix: cycle ladder carries the current marker through a retitle
 

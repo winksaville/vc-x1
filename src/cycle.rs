@@ -72,9 +72,11 @@ pub enum CycleCommand {
         commit on the branch that is no rung's, a rung written twice, a\n\
         ladder whose first heading is no opening, one ending \" opening\", or\n\
         whose last is no closing, one ending \" closing\", and a line of the\n\
-        ladder there that is no rung by its grammar. The branch is the commits the cycle's bookmark reaches that\n\
-        no other local bookmark does, the bookmark the title's slug or\n\
-        --bookmark's, and before the bookmark is made the ladder has no rung\n\
+        ladder there that is no rung by its grammar. The branch is the\n\
+        commits the cycle's bookmark reaches that no other local bookmark\n\
+        does, the bookmark --bookmark's, else the slug of the title or of\n\
+        the title the bookends were made under, else the one bookmark above\n\
+        the opening, and before the bookmark is made the ladder has no rung\n\
         done.")]
     Ladder(Where),
 
@@ -134,7 +136,7 @@ pub enum CycleCommand {
         @ committed when the cycle's commits name it, the target\n\
         fast-forwarded to the cycle's last commit, and the cycle's bookmark\n\
         deleted, --skip keeping a side. The cycle is the one `## Closed`\n\
-        holds, its bookmark the title's slug or --bookmark's, and a cycle\n\
+        holds, its bookmark --bookmark's or found by its titles, and a cycle\n\
         still in progress is refused. A target that moved is refused, naming\n\
         the ways on, and --merge is one: a merge commit of the target and\n\
         the cycle's last commit, made from an empty @ and then landed, a\n\
@@ -193,12 +195,13 @@ pub enum CycleCommand {
     Push(PushArgs),
 }
 
-/// Where, and the cycle's bookmark when it is not the title's slug,
-/// the arguments every stage and every rung act shares.
+/// Where, and the cycle's bookmark when it is not found, the arguments
+/// every stage and every rung act shares.
 #[derive(Args, Debug)]
 pub struct Where {
-    /// The cycle's bookmark, in place of the title's slug; bare, with
-    /// `rung commit --title`, the title's slug made or moved for it
+    /// The cycle's bookmark, in place of the one found by the cycle's
+    /// titles or above its opening; bare, with `rung commit --title`, the
+    /// title's slug made or moved for it
     #[arg(long, value_name = "NAME", num_args = 0..=1, default_missing_value = "")]
     pub bookmark: Option<String>,
 
@@ -1305,9 +1308,9 @@ pub(crate) fn branch_titles(
     Ok(titles)
 }
 
-/// The bookmark of the cycle in progress in `r`'s workspace: the one
-/// named, else the slug of the title in `TODO.md`, refused when the
-/// work repo has no such bookmark.
+/// The bookmark of the cycle in progress in `r`'s workspace, as
+/// [`bookmark_name`] finds it, refused when the work repo has no such
+/// bookmark.
 pub(crate) fn cycle_bookmark(
     r: &Running,
     label: &str,
@@ -1324,17 +1327,89 @@ pub(crate) fn cycle_bookmark(
 }
 
 /// The name of the cycle's bookmark, whether or not it is made: the
-/// one named, else the slug of the title in `TODO.md`.
+/// one named, else the first of [`record::bookmark_names`] that is
+/// made, the slugs of the title and of the title the bookends were made
+/// under, else the one bookmark at or above the opening commit, else
+/// the title's slug, the name `cycle plan start` makes. The target is
+/// never above a cycle in progress, so a bookmark there is the cycle's.
 fn bookmark_name(r: &Running, label: &str) -> Result<String, Box<dyn std::error::Error>> {
-    Ok(match &r.bookmark {
-        Some(name) => name.clone(),
-        None => {
-            let path = r.work.join(crate::commit::RECORD);
-            let todo = std::fs::read_to_string(&path)
-                .map_err(|e| format!("{label}: {}: {e}", path.display()))?;
-            let title = record::cycle_title(&todo).map_err(|e| format!("{label}: {e}"))?;
-            crate::check::anchors::anchor_slug(&title)
+    if let Some(name) = &r.bookmark {
+        return Ok(name.clone());
+    }
+    let work = r.work.as_path();
+    let path = work.join(crate::commit::RECORD);
+    let todo =
+        std::fs::read_to_string(&path).map_err(|e| format!("{label}: {}: {e}", path.display()))?;
+    let title = record::cycle_title(&todo).map_err(|e| format!("{label}: {e}"))?;
+    let ends = record::bookends(&todo).ok();
+    let names = record::bookmark_names(&title, ends.as_ref());
+    if let Some(made) = first_made(work, &names)? {
+        return Ok(made);
+    }
+    if let Some(ends) = &ends
+        && let Some(one) = above_opening(work, &ends.opening)?
+    {
+        return Ok(one);
+    }
+    Ok(names.into_iter().next().unwrap_or_default()) // OK: the title's slug is always first
+}
+
+/// The first of `names` that is a local bookmark in `work`.
+fn first_made(
+    work: &std::path::Path,
+    names: &[String],
+) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    for name in names {
+        if jj::local_bookmark_exists(work, name)? {
+            return Ok(Some(name.clone()));
         }
+    }
+    Ok(None)
+}
+
+/// The one local bookmark at or above the newest commit titled
+/// `opening`, the cycle's when that commit is its opening. `None` when
+/// there is no such commit, several bookmarks are there, or a remote
+/// bookmark other than that one reaches the commit, which is then a
+/// cycle landed, its target above it.
+fn above_opening(
+    work: &std::path::Path,
+    opening: &str,
+) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let escaped = opening.replace('\\', "\\\\").replace('"', "\\\"");
+    let candidates = jj::cids_of(work, &format!("description(substring:\"{escaped}\")"))?;
+    let Some(cid) = candidates
+        .iter()
+        .rev()
+        .map(|cid| jj::desc_of(work, cid).map(|d| (cid, d)))
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .find(|(_, d)| d.lines().next().map(str::trim_end) == Some(opening))
+        .map(|(cid, _)| cid.clone())
+    else {
+        return Ok(None);
+    };
+    let mut found = jj::local_bookmarks_at(work, &format!("bookmarks() & {cid}::"))?;
+    if found.len() != 1 {
+        return Ok(None);
+    }
+    let one = found.remove(0);
+    let landed = format!("{cid} & ::(remote_bookmarks() ~ remote_bookmarks(exact:\"{one}\"))");
+    Ok((!jj::matches(work, &landed)?).then_some(one))
+}
+
+/// The bookmark of the cycle `## Closed` holds in `todo`: the first of
+/// [`record::closed_bookmark_names`] that is made, else the closed
+/// title's slug, `None` when `## Closed` holds no cycle. Nothing above
+/// the closing is taken, the target being there once it lands.
+pub(crate) fn closed_bookmark(
+    work: &std::path::Path,
+    todo: &str,
+) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let names = record::closed_bookmark_names(todo);
+    Ok(match first_made(work, &names)? {
+        Some(made) => Some(made),
+        None => names.into_iter().next(),
     })
 }
 
@@ -1887,11 +1962,10 @@ fn landed_here(l: &LandCycle) -> Result<Option<LandedHere>, Box<dyn std::error::
     if remote.get(&l.dest) == Some(&at) {
         return Ok(None);
     }
-    let source = l
-        .running
-        .bookmark
-        .clone()
-        .unwrap_or_else(|| crate::check::anchors::anchor_slug(&cycle));
+    let source = match &l.running.bookmark {
+        Some(named) => named.clone(),
+        None => closed_bookmark(work, &todo)?.unwrap_or_default(), // OK: `## Closed` holds the cycle read above
+    };
     if jj::local_bookmark_exists(work, &source)? {
         return Ok((jj::cid_of(work, &source)? == at).then_some((cycle, Some(source))));
     }
@@ -1945,8 +2019,9 @@ fn finish_land(
 }
 
 /// Land the cycle whose last commit is made, its bookmark the one
-/// given, else `--bookmark`'s, else the slug of the title `## Closed`
-/// holds, else the one local bookmark besides the destination. A cycle
+/// given, else `--bookmark`'s, else the closed cycle's as
+/// [`closed_bookmark`] finds it, else the one local bookmark besides the
+/// destination. A cycle
 /// still in progress is refused, a destination that moved is refused
 /// naming the ways on, and `--merge` joins it by a merge commit first.
 /// The Land itself is [`crate::land::land`].
@@ -1974,9 +2049,12 @@ fn land_closed(
     let source = match closed.or_else(|| l.running.bookmark.clone()) {
         Some(named) => named,
         None => {
-            let slug = cycle.as_deref().map(crate::check::anchors::anchor_slug);
-            match slug {
-                Some(slug) if jj::local_bookmark_exists(work, &slug)? => slug,
+            let found = match todo.as_deref() {
+                Some(t) => closed_bookmark(work, t)?,
+                None => None,
+            };
+            match found {
+                Some(name) if jj::local_bookmark_exists(work, &name)? => name,
                 _ => crate::land::default_source(work, &l.dest)?,
             }
         }
@@ -2195,13 +2273,14 @@ pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std:
     // A draft: a cycle in progress, or one closed whose bookmark stands.
     let draft = match record::cycle_title(&todo) {
         Ok(_) => Some(cycle_bookmark(r, "cycle push")?),
-        Err(_) => record::closed_title(&todo)
-            .map(|c| {
-                r.bookmark
-                    .clone()
-                    .unwrap_or_else(|| crate::check::anchors::anchor_slug(&c))
-            })
-            .filter(|b| jj::local_bookmark_exists(work, b).unwrap_or(false)),
+        Err(_) => match record::closed_title(&todo) {
+            None => None,
+            Some(_) => match &r.bookmark {
+                Some(named) => Some(named.clone()),
+                None => closed_bookmark(work, &todo)?,
+            },
+        }
+        .filter(|b| jj::local_bookmark_exists(work, b).unwrap_or(false)),
     };
     if let Some(bookmark) = draft {
         return Ok(PushPlan {
@@ -2407,7 +2486,7 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let Ok(cycle) = record::cycle_title(&todo) else {
         out.push("cycle: none in progress".to_string());
         let closed = record::closed_title(&todo);
-        let slug = closed.as_deref().map(crate::check::anchors::anchor_slug);
+        let slug = closed_bookmark(work, &todo)?;
         match (closed, slug) {
             (Some(c), Some(slug)) if jj::local_bookmark_exists(work, &slug)? => {
                 out.push(format!(
@@ -2877,8 +2956,9 @@ mod tests {
     }
 
     /// `cycle ladder` reads the cycle in progress, so it takes no title, and
-    /// once a rung is done needs the cycle's bookmark, named when it is
-    /// not the slug.
+    /// once a rung is done needs the cycle's bookmark: a bookmark renamed
+    /// is found above the opening when it is the one there, and named,
+    /// --bookmark, when it is one of several.
     #[test]
     fn ladder_needs_the_cycle_and_its_bookmark() {
         let fx = Fixture::new("cycle-ladder-needs");
@@ -2891,6 +2971,8 @@ mod tests {
         run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         commit(&fx.work, &[]).expect("the opening");
         jj_ok(&fx.work, &["bookmark", "rename", "feat-a-cycle", "mine"]);
+        run(&fx.work, &["ladder"]).expect("the one bookmark above the opening");
+        jj_ok(&fx.work, &["bookmark", "create", "other", "-r", "@-"]);
         let err = run(&fx.work, &["ladder"]).unwrap_err();
         assert!(
             err.contains("'feat-a-cycle'") && err.contains("--bookmark"),
@@ -3412,12 +3494,13 @@ mod tests {
         );
     }
 
-    /// A cycle retitled after its opening is committed closes, the
-    /// bookends read from the rung headings, so the closing carries the
-    /// name its heading keeps and the opening's old title fits the
-    /// ladder, and a dead end takes the same stem.
+    /// A cycle retitled after its opening is committed closes and
+    /// lands with no flag: the bookends read from the rung headings, so
+    /// the closing carries the name its heading keeps, a dead end takes
+    /// the same stem, and the bookmark is found under the title it was
+    /// made with, before the close and after it.
     #[test]
-    fn a_retitled_cycle_closes_under_its_headings() {
+    fn a_retitled_cycle_closes_and_lands_under_its_headings() {
         let fx = laddered("cycle-close-retitled");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         fs::write(
@@ -3425,24 +3508,9 @@ mod tests {
             todo.replace("### feat: a cycle\n", "### feat: a renamed cycle\n"),
         )
         .expect("write");
-        run(&fx.work, &["ladder", "--bookmark", "feat-a-cycle"]).expect("the ladder fits");
-        run(
-            &fx.work,
-            &[
-                "close",
-                "--linear",
-                "--dead-end",
-                "--bookmark",
-                "feat-a-cycle",
-                "--dry-run",
-            ],
-        )
-        .expect("a dead end fits");
-        run(
-            &fx.work,
-            &["close", "--linear", "--bookmark", "feat-a-cycle"],
-        )
-        .expect("closed");
+        run(&fx.work, &["ladder"]).expect("the ladder fits");
+        run(&fx.work, &["close", "--linear", "--dead-end", "--dry-run"]).expect("a dead end fits");
+        run(&fx.work, &["close", "--linear"]).expect("closed");
         assert_eq!(
             above_main(&fx.work),
             [
@@ -3460,6 +3528,33 @@ mod tests {
                 "feat: a cycle dead-end closing",
                 "feat: a cycle closing"
             ]
+        );
+        let closing = cid(&fx.work, "@-");
+        run(&fx.work, &["land", "main"]).expect("landed");
+        assert_eq!(cid(&fx.work, "main"), closing);
+        assert!(
+            !jj_ok(&fx.work, &["bookmark", "list"]).contains("feat-a-cycle"),
+            "the cycle's bookmark, found under its first title, is deleted"
+        );
+    }
+
+    /// A cycle whose bookmark is named at `plan start`, no title's slug,
+    /// finds it above its opening with no flag once the opening is made.
+    #[test]
+    fn a_named_bookmark_is_found_above_the_opening() {
+        let fx = Fixture::new("cycle-bookmark-named");
+        write_record(&fx);
+        run(
+            &fx.work,
+            &["plan", "start", "feat: a cycle", "--bookmark", "topic"],
+        )
+        .expect("opened");
+        commit(&fx.work, &["--bookmark", "topic"]).expect("the opening");
+        run(&fx.work, &["ladder"]).expect("the bookmark is found");
+        let ladder = fs::read_to_string(fx.work.join("zTOC.md")).unwrap();
+        assert!(
+            ladder.contains("- 0 (current) [feat: a cycle opening]"),
+            "the opening is committed and under review: {ladder}"
         );
     }
 

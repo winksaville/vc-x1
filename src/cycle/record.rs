@@ -387,6 +387,37 @@ pub(crate) fn landmarks(text: &str) -> Vec<String> {
     titles
 }
 
+/// The names the bookmark of the cycle titled `title` may have, most
+/// likely first, each once: the slug of the title, then of the title
+/// each bookend was made under, its heading less " opening" or "
+/// closing", so a cycle retitled keeps finding the bookmark `cycle plan
+/// start` made under its first title.
+pub(crate) fn bookmark_names(title: &str, ends: Option<&Bookends>) -> Vec<String> {
+    let stems = ends.into_iter().flat_map(|b| {
+        [
+            b.opening.strip_suffix(" opening"),
+            b.closing.strip_suffix(" closing"),
+        ]
+    });
+    let mut names: Vec<String> = Vec::new();
+    for stem in std::iter::once(Some(title)).chain(stems).flatten() {
+        let slug = anchor_slug(stem);
+        if !names.contains(&slug) {
+            names.push(slug);
+        }
+    }
+    names
+}
+
+/// The names the bookmark of the cycle `## Closed` holds may have, as
+/// [`bookmark_names`] gives them, empty when it holds none.
+pub(crate) fn closed_bookmark_names(text: &str) -> Vec<String> {
+    let Some(cycle) = closed_title(text) else {
+        return Vec::new();
+    };
+    bookmark_names(&cycle, closed_bookends(text).ok().as_ref())
+}
+
 /// The bookends of the cycle `## Closed` holds, a ladder's, read from
 /// its `#### Rungs`.
 pub(crate) fn closed_bookends(text: &str) -> Result<Bookends, String> {
@@ -1109,6 +1140,24 @@ The last cycle's record.
             err.contains("none") && err.contains("not an opening"),
             "{err}"
         );
+    }
+
+    /// The bookmark's names are the slug of the title, then of the title
+    /// each bookend was made under, each once, and a closed cycle's are
+    /// read from its block.
+    #[test]
+    fn the_bookmark_names_follow_every_title() {
+        let ends = Bookends::of(&titles(&["feat: old opening", "feat: old closing"])).unwrap();
+        assert_eq!(
+            bookmark_names("feat: new", Some(&ends)),
+            ["feat-new", "feat-old"]
+        );
+        assert_eq!(bookmark_names("feat: old", Some(&ends)), ["feat-old"]);
+        assert_eq!(bookmark_names("feat: new", None), ["feat-new"]);
+        let closed = "## Closed\n\n### feat: new\n\n#### Rungs\n\n##### feat: old opening\n\n\
+                      ##### feat: old closing\n";
+        assert_eq!(closed_bookmark_names(closed), ["feat-new", "feat-old"]);
+        assert!(closed_bookmark_names("## Closed\n").is_empty());
     }
 
     /// A closed ladder's landmark may carry its closing's heading or the

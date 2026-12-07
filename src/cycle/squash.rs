@@ -129,7 +129,8 @@ fn convert(
     let work = r.work.as_path();
     let bookmark = match &r.bookmark {
         Some(b) => b.clone(),
-        None => crate::check::anchors::anchor_slug(cycle),
+        None => super::closed_bookmark(work, todo)?
+            .unwrap_or_else(|| crate::check::anchors::anchor_slug(cycle)),
     };
     if !jj::local_bookmark_exists(work, &bookmark)? {
         return Err(format!(
