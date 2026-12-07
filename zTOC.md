@@ -4,8 +4,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (current) [docs: a fix is reviewed before its squash opening](TODO.md#docs-a-fix-is-reviewed-before-its-squash-opening)
-- [docs: the review reads a fix as a diff first](TODO.md#docs-the-review-reads-a-fix-as-a-diff-first)
+- 0 (done) [docs: a fix is reviewed before its squash opening](TODO.md#docs-a-fix-is-reviewed-before-its-squash-opening)
+- 1 (current) [docs: the review reads a fix as a diff first](TODO.md#docs-the-review-reads-a-fix-as-a-diff-first)
 - [chore: the continuation notes are cleared](TODO.md#chore-the-continuation-notes-are-cleared)
 - [docs: a fix is reviewed before its squash closing](TODO.md#docs-a-fix-is-reviewed-before-its-squash-closing)
 

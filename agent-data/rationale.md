@@ -343,6 +343,13 @@ at most the session's tail, and `rung squash` checks `@-` is the rung's before i
 never lands in the wrong commit. Its description is written with it, a local one that can still
 change before the Land, so the review of the work is not of the words.
 
+**A fix is read as its diff before its squash** (wink, 2026-12-07) because a fix squashed at once
+leaves the review commit showing the whole rung, the fix buried in it, and what changed since the
+last look is a `jj interdiff` the user has to ask for. Left in `@`, the fix is its own diff, read
+alone, and once approved it is squashed, validated, and installed, so the build tested still names
+the commit it was made from. A local ladder, each fix a jj commit, gives a build per fix but must be
+collapsed after, and a build of an unread fix is tested before anyone knows it is wanted.
+
 **The approving word says what follows the commit** (wink, 2026-11-18) because "continue" and "go"
 were both approval and nothing said whether the next rung began, so an agent read the word as
 leave to go on while the user wanted to stop and look at the commit, the ladder, and the Todos.
