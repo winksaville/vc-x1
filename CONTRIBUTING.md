@@ -1,15 +1,30 @@
 # Contributing
 
 How to build, test, and change vc-x1, for a person or an agent. What vc-x1 is, and how to install
-and use it, is in [README.md](README.md). How a change is made, the cycle and its commits, is in
-[AGENTS.md](AGENTS.md#cycle-protocol).
+and use it, is in [README.md](README.md), and how a change is made is below.
+
+## How a change is made
+
+A change is a [cycle](AGENTS.md#terminology), made on a bookmark of its own and joined to `main` at
+the end, the Land, by `vc-x1 cycle` for its stages and `vc-x1 rung` for each step between. Each
+command's `--help` says what it does, and the order they run in is a recipe in
+[AGENTS.md > Recipes](AGENTS.md#recipes):
+
+- The plan first: `vc-x1 cycle plan start` makes the bookmark and the record in `TODO.md`, the
+  problem, the solution, the acceptance check, and the rungs, and `vc-x1 cycle plan commit` commits
+  it as the opening, reviewed before any work.
+- Then each rung: a commit reviewed as it is built, its fixes read as diffs and folded in, and
+  approved before the next begins ([The per-rung flow](AGENTS.md#the-per-rung-flow)).
+- Then the closing, `vc-x1 cycle close`, and the Land, `vc-x1 cycle land`, on the reviewer's go.
+- The shape is said at the close: a ladder of rungs under a merge, the default, or one commit, by
+  `--squash`, for a small change, and a one-off skips the plan's review.
+- Validate and install come at each commit, the tasks below, so what is reviewed is the build of
+  the commit under review.
 
 ## Tasks
 
-The project's tasks, in the order a change uses them. A change is made as a
-[cycle](AGENTS.md#terminology): one commit, or a ladder of commits each called a rung, made on a
-bookmark of its own and joined to `main` at the end, the Land. A task is named by its first column,
-the name the agent-files use for it.
+The project's tasks, in the order a change uses them. A task is named by its first column, the name
+the agent-files use for it.
 
 - Dev and release: the dev build is the quick debug one, for trying a change while it is made, and
   the release build is the optimized one installed as `vc-x1`, by its own task after a Land.
@@ -47,7 +62,7 @@ What an agent working here reads beyond the agent-files, read at acquaint after 
 ([Acquaint](AGENTS.md#acquaint)). It is the project's layer over the agent-files, committed, so
 every clone has it, and a workspace's `custom.md`, local and gitignored, overrides it.
 
-- Agent-files: vc-x1's are the `v0.3.1-25` draft of `### agent-files(proposal): v0.3.1` in
+- Agent-files: vc-x1's are the `v0.3.1-26` draft of `### agent-files(proposal): v0.3.1` in
   [TODO.md](TODO.md), adopted locally (2026-11-03, `-1` and `-2` 2026-11-04, `-8` to `-10`
   2026-11-11, `-11` to `-13` 2026-11-13, `-14` and `-15` 2026-11-16, `-16` 2026-11-18, `-17`
   2026-11-21, `-18` 2026-11-25, `-19` 2026-11-27, `-20` 2026-11-28, `-21` and `-22` 2026-11-29,

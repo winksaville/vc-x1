@@ -59,15 +59,19 @@ was created with the dual jj-git repos. After doing so and I then created this R
 
 ## Terminology
 
-A vc-x1 workspace pairs two jj-git repos, and this README names their two sides **work** and
-**bot**:
+A vc-x1 workspace pairs two jj-git repos, the **work-repo** and the **agent-repo**, located by the
+workspace's `.vc-config.md`:
 
-- **work repo**: the repo at the project root, holding the work product itself (source code, docs,
+- **work-repo**: the repo at the project root, holding the work product itself (source code, docs,
   the repo you would have anyway).
-- **bot repo**: the `.claude` repo nested inside it, holding the bot's session data (the
-  conversation that produced the work).
-- **work** / **bot**: the two sides as roles, used wherever a command or doc needs to say which repo
-  it means (e.g. push's `commit-work` / `commit-bot` stages).
+- **agent-repo**: the agent's session data (the conversation that produced the work), in the
+  directory `.vc-config.md`'s `[repos] agent` names, `.agent-session` inside the work-repo by
+  default.
+- **work** / **agent**: the two sides as roles, used wherever a command or doc needs to say which
+  repo it means (e.g. `-s w` and `-s a`).
+
+The agent side was called the bot, and its directory `.claude`, before 0.80.0, and some sections
+below still say so.
 
 A few naming conventions this project keeps, to avoid ambiguous jargon:
 
@@ -2037,235 +2041,26 @@ stands. A failure after the first commit restores both repos from `jj op` snapsh
 
 ### cycle
 
-Run a cycle by its stages, each a subcommand, beside [`rung`](#rung)'s acts, which run each work
-rung: `plan start` and `plan commit`, the plan a phase of its own and its commit the opening, then
-`rung next`, `rung commit`, and `rung squash` for each work rung, then `close`, its shape a trapezoid, `--linear`,
-or `--squash` one commit, then `land` and `push`, with `ladder` to rewrite the ladder and `status`
-to say where the cycle stands. `squash` is `close --squash` as a stage of its own, and `ff` is the
-fast-forward alone, the target moved to the closing and the cycle's bookmark deleted locally. A
-later stage chains as a flag, so `cycle close main -s b --land --push` closes, lands, and publishes
-in one invocation. `-s` is taken with `close`, `squash`, `land`, `ff`, and `push`, as on every
-command that writes, `b` by default with an agent repo and `p` without, and the other stages take
-none.
+`vc-x1 cycle` runs a cycle's stages, and [`vc-x1 rung`](#rung) the acts of each rung between them.
+The order they run in, for each shape of cycle, is a recipe in
+[AGENTS.md > Recipes](AGENTS.md#recipes), and how a change is made here is
+[CONTRIBUTING.md](CONTRIBUTING.md#how-a-change-is-made). Each stage is defined by its `--help`:
 
-```bash
-vc-x1 cycle plan start "feat: a cycle" --ver 0.86.0-0  # the bookmark, the record, the version
-vc-x1 cycle plan start "feat: a cycle" --no-record     # the bookmark alone
-vc-x1 cycle plan start "feat: a cycle" --dry-run       # say each edit, make none
-vc-x1 cycle ladder                                      # the ladder, from the rung headings
-vc-x1 cycle plan commit -s b                            # the plan committed, the opening
-vc-x1 rung next --ver 0.86.0-1                          # start the first work rung
-vc-x1 rung commit -s b --body "..."                     # a work rung's review commit
-vc-x1 rung squash -s b                                  # a review's fix folded into it
-vc-x1 cycle close main -s b                             # a trapezoid, main its first parent
-vc-x1 cycle close --linear -s b                         # a plain closing on the ladder
-vc-x1 cycle close --squash -s b --body "..."            # the cycle made one commit
-vc-x1 cycle squash -s b --body "..."                    # the same, a stage of its own
-vc-x1 cycle land main -s b                              # land the closed cycle, locally
-vc-x1 cycle land main -s b --push                       # and publish it
-vc-x1 cycle ff main -s b                                # the fast-forward alone, locally
-vc-x1 cycle push -s b                                   # publish what the cycle's state calls for
-vc-x1 cycle close main -s b --land --push               # close, land on main, publish
-vc-x1 cycle land main -s b --merge                      # join a main that moved, then land
-vc-x1 cycle status                                      # where the cycle stands, and what is next
-vc-x1 cycle retitle "feat: a better title"              # rename the cycle in progress
-```
+- `vc-x1 cycle plan start` and `vc-x1 cycle plan commit`: the bookmark and the record, then the
+  plan committed, the opening.
+- `vc-x1 cycle ladder`: the ladder in `zTOC.md`, made from the rung headings.
+- `vc-x1 cycle status`: where the cycle stands, and what is next.
+- `vc-x1 cycle close`: the end, its shape said here, a trapezoid, `--linear`, or `--squash` one
+  commit.
+- `vc-x1 cycle squash`: `close --squash` as a stage of its own.
+- `vc-x1 cycle land` and `vc-x1 cycle ff`: the Land, and its fast-forward alone.
+- `vc-x1 cycle push`: publish what the cycle's state calls for.
+- `vc-x1 cycle retitle`: rename the cycle in progress.
 
-`plan start` opens a cycle. It makes the bookmark on the work `@` first, so every edit of the cycle
-is on its branch, and then writes the cycle's record into the working copy. The bookmark is the
-slug of `--title`, the anchor a heading of the title gets: lowercase, `-` and `_` kept, each space
-a `-`, everything else dropped, so `feat: no trunk, every target is named` names
-`feat-no-trunk-every-target-is-named`. `--bookmark` names it instead. A name in use, locally or on
-`origin`, is refused, since a new one would move or shadow it. `@` may hold edits, which become
-the opening's, a `main` not where its `origin` was last fetched is a warning, the agent repo gets
-no bookmark, being on `main` alone, and nothing is pushed. The record:
+A later stage chains as a flag, so `vc-x1 cycle close main -s b --land --push` closes, lands, and
+publishes in one invocation.
 
-- In `TODO.md`, what `## Closed` holds is deleted, its intro kept, and the `## Todo` entry titled
-  as `--title` is moved into an `## In Progress` scaffold: the title, the item headings, the
-  entry's text under Problem, and the opening and closing rung subsections. No entry of that title
-  is an empty scaffold, and says so.
-- In `zTOC.md`, the ladder is replaced with the opening and the closing, neither marked.
-- A workspace with no `TODO.md` or no `zTOC.md`, one made before `vc-x1 init` wrote them, gets the
-  skeleton `init` writes first: `TODO.md` with `## Continuation notes`, `## In Progress`, `## Todo`,
-  and `## Closed`, and `zTOC.md` with `## Ladder`. A file there is kept as it is.
-
-Everything is planned before anything is made, so a cycle in progress, a `TODO.md` with no `## In
-Progress`, and a name in use are each refused with the workspace as it was. `--no-record` and
-`--bookmark` without `--title` get the bookmark alone, a branch that `rung commit` and `close`
-will not take, since they read the cycle from its record. Nothing is committed or pushed. With
-`--ver` the opening's version is set last, by the config's `[version] bump`, so the plan under
-review carries it, and without it the version is the project's to bump by hand. A reference
-definition only `## Closed` cited is left, for `check anchors` to name. `-R` is optional and says
-where, a workspace or a plain repo.
-
-`plan commit` commits the plan, the cycle's opening: the ladder is made from the rung headings and
-rewritten into the commit, the opening `(current)` while it is reviewed, and the working copies
-are committed under the
-cycle title plus " opening", with `[opening] body` from the config, `{title}` the cycle title, or a
-body naming the cycle and its record, a `--body` given taking its place. It is refused when the
-plan is committed already. The opening is no rung `rung next` starts, and the first `rung next`
-marks it `(done)`. `-s`, `--push`, and `--same-version` are as on [`rung commit`](#rung). A one-off skips it:
-`plan start`, the work, and `close --squash`, which commits the work `@` as the cycle's one commit.
-
-`ladder` makes the ladder in `zTOC.md` from the rung headings of the cycle in progress, the
-`##### ` headings under `#### Rungs` in `TODO.md`, in their order. A rung is written once, as its
-heading, and its line and its marker are made:
-
-```
-- 0 (done) [feat: a cycle opening](TODO.md#feat-a-cycle-opening)
-- 1 (current) [feat: one rung](TODO.md#feat-one-rung)
-- [feat: a cycle closing](TODO.md#feat-a-cycle-closing)
-```
-
-A rung is `(current)`, numbered by its position, from [`rung next`](#rung) until the next `rung
-next`, its review commit made or not, and otherwise `(done)`, numbered too, when a commit of its
-title is on the cycle's branch. Every other rung is its link alone. `ladder` keeps the marker it
-finds and makes none, and a rung's commit keeps its rung `(current)`, since the commit is its
-review, so no commit's tree claims work not yet begun or not yet approved. A single-step cycle, its one commit under the bare cycle
-title, is one unlinked rung. The branch is the commits the cycle's bookmark reaches, and those
-above it up to the work `@-`, that no other local bookmark reaches, so no destination is named.
-The bookmark is the slug of the title in `## In Progress`, or `--bookmark`'s. `TODO.md` is the
-ladder's source, so a cycle whose bookmark is not made yet still gets its ladder, no rung done,
-and is refused only when the ladder there has a rung done, which it would lose.
-
-The grammar is strict, and each of these is refused with nothing edited: a commit on the branch
-whose title is no rung's, so an unplanned rung gets its heading before its commit, a rung written
-twice, a ladder whose first rung is not the cycle title plus " opening" or whose last is not it plus
-" closing", a single-step being the plan, one rung, and `close --squash`, and a line
-of the ladder already there that is not a rung, a left-margin `- ` with a number and marker or
-neither and a link whose slug is its title's. A done rung below one not done is a warning.
-`--dry-run` prints the ladder and writes none.
-
-`close` ends the cycle from the work `@`, which is on the cycle's tip, the bookmark on `@` or
-`@-`, and its shape is said here and only here. The acceptance check is run first, by hand, and
-again after.
-
-| Form | The end |
-|---|---|
-| `close <TARGET>` | a trapezoid, the default: the closing a merge whose first parent is TARGET |
-| `close --linear` | the closing a plain commit on `@`'s own parents |
-| `close --squash --body ...` | the cycle one commit under the bare cycle title |
-
-A bare `close` is refused, a target being named each time and never assumed.
-
-- A trapezoid's or a linear closing is the cycle title plus " closing", with `[closing] body` from
-  the config, or a body naming the cycle and its record when the key is absent. `--dead-end`
-  titles it " dead-end closing". A `--title` or `--body` given is used as written. With no commit
-  on the branch there is no opening to follow, and it is refused, naming `--squash`.
-- The target is read where it is now, so one that moved is joined, and `--join REV,...` joins
-  other heads, each a parent after `@`'s own, so a bushy tree closes in one merge.
-- It carries the record: the ladder is rewritten, every rung done, and the `## In Progress` block
-  moves to `## Closed`. Both files are put back and the repo restored when the commit is not made.
-  `-s`, `--push`, and `--same-version` are as on [`rung commit`](#rung).
-
-`--squash` makes the cycle one commit under the bare cycle title, its closing in it, whatever the
-branch holds:
-
-| Commits on the branch | What `--squash` does |
-|---|---|
-| none | the work `@` committed now as the one commit |
-| the opening alone | `@` folded into the opening, which keeps its change id and trailer |
-| the opening and work rungs | each rung squashed into the opening, then `@` folded in |
-| a closed draft, not landed | its closing squashed in with the rungs, from an empty `@` on it |
-
-- The agent side is re-pointed, not squashed: each agent commit naming a rung is rewritten first,
-  its description alone, to name the one work commit, and that commit names every agent commit,
-  so the agent-repo keeps its per-rung history and every `ochid:` still resolves.
-- The ladder is rewritten to the one rung, `0 (done) <title>`, and the record moves to `## Closed`
-  without its `#### Rungs`, since the one commit has none, a closed draft's record rewritten so in
-  place.
-- The commit holds the work, so `--body` is required, and `--default-body` is the waiver, the
-  pointer at the record.
-- Refused, nothing rewritten:
-  - a work commit that a remote bookmark other than the cycle's reaches, its history published
-  - without `--yes`, an agent commit `main@origin` reaches, whose rewrite makes the next agent
-    push a forced one
-  - a closed draft whose trapezoid's target moved since the cycle opened, the one commit then a
-    tree no rung validated
-- A rung only draft-pushed is rewritten, and the next push of the cycle's bookmark is forced,
-  asked about then.
-- `-s` is `b` or `p`, the agent side being rewritten with the work side. It takes no TARGET,
-  `--linear`, `--join`, `--dead-end`, or `--title`, and `--land <TARGET>` and `--push` chain as on
-  a trapezoid.
-- It ends naming the validate and install to run again, `cargo xtask validate` and `cargo xtask
-  install` where the workspace carries xtask, since the build was made from a change the squash
-  folded away, and its version names a commit no longer on the branch.
-
-`squash` is the same squash as a stage of its own, `cycle squash -s b --body ...`, the step a Land
-may take in place of the close. It takes `--body`, `--default-body`, `--yes`, and
-`--same-version`, and no flag for another step, `--land` and `--push` being `cycle land`'s and
-`cycle push`'s.
-
-`land <TARGET>` lands a closed cycle on the destination: the agent `@` is committed when the
-cycle's commits name it, or when every rung is a pair the agent `main` is moved forward to the
-partner of the cycle's last commit, the destination is fast-forwarded to that commit, an empty
-work `@` off the landed line is put on it, and the cycle's bookmark is deleted, every check made
-before anything moves. So both `main`s are where the publish leaves them, and the test or install
-that follows runs what landed. An agent `main` already past the partner is left, one the partner
-does not descend from is refused, and a work `@` holding work is left where it is and named. The
-destination is any local bookmark, named each time and never assumed. The cycle is the one `##
-Closed` holds, its bookmark the title's slug, or `--bookmark`'s, or the one local bookmark besides
-the destination, and a cycle still in progress is refused, naming `cycle close`.
-
-A Land is a fast-forward by default, so what lands is the tree the closing was tested as. A
-destination only ahead of its `origin`, a Land made here and not yet published, is landed on, the
-Land saying how many commits the next publish carries, so one push publishes both. One behind its
-`origin` is refused naming `sync`, one diverged from it or absent there is refused naming its way
-on, and one that moved after the cycle forked is refused naming the ways on:
-
-- `--merge`, a merge at the Land: a commit whose parents are the destination and the cycle's last
-  commit, made from an empty `@` on that commit, titled the cycle title plus " merge" unless
-  `--title` and `--body` say otherwise, and then landed. Its tree is one no rung validated, which
-  asking for it accepts. A conflicted merge is undone and refused, the resolving being by hand.
-- The closing made again as a trapezoid, `cycle close <TARGET>`.
-- A rebase, by `jj rebase`, every rung then validated again.
-
-`close <TARGET> --land` lands the closing just made on its target, in the same invocation,
-`--land <TARGET>` with `--linear` or `--squash`, its checks made
-before the closing is, so a destination that cannot be landed on closes nothing. `--push`
-publishes the destination, the work repo first, and deletes the cycle's bookmark on `origin`, and
-it refuses a push that would be forced, which `push` and `squash-push` ask about. Without `--land`
-it is the draft push of the cycle's bookmark, one that would be forced asked about, `--yes`
-answering. Without `--push` the Land stays on the machine, and
-`cycle push` publishes it later. The install after a Land is the project's own.
-
-`ff <TARGET> [REV]` is the fast-forward of a Land and nothing else: the target moved to REV, the
-closed cycle's closing by default, as [`bookmark move`](#bookmark) moves one, a move backward or
-sideways refused, and the cycle's bookmark deleted locally, as `bookmark delete` deletes one. It
-makes and rewrites no commit and pushes nothing, the bookmark's delete on `origin` being `push`'s.
-Before anything moves it refuses a cycle in progress when REV is not given, a target that moved
-after the cycle forked, naming the closing made again onto it, since a fast-forward makes no commit,
-a conflicted commit in the range moved, and with `-s b` an agent `main` behind REV's partner,
-naming the fix, since every agent commit moves it and the fast-forward moves the work target alone.
-
-`push` is a stage of its own, publishing what the cycle's state calls for, so no push needs its
-bookmark or its flags worked out:
-
-- A cycle in progress, or closed and not landed, is a draft: its bookmark is pushed, with its pair
-  when it is at the work `@-`. A draft push that would be forced, a pushed rung rewritten, a
-  squash's among them, is asked about, `--force` allowing it.
-- A cycle landed here: the target its landmark is on, the one such bookmark not where its
-  `origin` is, is published, and the cycle's bookmark is deleted on `origin` when it is there. A
-  target's push is never forced, and the agent `main`'s with it is asked about as a draft's is.
-  Several such bookmarks are refused, naming them and `push -s w -r <target>`.
-- Nothing to publish is said, and exits 0.
-
-Every check is made before anything is sent, so a refusal leaves both repos as they were, and an
-agent push that fails after the work-repo's says what went and what was left, with the command
-that sends the rest, `push -s a main`, `--yes` added when it is forced. `-s` is `b` or `p`, the
-workspace's by default, `w` alone being refused as it is for a Land.
-
-The agent commit a Land makes carries the last commit's text and one `ochid:` per work commit
-naming the agent `@`, oldest first, none when every rung is a pair or a `-s b` commit covered the
-`-s w` rungs. The links the cycle's commits carry are landed as made, and a commit that still
-links by an older `ocid:` or `pcid:` is restamped by [`trailers`](#trailers). A conflicted last
-commit is not landed.
-
-`--skip local|remote|both` keeps that side of the cycle's bookmark, and with no `--push` the
-remote side is left whatever it says. The branch's other bookmarks are merged by the Land and left
-as they are, each named after it, and `--delete-intermediate-bookmarks` deletes those strictly
-between the destination and the cycle's last commit, a stack of cycles landing together. A
-bookmark at the tip beside the cycle's is kept either way, since it may be one you put there.
+#### Testing a candidate before its Land
 
 Closing and landing as two invocations leaves a pause to test in. A Land only fast-forwards, so
 the destination becomes the closing commit itself, its id and its tree, and the release build of
@@ -2288,41 +2083,7 @@ The plain `vc-x1` on the PATH is left to what is on `main` until the Land, so wh
 never runs a candidate, and the candidate makes its own Land. A binary embeds its commit and
 whether the tree was clean, no time, so the build after the fast-forward is the build tested.
 
-`status` says where the cycle stands, and changes nothing:
-
-```
-cycle: feat: a cycle
-bookmark: feat-a-cycle, on the work @-
-commits: 2 on the branch, 1 not pushed
-work @: holds changes
-ladder:
-  - 0 (done) feat: a cycle opening
-  - 1 (done) feat: one rung
-  - 2 (current) feat: a cycle closing
-next: 'feat: a cycle closing' is started: `cycle close <TARGET> -s <SCOPE>` makes it a trapezoid, `--linear` a plain closing, or `cycle close --squash -s <SCOPE> --body ...` makes the cycle one commit
-```
-
-The ladder is the one the rung headings, the commits, and the rung marked `(current)` make, with a
-note when `zTOC.md`'s differs, and `next` is the stage the cycle is at: the rung started and how
-it is committed, the next rung by its title, `rung next` starting it, or the Land of a cycle
-closed and not yet landed. What another stage would refuse, a
-commit that is no rung's among them, is said and refuses nothing here.
-
-`retitle` renames the cycle in progress. Its `### ` heading, and every anchor and bold reference to
-it in `TODO.md` and `zTOC.md`, are rewritten to the new title, outside fenced code. The bookends'
-headings are kept, since the opening is published under its title, and no stage derives a name
-from the title: the opening and the closing are the first and the last heading under `#### Rungs`,
-and the bookmark is found by the slugs of the titles the cycle was made under, else as the one
-bookmark at or above its opening. `--rename-bookmark` renames the bookmark too, locally, to `NAME`
-or the new title's slug, the old name staying on `origin` until deleted there. `--force` renames
-the published names too, while the cycle is a draft: the opening is re-described to the new title,
-its trailers kept, and the bookends' headings follow it, the next draft push then a forced one,
-`cycle push --force`. It is refused when a bookmark on `origin` other than the cycle's reaches the
-branch, and the agent commits keep their titles, the agent `main` being published. Before the
-opening is committed, after `plan start`, nothing carries the title, so a retitle takes the
-bookends' headings with no flag, and the bookmark too when it is the old title's slug. A rung is retitled
-by editing its heading: the `(current)` marker follows it, and a committed rung takes the new
-heading once its commit is re-described to it, `vc-x1 squash --title --body` for `@-`.
+#### The version
 
 The version is the project's, and no stage writes it. A project that wants a rung's bump checked
 names the file that holds its version and what the version's line starts with, and the command
@@ -2347,6 +2108,8 @@ version's suffix in `Cargo.toml`, `cargo xtask bump bare` drops the suffix for a
 and refreshing `Cargo.lock`, the build being `--locked`. `cargo xtask version` prints it, and
 `cargo xtask -h` lists the tasks.
 
+#### xtask's completions
+
 The xtask completes its own tasks. `cargo xtask completions [NAME...]` prints a bash function
 that holds no task names: on each tab it asks the xtask of the repo the shell is in, so one copy
 serves every repo whose xtask answers clap's completion requests, and a repo with none completes
@@ -2365,6 +2128,8 @@ script completing `cargo`, not another completer's, and bash-completion 2.12 or 
 an alias for `cargo xtask`, is completed directly and needs neither. A request takes about 50
 ms once the xtask is built, and the first after its source changes waits for the build.
 
+#### The rehearsal
+
 `cargo xtask rehearse [--keep] [--bin NAME] [DIR]` runs the flow end to end, by
 `scripts/cycle-rehearsal.sh`: it makes a throwaway dual workspace with local remotes and no cargo
 project, in a fresh temporary directory by default, runs eleven cycles through these subcommands,
@@ -2377,164 +2142,19 @@ the binary, `vc-x1-dev` by default and `vc-x1` after an install release.
 
 ### rung
 
-A rung's acts, each a subcommand, beside [`cycle`](#cycle)'s stages: a rung is started, its
-review commit made, each fix of the review folded into it, and the draft push approves it, the next
-`rung next` marking it done.
+`vc-x1 rung` runs a rung's acts, beside [`vc-x1 cycle`](#cycle)'s stages, each defined by its
+`--help`:
 
-```bash
-vc-x1 rung next --ver 0.86.0-1      # set the version, then mark the next rung (current)
-vc-x1 rung stop                     # leave it: the marker cleared, the edits kept
-vc-x1 rung commit -s b --body "..." # its review commit, the rung kept (current)
-vc-x1 rung squash -s b              # fold a review's fix into the review commit
-vc-x1 cycle push -s b               # approved: the draft push
-```
+- `vc-x1 rung next`: start the next rung, marked `(current)`, `--ver` bumping the version first.
+- `vc-x1 rung stop`: leave it, the marker cleared and the edits kept.
+- `vc-x1 rung commit`: its review commit, the rung kept `(current)`, and with no cycle in progress,
+  `--title` a commit with no record on a bookmark of its own.
+- `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
 
 The review is of the commit, not the working copy, so the build reviewed names it: a `cargo xtask`
 build's version carries `@-`'s commit id, which each squash rewrites, and `cargo xtask install`
 refuses a build made with edits in `@`. How a review iterates, each fix read as its diff before
 `rung squash` folds it in, is the agent-files' [per-rung flow](AGENTS.md#the-per-rung-flow).
-
-- `next` marks the first rung not done `(current)` in the working copy's `zTOC.md`, refused while
-  a rung is current and when every rung is committed. With `--ver` it first runs the config's
-  `[version] bump`, `{ver}` the version given, from the workspace root, so the dev build under
-  review carries the rung's version, and a bump that fails marks nothing. Without `bump` in the
-  config `--ver` is refused, and the version is bumped by hand. Before the plan's commit it is
-  refused, naming `cycle plan commit`, and `cycle close --squash` for one commit.
-- `stop` clears the marker, the work `@` left as it is.
-- `commit` makes the current rung's review commit, its title the rung's, and the ladder it carries
-  keeps the rung `(current)`. Refused with no rung current, naming `next`, on a rung committed
-  already, naming `squash`, and on the closing, which `cycle close` makes.
-- `squash` folds the working copies into the review commit, as [`squash`](#squash) does, the
-  description kept, after checking that a rung is current and committed, that the work `@-` is its
-  commit, titled as it and the cycle's bookmark on it, that it is not on `origin`, approved and
-  pushed, since a fold would then force the next push, and with `-s b` that the pair is linked both
-  ways, each `ochid:` naming the other half and each `orepo:` the other repo. A change in `@` to the
-  version's line is warned of, the review keeping the version `rung next --ver` set. Any check that
-  fails refuses it with nothing changed. The closing is a rung as the opening is: after `cycle
-  close`, with no cycle in progress, a closed draft's closing at the work `@-`, its bookmark on it,
-  takes a fold the same way, refused once it is on `origin` or the cycle is landed, when the
-  session's tail goes into the next opening.
-
-`commit` commits the working copies by the code [`commit`](#commit) runs, so a dual workspace gets
-the pair, each half stamped with the other's change id, and a plain repo one commit with no
-trailer.
-
-- A work rung is committed under its heading under `#### Rungs`, and gives `--body`, the text or
-  `@PATH`. The opening is the plan's, [`cycle plan commit`](#cycle)'s, and `rung next` refuses
-  before it, naming that.
-- The ladder is rewritten first, the rung kept current and those before it done, so `zTOC.md` at
-  the commit shows the cycle as of it, and it is put back when the commit is not made.
-- The cycle's bookmark is the one advanced, the slug of the title in `## In Progress` or
-  `--bookmark`'s, so no other bookmark on the line moves.
-
-`-s`, `b` by default with an agent repo and `p` without: `b` makes the pair, `w` the work half with
-the agent half left to `push`, and `p` a plain repo's commit. A scope the workspace does not fit, `p` in a dual workspace or `b` in a
-plain repo, is refused. `--push` publishes the rung on the cycle's bookmark, a draft push, and one that would
-be forced, a pushed rung rewritten, is asked about, `--yes` answering. Refused
-before the ladder is written: a rung committed already, which `rung squash` continues, an
-empty work `@`, and a work rung with no body. `--dry-run` prints the descriptions and commits
-nothing.
-
-`cycle close` is refused while a rung other than the closing is current, so a rung is never
-left in flight. `--bookmark` names the cycle's bookmark when it is not the title's slug, and `-R`
-says where.
-
-#### A multi-step
-
-A cycle of several rungs, each reviewed as a local commit and approved by its draft push, then
-closed as a trapezoid and landed:
-
-```bash
-vc-x1 sync -s b                                         # both repos up to date
-vc-x1 cycle plan start "feat: a widget" --ver 0.86.0-0  # the bookmark, the record, the version
-# write the plan in TODO.md: the problem, the solution, the acceptance check, and each work
-# rung a ##### heading under #### Rungs, between the bookends
-vc-x1 cycle ladder                                      # the ladder in zTOC.md, from the headings
-vc-x1 cycle plan commit -s b                            # the opening, the plan under review
-vc-x1 cycle push -s b                                   # approved: the opening's draft push
-
-vc-x1 rung next --ver 0.86.0-1                          # the first rung, (current)
-# do the work, and write what it changed under its ##### heading
-vc-x1 rung commit -s b --body "Why." --body "Solution: how."  # its review commit
-cargo xtask validate                                    # the build names the commit, @-'s
-cargo xtask install                                     # the dev build under review
-# review it, vc-x1 show -s b -r @-; each fix is read as its diff, jj diff, then
-vc-x1 rung squash -s b                                  # folded into the review commit
-cargo xtask validate                                    # a new commit, so a new version
-cargo xtask install                                     # the build to test
-vc-x1 rung squash -s b                                  # approved: the session's tail folded in
-vc-x1 cycle push -s b                                   # and the draft pushed
-
-vc-x1 rung next --ver 0.86.0-2                          # the first rung (done), the next current
-# ... each rung as the first ...
-
-vc-x1 cycle close main -s b                             # a trapezoid, main its first parent
-vc-x1 cycle land main -s b --push                       # landed on main, and published
-```
-
-`rung stop` leaves a rung without committing it, the marker cleared and the edits kept, as when
-other work must come first: a rung inserted ahead of it gets its `##### ` heading, `cycle
-ladder` rewrites the ladder, and `rung next` then starts the first rung not done.
-
-```bash
-vc-x1 rung stop                                         # no rung current, the edits in @ kept
-# insert the rung's ##### heading above it, and set the edits aside if they are not its
-vc-x1 cycle ladder                                      # the ladder with the inserted rung
-vc-x1 rung next --ver 0.86.0-3                          # the inserted rung, (current)
-```
-
-#### A single-step
-
-A cycle of one commit is planned as any cycle, its plan's bookends and one work rung, and made one
-commit by `cycle close --squash`:
-
-```bash
-vc-x1 cycle plan start "fix: a typo" --ver 0.86.1-0  # the bookends, as for any cycle
-# one ##### heading under #### Rungs, between the bookends
-vc-x1 cycle plan commit -s b                                 # the opening
-vc-x1 rung next --ver 0.86.1-1                               # the one rung
-vc-x1 rung commit -s b --body "The typo." --body "Solution: fixed."  # its review commit
-vc-x1 cycle close --squash -s b --body "The typo." --body "Solution: fixed."  # the one commit
-```
-
-The one commit is under the bare cycle title, its record in `## Closed` without `#### Rungs` and
-the ladder `0 (done) <title>`, and `cycle land` lands it. A one-off skips the rung: `plan start`,
-the work, and `close --squash`. The ladder's grammar takes the bookends alone, so a plan of one
-heading, the cycle title, is refused, naming this way.
-
-#### Commits without a cycle
-
-With no cycle in progress, `--title` commits the work `@` verbatim, with no record, onto the
-bookmark on `@-`, which it advances, so a run of them iterates on one bookmark and lands once:
-
-```bash
-vc-x1 rung commit -s b --title "fix: a" --body "..." --bookmark  # fix-a made on @, committed
-vc-x1 rung commit -s b --title "fix: b" --body "..."             # fix-a advanced
-vc-x1 cycle land main -s b --push                                 # the run landed and published
-vc-x1 rung commit -s b --title "fix: c" --body "..." --bookmark --land main --push  # in one
-```
-
-- With no `--bookmark` the commit takes the one bookmark on `@-`, refused with none, several, or
-  `main`, development never done on a target.
-- `--bookmark [NAME]`, the title's slug when bare, makes or moves one first:
-
-  | NAME is | Then |
-  |---|---|
-  | absent | made on `@` |
-  | on `@-` | used |
-  | behind `@-` | moved forward, and said |
-  | sideways or ahead of `@-` | asked, `[y/N]`, `--yes` answering, refused with no terminal |
-  | `main`, or the `--land` target | refused |
-
-- `TODO.md` and `zTOC.md` are left as they are and need not exist, a stale record cleared by hand
-  in a commit of the run. `cycle land <TARGET>` lands the run, the one local bookmark besides the
-  target.
-- `--land <TARGET>` lands the commit in the same invocation, its checks made before the commit,
-  and `--push` then publishes the target. It is refused on a ladder's rung, which `cycle close
-  --land` lands.
-- Every check is made before a bookmark is made or moved: an empty `@`, the version check when the
-  config has `[version]`, and the Land's. With a cycle in progress `--title` is refused, a rung's
-  title being the ladder's.
 
 ### trailers
 
@@ -3145,8 +2765,8 @@ The tool's internal structure (module map, the CLI-args / ops-`Context`+`Params`
 subcommand model, and the two in-flight migrations) is described in
 [ARCHITECTURE.md](ARCHITECTURE.md). Start there to orient.
 
-The agent-facing cycle workflow (opening / commits / closing, the per-rung flow with `vc-x1
-validate`, commit description shape, ochid trailers, pushing) is AGENTS.md's
+The agent-facing cycle workflow (opening / commits / closing, its recipes, the per-rung flow with
+`cargo xtask validate`, commit description shape, ochid trailers, pushing) is AGENTS.md's
 [Cycle protocol](AGENTS.md#cycle-protocol).
 
 Bot-facing conventions are canonical in [AGENTS.md](AGENTS.md) (hard rules + file map), its

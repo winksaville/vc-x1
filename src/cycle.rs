@@ -78,7 +78,9 @@ pub enum CycleCommand {
         does, the bookmark --bookmark's, else the slug of the title or of\n\
         the title the bookends were made under, else the one bookmark above\n\
         the opening, and before the bookmark is made the ladder has no rung\n\
-        done.")]
+        done. A single-step cycle, its one commit under the bare cycle\n\
+        title, is one unlinked rung, and a done rung below one not done is a\n\
+        warning.")]
     Ladder(Where),
 
     /// Say where the cycle stands, changing nothing
