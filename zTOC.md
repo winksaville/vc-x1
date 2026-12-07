@@ -5,8 +5,9 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 ## Ladder
 
 - 0 (done) [agent-files(proposal): v0.3.1 opening](TODO.md#agent-filesproposal-v031-opening)
-- 1 (current) [docs: the rules not yet written are written](TODO.md#docs-the-rules-not-yet-written-are-written)
-- [docs: the proposal's changes match the files](TODO.md#docs-the-proposals-changes-match-the-files)
+- 1 (done) [docs: the rules not yet written are written](TODO.md#docs-the-rules-not-yet-written-are-written)
+- 2 (current) [docs: the proposal's changes match the files](TODO.md#docs-the-proposals-changes-match-the-files)
+- [docs: the README says how to start and how to update](TODO.md#docs-the-readme-says-how-to-start-and-how-to-update)
 - [agent-files(proposal): v0.3.1 closing](TODO.md#agent-filesproposal-v031-closing)
 
 ## The TOC

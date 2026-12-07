@@ -215,512 +215,119 @@ Revised at **docs: a fix is reviewed before its squash** (wink, 2026-12-07):
   `.claude/settings*.json`, `.gitignore` line, and former remote name `winksaville/zc-ring-x1.claude`
   wink's call then.
 
-#### Never rename
-
-- The package keeps its plain name throughout a cycle: Opening step 6 and Land step 1 go, and
-  `versioning.md` Dev artifact name is rewritten around the `[install]` table and the dev root.
-- Land step 4 becomes `vc-x1 build`, a `vc-x1 run -- -V` smoke check, and `vc-x1 install`.
-- Fast and full then differ only by `-- --include-ignored`, the fourteen `dr1_*` tests, and are
-  identical once **dr-1 is built in Rust** drops their `#[ignore]`. What fast becomes is decided
-  then.
-
-##### Why: never rename
-
-The rename's restore at Land changes the closing after its review, by a squash into a pushed
-commit, and Land step 4 names no command.
-
-#### A local commit pair before every push
-
-- Per-rung flow steps 8 and 9 merge, since `commit` pushes what it commits: on the description
-  review's go, `vc-x1 commit -s b --title --body` makes the pair and publishes it. With `--no-push`,
-  or `[commit] push = false`, it keeps the pair local for a look at the commit itself, description
-  and diff together, by `vc-x1 show -s both @-` or gitk, and `vc-x1 push -s b` publishes it after.
-  A fix is edited and folded by `vc-x1 squash -s b`, a description fix by `squash -s b --title
-  --body`.
-- A commit made by hand, a draft below `@` with no description, is described in place by `vc-x1
-  commit -s b -r REV --title --body`, its trailer stamped and its partner made, never by `jj
-  describe`, and `--bookmark` moves the cycle's bookmark onto it past any nearer one.
-- Step 6's work review stays ahead of it.
-- Committing vs pushing is rewritten, `vc-x1 commit` committing both repos, `squash` continuing
-  a rung, and `vc-x1 push` publishing, and `jj.md`'s vc-x1 push section follows.
-- Re-describing: the rule becomes never by hand and never on a published commit, since the pair
-  carries trailers from the start and `squash --title --body` is the sanctioned re-describe.
-
-##### Why: a local commit pair
-
-The last closing's review came after its push, so a change meant a remote rewrite and a
-squash-push in both repos. Made as a pair, both trailers are known at commit and push carries no
-description, so the reviewed commit is the published one. The work review stays first so a
-description is not rewritten while the work still moves.
-
-#### The scope flags in the rules
-
-- **feat: every required argument is a positional** (2026-11-28) made `-s` optional with a
-  default, the agent-files still naming it on every invocation, and each required value a
-  positional, the bookmark verbs and `trailers update` among them, so the items below stand as the
-  invocations' history, the forms they name now refused. Its landmark's `## Closed` holds the
-  decisions.
-- Every `vc-x1` invocation in the agent-files carries its scope: `sync -s b` at the sync points,
-  `commit -s b`, `squash -s b`, `push -s b` in the per-rung flow, and `squash-push -s a` for the
-  user's squash-push, replacing `--scope=both` and `-R <agent-dir>`.
-- Every argument is a flag, no positional: `commit -r REV`, `push -r REV --bookmark NAME`, and
-  `squash-push --bookmark NAME`. The rule itself goes in **feat: one cycle flow, plan, rungs,
-  close** (wink, 2026-11-21), these commands' flags staying. Step 9's `vc-x1 commit -s b --title
-  --body`, At rest's `squash-push -s a`, and `jj.md`'s vc-x1 push section's opening were brought
-  current in this copy by **feat: push, commit, and squash-push take flags only**, the invocations
-  alone, the Committing vs pushing rewrite still this proposal's.
-- The rest of the commands too, by **feat: the other commands take flags only**: `versioning.md`'s
-  adoption names `agent-files copy --from` and `diff --from`, and `hooks.sh`'s guard test names
-  `install --dev`, `build-dev`, `install-dev`, and `run-dev` being `build`, `install`, and `run`
-  with `--dev` now. A rule that says `install-dev` says `install --dev`.
-- And then by profile, by **feat: build, install, and run take --profile**: `--dev` retired to
-  `--profile dev`, so `hooks.sh`'s guard test names `install --profile dev`, and a rule that says
-  `install-dev` or `install --dev` says `install --profile dev`. The `[build]` and `[install]` keys a
-  rule might name are `commands`, `dir`, and the `[profile.<name>]` tables.
-
-##### Why: the scope flags
-
-`-s` is required on the write commands and `sync` once **feat: vc-x1 commit, install, and run-dev**
-lands, so the rules' invocations must carry it or fail.
-
-#### The closing is a trapezoid or linear, and converts
-
-- A multi-step cycle closes as a trapezoid by default or as linear on request, the closing commit
-  carrying the shape, so nothing is reshaped at Land.
-  - `vc-x1 commit --closing <BM|REV>`, naming the cycle's tip, onto the trunk, `--land`'s bookmark
-    or `[cycle] trunk`, `main` when absent, makes the closing in the shape `--shape
-    <trapezoid|linear>` names, else the `.vc-config.md` key `[cycle] closing-shape`, else
-    trapezoid, and prints which decided.
-  - Trapezoid is the merge of the trunk and the ladder's tip. Linear is a plain commit on the
-    ladder, so the trunk carries one commit per rung, the shape the rules called keep separate,
-    renamed.
-  - The key is the project's preference, so each adopter sets its own, and one that sets nothing
-    keeps the trapezoid.
-  - Either converts to the other while the closing is a draft, before Land, by re-parenting the
-    same closing: its change id, trailer, and, with the trunk unmoved, its tree are kept.
-- Land is sync, then `commit --closing <BM|REV> --land [TRUNK]`, the fast-forward and the push,
-  then `vc-x1 install`. To test the closing before it is published, it is made without `--land`,
-  its release build, the candidate, installed off the PATH by `vc-x1 install --dir <DIR>` and
-  tested by its path, and the candidate lands it, `<DIR>/vc-x1 land -s b --onto <TRUNK>`, and
-  installs itself, `<DIR>/vc-x1 install`. The fast-forward lands the tree tested, so `cmp
-  <DIR>/vc-x1` with the installed binary finds no difference, and the plain `vc-x1` is replaced
-  only by what is on the trunk. The bookmark deleted is the one `--closing` names, or for a revision its
-  current or nearest parent bookmark above the trunk, several refused with the list, and the
-  branch's other bookmarks are left and named as merged. The trapezoid recipe goes,
-  Close-out step 5 keeps the user's choice, the key its default, and carries it out by the flag,
-  and `jj.md` Close-out shapes names the two shapes and why squash is not a shape.
-
-- The shape's name: with one rung the figure is a triangle, wink's observation (2026-10-20), so
-  "trapezoid" names one case. The tool calls the operation `merge` and the result the merge
-  close-out, and the rules' text could follow. `commit --closing` merges into the trunk as it is
-  now, a bookmark read where it points, so a `main` that moved during the cycle no longer stops Land
-  for a rebase. A linear closing cannot join a moved trunk without rewriting the reviewed ladder, so
-  its Land refuses one.
-
-##### Why: a trapezoid by default, linear on request
-
-The trapezoid keeps every rung reachable while `git log --first-parent` reads one commit per cycle,
-and it joins a moved trunk. Some prefer a straight history, which linear gives, and the choice is
-made at the closing, so the shape is in the commit that was reviewed rather than a reshape at Land
-made after it. Converting is cheap while the closing is a draft, so the choice is never final
-before Land.
-
-#### A cycle's shape is its branch's commit count
-
-- [Cycle shape](AGENTS.md#cycle-shape)'s "A ladder that shrinks to one rung still closes as a
-  ladder" goes: a branch with one commit above the trunk, the opening alone, is a single-step cycle,
-  and `commit --closing <BM|REV>` finalizes that commit in place, the bare cycle title replacing the
-  opening's, while more commits get the closing commit. Every closing names its tip, by the cycle's
-  bookmark or a revision, `@-` the common one, and the count reads the branch, so there is no bare
-  form, and `--dead-end` always makes the closing commit.
-- Any commit on any line closes: a tip that is not `@-` is closed by a detour, `@` moving onto it
-  and returning after, and the commits above it stay as they are.
-- A parent wrong after the fact is fixed with `vc-x1 reparent`, never by closing again.
-- Every cycle starts with `commit --opening`, a single-step cycle included: its bookmark is created
-  and pushed at the trunk, and its one commit begins as the opening, the work squashed into it. So
-  Opening step 2, the bookmark's creation and publication by `jj git push`, is `commit --opening`'s,
-  and the step names it.
-- The closing's title and body may be left out: the cycle title is read from the opening, and the
-  body comes from `.vc-config.md`'s `[closing] body`.
-
-##### Why: the commit count
-
-The tool tells the shapes apart by counting, with no title to read, and a cycle need not decide its
-shape before its first commit: it is single-step until a second commit makes it a ladder.
-
-#### A commit body is two plain paragraphs
-
-- The problem, then the solution opening "Solution:", ending with the pointer to the record where
-  it is at that commit, "See details in TODO.md.", no bullets, and the rung subsection the full
-  account: the entry **A commit body is an intro and a pointer to the record** in `## Todo`, its
-  rule, specimens, and
-  subsection change. The bookends stay pointers, "Opens the cycle ..." and "Closes the cycle ...",
-  with the same pointer after them.
-- Decided here: the solution's list, a local trial since **feat: a rung is reviewed as a local
-  commit, its version naming it** (wink, 2026-12-06), the sentence followed, when the commit does
-  several things, by a list of them, a few words an item, in the same `--body`. Kept to v0.3.1 if
-  that cycle likes it, then made final or dropped, `no bullets` above going with it.
-
-##### Why: two paragraphs
-
-A `git log` reader gets what was wrong and what was done in two sentences, and the breakdown is
-written once, in the record, rather than twice.
-
-#### Ladder labels from `[0]`
-
-- `notes.md` and the `cycle-model.md` specimen number the ladder's reference labels from `[0]`.
-
-##### Why: labels from zero
-
-Each label then equals its rung's version suffix.
-
-#### A rung may run the acceptance check
-
-- Close-out step 1 says a rung may run it and the closing records the result.
-
-##### Why: a rung may run it
-
-Some checks run only mid-ladder, as in **fix: a missing fixture fails instead of passing**.
-
-#### Dead-end cycles defined
-
-- A cycle abandoned after its opening pushed still closes and lands. Its closing, titled with the
-  cycle title plus " dead-end closing", keeps what is worth keeping, reverts the rest, and records
-  what was tried, why it stopped, and what replaces it, then lands as a trapezoid like any closing.
-- The title cap does not bind the suffix (wink, 2026-10-20).
-- In `AGENTS.md` Close-out, `jj.md` Close-out shapes, and `prose.md`'s bookend titles.
-- Open: whether a dead end's Land releases its bare version or reverts to the last release.
-- First run: **test: the tests build the dr-1 fixture**, closed 2026-10-20.
-
-##### Why: dead ends land
-
-The cycle's agent-repo commits are on `main` and their `ochid:` trailers name its work-repo rungs,
-so dropping the bookmark would leave them naming nothing, and landing keeps every rung reachable.
-
-#### Only push publishes
-
-- A bare `vc-x1 commit`, with or without `--land`, and `vc-x1 land`, which is exactly like it, are
-  local and need no approval. `vc-x1 push`, exactly like `commit --push`, publishes and needs approval
-  unless `--yes`, wink's (2026-10-30). `squash-push` publishes too.
-- `[commit] push` goes, so no workspace setting changes what a bare `commit` does.
-- `land --push` and `commit --land --push` publish in one step, as `commit --push` does, and delete
-  the published bookmark on `origin`, built in **feat: improve trailers**.
-- Open: the approval's mechanism. We think it is the Bash hook sending what publishes to the
-  permission prompt, since an agent can type `--yes` as easily as anything else. And a bare Land's
-  deletion of a published bookmark, which is itself publishing, so `land` deletes the local one and
-  `delete-bookmark` the remote one today, wink's preference being that `push` does.
-
-##### Why: only push publishes
-
-A local commit can be reworked and a push cannot easily be taken back, so the safe act is the one
-done by doing nothing, and publishing has one place to gate.
-
-#### A cycle stays local until its Land
-
-On trial, from **feat: improve trailers**, wink's (2026-10-30), and the cycle of record if
-that cycle's Land works. A new cycle type, for every cycle and not that one alone.
-
-- Every commit is the work half alone, made and kept local: `commit -s w`, the opening's bookmark
-  created and not pushed. The agent `@` is neither committed nor pushed before the Land, so
-  its change id holds for the whole cycle.
-- The work review stays on every commit. The description review goes, wink's (2026-10-30), since a
-  local description can still be changed before the Land. Approval per push reduces to one go, the
-  Land's.
-- The Land commits the agent `@` first, one `ochid:` per work commit, sets each work commit's `ocid:`
-  to its SHA and each `pcid:` to its parent's new SHA, trees unchanged, all on the machine. `push -s b --bookmark <TRUNK>` then pushes
-  the agent repo first and the work repo after. It folds nothing into the agent commit, so the SHA
-  every `ocid:` names holds, and what arrives after it rides the next cycle's agent commit.
-- Each rung's `ochid:` is the same agent change, so it stays right when the Land commits it, and only
-  `ocid:` and `pcid:` are written then.
-- No `squash-push -s a`: At rest's item 2 goes, and "clean" means the work `@` is empty, the agent's
-  `@` being the session's data and no finding, as [Acquaint](AGENTS.md#acquaint) says.
-- A single-step cycle is the same with one commit.
-- A rung that changes the code ends with `vc-x1 install --profile dev`, after validate, wink's
-  (2026-10-30), so the next rung runs the code just reviewed.
-- The sections it rewrites: Opening step 2, the per-rung flow's step 9, Committing vs pushing, At
-  rest, Before any push, and Land. It replaces **A local commit pair before every push** above, a
-  rung no longer making a pair, and Every cycle starts with `commit --opening` holds with the
-  bookmark local.
-- Open:
-  - One machine: a local cycle cannot move between machines or survive a lost disk. We think an
-    explicit backup push of the work bookmark answers it, and that runs into the rule that what is
-    published names nothing unpublished, and into the Land rewriting those commits.
-  - Shared repos: **Cycles in a shared repo, by fork and pull request** needs a branch pushed before
-    anything lands, so stamping and publishing are separate steps of the Land.
-  - One large agent commit: a cycle's whole transcript in one commit nears the limit **fix: snapshot
-    fails on a file the size limit refused** dealt with, and `lookup` gets less precise per rung.
-  - The published form: publishing per rung stays for a cycle someone wants visible while it runs,
-    so this is the default and not the only form.
-
-##### Why: local until the Land
-
-The Land is where the decision is, so one approval belongs there. Nothing published can name a rung,
-so reshaping a ladder costs nothing, and the agent commit made first lets every commit link to it, a
-SHA included. The first cycle run this way changed its ladder several times at no cost.
-
-#### Work commits link by URL
-
-From **feat: improve trailers**, wink's (2026-11-01). In [ochid
-trailers](agent-data/jj.md#cross-repo-linking-ochid-trailers), and **No hand-written trailers** with
-it, which now names `vc-x1 commit`:
-
-- `ochid: <chid>` is the partner's change id in the other repo, a bare id on both sides. Published
-  `/<chid>`, `/.claude/<chid>`, and `<repo-url>#<chid>` stay valid.
-- A work commit also links by URL: `ocid: <agent-repo-url>/commit/<sha>` the agent commit, and `pcid:
-  <work-repo-url>/commit/<parent-sha>` each parent, one line per parent in parent order, the trunk first
-  on a trapezoid. An agent commit carries `ochid:` alone, so the work-repo is the root of the record.
-- The URL is from `origin`, normalized to https, or `file:///<path>` for a local one. `--no-url-trailer`
-  leaves the links out.
-- The agent commit is made first. `commit -s b` then stamps its real SHA, and `commit -s w` stamps
-  `.../commit/xxxx` until a push or a Land makes it. Nothing folds into a commit an `ocid:` names, so `squash` and `push`
-  leave it, and the journal rides the next agent commit.
-- The count is per agent commit, one `ochid:` per work commit it covers, so a local cycle's Land makes
-  one agent commit naming them all.
-- A trailer `vc-x1` does not stamp is kept on a rewrite, so `custom.md` may add its own.
-- `vc-x1 trailers update` moves a range of commits to today's form, and a Land refreshes the links
-  by the same pass.
-
-##### Why: work commits link by URL
-
-An `ochid:` always means the other repo, so a label or URL in it told a tool nothing, and a change id
-survives a rewrite where a URL can go stale. Keeping the URLs on the work commit makes the work-repo
-the durable root: lose the agent-repo and only context goes. A commit cannot hold its own SHA, so a
-parent's is what names the work-repo at a real commit, and it still says where a forked commit came
-from.
-
-#### A local cycle's record may be reworked
-
-- [Cycle-record](AGENTS.md#cycle-record) gains: while a cycle's work commits are local and its agent
-  `@` is neither committed nor pushed, an earlier commit's record may be reworked. By default it is
-  unnecessary, a later rung revising the record, and it is permissible when the error is significant,
-  a word left to the judgment of whoever is reading, with no test fixed, wink's (2026-10-30).
-- A reworked commit's tree is validated again, since no validation saw it.
-- Once published, Never amended and Re-describing hold as they do. No backfill keeps its own subject,
-  that a rung carries no `[[N]]` placeholder, no SHA, and no version.
-
-##### Why: reworking is permitted and not expected
-
-Nothing published names a local commit, so a rework breaks no link. Each commit's ladder is the plan
-as it stood then, and seeing it change has value, so reworking stays the exception.
-
-#### Warn rather than refuse
-
-- Open, asked and unanswered (2026-10-24): wink's principle "warn rather than refuse", for a check
-  whose failure may be a legitimate shape rather than a mistake, possibly a rule in
-  `agent-data/code.md` beside the unwrap alert.
-- Its uses so far, in `commit`: a title ending " closing" without `--closing` is warned about, a
-  draft below `@-` and a closing with no bookmark are kept local with a line saying why, and a
-  closing is never refused for an empty `@`.
-
-##### Why: warn rather than refuse
-
-We think a refusal of a legitimate shape sends the user to raw `jj`, which the tool exists to
-retire, where a warning names what was done and leaves it reviewable before the push.
-
-#### Continuation notes go in the closing
-
-- Close-out step 7's notes are written before the closing commit, which carries them, so the
-  work-repo is clean from the Land on and At rest's "both `@` empty" holds at the restart. A fact
-  known only after the Land is not written: the note names what the next session checks, `main`
-  at the closing, the bookmarks gone, the installed version's commit, and machine-local evidence,
-  a `cmp` or the Land's output, lives in the agent-repo, published by the user's `squash-push -s
-  a` after `/exit`. Provisional, on trial from **feat: vc-x1 land**.
-
-##### Why: notes in the closing
-
-Notes written after the Land have no clean home: a commit after it puts a non-cycle commit on the
-trunk after the hard stop, and a squash into the closing rewrites the landmark just landed and
-verified. The cost, notes written before the Land they describe, suits a close-out.
-
-#### The exit-status rule is one form, and hooks guard it
-
-- Working practices' Exit status becomes one form, the command under test bare and last, `set -o
-  pipefail` first when piped, and the Rules index lists it and One command per invocation.
-- The set carries its Claude Code hooks, `agent-data/bash-guard.sh`, `bash-allow.sh`, and
-  `inhibit-sleep.sh`, with `agent-data/hooks.sh check|install|test`. Acquaint gains a step 2,
-  Hooks, the check, the install the user's.
-- `bash-allow.sh` names this family's commands and `inhibit-sleep.sh` needs systemd, so an adopter
-  may carry other hooks, and `hooks.sh`'s lists are its own. From **feat: a hook enforces the
-  shell rules**.
-
-##### Why: hooks guard the rule
-
-The rule was broken through a whole session with nothing failing, and a deny at the moment of the
-slip is the one fix that does not rely on remembering it.
-
-#### Land is the sequence, and `vc-x1 land` its integrate step
-
-- Land stays the rules' word for the whole sequence that makes a cycle permanent: sync, integrate,
-  install. `vc-x1 land` names the command alone, its integrate step: `--onto` fast-forwarded and
-  pushed and the cycle's bookmark deleted, with no sync and no install. A rule writes "Land" for the
-  sequence and `vc-x1 land` for the command, and never one for the other.
-- Land is onto the trunk, `[cycle] trunk`, `main` when absent, where the rules now assume `main`:
-  Terminology, Sync's "Land syncs", Close-out step 6, and `jj.md`'s Land.
-- `vc-x1 land --onto` a bookmark that is not the trunk, a stack of cycles landing together, is the
-  command and not the sequence: nothing is installed, and the cycle is permanent only when it
-  reaches the trunk.
-
-##### Why: two names for two things
-
-`vc-x1 land` integrates onto any `--onto` and leaves the install to `vc-x1 install`, while the rules'
-Land also installs and assumes `main`, so a reader of either takes the word to mean what the other
-does. Installing only from the trunk keeps the rule above, that the plain `vc-x1` is replaced only
-by what is on the trunk.
-
-#### Scratch files have a durable sibling
-
-Wink's (2026-11-02). Where a thing goes is decided by whether it can be reproduced:
-
-- `tmp/`: disposable, cleared at any time.
-- `tmp-durable/`, gitignored beside it: what we would rather not lose and can reproduce, the index of
-  **lookup builds an index that correlates the two repos** being the example.
-- `notes/`: what must last, committed and pushed. It holds no pointer into `tmp-durable/`.
-- Code set aside: a jj commit with a local bookmark, so either of us can address it, never a patch
-  file. Unplanned work's "sets those edits aside as a patch" changes to this, and the bookmark is not
-  pushed.
-- Working practices' Scratch files says so, and the set's `.gitignore` guidance gains the line.
-
-##### Why: a durable sibling
-
-`rm ./tmp/*`, wink's cleanup, took two set-aside patches a continuation note still named, we think on
-2026-10-30, and another took three trial scripts on 2026-11-02. A commit survives a cleanup and rebases
-with the work, where a patch's context moves. An index costs a rebuild to lose, so it stays out of
-`tmp/`, and being reproducible it needs no commit.
-
-#### New repos start from an adopter's rules
-
-- This cycle writes `scripts/vc-dr-apply.sh`, which applies vc-x1's set and skeletons to a bare
-  dual workspace, **vc-dr-apply.sh applies vc-x1's rules to a dual workspace**, and the
-  Terminology's "template repository is still to come" becomes that: a new repo starts from an
-  adopter's set.
-- The source is the adopter's working copy by default, what it has not committed included, and
-  `--landed` takes its trunk's, wink's (2026-11-04) in `v0.3.1-2`, where `-1` said committed and
-  landed.
-- Its acceptance check includes making the repo exploring the io_uring interface with the script,
-  from vc-x1's `main` after the Land, so the first repo made from v0.3.1 is its test.
-
-##### Why: an adopter's rules
-
-vc-x1 carries the set already, so a template repo is a second copy to keep in step. The working
-copy by default, since the rules being worked on are what a test repo is made to try, and `wt6`
-got `v0.3.0` from `main` when `v0.3.1-2` was the one in use, wink's finding (2026-11-04).
-
-#### At rest leaves the tail for the next push
-
-- Once a work commit's `ocid:` names the agent commit's SHA, that commit is frozen: squashing the
-  session's tail into it changes its SHA, and every `ocid:` naming it dangles. So At rest's second
-  step, the user's `vc-x1 squash-push -s a`, goes. What the transcript gains after the final push,
-  the push's tool result, the "Published", a recap, stays in the agent `@`, and the next push commits
-  it as a commit of its own.
-- push's agent half never folds the journal into a commit a work commit's `ocid:` names.
-
-##### Why: the tail stays
-
-A squash after the push rewrites the commit the links point at, wink's finding (2026-11-03).
-
-#### Every unpublished rung's ocid is real before it is published
-
-- `vc-x1 push -s b` commits the agent `@` and pushes it, then rewrites every unpublished work commit's
-  `ocid:` to that commit's SHA and its `pcid:` to its parent's, oldest first, each tree checked
-  unchanged, as `vc-x1 trailers update` does, and then publishes the bookmark, one command doing all
-  of it. It replaces "each agent commit's SHA is carried by exactly one work commit, the last it
-  names" in the cycle **feat: close, land, and push compose with testing**.
-- `v0.3.1-1` writes it as the three commands that do it today, `commit -s a --covers`, `trailers
-  --update`, and `push -s b`, and one command doing all three, its own name and not an overloaded
-  `push`, wink's preference (2026-11-03), as proposed and not built.
-
-##### Why: every link resolves
-
-A rung left at `xxxx` links nothing, and rewriting commits no one else has, their trees unchanged,
-costs only their SHAs, wink's (2026-11-03).
-
-#### The user decides when each side commits and publishes
-
-- **A cycle stays local until its Land** becomes the default and not a rule: the user decides when
-  the agent side is committed and when either side is published, at any rung, for a backup, a move
-  between machines, or someone else to see it, and every push still takes its own approval.
-- Any mix of work and agent commits is valid, N:M, wink's (2026-11-02), 1:1 and N:1 the common ones:
-  `commit -s b` makes a 1:1 pair, `commit -s w` rungs then `commit -s a --covers <REVSET>` or the Land
-  make N:1, and several agent commits naming one work commit make 1:M. The rule is the links, not the
-  ratio: a work commit's `ochid:` names each agent change it pairs with, an agent commit's names each
-  work commit it covers, and an agent commit whose SHA an `ocid:` names is never folded into.
-- Its "no `squash-push -s a` or `commit -s b` before the Land" goes, and "approval per push reduces
-  to one go, the Land's" with it.
-
-##### Why: the user decides
-
-The user is always in control, wink's (2026-11-03): the per-rung pairs came first, the local cycle
-after, and neither is the only shape, so the rules say what each shape needs rather than choosing one.
-
-#### Step 8 names the bookends
-
-- The per-rung flow's step 8 names `--opening` for the opening and `--closing <BM|REV>` for the
-  closing beside the plain `commit -s w`.
-
-##### Why: the bookends
-
-The `wt5` agent opened and closed by the step without tripping, wink's finding (2026-11-03), but a
-step that names one form leaves the other two to be found elsewhere.
-
-#### The user chooses the dev build
-
-- `versioning.md`'s **Run your own build** becomes **Which build runs**: when the dev build is newer
-  than the plain name, the session asks whether to run it, and otherwise runs the plain name.
-
-##### Why: the user chooses
-
-A dev build left from an earlier cycle is older than the plain name installed at its Land, and
-running it by rule runs stale code, wink's (2026-11-04). In the agent-files rather than `custom.md`,
-since a default is simpler than an exception.
-
-#### The record stays in TODO.md, and zTOC.md indexes it
-
-- The trial's files retire, [Retired record files](notes/README.md#retired-record-files), and the
-  cycle-record and continuation notes stay in `TODO.md`, as the agent-files said all along.
-- `zTOC.md` is new, in [zTOC format](agent-data/notes.md#ztoc-format), which `notes.md` adds. The
-  Terminology, the Cycle-record's Life, and the Close-out name it, and `vc-dr-apply.sh` ships its
-  skeleton.
-- In `TODO.md` the ladder's references were `[0]` to `[49]` and the rest started at `[50]`, which
-  **The ladder lives in zTOC.md alone** made moot, its references leaving `TODO.md`.
-- `vc-x1 commit --closing` moves the block within `TODO.md` and resets the ladder, with no
-  `[record]` table.
-
-##### Why: one record file and an index
-
-Why the trial's files retire is in their entry, wink's (2026-11-04). A default is simpler than a
-table naming files, and a ladder that owns its numbers moves without renumbering.
-
-#### The ladder lives in zTOC.md alone
-
-- The ladder, each rung with its marker, is `zTOC.md`'s one copy, linking across to the rung
-  subsections, which a `#### Rungs` heading holds in the In Progress block, in [The In Progress
-  block](agent-data/notes.md#the-in-progress-block) and [zTOC
-  format](agent-data/notes.md#ztoc-format).
-- Its links are inline, `- N (marker) [<title>](TODO.md#<slug>)`, the version suffix and the marker
-  first so they read down their columns, wink's (2026-11-04), and it is one list with no `#
-  References` beside it, and **Ladder labels from `[0]`** no longer applies.
-- The per-rung flow marks and flips it there, the opening writes it in place of the last cycle's,
-  the closing keeps it so the landmark holds it, and acquaint reports from it. `vc-x1 commit
-  --closing` no longer touches `zTOC.md`.
-
-##### Why: one ladder that can be clicked through
-
-Two copies kept in step by hand drift, and zed's markdown preview follows a link to another file but
-not one within the same file, so only `zTOC.md`'s could be followed, wink's (2026-11-04).
+#### What v0.3.1 changes from v0.3.0
+
+Written at **docs: the proposal's changes match the files** from the diff of `AGENTS.md` and
+`agent-data/` against **agent-files(proposal): v0.3.0**, replacing the changes gathered draft by
+draft, which named commands later drafts replaced, `commit --opening`, `commit --closing`, `land`,
+and a cycle kept local until its Land. Each change names where it is, and its why is in
+`rationale.md` under the mirrored heading.
+
+#### The cycle is run by vc-x1's stages
+
+- `vc-x1 cycle` and `vc-x1 rung` make every commit of a cycle: `cycle plan start` makes the
+  bookmark and the record, `cycle plan commit` the opening, `rung next`, `rung commit`, and `rung
+  squash` each work rung, `cycle close <target>` the closing, and `cycle land <target>` its
+  integration. **Commit by the tool** replaces **Push commits**, a bare `jj commit` kept for local
+  saves. In [Cycle shape](AGENTS.md#cycle-shape), [Committing vs pushing](AGENTS.md#committing-vs-pushing).
+- [Recipes](AGENTS.md#recipes) lists each shape's commands in order, a command defined by its
+  `--help` and a task by `CONTRIBUTING.md`.
+
+##### Why: the stages
+
+A rule naming raw jj steps left the pair, the trailers, and the bookmark to the agent's care, and
+each was got wrong at least once. The tool carries them, so the rules name what to do, not how.
+
+#### The shape is said at the end
+
+- **One commit or a ladder** replaces **Shape at the first push**: `cycle close <target>` makes a
+  trapezoid by default, `--linear` a plain closing, and `--squash` one commit, the agent side
+  re-pointed so every `ochid:` resolves. A closed draft converts by `--squash`. The trapezoid recipe
+  in `jj.md` goes, the command doing it. In [Cycle shape](AGENTS.md#cycle-shape) and `jj.md`'s
+  Close-out shapes.
+- A dead end closes and lands, `cycle close <target> --dead-end`, keeping what is worth keeping and
+  recording what was tried.
+- Terminology gains Target, the bookmark a cycle lands on, named on each command and never assumed.
+
+##### Why: at the end
+
+Nothing about a cycle's shape is known at its first push, and a count guessed early was wrong as
+often as right. A dead end's agent commits name its rungs, so dropping the bookmark would leave
+them naming nothing.
+
+#### A rung is reviewed as a local commit, then pushed
+
+- The per-rung flow's review is of a local commit, its dev build installed, a fix read as its diff
+  before `rung squash` folds it, then validated and tested. The approving word says what follows,
+  "commit" stopping and "go" or "continue" starting the next rung. In
+  [The per-rung flow](AGENTS.md#the-per-rung-flow).
+- **Pushed by default**: each approved commit is draft-pushed, the approval covering it, and the
+  user's word makes a cycle local. Terminology gains Draft push and publish, and **Hard stop after
+  the publish** replaces **Hard stop after the final push**, a draft push stopping nothing.
+- **The ladder is the tool's**: `zTOC.md` holds the ladder, made from the rung headings, `rung
+  next` marking `(current)` and the commits `(done)`, so no marker is typed. `notes.md` gains
+  [zTOC format](agent-data/notes.md#ztoc-format), the record staying in `TODO.md`.
+- **The version is the project's**: `--ver` runs the config's `[version] bump`, and vc-x1 never
+  writes a version.
+
+##### Why: a local commit
+
+The build reviewed then names the commit reviewed, and a fix's diff is read before it changes the
+commit, so what is approved is what is pushed. A draft push gets a copy off the machine after
+every step, and a stop after it bought nothing.
 
 #### The project's layer is CONTRIBUTING.md
 
-- `AGENTS.md` gains `## CONTRIBUTING.md` and its rule: a committed `CONTRIBUTING.md`, required
-  beside `TODO.md` and `zTOC.md`, holds the project's tasks, `## Tasks`, and what its agents read,
-  `## Agents`, read at acquaint after `custom.md`, which overrides it. The two headings are fixed,
-  so the agent-files link them, and `vc-dr-apply`'s base skeleton starts one. Added in the draft `v0.3.1-15` by **docs:
-  CONTRIBUTING.md names the project's tasks**.
+- A committed `CONTRIBUTING.md` is required, `## Tasks` naming the commands that validate and
+  install, cited by name, and `## Agents` what an agent reads beyond the set, read after
+  `custom.md`. In [CONTRIBUTING.md](AGENTS.md#contributingmd).
+- `custom.md` is committed or ignored, the user's choice, and still read first and overriding.
 
-##### Why: what every clone needs is committed
+##### Why: the layer
 
-`custom.md` is gitignored, so what a project asked of every session was lost on a fresh clone, a
-session on fwlaptop unable to send a message (wink, 2026-11-16), and the agent-files cannot name one
-project's commands.
+What every clone needs was in `custom.md`, one machine's, and a fresh clone lost it.
+
+#### The dev build and the release build
+
+- The package never renames: the dev build installs as `<name>-dev` beside `<name>`, before a
+  rung's review, and the release build only by install release after the Land. **Dogfood**: a cycle
+  that changes the tool it runs runs its own dev build, strongly recommended. In
+  `versioning.md`'s [Dev artifact name](agent-data/versioning.md#dev-artifact-name).
+
+##### Why: never rename
+
+The rename's restore at Land changed the closing after its review.
+
+#### Working practices
+
+- **One command per invocation**, **Exit status**, and **Long output** join the Rules index, the
+  command under test run bare and last, `set -o pipefail` when piped, and a long run's output kept
+  in `tmp/last.log`.
+- The hooks are in the set, `bash-guard.sh` denying the masks it can see, `bash-allow.sh` skipping
+  the prompt for `cargo`, `jj`, and `vc-x1`, and `inhibit-sleep.sh`, installed by `hooks.sh`, which
+  the acquaint checks.
+- Scratch files gain `tmp-durable/`, for what can be reproduced and would rather not be lost.
+
+##### Why: the practices
+
+Each was a mistake made more than once: a masked exit status read as a pass, and a truncated log
+read as the whole.
+
+#### Smaller rules
+
+- **vc-x1, then jj, never git**, replacing **jj, not git**: a raw jj write in a cycle is a vc-x1
+  gap, read-only jj kept.
+- A term is defined once, at a line's start (`prose.md`), and `jj.md` defines `REV` and `REVSET`.
+- The continuation notes are `_None._` at a closing by default, a note kept only for state recorded
+  nowhere else.
+- A cycle-record may be reworked while a draft, and the acceptance check may run in a rung.
+- Set, Adopter, and Proposer: a repo starts by `vc-x1 init --from <adopter>`, the set listed by its
+  `file-set.toml`, `vc-dr-apply.sh` remaining until v0.3.2, and there is no maintainer.
+- An adoption is `agent-files copy --from` and `diff --from`.
+
+##### Why: the smaller rules
+
+Each is in `rationale.md` under the section it changes.
 
 #### Not in it
 
@@ -807,8 +414,31 @@ why:
 
 ##### docs: the proposal's changes match the files
 
-Each `####` change checked against the files and reconciled, and a change with its why for each
-draft since `v0.3.1-15`.
+The 26 `####` changes gathered draft by draft named commands later drafts replaced, so rather than
+patch each, they are written again from the diff of `AGENTS.md` and `agent-data/` against v0.3.0:
+seven changes, each with its why, under **What v0.3.1 changes from v0.3.0**. The Rules index's
+renames and additions, Terminology's new terms, and each file's new sections are all named.
+
+- A Todo's link to the removed **Work commits link by URL** points at `jj.md`'s Cross-repo
+  linking, where `orepo:` now is.
+- `file-set.toml`'s comment called `custom.md` local, against the rule that committing it is the
+  user's choice: it says ignored by default, the `.gitignore` line kept.
+
+##### docs: the README says how to start and how to update
+
+Inserted at wink's word (2026-12-07), the cycle being documentation's: the README has no overview
+that takes a reader from nothing to a first cycle, and Build and install names no tool to install.
+
+- What to install first, each with a link to its install page: jj, at the version vc-x1's jj-lib
+  wants, the Rust toolchain, and git, and that `xtask` is a crate of the workspace run through a
+  cargo alias, nothing to install.
+- Getting started: `vc-x1 init --from <adopter>` making both repos and copying the set, what the
+  workspace then holds, and a first one-off cycle to its Land.
+- Updating after an install, both senses: vc-x1 itself, a sync and install release, and a
+  workspace's agent-files, `agent-files diff --from` and `copy --from`.
+- vc-x1's own choice, Rust and xtask, kept apart from an adopter's, whose tasks its
+  `CONTRIBUTING.md > ## Tasks` names.
+- What `init` needs beyond jj is checked, not assumed, and each step is run before it is written.
 
 ##### agent-files(proposal): v0.3.1 closing
 
@@ -5700,7 +5330,7 @@ own directory) are separate traversals over the same three values today, and fou
   rules where there were two, which is the surface the change exists to shrink.
 - The gain is not identical configs: a file has to know where it sits, so one line always differs.
   The gain is that it is one named line and the rest of the table is shared.
-- Related: [Work commits link by URL](#work-commits-link-by-url). An anchored `[repos]` would let a
+- Related: `orepo:`, [Cross-repo linking](agent-data/jj.md#cross-repo-linking-ochid-trailers). An anchored `[repos]` would let a
   trailer prefix be derived rather than the constant it is now.
 
 ## Closed
