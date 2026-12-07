@@ -2386,8 +2386,8 @@ vc-x1 cycle push -s b               # approved: the draft push
 
 The review is of the commit, not the working copy, so the build reviewed names it: a `cargo xtask`
 build's version carries `@-`'s commit id, which each squash rewrites, and `cargo xtask install`
-refuses a build made with edits in `@`. A review iterates as: edit, `rung squash`, `cargo xtask
-validate --fast`, `cargo xtask install`, review.
+refuses a build made with edits in `@`. How a review iterates, each fix read as its diff before
+`rung squash` folds it in, is the agent-files' [per-rung flow](AGENTS.md#the-per-rung-flow).
 
 - `next` marks the first rung not done `(current)` in the working copy's `zTOC.md`, refused while
   a rung is current and when every rung is committed. With `--ver` it first runs the config's
@@ -2448,12 +2448,12 @@ vc-x1 cycle push -s b                                   # approved: the opening'
 vc-x1 rung next --ver 0.86.0-1                          # the first rung, (current)
 # do the work, and write what it changed under its ##### heading
 vc-x1 rung commit -s b --body "Why." --body "Solution: how."  # its review commit
-cargo xtask validate --fast                             # the build names the commit, @-'s
+cargo xtask validate                                    # the build names the commit, @-'s
 cargo xtask install                                     # the dev build under review
-# review it, vc-x1 show -s b -r @-, and fix what the review finds
-vc-x1 rung squash -s b                                  # each fix folded into the review commit
-cargo xtask validate --fast                             # a new commit, so a new version
-cargo xtask install
+# review it, vc-x1 show -s b -r @-; each fix is read as its diff, jj diff, then
+vc-x1 rung squash -s b                                  # folded into the review commit
+cargo xtask validate                                    # a new commit, so a new version
+cargo xtask install                                     # the build to test
 vc-x1 rung squash -s b                                  # approved: the session's tail folded in
 vc-x1 cycle push -s b                                   # and the draft pushed
 

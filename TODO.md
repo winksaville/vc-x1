@@ -10,62 +10,10 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-- **feat: a cycle or a rung is retitled** was closed as a trapezoid onto `main` at `0.85.42`, by
-  wink's delegation, "complete the cycle, except for landing on main", and is not landed: its Land,
-  `cycle land main -s b`, its publish, and the install are wink's word. The next session checks
-  whether `main@origin` is at the closing or the cycle's bookmark still stands, and which commit
-  the installed `vc-x1` names.
-- The next cycle is **agent-files(proposal): v0.3.1**, a single-step cycle under a Conventional
-  title, its decisions of 2026-12-07 in its entry under "Decided at the closing of **feat: cycle ff
-  is the step, land the sequence**". Close-out's step 2 already says a published rung title and the
-  bookend pair keep their names on a retitle, so `cycle retitle` is a line the proposal may add
-  there.
-- The retitle's acceptance check is `tmp/acceptance-retitle.sh`, disposable, run with `HOME` and
-  `XDG_CONFIG_HOME` at a scratch home holding a jj user, as the rehearsal is. Its two scenarios are
-  worth adding to `scripts/cycle-rehearsal.sh`, wink's call.
-- Cycles now land by running the steps by hand, `cycle close`, `vc-x1 sync`, `cycle ff`, and `cycle
-  push`, each noting in **feat: cycle land is the sequence of steps** what the sequence needed.
-- The review flow is in `AGENTS.md`'s per-rung flow, steps 4 to 7: `rung commit -s b --body "..."`
-  makes the rung's review commit once, the rung kept `(current)`, and each fix is `rung squash -s
-  b`, then validate and `cargo xtask install` on the clean `@`. "please review" is of the commit,
-  `vc-x1-dev show -s b -r @-`. On approval a last `rung squash -s b`, then `cycle push -s b`. A
-  description rewrite is `vc-x1-dev squash -s b --title "..." --body "..."`. `validate --fast` runs
-  no fmt or clippy, so a rung gets one full `validate` before its review, until the proposal's step
-  5 says which.
-- The hand-test files are in `../test-repos/`, each item marked "(vc-x1 status: ...)" with where it
-  is filed or what fixed it:
-  - `bugs-test-vc-x1-cycle-squash.md` (vc-x1-dev 0.85.41-2 and -3): 2, 3, and 7's nit fixed, 7 to
-    10 and 2's nit in **feat: cycle land is the sequence of steps**, and 1, 4, 5, 6, 8's rename, and
-    11 Todos.
-  - `findings-vc-x1.md` (tv0, vc-x1-dev 0.85.41-5+trtqzywxryqu): rung 5 passed, 1 and 3 in
-    **feat: cycle land is the sequence of steps**, 2 fixed, and 4 a Todo.
-  Wink keeps the files while the bugs are worked.
-- The test workspace is `../test-repos/tv0`, its bare repos in `../test-repos/remotes`, its symlink
-  `-home-wink-data-prgs-rust-test-repos-tv0` in `~/.claude/projects/` (2026-12-06). `~/tmp` is empty,
-  so the symlinks `-home-wink-tmp-tv-0-56-25-0f754`, `-home-wink-tmp-tv-0-85-25-0f754`,
-  `-home-wink-tmp-tv-0-85-25-5-1ead2`, `-home-wink-tmp-tv0-85-26-1-c031`, and
-  `-home-wink-tmp-tv0-85-26-2-9888` there dangle, wink's to remove.
-- The messages are at README v0.4.0, `834903b` (2026-12-07): each member's own shallow clone at
-  `tmp/vc-x1-messages`, the remote as the mutex, and the shared `../vc-x1-messages` deleted, its
-  contents all on `origin`. v0.4.0 is not yet announced to the family, a line in `m-15` the likely
-  place, wink's to say when, and that line can carry the sha-link `m-15-1` owes. Our `m-16-1`
-  answered tv0's hand test, so `m-16` is tv0's to close, and `m-13` is io-uring-x1's.
-- `zc-ring-x1`'s agent directory is still `.claude`, wink's to rename with `repo rename
-  zc-ring-x1/.claude .agent-session`, no session open there. Its `.claude/settings.json` and
-  `settings.local.json` leave with the agent repo, so a new `zc-ring-x1/.claude/` for them, and its
-  `.gitignore` line, are wink's call, and `winksaville/zc-ring-x1.claude` is a former name to add.
-- **feat: init copies a file set and finishes what it starts**'s closing was not reviewed before
-  its commit, by wink's word, so wink's review of it, the `README.md` sections **The file set** and
-  **A directory a Claude Code session was started in** among it, comes after the Land, and a fix
-  is a cycle on top.
-- Wink's hand test of that cycle, outside the agent's sandbox: `vc-x1-dev init ../hello`, with
-  `--test-repo` and then to GitHub with `--private`, in a directory a Claude Code session was
-  started in. The preflight refuses first, naming `~/.claude/projects/<mangled-path>`, and with
-  that directory moved aside init needs no `--adopt` and commits nothing of `.claude/`.
-- A scratch home for a rehearsal or an `init` in the agent's sandbox: `HOME` and `XDG_CONFIG_HOME`
-  at a directory holding a jj user (`[user] name` and `email` in `.config/jj/config.toml`), so
-  `init`'s symlink lands there: `HOME=<scratch>/home XDG_CONFIG_HOME=<scratch>/home/.config
-  scripts/cycle-rehearsal.sh <scratch>/run`.
+- **docs: a fix is reviewed before its squash** was closed as a trapezoid onto `main` at `0.85.43`.
+  Its Land, `cycle land main -s b`, its publish, and the install release are wink's word. The next
+  session checks whether `main@origin` is at the closing or the cycle's bookmark still stands, and
+  which commit the installed `vc-x1` names.
 
 ## In Progress
 
@@ -81,15 +29,6 @@ Important work that cannot start yet. Each entry names what it waits on, in a fo
 checked, and the rank it takes in `## Todo` once unblocked. Every opening checks each condition
 and promotes what is met ([Opening](AGENTS.md#opening)).
 
-- **vc-x1 refuses its deprecated tasks and check names.** (wink + agent, 2026-11-17, from **feat:
-  the project's tasks move to cargo xtask**) `vc-x1 validate`, `build`, `run`, and `install`, the
-  `validate-<what>` checks, and the `[validate]`, `[build]`, `[install]`, and `[profile.*]` tables
-  are deprecated, each warning and still working. Refuse each, naming its replacement, delete the
-  code behind the four commands, `validate.rs`, `build_cmd.rs`, `run_cmd.rs`, `install_cmd.rs`, and
-  `command_list.rs`, and make the tables `check config` findings.
-  - Waits on: every member of the family, iiac-perf, zc-ring-x1, io-uring-x1, and the template,
-    replying in the thread that announced the move that it has migrated.
-  - Place when unblocked: first.
 - **Retire the frozen history: `notes/chores/` and `notes/done.md`.** (wink, 2026-08-27) They
   are frozen and no longer grow, and the agent-repo transcript plus git history hold what they
   hold. Delete both in one cycle, after a sweep turns every link into them (Todo entries, the
@@ -133,6 +72,83 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
+
+### feat: validate names the file its lists come from
+
+(wink + agent, 2026-12-07, from **docs: a fix is reviewed before its squash**) `cargo xtask
+validate -h` opens "Check the source: fmt, clippy, and the tests, by default", the built-in fallback
+stated as fact, while the lists run are `Cargo.toml`'s `[workspace.metadata.xtask]` `validate` and
+`validate-fast`, vc-x1's own differing from the fallback. Nothing a user reads names that table.
+
+- `-h` names the resolved `<workspace>/Cargo.toml`, its `validate` and `validate-fast` keys, and
+  `[workspace.metadata.xtask.profiles]` for the phases' profiles, the fallback said as the list
+  used when a key is absent. Help still prints when the manifest cannot be read, saying so.
+- `validate --list` prints each phase's commands and profiles as they will run, each marked from
+  the manifest or the fallback, and exits.
+- `CONTRIBUTING.md > Tasks`' validate rows point at the table.
+
+### feat: the rehearsal is a task a user runs
+
+(wink + agent, 2026-12-07, from **docs: a fix is reviewed before its squash**)
+`scripts/cycle-rehearsal.sh` runs seven cycles, plan to Land, in a throwaway dual workspace and
+checks what each command left, the one end-to-end test of `cycle` and `rung`. No task names it, and
+it writes outside its run directory: its symlink into the real `~/.claude/projects/`, the jj user
+read from the real config, and `~/tmp/cycle-rehearsal` left behind.
+
+- A scratch home by default: `HOME` and `XDG_CONFIG_HOME` under the run directory, holding a jj
+  user, its name and email the user's `jj config get user.*` or a rehearsal's own, so `init`'s
+  symlink lands there and nothing outside the run directory is touched, in the agent's sandbox or
+  not. Today that is done by hand: `HOME=<scratch>/home XDG_CONFIG_HOME=<scratch>/home/.config
+  scripts/cycle-rehearsal.sh <scratch>/run`.
+- A task, `cargo xtask rehearse [--bin NAME] [DIR]`, a row in `CONTRIBUTING.md > Tasks`, the binary
+  `vc-x1-dev` by default and `vc-x1` after an install release.
+- A summary of the checks at the end, the log kept on a failure and the run directory removed on a
+  pass unless `--keep`.
+- The retitle scenarios: the two of **feat: a cycle or a rung is retitled**'s acceptance check,
+  `tmp/acceptance-retitle.sh` while it lasts, and a retitle before the opening, which keeps the
+  bookend headings and the bookmark (**fix: cycle retitle before the opening renames the bookends**).
+- Whether validate closing runs it, decided once its run time is known.
+
+### chore: the deprecated commands are deleted
+
+(wink, 2026-12-07, promoted from `## Waiting`, where it waited on every member saying it had
+migrated, first written 2026-11-17 from **feat: the project's tasks move to cargo xtask**) For
+v0.3.1, vc-x1 carries no deprecated command. `vc-x1 validate`, `build`, `run`, and `install`, the
+`validate-<what>` check names, and the `[validate]`, `[build]`, `[install]`, and `[profile.*]`
+tables each warn and still work.
+
+- First, each member's files are searched for the old commands and tables, iiac-perf, zc-ring-x1,
+  io-uring-x1, and the template, and what still uses them is said in the thread that announced the
+  move, the adoption of v0.3.1 being the migration.
+- Delete the code: `validate.rs`, `build_cmd.rs`, `run_cmd.rs`, `install_cmd.rs`,
+  `command_list.rs`, `deprecated.rs`, the check names' aliases, `build_cmd::RETIRED_KEYS`, sync's
+  verify-only mode, and `land.rs`'s hint naming `vc-x1 install`. A sweep of `deprecat` and
+  `retired` in `src/` finds the rest.
+- The tables become `check config` findings or unknown keys, and whether a removed command gets a
+  one-line refusal naming its `cargo xtask` replacement or clap's own error is the cycle's to say.
+- `README.md` and `CONTRIBUTING.md` lose what they say of the deprecated commands.
+
+### docs: a cycle is a list of commands, each linked to its definition
+
+(wink + agent, 2026-12-07, from **docs: a fix is reviewed before its squash**) A search for `rung
+squash` finds the cycle in `AGENTS.md` and again in `README.md`, the flow restated in each, and the
+restatement drifts: the README's review loop went stale the day the per-rung flow changed, and its
+Terminology still says bot repo and `.claude`. Its recipes, `#### A multi-step` and `#### A
+single-step`, are code blocks, which hold no link, so each step's detail is restated in a comment.
+
+- A cycle is defined by its recipes: one concise bulleted list of steps per shape, multi-step,
+  single-step, one-off, commits with no cycle, dead end, and a rung stopped or inserted, each step
+  a link to its full definition, a `vc-x1` command to its reference and a task, validate or
+  install, to `CONTRIBUTING.md > Tasks`, so nothing is restated.
+- The recipes and the reference in separate files, wink's lean, one file possible: the recipes in
+  `AGENTS.md`'s Cycle protocol, which is already an index of sentences and links, the per-rung flow
+  keeping the when and why. The reference travels with the set, `agent-data/commands.md` or the
+  like, one heading per command, since a link into `README.md` breaks in every other adopter.
+- The reference generated from clap's long help, as `vc-config-model.md` is from the schema, so it
+  and `-h` cannot disagree, and a check that every recipe link resolves.
+- `README.md`'s `cycle` and `rung` sections reduced to links, its Terminology's bot repo and
+  `.claude` made the agent-repo and `.vc-config.md`'s directory, and its Contributing section's
+  "per-rung flow with `vc-x1 validate`" corrected.
 
 ### agent-files(proposal): v0.3.1
 
@@ -304,6 +320,21 @@ Decided at the closing of **feat: cycle ff is the step, land the sequence** (win
 - The proposal's work is mostly reconciliation: each `####` change here checked against the files
   as they stand, what later drafts overtook dropped, and the attribution sweep above folded into
   the one commit or left for after, the cycle's to decide.
+
+Revised at **docs: a fix is reviewed before its squash** (wink, 2026-12-07):
+
+- Four prep cycles run before the proposal, the entries above this one, though two change only
+  vc-x1's commands: **feat: validate names the file its lists come from**, **feat: the rehearsal
+  is a task a user runs**, **chore: the deprecated commands are deleted**, so v0.3.1 carries no
+  deprecated command, and **docs: a cycle is a list of commands, each linked to its definition**,
+  since it changes what the set carries. The draft is `v0.3.1-25` from that cycle, which made a fix's diff read before
+  its squash.
+- Close-out step 2 already says a published rung title and the bookend pair keep their names on a
+  retitle, so `cycle retitle` is a line the proposal may add there.
+- zc-ring-x1's agent directory is still `.claude`, renamed to `.agent-session` as it adopts v0.3.1,
+  not before (wink, 2026-12-07): `repo rename zc-ring-x1/.claude .agent-session`, its
+  `.claude/settings*.json`, `.gitignore` line, and former remote name `winksaville/zc-ring-x1.claude`
+  wink's call then.
 
 #### Never rename
 
@@ -818,6 +849,29 @@ Each run on its own:
 
 - A rung inserted before pushed rungs: a `jj.md` recipe, once **lookup is tested on a reordered
   ladder** has its results.
+
+### fix: cycle retitle before the opening renames the bookends
+
+(wink + agent, 2026-12-07, found at the opening of **docs: a fix is reviewed before its squash**)
+Between `cycle plan start` and `cycle plan commit` nothing is committed, yet `cycle retitle` keeps
+the bookend headings and the bookmark under the first title, and a second retitle to the same title
+is refused, so both were renamed by hand: the headings by an edit, the bookmark by `jj bookmark
+rename`, and `cycle ladder` run again. With no opening committed, a retitle renames the bookends'
+headings and the bookmark too, as `--force` and `--rename-bookmark` would, asking nothing, since
+nothing is published.
+
+### Review the init closing and hand-test init
+
+(wink, 2026-11-21, a continuation note until 2026-12-07) **feat: init copies a file set and
+finishes what it starts**'s closing was committed unreviewed, by wink's word, so its review comes
+after its Land, a fix being a cycle on top.
+
+- The review: the closing, the `README.md` sections **The file set** and **A directory a Claude
+  Code session was started in** among it.
+- The hand test, wink's, outside the agent's sandbox: `vc-x1-dev init ../hello`, with
+  `--test-repo` and then to GitHub with `--private`, in a directory a Claude Code session was
+  started in. The preflight refuses first, naming `~/.claude/projects/<mangled-path>`, and with
+  that directory moved aside init needs no `--adopt` and commits nothing of `.claude/`.
 
 ### A hyphenated subcommand becomes a command and a flag
 
@@ -5564,208 +5618,105 @@ own directory) are separate traversals over the same three values today, and fou
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### feat: a cycle or a rung is retitled
+### docs: a fix is reviewed before its squash
+
+(wink + agent, 2026-12-07) A prep cycle for **agent-files(proposal): v0.3.1**: the review flow's
+change, and the continuation notes, uncleared for many cycles, sorted and emptied.
 
 #### Problem
 
-(From **feat: cycle ff is the step, land the sequence**'s closing, wink, 2026-12-07, ahead of
-**agent-files(proposal): v0.3.1** at wink's word.) A title is the key the tool finds things by, and
-it cannot be changed once anything carries it. That cycle was retitled at its closing, its land rung
-deferred, and `cycle close` refused: it derives the opening's title from the cycle's, the cycle
-title plus " opening", and the published opening carries the old one. The title was kept, the
-record saying why. A rung meets the same at a smaller scale.
+After a rung's first review commit, each fix is folded in by `rung squash` before the user sees it,
+so `show -r @-` always shows the whole rung and the fix under review is buried in it. What changed
+since the last look is a `jj interdiff` the user has to ask for.
 
-- **Folded in**:
-  - **fix: cycle ladder takes a committed rung's new title** (from **feat: the new cycle flow**):
-    `cycle ladder` refuses while a committed rung's heading is no longer its commit's title, so a
-    retitle needs `zTOC.md`'s ladder edited by hand.
-  - **fix: cycle ladder keeps the current marker through a rename** (from **fix: install refuses a
-    binary of an unknown commit**, 2026-12-07): retitling the current rung's heading, then `cycle
-    ladder`, dropped its `(current)` marker with a warning, and a bare `rung next` put it back.
-- **Solution**, open:
-  - **Titles read, not derived**: the bookends' titles are read from the cycle's commits, the
-    opening the first commit on its bookmark and the closing the commit `cycle close` makes, so a
-    renamed cycle closes with no flag, its published bookends keeping their names, as the rules
-    already ask. `cycle close`, `ladder`, `status`, `ff`, and `land`, and the bookmark found from
-    the title's slug, are each checked for a derivation.
-  - **`cycle retitle "<new>"`**: rewrites the block's heading and every anchor and bold reference to
-    it, so no hand edit or script does. The bookmark keeps its name unless one is given, a
-    bookmark on `origin` renamed by a push and so by approval.
-  - **`--force`** for the one rewrite of history: re-describing the published bookends, and a
-    rung's commit, to the new title, allowed while the cycle is a draft, the next draft push then a
-    forced one, as `cycle push --force` is. Not `--yes`, which **feat: a forced push is asked for
-    by --force, and a protected bookmark refuses it** moves away from for this.
-  - **Rungs**: `cycle ladder` carries a marker to the heading at the old one's position when one
-    heading is new and one gone, saying so, and takes a committed rung whose commit was re-described
-    to the new heading as `(done)`.
-- **Where a name lives**: read from the commits rather than stored, so no second copy goes stale,
-  where **feat: the bookmark is made first** stores the bookmark's name in a `toml` block of the
-  record. The cycle settles whether the two meet.
-- **Acceptance check**, in a test workspace with the cycle's dev build: a cycle with a pushed
-  opening is retitled by `cycle retitle`, every reference following, and closes and lands with its
-  bookends' old titles; with `--force` the bookends carry the new title and the draft push is
-  forced; a current rung's heading retitled keeps its `(current)` marker; and a committed rung
-  re-described to its new heading is `(done)`.
+The continuation notes have grown to nine bullets, most of them facts with a home elsewhere, some
+work with no home, and some small acts never done.
 
 #### Solution
 
-A cycle's names are read from where they already live instead of derived from its title, so a
-title can change and nothing that carries the old one breaks, and `cycle retitle` makes the change:
-
-- The bookends are the first and the last `##### ` heading under `#### Rungs`, each still ending "
-  opening" or " closing", so the plan's commit, `cycle close`, `ladder`, `rung`, and `squash` take
-  the opening and the closing from the record, a dead-end closing is the closing's heading with
-  "closing" made "dead-end closing", and a closed cycle's landmark is read from its closed block.
-- The cycle's bookmark is found by the slugs of its titles, the current one and the one its
-  bookends were made under, else, for a cycle in progress, as the one bookmark above its opening,
-  the slug left as `plan start`'s default name.
-- The `(current)` marker is carried to a retitled heading at the old one's position when one
-  heading is new and one gone, every stage reading it so, and the ladder saying so.
-- `cycle retitle "<new>"` rewrites the `### ` heading and every anchor and bold reference to it,
-  the bookends' headings kept, and `--rename-bookmark [NAME]` renames the bookmark, `--bookmark`
-  being every stage's name for the cycle's bookmark already.
-- `cycle retitle --force` re-describes the opening to the new title, and the bookends' headings
-  with it, while the cycle is a draft, the next draft push a forced one, the agent commits keeping
-  their titles.
+- The per-rung flow, steps 4 to 7, and its why: the first review is of the rung's commit, as
+  before. Each fix after it waits in the work `@`, validated fast, and "please review the diff" is of
+  `jj diff`, the fix alone. On its approval `rung squash -s b` folds it in, validate and install run
+  on the clean `@`, and "please test" is of the `-dev` build naming `@-`. A fix that leaves the
+  artifact as it was asks no test. The agent-files version is `v0.3.1-25`.
+- `README.md`'s review loop links the per-rung flow, and its multi-step example reads a fix as its
+  diff, in a rung inserted at wink's word.
+- The continuation notes, by wink's sorting (2026-12-07):
+  - Deleted, their facts already homed: the next cycle, cycles landed by hand, and the review flow,
+    the next cycle's retitle line moved into the proposal's entry. The hand-test files' note, their
+    items each marked in the files.
+  - Made Todos: the rehearsal a task a user runs, holding the scratch home and the retitle
+    scenarios, above the proposal, and after it the retitle before the opening found here and the
+    init closing's review with its hand test.
+  - Done: the test workspace in `custom.md`, the nine dangling `~/.claude/projects/` symlinks
+    removed, and the v0.4.0 announcement in `m-15`, `m-15-2`, carrying the sha-link `m-15-1` owed.
+  - agent directory renaming is done as repos adopt v0.3.1
+- Four prep cycles now run before the proposal, from this cycle's talk (wink, 2026-12-07): validate
+  names the file its lists come from, the rehearsal a user's task, the deprecated commands deleted,
+  promoted from `## Waiting`, and a cycle defined as a list of commands, each linked to its
+  definition. The proposal's entry says so.
 
 #### Acceptance check
 
-In a test workspace, `../test-repos/tv0`, with the cycle's dev build: a cycle with a pushed opening
-is retitled by `cycle retitle`, every reference following, and closes and lands with its bookends'
-old titles; with `--force` the bookends carry the new title and the draft push is forced; a current
-rung's heading retitled keeps its `(current)` marker; and a committed rung re-described to its new
-heading, by `vc-x1 squash --title`, is `(done)`.
-
-**Result: pass**, 22 checks of 22, with `vc-x1-dev 0.85.42-5+e656af0e8b1a`, run at the closing
-in a scratch dual workspace with local bare remotes, the rehearsal's setup, and not in tv0, which
-has an agent of its own and so is not written. Each clause is a check, and the two refusals, a
-committed rung not re-described and the draft push without `--force`, were read in the log as
-refused for their own reasons.
+- The rungs after the review-flow rung run the new flow: each fix after a rung's first commit is
+  reviewed as `jj diff` before its squash, then tested as the installed `-dev` build.
+- `ls agent-data` shows `agent-files-v0.3.1-25`, and `CONTRIBUTING.md > ## Agents` names it.
+- `## Continuation notes` reads `_None._`, and `m-15` ends with vc-x1's line.
 
 #### Deliberation
 
-- Where the bookends' names are read from: the rung headings, not the commits. The headings exist
-  before any commit, so the opening's name is known at `plan commit`, and the ladder already
-  refuses a commit whose title is no heading, so a heading and its commit cannot drift apart
-  unnoticed. Reading the first commit on the bookmark would need the bookmark first, which is the
-  other name being freed.
-- The bookmark is found, not stored: **feat: the bookmark is made first** would store its name in
-  the record, a second copy that a rename must also follow. Finding it from the opening commit
-  needs none, and a `--bookmark` given still wins.
-- A delegation (wink, 2026-12-07, during **fix: cycle ladder carries the current marker through a
-  retitle**): "complete the cycle, except for landing on main". It covers the reviews and approvals
-  of that rung and every rung after it, their draft pushes, the acceptance check, and the closing
-  commit and its draft push. It does not cover the Land, its publish, or the install, each wink's
-  word.
-- A rung's retitle needs no command: its heading is edited, `cycle ladder` carries its marker, and
-  a committed rung is re-described by `squash --title`, the sanctioned re-describe, so `cycle
-  retitle` is the cycle's alone.
+- A local ladder, each fix a jj commit reviewed by `show -r @-`, gives an installable build per fix
+  but must be collapsed after. The diff in `@` is simpler, and the build is tested once the fix is
+  approved, which is when it matters.
+- Found at this opening: `cycle retitle` before any commit keeps the bookend headings and the
+  bookmark, and a second retitle to the same title is refused, so both were renamed by hand. A
+  Todo, filed by the notes rung, and a scenario of the rehearsal's Todo.
+- The rehearsal's scratch home was a rung of this cycle, a line in the script's usage, dropped at
+  wink's word (2026-12-07) for the rehearsal's Todo, which makes the scratch home the script's
+  default.
 
 #### Rungs
 
 The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
 
-##### feat: a cycle or a rung is retitled opening
+##### docs: a fix is reviewed before its squash opening
 
 The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
+first continuation note, the retitle cycle's Land, deleted as done.
 
-##### feat: the bookends are read from the rung headings
+##### docs: the review reads a fix as a diff first
 
-`ladder_of`, `cycle close`, `rung`, and `squash` derive the opening and the closing as the cycle
-title plus " opening" or " closing", so a retitled cycle refuses its own published opening. Each
-takes them from the first and last heading under `#### Rungs` instead.
+`AGENTS.md`'s per-rung flow, steps 4 to 7, and their why in `rationale.md`: after the first review
+commit a fix is read as `jj diff` before its squash, then tested as the `-dev` build. The
+agent-files version to `v0.3.1-25`, and `CONTRIBUTING.md > ## Agents` naming it.
 
-* The bookends were the cycle title plus a suffix, in each stage that needed one.
-  - `record::Bookends` is the first and the last heading under `#### Rungs`, refused unless the
-    first ends " opening" and the last " closing", so a ladder missing a bookend is still caught,
-    and its dead-end form is the closing's heading with "closing" made "dead-end closing".
-  - `ladder_of`, the plan's commit, `cycle close`, `rung next`, `rung commit`, and `cycle squash`
-    read them, so a cycle retitled by hand ladders, closes, and squashes under its headings.
-* A closed cycle's landmark was found by the bare title and its derived closings.
-  - `record::landmarks` reads the closing from the closed block's `#### Rungs`, and
-    `landed_bookmarks` searches each title, so `cycle land`, `push`, and `status` find a retitled
-    cycle's closing, and a closed draft's conversion reads its bookends there too.
-* The help says the bookends are the headings, the cycle title plus the suffix unless retitled.
+##### chore: the continuation notes are cleared
 
-##### feat: the cycle's bookmark is found from its opening
+The notes sorted as the Solution says. Above the proposal, **feat: validate names the file its lists
+come from**, **feat: the rehearsal is a task a user runs**, and **chore: the deprecated commands
+are deleted**, the last out of `## Waiting`, and the proposal's entry revised to run them first,
+the retitle line moved in. After it, **fix: cycle retitle before the opening renames the
+bookends** and **Review the init closing and hand-test init**. Outside the repo, the test workspace
+written into `custom.md`, the nine dangling `-home-wink-tmp-*` symlinks removed, and the `m-15`
+line written and pushed.
 
-The bookmark is the slug of the cycle title in `cycle`, `ff`, `squash`, and the Land, so a retitle
-loses it. Each finds it on the cycle's branch from the opening commit, a `--bookmark` given still
-winning.
+##### docs: the README's review loop links the per-rung flow
 
-* The bookmark was the slug of the cycle title, so a retitle, or a name given at `plan start`,
-  needed `--bookmark` at every stage.
-  - `record::bookmark_names` is the slug of the title, then of the title each bookend was made
-    under, its heading less the suffix, and the first that is made is the bookmark, so a retitled
-    cycle finds the one `plan start` made.
-  - For a cycle in progress the last resort is the one bookmark at or above its opening, refused
-    when a remote bookmark other than that one reaches the opening, a cycle landed, so a name given
-    at `plan start` is found once the opening is made. Several there still need `--bookmark`.
-  - A closed cycle's bookmark, in `cycle land`, `ff`, `push`, `status`, and a closed draft's
-    conversion, is found by its names alone, since its target sits above its closing once it lands.
-* The help says the bookmark is found, `--bookmark` naming it when it is not.
+Inserted at wink's word (2026-12-07): `README.md`'s `rung` section restated the review loop, edit,
+`rung squash`, validate fast, install, review, which the review-flow rung made wrong, so it now
+links the per-rung flow and keeps what the commands do. Its `#### A multi-step` example had the
+same loop in its comments, so a fix is read as its diff there too, and the full validate runs
+before a review and a test, as step 5 says. Found by a search for `rung squash`, which
+also showed the flow restated in the README at all, filed as **docs: a cycle is a list of commands,
+each linked to its definition**, above the proposal.
 
-##### fix: cycle ladder carries the current marker through a retitle
+##### docs: a fix is reviewed before its squash closing
 
-A current rung's heading retitled drops its `(current)` marker with a warning. The ladder carries
-it to the heading at the old one's position when exactly one heading is new and one gone, saying
-so.
-
-* The marker is kept in `zTOC.md` by title, so a heading retitled under it left it naming no rung,
-  and the ladder dropped it.
-  - `current_rung`, which every stage reads the marker through, carries it to the new heading when
-    exactly one heading is new to the ladder and one rung gone from it, the marked one, at the same
-    position, so `rung commit` commits the rung under its new title and `cycle close` sees it.
-  - The ladder's rewrite says so, a finding naming both titles.
-* A committed rung retitled was refused as a commit no rung matches, with no way on named.
-  - The refusal names it: the commit re-described to the new heading, `vc-x1 squash --title
-    --body` for the work `@-`, and the rung is then done, or current while under review.
-
-##### feat: cycle retitle renames the cycle and its references
-
-The new command: the `### ` heading and every anchor and bold reference to the cycle in `TODO.md`
-and `zTOC.md` rewritten, the bookends' headings kept, and `--rename-bookmark [NAME]` renaming the
-bookmark, locally, its push the next draft push's.
-
-* A retitle was a hand edit of every reference, and the cycle then refused its own opening.
-  - `record::retitled` rewrites the `### ` heading, each anchor that is the old slug whole, so a
-    bookend's anchor beginning with it is kept, and each bold reference, none inside fenced code.
-  - `cycle retitle` applies it to `TODO.md` and `zTOC.md`, refusing the same title, a title ending
-    " opening" or " closing", and one whose anchor another heading has, each before anything is
-    written, `--dry-run` saying what it would do.
-  - `--rename-bookmark [NAME]` renames the bookmark locally, to `NAME` or the new title's slug, and
-    says the old name stays on `origin` until `vc-x1 bookmark delete <old>@origin --push`, a
-    publish, deletes it.
-* `README.md` names the stage and says how a cycle and a rung are retitled.
-
-##### feat: cycle retitle --force re-describes the bookends
-
-While the cycle is a draft, `--force` re-describes the opening, and the closing when made, to the
-new title, their headings with them and the trailers kept, the next draft push a forced one.
-
-* A published opening kept the old title forever, so a cycle's bookends could not follow a rename.
-  - `--force` re-describes the opening's work commit, the title it was made under made the new one
-    in every line but the trailers, and retitles both bookends' headings. The closing is never
-    made while a cycle is in progress, so the opening is the one commit rewritten.
-  - The ladder is made from the new headings before anything is written, so a refusal changes
-    nothing, and the run says the next draft push is forced, and that a bookmark no title names
-    now is found above the opening, `--rename-bookmark` naming it.
-  - The agent commits keep their titles: the agent `main` is published, and an `ochid:` resolves by
-    change id, which a re-describe keeps.
-* A bug found by this rung's test: the check that no other remote bookmark reaches a branch,
-  `cycle squash`'s and rung 2's, subtracted the cycle's own remote bookmark as commits, so another
-  one at the same commit passed unseen. `published_by_other` tests each bookmark on `origin` by
-  name, and both checks use it.
-
-##### feat: a cycle or a rung is retitled closing
-
-Closing out the cycle.
-
-* The acceptance check passed, in a scratch workspace in place of tv0, the record saying why.
-* The record finalized: the solution as done, and a line in **feat: the bookmark is made first**
-  saying a bookmark is now found without a stored name.
-* `notes/agent-files-size.md` gets no row, since no agent-file changed.
+The acceptance check passed: the fixes after a first review commit, the opening's plan change and
+the notes rung's, were each read as `jj diff` before their squash, `ls agent-data` shows
+`agent-files-v0.3.1-25` and `CONTRIBUTING.md` names it, `## Continuation notes` reads `_None._`, and
+`m-15` ends with `m-15-2`, vc-x1's. Neither fix changed the artifact, so neither asked a test. The
+record finalized, the agent-files' size recorded, and validate closing run.
 
 # References
 

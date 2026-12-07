@@ -65,6 +65,7 @@ since its note is prose.
 | 2026-12-02 | feat: push only publishes | 10 | 2119 | the draft `v0.3.1-23`: a push only sends bookmarks, "clean" at rest is the work `@` alone, and the agent names what it pushes, `AGENTS.md` 6 more, and `jj.md` 11 more for what a push does, a body as wrapped paragraphs, the Land's publish with no fold, and `REV` and `REVSET` defined; `custom.md`'s 10 where the last column read 9 is this machine's local file, no cycle's change, and the why 6 lines in `rationale.md`, out of the total |
 | 2026-12-04 | feat: validate by phase, install apart from Land | 10 | 2130 | a local change on the draft `v0.3.1-23`, its column updated in place: the Land is sync, integrate, and publish, install a task of its own after it from the build validate closing passed on, Close-out gaining an Install step, and the steps reflowed, `AGENTS.md` 10 more, `jj.md` the same length, and `versioning.md` 1, and the why 6 lines in `rationale.md`, out of the total |
 | 2026-12-07 | feat: cycle ff is the step | 10 | 2170 | the draft `v0.3.1-24`: a rung is reviewed as a local commit, the per-rung flow's steps 4 to 7 rewritten for `rung commit`, `rung squash`, and the approval as the draft push, `AGENTS.md` 10 more, `commit-model.md` 23 for the solution's list, a local trial with `prose.md`'s 5, and `cycle-model.md` 2 for the markers, and the why 14 lines in `rationale.md`, out of the total |
+| 2026-12-07 | docs: a fix is reviewed before its squash | 10 | 2182 | the draft `v0.3.1-25`: a fix after a rung's first review commit is read as its diff before its squash, then tested, the per-rung flow's steps 4 to 6, `AGENTS.md` 5 more; `custom.md`'s 7 more, its Local paths, is this machine's local file, no cycle's change, and the why 7 lines in `rationale.md`, out of the total |
 
 Per file for the three most recent rows, newest on the left, the window sliding at each close-out
 so the earlier history is in the commits. A column is labeled by the set version it carries, the
@@ -73,17 +74,17 @@ landings before the set was versioned relative to the first version (`- v0.1.0` 
 its own row above. A cell in angle brackets, `<543>`, is a file the total leaves out, shown so a
 reader sees what it costs, and an empty cell is a file that was not in the set that landing.
 
-| File | v0.3.1-24 | v0.3.1-23 | v0.3.1-22 |
+| File | v0.3.1-25 | v0.3.1-24 | v0.3.1-23 |
 |---|---:|---:|---:|
-| AGENTS.md | 655 | 645 | 629 |
-| custom.md | 10 | 10 | 9 |
+| AGENTS.md | 660 | 655 | 645 |
+| custom.md | 17 | 10 | 10 |
 | agent-data/code.md | 90 | 90 | 90 |
-| agent-data/commit-model.md | 64 | 41 | 41 |
-| agent-data/cycle-model.md | 146 | 144 | 144 |
-| agent-data/jj.md | 361 | 361 | 350 |
+| agent-data/commit-model.md | 64 | 64 | 41 |
+| agent-data/cycle-model.md | 146 | 146 | 144 |
+| agent-data/jj.md | 361 | 361 | 361 |
 | agent-data/notes.md | 193 | 193 | 193 |
-| agent-data/prose.md | 400 | 395 | 395 |
-| agent-data/rationale.md | <954> | <940> | <928> |
+| agent-data/prose.md | 400 | 400 | 395 |
+| agent-data/rationale.md | <961> | <954> | <940> |
 | agent-data/session-lock.md | 43 | 43 | 43 |
-| agent-data/versioning.md | 208 | 208 | 207 |
-| total | 2170 | 2130 | 2101 |
+| agent-data/versioning.md | 208 | 208 | 208 |
+| total | 2182 | 2170 | 2130 |
