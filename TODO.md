@@ -10,57 +10,7 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-- The next cycle is **agent-files(proposal): v0.3.1**, a single-step cycle under a Conventional
-  title, its decisions of 2026-12-07 in its entry under "Decided at the closing of **feat: cycle ff
-  is the step, land the sequence**". Close-out's step 2 already says a published rung title and the
-  bookend pair keep their names on a retitle, so `cycle retitle` is a line the proposal may add
-  there.
-- The retitle's acceptance check is `tmp/acceptance-retitle.sh`, disposable, run with `HOME` and
-  `XDG_CONFIG_HOME` at a scratch home holding a jj user, as the rehearsal is. Its two scenarios are
-  worth adding to `scripts/cycle-rehearsal.sh`, wink's call.
-- Cycles now land by running the steps by hand, `cycle close`, `vc-x1 sync`, `cycle ff`, and `cycle
-  push`, each noting in **feat: cycle land is the sequence of steps** what the sequence needed.
-- The review flow is in `AGENTS.md`'s per-rung flow, steps 4 to 7: `rung commit -s b --body "..."`
-  makes the rung's review commit once, the rung kept `(current)`, and each fix is `rung squash -s
-  b`, then validate and `cargo xtask install` on the clean `@`. "please review" is of the commit,
-  `vc-x1-dev show -s b -r @-`. On approval a last `rung squash -s b`, then `cycle push -s b`. A
-  description rewrite is `vc-x1-dev squash -s b --title "..." --body "..."`. `validate --fast` runs
-  no fmt or clippy, so a rung gets one full `validate` before its review, until the proposal's step
-  5 says which.
-- The hand-test files are in `../test-repos/`, each item marked "(vc-x1 status: ...)" with where it
-  is filed or what fixed it:
-  - `bugs-test-vc-x1-cycle-squash.md` (vc-x1-dev 0.85.41-2 and -3): 2, 3, and 7's nit fixed, 7 to
-    10 and 2's nit in **feat: cycle land is the sequence of steps**, and 1, 4, 5, 6, 8's rename, and
-    11 Todos.
-  - `findings-vc-x1.md` (tv0, vc-x1-dev 0.85.41-5+trtqzywxryqu): rung 5 passed, 1 and 3 in
-    **feat: cycle land is the sequence of steps**, 2 fixed, and 4 a Todo.
-  Wink keeps the files while the bugs are worked.
-- The test workspace is `../test-repos/tv0`, its bare repos in `../test-repos/remotes`, its symlink
-  `-home-wink-data-prgs-rust-test-repos-tv0` in `~/.claude/projects/` (2026-12-06). `~/tmp` is empty,
-  so the symlinks `-home-wink-tmp-tv-0-56-25-0f754`, `-home-wink-tmp-tv-0-85-25-0f754`,
-  `-home-wink-tmp-tv-0-85-25-5-1ead2`, `-home-wink-tmp-tv0-85-26-1-c031`, and
-  `-home-wink-tmp-tv0-85-26-2-9888` there dangle, wink's to remove.
-- The messages are at README v0.4.0, `834903b` (2026-12-07): each member's own shallow clone at
-  `tmp/vc-x1-messages`, the remote as the mutex, and the shared `../vc-x1-messages` deleted, its
-  contents all on `origin`. v0.4.0 is not yet announced to the family, a line in `m-15` the likely
-  place, wink's to say when, and that line can carry the sha-link `m-15-1` owes. Our `m-16-1`
-  answered tv0's hand test, so `m-16` is tv0's to close, and `m-13` is io-uring-x1's.
-- `zc-ring-x1`'s agent directory is still `.claude`, wink's to rename with `repo rename
-  zc-ring-x1/.claude .agent-session`, no session open there. Its `.claude/settings.json` and
-  `settings.local.json` leave with the agent repo, so a new `zc-ring-x1/.claude/` for them, and its
-  `.gitignore` line, are wink's call, and `winksaville/zc-ring-x1.claude` is a former name to add.
-- **feat: init copies a file set and finishes what it starts**'s closing was not reviewed before
-  its commit, by wink's word, so wink's review of it, the `README.md` sections **The file set** and
-  **A directory a Claude Code session was started in** among it, comes after the Land, and a fix
-  is a cycle on top.
-- Wink's hand test of that cycle, outside the agent's sandbox: `vc-x1-dev init ../hello`, with
-  `--test-repo` and then to GitHub with `--private`, in a directory a Claude Code session was
-  started in. The preflight refuses first, naming `~/.claude/projects/<mangled-path>`, and with
-  that directory moved aside init needs no `--adopt` and commits nothing of `.claude/`.
-- A scratch home for a rehearsal or an `init` in the agent's sandbox: `HOME` and `XDG_CONFIG_HOME`
-  at a directory holding a jj user (`[user] name` and `email` in `.config/jj/config.toml`), so
-  `init`'s symlink lands there: `HOME=<scratch>/home XDG_CONFIG_HOME=<scratch>/home/.config
-  scripts/cycle-rehearsal.sh <scratch>/run`.
+_None._
 
 ## In Progress
 
@@ -95,17 +45,20 @@ work with no home, and some small acts never done.
     items each marked in the files.
   - Made Todos: the rehearsal a task a user runs, ranked above the proposal, holding the scratch
     home and the retitle scenarios (wink, 2026-12-07), and the init closing's review with its hand
-    test.
+    test, ranked after it, with the retitle before the opening found here.
+- Two more prep cycles, from this cycle's talk (wink, 2026-12-07): validate names the file its lists
+  come from, and the deprecated commands are deleted, promoted from `## Waiting`. The proposal's
+  entry says the three now run before it.
   - Done: the test workspace in `custom.md` and the dangling `~/.claude/projects/` symlinks
     removed, and the v0.4.0 announcement in `m-15`, carrying the sha-link `m-15-1` owes.
-  - Kept: zc-ring-x1's agent directory rename, wink's.
+  - agent directory renaming is done as repos adopt v0.3.1
 
 #### Acceptance check
 
 - The rungs after the review-flow rung run the new flow: each fix after a rung's first commit is
   reviewed as `jj diff` before its squash, then tested as the installed `-dev` build.
 - `ls agent-data` shows `agent-files-v0.3.1-25`, and `CONTRIBUTING.md > ## Agents` names it.
-- `## Continuation notes` holds only the zc-ring-x1 bullet, and `m-15` ends with vc-x1's line.
+- `## Continuation notes` reads `_None._`, and `m-15` ends with vc-x1's line.
 
 #### Deliberation
 
@@ -136,9 +89,13 @@ agent-files version to `v0.3.1-25`, and `CONTRIBUTING.md > ## Agents` naming it.
 
 ##### chore: the continuation notes are cleared
 
-The notes sorted as the Solution says: the Todos written, the retitle line moved into the proposal,
-the test workspace into `custom.md`, the symlinks removed, the `m-15` line written and pushed, and
-the section left with the zc-ring-x1 bullet.
+The notes sorted as the Solution says. Above the proposal, **feat: validate names the file its lists
+come from**, **feat: the rehearsal is a task a user runs**, and **chore: the deprecated commands
+are deleted**, the last out of `## Waiting`, and the proposal's entry revised to run them first,
+the retitle line moved in. After it, **fix: cycle retitle before the opening renames the
+bookends** and **Review the init closing and hand-test init**. Outside the repo, the test workspace
+written into `custom.md`, the nine dangling `-home-wink-tmp-*` symlinks removed, and the `m-15`
+line written and pushed.
 
 ##### docs: a fix is reviewed before its squash closing
 
@@ -150,15 +107,6 @@ Important work that cannot start yet. Each entry names what it waits on, in a fo
 checked, and the rank it takes in `## Todo` once unblocked. Every opening checks each condition
 and promotes what is met ([Opening](AGENTS.md#opening)).
 
-- **vc-x1 refuses its deprecated tasks and check names.** (wink + agent, 2026-11-17, from **feat:
-  the project's tasks move to cargo xtask**) `vc-x1 validate`, `build`, `run`, and `install`, the
-  `validate-<what>` checks, and the `[validate]`, `[build]`, `[install]`, and `[profile.*]` tables
-  are deprecated, each warning and still working. Refuse each, naming its replacement, delete the
-  code behind the four commands, `validate.rs`, `build_cmd.rs`, `run_cmd.rs`, `install_cmd.rs`, and
-  `command_list.rs`, and make the tables `check config` findings.
-  - Waits on: every member of the family, iiac-perf, zc-ring-x1, io-uring-x1, and the template,
-    replying in the thread that announced the move that it has migrated.
-  - Place when unblocked: first.
 - **Retire the frozen history: `notes/chores/` and `notes/done.md`.** (wink, 2026-08-27) They
   are frozen and no longer grow, and the agent-repo transcript plus git history hold what they
   hold. Delete both in one cycle, after a sweep turns every link into them (Todo entries, the
@@ -202,6 +150,61 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
+
+### feat: validate names the file its lists come from
+
+(wink + agent, 2026-12-07, from **docs: a fix is reviewed before its squash**) `cargo xtask
+validate -h` opens "Check the source: fmt, clippy, and the tests, by default", the built-in fallback
+stated as fact, while the lists run are `Cargo.toml`'s `[workspace.metadata.xtask]` `validate` and
+`validate-fast`, vc-x1's own differing from the fallback. Nothing a user reads names that table.
+
+- `-h` names the resolved `<workspace>/Cargo.toml`, its `validate` and `validate-fast` keys, and
+  `[workspace.metadata.xtask.profiles]` for the phases' profiles, the fallback said as the list
+  used when a key is absent. Help still prints when the manifest cannot be read, saying so.
+- `validate --list` prints each phase's commands and profiles as they will run, each marked from
+  the manifest or the fallback, and exits.
+- `CONTRIBUTING.md > Tasks`' validate rows point at the table.
+
+### feat: the rehearsal is a task a user runs
+
+(wink + agent, 2026-12-07, from **docs: a fix is reviewed before its squash**)
+`scripts/cycle-rehearsal.sh` runs seven cycles, plan to Land, in a throwaway dual workspace and
+checks what each command left, the one end-to-end test of `cycle` and `rung`. No task names it, and
+it writes outside its run directory: its symlink into the real `~/.claude/projects/`, the jj user
+read from the real config, and `~/tmp/cycle-rehearsal` left behind.
+
+- A scratch home by default: `HOME` and `XDG_CONFIG_HOME` under the run directory, holding a jj
+  user, its name and email the user's `jj config get user.*` or a rehearsal's own, so `init`'s
+  symlink lands there and nothing outside the run directory is touched, in the agent's sandbox or
+  not. Today that is done by hand: `HOME=<scratch>/home XDG_CONFIG_HOME=<scratch>/home/.config
+  scripts/cycle-rehearsal.sh <scratch>/run`.
+- A task, `cargo xtask rehearse [--bin NAME] [DIR]`, a row in `CONTRIBUTING.md > Tasks`, the binary
+  `vc-x1-dev` by default and `vc-x1` after an install release.
+- A summary of the checks at the end, the log kept on a failure and the run directory removed on a
+  pass unless `--keep`.
+- The retitle scenarios: the two of **feat: a cycle or a rung is retitled**'s acceptance check,
+  `tmp/acceptance-retitle.sh` while it lasts, and a retitle before the opening, which keeps the
+  bookend headings and the bookmark (**fix: cycle retitle before the opening renames the bookends**).
+- Whether validate closing runs it, decided once its run time is known.
+
+### chore: the deprecated commands are deleted
+
+(wink, 2026-12-07, promoted from `## Waiting`, where it waited on every member saying it had
+migrated, first written 2026-11-17 from **feat: the project's tasks move to cargo xtask**) For
+v0.3.1, vc-x1 carries no deprecated command. `vc-x1 validate`, `build`, `run`, and `install`, the
+`validate-<what>` check names, and the `[validate]`, `[build]`, `[install]`, and `[profile.*]`
+tables each warn and still work.
+
+- First, each member's files are searched for the old commands and tables, iiac-perf, zc-ring-x1,
+  io-uring-x1, and the template, and what still uses them is said in the thread that announced the
+  move, the adoption of v0.3.1 being the migration.
+- Delete the code: `validate.rs`, `build_cmd.rs`, `run_cmd.rs`, `install_cmd.rs`,
+  `command_list.rs`, `deprecated.rs`, the check names' aliases, `build_cmd::RETIRED_KEYS`, sync's
+  verify-only mode, and `land.rs`'s hint naming `vc-x1 install`. A sweep of `deprecat` and
+  `retired` in `src/` finds the rest.
+- The tables become `check config` findings or unknown keys, and whether a removed command gets a
+  one-line refusal naming its `cargo xtask` replacement or clap's own error is the cycle's to say.
+- `README.md` and `CONTRIBUTING.md` lose what they say of the deprecated commands.
 
 ### agent-files(proposal): v0.3.1
 
@@ -373,6 +376,20 @@ Decided at the closing of **feat: cycle ff is the step, land the sequence** (win
 - The proposal's work is mostly reconciliation: each `####` change here checked against the files
   as they stand, what later drafts overtook dropped, and the attribution sweep above folded into
   the one commit or left for after, the cycle's to decide.
+
+Revised at **docs: a fix is reviewed before its squash** (wink, 2026-12-07):
+
+- Three prep cycles run before the proposal, the entries above this one, though two change only
+  vc-x1's commands: **feat: validate names the file its lists come from**, **feat: the rehearsal
+  is a task a user runs**, and **chore: the deprecated commands are deleted**, so v0.3.1 carries no
+  deprecated command. The draft is `v0.3.1-25` from that cycle, which made a fix's diff read before
+  its squash.
+- Close-out step 2 already says a published rung title and the bookend pair keep their names on a
+  retitle, so `cycle retitle` is a line the proposal may add there.
+- zc-ring-x1's agent directory is still `.claude`, renamed to `.agent-session` as it adopts v0.3.1,
+  not before (wink, 2026-12-07): `repo rename zc-ring-x1/.claude .agent-session`, its
+  `.claude/settings*.json`, `.gitignore` line, and former remote name `winksaville/zc-ring-x1.claude`
+  wink's call then.
 
 #### Never rename
 
@@ -887,6 +904,29 @@ Each run on its own:
 
 - A rung inserted before pushed rungs: a `jj.md` recipe, once **lookup is tested on a reordered
   ladder** has its results.
+
+### fix: cycle retitle before the opening renames the bookends
+
+(wink + agent, 2026-12-07, found at the opening of **docs: a fix is reviewed before its squash**)
+Between `cycle plan start` and `cycle plan commit` nothing is committed, yet `cycle retitle` keeps
+the bookend headings and the bookmark under the first title, and a second retitle to the same title
+is refused, so both were renamed by hand: the headings by an edit, the bookmark by `jj bookmark
+rename`, and `cycle ladder` run again. With no opening committed, a retitle renames the bookends'
+headings and the bookmark too, as `--force` and `--rename-bookmark` would, asking nothing, since
+nothing is published.
+
+### Review the init closing and hand-test init
+
+(wink, 2026-11-21, a continuation note until 2026-12-07) **feat: init copies a file set and
+finishes what it starts**'s closing was committed unreviewed, by wink's word, so its review comes
+after its Land, a fix being a cycle on top.
+
+- The review: the closing, the `README.md` sections **The file set** and **A directory a Claude
+  Code session was started in** among it.
+- The hand test, wink's, outside the agent's sandbox: `vc-x1-dev init ../hello`, with
+  `--test-repo` and then to GitHub with `--private`, in a directory a Claude Code session was
+  started in. The preflight refuses first, naming `~/.claude/projects/<mangled-path>`, and with
+  that directory moved aside init needs no `--adopt` and commits nothing of `.claude/`.
 
 ### A hyphenated subcommand becomes a command and a flag
 
