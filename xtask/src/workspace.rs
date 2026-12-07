@@ -64,6 +64,23 @@ impl Phase {
         }
     }
 
+    /// The command that runs the phase.
+    pub fn command(self) -> &'static str {
+        match self {
+            Phase::Review => "validate --fast",
+            Phase::Rung => "validate",
+            Phase::Closing => "validate --closing",
+        }
+    }
+
+    /// The `[workspace.metadata.xtask]` key holding the phase's list.
+    pub fn list_key(self) -> &'static str {
+        match self {
+            Phase::Review => "validate-fast",
+            Phase::Rung | Phase::Closing => "validate",
+        }
+    }
+
     /// The profiles the phase runs when the workspace names none: `dev`,
     /// and `release` too at the closing, so the binary a Land carries is
     /// tested optimized once without slowing a rung.
@@ -274,6 +291,21 @@ impl Workspace {
                 .map(|words| words.iter().map(|w| w.to_string()).collect())
                 .collect(),
         }
+    }
+
+    /// Whether the workspace gives `phase`'s list, rather than the
+    /// default being used.
+    pub fn validation_given(&self, phase: Phase) -> bool {
+        match phase {
+            Phase::Review => self.validate_fast.is_some(),
+            Phase::Rung | Phase::Closing => self.validate.is_some(),
+        }
+    }
+
+    /// Whether the workspace names `phase`'s profiles, rather than the
+    /// phase's default being used.
+    pub fn profiles_given(&self, phase: Phase) -> bool {
+        self.profiles.contains_key(phase.name())
     }
 
     /// The profiles `phase` runs, the workspace's when it names them,

@@ -18,6 +18,7 @@ xtask diff` says what a copy would change.
 | `validate --fast` | the review's validation: the fast list, in the review's profiles |
 | `validate` | a rung's validation: the full list, in the rung's profiles |
 | `validate --closing` | the closing's validation: the full list, in the closing's profiles |
+| `validate --list` | prints each phase's profiles and commands as they will run, and where each comes from |
 | `build` | builds a profile, `dev` by default |
 | `run <args>` | builds `dev`, then runs the binary with the arguments |
 | `install` | copies the binary a validation kept onto the `PATH`, building nothing |
@@ -29,7 +30,9 @@ other than the workspace's default. A name in `[workspace.metadata.xtask.tasks]`
 ## Validation
 
 `validate` runs a list of commands in order, stopping at the first failure. Which list, and in
-which Cargo profiles, is the phase's:
+which Cargo profiles, is the phase's, from the workspace's `Cargo.toml`
+`[workspace.metadata.xtask]`, and `validate --list` prints each phase's as it will run, each marked
+from the manifest or the fallback below, running nothing:
 
 | Phase | Command | List | Profiles by default |
 |---|---|---|---|

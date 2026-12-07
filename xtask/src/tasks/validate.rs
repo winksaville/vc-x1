@@ -36,34 +36,20 @@ use crate::workspace::{Phase, Workspace};
 
 /// The task's arguments.
 #[derive(clap::Args, Debug)]
-#[command(
-    about = "Check the source: fmt, clippy, and the tests, by default",
-    long_about = "\
-        Check the source at a phase, stopping at the first failure: a\n\
-        review's with --fast, the closing's with --closing, else a rung's.\n\
-        The review runs the workspace's [workspace.metadata.xtask]\n\
-        validate-fast list, the others its validate list, each command an\n\
-        array of words, `cargo` the cargo running the task. Without them,\n\
-        `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, and\n\
-        `cargo test`, or `cargo test --bins` alone with --fast.\n\n\
-        The list runs once per profile of the phase,\n\
-        [workspace.metadata.xtask.profiles] review, rung, or closing, else\n\
-        dev, and dev and release at the closing: a cargo command that\n\
-        builds is given --profile, and one that builds nothing runs once.\n\
-        Each runs with the build's provenance, as build's does. A pass\n\
-        builds each profile, reusing what the tests built, and records\n\
-        each binary's hash, the bytes install copies."
-)]
+#[command(about = "Run the workspace's validation lists, which --list shows")]
 pub struct Args {
-    /// The review's phase: the fast list, by default the binaries' unit
-    /// tests alone
+    /// The review's phase: the validate-fast list
     #[arg(long, conflicts_with = "closing")]
     pub fast: bool,
 
-    /// The closing's phase: the full list in the closing's profiles, by
-    /// default dev and release
+    /// The closing's phase: the validate list in the closing's profiles
     #[arg(long)]
     pub closing: bool,
+
+    /// Print each phase's profiles and commands, and where each comes
+    /// from, running nothing
+    #[arg(long, conflicts_with_all = ["fast", "closing"])]
+    pub list: bool,
 }
 
 impl Args {
@@ -75,6 +61,41 @@ impl Args {
             (false, false) => Phase::Rung,
         }
     }
+}
+
+/// `cmd` with validate's help naming `manifest`, the file its lists
+/// come from, which the derive's static text cannot. Known from
+/// xtask's own place, so help needs no read of the manifest and prints
+/// whatever it holds.
+pub fn with_manifest(cmd: clap::Command, manifest: &Path) -> clap::Command {
+    let m = manifest.display();
+    let after_help = format!(
+        "The lists are {m} [workspace.metadata.xtask] validate-fast and \
+         validate, fmt, clippy, and the tests where a key is absent: --list shows \
+         what will run."
+    );
+    let long_about = format!(
+        "Run the validation at a phase, stopping at the first failure: a review's with \
+         --fast, the closing's with --closing, else a rung's. --list prints each phase's \
+         profiles and commands as they will run, and where each comes from, running \
+         nothing.\n\n\
+         The lists are {m}'s [workspace.metadata.xtask] validate-fast, the review's, and \
+         validate, a rung's and the closing's, each command an array of words, `cargo` the \
+         cargo running the task. A key absent leaves the fallback: `cargo fmt`, `cargo \
+         clippy --all-targets -- -D warnings`, and `cargo test`, or `cargo test --bins` \
+         alone for the review.\n\n\
+         The list runs once per profile of the phase, [workspace.metadata.xtask.profiles] \
+         review, rung, or closing, else dev, and dev and release at the closing: a cargo \
+         command that builds is given --profile, and one that builds nothing runs once. \
+         Each runs with the build's provenance, as build's does. A pass builds each \
+         profile, reusing what the tests built, and records each binary's hash, the bytes \
+         install copies."
+    );
+    cmd.mut_subcommand("validate", |v| {
+        v.after_help(after_help)
+            .long_about(long_about)
+            .after_long_help("")
+    })
 }
 
 /// The cargo subcommands that build, and so take `--profile`.
@@ -114,6 +135,10 @@ pub fn run(args: &Args) -> Result<ExitCode, String> {
     let phase = args.phase();
     let root = root();
     let ws = Workspace::read(&root)?;
+    if args.list {
+        print!("{}", listing(&ws, &root.join("Cargo.toml")));
+        return Ok(ExitCode::SUCCESS);
+    }
     let lists = ws.validation(phase);
     let profiles = ws.phase_profiles(phase);
     let provenance = Provenance::read(&root);
@@ -157,6 +182,35 @@ pub fn run(args: &Args) -> Result<ExitCode, String> {
         profiles.join(", ")
     );
     Ok(ExitCode::SUCCESS)
+}
+
+/// Each phase's profiles and commands, the text `--list` prints: under
+/// the manifest's path, each phase's command, its list's key and its
+/// profiles' table, each said to be the manifest's or the fallback the
+/// key's absence leaves.
+pub fn listing(ws: &Workspace, manifest: &Path) -> String {
+    let from = |key: String, given: bool| match given {
+        true => format!("`{key}`, from the manifest"),
+        false => format!("`{key}` absent, the fallback"),
+    };
+    let mut out = format!("{} [workspace.metadata.xtask]\n", manifest.display());
+    for phase in [Phase::Review, Phase::Rung, Phase::Closing] {
+        out.push_str(&format!(
+            "\n{}, `cargo xtask {}`\n  profiles: {} ({})\n  commands ({}):\n",
+            phase.name(),
+            phase.command(),
+            ws.phase_profiles(phase).join(", "),
+            from(
+                format!("profiles.{}", phase.name()),
+                ws.profiles_given(phase)
+            ),
+            from(phase.list_key().to_string(), ws.validation_given(phase)),
+        ));
+        for words in ws.validation(phase) {
+            out.push_str(&format!("    {}\n", words.join(" ")));
+        }
+    }
+    out
 }
 
 /// Build `profile`, as `build` does, and record each default member's
@@ -263,10 +317,98 @@ mod tests {
         assert_eq!(in_profile(&words(&["cargo"]), "dev"), None);
     }
 
+    /// A workspace at `/w` of one binary, `xtask` its settings.
+    fn ws(xtask: serde_json::Value) -> Workspace {
+        let meta = serde_json::json!({
+            "target_directory": "/w/target",
+            "workspace_root": "/w",
+            "packages": [{
+                "name": "app",
+                "id": "id-app",
+                "manifest_path": "/w/Cargo.toml",
+                "targets": [{"name": "app", "kind": ["bin"]}],
+            }],
+            "metadata": {"xtask": xtask},
+        });
+        Workspace::from_metadata(&meta, "xtask").unwrap()
+    }
+
+    /// With no settings every phase lists the fallback, each list and
+    /// profile said to be so, under the manifest's path.
+    #[test]
+    fn the_listing_says_each_phase_is_the_fallback_when_nothing_is_set() {
+        let out = listing(&ws(serde_json::Value::Null), Path::new("/w/Cargo.toml"));
+        assert!(
+            out.starts_with("/w/Cargo.toml [workspace.metadata.xtask]\n"),
+            "{out}"
+        );
+        for phase in ["review", "rung", "closing"] {
+            assert!(
+                out.contains(&format!("(`profiles.{phase}` absent, the fallback)")),
+                "{out}"
+            );
+        }
+        assert!(
+            out.contains(
+                "review, `cargo xtask validate --fast`\n  profiles: dev (`profiles.review` \
+                 absent, the fallback)\n  commands (`validate-fast` absent, the fallback):\n    \
+                 cargo test --bins\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("  profiles: dev, release (`profiles.closing` absent"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "commands (`validate` absent, the fallback):\n    cargo fmt\n    \
+                 cargo clippy --all-targets -- -D warnings\n    cargo test\n"
+            ),
+            "{out}"
+        );
+        assert!(!out.contains("from the manifest"), "{out}");
+    }
+
+    /// What the manifest sets is listed as its own, and what it leaves
+    /// out as the fallback.
+    #[test]
+    fn the_listing_says_which_the_manifest_sets() {
+        let out = listing(
+            &ws(serde_json::json!({
+                "validate": [["cargo", "test", "--", "--include-ignored"]],
+                "profiles": {"closing": ["release"]},
+            })),
+            Path::new("/w/Cargo.toml"),
+        );
+        assert!(
+            out.contains(
+                "commands (`validate`, from the manifest):\n    cargo test -- --include-ignored\n"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("commands (`validate-fast` absent, the fallback)"),
+            "{out}"
+        );
+        assert!(
+            out.contains("  profiles: release (`profiles.closing`, from the manifest)"),
+            "{out}"
+        );
+        assert!(
+            out.contains("  profiles: dev (`profiles.rung` absent"),
+            "{out}"
+        );
+    }
+
     /// The flags name the phase, a rung's by default.
     #[test]
     fn the_flags_name_the_phase() {
-        let args = |fast, closing| Args { fast, closing };
+        let args = |fast, closing| Args {
+            fast,
+            closing,
+            list: false,
+        };
         assert_eq!(args(false, false).phase(), Phase::Rung);
         assert_eq!(args(true, false).phase(), Phase::Review);
         assert_eq!(args(false, true).phase(), Phase::Closing);
