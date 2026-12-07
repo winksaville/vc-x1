@@ -968,6 +968,140 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
 
+    /// The commands a doc names, `vc-x1 <words>` in an inline code span
+    /// or a line of a `bash`, `sh`, or unlabelled fence, each as its
+    /// words: other fences, `text` and `toml` among them, show output
+    /// or config, not commands to run.
+    fn named_commands(doc: &str) -> Vec<Vec<String>> {
+        let mut found = Vec::new();
+        let mut scan = |text: &str| {
+            for prefix in ["vc-x1 ", "vc-x1-dev "] {
+                let mut rest = text;
+                while let Some(at) = rest.find(prefix) {
+                    let before = rest[..at].chars().last();
+                    let after = &rest[at + prefix.len()..];
+                    rest = after;
+                    if before.is_some_and(|c| c.is_alphanumeric() || c == '-' || c == '/') {
+                        continue;
+                    }
+                    found.push(after.split_whitespace().map(String::from).collect());
+                }
+            }
+        };
+        let mut fence: Option<bool> = None;
+        for line in doc.lines() {
+            let trimmed = line.trim_start();
+            if let Some(lang) = trimmed.strip_prefix("```") {
+                fence = match fence {
+                    Some(_) => None,
+                    None => Some(matches!(lang.trim(), "" | "bash" | "sh")),
+                };
+                continue;
+            }
+            match fence {
+                Some(true) => scan(trimmed.split(" #").next().unwrap_or_default()), // OK: split yields at least one piece
+                Some(false) => {}
+                None => {
+                    for (i, span) in line.split('`').enumerate() {
+                        if i % 2 == 1 {
+                            scan(span);
+                        }
+                    }
+                }
+            }
+        }
+        found
+    }
+
+    /// The words of `named` that make no listed command, walked down
+    /// the command tree from `vc-x1` until a flag, a placeholder, or a
+    /// leaf's argument ends the command's words, a hidden subcommand, a
+    /// retired name, counting as none. `None` when they name one.
+    fn no_such_command(named: &[String]) -> Option<String> {
+        let mut cmd = Cli::command();
+        for (i, word) in named.iter().enumerate() {
+            let is_word = word
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+                && !word.starts_with('-');
+            if !is_word || cmd.get_subcommands().next().is_none() || word == "help" {
+                return None;
+            }
+            let sub = cmd
+                .get_subcommands()
+                .find(|s| {
+                    !s.is_hide_set()
+                        && (s.get_name() == word || s.get_all_aliases().any(|a| a == word))
+                })
+                .cloned();
+            match sub {
+                Some(sub) => cmd = sub,
+                None => return Some(format!("vc-x1 {}", named[..=i].join(" "))),
+            }
+        }
+        None
+    }
+
+    /// Every command the docs name is one `vc-x1 -h` lists, so a
+    /// rename or a retirement cannot leave a doc naming the old one:
+    /// the agent-files, `CONTRIBUTING.md`, and `README.md`.
+    #[test]
+    fn every_command_the_docs_name_is_one() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut docs = vec![
+            root.join("AGENTS.md"),
+            root.join("CONTRIBUTING.md"),
+            root.join("README.md"),
+        ];
+        let mut data: Vec<_> = std::fs::read_dir(root.join("agent-data"))
+            .expect("agent-data/")
+            .map(|e| e.expect("an entry").path())
+            .filter(|p| p.extension().is_some_and(|x| x == "md"))
+            .collect();
+        data.sort();
+        docs.extend(data);
+        let mut bad = Vec::new();
+        let mut checked = 0;
+        for doc in &docs {
+            let text = std::fs::read_to_string(doc).expect("read a doc");
+            for named in named_commands(&text) {
+                checked += 1;
+                if let Some(unknown) = no_such_command(&named) {
+                    bad.push(format!("{}: {unknown}", doc.display()));
+                }
+            }
+        }
+        assert!(
+            checked > 200,
+            "{checked} commands named: the scan finds the docs' commands"
+        );
+        assert!(bad.is_empty(), "no such command:\n{}", bad.join("\n"));
+    }
+
+    /// The scan finds commands in code alone, and the walk accepts a
+    /// command's words and refuses a misspelled or retired one.
+    #[test]
+    fn the_command_scan_reads_code_and_walks_the_tree() {
+        let doc = "Run `vc-x1 cycle close main -s b` and the vc-x1 workspace.\n\
+                   ```bash\nvc-x1 rung next --ver 1 # starts\n```\n\
+                   ```text\nerror: `vc-x1 build`\n```\n";
+        let named = named_commands(doc);
+        assert_eq!(named.len(), 2, "{named:?}");
+        assert_eq!(no_such_command(&named[0]), None);
+        assert_eq!(no_such_command(&named[1]), None);
+        let words = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(
+            no_such_command(&words("cycle clos main")),
+            Some("vc-x1 cycle clos".into())
+        );
+        assert_eq!(
+            no_such_command(&words("install --release")),
+            Some("vc-x1 install".into())
+        );
+        assert_eq!(no_such_command(&words("cycle land <TARGET>")), None);
+        assert_eq!(no_such_command(&words("-V")), None);
+    }
+
     /// The task commands are retired: each, and each `-dev` form,
     /// still parses, hidden, with any arguments, for its refusal to
     /// name the project's `cargo xtask` task, and none is listed.

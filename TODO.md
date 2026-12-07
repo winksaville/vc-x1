@@ -113,7 +113,12 @@ Todo entry moved into this block.
 
 A test reading `AGENTS.md`, `agent-data/*.md`, `CONTRIBUTING.md`, and `README.md` for `vc-x1
 <words>` in code and checking each word against the command tree, a hidden, retired command counted
-as none, and the docs it finds naming a command that is not one corrected.
+as none, and the docs it finds naming a command that is not one corrected. It checks 376 commands
+named, and fails under 200, so a scan that finds nothing cannot pass. A fence other than `bash`,
+`sh`, or an unlabelled one is output or config and not read, so a refusal shown in a `text` fence
+may name a retired command. Its first run found two, both in `rationale.md`: `vc-x1 open`, history
+now written `open` as `cycle --open` beside it is, and a "we think" that a `vc-x1 start-change`
+would own a bookmark's making, which came true as `cycle plan start` and is said so.
 
 ##### docs: AGENTS.md's recipes name each step's command
 

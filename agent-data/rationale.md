@@ -282,7 +282,7 @@ every commit of a cycle matches a rung, or the tool errors.
 blocked entry cannot hold a place in the order: the first entry means "next", and a blocked entry
 there would say "do this" to every reader when the answer is "cannot" (wink, 2026-08-27).
 
-**The bookmark is made first, by `vc-x1 cycle plan start`** (wink, 2026-11-10, `vc-x1 open` until
+**The bookmark is made first, by `vc-x1 cycle plan start`** (wink, 2026-11-10, `open` until
 2026-11-11, `cycle --open` until 2026-11-21), because the record, the
 ladder, and the bump are a cycle's first edits, and made before its bookmark they sit on no branch,
 a single-step cycle's included. It goes on `@`, so it follows the change into the opening, and a
@@ -768,8 +768,8 @@ survived only by being copied across by hand.
 ### Cycle bookmarks: create and land
 
 **The rule and the commands are separated** because the commands are the part expected to change:
-we think a `vc-x1 start-change <bookmark>` will eventually own the create half, replacing the
-create bullets and nothing else, while the rule in AGENTS.md stays as it is.
+the create half became `vc-x1 cycle plan start`'s, which replaced the create bullets and nothing
+else, while the rule in AGENTS.md stayed as it was.
 
 **The Land installs nothing**: landing the source and placing a binary on the machine are separate
 acts. The Land's install ran after the publish and placed a release build no validation had run,
