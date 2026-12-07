@@ -124,6 +124,11 @@ would own a bookmark's making, which came true as `cycle plan start` and is said
 
 The recipes in the Cycle protocol, a bulleted list per shape, each step a command named, and
 `--help` said once as where a command is defined. The agent-files version `v0.3.1-26`.
+`### Recipes` sits after `### Cycle shape`, its why in `rationale.md` under the same heading, and
+a line in the Rules index. The previous rung's scan read prose a line at a time, so a code span
+wrapped across lines was misread: it reads a paragraph at a time now, and so found the README's
+`vc-x1 validate`, wrapped, in its Contributing section, corrected here rather than in the README's
+rung, the test having to pass in this one.
 
 ##### docs: CONTRIBUTING.md gives the cycle's overview
 

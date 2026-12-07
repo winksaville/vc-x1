@@ -107,6 +107,8 @@ silently.
 - One commit or a ladder: `cycle close <target>` makes a ladder's closing, a trapezoid by default,
   `--linear` a plain one, and `--squash` the cycle one commit, its agent side re-pointed
   ([Cycle shape](#cycle-shape)).
+- Recipes: each shape's commands in order, a command defined by its `--help`
+  ([Recipes](#recipes)).
 - Pushed by default: each commit of a cycle is draft-pushed as it is made, so a copy is off the
   machine after every step, and the user's word makes a cycle local
   ([A cycle is pushed by default](#a-cycle-is-pushed-by-default)).
@@ -254,6 +256,36 @@ guessed at ([why](agent-data/rationale.md#cycle-shape)).
   keeping, reverts the rest, and records what was tried, why it stopped, and what replaces it. Its
   closing is `cycle close <target> --dead-end`, titled with the cycle title plus " dead-end
   closing".
+
+### Recipes
+
+The commands of each shape, in order. A command is defined by its `--help`, a task, validate or
+install, by [CONTRIBUTING.md > Tasks](CONTRIBUTING.md#tasks), and a step's when and why by
+[The per-rung flow](#the-per-rung-flow). `<target>` is named each time, `main` by convention
+([why](agent-data/rationale.md#recipes)).
+
+- Multi-step, a ladder closed as a trapezoid:
+  1. `vc-x1 sync -s b`, then `vc-x1 cycle plan start "<title>" --ver <X.Y.Z-0>`, the plan written,
+     and `vc-x1 cycle ladder`.
+  2. `vc-x1 cycle plan commit -s b`, validate, and install, reviewed as a rung is.
+  3. Each work rung: `vc-x1 rung next --ver <X.Y.Z-N>`, the work, `vc-x1 rung commit -s b --body
+     "..."`, validate, and install, each fix of its review read as its diff and folded by `vc-x1
+     rung squash -s b`, then validate and install. On approval `vc-x1 rung squash -s b` and `vc-x1
+     cycle push -s b`.
+  4. The closing: `vc-x1 sync -s b`, `vc-x1 rung next --ver <X.Y.Z>`, the record finalized, `vc-x1
+     cycle close <target> -s b`, and validate closing.
+  5. On the user's go, `vc-x1 sync -s b` and `vc-x1 cycle land <target> -s b --push`, and install
+     release on their word.
+- Single-step: the multi-step through one work rung, `vc-x1 cycle close --squash -s b --body "..."`
+  in place of the closing, and the Land.
+- One-off: `vc-x1 sync -s b`, `vc-x1 cycle plan start "<title>"`, the work, `vc-x1 cycle close
+  --squash -s b --body "..."`, and the Land.
+- Dead end: the closing made by `vc-x1 cycle close <target> --dead-end -s b`, what is worth keeping
+  kept.
+- A rung stopped or inserted: `vc-x1 rung stop`, the inserted rung's heading written, `vc-x1 cycle
+  ladder`, and `vc-x1 rung next --ver <X.Y.Z-N>`.
+- Commits with no cycle: `vc-x1 rung commit -s b --title "..." --body "..." --bookmark`, more on
+  that bookmark, and `vc-x1 cycle land <target> -s b`.
 
 ### Unplanned work
 

@@ -988,10 +988,22 @@ mod tests {
                 }
             }
         };
+        // Prose is read a paragraph at a time, so a code span wrapped
+        // across lines is whole.
+        let spans = |para: &str, scan: &mut dyn FnMut(&str)| {
+            for (i, span) in para.split('`').enumerate() {
+                if i % 2 == 1 {
+                    scan(span);
+                }
+            }
+        };
         let mut fence: Option<bool> = None;
+        let mut para = String::new();
         for line in doc.lines() {
             let trimmed = line.trim_start();
             if let Some(lang) = trimmed.strip_prefix("```") {
+                spans(&para, &mut scan);
+                para.clear();
                 fence = match fence {
                     Some(_) => None,
                     None => Some(matches!(lang.trim(), "" | "bash" | "sh")),
@@ -1001,15 +1013,17 @@ mod tests {
             match fence {
                 Some(true) => scan(trimmed.split(" #").next().unwrap_or_default()), // OK: split yields at least one piece
                 Some(false) => {}
+                None if trimmed.is_empty() => {
+                    spans(&para, &mut scan);
+                    para.clear();
+                }
                 None => {
-                    for (i, span) in line.split('`').enumerate() {
-                        if i % 2 == 1 {
-                            scan(span);
-                        }
-                    }
+                    para.push_str(trimmed);
+                    para.push(' ');
                 }
             }
         }
+        spans(&para, &mut scan);
         found
     }
 
@@ -1082,13 +1096,16 @@ mod tests {
     /// command's words and refuses a misspelled or retired one.
     #[test]
     fn the_command_scan_reads_code_and_walks_the_tree() {
-        let doc = "Run `vc-x1 cycle close main -s b` and the vc-x1 workspace.\n\
+        let doc = "Run `vc-x1 cycle close main -s b` and the vc-x1 workspace, `vc-x1 rung\n\
+                   commit -s b`, wrapped.\n\n\
                    ```bash\nvc-x1 rung next --ver 1 # starts\n```\n\
                    ```text\nerror: `vc-x1 build`\n```\n";
         let named = named_commands(doc);
-        assert_eq!(named.len(), 2, "{named:?}");
+        assert_eq!(named.len(), 3, "{named:?}");
+        assert_eq!(named[1][..2], ["rung", "commit"], "a wrapped span is whole");
         assert_eq!(no_such_command(&named[0]), None);
         assert_eq!(no_such_command(&named[1]), None);
+        assert_eq!(no_such_command(&named[2]), None);
         let words = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
         assert_eq!(
             no_such_command(&words("cycle clos main")),

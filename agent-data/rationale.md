@@ -230,6 +230,16 @@ made a bookmark of its own. A bookmark is moved forward freely, nothing stranded
 asked, as jj gates it by `--allow-backwards`, and never a target, since development is never done
 on one.
 
+### Recipes
+
+**A recipe names each command, and its `--help` defines it** (wink, 2026-12-07, in **docs: a cycle
+is a list of commands, each linked to its definition**), because the cycle was restated in
+`AGENTS.md` and again in `README.md`, and the restatement drifted, the README's review loop going
+stale the day the per-rung flow changed. The order is the agent's to know and lives here, what a
+command does is the binary's to say and lives in its help, which always matches the binary run, a
+dev build mid-cycle included, and a reference carried in the set would have nearly doubled it. A
+test finds every command the docs name, so a rename or a retirement cannot leave one naming the old.
+
 ### Unplanned work
 
 The docs interlude, a commit landed on `main`'s line between cycles, is retired (2026-08-27). A

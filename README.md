@@ -3145,8 +3145,8 @@ The tool's internal structure (module map, the CLI-args / ops-`Context`+`Params`
 subcommand model, and the two in-flight migrations) is described in
 [ARCHITECTURE.md](ARCHITECTURE.md). Start there to orient.
 
-The agent-facing cycle workflow (opening / commits / closing, the per-rung flow with `vc-x1
-validate`, commit description shape, ochid trailers, pushing) is AGENTS.md's
+The agent-facing cycle workflow (opening / commits / closing, its recipes, the per-rung flow with
+`cargo xtask validate`, commit description shape, ochid trailers, pushing) is AGENTS.md's
 [Cycle protocol](AGENTS.md#cycle-protocol).
 
 Bot-facing conventions are canonical in [AGENTS.md](AGENTS.md) (hard rules + file map), its
