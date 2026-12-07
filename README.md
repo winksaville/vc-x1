@@ -2069,6 +2069,7 @@ vc-x1 cycle push -s b                                   # publish what the cycle
 vc-x1 cycle close main -s b --land --push               # close, land on main, publish
 vc-x1 cycle land main -s b --merge                      # join a main that moved, then land
 vc-x1 cycle status                                      # where the cycle stands, and what is next
+vc-x1 cycle retitle "feat: a better title"              # rename the cycle in progress
 ```
 
 `plan start` opens a cycle. It makes the bookmark on the work `@` first, so every edit of the cycle
@@ -2307,6 +2308,20 @@ note when `zTOC.md`'s differs, and `next` is the stage the cycle is at: the rung
 it is committed, the next rung by its title, `rung next` starting it, or the Land of a cycle
 closed and not yet landed. What another stage would refuse, a
 commit that is no rung's among them, is said and refuses nothing here.
+
+`retitle` renames the cycle in progress. Its `### ` heading, and every anchor and bold reference to
+it in `TODO.md` and `zTOC.md`, are rewritten to the new title, outside fenced code. The bookends'
+headings are kept, since the opening is published under its title, and no stage derives a name
+from the title: the opening and the closing are the first and the last heading under `#### Rungs`,
+and the bookmark is found by the slugs of the titles the cycle was made under, else as the one
+bookmark at or above its opening. `--rename-bookmark` renames the bookmark too, locally, to `NAME`
+or the new title's slug, the old name staying on `origin` until deleted there. `--force` renames
+the published names too, while the cycle is a draft: the opening is re-described to the new title,
+its trailers kept, and the bookends' headings follow it, the next draft push then a forced one,
+`cycle push --force`. It is refused when a bookmark on `origin` other than the cycle's reaches the
+branch, and the agent commits keep their titles, the agent `main` being published. A rung is retitled
+by editing its heading: the `(current)` marker follows it, and a committed rung takes the new
+heading once its commit is re-described to it, `vc-x1 squash --title --body` for `@-`.
 
 The version is the project's, and no stage writes it. A project that wants a rung's bump checked
 names the file that holds its version and what the version's line starts with, and the command

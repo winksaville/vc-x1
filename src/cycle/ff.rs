@@ -157,8 +157,8 @@ pub fn run(ctx: &mut Context, f: &FfCycle, p: &FfPlan) -> Result<(), Box<dyn std
 
 /// The cycle's bookmark when no rev is given: a cycle in progress is
 /// refused, since a fast-forward is of a closing, and the bookmark is
-/// `--bookmark`'s, else the slug of the title `## Closed` holds, else the
-/// one local bookmark besides the target.
+/// `--bookmark`'s, else the closed cycle's, as `closed_bookmark` finds
+/// it, else the one local bookmark besides the target.
 fn closed_source(f: &FfCycle) -> Result<String, Box<dyn std::error::Error>> {
     let work = f.running.work.as_path();
     let path = work.join(crate::commit::RECORD);
@@ -178,13 +178,11 @@ fn closed_source(f: &FfCycle) -> Result<String, Box<dyn std::error::Error>> {
     if let Some(named) = &f.running.bookmark {
         return Ok(named.clone());
     }
-    if let Some(slug) = todo
-        .as_deref()
-        .and_then(record::closed_title)
-        .map(|t| crate::check::anchors::anchor_slug(&t))
-        && jj::local_bookmark_exists(work, &slug)?
+    if let Some(t) = todo.as_deref()
+        && let Some(name) = super::closed_bookmark(work, t)?
+        && jj::local_bookmark_exists(work, &name)?
     {
-        return Ok(slug);
+        return Ok(name);
     }
     crate::land::default_source(work, &f.dest)
 }

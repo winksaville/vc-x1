@@ -281,8 +281,14 @@ pub(crate) fn closed_title(text: &str) -> Option<String> {
 /// that level or above. Refused when there is no `#### Rungs` or it
 /// holds no rung.
 pub(crate) fn rung_titles(text: &str) -> Result<Vec<String>, String> {
-    let (start, end) = section(text, "## In Progress")
-        .ok_or_else(|| format!("{RECORD} has no `## In Progress`"))?;
+    rungs_in(text, "## In Progress")
+}
+
+/// The rung headings of the cycle the section `heading` of `TODO.md`'s
+/// `text` holds, as [`rung_titles`] reads them.
+fn rungs_in(text: &str, heading: &str) -> Result<Vec<String>, String> {
+    let (start, end) =
+        section(text, heading).ok_or_else(|| format!("{RECORD} has no `{heading}`"))?;
     let mut lines =
         prose_lines(&text[start..end]).skip_while(|(_, l)| l.trim_end() != "#### Rungs");
     if lines.next().is_none() {
@@ -308,6 +314,188 @@ pub(crate) fn rung_titles(text: &str) -> Result<Vec<String>, String> {
     Ok(rungs)
 }
 
+/// A cycle's bookends, its opening and its closing: the first and the
+/// last heading under its `#### Rungs`, read and never derived from the
+/// cycle title, so a retitled cycle keeps the names its commits carry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Bookends {
+    pub opening: String,
+    pub closing: String,
+}
+
+impl Bookends {
+    /// The bookends of a ladder of `rungs`, in their order. Refused
+    /// unless there are two rungs or more, the first ending " opening"
+    /// and the last " closing", so a ladder missing a bookend is not
+    /// read as one whose first work rung is its opening.
+    pub(crate) fn of(rungs: &[String]) -> Result<Self, String> {
+        let first = rungs.first().filter(|r| r.ends_with(" opening"));
+        let Some(opening) = first else {
+            return Err(format!(
+                "the first rung under `#### Rungs`, {}, is not an opening, a heading ending \" \
+                 opening\": a single-step is the plan, one rung, and `cycle close --squash`",
+                rungs
+                    .first()
+                    .map_or("none".to_string(), |r| format!("'{r}'"))
+            ));
+        };
+        let last = rungs[1..].last().filter(|r| r.ends_with(" closing"));
+        let Some(closing) = last else {
+            return Err(format!(
+                "the last rung under `#### Rungs`, {}, is not a closing, a heading ending \" \
+                 closing\"",
+                rungs[1..]
+                    .last()
+                    .map_or("none".to_string(), |r| format!("'{r}'"))
+            ));
+        };
+        Ok(Bookends {
+            opening: opening.clone(),
+            closing: closing.clone(),
+        })
+    }
+
+    /// The closing of a cycle abandoned, the closing's heading with
+    /// "closing" made "dead-end closing".
+    pub(crate) fn dead_end(&self) -> String {
+        let stem = self
+            .closing
+            .strip_suffix(" closing")
+            .unwrap_or(&self.closing); // OK: `of` made it end " closing"
+        format!("{stem} dead-end closing")
+    }
+}
+
+/// The bookends of the cycle in progress in `TODO.md`'s `text`.
+pub(crate) fn bookends(text: &str) -> Result<Bookends, String> {
+    Bookends::of(&rung_titles(text)?)
+}
+
+/// The titles the landmark of the cycle `## Closed` holds may carry:
+/// the bare cycle title, a single-step's, and when the block keeps its
+/// `#### Rungs`, a ladder's closing and its dead-end form, read from its
+/// headings. Empty when `## Closed` holds no cycle.
+pub(crate) fn landmarks(text: &str) -> Vec<String> {
+    let Some(cycle) = closed_title(text) else {
+        return Vec::new();
+    };
+    let mut titles = vec![cycle];
+    if let Ok(b) = rungs_in(text, "## Closed").and_then(|r| Bookends::of(&r)) {
+        titles.push(b.dead_end());
+        titles.push(b.closing);
+    }
+    titles
+}
+
+/// The names the bookmark of the cycle titled `title` may have, most
+/// likely first, each once: the slug of the title, then of the title
+/// each bookend was made under, its heading less " opening" or "
+/// closing", so a cycle retitled keeps finding the bookmark `cycle plan
+/// start` made under its first title.
+pub(crate) fn bookmark_names(title: &str, ends: Option<&Bookends>) -> Vec<String> {
+    let stems = ends.into_iter().flat_map(|b| {
+        [
+            b.opening.strip_suffix(" opening"),
+            b.closing.strip_suffix(" closing"),
+        ]
+    });
+    let mut names: Vec<String> = Vec::new();
+    for stem in std::iter::once(Some(title)).chain(stems).flatten() {
+        let slug = anchor_slug(stem);
+        if !names.contains(&slug) {
+            names.push(slug);
+        }
+    }
+    names
+}
+
+/// The names the bookmark of the cycle `## Closed` holds may have, as
+/// [`bookmark_names`] gives them, empty when it holds none.
+pub(crate) fn closed_bookmark_names(text: &str) -> Vec<String> {
+    let Some(cycle) = closed_title(text) else {
+        return Vec::new();
+    };
+    bookmark_names(&cycle, closed_bookends(text).ok().as_ref())
+}
+
+/// `text` with the cycle `old` retitled `new`, outside fenced code, and
+/// how many references were rewritten: a `### old` heading, each anchor
+/// `#<old's slug>` whole, so a bookend's anchor that only begins with it
+/// is kept, and each bold `**old**`.
+pub(crate) fn retitled(text: &str, old: &str, new: &str) -> (String, usize) {
+    rewritten(text, "### ", old, new)
+}
+
+/// `text` with the rung `old` retitled `new`, as [`retitled`] does for
+/// a cycle, its heading a `##### ` one.
+pub(crate) fn rung_retitled(text: &str, old: &str, new: &str) -> (String, usize) {
+    rewritten(text, "##### ", old, new)
+}
+
+/// `text` with the heading `level` + `old` made `new`, and each whole
+/// anchor and bold reference to it, outside fenced code, and how many.
+fn rewritten(text: &str, level: &str, old: &str, new: &str) -> (String, usize) {
+    let (old_anchor, new_anchor) = (
+        format!("#{}", anchor_slug(old)),
+        format!("#{}", anchor_slug(new)),
+    );
+    let (old_bold, new_bold) = (format!("**{old}**"), format!("**{new}**"));
+    let heading = format!("{level}{old}");
+    let mut out = String::with_capacity(text.len());
+    let mut count = 0;
+    let mut fenced = false;
+    for line in text.split_inclusive('\n') {
+        let bare = line.trim_end_matches(['\n', '\r']);
+        if bare.starts_with("```") {
+            fenced = !fenced;
+        }
+        if fenced || bare.starts_with("```") {
+            out.push_str(line);
+            continue;
+        }
+        if bare.trim_end() == heading {
+            out.push_str(&format!("{level}{new}{}", &line[bare.len()..]));
+            count += 1;
+            continue;
+        }
+        let mut rest = line;
+        while let Some(at) = [rest.find(&old_anchor), rest.find(&old_bold)]
+            .into_iter()
+            .flatten()
+            .min()
+        {
+            let (before, from) = rest.split_at(at);
+            out.push_str(before);
+            if let Some(after) = from.strip_prefix(&old_bold) {
+                out.push_str(&new_bold);
+                count += 1;
+                rest = after;
+                continue;
+            }
+            let after = &from[old_anchor.len()..];
+            let whole = !after
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+            if whole {
+                out.push_str(&new_anchor);
+                count += 1;
+            } else {
+                out.push_str(&old_anchor);
+            }
+            rest = after;
+        }
+        out.push_str(rest);
+    }
+    (out, count)
+}
+
+/// The bookends of the cycle `## Closed` holds, a ladder's, read from
+/// its `#### Rungs`.
+pub(crate) fn closed_bookends(text: &str) -> Result<Bookends, String> {
+    Bookends::of(&rungs_in(text, "## Closed")?)
+}
+
 /// A ladder made: its lines, and what a reader should know that the
 /// lines do not refuse, a line each.
 #[derive(Debug, PartialEq, Eq)]
@@ -330,9 +518,9 @@ pub(crate) struct Ladder {
 /// anchor being the cycle's own.
 ///
 /// Refused: a title written twice, a ladder of more than the one
-/// heading not opened by the cycle title plus " opening" or not closed
-/// by it plus " closing", and a
-/// commit whose title is no rung's, each naming what it found. A done
+/// heading not opened by an opening or not closed by a closing, as
+/// [`Bookends::of`] reads them, and a commit whose title is no rung's,
+/// each naming what it found. A done
 /// rung below the first rung not done is a finding, the ladder still
 /// made, and so is a `current` that is no rung, or a committed one with
 /// a later rung committed, its marker dropped.
@@ -349,18 +537,7 @@ pub(crate) fn ladder_of(
             ));
         }
     }
-    let (opening, closing) = (format!("{cycle} opening"), format!("{cycle} closing"));
-    if rungs.first() != Some(&opening) {
-        return Err(format!(
-            "the first rung under `#### Rungs` is not the cycle's opening, '{opening}': a \
-             single-step is the plan, one rung, and `cycle close --squash`"
-        ));
-    }
-    if rungs.len() < 2 || rungs.last() != Some(&closing) {
-        return Err(format!(
-            "the last rung under `#### Rungs` is not the cycle's closing, '{closing}'"
-        ));
-    }
+    Bookends::of(rungs)?;
     let strays: Vec<&String> = commits
         .iter()
         .filter(|c| c.as_str() != cycle && !rungs.contains(c))
@@ -368,7 +545,9 @@ pub(crate) fn ladder_of(
     if !strays.is_empty() {
         return Err(format!(
             "{} on the cycle's branch match no rung under `#### Rungs`, and every commit of a \
-             cycle is a rung's: {}",
+             cycle is a rung's: {}. A rung retitled after its commit takes the new heading when \
+             the commit is re-described to it, `vc-x1 squash -s <SCOPE> --title --body` for \
+             the work @-",
             if strays.len() == 1 {
                 "a commit's title".to_string()
             } else {
@@ -505,11 +684,54 @@ pub(crate) fn has_done(text: &str) -> bool {
 }
 
 /// The rung marked `(current)` in the workspace at `root`, read from
-/// its `zTOC.md`.
+/// its `zTOC.md`, and carried through a retitle as [`carried`] does, so
+/// every stage sees the heading the marker now belongs to.
 pub(crate) fn current_rung(root: &Path) -> Result<Option<String>, String> {
     let p = root.join(LADDER_FILE);
     let text = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-    Ok(current_of(&text))
+    let Some(current) = current_of(&text) else {
+        return Ok(None);
+    };
+    let rungs = std::fs::read_to_string(root.join(RECORD))
+        .ok()
+        .and_then(|todo| rung_titles(&todo).ok());
+    Ok(Some(match rungs {
+        Some(rungs) => carried(&ladder_titles(&text), &rungs, &current).unwrap_or(current),
+        None => current,
+    }))
+}
+
+/// The titles of the rungs of the ladder in `zTOC.md`'s `text`, in its
+/// order, marked or not.
+fn ladder_titles(text: &str) -> Vec<String> {
+    section(text, LADDER).map_or_else(Vec::new, |(start, end)| {
+        text[start..end]
+            .lines()
+            .filter_map(rung_parts)
+            .map(|(_, title)| title.to_string())
+            .collect()
+    })
+}
+
+/// The heading a `(current)` marker on `current` moves to when its rung
+/// was retitled: `current` is no heading of `rungs` but a rung of the
+/// ladder `ladder`, exactly one heading is new to the ladder and one
+/// rung gone from it, `current` that one, and the new heading is at its
+/// position. `None` otherwise, the marker then dropped as before.
+fn carried(ladder: &[String], rungs: &[String], current: &str) -> Option<String> {
+    if rungs.iter().any(|r| r == current) {
+        return None;
+    }
+    let gone: Vec<usize> = (0..ladder.len())
+        .filter(|&i| !rungs.contains(&ladder[i]))
+        .collect();
+    let new: Vec<usize> = (0..rungs.len())
+        .filter(|&i| !ladder.contains(&rungs[i]))
+        .collect();
+    match (gone.as_slice(), new.as_slice()) {
+        ([g], [n]) if g == n && ladder[*g] == current => Some(rungs[*n].clone()),
+        _ => None,
+    }
 }
 
 /// Whether `line`, a left-margin bullet, is a rung by the ladder's
@@ -570,8 +792,18 @@ pub(crate) fn plan_ladder(
         std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))
     };
     let todo = read(RECORD)?;
-    let ladder = ladder_of(&cycle_title(&todo)?, &rung_titles(&todo)?, commits, current)?;
+    let mut ladder = ladder_of(&cycle_title(&todo)?, &rung_titles(&todo)?, commits, current)?;
     let old = read(LADDER_FILE)?;
+    if let (Some(was), Some(now)) = (current_of(&old), current)
+        && was != now
+        && ladder_titles(&old).contains(&was)
+        && !rung_titles(&todo)?.contains(&was)
+    {
+        ladder.findings.push(format!(
+            "the rung marked (current), '{was}', is retitled '{now}', so the marker is carried \
+             to it"
+        ));
+    }
     let text = written_ladder(&old, &ladder.lines)?;
     let edit = (text != old).then(|| FileEdit {
         path: root.join(LADDER_FILE),
@@ -998,11 +1230,121 @@ The last cycle's record.
         let one = titles(&["feat: c"]);
         let err = ladder_of("feat: c", &one, &[], None).unwrap_err();
         assert!(
-            err.contains("not the cycle's opening") && err.contains("cycle close --squash"),
+            err.contains("is not an opening") && err.contains("cycle close --squash"),
             "{err}"
         );
         let done = ladder_of("feat: c", &rungs(), &one, None).expect("made");
         assert_eq!(done.lines, ["- 0 (done) feat: c"]);
+    }
+
+    /// The bookends are the first and the last heading, read and not
+    /// derived, so a cycle retitled after its opening is committed keeps
+    /// the opening's old title and ladders it done.
+    #[test]
+    fn the_bookends_are_read_from_the_headings() {
+        let kept = titles(&["feat: old opening", "feat: one", "feat: old closing"]);
+        let ends = Bookends::of(&kept).expect("bookends");
+        assert_eq!(ends.opening, "feat: old opening");
+        assert_eq!(ends.closing, "feat: old closing");
+        assert_eq!(ends.dead_end(), "feat: old dead-end closing");
+        let made =
+            ladder_of("feat: new", &kept, &titles(&["feat: old opening"]), None).expect("made");
+        assert_eq!(
+            made.lines,
+            [
+                "- 0 (done) [feat: old opening](TODO.md#feat-old-opening)",
+                "- [feat: one](TODO.md#feat-one)",
+                "- [feat: old closing](TODO.md#feat-old-closing)",
+            ]
+        );
+        let err = Bookends::of(&titles(&["feat: old opening"])).unwrap_err();
+        assert!(
+            err.contains("none") && err.contains("not a closing"),
+            "{err}"
+        );
+        let err = Bookends::of(&[]).unwrap_err();
+        assert!(
+            err.contains("none") && err.contains("not an opening"),
+            "{err}"
+        );
+    }
+
+    /// A retitle rewrites the cycle's heading, each whole anchor, and each
+    /// bold reference, keeping a bookend's anchor that only begins with
+    /// the old slug, and nothing inside fenced code.
+    #[test]
+    fn a_retitle_rewrites_every_reference() {
+        let text = "## In Progress\n\n### feat: old\n\nSee **feat: old** and \
+                    [it](TODO.md#feat-old), not [o](TODO.md#feat-old-opening) or #feat-older.\n\n\
+                    ```\n### feat: old\n**feat: old**\n```\n\n#### Rungs\n\n\
+                    ##### feat: old opening\n\n##### feat: old closing\n";
+        let (new, count) = retitled(text, "feat: old", "feat: new");
+        assert_eq!(count, 3);
+        assert!(new.contains("### feat: new\n\nSee **feat: new** and [it](TODO.md#feat-new)"));
+        assert!(new.contains("[o](TODO.md#feat-old-opening) or #feat-older."));
+        assert!(
+            new.contains("```\n### feat: old\n**feat: old**\n```"),
+            "{new}"
+        );
+        assert!(new.contains("##### feat: old opening\n\n##### feat: old closing\n"));
+        assert_eq!(cycle_title(&new).unwrap(), "feat: new");
+    }
+
+    /// A marker is carried only when one rung is retitled, at its own
+    /// position, the marked one, and is otherwise left as it is.
+    #[test]
+    fn the_marker_is_carried_through_one_retitle() {
+        let ladder = titles(&["o opening", "a", "b", "o closing"]);
+        let renamed = titles(&["o opening", "a2", "b", "o closing"]);
+        assert_eq!(carried(&ladder, &renamed, "a").as_deref(), Some("a2"));
+        assert_eq!(carried(&ladder, &ladder, "a"), None, "no retitle");
+        assert_eq!(carried(&ladder, &renamed, "b"), None, "not the marked one");
+        let two = titles(&["o opening", "a2", "b2", "o closing"]);
+        assert_eq!(carried(&ladder, &two, "a"), None, "two retitled");
+        let moved = titles(&["o opening", "b", "a2", "o closing"]);
+        assert_eq!(carried(&ladder, &moved, "a"), None, "moved too");
+    }
+
+    /// The bookmark's names are the slug of the title, then of the title
+    /// each bookend was made under, each once, and a closed cycle's are
+    /// read from its block.
+    #[test]
+    fn the_bookmark_names_follow_every_title() {
+        let ends = Bookends::of(&titles(&["feat: old opening", "feat: old closing"])).unwrap();
+        assert_eq!(
+            bookmark_names("feat: new", Some(&ends)),
+            ["feat-new", "feat-old"]
+        );
+        assert_eq!(bookmark_names("feat: old", Some(&ends)), ["feat-old"]);
+        assert_eq!(bookmark_names("feat: new", None), ["feat-new"]);
+        let closed = "## Closed\n\n### feat: new\n\n#### Rungs\n\n##### feat: old opening\n\n\
+                      ##### feat: old closing\n";
+        assert_eq!(closed_bookmark_names(closed), ["feat-new", "feat-old"]);
+        assert!(closed_bookmark_names("## Closed\n").is_empty());
+    }
+
+    /// A closed ladder's landmark may carry its closing's heading or the
+    /// dead-end form, read from the closed block, and a single-step's the
+    /// bare title, whatever the cycle is titled now.
+    #[test]
+    fn the_landmarks_are_read_from_the_closed_block() {
+        let ladder = "## Closed\n\n### feat: new\n\n#### Rungs\n\n##### feat: old opening\n\n\
+                      ##### feat: old closing\n";
+        assert_eq!(
+            landmarks(ladder),
+            [
+                "feat: new",
+                "feat: old dead-end closing",
+                "feat: old closing"
+            ]
+        );
+        assert_eq!(
+            closed_bookends(ladder).expect("bookends").opening,
+            "feat: old opening"
+        );
+        let single = "## Closed\n\n### feat: one\n\n#### Problem\n\nx\n";
+        assert_eq!(landmarks(single), ["feat: one"]);
+        assert!(landmarks("## Closed\n").is_empty());
     }
 
     /// The current rung is marked from `rung next` until the next
