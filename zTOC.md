@@ -4,8 +4,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (current) [fix: rung squash folds into a closed draft opening](TODO.md#fix-rung-squash-folds-into-a-closed-draft-opening)
-- [fix: rung squash takes the closing as a rung](TODO.md#fix-rung-squash-takes-the-closing-as-a-rung)
+- 0 (done) [fix: rung squash folds into a closed draft opening](TODO.md#fix-rung-squash-folds-into-a-closed-draft-opening)
+- 1 (current) [fix: rung squash takes the closing as a rung](TODO.md#fix-rung-squash-takes-the-closing-as-a-rung)
 - [fix: rung squash folds into a closed draft closing](TODO.md#fix-rung-squash-folds-into-a-closed-draft-closing)
 
 ## The TOC

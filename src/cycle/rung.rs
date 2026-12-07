@@ -8,7 +8,9 @@
 //!   `cycle close` shares, its title the rung's, the ladder it carries
 //!   keeping it `(current)` until it is approved.
 //! - `squash` folds a review's fix into that commit, after checking
-//!   `@-` is it, so the version built names the commit reviewed.
+//!   `@-` is it, so the version built names the commit reviewed. A
+//!   closed draft's closing is a rung as the opening is, and takes a
+//!   fold the same way until it is pushed or landed.
 //!
 //! A single-step is the plan, one rung, and `cycle close --squash`, so
 //! a rung is always a ladder's.
@@ -136,6 +138,9 @@ pub enum RungCommand {
         the version `rung next --ver` set. The description is kept, `vc-x1\n\
         squash --title --body` rewording it. Approval is the draft push,\n\
         `cycle push -s b`, after a last `rung squash` folds the session in.\n\n\
+        The closing is a rung too: with no cycle in progress and the closed\n\
+        cycle's closing at the work @-, its bookmark on it, it folds into the\n\
+        closing, refused once the closing is pushed or the cycle landed.\n\n\
         -s, `b` with an agent repo and `p` without by default: `b` the pair,\n\
         `w` the work half alone, `p` a plain repo.",
         after_help = concat!(
@@ -482,6 +487,14 @@ fn squash(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let label = "rung squash";
     let work = r.work.as_path();
+    let path = work.join(crate::commit::RECORD);
+    let todo =
+        std::fs::read_to_string(&path).map_err(|e| format!("{label}: {}: {e}", path.display()))?;
+    if record::cycle_title(&todo).is_err()
+        && let Some(cycle) = record::closed_title(&todo)
+    {
+        return squash_closing(ctx, r, agent, &cycle, &todo);
+    }
     let s = state(r, "squash")?;
     let Some(current) = s.current.clone() else {
         return Err(format!(
@@ -523,6 +536,77 @@ fn squash(
         )
         .into());
     }
+    info!("{label}: the rung '{current}', its review commit at the work @-");
+    fold(ctx, r, agent, label)
+}
+
+/// `rung squash` on a closed draft: no cycle in progress, the cycle
+/// `## Closed` holds closed and not landed, its closing at the work
+/// `@-`. The closing is a rung as the opening is, so a fix its review
+/// finds, and the session's tail before its draft push, fold into it as
+/// into any rung, under the same checks: its bookmark on `@-`, not
+/// landed, and not on origin.
+fn squash_closing(
+    ctx: &mut Context,
+    r: &Running,
+    agent: Option<&(std::path::PathBuf, bool)>,
+    cycle: &str,
+    todo: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let label = "rung squash";
+    let work = r.work.as_path();
+    let ends = record::closed_bookends(todo).map_err(|e| format!("{label}: {e}"))?;
+    let closing = ends.closing;
+    let at = jj::desc_of(work, "@-")?;
+    // OK: an empty description has no title, which the check names
+    let title = at.lines().next().unwrap_or_default().trim_end();
+    if title != closing {
+        return Err(format!(
+            "{label}: no cycle is in progress, and the work @- is '{title}', not the closing \
+             '{closing}' of the closed cycle '{cycle}': a fix is folded only into its rung, `jj \
+             new` putting @ on that commit"
+        )
+        .into());
+    }
+    let bookmark = super::closed_bookmark(work, todo)?.ok_or_else(|| {
+        format!("{label}: the closed cycle '{cycle}' names no bookmark to find its closing by")
+    })?;
+    if !jj::local_bookmarks_at(work, "@-")?.contains(&bookmark) {
+        return Err(format!(
+            "{label}: the closing of '{cycle}' carries no bookmark '{bookmark}', so the cycle is \
+             landed and a landed cycle is never rewritten: the session's tail goes into the next \
+             opening"
+        )
+        .into());
+    }
+    let own = format!("bookmarks(exact:\"{bookmark}\")");
+    if jj::matches(work, &format!("@- & ::(bookmarks() ~ {own})"))? {
+        return Err(format!(
+            "{label}: the closing of '{cycle}' is reached by another bookmark, landed here, and a \
+             landed cycle is never rewritten: the session's tail goes into the next opening"
+        )
+        .into());
+    }
+    if !jj::cids_of(work, "@- & ::remote_bookmarks()")?.is_empty() {
+        return Err(format!(
+            "{label}: the closing '{closing}' is on origin, approved and pushed, so its review is \
+             over and a fold would force the next push: `vc-x1 squash` folds it in anyway"
+        )
+        .into());
+    }
+    info!("{label}: the closed cycle's closing '{closing}', at the work @-");
+    fold(ctx, r, agent, label)
+}
+
+/// Fold the working copies into the work `@-` and, for a pair, the
+/// agent `@-`, once the caller has checked `@-` is the rung's.
+fn fold(
+    ctx: &mut Context,
+    r: &Running,
+    agent: Option<&(std::path::PathBuf, bool)>,
+    label: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let work = r.work.as_path();
     if let Some((agent, true)) = agent {
         check_pair(work, agent, label)?;
     }
@@ -545,7 +629,6 @@ fn squash(
             },
         },
     };
-    info!("{label}: the rung '{current}', its review commit at the work @-");
     crate::squash::squash(
         ctx,
         &crate::squash::SquashParams {

@@ -5163,6 +5163,84 @@ mod tests {
         assert_eq!(file_at(&fx.work, "@-", "work.txt"), "work, fixed");
     }
 
+    /// `rung squash` on a closed draft folds into its closing, a rung as
+    /// the opening is, the pair's two halves and their change ids kept,
+    /// and refuses, nothing changed, an `@-` that is not the closing, a
+    /// closing pushed, and a cycle landed.
+    #[test]
+    fn rung_squash_folds_into_a_closed_drafts_closing() {
+        let fx = planned("cycle-rung-squash-closed");
+        commit(&fx.work, &[]).expect("the opening");
+        rung(&fx.work, &["next"]).expect("the rung started");
+        fs::write(fx.work.join("work.txt"), "work\n").expect("write");
+        rung(&fx.work, &["commit", "-s", "b", "--body", "b"]).expect("the rung");
+        run(&fx.work, &["close", "main"]).expect("closed as a trapezoid");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle closing");
+        let (work_at, agent_at) = (
+            crate::test_helpers::chid(&fx.work, "@-"),
+            crate::test_helpers::chid(&fx.bot, "@-"),
+        );
+
+        fs::write(
+            fx.work.join("closing.txt"),
+            "a fix the closing's review found\n",
+        )
+        .expect("write");
+        fs::write(fx.bot.join("journal.txt"), "the closing's review\n").expect("write");
+        rung(&fx.work, &["squash", "-s", "b"]).expect("folded into the closing");
+        assert_eq!(
+            file_at(&fx.work, "@-", "closing.txt"),
+            "a fix the closing's review found"
+        );
+        assert_eq!(
+            file_at(&fx.bot, "@-", "journal.txt"),
+            "the closing's review"
+        );
+        assert_eq!(
+            (
+                crate::test_helpers::chid(&fx.work, "@-"),
+                crate::test_helpers::chid(&fx.bot, "@-")
+            ),
+            (work_at, agent_at),
+            "both change ids kept, so the trailers hold"
+        );
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle closing");
+        assert_eq!(parents(&fx.work, "@-").len(), 2, "still a trapezoid");
+
+        jj_ok(&fx.work, &["commit", "-m", "wip: by hand"]);
+        fs::write(fx.work.join("closing.txt"), "again\n").expect("write");
+        let err = rung(&fx.work, &["squash", "-s", "b"]).unwrap_err();
+        assert!(
+            err.contains("'wip: by hand'") && err.contains("not the closing"),
+            "{err}"
+        );
+        assert_eq!(title_of(&fx.work, "@-"), "wip: by hand", "nothing folded");
+        jj_ok(&fx.work, &["abandon", "@-"]);
+        jj_ok(&fx.work, &["restore"]);
+
+        run(&fx.work, &["push", "-s", "b"]).expect("the closed draft pushed");
+        fs::write(fx.work.join("closing.txt"), "after the push\n").expect("write");
+        let err = rung(&fx.work, &["squash", "-s", "b"]).unwrap_err();
+        assert!(
+            err.contains("on origin") && err.contains("vc-x1 squash"),
+            "{err}"
+        );
+        jj_ok(&fx.work, &["restore"]);
+
+        run(&fx.work, &["land", "main"]).expect("landed here");
+        fs::write(fx.work.join("closing.txt"), "after the land\n").expect("write");
+        let err = rung(&fx.work, &["squash", "-s", "b"]).unwrap_err();
+        assert!(
+            err.contains("landed") && err.contains("next opening"),
+            "{err}"
+        );
+        assert_eq!(
+            file_at(&fx.work, "@-", "closing.txt"),
+            "a fix the closing's review found",
+            "the landed closing untouched"
+        );
+    }
+
     /// `cycle push` publishes what the cycle's state calls for: the
     /// draft's bookmark, then the target it landed on here with the
     /// draft's bookmark deleted on origin, then nothing.
