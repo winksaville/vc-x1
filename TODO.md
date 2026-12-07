@@ -47,10 +47,10 @@ the closing's fold, both changed in the cycles just before this one.
   run directory, its jj user the user's own, read before the switch, or the rehearsal's, so
   `init`'s symlink and every config read stay inside it. The run directory is a fresh temporary one
   by default, removed on a pass unless `--keep`, and kept on a failure, named in the summary.
-- Three cycles more: a pushed cycle retitled, its rungs retitled, closed and landed under its
+- Four cycles more: a pushed cycle retitled, its rungs retitled, closed and landed under its
   bookends, and `--force` carrying the new title into the bookends, from `tmp/acceptance-retitle.sh`;
   an unopened cycle retitled whole; and a fix folded into a closed draft's closing by `rung squash`,
-  refused once the closing is pushed. A `refused` check makes a refusal the rehearsal expects a
+  refused once the closing is pushed. A `refuses` check makes a refusal the rehearsal expects a
   check of its own.
 - `cargo xtask rehearse` runs it, a task `Cargo.toml` declares, its arguments the script's, and
   `CONTRIBUTING.md > Tasks` and `README.md` name it.
@@ -88,8 +88,10 @@ does, the rung kept `(current)` until the next `rung next`, so the check now exp
 
 ##### feat: the rehearsal covers retitle and the closing's fold
 
-Cycles 8 to 10: the retitles of `tmp/acceptance-retitle.sh`, an unopened cycle's retitle, and
-`rung squash` into a closed draft's closing, with a `refused` check for what must be refused.
+Cycles 8 to 11: the two retitles of `tmp/acceptance-retitle.sh`, a pushed cycle's and `--force`'s,
+an unopened cycle retitled whole, and `rung squash` into a closed draft's closing, refused once it is
+pushed, with a `refuses` check for what must be refused, each refusal's message read once to be the
+one intended. 147 checks pass against `vc-x1-dev` 0.85.47-1.
 
 ##### feat: cargo xtask rehearse runs the rehearsal
 

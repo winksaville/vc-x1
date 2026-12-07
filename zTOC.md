@@ -5,8 +5,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 ## Ladder
 
 - 0 (done) [feat: the rehearsal is a task a user runs opening](TODO.md#feat-the-rehearsal-is-a-task-a-user-runs-opening)
-- 1 (current) [feat: the rehearsal runs in a scratch home](TODO.md#feat-the-rehearsal-runs-in-a-scratch-home)
-- [feat: the rehearsal covers retitle and the closing's fold](TODO.md#feat-the-rehearsal-covers-retitle-and-the-closings-fold)
+- 1 (done) [feat: the rehearsal runs in a scratch home](TODO.md#feat-the-rehearsal-runs-in-a-scratch-home)
+- 2 (current) [feat: the rehearsal covers retitle and the closing's fold](TODO.md#feat-the-rehearsal-covers-retitle-and-the-closings-fold)
 - [feat: cargo xtask rehearse runs the rehearsal](TODO.md#feat-cargo-xtask-rehearse-runs-the-rehearsal)
 - [feat: the rehearsal is a task a user runs closing](TODO.md#feat-the-rehearsal-is-a-task-a-user-runs-closing)
 
