@@ -11,7 +11,7 @@
 
 use std::process::ExitCode;
 
-use clap::{CommandFactory, Parser};
+use clap::{CommandFactory, FromArgMatches, Parser};
 use clap_complete::CompleteEnv;
 
 mod own_version;
@@ -31,16 +31,23 @@ struct Cli {
     task: Task,
 }
 
+/// The command as parsed and completed: the derive's, its help naming
+/// the workspace's manifest where only the run knows it.
+fn command() -> clap::Command {
+    tasks::validate::with_manifest(Cli::command(), &util::root().join("Cargo.toml"))
+}
+
 fn main() -> ExitCode {
     // With `COMPLETE` set these answer a completion request and exit,
     // run's arguments by the binary it runs and the rest by clap.
     tasks::run::forward_completion(&util::root());
-    CompleteEnv::with_factory(|| tasks::declared::with_declared(Cli::command())).complete();
+    CompleteEnv::with_factory(|| tasks::declared::with_declared(command())).complete();
     let builtin: Vec<String> = Cli::command()
         .get_subcommands()
         .map(|c| c.get_name().to_string())
         .collect();
-    match dispatch(&Cli::parse().task, &builtin) {
+    let cli = Cli::from_arg_matches(&command().get_matches()).unwrap_or_else(|e| e.exit());
+    match dispatch(&cli.task, &builtin) {
         Ok(code) => code,
         Err(e) => {
             eprintln!("xtask: {e}");
@@ -110,6 +117,36 @@ mod tests {
             matches!(parse(&["xtask", "docs", "--open"]), Ok(Task::Declared(w)) if w == ["docs", "--open"]),
             "any other name is a declared task's, its arguments after it"
         );
+    }
+
+    /// validate's help names the manifest its lists come from, with
+    /// `-h` and `--help`, points at `--list`, and says the defaults are
+    /// the fallback, not what runs.
+    #[test]
+    fn validates_help_names_the_manifest() {
+        let help = |flag: &str| {
+            tasks::validate::with_manifest(Cli::command(), std::path::Path::new("/w/Cargo.toml"))
+                .try_get_matches_from(["xtask", "validate", flag])
+                .unwrap_err()
+                .to_string()
+        };
+        let short = help("-h");
+        assert!(
+            short.contains("/w/Cargo.toml [workspace.metadata.xtask]"),
+            "{short}"
+        );
+        assert!(short.contains("--list shows"), "{short}");
+        assert!(!short.contains("by default"), "{short}");
+        let tasks = tasks::validate::with_manifest(Cli::command(), std::path::Path::new("/w/C"))
+            .render_help()
+            .to_string();
+        assert!(
+            !tasks.contains("/w/C"),
+            "the task list keeps it short: {tasks}"
+        );
+        let long = help("--help");
+        assert!(long.contains("/w/Cargo.toml's"), "{long}");
+        assert!(long.contains("A key absent leaves the fallback"), "{long}");
     }
 
     /// `run` parses as `cargo run` does: its own flags first, and the

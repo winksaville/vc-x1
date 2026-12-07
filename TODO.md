@@ -50,7 +50,8 @@ nothing prints the lists as they will run.
   setting them all, and runs nothing.
 - Unit tests check the listing against a workspace with no settings, each phase marked the
   fallback, and one setting some, each marked as it is.
-- `cargo xtask validate -h` names `<root>/Cargo.toml` and `--list`, and states no list as fact.
+- `cargo xtask validate -h` names `<root>/Cargo.toml` and `--list`, and states no list as fact, and
+  `cargo xtask -h`'s task list keeps validate's line short.
 
 #### Deliberation
 
@@ -92,9 +93,13 @@ list and profiles are given, and `Phase` its command and its list's key. xtask's
 
 ##### feat: validate's help names the workspace's Cargo.toml
 
-`-h` and `--help` name `<root>/Cargo.toml`, the keys and the profiles table, the fallback as what
-runs when a key is absent, and `--list`. `CONTRIBUTING.md > Tasks` and `xtask/README.md` point at
-the table and `--list`.
+`-h` ends with a note naming `<root>/Cargo.toml [workspace.metadata.xtask]`, its `validate-fast`
+and `validate` keys, the fallback as what runs where a key is absent, and `--list`, and `--help`
+says the same in its text, wrapped by clap, the note left out there. The path is set at run time,
+for the parse and the completion alike, so the task list's one line stays short, "Run the
+workspace's validation lists, which --list shows". `--fast` and `--closing` name their lists, no
+longer "by default". `CONTRIBUTING.md > Tasks`' validate rows and `xtask/README.md` point at the
+table and `--list`.
 
 ##### feat: validate names the file its lists come from closing
 

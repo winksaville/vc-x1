@@ -26,8 +26,8 @@ the name the agent-files use for it.
 | Task | What it does | When | Command |
 |---|---|---|---|
 | bump | sets the version in `Cargo.toml`, refreshes `Cargo.lock`, and removes the builds the old version left in `target/`, `X.Y.Z-N` for a cycle's Nth commit and the bare `X.Y.Z` for its last ([Suffix scheme](agent-data/versioning.md#suffix-scheme)) | first, at each commit of a cycle | `cargo xtask bump next`, or `bump X.Y.Z` |
-| validate | formats the code, runs the lints, and runs every test, the fixture tests included, in `dev`, keeping the dev binary | before each review, and before every commit | `cargo xtask validate` |
-| validate fast | runs the binaries' unit tests only, changing no file, in `dev`, keeping the dev binary | while a review iterates | `cargo xtask validate --fast` |
+| validate | runs `Cargo.toml`'s `[workspace.metadata.xtask] validate` list, here formatting the code, running the lints, and running every test, the fixture tests included, in `dev`, keeping the dev binary, `cargo xtask validate --list` printing each phase's list and profiles | before each review, and before every commit | `cargo xtask validate` |
+| validate fast | runs the `validate-fast` list, here the binaries' unit tests only, changing no file, in `dev`, keeping the dev binary | while a review iterates | `cargo xtask validate --fast` |
 | validate closing | runs validate's list in `dev`, then again in `release`, keeping both binaries | at the closing, before its review | `cargo xtask validate --closing` |
 | test | builds and runs the tests named | to run one test, or the tests matching a filter | `cargo test [<filter>]` |
 | clippy | runs the lints, a warning failing it | to see the lints alone | `cargo clippy --all-targets -- -D warnings` |

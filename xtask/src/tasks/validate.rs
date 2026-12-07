@@ -36,32 +36,13 @@ use crate::workspace::{Phase, Workspace};
 
 /// The task's arguments.
 #[derive(clap::Args, Debug)]
-#[command(
-    about = "Check the source: fmt, clippy, and the tests, by default",
-    long_about = "\
-        Check the source at a phase, stopping at the first failure: a\n\
-        review's with --fast, the closing's with --closing, else a rung's.\n\
-        The review runs the workspace's [workspace.metadata.xtask]\n\
-        validate-fast list, the others its validate list, each command an\n\
-        array of words, `cargo` the cargo running the task. Without them,\n\
-        `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, and\n\
-        `cargo test`, or `cargo test --bins` alone with --fast.\n\n\
-        The list runs once per profile of the phase,\n\
-        [workspace.metadata.xtask.profiles] review, rung, or closing, else\n\
-        dev, and dev and release at the closing: a cargo command that\n\
-        builds is given --profile, and one that builds nothing runs once.\n\
-        Each runs with the build's provenance, as build's does. A pass\n\
-        builds each profile, reusing what the tests built, and records\n\
-        each binary's hash, the bytes install copies."
-)]
+#[command(about = "Run the workspace's validation lists, which --list shows")]
 pub struct Args {
-    /// The review's phase: the fast list, by default the binaries' unit
-    /// tests alone
+    /// The review's phase: the validate-fast list
     #[arg(long, conflicts_with = "closing")]
     pub fast: bool,
 
-    /// The closing's phase: the full list in the closing's profiles, by
-    /// default dev and release
+    /// The closing's phase: the validate list in the closing's profiles
     #[arg(long)]
     pub closing: bool,
 
@@ -80,6 +61,41 @@ impl Args {
             (false, false) => Phase::Rung,
         }
     }
+}
+
+/// `cmd` with validate's help naming `manifest`, the file its lists
+/// come from, which the derive's static text cannot. Known from
+/// xtask's own place, so help needs no read of the manifest and prints
+/// whatever it holds.
+pub fn with_manifest(cmd: clap::Command, manifest: &Path) -> clap::Command {
+    let m = manifest.display();
+    let after_help = format!(
+        "The lists are {m} [workspace.metadata.xtask] validate-fast and \
+         validate, fmt, clippy, and the tests where a key is absent: --list shows \
+         what will run."
+    );
+    let long_about = format!(
+        "Run the validation at a phase, stopping at the first failure: a review's with \
+         --fast, the closing's with --closing, else a rung's. --list prints each phase's \
+         profiles and commands as they will run, and where each comes from, running \
+         nothing.\n\n\
+         The lists are {m}'s [workspace.metadata.xtask] validate-fast, the review's, and \
+         validate, a rung's and the closing's, each command an array of words, `cargo` the \
+         cargo running the task. A key absent leaves the fallback: `cargo fmt`, `cargo \
+         clippy --all-targets -- -D warnings`, and `cargo test`, or `cargo test --bins` \
+         alone for the review.\n\n\
+         The list runs once per profile of the phase, [workspace.metadata.xtask.profiles] \
+         review, rung, or closing, else dev, and dev and release at the closing: a cargo \
+         command that builds is given --profile, and one that builds nothing runs once. \
+         Each runs with the build's provenance, as build's does. A pass builds each \
+         profile, reusing what the tests built, and records each binary's hash, the bytes \
+         install copies."
+    );
+    cmd.mut_subcommand("validate", |v| {
+        v.after_help(after_help)
+            .long_about(long_about)
+            .after_long_help("")
+    })
 }
 
 /// The cargo subcommands that build, and so take `--profile`.
