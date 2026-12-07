@@ -17,7 +17,7 @@
   - [check anchors](#check-anchors)
   - [check config](#check-config)
   - [check agent](#check-agent)
-  - [Deprecated: the task commands](#deprecated-the-task-commands)
+  - [Retired: the task commands](#retired-the-task-commands)
   - [config](#config)
   - [clone](#clone)
   - [init](#init)
@@ -134,9 +134,8 @@ suffix (`0.85.6-1`), and the binary banners the name it was invoked as (`argv[0]
 symlink self-reports truthfully.
 
 vc-x1's own `validate`, `build`, `run`, and `install`, which ran the `.vc-config.md` tables of
-those names, are deprecated since 0.85.25: each still runs, warning and naming its `cargo xtask`
-task, and a later release refuses them
-([Deprecated: the task commands](#deprecated-the-task-commands)).
+those names, were deprecated at 0.85.25 and are retired at 0.85.48: each is refused, naming its
+`cargo xtask` task ([Retired: the task commands](#retired-the-task-commands)).
 Another Rust workspace gets the same tasks by `vc-x1 xtask copy` ([xtask](#xtask)).
 
 vc-x1 links jj-lib and refuses to run when the installed `jj`'s version disagrees with it
@@ -807,8 +806,8 @@ vc-x1 agent-session --per-line --lines 40,5 F
 non-zero on a finding: its config files, a todo file's numbering, the commit descriptions'
 trailers, a markdown file's own links, and the agent repo's at-rest state. `vc-x1 check -h` lists
 them, and each has its own help. They were `validate-config`, `validate-todo`, `validate-desc`,
-`validate-anchors`, and `validate-agent` before 0.85.25, names that still run, deprecated, each
-warning with its new name, and that a later release refuses. The work's validation, its formatter,
+`validate-anchors`, and `validate-agent` before 0.85.25, names deprecated then and refused since
+0.85.48, each naming its check. The work's validation, its formatter,
 lints, and tests, is the project's own task ([Build and install](#build-and-install)).
 
 ### check desc
@@ -988,21 +987,21 @@ vc-x1 check agent -R path/to/.claude
 longer checks it: a bot repo that hasn't been squash-pushed yet isn't a broken state, and the next
 push publishes it anyway.
 
-### Deprecated: the task commands
+### Retired: the task commands
 
 `validate`, `build`, `run`, and `install` ran the work's tasks from `.vc-config.md`'s `[validate]`,
 `[build]`, `[install]`, and `[profile.*]` tables. The tasks are the project's own since 0.85.25,
 `cargo xtask <task>` in a Rust workspace with xtask, else what its
-[CONTRIBUTING.md](CONTRIBUTING.md#tasks) names. Each command still runs, hidden from `vc-x1 -h`,
-and warns first:
+[CONTRIBUTING.md](CONTRIBUTING.md#tasks) names. Deprecated then, the commands are retired at
+0.85.48: each, its `-dev` form, and any flags after it, is refused, hidden from `vc-x1 -h`:
 
 ```text
-warn: Deprecated `vc-x1 build`: use `cargo xtask build` or `cx build` instead
+error: Retired `vc-x1 build`: use `cargo xtask build` or `cx build` instead
 ```
 
-`vc-x1 check config` warns once for each of the four tables a config still holds, never failing on
-it, and a later release refuses the commands and the tables, once every member of the family has
-moved ([Workspace config tables](#workspace-config-tables)).
+`vc-x1 check config` makes each of the four tables a config still holds one finding, naming its
+replacement, and every other command reads such a config as before
+([Workspace config tables](#workspace-config-tables)).
 
 ### config
 
@@ -1191,9 +1190,9 @@ A work-side `.vc-config.md` holds these tables, each optional but `[repos]`:
   layer before.
 - `[validate]` (0.80.0), `[build]` and `[install]` (0.85.7), and `[profile.<name>]` (0.85.15): the
   work's validation, build, and install, which vc-x1's `validate`, `build`, `run`, and `install`
-  ran. Deprecated since 0.85.25, the tasks being the project's own `cargo xtask`: `check config`
-  warns once for each table a config holds, never failing on it, and a later release refuses them
-  ([Deprecated: the task commands](#deprecated-the-task-commands)).
+  ran. Deprecated at 0.85.25, the tasks being the project's own `cargo xtask`, and retired at
+  0.85.48: `check config` makes each table a config holds one finding
+  ([Retired: the task commands](#retired-the-task-commands)).
 - `[agent-files.diff]` and `[agent-files.copy]` (0.83.0): the defaults for the `agent-files`
   commands' `DIR` operand and `--custom` choice.
 - `[xtask]` (0.85.25): `dir`, the default `--from` for `xtask copy` and `diff` ([xtask](#xtask)).

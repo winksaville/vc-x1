@@ -142,7 +142,7 @@ where one exists) and the entrypoint `pub fn x(...)`. Modules:
 `chid`, `desc` (+ `desc_helpers`), `list`, `show`,
 `check` (`check/{agent,anchors,config,desc,todo}`), `fix_desc`,
 `fix_todo` (+ `todo_helpers`), `xtask_cmd` (+ `xtask_cmd/wiring`),
-`deprecated`, `clone`, `init`
+`clone`, `init`
 (+ `init/params`), `symlink`, `sync`,
 `squash_push`, `push`,
 `config_cmd`, `bot_session` (+ `transcript`), `lookup`. Which ones have ported to `(ctx, params)` and which

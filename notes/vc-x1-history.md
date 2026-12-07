@@ -1,7 +1,7 @@
 # vc-x1's history: the links that do not resolve
 
 The known list of the cycle **chore: complete vc-x1, ready for vc-x2**: every commit in vc-x1's
-history whose link to its partner cannot be made to resolve, with why. `vc-x1 validate-desc` over a
+history whose link to its partner cannot be made to resolve, with why. `vc-x1 check desc` over a
 fresh clone reports an `err` or a `miss` for these and for nothing else, and the same after a
 whole-history `vc-x1 trailers update`, which vc-x1's history has not been given. Each is named by
 its change id, which a rewrite keeps.
@@ -73,7 +73,7 @@ broken. We think `34b6c258817b` is the work commit's SHA before it was rewritten
 
 ## No trailer
 
-Each is a `miss`, which `validate-desc` does not count as an error. A rewrite would give the work
+Each is a `miss`, which `check desc` does not count as an error. A rewrite would give the work
 commits their `pcid:` lines alone.
 
 - the work-repo's `ltwkxykzutws` 2026-08-13 docs: messages specimen for the vc-x1-messages README
@@ -83,5 +83,5 @@ commits their `pcid:` lines alone.
 ## Older id forms
 
 Not on the list, since they resolve: an 8 or 32 character change id. `trailers update` makes a
-work commit's into its 12, and `validate-desc` gives an agent commit's a note, the agent-repo never
+work commit's into its 12, and `check desc` gives an agent commit's a note, the agent-repo never
 being rewritten. Six agent commits carry one, and five work commits did before the rewrite.

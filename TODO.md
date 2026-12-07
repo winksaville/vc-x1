@@ -118,6 +118,11 @@ refused naming their `check`, as `validate-bot` is.
 ##### docs: the deprecated commands leave the docs
 
 `README.md`, `CONTRIBUTING.md`, and the code's comments, a sweep of `deprecat` and the old names.
+The README's section is **Retired: the task commands** now, its refusal shown, and the config
+tables' and the check names' paragraphs say what 0.85.48 retired. `ARCHITECTURE.md` loses the
+`deprecated` module, sync's comments the verify-only mode, and `notes/vc-x1-history.md`, a
+reference, names `check desc`. `notes/chores/` and `notes/done.md` are frozen, and the backlog's and
+bugs' mentions of `validate-desc` name the past, so they stay.
 
 ##### chore: the deprecated commands are deleted closing
 

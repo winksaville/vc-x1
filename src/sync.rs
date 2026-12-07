@@ -840,8 +840,7 @@ fn fetch_silent(
 /// Reposition `@` onto the freshly-synced bookmark after a successful
 /// sync.
 ///
-/// Dispatches on repo role: the caller has already excluded the
-/// deprecated verify-only mode:
+/// Dispatches on repo role:
 ///
 /// - **session (bot) sub-repo** -> always `jj new main`
 ///   (see `reposition_bot`).
@@ -975,8 +974,7 @@ fn at_is_empty(repo: &Path) -> Result<bool, Box<dyn std::error::Error>> {
     jj::matches(repo, "@ & empty()")
 }
 
-/// Perform the mutation corresponding to `repo_ctx.state` (skipped
-/// in deprecated verify-only mode).
+/// Perform the mutation corresponding to `repo_ctx.state`.
 ///
 /// - `UpToDate` / `Ahead` / `NoRemote` -> no-op (and no output, the state
 ///   was already logged by `log_state`).
