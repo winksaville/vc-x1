@@ -6,8 +6,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 - 0 (done) [chore: the deprecated commands are deleted opening](TODO.md#chore-the-deprecated-commands-are-deleted-opening)
 - 1 (done) [chore: the task commands are refused naming cargo xtask](TODO.md#chore-the-task-commands-are-refused-naming-cargo-xtask)
-- 2 (current) [chore: the task tables are check config findings](TODO.md#chore-the-task-tables-are-check-config-findings)
-- [chore: the validate check names are refused](TODO.md#chore-the-validate-check-names-are-refused)
+- 2 (done) [chore: the task tables are check config findings](TODO.md#chore-the-task-tables-are-check-config-findings)
+- 3 (current) [chore: the validate check names are refused](TODO.md#chore-the-validate-check-names-are-refused)
 - [docs: the deprecated commands leave the docs](TODO.md#docs-the-deprecated-commands-leave-the-docs)
 - [chore: the deprecated commands are deleted closing](TODO.md#chore-the-deprecated-commands-are-deleted-closing)
 

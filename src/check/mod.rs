@@ -5,10 +5,9 @@
 //! - `check agent`, `check desc`, `check config`, `check anchors`, and
 //!   `check todo` were `validate-agent`, `validate-desc`,
 //!   `validate-config`, `validate-anchors`, and `validate-todo` before
-//!   0.85.25. The old names still run, deprecated, each warning with
-//!   the new by [`deprecated_name`], and a later release refuses them.
-//!   `validate-bot`, the pre-0.80.0 `validate-agent`, was refused
-//!   before, and is refused naming `check agent` by [`retired_name`].
+//!   0.85.25. The old names are refused, each naming its check by
+//!   [`retired_name`], as `validate-bot`, the pre-0.80.0
+//!   `validate-agent`, is.
 //! - They are the domain's checks, apart from the work's validation,
 //!   which is the project's own (`cargo xtask validate` here).
 
@@ -21,8 +20,6 @@ pub mod todo;
 use std::process::ExitCode;
 
 use clap::{Args, Subcommand};
-
-use log::warn;
 
 use crate::context::Context;
 use crate::subcommand::SubcommandRunner;
@@ -119,60 +116,43 @@ pub fn retired_name(old: &str, new: &str) -> String {
     format!("Retired `vc-x1 {old}`: use `vc-x1 check {new}` instead")
 }
 
-/// The warning for a deprecated check name, `old`, now `check <new>`,
-/// its flags unchanged, which still runs.
-pub fn deprecation(old: &str, new: &str) -> String {
-    format!("Deprecated `vc-x1 {old}`: use `vc-x1 check {new}` instead")
-}
-
-/// Warn that `old` is deprecated, before the check it names runs.
-pub fn deprecated_name(old: &str, new: &str) {
-    warn!("{}", deprecation(old, new));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// The fix-it and the warning name the old command and the new.
+    /// The fix-it names the old command and the new.
     #[test]
-    fn a_retired_or_deprecated_name_names_its_check() {
+    fn a_retired_name_names_its_check() {
         assert_eq!(
-            retired_name("validate-bot", "agent"),
-            "Retired `vc-x1 validate-bot`: use `vc-x1 check agent` instead"
-        );
-        assert_eq!(
-            deprecation("validate-config", "config"),
-            "Deprecated `vc-x1 validate-config`: use `vc-x1 check config` instead"
+            retired_name("validate-config", "config"),
+            "Retired `vc-x1 validate-config`: use `vc-x1 check config` instead"
         );
     }
 
-    /// `validate-bot` parses, whatever flags follow, to its refusal,
-    /// each deprecated name to its check's own arguments, and each
-    /// check by its new name.
+    /// Each old name parses, whatever flags follow, `-h` among them, to
+    /// its refusal, and each check by its new name.
     #[test]
-    fn the_old_names_parse_to_a_refusal_or_their_check() {
-        use crate::{Cli, Commands};
+    fn the_old_names_parse_to_a_refusal_and_the_new_to_their_check() {
+        use crate::Cli;
         use clap::Parser;
         let parse = |args: &[&str]| Cli::try_parse_from(args).expect("parses").command;
-        let bot = parse(&["vc-x1", "validate-bot", "-s", "b", "--bogus"]);
-        assert!(matches!(bot, Some(Commands::ValidateBotOld(_))), "{bot:?}");
         for (old, flags, expect) in [
-            ("validate-agent", &[][..], "ValidateAgentDeprecated("),
-            ("validate-desc", &["-s", "b"][..], "ValidateDescDeprecated("),
-            ("validate-config", &[][..], "ValidateConfigDeprecated("),
-            ("validate-anchors", &[][..], "ValidateAnchorsDeprecated("),
-            ("validate-todo", &[][..], "ValidateTodoDeprecated("),
+            (
+                "validate-bot",
+                &["-s", "b", "--bogus"][..],
+                "ValidateBotOld(",
+            ),
+            ("validate-agent", &[][..], "ValidateAgentOld("),
+            ("validate-desc", &["-s", "b"][..], "ValidateDescOld("),
+            ("validate-config", &["--bogus"][..], "ValidateConfigOld("),
+            ("validate-anchors", &["-h"][..], "ValidateAnchorsOld("),
+            ("validate-todo", &[][..], "ValidateTodoOld("),
         ] {
             let mut args = vec!["vc-x1", old];
             args.extend(flags);
             let parsed = format!("{:?}", parse(&args));
             assert!(parsed.contains(expect), "{old}: {parsed}");
         }
-        assert!(
-            Cli::try_parse_from(["vc-x1", "validate-config", "--bogus"]).is_err(),
-            "a deprecated name takes its check's flags alone"
-        );
         for (new, flags, expect) in [
             ("agent", &[][..], "Agent"),
             ("desc", &["-s", "b"][..], "Desc"),

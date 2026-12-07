@@ -314,40 +314,34 @@ pub(crate) enum Commands {
         commit descriptions' trailers, and `check agent` that the agent\n\
         repo is published. They were `validate-config`, `validate-anchors`,\n\
         `validate-todo`, `validate-desc`, and `validate-agent` before\n\
-        0.85.25, names that still run, deprecated, each warning with its\n\
-        check, and a later release refuses."
+        0.85.25, names now refused, each naming its check."
     )]
     Check(check::CheckArgs),
 
-    /// Deprecated: `validate-agent`, now `check agent`, run with a
-    /// warning naming it
+    /// Retired: `validate-agent`, now `check agent`, refused naming it
     #[command(name = "validate-agent", hide = true)]
-    ValidateAgentDeprecated(check::agent::CheckAgentArgs),
+    ValidateAgentOld(check::RetiredArgs),
 
     /// Retired: `validate-bot`, the pre-0.80.0 `validate-agent`, refused
     /// naming `check agent`
     #[command(name = "validate-bot", hide = true)]
     ValidateBotOld(check::RetiredArgs),
 
-    /// Deprecated: `validate-desc`, now `check desc`, run with a
-    /// warning naming it
+    /// Retired: `validate-desc`, now `check desc`, refused naming it
     #[command(name = "validate-desc", hide = true)]
-    ValidateDescDeprecated(check::desc::CheckDescArgs),
+    ValidateDescOld(check::RetiredArgs),
 
-    /// Deprecated: `validate-config`, now `check config`, run with a
-    /// warning naming it
+    /// Retired: `validate-config`, now `check config`, refused naming it
     #[command(name = "validate-config", hide = true)]
-    ValidateConfigDeprecated(check::config::CheckConfigArgs),
+    ValidateConfigOld(check::RetiredArgs),
 
-    /// Deprecated: `validate-anchors`, now `check anchors`, run with a
-    /// warning naming it
+    /// Retired: `validate-anchors`, now `check anchors`, refused naming it
     #[command(name = "validate-anchors", hide = true)]
-    ValidateAnchorsDeprecated(check::anchors::CheckAnchorsArgs),
+    ValidateAnchorsOld(check::RetiredArgs),
 
-    /// Deprecated: `validate-todo`, now `check todo`, run with a
-    /// warning naming it
+    /// Retired: `validate-todo`, now `check todo`, refused naming it
     #[command(name = "validate-todo", hide = true)]
-    ValidateTodoDeprecated(check::todo::CheckTodoArgs),
+    ValidateTodoOld(check::RetiredArgs),
 
     /// Fix commit descriptions against the other repo (dry-run by default)
     #[command(long_about = "Fix commit descriptions against the other repo.\n\n\
@@ -913,26 +907,13 @@ fn main() -> ExitCode {
         Commands::RunDev(_) => retired(retired_task("run-dev", "run")),
         Commands::Check(args) => args.dispatch(&mut ctx),
         Commands::ValidateBotOld(_) => retired(check::retired_name("validate-bot", "agent")),
-        Commands::ValidateAgentDeprecated(args) => {
-            check::deprecated_name("validate-agent", "agent");
-            args.dispatch(&mut ctx)
+        Commands::ValidateAgentOld(_) => retired(check::retired_name("validate-agent", "agent")),
+        Commands::ValidateDescOld(_) => retired(check::retired_name("validate-desc", "desc")),
+        Commands::ValidateConfigOld(_) => retired(check::retired_name("validate-config", "config")),
+        Commands::ValidateAnchorsOld(_) => {
+            retired(check::retired_name("validate-anchors", "anchors"))
         }
-        Commands::ValidateDescDeprecated(args) => {
-            check::deprecated_name("validate-desc", "desc");
-            args.dispatch(&mut ctx)
-        }
-        Commands::ValidateConfigDeprecated(args) => {
-            check::deprecated_name("validate-config", "config");
-            args.dispatch(&mut ctx)
-        }
-        Commands::ValidateAnchorsDeprecated(args) => {
-            check::deprecated_name("validate-anchors", "anchors");
-            args.dispatch(&mut ctx)
-        }
-        Commands::ValidateTodoDeprecated(args) => {
-            check::deprecated_name("validate-todo", "todo");
-            args.dispatch(&mut ctx)
-        }
+        Commands::ValidateTodoOld(_) => retired(check::retired_name("validate-todo", "todo")),
         Commands::FixDesc(args) => args.dispatch(&mut ctx),
         Commands::FixTodo(args) => args.dispatch(&mut ctx),
         Commands::Clone(args) => args.dispatch(&mut ctx),
