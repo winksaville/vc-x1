@@ -1,6 +1,8 @@
 //! `cycle retitle`: the cycle in progress renamed, its record and every
 //! reference to it rewritten, its bookends' headings kept, and its
-//! bookmark renamed when asked.
+//! bookmark renamed when asked. Before the opening is committed nothing
+//! carries the title, so the bookends' headings follow it, and the
+//! bookmark when it is the old title's slug.
 //!
 //! A cycle's names are read from where they live, the bookends from the
 //! rung headings and the bookmark by the titles it was made under, so a
@@ -62,7 +64,21 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
         )
         .into());
     }
-    let bookmark = match &c.rename_bookmark {
+    // An unopened cycle, its bookmark on the working copy with nothing
+    // committed below it, is retitled whole: nothing carries the old
+    // title but the record and the bookmark, so the bookends follow,
+    // and the bookmark when it is the old title's slug.
+    let unopened = unopened(r)?;
+    let rename = match (&c.rename_bookmark, unopened) {
+        (Some(to), _) => Some(to.clone()),
+        (None, true)
+            if super::cycle_bookmark(r, LABEL)? == crate::check::anchors::anchor_slug(&old) =>
+        {
+            Some(String::new())
+        }
+        (None, _) => None,
+    };
+    let bookmark = match &rename {
         None => None,
         Some(to) => {
             let from = super::cycle_bookmark(r, LABEL)?;
@@ -82,7 +98,7 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
             Some((from, to))
         }
     };
-    let rewrite = match c.force {
+    let rewrite = match c.force || unopened {
         true => Some(plan_force(r, &todo, &new)?),
         false => None,
     };
@@ -133,9 +149,13 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
     let dry = if r.dry_run { "[dry-run] " } else { "" };
     info!(
         "{LABEL}: {dry}'{old}' is retitled '{new}', {in_todo} reference(s) in {} and {in_ladder} \
-         in {}, the bookends' headings kept",
+         in {}, the bookends' headings {}",
         crate::commit::RECORD,
-        record::LADDER_FILE
+        record::LADDER_FILE,
+        match rewrite {
+            Some(_) => "retitled",
+            None => "kept",
+        }
     );
     if let Some((from, to)) = &bookmark {
         info!("{LABEL}: {dry}the bookmark '{from}' is renamed '{to}', locally");
@@ -231,7 +251,7 @@ fn plan_force(
     };
     let bookmark = super::cycle_bookmark(r, label)?;
     let branch = super::branch_revset(&bookmark);
-    let cids = crate::jj::cids_of(work, &branch)?;
+    let cids = crate::jj::cids_of(work, &format!("({branch}) ~ @"))?;
     let opening = match cids.first() {
         None => None,
         Some(cid) => {
@@ -270,6 +290,18 @@ fn plan_force(
         commits,
         current,
     })
+}
+
+/// Whether the cycle is unopened: its bookmark made, by `cycle plan
+/// start` on the working copy, and no commit of its branch but `@`, so
+/// nothing committed or published carries its title.
+fn unopened(r: &Running) -> Result<bool, Box<dyn std::error::Error>> {
+    let work = r.work.as_path();
+    let Ok(bookmark) = super::cycle_bookmark(r, LABEL) else {
+        return Ok(false);
+    };
+    let branch = super::branch_revset(&bookmark);
+    Ok(crate::jj::cids_of(work, &format!("({branch}) ~ @"))?.is_empty())
 }
 
 /// The description `desc` with the title `old` made `new` in every line

@@ -209,7 +209,10 @@ pub enum CycleCommand {
         re-describes the opening to the new title too, its trailers kept,\n\
         and retitles the bookends' headings, refused when a remote bookmark\n\
         other than the cycle's reaches the branch, and the next draft push\n\
-        is then a forced one, `cycle push --force`. The agent commits keep\n\
+        is then a forced one, `cycle push --force`. Before the opening is\n\
+        committed nothing carries the title, so the bookends' headings\n\
+        follow it with no flag, and the bookmark too when it is the old\n\
+        title's slug. The agent commits keep\n\
         their titles, the agent main being published. Refused: no\n\
         cycle in progress, the same title, a title ending \" opening\" or\n\
         \" closing\", and one whose anchor another heading has.")]
@@ -3652,6 +3655,60 @@ mod tests {
         run(&fx.work, &["close", "--linear"]).expect("closed");
         assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle closing");
         run(&fx.work, &["land", "main"]).expect("landed");
+    }
+
+    /// A cycle retitled after `plan start` and before `plan commit`, so
+    /// unopened, is retitled whole with no flag: the record, both bookend
+    /// headings, the ladder, and the bookmark, the old title's slug, all
+    /// follow, and the opening is then made under the new title. A
+    /// bookmark named otherwise is kept, the headings following still.
+    #[test]
+    fn an_unopened_cycles_retitle_takes_its_bookends() {
+        let fx = planned("cycle-retitle-unopened");
+        run(&fx.work, &["retitle", "feat: renamed"]).expect("retitled");
+        let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        assert!(
+            todo.contains("### feat: renamed\n")
+                && todo.contains("##### feat: renamed opening\n")
+                && todo.contains("##### feat: renamed closing\n")
+                && !todo.contains("feat: a cycle"),
+            "{todo}"
+        );
+        let bookmarks = jj_ok(&fx.work, &["bookmark", "list"]);
+        assert!(
+            bookmarks.contains("feat-renamed") && !bookmarks.contains("feat-a-cycle"),
+            "{bookmarks}"
+        );
+        run(&fx.work, &["ladder"]).expect("the ladder fits");
+        commit(&fx.work, &[]).expect("the opening");
+        assert_eq!(above_main(&fx.work), ["feat: renamed opening"]);
+        assert_eq!(
+            jj_ok(
+                &fx.work,
+                &["log", "-r", "@-", "--no-graph", "-T", "local_bookmarks"]
+            ),
+            "feat-renamed"
+        );
+
+        let named = Fixture::new("cycle-retitle-named");
+        write_record(&named);
+        run(
+            &named.work,
+            &["plan", "start", "feat: a cycle", "--bookmark", "topic"],
+        )
+        .expect("opened on its own bookmark");
+        run(
+            &named.work,
+            &["retitle", "feat: renamed", "--bookmark", "topic"],
+        )
+        .expect("retitled, its bookmark named as every stage names it");
+        let todo = fs::read_to_string(named.work.join("TODO.md")).unwrap();
+        assert!(todo.contains("##### feat: renamed opening\n"), "{todo}");
+        let bookmarks = jj_ok(&named.work, &["bookmark", "list"]);
+        assert!(
+            bookmarks.contains("topic") && !bookmarks.contains("feat-renamed"),
+            "a bookmark not the title's slug is kept: {bookmarks}"
+        );
     }
 
     /// `cycle retitle --force` re-describes the pushed opening to the new
