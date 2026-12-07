@@ -787,7 +787,23 @@ Todo entry moved into this block.
 
 ##### docs: the rules not yet written are written
 
-The rule texts the entry decided and the files do not hold yet, each in the file it names.
+The rule texts the entry decided and the files did not hold, each in the file it names, with its
+why:
+
+- The continuation notes are `_None._` at a closing by default, each note done, a Todo, a Waiting
+  entry, or a rung, and a note stays only for state recorded nowhere else, in a line: Close-out
+  step 6, the Todo format's bullet in `notes.md`, and a why under Close-out.
+- `custom.md` is committed or ignored, the user's choice: `AGENTS.md > custom.md` and its why, which
+  said untracked. vc-x1's own stays ignored.
+- `cycle retitle` is named in Close-out step 2, with `--force` for a draft's bookends and an
+  unopened cycle's retitle taking its bookends and bookmark.
+- The Set term says a repo starts by `vc-x1 init --from <adopter>`, copying what the adopter's
+  `file-set.toml` lists, and `vc-dr-apply.sh` applies it until v0.3.2 retires it.
+- The rule **jj, not git** becomes **vc-x1, then jj, never git**: in a cycle a write is vc-x1's, a
+  raw jj write a gap filed as a Todo, and read-only jj stays for inspection and recovery, in the
+  Rules index, `jj.md > jj Basics`, and a why beside the old one.
+- A term is defined once, as `Term: definition` at a line's start, a section of `prose.md` with its
+  why, and `jj.md` writes `REV` and `REVSET` in that form.
 
 ##### docs: the proposal's changes match the files
 

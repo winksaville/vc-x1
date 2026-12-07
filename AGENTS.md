@@ -21,8 +21,10 @@ Agent-files version: the set's own version, `vX.Y.Z`, the name of an empty
 `agent-data/agent-files-vX.Y.Z` file, bumped by `agent-files` proposal cycles and copied by
 adoptions ([Agent-files version](agent-data/versioning.md#agent-files-version)).
 
-Set: the agent-files as an adopter carries them, the copy a new repo starts from, applied by
-`scripts/vc-dr-apply.sh` from that adopter's working copy, or with `--landed` from its `main`.
+Set: the agent-files as an adopter carries them, the copy a new repo starts from, by `vc-x1 init
+--from <adopter>`, which copies what the adopter's `file-set.toml` lists. `scripts/vc-dr-apply.sh`
+applies it too, from that adopter's working copy or with `--landed` from its `main`, until v0.3.2
+retires it.
 Adopter: a project carrying a copy of the set.
 Proposer: the adopter a proposal comes from. There is no maintainer and no template repository, only
 adopters and proposers, and the copy a proposal starts from is whichever adopter's the proposer
@@ -140,7 +142,9 @@ silently.
 - Changing the agent-files: a change to the rules is tried in the local copy, then proposed as one
   set of diffs, which an adopter accepts as is, negotiates, or declines
   ([Changing the agent-files](#changing-the-agent-files)).
-- jj, not git: version-control operations use jj ([jj basics](agent-data/jj.md#jj-basics)).
+- vc-x1, then jj, never git: in a cycle version-control operations use vc-x1, a write by raw jj
+  being a vc-x1 gap filed as a Todo, and read-only jj stays for inspection and recovery
+  ([jj basics](agent-data/jj.md#jj-basics)).
 - No hand-written trailers: the tool stamps the trailers, never write one by hand
   ([ochid trailers](agent-data/jj.md#cross-repo-linking-ochid-trailers)).
 - No re-describe without coordinating: never `jj describe` a published or trailer-carrying
@@ -548,9 +552,10 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
    pass or fail. A rung may run it and the closing record the result, since some checks run only
    mid-ladder. A failure is a finding, and why it failed is determined.
 2. Finalize the cycle-record in place ([Cycle-record](#cycle-record)):
-   - sync the title if the scope shifted, and every anchor back-reference with it. A published rung
-     title and the bookend pair keep their names, so a rename then reaches the block's text and the
-     rungs not yet published only
+   - sync the title if the scope shifted, and every anchor back-reference with it, by `vc-x1 cycle
+     retitle`. A published rung title and the bookend pair keep their names, so a rename then
+     reaches the block's text and the rungs not yet published only, `--force` renaming the bookends
+     of a draft, and an unopened cycle's retitle taking its bookends and bookmark
    - replace the provisional solution statement with what was done
    - add the design subsections the deliberation grew
    - complete the closing rung's subsection
@@ -568,11 +573,10 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
    reshaped at Land, or as a plain closing by `--linear`, or is made one commit by `cycle close
    --squash -s b --body "..."`, the last two the user's to ask for. A closed draft is made one
    commit by `--squash` before its Land.
-6. Continuation notes: anything the next agent needs is written into
-   `TODO.md > ## Continuation notes`, the first section, before the closing commit, which carries
-   them, so the work-repo is clean from the Land on. A fact known only after the Land is not
-   written: the note names what the next session checks, `main` at the closing, the bookmarks gone,
-   the installed version's commit. The next acquaint reads it first, files or keeps each item, and
+6. Continuation notes: `_None._` at the closing by default, each note done, made a `## Todo` or
+   `## Waiting` entry, or a rung, before the closing commit, which carries the section. A note stays
+   only for state recorded nowhere else that the next session must see before acting, a working copy
+   holding something, in a line. The next acquaint reads it first, files or keeps each item, and
    resets the section ([Todo format](agent-data/notes.md#todo-format)).
 7. Test the closed cycle: the acceptance check again, as the last thing, on the closed tree. It is
    the first run on that tree when a merge brought the target's changes in, and otherwise a
@@ -688,5 +692,7 @@ When a `custom.md` exists at the workspace root, the agent must read it first, a
 anything in the agent-files and `CONTRIBUTING.md` ([why](agent-data/rationale.md#custommd)). It is
 the place for what is local to the workspace, one machine's paths and permissions, since a change
 every clone needs is a cycle on the agent-file it belongs in, or on `CONTRIBUTING.md` when it is the
-project's alone. The session lock,
-[session-lock.md](agent-data/session-lock.md), is an experiment it may carry.
+project's alone. It is committed or ignored, the user's choice: committed, every clone shares it
+and it is published with the repo, so what is one person's or one machine's stays out of it, and
+ignored, it stays private. The session lock, [session-lock.md](agent-data/session-lock.md), is an
+experiment it may carry.

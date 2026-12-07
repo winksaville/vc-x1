@@ -4,8 +4,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (current) [agent-files(proposal): v0.3.1 opening](TODO.md#agent-filesproposal-v031-opening)
-- [docs: the rules not yet written are written](TODO.md#docs-the-rules-not-yet-written-are-written)
+- 0 (done) [agent-files(proposal): v0.3.1 opening](TODO.md#agent-filesproposal-v031-opening)
+- 1 (current) [docs: the rules not yet written are written](TODO.md#docs-the-rules-not-yet-written-are-written)
 - [docs: the proposal's changes match the files](TODO.md#docs-the-proposals-changes-match-the-files)
 - [agent-files(proposal): v0.3.1 closing](TODO.md#agent-filesproposal-v031-closing)
 

@@ -6,10 +6,14 @@ point at each other (the `ochid:` trailer). Read this before any jj operation be
 
 ## jj Basics
 
-**Use jj, not git, for version-control operations** (status, log, diff, commit, push, history
-rewrite, [why](rationale.md#jj-basics)). jj coexists with the git backend, so the repo *can* be
-driven with raw `git`, but this project's workflow (bookmarks, the working-copy `@` model, ochid
-trailers) is expressed in jj terms.
+**Use vc-x1, then jj, never git, for version-control operations** (status, log, diff, commit, push,
+history rewrite, [why](rationale.md#jj-basics)). In a cycle the writes are vc-x1's, its commands
+carrying what jj does not know, the pair, the scope, the opening and closing, the trailers, and the
+Land, with jj-lib as its engine. A write by raw jj in a cycle is a vc-x1 gap, filed as a Todo
+rather than written into the protocol as a workaround. Read-only jj, `jj st`, `jj log`, `jj diff`,
+`jj show`, and `jj op log` for recovery, stays: inspection and the escape hatch. jj coexists with
+the git backend, so the repo *can* be driven with raw `git`, but this project's workflow
+(bookmarks, the working-copy `@` model, ochid trailers) is expressed in jj terms.
 Reaching for `git` invites state that doesn't match the jj documentation here. There is no `jj mv`:
 to move/rename a tracked file, just `mv` it on disk and jj detects the rename by content.
 
@@ -54,8 +58,11 @@ repository.
   accepted, and ambiguous ones are rejected, never guessed.
 - A bookmark's name is a revision, the commit it is on, and `NAME@origin` the commit `origin`'s
   `NAME` is on.
-- In vc-x1's help a `REV` is a revset naming one commit, refused when it names more, and a
-  `REVSET` names any number, as `push -r` and `commit --covers` take one.
+
+REV: in vc-x1's help, a revset naming one commit, refused when it names more.
+REVSET: in vc-x1's help, a revset naming any number of commits, as `push -r` and `commit --covers`
+take one.
+
 - Neighbors: `@-` parent, `@--` grandparent, `@+` child. A step past the end of the chain is the
   empty set, not an error.
 - `::` is the primary range operator, symmetric and endpoint-inclusive:
