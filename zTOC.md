@@ -4,8 +4,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
-- 0 (current) [fix: cycle retitle before the opening renames the bookends opening](TODO.md#fix-cycle-retitle-before-the-opening-renames-the-bookends-opening)
-- [fix: an unopened cycle's retitle takes its bookends](TODO.md#fix-an-unopened-cycles-retitle-takes-its-bookends)
+- 0 (done) [fix: cycle retitle before the opening renames the bookends opening](TODO.md#fix-cycle-retitle-before-the-opening-renames-the-bookends-opening)
+- 1 (current) [fix: an unopened cycle's retitle takes its bookends](TODO.md#fix-an-unopened-cycles-retitle-takes-its-bookends)
 - [fix: cycle retitle before the opening renames the bookends closing](TODO.md#fix-cycle-retitle-before-the-opening-renames-the-bookends-closing)
 
 ## The TOC

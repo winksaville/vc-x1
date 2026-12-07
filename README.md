@@ -2319,7 +2319,9 @@ or the new title's slug, the old name staying on `origin` until deleted there. `
 the published names too, while the cycle is a draft: the opening is re-described to the new title,
 its trailers kept, and the bookends' headings follow it, the next draft push then a forced one,
 `cycle push --force`. It is refused when a bookmark on `origin` other than the cycle's reaches the
-branch, and the agent commits keep their titles, the agent `main` being published. A rung is retitled
+branch, and the agent commits keep their titles, the agent `main` being published. Before the
+opening is committed, after `plan start`, nothing carries the title, so a retitle takes the
+bookends' headings with no flag, and the bookmark too when it is the old title's slug. A rung is retitled
 by editing its heading: the `(current)` marker follows it, and a committed rung takes the new
 heading once its commit is re-described to it, `vc-x1 squash --title --body` for `@-`.
 
