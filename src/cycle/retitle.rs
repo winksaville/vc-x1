@@ -22,6 +22,9 @@ pub struct RetitleCycle {
     pub running: Running,
     pub title: String,
     pub rename_bookmark: Option<String>,
+    /// Re-describe the opening to the new title too, and retitle the
+    /// bookends' headings with it, a rewrite of a draft's history.
+    pub force: bool,
 }
 
 const LABEL: &str = "cycle retitle";
@@ -79,9 +82,44 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
             Some((from, to))
         }
     };
-    let (new_todo, in_todo) = record::retitled(&todo, &old, &new);
+    let rewrite = match c.force {
+        true => Some(plan_force(r, &todo, &new)?),
+        false => None,
+    };
+    let (mut new_todo, mut in_todo) = record::retitled(&todo, &old, &new);
     let ladder = read(&ladder_path)?;
-    let (new_ladder, in_ladder) = record::retitled(&ladder, &old, &new);
+    let (mut new_ladder, mut in_ladder) = record::retitled(&ladder, &old, &new);
+    if let Some(f) = &rewrite {
+        for (from, to) in [
+            (&f.ends.opening, &f.new_ends.opening),
+            (&f.ends.closing, &f.new_ends.closing),
+        ] {
+            let (t, n) = record::rung_retitled(&new_todo, from, to);
+            (new_todo, in_todo) = (t, in_todo + n);
+        }
+        // The ladder made from the new headings and the commits as the
+        // re-describe leaves them, before anything is written, so a
+        // refusal here changes nothing.
+        let commits: Vec<String> = f
+            .commits
+            .iter()
+            .map(|t| match *t == f.ends.opening {
+                true => f.new_ends.opening.clone(),
+                false => t.clone(),
+            })
+            .collect();
+        let current = f.current.as_ref().map(|c| match *c == f.ends.opening {
+            true => f.new_ends.opening.clone(),
+            false => c.clone(),
+        });
+        let rungs = record::rung_titles(&new_todo).map_err(|e| format!("{LABEL}: {e}"))?;
+        let made = record::ladder_of(&new, &rungs, &commits, current.as_deref())
+            .map_err(|e| format!("{LABEL}: {e}"))?;
+        let ladder_text = record::written_ladder(&new_ladder, &made.lines)
+            .map_err(|e| format!("{LABEL}: {e}"))?;
+        in_ladder += usize::from(ladder_text != new_ladder);
+        new_ladder = ladder_text;
+    }
     // The record is still the cycle's after the rewrite, its bookends
     // kept, which the ladder's rewrite reads.
     let check = record::cycle_title(&new_todo).map_err(|e| format!("{LABEL}: {e}"))?;
@@ -102,8 +140,25 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
     if let Some((from, to)) = &bookmark {
         info!("{LABEL}: {dry}the bookmark '{from}' is renamed '{to}', locally");
     }
+    if let Some(f) = &rewrite {
+        match &f.opening {
+            Some(_) => info!(
+                "{LABEL}: {dry}the opening is re-described '{}', its trailers kept, and the \
+                 bookends' headings retitled",
+                f.new_ends.opening
+            ),
+            None => info!(
+                "{LABEL}: {dry}the bookends' headings are retitled, the opening not committed yet"
+            ),
+        }
+    }
     if r.dry_run {
         return Ok(());
+    }
+    if let Some(f) = &rewrite
+        && let Some((cid, desc)) = &f.opening
+    {
+        ctx.session(work)?.describe(cid, desc)?;
     }
     std::fs::write(&todo_path, &new_todo)
         .map_err(|e| format!("{LABEL}: {}: {e}", todo_path.display()))?;
@@ -123,5 +178,110 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
             );
         }
     }
+    if let Some(f) = &rewrite {
+        if f.opening.is_some() && f.pushed {
+            info!(
+                "{LABEL}: the opening is pushed, so the next draft push is a forced one, `cycle \
+                 push --force`"
+            );
+        }
+        if bookmark.is_none() {
+            let name = &f.bookmark;
+            info!(
+                "{LABEL}: the bookmark '{name}' is no title's slug now, so it is found above the \
+                 opening while the cycle runs, and a closed cycle needs --bookmark {name}: \
+                 --rename-bookmark names it for the new title"
+            );
+        }
+    }
     Ok(())
+}
+
+/// What `--force` rewrites, planned and checked before anything is.
+struct ForceRewrite {
+    /// The bookends as their headings read, and as they will.
+    ends: record::Bookends,
+    new_ends: record::Bookends,
+    /// The opening commit and its new description, `None` before the
+    /// opening is committed.
+    opening: Option<(String, String)>,
+    /// Whether the opening is on `origin`, its rewrite a forced push.
+    pushed: bool,
+    bookmark: String,
+    /// The titles of the branch's commits, oldest first.
+    commits: Vec<String>,
+    current: Option<String>,
+}
+
+/// Plan `--force`: the bookends retitled, and the opening re-described,
+/// the title it was made under made the new one, refused when a remote
+/// bookmark other than the cycle's reaches the branch, its history
+/// published.
+fn plan_force(
+    r: &Running,
+    todo: &str,
+    new: &str,
+) -> Result<ForceRewrite, Box<dyn std::error::Error>> {
+    let work = r.work.as_path();
+    let label = "cycle retitle --force";
+    let ends = record::bookends(todo).map_err(|e| format!("{label}: {e}"))?;
+    let new_ends = record::Bookends {
+        opening: format!("{new} opening"),
+        closing: format!("{new} closing"),
+    };
+    let bookmark = super::cycle_bookmark(r, label)?;
+    let branch = super::branch_revset(&bookmark);
+    let cids = crate::jj::cids_of(work, &branch)?;
+    let opening = match cids.first() {
+        None => None,
+        Some(cid) => {
+            let desc = crate::jj::desc_of(work, cid)?;
+            if desc.lines().next().map(str::trim_end) != Some(ends.opening.as_str()) {
+                return Err(format!(
+                    "{label}: the branch's first commit is not the opening '{}', so there is no \
+                     opening to re-describe",
+                    ends.opening
+                )
+                .into());
+            }
+            super::squash::refuse_published(work, &branch, &bookmark, label)?;
+            let made = ends
+                .opening
+                .strip_suffix(" opening")
+                .unwrap_or(&ends.opening); // OK: `bookends` made it end " opening"
+            Some((cid.clone(), redescribed(&desc, made, new)))
+        }
+    };
+    let pushed = match &opening {
+        Some((cid, _)) => crate::jj::matches(
+            work,
+            &format!("{cid} & ::remote_bookmarks(exact:\"{bookmark}\")"),
+        )?,
+        None => false,
+    };
+    let current = record::current_rung(work).map_err(|e| format!("{label}: {e}"))?;
+    let commits = super::branch_titles(work, &bookmark)?;
+    Ok(ForceRewrite {
+        ends,
+        new_ends,
+        opening,
+        pushed,
+        bookmark,
+        commits,
+        current,
+    })
+}
+
+/// The description `desc` with the title `old` made `new` in every line
+/// but its trailers, which name the partner and are kept.
+fn redescribed(desc: &str, old: &str, new: &str) -> String {
+    let mut out = String::with_capacity(desc.len());
+    for line in desc.split_inclusive('\n') {
+        let trailer = ["orepo:", "ochid:"].iter().any(|t| line.starts_with(t));
+        match trailer {
+            true => out.push_str(line),
+            false => out.push_str(&line.replace(old, new)),
+        }
+    }
+    out
 }

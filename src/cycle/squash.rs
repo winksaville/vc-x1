@@ -268,15 +268,13 @@ fn refuse_not_opening(
 
 /// Refuse a branch a remote bookmark other than the cycle's reaches, its
 /// history published.
-fn refuse_published(
+pub(super) fn refuse_published(
     work: &Path,
     branch: &str,
     bookmark: &str,
     label: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let published =
-        format!("({branch}) & ::(remote_bookmarks() ~ remote_bookmarks(exact:\"{bookmark}\"))");
-    if jj::matches(work, &published)? {
+    if super::published_by_other(work, branch, bookmark)? {
         return Err(format!(
             "{label}: a commit of the branch is reached by a remote bookmark other than \
              '{bookmark}', its history published, and is never rewritten: `cycle close <TARGET>` \

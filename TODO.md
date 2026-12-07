@@ -125,8 +125,9 @@ the change:
 - `cycle retitle "<new>"` rewrites the `### ` heading and every anchor and bold reference to it,
   the bookends' headings kept, and `--rename-bookmark [NAME]` renames the bookmark, `--bookmark`
   being every stage's name for the cycle's bookmark already.
-- `cycle retitle --force` re-describes the bookends to the new title, and their headings with
-  them, while the cycle is a draft, the next draft push a forced one.
+- `cycle retitle --force` re-describes the opening to the new title, and the bookends' headings
+  with it, while the cycle is a draft, the next draft push a forced one, the agent commits keeping
+  their titles.
 
 #### Acceptance check
 
@@ -237,6 +238,20 @@ bookmark, locally, its push the next draft push's.
 
 While the cycle is a draft, `--force` re-describes the opening, and the closing when made, to the
 new title, their headings with them and the trailers kept, the next draft push a forced one.
+
+* A published opening kept the old title forever, so a cycle's bookends could not follow a rename.
+  - `--force` re-describes the opening's work commit, the title it was made under made the new one
+    in every line but the trailers, and retitles both bookends' headings. The closing is never
+    made while a cycle is in progress, so the opening is the one commit rewritten.
+  - The ladder is made from the new headings before anything is written, so a refusal changes
+    nothing, and the run says the next draft push is forced, and that a bookmark no title names
+    now is found above the opening, `--rename-bookmark` naming it.
+  - The agent commits keep their titles: the agent `main` is published, and an `ochid:` resolves by
+    change id, which a re-describe keeps.
+* A bug found by this rung's test: the check that no other remote bookmark reaches a branch,
+  `cycle squash`'s and rung 2's, subtracted the cycle's own remote bookmark as commits, so another
+  one at the same commit passed unseen. `published_by_other` tests each bookmark on `origin` by
+  name, and both checks use it.
 
 ##### feat: a cycle or a rung is retitled closing
 

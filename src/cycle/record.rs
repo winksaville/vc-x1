@@ -423,12 +423,24 @@ pub(crate) fn closed_bookmark_names(text: &str) -> Vec<String> {
 /// `#<old's slug>` whole, so a bookend's anchor that only begins with it
 /// is kept, and each bold `**old**`.
 pub(crate) fn retitled(text: &str, old: &str, new: &str) -> (String, usize) {
+    rewritten(text, "### ", old, new)
+}
+
+/// `text` with the rung `old` retitled `new`, as [`retitled`] does for
+/// a cycle, its heading a `##### ` one.
+pub(crate) fn rung_retitled(text: &str, old: &str, new: &str) -> (String, usize) {
+    rewritten(text, "##### ", old, new)
+}
+
+/// `text` with the heading `level` + `old` made `new`, and each whole
+/// anchor and bold reference to it, outside fenced code, and how many.
+fn rewritten(text: &str, level: &str, old: &str, new: &str) -> (String, usize) {
     let (old_anchor, new_anchor) = (
         format!("#{}", anchor_slug(old)),
         format!("#{}", anchor_slug(new)),
     );
     let (old_bold, new_bold) = (format!("**{old}**"), format!("**{new}**"));
-    let heading = format!("### {old}");
+    let heading = format!("{level}{old}");
     let mut out = String::with_capacity(text.len());
     let mut count = 0;
     let mut fenced = false;
@@ -442,7 +454,7 @@ pub(crate) fn retitled(text: &str, old: &str, new: &str) -> (String, usize) {
             continue;
         }
         if bare.trim_end() == heading {
-            out.push_str(&format!("### {new}{}", &line[bare.len()..]));
+            out.push_str(&format!("{level}{new}{}", &line[bare.len()..]));
             count += 1;
             continue;
         }

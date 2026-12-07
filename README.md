@@ -2315,7 +2315,11 @@ headings are kept, since the opening is published under its title, and no stage 
 from the title: the opening and the closing are the first and the last heading under `#### Rungs`,
 and the bookmark is found by the slugs of the titles the cycle was made under, else as the one
 bookmark at or above its opening. `--rename-bookmark` renames the bookmark too, locally, to `NAME`
-or the new title's slug, the old name staying on `origin` until deleted there. A rung is retitled
+or the new title's slug, the old name staying on `origin` until deleted there. `--force` renames
+the published names too, while the cycle is a draft: the opening is re-described to the new title,
+its trailers kept, and the bookends' headings follow it, the next draft push then a forced one,
+`cycle push --force`. It is refused when a bookmark on `origin` other than the cycle's reaches the
+branch, and the agent commits keep their titles, the agent `main` being published. A rung is retitled
 by editing its heading: the `(current)` marker follows it, and a committed rung takes the new
 heading once its commit is re-described to it, `vc-x1 squash --title --body` for `@-`.
 

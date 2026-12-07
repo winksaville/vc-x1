@@ -205,7 +205,12 @@ pub enum CycleCommand {
         from the headings and finds the bookmark by the titles it was made\n\
         under. --rename-bookmark renames the cycle's bookmark locally, to\n\
         NAME or the new title's slug, the next draft push sending it, and\n\
-        the old name staying on origin until deleted there. Refused: no\n\
+        the old name staying on origin until deleted there. --force\n\
+        re-describes the opening to the new title too, its trailers kept,\n\
+        and retitles the bookends' headings, refused when a remote bookmark\n\
+        other than the cycle's reaches the branch, and the next draft push\n\
+        is then a forced one, `cycle push --force`. The agent commits keep\n\
+        their titles, the agent main being published. Refused: no\n\
         cycle in progress, the same title, a title ending \" opening\" or\n\
         \" closing\", and one whose anchor another heading has.")]
     Retitle(RetitleArgs),
@@ -571,6 +576,12 @@ pub struct RetitleArgs {
     /// slug, locally
     #[arg(long, value_name = "NAME", num_args = 0..=1, default_missing_value = "")]
     pub rename_bookmark: Option<String>,
+
+    /// Re-describe the opening to the new title too, and the bookends'
+    /// headings with it, while the cycle is a draft: the next draft push
+    /// a forced one
+    #[arg(long)]
+    pub force: bool,
 
     #[command(flatten)]
     pub at: Where,
@@ -1063,6 +1074,7 @@ impl TryFrom<&CycleArgs> for CycleParams {
                 running: t.at.running()?.0,
                 title: t.title.clone(),
                 rename_bookmark: t.rename_bookmark.clone(),
+                force: t.force,
             })),
             CycleCommand::Push(p) => {
                 let (running, agent) = p.at.running()?;
@@ -1432,8 +1444,24 @@ fn above_opening(
         return Ok(None);
     }
     let one = found.remove(0);
-    let landed = format!("{cid} & ::(remote_bookmarks() ~ remote_bookmarks(exact:\"{one}\"))");
-    Ok((!jj::matches(work, &landed)?).then_some(one))
+    Ok((!published_by_other(work, &cid, &one)?).then_some(one))
+}
+
+/// Whether a bookmark on `origin` other than `bookmark` reaches a commit
+/// of `revset`, its history published. Each is tested by name, since a
+/// revset's difference is of commits, and one at the same commit as
+/// `bookmark@origin` would be subtracted with it.
+pub(crate) fn published_by_other(
+    work: &std::path::Path,
+    revset: &str,
+    bookmark: &str,
+) -> Result<bool, Box<dyn std::error::Error>> {
+    for (name, at) in jj::remote_bookmark_targets(work, "origin")? {
+        if name != bookmark && jj::matches(work, &format!("({revset}) & ::{at}"))? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// The bookmark of the cycle `## Closed` holds in `todo`: the first of
@@ -3624,6 +3652,78 @@ mod tests {
         run(&fx.work, &["close", "--linear"]).expect("closed");
         assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle closing");
         run(&fx.work, &["land", "main"]).expect("landed");
+    }
+
+    /// `cycle retitle --force` re-describes the pushed opening to the new
+    /// title, its trailers kept, and retitles the bookends' headings, so
+    /// the cycle closes under the new title; the draft push is then a
+    /// forced one, and the bookmark, no title's slug now, is found above
+    /// the opening.
+    #[test]
+    fn retitle_force_re_describes_the_bookends() {
+        let fx = planned("cycle-retitle-force");
+        commit(&fx.work, &["--push"]).expect("the opening, pushed");
+        fs::write(fx.work.join("work.txt"), "work\n").expect("write");
+        commit(&fx.work, &["--title", "feat: one rung", "--body", "b"]).expect("the rung");
+        let trailers = |rev: &str| -> Vec<String> {
+            description(&fx.work, rev)
+                .lines()
+                .filter(|l| l.starts_with("ochid:") || l.starts_with("orepo:"))
+                .map(String::from)
+                .collect()
+        };
+        let before = trailers("@--");
+        assert!(!before.is_empty(), "the opening is stamped");
+        let pushed = cid(&fx.work, "feat-a-cycle@origin");
+
+        // Published by another bookmark on origin: refused, nothing changed.
+        jj_ok(&fx.work, &["bookmark", "create", "other", "-r", "@--"]);
+        jj_ok(&fx.work, &["bookmark", "track", "other@origin"]);
+        jj_ok(&fx.work, &["git", "push", "-b", "other"]);
+        jj_ok(&fx.work, &["bookmark", "delete", "other"]);
+        let todo_before = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        let err = run(&fx.work, &["retitle", "feat: renamed", "--force"]).unwrap_err();
+        assert!(err.contains("published"), "{err}");
+        assert_eq!(
+            fs::read_to_string(fx.work.join("TODO.md")).unwrap(),
+            todo_before
+        );
+        assert_eq!(title_of(&fx.work, "@--"), "feat: a cycle opening");
+        jj_ok(&fx.work, &["git", "push", "--deleted"]);
+
+        run(&fx.work, &["retitle", "feat: renamed", "--force"]).expect("retitled");
+        assert_eq!(
+            above_main(&fx.work),
+            ["feat: renamed opening", "feat: one rung"],
+            "the opening re-described, the rung rebased onto it"
+        );
+        let desc = description(&fx.work, "@--");
+        assert!(
+            desc.contains("Opens the cycle \"feat: renamed\".")
+                && desc.contains("### feat: renamed\n"),
+            "{desc}"
+        );
+        assert_eq!(trailers("@--"), before, "the trailers kept");
+        let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        assert!(
+            todo.contains("##### feat: renamed opening\n")
+                && todo.contains("##### feat: renamed closing\n"),
+            "{todo}"
+        );
+        assert_eq!(
+            ladder_lines(&fx.work)[0],
+            "- 0 (done) [feat: renamed opening](TODO.md#feat-renamed-opening)"
+        );
+        let err = run(&fx.work, &["push", "-s", "b"]).unwrap_err();
+        assert!(err.contains("would be forced"), "{err}");
+        assert_eq!(
+            cid(&fx.work, "feat-a-cycle@origin"),
+            pushed,
+            "origin kept it"
+        );
+
+        run(&fx.work, &["close", "--linear"]).expect("closed, the bookmark found");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: renamed closing");
     }
 
     /// A cycle whose bookmark is named at `plan start`, no title's slug,
