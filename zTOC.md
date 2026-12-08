@@ -7,8 +7,9 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 0 (done) [agent-files(proposal): v0.3.1 opening](TODO.md#agent-filesproposal-v031-opening)
 - 1 (done) [docs: the rules not yet written are written](TODO.md#docs-the-rules-not-yet-written-are-written)
 - 2 (done) [docs: the proposal's changes match the files](TODO.md#docs-the-proposals-changes-match-the-files)
-- 3 (current) [docs: the README says how to start and how to update](TODO.md#docs-the-readme-says-how-to-start-and-how-to-update)
-- [docs: the README is the user's and CONTRIBUTING.md the developer's](TODO.md#docs-the-readme-is-the-users-and-contributingmd-the-developers)
+- 3 (done) [docs: the README says how to start and how to update](TODO.md#docs-the-readme-says-how-to-start-and-how-to-update)
+- 4 (current) [docs: the README is the user's and CONTRIBUTING.md the developer's](TODO.md#docs-the-readme-is-the-users-and-contributingmd-the-developers)
+- [docs: a rung's diff is read before its commit](TODO.md#docs-a-rungs-diff-is-read-before-its-commit)
 - [feat: xtask install --build installs a build no validation kept](TODO.md#feat-xtask-install---build-installs-a-build-no-validation-kept)
 - [agent-files(proposal): v0.3.1 closing](TODO.md#agent-filesproposal-v031-closing)
 

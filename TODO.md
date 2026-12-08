@@ -468,6 +468,42 @@ Inserted at wink's word (2026-12-08). The rule: `README.md` says how to install 
 - Retires the Todo **docs: the README's contributor material moves to CONTRIBUTING.md**. The
   `--help` trim, **docs: the README names each command and its --help**, stays a Todo.
 
+Done: 496 lines moved, the README 2,504 lines and `CONTRIBUTING.md` 571.
+
+- Moved, each a section of `CONTRIBUTING.md` after `## Agents`: Build and install, with The
+  version a build carries and xtask's completions under it, Testing a candidate before its Land,
+  The rehearsal, Testing with its fixtures and the two manual procedures, Support, No process
+  spawns, and Thoughts for the future. The two completion sections became one.
+- Links that crossed are rewritten both ways, and `ARCHITECTURE.md`, `support/README.md`, and
+  `clippy.toml` name the new place.
+- What to install first is by reader. To use vc-x1: git, Rust, jj at the matching version, since
+  `jj -V` runs before every command, and `gh` for a project on GitHub. On another host the two
+  empty repos are made first and `init` given one URL, run here against two hand-made bare repos.
+  To change vc-x1: nothing more.
+- The README's Contributing is a pointer.
+- Two items of the retired Todo needed nothing: a new adopter's `CONTRIBUTING.md` starts from a
+  template of its own, `file-set.toml`'s `from`, and `## agent-session.col-width` is sample text in
+  a fence, no heading.
+- Filed: **feat: init creates a project's repos by a configured command** and **feat: vc-x1 runs
+  when no jj is installed**.
+
+##### docs: a rung's diff is read before its commit
+
+Inserted at wink's word (2026-12-08): a rung is committed before its review, and an editor's
+changed-file list, Zed's Changes tab, shows the working copy alone, so a committed rung is read as
+one long diff with no way to pick a file.
+
+- The per-rung flow's steps 4 to 6: the work stays in the work `@`, formatted and validate fast
+  run, and the first ask is "please review the diff", `jj diff`. On its approval come `rung
+  commit`, the full validate, the install, and "please test", of the dev build naming the commit,
+  a rung that leaves the artifact as it was asking no test.
+- A fix is as now, read as its diff in `@` and folded by `rung squash`, so the first read and
+  every fix's are one form.
+- The commit still comes before the test, so the build tested names the commit and install
+  refuses one made with edits in `@`.
+- The Recipes' work-rung step, `rationale.md`'s why, `CONTRIBUTING.md`'s How a change is made, and
+  the proposal's change **A rung is reviewed as a local commit, then pushed** follow.
+
 ##### feat: xtask install --build installs a build no validation kept
 
 Inserted at wink's word (2026-12-08): after `cargo clean`, `cargo xtask install` refuses, no
@@ -582,34 +618,43 @@ plain `vc-x1` is installed at 0.85.48 or later**, its condition this one's.
   short, the `--scope` values a command does not take, hidden per command, and any other `hide =
   true` the search finds that refuses nothing.
 
-### docs: the README's contributor material moves to CONTRIBUTING.md
+### feat: init creates a project's repos by a configured command
 
-(wink + agent, 2026-12-07) The README is for using vc-x1 and `CONTRIBUTING.md` for working on it,
-but about 300 of the README's 2,831 lines are a contributor's, while `CONTRIBUTING.md` is 75. Done
-before **docs: the README names each command and its --help**, so the trim works on a smaller
-document.
+(wink + agent, 2026-12-08, from **agent-files(proposal): v0.3.1**) `init` creates a project's
+remotes only on GitHub, by `gh repo create`, and `repo rename` renames them only there. On any
+other host the user creates the two empty repos first, `<name>` and `<name>.agent-session`, and
+gives `init` the one URL, which works today and the README says.
 
-- To `CONTRIBUTING.md`: `## Testing`, its fixtures, tempdir, kept fixtures, and `debug!` output,
-  the manual procedures, testing push and squash-push and the ochid-trailer guard, and
-  `gen-exmpl-1-3.sh`, and `## Contributing`'s Contribution, the README keeping a pointer.
-- "No process spawns", a code rule, to `CONTRIBUTING.md` or `agent-data/code.md`, the cycle's to
-  say.
-- `## Build and install` split: installing stays, a dev build and building from source join the
-  Tasks.
-- `## Thoughts for the future` to `TODO.md` or `notes/`.
-- `## agent-session.col-width` is a level-2 heading inside Usage, so the 1,324 lines after it,
-  `sync`, `cycle`, `push`, and the rest, nest under it: made the level its place says.
-- `## Tasks` and `## Agents` keep their names, the agent-files finding them, the new sections
-  beside them, and first, what `vc-dr-apply` copies of `CONTRIBUTING.md` into a new adopter is
-  checked, so vc-x1's testing material is not seeded into other projects.
+- An account in the user config names the command that creates a repo, its owner and name filled
+  in, run once for each of the two names: `gh repo create` for GitHub, the default, `glab repo
+  create` for GitLab, `tea` or `fj` for a Forgejo or Gitea host. As `[version] bump` is the
+  project's own command, so each host's CLI keeps its own sign-in and vc-x1 holds no token.
+- `repo rename` takes a configured command the same way, or stays GitHub's and says so.
+- GitLab creates a project on a push to a path that does not exist, so it may need no command:
+  tried against gitlab.com first.
+- Weighed and left: a GitHub library in place of `gh`, since the calls are three and the sign-in is
+  what `gh` does, a library needing a token the user makes and vc-x1 keeps, and a provisioner per
+  host in the code.
+
+### feat: vc-x1 runs when no jj is installed
+
+(wink + agent, 2026-12-08, from **agent-files(proposal): v0.3.1**) vc-x1 runs `jj` in one place,
+`jj -V` before every command, to compare the installed jj with its jj-lib, and refuses to run when
+that fails, so someone who only uses vc-x1 must install jj at the one matching version, where git
+and Rust would do. With no jj installed there is no CLI to write the repo in another format.
+
+- A `jj` that cannot be run is a warning, or silence, and a `jj` of another version is refused as
+  now. `notes/jj-version-policy.md` holds the rule and is revised with it.
+- The README's What to install first then lists jj as optional, for reading the repos.
+- To weigh: a user who installs jj later, at any version, is refused then, with the reason.
 
 ### docs: the README names each command and its --help
 
 (wink + agent, 2026-12-07, from **docs: a cycle is a list of commands, each linked to its
 definition**) The README is about 2,800 lines after that cycle cut its `cycle` and `rung` sections
 to an overview, and much of the rest restates `--help`: `sync`, `squash-push`, `check`, `agent-files`,
-`init`, `config`, `push`, and the others. After **docs: the README's contributor material moves to
-CONTRIBUTING.md**, the command help is the one definition, in three levels, and the docs hold the
+`init`, `config`, `push`, and the others. The contributor's material having moved to
+`CONTRIBUTING.md` in **agent-files(proposal): v0.3.1**, the command help is the one definition, in three levels, and the docs hold the
 overview and the why.
 
 - `vc-x1 --help`: what vc-x1 is, the two repos in a paragraph, and the commands grouped, repos,

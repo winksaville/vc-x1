@@ -125,7 +125,7 @@ per-subcommand refactor status):
   helpers, validate's configured commands), each under
   an explicit `#[allow]` of its
   `disallowed-methods` ban on `Command::new`
-  (README's [No process spawns](README.md#no-process-spawns)).
+  (CONTRIBUTING.md's [No process spawns](CONTRIBUTING.md#no-process-spawns)).
 
 **Subcommand-layer scaffolding:**
 

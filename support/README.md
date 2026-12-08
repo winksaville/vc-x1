@@ -6,7 +6,7 @@ Helper scripts for maintaining this repo's docs and examples.
 
 [`gen-exmpl-1-3.sh`](gen-exmpl-1-3.sh) regenerates the transcripts
 for the
-[Testing the ochid-trailer guard](../README.md#testing-the-ochid-trailer-guard)
+[Testing the ochid-trailer guard](../CONTRIBUTING.md#testing-the-ochid-trailer-guard)
 section of the top-level README:
 
 - Scaffolds a throwaway init fixture under `/tmp`
