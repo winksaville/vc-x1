@@ -106,12 +106,12 @@ To use vc-x1:
 - [gh](https://cli.github.com), GitHub's CLI, signed in by `gh auth login`, for a project on
   GitHub: `init` creates its two repos with it, and `repo rename` renames them.
 
-On another host, GitLab or Codeberg for two, vc-x1 creates nothing, so no host's CLI is needed:
-create two empty repos there first, `my-project` and `my-project.agent-session`, and give `init`
-the first one's URL.
+On other hosts, like GitLab or Codeberg, vc-x1 is currently unable to create repos, the solution
+is to create two empty repos there first, `my-project` and `my-project.agent-session`,
+and give `init` the first one's URL.
 
-To change vc-x1 itself, nothing more: its tasks are `cargo xtask`, a package of the workspace
-([CONTRIBUTING.md](CONTRIBUTING.md)).
+For vc-x1 itself, `cargo xtask` is a package of the workspace and is used to manage this repo, see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Install vc-x1
 

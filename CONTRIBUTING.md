@@ -2,14 +2,28 @@
 
 How to change, build, and test vc-x1, for a person or an agent. What vc-x1 is, and how to install
 and use it, is in [README.md](README.md). Each command's reference is its `--help`, restated in
-neither file.
+neither file. `## Tasks` and `## Agents` are named by the agent-files and keep their names.
 
-- [How a change is made](#how-a-change-is-made), [Tasks](#tasks), and [Agents](#agents), the last
-  two named by the agent-files.
-- [Build and install](#build-and-install), [Testing a candidate before its Land](#testing-a-candidate-before-its-land),
-  and [The rehearsal](#the-rehearsal).
-- [Testing](#testing), its fixtures and the two manual procedures, and [Support](#support).
-- [No process spawns](#no-process-spawns) and [Thoughts for the future](#thoughts-for-the-future).
+- [How a change is made](#how-a-change-is-made)
+- [Tasks](#tasks)
+- [Agents](#agents)
+- [Build and install](#build-and-install)
+  - [The version a build carries](#the-version-a-build-carries)
+  - [xtask's completions](#xtasks-completions)
+- [Testing a candidate before its Land](#testing-a-candidate-before-its-land)
+- [The rehearsal](#the-rehearsal)
+- [Testing](#testing)
+  - [Acceptance fixtures](#acceptance-fixtures)
+  - [Test tempdir location](#test-tempdir-location)
+  - [Preserving fixtures for debugging](#preserving-fixtures-for-debugging)
+  - [Debugging: seeing debug! output from a test](#debugging-seeing-debug-output-from-a-test)
+  - [A test workspace](#a-test-workspace)
+  - [Testing push + squash-push](#testing-push--squash-push)
+  - [Testing the ochid-trailer guard](#testing-the-ochid-trailer-guard)
+- [Support](#support)
+  - [gen-exmpl-1-3.sh](#gen-exmpl-1-3sh)
+- [No process spawns](#no-process-spawns)
+- [Thoughts for the future](#thoughts-for-the-future)
 
 ## How a change is made
 
@@ -21,12 +35,13 @@ command's `--help` says what it does, and the order they run in is a recipe in
 - The plan first: `vc-x1 cycle plan start` makes the bookmark and the record in `TODO.md`, the
   problem, the solution, the acceptance check, and the rungs, and `vc-x1 cycle plan commit` commits
   it as the opening, reviewed before any work.
-- Then each rung: a commit reviewed as it is built, its fixes read as diffs and folded in, and
-  approved before the next begins ([The per-rung flow](AGENTS.md#the-per-rung-flow)).
+- Then each rung: its diff read while it is uncommitted, so an editor lists the changed files,
+  then committed, validated, installed, and tested, a fix read as its diff and folded in, and the
+  rung approved before the next begins ([The per-rung flow](AGENTS.md#the-per-rung-flow)).
 - Then the closing, `vc-x1 cycle close`, and the Land, `vc-x1 cycle land`, on the reviewer's go.
 - The shape is said at the close: a ladder of rungs under a merge, the default, or one commit, by
   `--squash`, for a small change, and a one-off skips the plan's review.
-- Validate and install come at each commit, the tasks below, so what is reviewed is the build of
+- Validate and install come at each commit, the tasks below, so what is tested is the build of
   the commit under review.
 
 ## Tasks
@@ -49,14 +64,15 @@ the agent-files use for it.
 | Task | What it does | When | Command |
 |---|---|---|---|
 | bump | sets the version in `Cargo.toml`, refreshes `Cargo.lock`, and removes the builds the old version left in `target/`, `X.Y.Z-N` for a cycle's Nth commit and the bare `X.Y.Z` for its last ([Suffix scheme](agent-data/versioning.md#suffix-scheme)) | first, at each commit of a cycle | `cargo xtask bump next`, or `bump X.Y.Z` |
-| validate | runs `Cargo.toml`'s `[workspace.metadata.xtask] validate` list, here formatting the code, running the lints, and running every test, the fixture tests included, in `dev`, keeping the dev binary, `cargo xtask validate --list` printing each phase's list and profiles | before each review, and before every commit | `cargo xtask validate` |
-| validate fast | runs the `validate-fast` list, here the binaries' unit tests only, changing no file, in `dev`, keeping the dev binary | while a review iterates | `cargo xtask validate --fast` |
+| format | formats the code, the one task of a rung's that rewrites files | before a diff is read, so validate changes nothing after | `cargo fmt` |
+| validate | runs `Cargo.toml`'s `[workspace.metadata.xtask] validate` list, here formatting the code, running the lints, and running every test, the fixture tests included, in `dev`, keeping the dev binary, `cargo xtask validate --list` printing each phase's list and profiles | after each commit and each squash, before its test | `cargo xtask validate` |
+| validate fast | runs the `validate-fast` list, here the binaries' unit tests only, changing no file, in `dev`, keeping the dev binary | before a diff is read, a rung's or a fix's | `cargo xtask validate --fast` |
 | validate closing | runs validate's list in `dev`, then again in `release`, keeping both binaries | at the closing, before its review | `cargo xtask validate --closing` |
 | test | builds and runs the tests named | to run one test, or the tests matching a filter | `cargo test [<filter>]` |
 | clippy | runs the lints, a warning failing it | to see the lints alone | `cargo clippy --all-targets -- -D warnings` |
 | build | builds the dev binary, `target/debug/vc-x1`, with the commit it was built from | to build the change without running it | `cargo xtask build` |
 | run | builds the dev binary, then runs it with the arguments, no `--` needed | to try the change | `cargo xtask run <args>` |
-| install | copies the dev binary the last validation kept, building nothing, into `~/.cargo/bin` as `vc-x1-dev`, beside the installed `vc-x1` | after a rung's validation, and again after its commit | `cargo xtask install` |
+| install | copies the dev binary the last validation kept, building nothing, into `~/.cargo/bin` as `vc-x1-dev`, beside the installed `vc-x1` | after the validation of a rung's commit, and of each squash | `cargo xtask install` |
 | install release | copies the release binary validate closing kept into `~/.cargo/bin` as `vc-x1`, printing its version | after a Land, on the user's word | `cargo xtask install --release` |
 | rehearse | runs every cycle shape, plan to Land, against an installed binary in a throwaway workspace and home, removed on a pass, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] rehearse` | after an install, to try the cycle flow end to end, `--bin vc-x1` after install release | `cargo xtask rehearse [--keep] [--bin NAME] [DIR]` |
 
@@ -70,7 +86,7 @@ What an agent working here reads beyond the agent-files, read at acquaint after 
 ([Acquaint](AGENTS.md#acquaint)). It is the project's layer over the agent-files, committed, so
 every clone has it, and a workspace's `custom.md`, local and gitignored, overrides it.
 
-- Agent-files: vc-x1's are the `v0.3.1-31` draft of `### agent-files(proposal): v0.3.1` in
+- Agent-files: vc-x1's are the `v0.3.1-32` draft of `### agent-files(proposal): v0.3.1` in
   [TODO.md](TODO.md), adopted locally (2026-11-03, `-1` and `-2` 2026-11-04, `-8` to `-10`
   2026-11-11, `-11` to `-13` 2026-11-13, `-14` and `-15` 2026-11-16, `-16` 2026-11-18, `-17`
   2026-11-21, `-18` 2026-11-25, `-19` 2026-11-27, `-20` 2026-11-28, `-21` and `-22` 2026-11-29,
@@ -394,6 +410,29 @@ Gotchas, in the order people hit them:
 - Remove the `init` line when done. The logger is process-global, so left in place it makes every
   test in the binary chatty, and a second test calling `init` would panic: the global logger can be
   set only once per process.
+
+### A test workspace
+
+The tests and the rehearsal make their own throwaway workspaces, so nothing here needs one that
+lasts. A developer may keep one all the same, outside the repo, made as a user's project is made
+so it tests what a user gets, its remotes bare repos on disk so nothing leaves the machine:
+
+```bash
+vc-x1-dev init ../test-repos/tv0 --test-repo ../test-repos/remotes --from .
+```
+
+- Hand tests: the dev build is run in it, `vc-x1-dev`, after a rung's install.
+- Independent testing: a separate agent session is started in it. It acquaints from the
+  workspace's own `AGENTS.md`, knowing nothing of how the change under test was built, and uses
+  vc-x1 as a user would.
+- Keeping it current: after a rung changes the agent-files, `vc-x1-dev agent-files copy --from
+  <vc-x1>`, run in the test workspace, takes the newer set, and `agent-files diff --from <vc-x1>`
+  says when the two are the same.
+
+Its name and place are the developer's own, written in their `custom.md` and nowhere in the code or
+the committed docs. A `TODO.md` entry that came from a test there cites the workspace by its name,
+`tv0` in the entries so far, and states its problem in full, so nothing depends on the workspace
+or on the notes kept beside it.
 
 ### Testing push + squash-push
 

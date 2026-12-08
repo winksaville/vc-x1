@@ -353,6 +353,14 @@ at most the session's tail, and `rung squash` checks `@-` is the rung's before i
 never lands in the wrong commit. Its description is written with it, a local one that can still
 change before the Land, so the review of the work is not of the words.
 
+**A rung's diff is read before its commit** (wink, 2026-12-08) because an editor's list of changed
+files, Zed's Changes tab for one, shows the working copy alone: a committed rung is read as one long
+diff with no way to open a file of it. The commit was put first so the build tested names it, which
+the test needs and the read does not, so the read comes first, of `@`, and the commit, the
+validation, and the install follow its approval, before the test. The first read and a fix's are
+then one form. The formatter runs before the read because the full validate would otherwise rewrite
+files after it.
+
 **A fix is read as its diff before its squash** (wink, 2026-12-07) because a fix squashed at once
 leaves the review commit showing the whole rung, the fix buried in it, and what changed since the
 last look is a `jj interdiff` the user has to ask for. Left in `@`, the fix is its own diff, read

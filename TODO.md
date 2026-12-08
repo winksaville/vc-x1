@@ -5,6 +5,13 @@ Its shape is [Todo format](agent-data/notes.md#todo-format).
 
 The other files are listed in [zTOC.md](zTOC.md).
 
+- [Continuation notes](#continuation-notes)
+- [In Progress](#in-progress)
+- [Waiting](#waiting)
+- [Todo](#todo)
+- [Ideas](#ideas)
+- [Closed](#closed)
+
 ## Continuation notes
 
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
@@ -257,8 +264,9 @@ them naming nothing.
 
 #### A rung is reviewed as a local commit, then pushed
 
-- The per-rung flow's review is of a local commit, its dev build installed, a fix read as its diff
-  before `rung squash` folds it, then validated and tested. The approving word says what follows,
+- The per-rung flow reads a rung's diff while it is uncommitted, so an editor lists its files,
+  then commits, validates, installs, and tests it, the dev build naming the commit. A fix is read
+  as its diff before `rung squash` folds it. The approving word says what follows,
   "commit" stopping and "go" or "continue" starting the next rung. In
   [The per-rung flow](AGENTS.md#the-per-rung-flow).
 - **Pushed by default**: each approved commit is draft-pushed, the approval covering it, and the
@@ -272,8 +280,9 @@ them naming nothing.
 
 ##### Why: a local commit
 
-The build reviewed then names the commit reviewed, and a fix's diff is read before it changes the
-commit, so what is approved is what is pushed. A draft push gets a copy off the machine after
+The build tested names the commit tested, and a diff, the rung's or a fix's, is read in the working
+copy, where an editor shows its files, before it becomes or changes the commit, so what is approved
+is what is pushed. A draft push gets a copy off the machine after
 every step, and a stop after it bought nothing.
 
 #### The project's layer is CONTRIBUTING.md
@@ -504,6 +513,24 @@ one long diff with no way to pick a file.
 - The Recipes' work-rung step, `rationale.md`'s why, `CONTRIBUTING.md`'s How a change is made, and
   the proposal's change **A rung is reviewed as a local commit, then pushed** follow.
 
+Done: step 4 is the diff's read, of the work `@` after format and validate fast, step 5 the
+review commit, validate, and install on its approval, and step 6 the test and the approving word,
+a fix after the commit read as before. The Recipes' plan and work-rung steps, the why, and
+`CONTRIBUTING.md` say it, whose Tasks gain format, `cargo fmt`, and whose validate and install
+rows say when by the new order.
+
+With it, at wink's word: `CONTRIBUTING.md` opens with a table of contents as the README does, every
+`##` section and its `###` ones, and `TODO.md` with a table of its six sections. Filed: **feat:
+zTOC.md lists the Todo and Waiting entries**.
+
+And `CONTRIBUTING.md > Testing` gains **A test workspace**: a developer may keep one made by
+`init --test-repo --from .`, for hand tests and for a separate agent session testing
+independently, kept current by `agent-files copy --from`, its name and place in their own
+`custom.md`. How the independent testing runs is filed, **docs: independent testing in a test
+workspace is written down**. `tv0`, wink's,
+is named in five Todo entries as where a finding came from and in no code, script, or other doc,
+its path in `custom.md` alone, so vc-x1 builds and validates on a machine without it.
+
 ##### feat: xtask install --build installs a build no validation kept
 
 Inserted at wink's word (2026-12-08): after `cargo clean`, `cargo xtask install` refuses, no
@@ -515,6 +542,24 @@ validation having kept a binary, and the only way on is the whole of validate.
 - To settle: whether `-V` marks an untested build, as a plain cargo build is marked `.unknown`.
 - xtask's version rises, its `version-check` asking, and `xtask/README.md` and `CONTRIBUTING.md`
   say it.
+
+##### feat: init --local-remotes names what it does, and has a default
+
+Inserted at wink's word (2026-12-08): `init --test-repo <REMOTES>` makes the two remotes bare repos
+in a directory and nothing else, no mark on the workspace and no other behavior, so its name says
+why it might be used, not what it does, and the directory is typed every time.
+
+- `--test-repo` becomes `--local-remotes [DIR]`, renamed outright, no stub refusing the old name,
+  as **Drop the retired flags, subcommands, and positionals** decided of fix-its.
+- A bare `--local-remotes` takes the directory from the user config, a key the rung names, and
+  with neither a directory nor the key it is refused naming both. No directory is made in a home
+  unasked.
+- Its help, tests, `scripts/cycle-rehearsal.sh`, the README's Getting started, and
+  `CONTRIBUTING.md`'s A test workspace follow, whose example becomes `init ../tv0 --from .
+  --local-remotes`, the test workspace beside the repo it tests.
+- Filed with it: a command to point a workspace's origins at moved remotes, `repo move` touching
+  none, so moved bare repos take `jj git remote set-url` in each repo today.
+- Not the rung's: moving wink's own `tv0` and its remotes, wink's to run or to ask for.
 
 ##### agent-files(proposal): v0.3.1 closing
 
@@ -680,6 +725,36 @@ overview and the why.
   the Terminology already says.
 - What it loses, help having no links and wrapping at 80 columns, is met by the README holding
   what spans commands, and a browsable page can be generated from the help later if one is wanted.
+
+### docs: independent testing in a test workspace is written down
+
+(wink + agent, 2026-12-08, from **agent-files(proposal): v0.3.1**) `CONTRIBUTING.md > Testing > A
+test workspace` says how one is made and that a separate agent session tests in it, and not how
+that testing runs, which is wink's practice in `tv0` and written nowhere a second developer reads.
+
+- What the tester session is told at its start, and what it is not told.
+- Who writes the findings, where, and in what form, `findings-vc-x1.md` and the bugs file beside
+  `tv0` today, each item marked "(vc-x1 status: ...)": the mark's values and who sets it.
+- How a finding becomes a `## Todo` entry here, and how its fix is checked there.
+- In `CONTRIBUTING.md`, or a `notes/` file it links when it is longer than a section.
+
+### feat: zTOC.md lists the Todo and Waiting entries
+
+(wink + agent, 2026-12-08, from **agent-files(proposal): v0.3.1**) `TODO.md` is over 5,000 lines
+and its `## Todo` about 170 entries, whose order is their priority, so the plan cannot be seen at a
+glance. `TODO.md` has a table of its six sections, static, and a list of its entries changes with
+every Todo filed, retired, retitled, or moved, so a hand-kept one drifts as the ladder did.
+
+- The tool writes the titles under `## Todo` and `## Waiting` into `zTOC.md`, each a link, in the
+  file's order, from the `###` headings and Waiting's bold leads, as `cycle ladder` writes the
+  ladder from the rung headings.
+- In `zTOC.md`, not at the top of `TODO.md`: the acquaint slice is `TODO.md`'s first 60 lines, kept
+  for the continuation notes and the start of In Progress.
+- `## Closed` and `## Ideas` are not listed, Closed being replaced at every closing.
+- To settle: whether the cycle's commands alone refresh it, each already rewriting `zTOC.md`, or a
+  command also does, for a `TODO.md` edited by hand between cycles, and whether `check todo`
+  reports a list that is out of date.
+- [zTOC format](agent-data/notes.md#ztoc-format) gains the section.
 
 ### fix: cycle ladder's refusal says "matches"
 

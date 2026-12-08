@@ -271,11 +271,12 @@ install, by [CONTRIBUTING.md > Tasks](CONTRIBUTING.md#tasks), and a step's when 
 - Multi-step, a ladder closed as a trapezoid:
   1. `vc-x1 sync -s b`, then `vc-x1 cycle plan start "<title>" --ver <X.Y.Z-0>`, the plan written,
      and `vc-x1 cycle ladder`.
-  2. `vc-x1 cycle plan commit -s b`, validate, and install, reviewed as a rung is.
-  3. Each work rung: `vc-x1 rung next --ver <X.Y.Z-N>`, the work, `vc-x1 rung commit -s b --body
-     "..."`, validate, and install, each fix of its review read as its diff and folded by `vc-x1
-     rung squash -s b`, then validate and install. On approval `vc-x1 rung squash -s b` and `vc-x1
-     cycle push -s b`.
+  2. The plan read as a rung's diff is, then `vc-x1 cycle plan commit -s b`, validate, and install.
+  3. Each work rung: `vc-x1 rung next --ver <X.Y.Z-N>`, the work, format and validate fast, and
+     the diff read in `@`. On its approval `vc-x1 rung commit -s b --body "..."`, validate, and
+     install, for the test, each fix after it read as its diff and folded by `vc-x1 rung squash -s
+     b`, then validate and install. On approval `vc-x1 rung squash -s b` and `vc-x1 cycle push -s
+     b`.
   4. The closing: `vc-x1 sync -s b`, `vc-x1 rung next --ver <X.Y.Z>`, the record finalized, `vc-x1
      cycle close <target> -s b`, and validate closing.
   5. On the user's go, `vc-x1 sync -s b` and `vc-x1 cycle land <target> -s b --push`, and install
@@ -390,35 +391,35 @@ status` says where the cycle stands and which rung is next:
    ([Stop and ask](#stop-and-ask)).
 3. Rung subsection: write what this rung changed, conceptually, into its subsection under `####
    Rungs`.
-4. Review commit: the review is of a local commit, so the build reviewed names it. The first is
-   `vc-x1 rung commit -s b --body "..."`, its description written in
+4. Diff review: the work stays in the work `@`, uncommitted, so an editor's list of changed files
+   shows the rung's and any one of them is opened. The format task and validate fast run first, so
+   the full validate rewrites nothing after the read. The ask is its own message, "please review
+   the diff", of `jj diff`, and what the read asks for is changed in `@` and read the same way.
+5. Review commit, validate, install: on the diff's approval, `vc-x1 rung commit -s b --body "..."`
+   makes the rung's review commit, its description written in
    [Commit-body form](agent-data/prose.md#commit-body-form), read from the file first with its
    specimen, [commit-model.md](agent-data/commit-model.md)
-   ([Commit description](#commit-description)), the rung kept `(current)`, and nothing pushed. Each
-   fix after it stays in the work `@` until its diff is approved (step 6), then is folded in by
-   `vc-x1 rung squash -s b`, which checks `@-` is the rung's review commit first, the description
-   kept unless the fix warrants new words. A local description can still be changed before the
-   Land, so it has no review of its own.
-5. Validate: the validate task before every test, doc-only commits included, run on the clean `@`
-   the commit or the squash left. The full run may rewrite files, a formatter's, so a fix waiting
-   in `@` for its read gets validate fast. A failure is read and its cause named before validation
-   runs again, and a failure that does not repeat is a finding, reported and given a Todo entry. A
-   rung that changes the artifact then runs the install task for the review commit's dev build, so
-   the review runs the code under review, its version naming `@-`'s commit, which every squash
-   rewrites, and install refusing a build made with edits in `@`
-   ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). A bump changes the artifact,
-   since `-V` prints the version, so a rung that bumps installs even when its code changes are
-   outside the artifact. A rung has its own test and no more, the acceptance check being the
-   closing's.
-6. Work review: each ask is its own message. The first is "please review", of the commit, `vc-x1
-   show -s b -r @-`, its build installed. A fix after it is read before it is tested: "please
-   review the diff", of the fix alone in `@`, `jj diff`, and on its approval the `rung squash`, the
-   validate and the install of step 5, and "please test", of the dev build naming `@-`. A fix
-   that leaves the artifact as it was, a record's words or a comment, is squashed on its diff's
-   approval and asks no test. Iterate over steps 2 through 6 until the user approves the rung, and
-   the word approving says what follows: "commit" approves and stops, so the user reviews the
-   commit, the ladder, and the Todos and says what is next, and "go" or "continue" approves and
-   starts the next rung.
+   ([Commit description](#commit-description)), the rung kept `(current)`, and nothing pushed. A
+   local description can still be changed before the Land, so it has no review of its own. Then the
+   validate task, doc-only commits included, run on the clean `@` the commit left. A failure is
+   read and its cause named before validation runs again, and a failure that does not repeat is a
+   finding, reported and given a Todo entry. A rung that changes the artifact then runs the install
+   task for the review commit's dev build, so the test runs the code that was read, its version
+   naming `@-`'s commit, which every squash rewrites, and install refusing a build made with edits
+   in `@` ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). A bump changes the
+   artifact, since `-V` prints the version, so a rung that bumps installs even when its code
+   changes are outside the artifact. A rung has its own test and no more, the acceptance check
+   being the closing's.
+6. Test and approve: "please test", its own message, of the dev build naming `@-`, and of the
+   commit, `vc-x1 show -s b -r @-`. A rung that leaves the artifact as it was, a record's words or
+   a comment, asks no test, and its commit is reported for the approval. A fix after the commit is
+   as the first read was: it stays in the work `@`, "please review the diff", and on its approval
+   `vc-x1 rung squash -s b` folds it in, checking `@-` is the rung's review commit first, the
+   description kept unless the fix warrants new words, then step 5's validate and install and
+   "please test" again, validate fast being what a fix waiting in `@` gets. Iterate over steps 2
+   through 6 until the user approves the rung, and the word approving says what follows: "commit"
+   approves and stops, so the user reviews the commit, the ladder, and the Todos and says what is
+   next, and "go" or "continue" approves and starts the next rung.
 7. Approve: a last `vc-x1 rung squash -s b` folds the session's tail into the pair, and `vc-x1
    cycle push -s b` draft-pushes it, the approval covering the push
    ([Committing vs pushing](#committing-vs-pushing),
