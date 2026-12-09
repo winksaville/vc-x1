@@ -1,6 +1,6 @@
 [package]
 name = "vc-x1"
-version = "0.86.1"
+version = "0.87.0-0"
 edition = "2024"
 default-run = "vc-x1"
 

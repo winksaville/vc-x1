@@ -4,10 +4,10 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [chore: upgrade jj-lib and vc-x1 dep crates opening](TODO.md#chore-upgrade-jj-lib-and-vc-x1-dep-crates-opening)
-- 1 (done) [chore: jj-lib and gix are ported to jj 0.48](TODO.md#chore-jj-lib-and-gix-are-ported-to-jj-048)
-- 2 (done) [chore: the lock file takes the latest releases](TODO.md#chore-the-lock-file-takes-the-latest-releases)
-- 3 (done) [chore: upgrade jj-lib and vc-x1 dep crates closing](TODO.md#chore-upgrade-jj-lib-and-vc-x1-dep-crates-closing)
+- 0 (current) [feat: repo delete by force, and the remotes alone opening](TODO.md#feat-repo-delete-by-force-and-the-remotes-alone-opening)
+- [feat: repo delete's force flag accepts the loss](TODO.md#feat-repo-deletes-force-flag-accepts-the-loss)
+- [feat: repo delete removes the local remotes alone](TODO.md#feat-repo-delete-removes-the-local-remotes-alone)
+- [feat: repo delete by force, and the remotes alone closing](TODO.md#feat-repo-delete-by-force-and-the-remotes-alone-closing)
 
 ## The TOC
 
