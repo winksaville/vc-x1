@@ -191,6 +191,17 @@ compatibility check in the test workspace passes, and correct the comments and n
 Run `cargo upgrade --incompatible --exclude gix`, and modify the vc-x1 code to be compatible with
 what a newer release breaks, a crate at a time when a failure does not name its crate.
 
+* `cargo upgrade --incompatible --exclude gix` changed nothing: no requirement of ours is behind
+  its crate's latest release but `gix`, held at jj-lib's 0.90, so no manifest line moved.
+  - It left `Cargo.lock` alone too. The plan thought its `--recursive` option would update the
+    lock file, and it updates only under a requirement it raised.
+* `cargo update` took the lock file's updates, 112 packages, the plan's fallback.
+  - `cargo update --dry-run --verbose` then lists nothing to lock and one crate held back, `gix`
+    0.90.0 with 0.91.0 available.
+  - jj-lib stays 0.48.0, the `jj` binary's version, there being no later 0.48.
+* No code changed: the full validate passed on the updated lock file as it was.
+* `CONTRIBUTING.md`'s upgrade steps say `cargo update` is what moves the lock file.
+
 ##### chore: upgrade jj-lib and vc-x1 dep crates closing
 
 Closing out the cycle.

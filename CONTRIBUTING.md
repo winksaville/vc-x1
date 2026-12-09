@@ -276,11 +276,18 @@ moved to.
   a bookmark renamed, and `jj op restore` puts the workspace back. Then `cargo xtask rehearse`,
   which runs every cycle shape, pushes included, in a throwaway workspace.
 - Then the rung's commit, by `vc-x1-dev`, and the flow's own validate and install.
-- The other crates, in their own rung: `cargo upgrade --incompatible --exclude gix`, from
-  [cargo-edit](https://github.com/killercup/cargo-edit), then `cargo update --dry-run`, which
-  lists nothing when the lock file is at the latest. No `--locked` here: on `cargo upgrade` it
-  refuses any change to `Cargo.lock`, the change being made. It stays on every build and install,
-  so what is built is what the lock file names.
+- The other crates, in their own rung, two commands:
+  - `cargo upgrade --incompatible --exclude gix`, from
+    [cargo-edit](https://github.com/killercup/cargo-edit), raises each requirement in the
+    manifests to its crate's latest release, `gix` left at jj-lib's. It touches `Cargo.lock` only
+    under a requirement it raised, so with every requirement current it changes nothing.
+  - `cargo update` then moves `Cargo.lock` to the latest release each requirement admits, and
+    `cargo update --dry-run --verbose` after it lists nothing to lock, and `gix` as the one crate
+    held back.
+  - No `--locked` on either: it refuses any change to `Cargo.lock`, the change being made. It
+    stays on every build and install, so what is built is what the lock file names.
+  - A later patch release of jj-lib moves with `cargo update`, and the `jj` binary is then
+    upgraded to it, the gate comparing all three numbers.
 - Correct what names the old version: the README's prerequisites, jj's and Rust's, jj-lib's
   `rust-version` being the floor, the comments in `Cargo.toml` and `clippy.toml`, and the comment
   over `CLI_REVSET_ALIASES` in `src/jj/session.rs`, after comparing the aliases with jj-cli's

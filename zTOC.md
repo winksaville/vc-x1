@@ -5,8 +5,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 ## Ladder
 
 - 0 (done) [chore: upgrade jj-lib and vc-x1 dep crates opening](TODO.md#chore-upgrade-jj-lib-and-vc-x1-dep-crates-opening)
-- 1 (current) [chore: jj-lib and gix are ported to jj 0.48](TODO.md#chore-jj-lib-and-gix-are-ported-to-jj-048)
-- [chore: the lock file takes the latest releases](TODO.md#chore-the-lock-file-takes-the-latest-releases)
+- 1 (done) [chore: jj-lib and gix are ported to jj 0.48](TODO.md#chore-jj-lib-and-gix-are-ported-to-jj-048)
+- 2 (current) [chore: the lock file takes the latest releases](TODO.md#chore-the-lock-file-takes-the-latest-releases)
 - [chore: upgrade jj-lib and vc-x1 dep crates closing](TODO.md#chore-upgrade-jj-lib-and-vc-x1-dep-crates-closing)
 
 ## The TOC
