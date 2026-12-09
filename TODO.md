@@ -139,6 +139,50 @@ from 0.48 jj does not: `jj bookmark set` and `move` make the move with a warning
 - The tests and `scripts/cycle-rehearsal.sh` pass `--allow-backwards` to `jj` in eight places,
   each dropped before jj removes the flag.
 
+### feat: repo delete --force deletes a workspace holding unpushed work
+
+(wink + agent, 2026-12-09, from a hand test in `tv0`.) `vc-x1 repo delete` refuses when a repo
+holds uncommitted work or commits no remote bookmark reaches, and the one way past is
+`--local-remotes`, which also removes the bare repos the origins are. One flag does two jobs,
+choosing what is removed and accepting the loss, so a workspace whose unpushed work is not wanted,
+its remotes kept, cannot be deleted, and nothing in the flag's name says it is the way past.
+`--yes` was tried for it and changes nothing, since it answers the prompt and no refusal.
+
+- The default stays: work that is nowhere else, uncommitted or unpushed, refuses the delete.
+- `--force` accepts the loss and deletes anyway, the one way past the refusal.
+- `--local-remotes` chooses and no more: the bare remotes are removed too. It accepts no loss, and
+  removing a remote removes the pushed commits' other copy, so it is refused always without
+  `--force`, a clean workspace included, and removing everything is `repo delete <PATH> --force
+  --local-remotes` (wink, 2026-12-09).
+- `--yes` keeps its one meaning, the answer to the question the command asks after its plan, for a
+  run with no terminal. A script or an agent passes it by reflex, so it overrides no refusal, here
+  or in any command.
+- The refusal ends with the command to run again, `--force` added, so the way past is read where
+  it is needed.
+- A sweep, its own rung or entry: each command's refusals, and whether each has a named way past
+  or is meant to have none.
+
+### fix: check desc refuses every commit made before a remote moved
+
+(wink + agent, 2026-12-09, from a hand test in `tv0`.) `vc-x1 check desc` compares a commit's
+`orepo:` trailer with the other repo's `origin` as it is now. `tv0`'s local remotes moved twice,
+from `~/tmp/remotes` to `test-repos/remotes` to `~/.local-remotes`, so each commit made before a
+move is an `err`, "orepo: names file:///... not file:///...", 13 of the 20 checked, and the
+command exits nonzero. The commits are published, so their trailers are never rewritten and the
+errors are permanent, though each `ochid:` still resolves in the other repo.
+
+- The same holds for any remote that moves, a GitHub repo renamed or transferred, so it is no
+  fault of local remotes alone.
+- Decide the fix, one or both:
+  - the config records a remote's former URLs, written by `repo move` and by hand, and `check
+    desc` accepts each
+  - an `orepo:` that names another URL while its `ochid:` resolves in the other repo is a `note`,
+    since the link holds
+- What reads `orepo:` besides `check desc` is looked at with it, `fix-desc` and `lookup` among
+  them.
+- Not what stopped the Land there: `cycle land --push` refused, rightly, on a work commit whose
+  `ochid:` named an agent change the agent-repo did not hold, since marked `/.claude/lost`.
+
 ### feat: init creates a project's repos by a configured command
 
 (wink + agent, 2026-12-08, from **agent-files(proposal): v0.3.1**) `init` creates a project's
