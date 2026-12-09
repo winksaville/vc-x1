@@ -4,15 +4,10 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [agent-files(proposal): v0.3.1 opening](TODO.md#agent-filesproposal-v031-opening)
-- 1 (done) [docs: the rules not yet written are written](TODO.md#docs-the-rules-not-yet-written-are-written)
-- 2 (done) [docs: the proposal's changes match the files](TODO.md#docs-the-proposals-changes-match-the-files)
-- 3 (done) [docs: the README says how to start and how to update](TODO.md#docs-the-readme-says-how-to-start-and-how-to-update)
-- 4 (done) [docs: the README is the user's and CONTRIBUTING.md the developer's](TODO.md#docs-the-readme-is-the-users-and-contributingmd-the-developers)
-- 5 (done) [docs: a rung's diff is read before its commit](TODO.md#docs-a-rungs-diff-is-read-before-its-commit)
-- 6 (done) [feat: xtask install --build installs a build no validation kept](TODO.md#feat-xtask-install---build-installs-a-build-no-validation-kept)
-- 7 (done) [feat: init --local-remotes names what it does, and has a default](TODO.md#feat-init---local-remotes-names-what-it-does-and-has-a-default)
-- 8 (done) [agent-files(proposal): v0.3.1 closing](TODO.md#agent-filesproposal-v031-closing)
+- 0 (current) [chore: upgrade jj-lib and vc-x1 dep crates opening](TODO.md#chore-upgrade-jj-lib-and-vc-x1-dep-crates-opening)
+- [chore: jj-lib and gix are ported to jj 0.48](TODO.md#chore-jj-lib-and-gix-are-ported-to-jj-048)
+- [chore: the lock file takes the latest releases](TODO.md#chore-the-lock-file-takes-the-latest-releases)
+- [chore: upgrade jj-lib and vc-x1 dep crates closing](TODO.md#chore-upgrade-jj-lib-and-vc-x1-dep-crates-closing)
 
 ## The TOC
 
