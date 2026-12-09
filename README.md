@@ -97,9 +97,10 @@ To use vc-x1:
 
 - [git](https://git-scm.com/downloads), which jj stores its commits in and vc-x1 asks a remote
   with.
-- [Rust](https://rustup.rs), by rustup, 1.85 or later for the 2024 edition, which brings `cargo`.
+- [Rust](https://rustup.rs), by rustup, 1.97.1 or later, the version jj-lib 0.48 asks for, which
+  brings `cargo`.
 - [jj](https://jj-vcs.github.io/jj/latest/install-and-setup/), at the version vc-x1's jj-lib is,
-  `0.46.0` today: `cargo install --locked --bin jj jj-cli --version 0.46.0`. vc-x1 runs `jj -V`
+  `0.48.0` today: `cargo install --locked --bin jj jj-cli --version 0.48.0`. vc-x1 runs `jj -V`
   before every command and refuses to run without it or beside any other version
   ([jj version gate](#jj-version-gate)), and `vc-x1 version` prints both. A plain install of jj
   takes the latest, which is likely newer.

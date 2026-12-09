@@ -138,6 +138,54 @@ to be compatible with them, every use ported in this rung, upgrade the `jj` bina
 compatibility check in the test workspace passes, and correct the comments and notes that name
 0.46.
 
+* jj-lib 0.48 and gix 0.90 are linked, and the `jj` binary on this machine is 0.48.0.
+  - The first compile had 40 errors in eight files, each a changed signature, and one changed
+    behavior, the lock-contention check below.
+  - The compatibility check passed both ways in the test workspace: a commit made by the 0.48
+    binary was read and snapshotted by the 0.46-linked `vc-x1` and the 0.46 binary, and that
+    snapshot was read by the 0.48 binary. The workspace was restored to the operation it was at.
+* A workspace is loaded by a loader, where `Workspace::load` was.
+  - `common::load_workspace` is the one place that makes it, by jj-lib's default factory, and
+    the session, `load_repo`, and `version` call it.
+  - The repo is loaded by the workspace's own `load_at_head`, since the loader's now takes the
+    workspace's name.
+* A tree diff is a stream, where it was an iterator.
+  - `common::tree_diff` reads it to its end one entry at a time, so the five loops over a
+    commit's changed files keep their shape.
+  - The stream leaves trees out, so each loop's own skip of a tree entry no longer skips
+    anything. They are left, harmless, and removing them is a later tidy.
+* The lock-contention check asks gix for the I/O kind.
+  - gix 0.90 returns its own error type where it returned a wrapper, and a classification now
+    names the `io::Error` itself where it named the marker over it. The check read the marker's
+    source, so it matched nothing: four unit tests failed, which is what they are for.
+  - It now reads the classification's `io_kind`, retryable and `AlreadyExists` as before.
+* What else changed shape:
+  - `reset_head` takes the working-copy commit before the transaction with the one after, and
+    resets the index only when the commit or its parents changed. `finish_tx` already had it.
+  - `rewrite_commit` and resolving a revset are futures, blocked on as the others are.
+  - A commit's parent tree and its emptiness take the repo's index, not the repo.
+  - `init_colocated_git` and `init_external_git` take the workspace's name, the default one.
+  - A fetch takes the ref expression itself, `expand_fetch_refspecs` being private.
+  - A blame line's origin holds the commit, not its id.
+* A dependency is added, `jiff`: the revset parser's current time is jiff's type where it was
+  chrono's. `chrono` stays for `show`'s timestamps.
+* The Waiting entry **Sync's remote look stops spawning git** stays: jj-lib 0.48 and the crates
+  it is split into have no query for a remote's refs, and its git subprocess layer is still
+  private. The entry and `clippy.toml`'s register say so for 0.48.0.
+* The README's prerequisites name jj 0.48.0, and Rust 1.97.1 where they said 1.85, jj-lib 0.48's
+  `rust-version`.
+* The tests that pass `--allow-backwards` to `jj` still pass, and the push tests pass, so we
+  think jj 0.48's new push checks are the CLI's.
+* The ported build was tried before its commit, wink's call: installed from the working copy by
+  `cargo xtask install --build`, run in the test workspace, reads and then writes in the work
+  repo, a commit on a scratch bookmark, a squash, a re-describe, and a bookmark renamed, each read
+  back by the 0.48 `jj`, and the workspace restored. `cargo xtask rehearse` then passed, 147 checks.
+  - `push --dry-run -s b` fails there on a link the test workspace already had broken, the same
+    words from the 0.46 build.
+* `CONTRIBUTING.md` gains **Upgrading jj and the other crates**, the steps this rung took, wink's
+  ask.
+* Filed: **fix: bookmark move's refusal no longer matches jj**, a `## Todo` entry.
+
 ##### chore: the lock file takes the latest releases
 
 Run `cargo upgrade --incompatible --exclude gix`, and modify the vc-x1 code to be compatible with
@@ -166,9 +214,9 @@ and promotes what is met ([Opening](AGENTS.md#opening)).
   moved by spawning a `git fetch` that moves no ref, the sixth entry of the spawn register in
   `clippy.toml` and the one spawn of `git`. Replace `git_command` and its two callers in
   `src/jj/session.rs` with jj-lib's query, delete the `#[allow]`, and close the entry.
-  - Waits on: jj-lib's public API offering that query. Neither 0.45.1 nor 0.46.0 has one:
-    `rg -i 'ls.remote' src/` in the jj-lib source prints nothing, and its git subprocess layer is
-    `pub(crate)`. An upstream feature request, once filed or found, is named here.
+  - Waits on: jj-lib's public API offering that query. None of 0.45.1, 0.46.0, and 0.48.0 has
+    one: `rg -i 'ls.remote' src/` in the jj-lib source prints nothing, in 0.48.0 over `jj-core`
+    and `jj-git-backend` too, and its git subprocess layer is `pub(crate)`. An upstream feature request, once filed or found, is named here.
   - Place when unblocked: first, being one function.
 - **lookup matches a line to its write by content.** (wink + agent, 2026-10-26) lookup resolves a
   line through blame to its commit and the commit's `ochid:` trailer to its agent partner, with
@@ -244,6 +292,20 @@ plain `vc-x1` is installed at 0.85.48 or later**, its condition this one's.
 - Not retired, so they stay: `agent-session`'s `--no-<item>` negations, hidden to keep its help
   short, the `--scope` values a command does not take, hidden per command, and any other `hide =
   true` the search finds that refuses nothing.
+
+### fix: bookmark move's refusal no longer matches jj
+
+(wink + agent, 2026-12-09, from **chore: upgrade jj-lib and vc-x1 dep crates**.) `vc-x1 bookmark
+move` refuses a move backwards or sideways unless `--allow-backwards`, "as jj refuses it", and
+from 0.48 jj does not: `jj bookmark set` and `move` make the move with a warning, and
+`--allow-backwards` is a deprecated flag that does nothing.
+
+- Decide whether vc-x1 follows jj and warns, or keeps its refusal as its own rule.
+- Either way the words "as jj refuses it" go, from the help in `src/bookmark.rs` and
+  `src/bookmark/mv.rs`, `README.md`, `agent-data/jj.md`, and `agent-data/rationale.md`, the last
+  two a change to the agent-files.
+- The tests and `scripts/cycle-rehearsal.sh` pass `--allow-backwards` to `jj` in eight places,
+  each dropped before jj removes the flag.
 
 ### feat: init creates a project's repos by a configured command
 

@@ -56,6 +56,7 @@ use jj_lib::gitignore::GitIgnoreFile;
 use jj_lib::lock::FileLock;
 use jj_lib::matchers::NothingMatcher;
 use jj_lib::object_id::ObjectId;
+use jj_lib::ref_name::WorkspaceName;
 use jj_lib::repo::{ReadonlyRepo, Repo};
 use jj_lib::repo_path::RepoPath;
 use jj_lib::revset::RevsetAliasesMap;
@@ -63,8 +64,8 @@ use jj_lib::secure_config::SecureConfig;
 use jj_lib::settings::{HumanByteSize, UserSettings};
 use jj_lib::transaction::Transaction;
 use jj_lib::ui_path::RepoPathUiConverter;
-use jj_lib::working_copy::{SnapshotOptions, UntrackedReason, WorkingCopyFreshness};
-use jj_lib::workspace::Workspace;
+use jj_lib::working_copy::{SnapshotOptions, UntrackedReason};
+use jj_lib::workspace::{WorkingCopyFreshness, Workspace};
 use log::{debug, warn};
 use pollster::FutureExt;
 use rand_chacha::ChaCha20Rng;
@@ -157,7 +158,7 @@ fn user_config_dir() -> Option<PathBuf> {
     }
 }
 
-/// The revset aliases the jj CLI ships, from jj 0.46's
+/// The revset aliases the jj CLI ships, from jj 0.48's
 /// `config/revsets.toml`, so `immutable()` and `trunk()` mean here
 /// what they mean to `jj`, and a user's `immutable_heads()` or
 /// `trunk()` overrides them from a higher layer.
@@ -381,9 +382,13 @@ impl RepoSession {
     /// `open` for the standard two-phase settings load.
     pub fn init_colocated(path: &Path) -> Result<Self> {
         let settings = UserSettings::from_config_and_home_dir(stacked_config(None)?, home_dir())?;
-        let (workspace, _repo) =
-            Workspace::init_colocated_git(&settings, path, object_hash_from(&settings))
-                .block_on()?;
+        let (workspace, _repo) = Workspace::init_colocated_git(
+            &settings,
+            path,
+            WorkspaceName::DEFAULT,
+            object_hash_from(&settings),
+        )
+        .block_on()?;
         std::fs::write(
             workspace.workspace_root().join(".jj").join(".gitignore"),
             "/*\n",
@@ -402,8 +407,13 @@ impl RepoSession {
     /// the working copy, and imports the git refs as bookmarks.
     pub fn init_colocated_existing(path: &Path) -> Result<Self> {
         let settings = UserSettings::from_config_and_home_dir(stacked_config(None)?, home_dir())?;
-        let (workspace, _repo) =
-            Workspace::init_external_git(&settings, path, &path.join(".git")).block_on()?;
+        let (workspace, _repo) = Workspace::init_external_git(
+            &settings,
+            path,
+            WorkspaceName::DEFAULT,
+            &path.join(".git"),
+        )
+        .block_on()?;
         std::fs::write(
             workspace.workspace_root().join(".jj").join(".gitignore"),
             "/*\n",
@@ -422,15 +432,23 @@ impl RepoSession {
         let settings = UserSettings::from_config_and_home_dir(stacked_config(None)?, home_dir())?;
         let store_factories = default_backend_factories();
         let working_copy_factories = default_working_copy_factories();
-        let workspace =
-            Workspace::load(&settings, path, &store_factories, &working_copy_factories)?;
+        let workspace = crate::common::load_workspace(
+            &settings,
+            path,
+            &store_factories,
+            &working_copy_factories,
+        )?;
         let settings = UserSettings::from_config_and_home_dir(
             stacked_config(Some(workspace.repo_path()))?,
             home_dir(),
         )?;
-        let workspace =
-            Workspace::load(&settings, path, &store_factories, &working_copy_factories)?;
-        let repo = workspace.repo_loader().load_at_head().block_on()?;
+        let workspace = crate::common::load_workspace(
+            &settings,
+            path,
+            &store_factories,
+            &working_copy_factories,
+        )?;
+        let repo = workspace.load_at_head().block_on()?;
         let colocated = is_colocated(&workspace, &repo);
         Ok(RepoSession {
             workspace,
@@ -490,7 +508,7 @@ impl RepoSession {
         // outlive single verbs in a `Context`, and another process
         // or a spawned `jj` may have committed operations since the
         // open or the previous verb.
-        self.repo = self.workspace.repo_loader().load_at_head().block_on()?;
+        self.repo = self.workspace.load_at_head().block_on()?;
         if self.colocated {
             self.import_git_head()?;
         }
@@ -621,6 +639,7 @@ impl RepoSession {
             let mut_repo = tx.repo_mut();
             let new_wc_commit = mut_repo
                 .rewrite_commit(&wc_commit)
+                .block_on()
                 .set_tree(new_tree.clone())
                 .write()
                 .block_on()?;
@@ -755,7 +774,7 @@ impl RepoSession {
                         tx.repo_mut(),
                         &name,
                         self.workspace.workspace_root(),
-                        &wc_commit,
+                        (old_wc_commit.as_ref(), &wc_commit),
                     )
                     .block_on()?;
                 }
@@ -854,6 +873,7 @@ impl RepoSession {
         let new_commit = tx
             .repo_mut()
             .rewrite_commit(&wc_commit)
+            .block_on()
             .set_description(complete_newline(desc))
             .write()
             .block_on()?;
@@ -878,6 +898,7 @@ impl RepoSession {
         let mut tx = self.start_tx();
         tx.repo_mut()
             .rewrite_commit(&commit)
+            .block_on()
             .set_description(desc)
             .write()
             .block_on()?;
@@ -973,7 +994,7 @@ impl RepoSession {
         let selection = CommitWithSelection {
             commit: source_commit.clone(),
             selected_tree: source_commit.tree(),
-            parent_tree: source_commit.parent_tree(self.repo.as_ref()).block_on()?,
+            parent_tree: source_commit.parent_tree(self.repo.index()).block_on()?,
         };
         let mut tx = self.start_tx();
         let Some(squashed) = jj_lib::rewrite::squash_commits(
@@ -1194,19 +1215,16 @@ impl RepoSession {
     /// branches" rather than the remote's configured fetch refspecs,
     /// which is what a standard `origin` resolves to anyway.
     pub fn git_fetch(&mut self, remote: &str) -> Result<Vec<String>> {
-        use jj_lib::git::{GitFetch, GitFetchRefExpression, GitSettings, expand_fetch_refspecs};
+        use jj_lib::git::{GitFetch, GitFetchRefExpression, GitSettings};
         use jj_lib::ref_name::RemoteName;
         use jj_lib::str_util::StringExpression;
 
         self.snapshot()?;
         let remote = RemoteName::new(remote);
-        let expanded = expand_fetch_refspecs(
-            remote,
-            GitFetchRefExpression {
-                bookmark: StringExpression::all(),
-                tag: StringExpression::none(),
-            },
-        )?;
+        let expression = GitFetchRefExpression {
+            bookmark: StringExpression::all(),
+            tag: StringExpression::none(),
+        };
         let git_settings = GitSettings::from_settings(&self.settings)?;
         let import_options = self.import_options()?;
         let mut tx = self.start_tx();
@@ -1215,7 +1233,7 @@ impl RepoSession {
             git_settings.to_subprocess_options(),
             &import_options,
         )?;
-        fetch.fetch(remote, expanded, &mut DebugCallback, None)?;
+        fetch.fetch(remote, &expression, &mut DebugCallback, None)?;
         let stats = fetch.import_refs().block_on()?;
         drop(fetch);
         let lines: Vec<String> = stats
@@ -1342,10 +1360,8 @@ impl RepoSession {
     pub fn is_ancestor(&self, ancestor: &str, descendant: &str) -> Result<bool> {
         let backend = git::get_git_backend(self.repo.store())?;
         let git_repo = gix::open(backend.git_repo_path())?;
-        let ancestor =
-            gix::ObjectId::from_hex(ancestor.as_bytes()).map_err(gix::Exn::into_error)?;
-        let descendant =
-            gix::ObjectId::from_hex(descendant.as_bytes()).map_err(gix::Exn::into_error)?;
+        let ancestor = gix::ObjectId::from_hex(ancestor.as_bytes())?;
+        let descendant = gix::ObjectId::from_hex(descendant.as_bytes())?;
         for info in git_repo.rev_walk([descendant]).all()? {
             if info?.id == ancestor {
                 return Ok(true);
@@ -1425,19 +1441,16 @@ impl RepoSession {
     /// CLI's unmatched-pattern warnings have nothing to warn
     /// about.
     pub fn clone_fetch(&mut self, remote: &str) -> Result<Option<String>> {
-        use jj_lib::git::{GitFetch, GitFetchRefExpression, GitSettings, expand_fetch_refspecs};
+        use jj_lib::git::{GitFetch, GitFetchRefExpression, GitSettings};
         use jj_lib::ref_name::RemoteName;
         use jj_lib::str_util::StringExpression;
 
         self.snapshot()?;
         let remote = RemoteName::new(remote);
-        let expanded = expand_fetch_refspecs(
-            remote,
-            GitFetchRefExpression {
-                bookmark: StringExpression::all(),
-                tag: StringExpression::all(),
-            },
-        )?;
+        let expression = GitFetchRefExpression {
+            bookmark: StringExpression::all(),
+            tag: StringExpression::all(),
+        };
         let git_settings = GitSettings::from_settings(&self.settings)?;
         let import_options = GitImportOptions {
             // A clone imports the remote's whole history, so
@@ -1456,7 +1469,7 @@ impl RepoSession {
                 git_settings.to_subprocess_options(),
                 &import_options,
             )?;
-            fetch.fetch(remote, expanded, &mut DebugCallback, None)?;
+            fetch.fetch(remote, &expression, &mut DebugCallback, None)?;
             fetch.import_refs().block_on()?;
             fetch.get_default_branch(remote)?
         };
@@ -1521,10 +1534,10 @@ fn git_payload<'a>(
     err: &'a (dyn std::error::Error + 'static),
 ) -> Option<&'a (dyn std::error::Error + 'static)> {
     if let Some(git::GitResetHeadError::Git(payload)) = err.downcast_ref() {
-        return Some(payload.as_ref());
+        return Some(payload);
     }
     if let Some(git::GitExportError::Git(payload)) = err.downcast_ref() {
-        return Some(payload.as_ref());
+        return Some(payload);
     }
     None
 }
@@ -1534,10 +1547,7 @@ fn git_payload<'a>(
 fn is_held_lockfile(e: &(dyn std::error::Error + 'static)) -> bool {
     gix::error::classify(e).any(|c| {
         c.class() == gix::error::Class::Retryable
-            && c.error()
-                .source()
-                .and_then(|s| s.downcast_ref::<std::io::Error>())
-                .is_some_and(|io| io.kind() == std::io::ErrorKind::AlreadyExists)
+            && c.io_kind() == Some(std::io::ErrorKind::AlreadyExists)
     })
 }
 
@@ -1617,11 +1627,9 @@ mod tests {
     /// under a message, built the way gix-lock builds its own.
     fn classified(class: gix::error::Class, kind: std::io::ErrorKind) -> gix::Error {
         use gix::error::{ClassificationMarker, ErrorExt, message};
-        ClassificationMarker::with_source(class, std::io::Error::from(kind))
-            .and_raise(message(
-                "The lock for resource '/tmp/x/.git/index' could not be obtained",
-            ))
-            .into_error()
+        ClassificationMarker::with_source(class, std::io::Error::from(kind)).and_raise(message(
+            "The lock for resource '/tmp/x/.git/index' could not be obtained",
+        ))
     }
 
     /// The gix lock error, the shape the index write produces when
@@ -1681,12 +1689,12 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let resource = dir.join("index");
         let fail = gix::lock::acquire::Fail::Immediately;
-        let held = gix::lock::File::acquire_to_update_resource(&resource, fail, None);
+        let held = gix::lock::File::acquire_to_update_resource(&resource, fail, None, 0);
         assert!(held.is_ok());
-        let Err(err) = gix::lock::File::acquire_to_update_resource(&resource, fail, None) else {
+        let Err(err) = gix::lock::File::acquire_to_update_resource(&resource, fail, None, 0) else {
             panic!("a held lockfile was acquired twice");
         };
-        assert!(is_lock_contention(&err.into_error()));
+        assert!(is_lock_contention(&err));
         drop(held);
         std::fs::remove_dir_all(&dir).unwrap();
     }

@@ -46,8 +46,6 @@ use std::path::Path;
 
 use jj_lib::backend::TreeValue;
 use jj_lib::commit::Commit;
-use jj_lib::matchers::EverythingMatcher;
-use jj_lib::merged_tree::TreeDiffIterator;
 use jj_lib::object_id::ObjectId;
 use jj_lib::ref_name::RefName;
 use jj_lib::ref_name::RemoteName;
@@ -219,9 +217,8 @@ pub fn git_clone_colocated(source: &str, target: &Path) -> Result<()> {
     // `absolute_git_url`): later fetches resolve the stored URL
     // against the repo dir, not the cwd the user typed it in
     // (bugs.md #2's class). URL forms pass through.
-    let mut url = gix::url::parse(source).map_err(gix::Exn::into_error)?;
-    url.canonicalize(&std::env::current_dir()?)
-        .map_err(gix::Exn::into_error)?;
+    let mut url = gix::url::parse(source)?;
+    url.canonicalize(&std::env::current_dir()?)?;
     let source = match String::from_utf8(url.to_bstring().into()) {
         Ok(s) => s,
         Err(_) => source.to_string(), // non-utf8 path: keep the given form
@@ -470,7 +467,7 @@ pub fn is_empty(repo: &Path, rev: &str) -> Result<bool> {
     match ids.as_slice() {
         [id] => {
             let commit = repo_at_head.store().get_commit(id)?;
-            Ok(commit.is_empty(repo_at_head.as_ref()).block_on()?)
+            Ok(commit.is_empty(repo_at_head.index()).block_on()?)
         }
         other => Err(format!(
             "jj::is_empty: expected exactly one commit for {rev:?}, got {}",
@@ -590,7 +587,7 @@ fn status_line(
     commit: &Commit,
 ) -> Result<String> {
     let bookmarks = common::format_bookmarks_at(repo_at_head, commit.id());
-    let empty = commit.is_empty(repo_at_head.as_ref()).block_on()?;
+    let empty = commit.is_empty(repo_at_head.index()).block_on()?;
     let first_line = commit.description().lines().next().unwrap_or(""); // OK: obvious
     let title = if first_line.is_empty() {
         "(no description set)"
@@ -625,10 +622,10 @@ pub fn wc_status(repo: &Path) -> Result<WcStatus> {
         );
     };
     let commit = repo_at_head.store().get_commit(id)?;
-    let parent_tree = commit.parent_tree(repo_at_head.as_ref()).block_on()?;
+    let parent_tree = commit.parent_tree(repo_at_head.index()).block_on()?;
     let commit_tree = commit.tree();
     let mut changes = Vec::new();
-    for entry in TreeDiffIterator::new(&parent_tree, &commit_tree, &EverythingMatcher) {
+    for entry in common::tree_diff(&parent_tree, &commit_tree) {
         let diff = entry.values?;
         let before = diff.before.as_resolved().cloned().flatten();
         let after = diff.after.as_resolved().cloned().flatten();
@@ -651,7 +648,7 @@ pub fn wc_status(repo: &Path) -> Result<WcStatus> {
         parent_lines.push(status_line(&repo_at_head, &parent)?);
     }
     Ok(WcStatus {
-        empty: commit.is_empty(repo_at_head.as_ref()).block_on()?,
+        empty: commit.is_empty(repo_at_head.index()).block_on()?,
         described: !commit.description().trim().is_empty(),
         wc_line: status_line(&repo_at_head, &commit)?,
         parent_lines,

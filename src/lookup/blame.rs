@@ -107,7 +107,7 @@ pub fn arrived(
         Ok(resolved) => resolved,
         Err(pending) => pending,
     };
-    let commit = repo.store().get_commit(&found.commit_id)?;
+    let commit = found.commit.clone();
     let text = String::from_utf8_lossy(text)
         .trim_end_matches(['\n', '\r'])
         .to_string();

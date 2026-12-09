@@ -1,6 +1,6 @@
 [package]
 name = "vc-x1"
-version = "0.86.1-0"
+version = "0.86.1-1"
 edition = "2024"
 default-run = "vc-x1"
 
@@ -67,19 +67,23 @@ clap = { version = "4.6", features = ["derive", "wrap_help"] }
 clap_complete = { version = "4.6", features = ["unstable-dynamic"] }
 shlex = "2"
 futures = "0.3"
-# The gix jj-lib 0.46 resolves (no features of our own): the
+# The gix jj-lib 0.48 resolves (no features of our own): the
 # session's lock-contention downcast needs type identity with the
 # errors jj-lib returns, and init's bare-repo creation reuses it.
-gix = { version = "0.88", default-features = false }
+gix = { version = "0.90", default-features = false }
 # When raising jj-lib: check whether it now offers the commits a
 # remote's bookmarks are on without fetching. If so, `git_command`
 # in src/jj/session.rs and its two callers take it, and
 # clippy.toml's register entry 6 closes (TODO.md > ## Waiting).
-jj-lib = "0.46"
+jj-lib = "0.48"
+# The current time jj-lib's revset parser takes, to resolve a
+# relative date pattern, at jj-lib 0.48's version so the type is its
+# own.
+jiff = "1"
 log = { version = "0.4", features = ["std"] }
 pollster = "1.0"
 # The rng jj-lib's `SecureConfig` takes to mint a repo's config id,
-# at jj-lib 0.46's versions so the types are its own, seeded the way
+# at jj-lib 0.48's versions so the types are its own, seeded the way
 # jj-cli seeds it (src/jj/session.rs `load_repo_config`).
 rand = "0.10"
 rand_chacha = "0.10"
