@@ -21,7 +21,7 @@ xtask diff` says what a copy would change.
 | `validate --list` | prints each phase's profiles and commands as they will run, and where each comes from |
 | `build` | builds a profile, `dev` by default |
 | `run <args>` | builds `dev`, then runs the binary with the arguments |
-| `install` | copies the binary a validation kept onto the `PATH`, building nothing |
+| `install` | copies the binary a validation kept onto the `PATH`, building nothing, or with `--build` one built now, untested |
 | `completions` | prints the shell completion for `cargo xtask` and an alias of it |
 
 A task that builds or installs takes `--release` or `--profile NAME`, and `--bin NAME` for a binary
@@ -64,6 +64,10 @@ from the manifest or the fallback below, running nothing:
   `<bin>-<profile>` for any other, so a dev build sits beside the release.
 - The copy is a temporary file renamed into place, so a running copy of the old binary keeps
   running, and the installed binary's `-V` is printed.
+- `install --build` builds the profile now, as `build` does, and copies that binary, reading and
+  writing no record. It is the way on when no validation kept a build, after a `cargo clean` say,
+  and the line it prints says the build is untested. Edits in `@` are built too, the version then
+  ending `.dirty`. A refusal of the plain `install` names it beside the validation to run.
 
 ## The build's provenance
 
@@ -71,7 +75,8 @@ Every task that runs cargo passes `XTASK_BUILD_COMMIT`, the commit id of `@-`, a
 `XTASK_BUILD_STATE`, `clean` when `@` is empty and `dirty` when it holds edits. A `build.rs` may
 compile them into a banner, `<version>+<commit>`, rerunning when they change. A squash rewrites
 `@-`, so each build of a review names the commit it was made from, and `install` refuses a dirty
-build, whose version would name a commit not holding what was built. With no jj repo nothing is
+build, whose version would name a commit not holding what was built, `install --build` placing
+one marked `.dirty`. With no jj repo nothing is
 passed.
 
 ## Settings

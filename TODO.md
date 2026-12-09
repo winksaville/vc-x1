@@ -536,12 +536,26 @@ its path in `custom.md` alone, so vc-x1 builds and validates on a machine withou
 Inserted at wink's word (2026-12-08): after `cargo clean`, `cargo xtask install` refuses, no
 validation having kept a binary, and the only way on is the whole of validate.
 
-- `cargo xtask install --build` builds the profile and installs it, saying it is untested. The
-  default still refuses, so a review's dev build is one a validation tested, and the refusal names
-  both ways on.
-- To settle: whether `-V` marks an untested build, as a plain cargo build is marked `.unknown`.
-- xtask's version rises, its `version-check` asking, and `xtask/README.md` and `CONTRIBUTING.md`
-  say it.
+- `cargo xtask install --build` builds the profile, as `cargo xtask build` does, and copies that
+  binary, reading and writing no validation record. The line it prints ends "untested: built now,
+  and no validation ran on it".
+- The plain `install` still refuses, so a review's dev build is one a validation tested, and each
+  refusal now names both ways on as commands, on lines of their own under what is wrong: "run
+  `cargo xtask validate` then `cargo xtask install`," and "or without validation `cargo xtask
+  install --build`", the profile's flag with them.
+- An error is printed under its task's name alone, `install: ...`, where it was `xtask: install:
+  ...` for the two tasks that named themselves and `xtask: ...` for the rest. A declared task's
+  keeps `xtask:`, its name being the workspace's.
+- `cargo xtask clean` is `cargo clean`, a task the workspace declares in `Cargo.toml`, so `xtask/`
+  itself gains nothing.
+- `-V` does not mark an untested build. The version says what a build is made of, `@-`'s commit,
+  and a mark for "untested" would be a third value compiled in, so a validated build and an
+  installed one would no longer be the same bytes. The install line says it instead.
+- `--build` allows edits in `@`, which the plain `install` refuses, since the version then ends
+  `.dirty` and so names what was built truthfully.
+- `--build --dry-run` says the cargo command and the copy, and runs neither.
+- xtask's version rises to 0.3.2, its `version-check` asking, and `xtask/README.md` and
+  `CONTRIBUTING.md` say it.
 
 ##### feat: init --local-remotes names what it does, and has a default
 
@@ -755,6 +769,22 @@ every Todo filed, retired, retitled, or moved, so a hand-kept one drifts as the 
   command also does, for a `TODO.md` edited by hand between cycles, and whether `check todo`
   reports a list that is out of date.
 - [zTOC format](agent-data/notes.md#ztoc-format) gains the section.
+
+### feat: xtask is quiet by default, and -v says more
+
+(wink + agent, 2026-12-08, from **feat: xtask install --build installs a build no validation
+kept**) A passing `cargo xtask validate` prints every test's line, a few thousand, and the lines
+that matter, xtask's own `validate: ...` ones, are the last three. A quiet default and `-v`, `-vv`
+for more were asked for.
+
+- **Solution**, open: by default a task prints its own lines and what failed, `-v` adds each
+  command's output as it runs, today's behaviour, and `-vv` adds xtask's reasoning, the provenance
+  read and the record compared.
+- **Not trivial**: xtask runs the commands the workspace lists and names none of them, so it cannot
+  pass cargo a `-q`. Quiet means capturing a command's output and printing it only on a failure,
+  which loses cargo's progress and its colours unless a terminal is faked or the colour forced.
+- **Open**: whether a long quiet build shows any progress, and whether an agent's validation,
+  which keeps the output in a file, runs with `-v`.
 
 ### fix: cycle ladder's refusal says "matches"
 

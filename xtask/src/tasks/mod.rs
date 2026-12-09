@@ -54,6 +54,24 @@ pub enum Task {
     Declared(Vec<String>),
 }
 
+impl Task {
+    /// The name an error of the task's is printed under, the task's
+    /// own, and `xtask` for a declared one, whose name may be no
+    /// task's.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Task::Version(_) => "version",
+            Task::Bump(_) => "bump",
+            Task::Completions(_) => "completions",
+            Task::Validate(_) => "validate",
+            Task::Build(_) => "build",
+            Task::Run(_) => "run",
+            Task::Install(_) => "install",
+            Task::Declared(_) => "xtask",
+        }
+    }
+}
+
 /// Run a task, `builtin` naming the built-in tasks for a declared one.
 pub fn dispatch(task: &Task, builtin: &[String]) -> Result<ExitCode, String> {
     match task {

@@ -75,6 +75,7 @@ the agent-files use for it.
 | install | copies the dev binary the last validation kept, building nothing, into `~/.cargo/bin` as `vc-x1-dev`, beside the installed `vc-x1` | after the validation of a rung's commit, and of each squash | `cargo xtask install` |
 | install release | copies the release binary validate closing kept into `~/.cargo/bin` as `vc-x1`, printing its version | after a Land, on the user's word | `cargo xtask install --release` |
 | rehearse | runs every cycle shape, plan to Land, against an installed binary in a throwaway workspace and home, removed on a pass, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] rehearse` | after an install, to try the cycle flow end to end, `--bin vc-x1` after install release | `cargo xtask rehearse [--keep] [--bin NAME] [DIR]` |
+| clean | removes `target/`, every build and each binary a validation kept, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] clean` | when the disk or a stale build asks, a validate or an `install --build` then needed before an install | `cargo xtask clean` |
 
 Each building task takes `--release` or `--profile NAME`, a `Cargo.toml` profile, dev by default,
 and `--bin NAME` for another binary. vc-x1's own `validate`, `build`, `run`, and `install` are
@@ -86,7 +87,7 @@ What an agent working here reads beyond the agent-files, read at acquaint after 
 ([Acquaint](AGENTS.md#acquaint)). It is the project's layer over the agent-files, committed, so
 every clone has it, and a workspace's `custom.md`, local and gitignored, overrides it.
 
-- Agent-files: vc-x1's are the `v0.3.1-32` draft of `### agent-files(proposal): v0.3.1` in
+- Agent-files: vc-x1's are the `v0.3.1-33` draft of `### agent-files(proposal): v0.3.1` in
   [TODO.md](TODO.md), adopted locally (2026-11-03, `-1` and `-2` 2026-11-04, `-8` to `-10`
   2026-11-11, `-11` to `-13` 2026-11-13, `-14` and `-15` 2026-11-16, `-16` 2026-11-18, `-17`
   2026-11-21, `-18` 2026-11-25, `-19` 2026-11-27, `-20` 2026-11-28, `-21` and `-22` 2026-11-29,
@@ -146,6 +147,7 @@ cargo xtask validate              # a rung's: fmt, clippy, and every test, in de
 cargo xtask validate --closing    # the closing's: the same, in dev, then in release
 cargo xtask install               # the dev binary a validation kept, as ~/.cargo/bin/vc-x1-dev
 cargo xtask install --release     # the release binary one kept, as ~/.cargo/bin/vc-x1
+cargo xtask install --build       # the dev binary built now, untested, as ~/.cargo/bin/vc-x1-dev
 cargo xtask run st -sb            # build the dev binary, then run `vc-x1 st -sb`
 ```
 
@@ -176,6 +178,9 @@ have the same completion capabilities as `cargo xtask`:
   the binary's for `release` and `<binary>-<profile>` for any other, so a cycle's dev build sits
   beside the landed `vc-x1` and never replaces it, and the copy is renamed into place, so a running
   copy keeps the old code.
+- `install --build` builds and installs in one step, for when no validation kept a build, after a
+  `cargo clean` say. The build is untested and the line printed says so, and a cycle's rungs use
+  the plain `install`, so what a rung tests is what its validation passed.
 - [xtask/README.md](xtask/README.md) is the reference: every task, the phases, and the settings.
 - `cargo install --path . --locked` works too, a plain release install without the commit.
 

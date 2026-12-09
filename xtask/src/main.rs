@@ -50,7 +50,7 @@ fn main() -> ExitCode {
     match dispatch(&cli.task, &builtin) {
         Ok(code) => code,
         Err(e) => {
-            eprintln!("xtask: {e}");
+            eprintln!("{}: {e}", cli.task.name());
             ExitCode::FAILURE
         }
     }
@@ -227,6 +227,14 @@ mod tests {
             Task::Install(a) => {
                 assert_eq!(a.profile.name("dev"), "dev");
                 assert_eq!(a.bin.bin, None);
+                assert!(!a.build, "a build is asked for by name");
+            }
+            other => panic!("{other:?}"),
+        }
+        match parse(&["xtask", "install", "--build", "--release"]) {
+            Task::Install(a) => {
+                assert!(a.build);
+                assert_eq!(a.profile.name("dev"), "release");
             }
             other => panic!("{other:?}"),
         }

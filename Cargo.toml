@@ -1,6 +1,6 @@
 [package]
 name = "vc-x1"
-version = "0.86.0-5"
+version = "0.86.0-6"
 edition = "2024"
 default-run = "vc-x1"
 
@@ -48,9 +48,11 @@ closing = ["dev", "release"]
 # The workspace's own tasks, `cargo xtask <name> [ARGS]`, the arguments
 # appended to the last command. `rehearse` runs every cycle shape, plan
 # to Land, against an installed binary in a throwaway workspace and
-# home: `cargo xtask rehearse [--keep] [--bin NAME] [DIR]`.
+# home: `cargo xtask rehearse [--keep] [--bin NAME] [DIR]`. `clean` is
+# `cargo clean`, so every task is reached by the one name.
 [workspace.metadata.xtask.tasks]
 rehearse = [["bash", "scripts/cycle-rehearsal.sh"]]
+clean = [["cargo", "clean"]]
 
 [lints.clippy]
 # The process-spawn ban: `Command::new` is disallowed via
