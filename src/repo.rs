@@ -56,9 +56,9 @@ pub enum RepoCommand {
     #[command(
         long_about = "Remove a workspace from this machine: the work repo's directory, \
         the agent repo's when it is outside, and the Claude Code symlink when it points at the \
-        agent repo. --local-repos also removes the bare repos the origins are when they are \
+        agent repo. --local-remotes also removes the bare repos the origins are when they are \
         paths here, and a remote reached by a URL is never touched. Work that is nowhere else, \
-        uncommitted or unpushed, refuses unless --local-repos, which removes it all. The plan is \
+        uncommitted or unpushed, refuses unless --local-remotes, which removes it all. The plan is \
         printed first, and --dry-run prints it alone."
     )]
     Delete(delete::DeleteArgs),

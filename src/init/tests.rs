@@ -443,7 +443,7 @@ fn args_for(target: &str) -> InitArgs {
         target: Some(target.to_string()),
         retired: vec![],
         target_flag: None,
-        test_repo: None,
+        local_remotes: None,
         name: None,
         account: AccountOption::default(),
         repo: RepoOption::default(),
@@ -475,6 +475,7 @@ fn cfg_top_level_remote(prefix: &str) -> UserConfig {
     UserConfig {
         default_account: None,
         default_debug: None,
+        default_local_remotes: None,
         top_level_repo: Some(tl),
         accounts: HashMap::new(),
         bot_session_items: None,
@@ -491,6 +492,7 @@ fn cfg_top_level_local(parent: &str) -> UserConfig {
     UserConfig {
         default_account: None,
         default_debug: None,
+        default_local_remotes: None,
         top_level_repo: Some(tl),
         accounts: HashMap::new(),
         bot_session_items: None,
@@ -517,6 +519,7 @@ fn cfg_two_accounts() -> UserConfig {
     UserConfig {
         default_account: Some("home".into()),
         default_debug: None,
+        default_local_remotes: None,
         top_level_repo: None,
         accounts: HashMap::from([("home".into(), home), ("work".into(), work)]),
         bot_session_items: None,
@@ -1402,7 +1405,7 @@ fn adopt_test_repo(
     upstream: Option<&str>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut args = args_for(&work.to_string_lossy());
-    args.test_repo = Some(remotes.to_string_lossy().into_owned());
+    args.local_remotes = Some(Some(remotes.to_string_lossy().into_owned()));
     args.provision.dry_run.value = false;
     args.adopt = true;
     args.upstream = upstream.map(String::from);
@@ -1507,7 +1510,7 @@ fn adopt_refuses_a_taken_upstream_and_a_missing_agent_remote() {
     let _ = std::fs::remove_dir_all(&fx.base);
 }
 
-/// `--upstream` takes a name or none, and needs `--test-repo` and
+/// `--upstream` takes a name or none, and needs `--local-remotes` and
 /// `--adopt` beside it.
 #[test]
 fn upstream_needs_a_test_repo_and_adopt() {
@@ -1516,7 +1519,7 @@ fn upstream_needs_a_test_repo_and_adopt() {
         argv.extend_from_slice(extra);
         Cli::try_parse_from(argv)
     };
-    let both = ["--test-repo", "./remotes", "--adopt"];
+    let both = ["--local-remotes", "./remotes", "--adopt"];
     let cli = parse(&[&both[..], &["--upstream"]].concat()).unwrap();
     let Some(Commands::Init(args)) = cli.command else {
         panic!("expected init");
@@ -1528,7 +1531,7 @@ fn upstream_needs_a_test_repo_and_adopt() {
     };
     assert_eq!(args.upstream.as_deref(), Some("github"));
     assert!(parse(&["--adopt", "--upstream"]).is_err());
-    assert!(parse(&["--test-repo", "./remotes", "--upstream"]).is_err());
+    assert!(parse(&["--local-remotes", "./remotes", "--upstream"]).is_err());
 }
 
 // ---------- adopting a single-repo workspace ----------
@@ -2287,14 +2290,14 @@ fn config_none_passes_preflight() {
         .expect("--config none with --scope=por should pass preflight");
 }
 
-/// `--test-repo` names the directory of `--target`'s remotes, each
+/// `--local-remotes` names the directory of `--target`'s remotes, each
 /// named by the repo, and a trailing slash does not move them. It
 /// makes the symlink a session there needs.
 #[test]
 fn a_test_repo_names_its_remotes_by_the_repo() {
     for remotes in ["/t/remotes", "/t/remotes/"] {
         let mut args = args_for("/t/one");
-        args.test_repo = Some(remotes.to_string());
+        args.local_remotes = Some(Some(remotes.to_string()));
         let params = InitParams::from(&args);
         assert!(params.create_symlink);
         let plan = plan_init(&params, &cfg_empty()).unwrap();
@@ -2312,7 +2315,7 @@ fn a_test_repo_names_its_remotes_by_the_repo() {
     }
 }
 
-/// A slashed relative `--test-repo` is a path, where `--target` finds
+/// A slashed relative `--local-remotes` is a path, where `--target` finds
 /// it ambiguous, and the remotes' path holds no `.` component.
 #[test]
 fn a_slashed_test_repo_is_a_path() {
@@ -2321,7 +2324,7 @@ fn a_slashed_test_repo_is_a_path() {
     let cwd = std::env::current_dir().unwrap();
     for remotes in ["tmp-durable/remotes", "./tmp-durable/remotes"] {
         let mut args = args_for("./tmp-durable/wt1");
-        args.test_repo = Some(remotes.to_string());
+        args.local_remotes = Some(Some(remotes.to_string()));
         let params = args.to_params().unwrap();
         let plan = plan_init(&params, &cfg_empty()).unwrap();
         assert_eq!(plan.project_dir, cwd.join("tmp-durable/wt1"));
@@ -2344,13 +2347,13 @@ fn test_repos_share_a_remotes_directory() {
     let test_repo = |workspace: &str, name: &str| {
         let mut args = args_for(&base.join(workspace).join(name).to_string_lossy());
         args.provision.dry_run.value = false;
-        args.test_repo = Some(remotes.to_string_lossy().into_owned());
+        args.local_remotes = Some(Some(remotes.to_string_lossy().into_owned()));
         let mut params = InitParams::from(&args);
         params.create_symlink = false;
         init(&ctx, &params)
     };
     for name in ["one", "two"] {
-        test_repo("wt", name).expect("init --test-repo");
+        test_repo("wt", name).expect("init --local-remotes");
         for bare in [format!("{name}.git"), format!("{name}.agent-session.git")] {
             assert!(
                 remotes.join(&bare).join("packed-refs").exists()
@@ -2374,22 +2377,66 @@ fn test_repos_share_a_remotes_directory() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// `--test-repo` takes `--target` beside it, never in its place, and
+/// `--local-remotes` takes `--target` beside it, never in its place, and
 /// a plain init's params keep their symlink.
 #[test]
 fn a_test_repo_takes_a_target() {
-    let cli = Cli::try_parse_from(["vc-x1", "init", "--test-repo", "./remotes", "./wt4"]).unwrap();
+    let cli =
+        Cli::try_parse_from(["vc-x1", "init", "--local-remotes", "./remotes", "./wt4"]).unwrap();
     let Some(Commands::Init(args)) = cli.command else {
         panic!("expected init");
     };
-    assert_eq!(args.test_repo.as_deref(), Some("./remotes"));
+    assert_eq!(args.local_remotes, Some(Some("./remotes".to_string())));
     assert_eq!(args.target.as_deref(), Some("./wt4"));
-    assert!(Cli::try_parse_from(["vc-x1", "init", "--test-repo", "./remotes"]).is_err());
+    assert!(Cli::try_parse_from(["vc-x1", "init", "--local-remotes", "./remotes"]).is_err());
     assert!(Cli::try_parse_from(["vc-x1", "init"]).is_err());
     assert!(InitParams::from(&args_for("./tmp/one")).create_symlink);
 }
 
-/// What names a remote or a publish is refused with `--test-repo`, and
+/// A bare `--local-remotes` names no directory, after the target or
+/// before another option, and a path after it is its directory, never
+/// the target.
+#[test]
+fn a_bare_local_remotes_names_no_directory() {
+    let parse = |args: &[&str]| {
+        let words = ["vc-x1", "init"].iter().chain(args).copied();
+        match Cli::try_parse_from(words).map(|c| c.command) {
+            Ok(Some(Commands::Init(args))) => Some(args),
+            _ => None,
+        }
+    };
+    let last = parse(&["./wt4", "--local-remotes"]).expect("the bare flag last");
+    assert_eq!(last.local_remotes, Some(None));
+    assert_eq!(last.target.as_deref(), Some("./wt4"));
+    let first = parse(&["--local-remotes", "--adopt", "./wt4"]).expect("before an option");
+    assert_eq!(first.local_remotes, Some(None));
+    assert!(first.adopt);
+    assert!(parse(&["./wt4"]).expect("no flag").local_remotes.is_none());
+    assert!(
+        parse(&["--local-remotes", "./wt4"]).is_none(),
+        "the path is the directory, so no target is left"
+    );
+}
+
+/// The directory is the flag's, else the user config's `[default]
+/// local-remotes`, and with neither the refusal names both ways on.
+#[test]
+fn local_remotes_default_to_the_user_configs() {
+    let mut cfg = UserConfig::default();
+    let err = local_remotes_dir(None, &cfg).unwrap_err().to_string();
+    assert!(err.contains("--local-remotes <DIR>"), "{err}");
+    assert!(err.contains("[default]\n  local-remotes = "), "{err}");
+    assert_eq!(local_remotes_dir(Some("./r"), &cfg).unwrap(), "./r");
+    cfg.default_local_remotes = Some("~/remotes".to_string());
+    assert_eq!(local_remotes_dir(None, &cfg).unwrap(), "~/remotes");
+    assert_eq!(
+        local_remotes_dir(Some("./r"), &cfg).unwrap(),
+        "./r",
+        "the flag's directory is taken before the config's"
+    );
+}
+
+/// What names a remote or a publish is refused with `--local-remotes`, and
 /// so is a URL, as its value or the target's. `--adopt` is taken.
 #[test]
 fn a_test_repo_refuses_what_it_cannot_mean() {
@@ -2397,7 +2444,7 @@ fn a_test_repo_refuses_what_it_cannot_mean() {
 
     let test_repo = |set: fn(&mut InitArgs)| {
         let mut args = args_for("./tmp/one");
-        args.test_repo = Some("./tmp/remotes".to_string());
+        args.local_remotes = Some(Some("./tmp/remotes".to_string()));
         set(&mut args);
         args.to_params().err()
     };
@@ -2420,7 +2467,7 @@ fn a_test_repo_refuses_what_it_cannot_mean() {
         let err = test_repo(set).expect(flag);
         assert!(err.starts_with(flag), "{flag}: {err}");
     }
-    let url = test_repo(|a| a.test_repo = Some("https://github.com/o/n".into())).unwrap();
+    let url = test_repo(|a| a.local_remotes = Some(Some("https://github.com/o/n".into()))).unwrap();
     assert!(url.contains("is a URL"), "{url}");
     let url = test_repo(|a| a.target = Some("https://github.com/o/n".into())).unwrap();
     assert!(

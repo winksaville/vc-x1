@@ -21,8 +21,10 @@ Agent-files version: the set's own version, `vX.Y.Z`, the name of an empty
 `agent-data/agent-files-vX.Y.Z` file, bumped by `agent-files` proposal cycles and copied by
 adoptions ([Agent-files version](agent-data/versioning.md#agent-files-version)).
 
-Set: the agent-files as an adopter carries them, the copy a new repo starts from, applied by
-`scripts/vc-dr-apply.sh` from that adopter's working copy, or with `--landed` from its `main`.
+Set: the agent-files as an adopter carries them, the copy a new repo starts from, by `vc-x1 init
+--from <adopter>`, which copies what the adopter's `file-set.toml` lists. `scripts/vc-dr-apply.sh`
+applies it too, from that adopter's working copy or with `--landed` from its `main`, until v0.3.2
+retires it.
 Adopter: a project carrying a copy of the set.
 Proposer: the adopter a proposal comes from. There is no maintainer and no template repository, only
 adopters and proposers, and the copy a proposal starts from is whichever adopter's the proposer
@@ -140,7 +142,9 @@ silently.
 - Changing the agent-files: a change to the rules is tried in the local copy, then proposed as one
   set of diffs, which an adopter accepts as is, negotiates, or declines
   ([Changing the agent-files](#changing-the-agent-files)).
-- jj, not git: version-control operations use jj ([jj basics](agent-data/jj.md#jj-basics)).
+- vc-x1, then jj, never git: in a cycle version-control operations use vc-x1, a write by raw jj
+  being a vc-x1 gap filed as a Todo, and read-only jj stays for inspection and recovery
+  ([jj basics](agent-data/jj.md#jj-basics)).
 - No hand-written trailers: the tool stamps the trailers, never write one by hand
   ([ochid trailers](agent-data/jj.md#cross-repo-linking-ochid-trailers)).
 - No re-describe without coordinating: never `jj describe` a published or trailer-carrying
@@ -267,11 +271,12 @@ install, by [CONTRIBUTING.md > Tasks](CONTRIBUTING.md#tasks), and a step's when 
 - Multi-step, a ladder closed as a trapezoid:
   1. `vc-x1 sync -s b`, then `vc-x1 cycle plan start "<title>" --ver <X.Y.Z-0>`, the plan written,
      and `vc-x1 cycle ladder`.
-  2. `vc-x1 cycle plan commit -s b`, validate, and install, reviewed as a rung is.
-  3. Each work rung: `vc-x1 rung next --ver <X.Y.Z-N>`, the work, `vc-x1 rung commit -s b --body
-     "..."`, validate, and install, each fix of its review read as its diff and folded by `vc-x1
-     rung squash -s b`, then validate and install. On approval `vc-x1 rung squash -s b` and `vc-x1
-     cycle push -s b`.
+  2. The plan read as a rung's diff is, then `vc-x1 cycle plan commit -s b`, validate, and install.
+  3. Each work rung: `vc-x1 rung next --ver <X.Y.Z-N>`, the work, format and validate fast, and
+     the diff read in `@`. On its approval `vc-x1 rung commit -s b --body "..."`, validate, and
+     install, for the test, each fix after it read as its diff and folded by `vc-x1 rung squash -s
+     b`, then validate and install. On approval `vc-x1 rung squash -s b` and `vc-x1 cycle push -s
+     b`.
   4. The closing: `vc-x1 sync -s b`, `vc-x1 rung next --ver <X.Y.Z>`, the record finalized, `vc-x1
      cycle close <target> -s b`, and validate closing.
   5. On the user's go, `vc-x1 sync -s b` and `vc-x1 cycle land <target> -s b --push`, and install
@@ -386,35 +391,35 @@ status` says where the cycle stands and which rung is next:
    ([Stop and ask](#stop-and-ask)).
 3. Rung subsection: write what this rung changed, conceptually, into its subsection under `####
    Rungs`.
-4. Review commit: the review is of a local commit, so the build reviewed names it. The first is
-   `vc-x1 rung commit -s b --body "..."`, its description written in
+4. Diff review: the work stays in the work `@`, uncommitted, so an editor's list of changed files
+   shows the rung's and any one of them is opened. The format task and validate fast run first, so
+   the full validate rewrites nothing after the read. The ask is its own message, "please review
+   the diff", of `jj diff`, and what the read asks for is changed in `@` and read the same way.
+5. Review commit, validate, install: on the diff's approval, `vc-x1 rung commit -s b --body "..."`
+   makes the rung's review commit, its description written in
    [Commit-body form](agent-data/prose.md#commit-body-form), read from the file first with its
    specimen, [commit-model.md](agent-data/commit-model.md)
-   ([Commit description](#commit-description)), the rung kept `(current)`, and nothing pushed. Each
-   fix after it stays in the work `@` until its diff is approved (step 6), then is folded in by
-   `vc-x1 rung squash -s b`, which checks `@-` is the rung's review commit first, the description
-   kept unless the fix warrants new words. A local description can still be changed before the
-   Land, so it has no review of its own.
-5. Validate: the validate task before every test, doc-only commits included, run on the clean `@`
-   the commit or the squash left. The full run may rewrite files, a formatter's, so a fix waiting
-   in `@` for its read gets validate fast. A failure is read and its cause named before validation
-   runs again, and a failure that does not repeat is a finding, reported and given a Todo entry. A
-   rung that changes the artifact then runs the install task for the review commit's dev build, so
-   the review runs the code under review, its version naming `@-`'s commit, which every squash
-   rewrites, and install refusing a build made with edits in `@`
-   ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). A bump changes the artifact,
-   since `-V` prints the version, so a rung that bumps installs even when its code changes are
-   outside the artifact. A rung has its own test and no more, the acceptance check being the
-   closing's.
-6. Work review: each ask is its own message. The first is "please review", of the commit, `vc-x1
-   show -s b -r @-`, its build installed. A fix after it is read before it is tested: "please
-   review the diff", of the fix alone in `@`, `jj diff`, and on its approval the `rung squash`, the
-   validate and the install of step 5, and "please test", of the dev build naming `@-`. A fix
-   that leaves the artifact as it was, a record's words or a comment, is squashed on its diff's
-   approval and asks no test. Iterate over steps 2 through 6 until the user approves the rung, and
-   the word approving says what follows: "commit" approves and stops, so the user reviews the
-   commit, the ladder, and the Todos and says what is next, and "go" or "continue" approves and
-   starts the next rung.
+   ([Commit description](#commit-description)), the rung kept `(current)`, and nothing pushed. A
+   local description can still be changed before the Land, so it has no review of its own. Then the
+   validate task, doc-only commits included, run on the clean `@` the commit left. A failure is
+   read and its cause named before validation runs again, and a failure that does not repeat is a
+   finding, reported and given a Todo entry. A rung that changes the artifact then runs the install
+   task for the review commit's dev build, so the test runs the code that was read, its version
+   naming `@-`'s commit, which every squash rewrites, and install refusing a build made with edits
+   in `@` ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). A bump changes the
+   artifact, since `-V` prints the version, so a rung that bumps installs even when its code
+   changes are outside the artifact. A rung has its own test and no more, the acceptance check
+   being the closing's.
+6. Test and approve: "please test", its own message, of the dev build naming `@-`, and of the
+   commit, `vc-x1 show -s b -r @-`. A rung that leaves the artifact as it was, a record's words or
+   a comment, asks no test, and its commit is reported for the approval. A fix after the commit is
+   as the first read was: it stays in the work `@`, "please review the diff", and on its approval
+   `vc-x1 rung squash -s b` folds it in, checking `@-` is the rung's review commit first, the
+   description kept unless the fix warrants new words, then step 5's validate and install and
+   "please test" again, validate fast being what a fix waiting in `@` gets. Iterate over steps 2
+   through 6 until the user approves the rung, and the word approving says what follows: "commit"
+   approves and stops, so the user reviews the commit, the ladder, and the Todos and says what is
+   next, and "go" or "continue" approves and starts the next rung.
 7. Approve: a last `vc-x1 rung squash -s b` folds the session's tail into the pair, and `vc-x1
    cycle push -s b` draft-pushes it, the approval covering the push
    ([Committing vs pushing](#committing-vs-pushing),
@@ -548,9 +553,10 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
    pass or fail. A rung may run it and the closing record the result, since some checks run only
    mid-ladder. A failure is a finding, and why it failed is determined.
 2. Finalize the cycle-record in place ([Cycle-record](#cycle-record)):
-   - sync the title if the scope shifted, and every anchor back-reference with it. A published rung
-     title and the bookend pair keep their names, so a rename then reaches the block's text and the
-     rungs not yet published only
+   - sync the title if the scope shifted, and every anchor back-reference with it, by `vc-x1 cycle
+     retitle`. A published rung title and the bookend pair keep their names, so a rename then
+     reaches the block's text and the rungs not yet published only, `--force` renaming the bookends
+     of a draft, and an unopened cycle's retitle taking its bookends and bookmark
    - replace the provisional solution statement with what was done
    - add the design subsections the deliberation grew
    - complete the closing rung's subsection
@@ -568,11 +574,10 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
    reshaped at Land, or as a plain closing by `--linear`, or is made one commit by `cycle close
    --squash -s b --body "..."`, the last two the user's to ask for. A closed draft is made one
    commit by `--squash` before its Land.
-6. Continuation notes: anything the next agent needs is written into
-   `TODO.md > ## Continuation notes`, the first section, before the closing commit, which carries
-   them, so the work-repo is clean from the Land on. A fact known only after the Land is not
-   written: the note names what the next session checks, `main` at the closing, the bookmarks gone,
-   the installed version's commit. The next acquaint reads it first, files or keeps each item, and
+6. Continuation notes: `_None._` at the closing by default, each note done, made a `## Todo` or
+   `## Waiting` entry, or a rung, before the closing commit, which carries the section. A note stays
+   only for state recorded nowhere else that the next session must see before acting, a working copy
+   holding something, in a line. The next acquaint reads it first, files or keeps each item, and
    resets the section ([Todo format](agent-data/notes.md#todo-format)).
 7. Test the closed cycle: the acceptance check again, as the last thing, on the closed tree. It is
    the first run on that tree when a merge brought the target's changes in, and otherwise a
@@ -688,5 +693,7 @@ When a `custom.md` exists at the workspace root, the agent must read it first, a
 anything in the agent-files and `CONTRIBUTING.md` ([why](agent-data/rationale.md#custommd)). It is
 the place for what is local to the workspace, one machine's paths and permissions, since a change
 every clone needs is a cycle on the agent-file it belongs in, or on `CONTRIBUTING.md` when it is the
-project's alone. The session lock,
-[session-lock.md](agent-data/session-lock.md), is an experiment it may carry.
+project's alone. It is committed or ignored, the user's choice: committed, every clone shares it
+and it is published with the repo, so what is one person's or one machine's stays out of it, and
+ignored, it stays private. The session lock, [session-lock.md](agent-data/session-lock.md), is an
+experiment it may carry.

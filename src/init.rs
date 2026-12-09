@@ -59,23 +59,31 @@ pub struct InitArgs {
     #[arg(long = "target", value_name = "TARGET", hide = true)]
     pub target_flag: Option<String>,
 
-    /// Make the target a throwaway test repo, its bare remotes in
-    /// REMOTES, so nothing leaves this machine.
+    /// Make the workspace's remotes bare repos on this machine, in
+    /// DIR, so nothing leaves it: a test workspace, or one with no
+    /// host yet.
+    ///
+    /// A bare `--local-remotes` takes DIR from the user config's
+    /// `[default] local-remotes`, and is refused when that is unset,
+    /// so no directory is made in a home unasked. The bare form goes
+    /// after TARGET, or before another option, since a path after it
+    /// is its DIR.
     ///
     /// The remotes are named by the repo, `<name>.git` and
-    /// `<name>.agent-session.git`, so several test repos share one
-    /// REMOTES, and a name already there is refused. REMOTES is
-    /// always a path, so `tmp/remotes` needs no `./`. Not with a URL
-    /// target, or what names a remote. With `--adopt` the target
-    /// is an existing repo or directory, an origin it has replaced by
-    /// REMOTES and kept only by `--upstream`.
+    /// `<name>.agent-session.git`, so several workspaces share one
+    /// DIR, and a name already there is refused. DIR is always a
+    /// path, so `tmp/remotes` needs no `./`. Not with a URL target,
+    /// or what names a remote. With `--adopt` the target is an
+    /// existing repo or directory, an origin it has replaced by DIR
+    /// and kept only by `--upstream`.
     #[arg(
-        long = "test-repo",
-        value_name = "REMOTES",
+        long = "local-remotes",
+        value_name = "DIR",
         value_hint = ValueHint::AnyPath,
+        num_args = 0..=1,
         verbatim_doc_comment
     )]
-    pub test_repo: Option<String>,
+    pub local_remotes: Option<Option<String>>,
 
     /// Repo directory name override (URL form only).
     ///
@@ -127,11 +135,11 @@ pub struct InitArgs {
     #[arg(long)]
     pub adopt: bool,
 
-    /// With `--test-repo` and `--adopt`, keep the adopted repo's old
+    /// With `--local-remotes` and `--adopt`, keep the adopted repo's old
     /// `origin` as the remote NAME [default NAME: upstream], where it
     /// is otherwise removed.
     ///
-    /// The test repo's remotes are REMOTES either way, and nothing
+    /// The workspace's remotes are DIR either way, and nothing
     /// vc-x1 runs pushes to NAME, so it is there to fetch from. A NAME
     /// the repo already has is refused.
     #[arg(
@@ -139,7 +147,7 @@ pub struct InitArgs {
         value_name = "NAME",
         num_args = 0..=1,
         default_missing_value = "upstream",
-        requires_all = ["test_repo", "adopt"],
+        requires_all = ["local_remotes", "adopt"],
         verbatim_doc_comment
     )]
     pub upstream: Option<String>,
@@ -786,8 +794,8 @@ pub(crate) struct InitPlan {
     /// The `--repo` chain's error, held under `--adopt` until the
     /// target shows whether an origin makes the chain unneeded.
     pub remote_error: Option<String>,
-    /// Under `--test-repo`, the URL of the adopted repo's `origin`,
-    /// which REMOTES replaces: removed, or kept by `--upstream`.
+    /// Under `--local-remotes`, the URL of the adopted repo's `origin`,
+    /// which the local remotes replace: removed, or kept by `--upstream`.
     pub replaced_origin: Option<String>,
     /// The target is a plain directory holding a `.claude/`, a Claude
     /// Code session's, set once the target is read: the work repo's
@@ -1045,8 +1053,9 @@ fn plan_from_chain(
     project_dir: PathBuf,
     cfg: &UserConfig,
 ) -> Result<InitPlan, Box<dyn std::error::Error>> {
-    if let Some(remotes) = &params.test_remotes {
-        return plan_local(scope, name, project_dir, remotes, BareNames::ByRepo);
+    if let Some(given) = &params.local_remotes {
+        let remotes = local_remotes_dir(given.as_deref(), cfg)?;
+        return plan_local(scope, name, project_dir, &remotes, BareNames::ByRepo);
     }
     match config::resolve_repo(cfg, params.account.as_deref(), params.repo.as_ref()) {
         Ok((cat, val)) => plan_from_resolved(scope, name, project_dir, &cat, &val),
@@ -1064,6 +1073,27 @@ fn plan_from_chain(
         }
         Err(e) => Err(e),
     }
+}
+
+/// The directory `--local-remotes` puts the bare remotes in: the one
+/// `given` with it, else the user config's `[default] local-remotes`,
+/// and refused when neither names one, saying both, since a default
+/// made up here would write into a home unasked.
+fn local_remotes_dir(
+    given: Option<&str>,
+    cfg: &UserConfig,
+) -> Result<String, Box<dyn std::error::Error>> {
+    if let Some(dir) = given.or(cfg.default_local_remotes.as_deref()) {
+        return Ok(dir.to_string());
+    }
+    let path = config::config_path()
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|_| "~/.config/vc-x1/config.toml".to_string()); // OK: the path is only shown
+    Err(format!(
+        "--local-remotes names no directory\n  give one, `--local-remotes <DIR>`,\n  or set \
+         the default in {path}:\n\n  [default]\n  local-remotes = \"~/local-remotes\""
+    )
+    .into())
 }
 
 /// Build an `InitPlan` for a Path or BareName target after the
@@ -1121,12 +1151,12 @@ enum BareNames {
     /// `--repo local`: one workspace per parent, `remote-work.git` or
     /// `remote.git`, the names the fixtures and `clone` round-trip.
     Fixed,
-    /// `--test-repo`: `<name>.git`, so many workspaces share a parent.
+    /// `--local-remotes`: `<name>.git`, so many workspaces share a parent.
     ByRepo,
 }
 
 /// Plan for bare repos under a parent dir, `--repo local`'s and
-/// `--test-repo`'s.
+/// `--local-remotes`'s.
 ///
 /// - Dual: the work bare, `<parent>/remote-work.git` or
 ///   `<parent>/<name>.git`, and the agent bare beside it, named by
@@ -1293,11 +1323,11 @@ pub(crate) fn github_slug_from_url(url: &str) -> Result<String, Box<dyn std::err
 }
 
 impl InitArgs {
-    /// Refuse what `--test-repo` cannot mean: a URL, as its value or
+    /// Refuse what `--local-remotes` cannot mean: a URL, as its value or
     /// the target's, since nothing leaves the machine, and the flags
     /// that name another remote, an existing directory, or a publish.
-    fn check_test_repo(&self) -> Result<(), String> {
-        let Some(path) = &self.test_repo else {
+    fn check_local_remotes(&self) -> Result<(), String> {
+        let Some(dir) = &self.local_remotes else {
             return Ok(());
         };
         for (set, flag) in [
@@ -1308,23 +1338,25 @@ impl InitArgs {
         ] {
             if set {
                 return Err(format!(
-                    "{flag} is not taken with --test-repo: its remotes are in REMOTES, and \
+                    "{flag} is not taken with --local-remotes: its remotes are in DIR, and \
                      nothing leaves this machine"
                 ));
             }
         }
         // Only a URL is refused: `tmp/remotes`, ambiguous as a target, is
         // a path here, since a test repo's remotes are never on GitHub.
-        if let Ok(Target::Url(_)) = parse_target(path) {
+        if let Some(path) = dir
+            && let Ok(Target::Url(_)) = parse_target(path)
+        {
             return Err(format!(
-                "--test-repo takes a path, and '{path}' is a URL: nothing leaves this machine"
+                "--local-remotes takes a path, and '{path}' is a URL: nothing leaves this machine"
             ));
         }
         if let Some(target) = &self.target
             && let Ok(Target::Url(_)) = parse_target(target)
         {
             return Err(format!(
-                "the target '{target}' is a URL, and a test repo is a path: nothing leaves this \
+                "the target '{target}' is a URL, and --local-remotes makes a workspace at a path: nothing leaves this \
                  machine"
             ));
         }
@@ -1350,7 +1382,7 @@ impl SubcommandRunner for InitArgs {
             ));
         }
         self.por.check("init")?;
-        self.check_test_repo()?;
+        self.check_local_remotes()?;
         Ok(InitParams::from(self))
     }
 
@@ -1950,7 +1982,7 @@ fn plan_existing_repo(
     has_config: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let origin = jj::remote_url(&plan.project_dir, "origin")?;
-    if params.test_remotes.is_some() {
+    if params.local_remotes.is_some() {
         return plan_test_adopt(plan, params, origin, has_config);
     }
     let Some(origin) = origin else {
@@ -1991,9 +2023,9 @@ fn plan_existing_repo(
     Ok(())
 }
 
-/// Point a `--test-repo` plan at a repo `--adopt` grows.
+/// Point a `--local-remotes` plan at a repo `--adopt` grows.
 ///
-/// The plan's remotes stay REMOTES, so the work side is published
+/// The plan's remotes stay the local ones, so the work side is published
 /// there as a repo with no origin is, and an origin the repo has is
 /// recorded to be replaced: removed, or renamed by `--upstream`,
 /// whose name the repo must not have already. Any origin is treated

@@ -10,6 +10,7 @@
 //! [default]
 //! account = "home"      # default --account when absent
 //! debug   = "trace"     # default --debug value when used without arg
+//! local-remotes = "~/local-remotes"  # init --local-remotes' DIR when it names none
 //!
 //! [account.home]
 //! repo.default          = "remote"                       # default --repo cat when absent
@@ -84,6 +85,11 @@ pub struct UserConfig {
     /// `[default].debug`: default value when `--debug` is used
     /// without an argument. (Reserved, but not currently consumed.)
     pub default_debug: Option<String>,
+
+    /// `[default].local-remotes`: the directory `init
+    /// --local-remotes` puts its bare remotes in when the flag names
+    /// none, `~` and `$VAR` expanded as a path given there is.
+    pub default_local_remotes: Option<String>,
 
     /// Top-level `[repo]`: single-account shorthand. `Some`
     /// only when the file has top-level `repo.*` keys and no
@@ -194,6 +200,7 @@ pub fn load_from(path: &Path) -> Result<UserConfig, Box<dyn std::error::Error>> 
     let mut cfg = UserConfig {
         default_account: map.get("default.account").cloned(),
         default_debug: map.get("default.debug").cloned(),
+        default_local_remotes: map.get("default.local-remotes").cloned(),
         top_level_repo: None,
         accounts: HashMap::new(),
         bot_session_items: map.get("agent-session.items").cloned(),
@@ -518,6 +525,7 @@ mod tests {
             r#"[default]
 account = "home"
 debug   = "trace"
+local-remotes = "~/local-remotes"
 
 [account.home]
 repo.default          = "remote"
@@ -533,6 +541,10 @@ repo.category.local   = "/work/fixtures"
         let cfg = load_from(&path).unwrap();
         assert_eq!(cfg.default_account.as_deref(), Some("home"));
         assert_eq!(cfg.default_debug.as_deref(), Some("trace"));
+        assert_eq!(
+            cfg.default_local_remotes.as_deref(),
+            Some("~/local-remotes")
+        );
         assert_eq!(cfg.accounts.len(), 2);
 
         let home = cfg.accounts.get("home").expect("home account");
@@ -688,6 +700,7 @@ some-key = "ignored"
         UserConfig {
             default_account: Some("home".into()),
             default_debug: None,
+            default_local_remotes: None,
             top_level_repo: None,
             accounts: HashMap::from([("home".into(), home), ("work".into(), work)]),
             bot_session_items: None,
@@ -830,6 +843,7 @@ some-key = "ignored"
         UserConfig {
             default_account: None,
             default_debug: None,
+            default_local_remotes: None,
             top_level_repo: Some(tl),
             accounts: HashMap::new(),
             bot_session_items: None,

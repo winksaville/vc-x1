@@ -1,6 +1,6 @@
 //! CLI subprocess integration tests for `vc-x1 repo delete`.
 //!
-//! Each test makes a workspace with `vc-x1 init --test-repo` under a
+//! Each test makes a workspace with `vc-x1 init --local-remotes` under a
 //! `CliFixture`, whose isolated `HOME` holds the Claude Code symlink
 //! `init` installs, so nothing reaches the real `~/.claude/projects/`.
 
@@ -21,7 +21,7 @@ fn text(out: &Output) -> String {
 }
 
 /// A dual workspace `ws` with its bare remotes in `remotes`, made by
-/// `init --test-repo`, and the symlink `init` installed.
+/// `init --local-remotes`, and the symlink `init` installed.
 struct Ws {
     root: PathBuf,
     remotes: PathBuf,
@@ -35,7 +35,7 @@ fn make_ws(fx: &CliFixture) -> Ws {
         fx.cmd()
             .arg("init")
             .arg(&root)
-            .arg("--test-repo")
+            .arg("--local-remotes")
             .arg(&remotes),
     );
     let projects = fx.home.join(".claude").join("projects");
@@ -71,7 +71,7 @@ fn all_there(ws: &Ws) {
 }
 
 /// A dry run names every part, the origins kept without
-/// `--local-repos` and removed with it, from the root or from inside,
+/// `--local-remotes` and removed with it, from the root or from inside,
 /// and removes nothing.
 #[test]
 fn a_dry_run_names_every_part_and_removes_nothing() {
@@ -94,7 +94,7 @@ fn a_dry_run_names_every_part_and_removes_nothing() {
     );
     assert!(out.contains("the agent repo inside it"), "{out}");
     assert!(out.contains("keep work's origin"), "{out}");
-    assert!(out.contains("--local-repos removes it"), "{out}");
+    assert!(out.contains("--local-remotes removes it"), "{out}");
     assert!(out.contains("nothing is removed"), "{out}");
     all_there(&ws);
 
@@ -102,7 +102,7 @@ fn a_dry_run_names_every_part_and_removes_nothing() {
     let out = text(&run_ok(&mut delete(
         &fx,
         &inside,
-        &["-s", "b", "--dry-run", "--local-repos"],
+        &["-s", "b", "--dry-run", "--local-remotes"],
     )));
     assert!(out.contains("remove work's origin"), "{out}");
     assert!(out.contains("remove .agent-session's origin"), "{out}");
@@ -145,10 +145,10 @@ fn the_wrong_scope_and_a_non_root_are_refused() {
     all_there(&ws);
 }
 
-/// Work that is nowhere else refuses without `--local-repos`, naming
+/// Work that is nowhere else refuses without `--local-remotes`, naming
 /// it, and with it is listed as lost.
 #[test]
-fn work_nowhere_else_refuses_without_local_repos() {
+fn work_nowhere_else_refuses_without_local_remotes() {
     let fx = CliFixture::new("delete-nowhere-else");
     let ws = make_ws(&fx);
     let root = ws.root.to_str().expect("utf-8");
@@ -160,12 +160,12 @@ fn work_nowhere_else_refuses_without_local_repos() {
         &["-s", "b", "--dry-run", root],
     )));
     assert!(out.contains("work: @ has uncommitted changes"), "{out}");
-    assert!(out.contains("--local-repos to remove it all"), "{out}");
+    assert!(out.contains("--local-remotes to remove it all"), "{out}");
 
     let out = text(&run_ok(&mut delete(
         &fx,
         &fx.base,
-        &["-s", "b", "--dry-run", "--local-repos", root],
+        &["-s", "b", "--dry-run", "--local-remotes", root],
     )));
     assert!(
         out.contains("lost: work: @ has uncommitted changes"),
@@ -175,10 +175,10 @@ fn work_nowhere_else_refuses_without_local_repos() {
 }
 
 /// `--yes` removes the workspace and the symlink and keeps the bare
-/// repos, and `--local-repos --yes` removes them too. A stdin that is
+/// repos, and `--local-remotes --yes` removes them too. A stdin that is
 /// no terminal, without `--yes`, removes nothing.
 #[test]
-fn yes_removes_the_workspace_and_local_repos_its_origins() {
+fn yes_removes_the_workspace_and_the_local_remotes() {
     let fx = CliFixture::new("delete-removes");
     let ws = make_ws(&fx);
     let root = ws.root.to_str().expect("utf-8").to_string();
@@ -209,7 +209,7 @@ fn yes_removes_the_workspace_and_local_repos_its_origins() {
     run_ok(&mut delete(
         &fx,
         &fx.base,
-        &["-s", "b", "--yes", "--local-repos", &root],
+        &["-s", "b", "--yes", "--local-remotes", &root],
     ));
     assert!(!ws.root.exists(), "work repo removed");
     assert!(ws.link.symlink_metadata().is_err(), "symlink removed");
@@ -232,10 +232,10 @@ fn a_run_from_inside_removes_its_own_workspace() {
     assert!(!ws.root.exists(), "work repo removed");
 }
 
-/// A URL origin is never touched: `--local-repos` over one is refused,
+/// A URL origin is never touched: `--local-remotes` over one is refused,
 /// and without it the workspace goes and the URL is only named.
 #[test]
-fn a_url_origin_refuses_local_repos() {
+fn a_url_origin_refuses_local_remotes() {
     let fx = CliFixture::new("delete-url");
     let ws = make_ws(&fx);
     let root = ws.root.to_str().expect("utf-8").to_string();
@@ -253,7 +253,7 @@ fn a_url_origin_refuses_local_repos() {
     let out = text(&run_err(&mut delete(
         &fx,
         &fx.base,
-        &["-s", "b", "--yes", "--local-repos", &root],
+        &["-s", "b", "--yes", "--local-remotes", &root],
     )));
     assert!(
         out.contains("is a URL, which delete never touches"),
@@ -303,12 +303,12 @@ fn an_agent_repo_outside_goes_and_a_foreign_symlink_stays() {
     #[cfg(unix)]
     std::os::unix::fs::symlink(fx.path("elsewhere"), &ws.link).expect("a foreign symlink");
 
-    // The config edit is uncommitted work, so `--local-repos` takes it.
+    // The config edit is uncommitted work, so `--local-remotes` takes it.
     let root = ws.root.to_str().expect("utf-8").to_string();
     let out = text(&run_ok(&mut delete(
         &fx,
         &fx.base,
-        &["-s", "b", "--yes", "--local-repos", &root],
+        &["-s", "b", "--yes", "--local-remotes", &root],
     )));
     assert!(out.contains("not this workspace"), "{out}");
     assert!(!ws.root.exists(), "work repo removed");
@@ -332,7 +332,7 @@ fn a_second_run_finishes_what_a_first_left() {
     let out = text(&run_ok(&mut delete(
         &fx,
         &fx.base,
-        &["-s", "b", "--yes", "--local-repos", &root],
+        &["-s", "b", "--yes", "--local-remotes", &root],
     )));
     assert!(out.contains("no Claude Code symlink"), "{out}");
     assert!(out.contains("is gone already"), "{out}");
@@ -584,7 +584,7 @@ fn b_is_the_one_scope_and_a_plain_workspace_is_refused() {
         fx.cmd()
             .arg("init")
             .arg(&plain)
-            .args(["--scope", "por", "--test-repo"])
+            .args(["--scope", "por", "--local-remotes"])
             .arg(fx.path("plain-remotes")),
     );
     let plain = plain.to_str().expect("utf-8");

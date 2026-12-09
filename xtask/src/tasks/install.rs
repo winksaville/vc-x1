@@ -1,7 +1,8 @@
 //! `cargo xtask install [--release | --profile NAME] [--bin NAME]
-//! [--dir DIR] [--dry-run]`: copy the binary a passing validation kept
-//! for a profile, dev by default, into cargo's bin directory, building
-//! nothing.
+//! [--dir DIR] [--build] [--dry-run]`: copy the binary a passing
+//! validation kept for a profile, dev by default, into cargo's bin
+//! directory, building nothing, or with `--build` build it now and copy
+//! that, untested.
 //!
 //! - Dev is the default, as `build`'s and `run`'s, where `cargo
 //!   install`'s is release, so the plain name, the binary every session
@@ -19,6 +20,14 @@
 //! - So the version an installed build prints names the commit it is
 //!   made of, and an edit after the validation is seen: it leaves `@`
 //!   dirty, which is refused.
+//! - `--build` is the way on when no validation kept a build, after a
+//!   `cargo clean` say, or when one is wanted without the tests: the
+//!   profile is built as `build` builds it and that binary copied, no
+//!   record read or written, and the line printed says it is untested.
+//!   Its version still names what it is made of, `@-`'s commit, and
+//!   `.dirty` after it when `@` held edits, which `--build` allows since
+//!   the version says so. It is asked for by name, so a build the tests
+//!   never ran is never placed by a flag forgotten.
 //! - The copy is named by `[workspace.metadata.xtask.install-names]`,
 //!   else by the profile: `<bin>` for `release` and `<bin>-<profile>`
 //!   for any other, so a dev build sits beside the release and never
@@ -32,6 +41,7 @@ use std::process::ExitCode;
 
 use crate::provenance::Provenance;
 use crate::record;
+use crate::tasks::build::build_args;
 use crate::util::{BinArgs, ProfileArgs, command, root};
 use crate::workspace::{Bin, Phase, Workspace};
 
@@ -56,7 +66,11 @@ use crate::workspace::{Bin, Phase, Workspace};
         name, which every session on the machine uses, is replaced only by\n\
         --release. The copy is a temporary file renamed into place, so a\n\
         running copy of the old binary is undisturbed, and the installed\n\
-        binary's -V is printed."
+        binary's -V is printed.\n\n\
+        --build builds the profile now, as `cargo xtask build` does, and\n\
+        copies that binary, which no validation tested, saying so. It is for\n\
+        when no validation kept a build, after a `cargo clean` say. Edits in\n\
+        `@` are built too, and the version then ends `.dirty`."
 )]
 pub struct Args {
     #[command(flatten)]
@@ -69,13 +83,18 @@ pub struct Args {
     #[arg(long, value_name = "DIR")]
     pub dir: Option<PathBuf>,
 
+    /// Build the profile now and copy that, untested, instead of the
+    /// binary a validation kept
+    #[arg(long)]
+    pub build: bool,
+
     /// Say what would be built and copied, and do nothing
     #[arg(long)]
     pub dry_run: bool,
 }
 
-/// Build and copy, printing the copy's `-V`, or with `--dry-run` what
-/// would be done.
+/// Copy, or with `--build` build and copy, printing the copy's `-V`,
+/// or with `--dry-run` what would be done.
 pub fn run(args: &Args) -> Result<ExitCode, String> {
     let root = root();
     let ws = Workspace::read(&root)?;
@@ -86,6 +105,7 @@ pub fn run(args: &Args) -> Result<ExitCode, String> {
         bin,
         &args.profile.name("dev"),
         args.dir.as_deref(),
+        args.build,
         args.dry_run,
     )?;
     println!("{said}");
@@ -115,6 +135,11 @@ fn validated(
     profile: &str,
     now: Option<&Provenance>,
 ) -> Result<PathBuf, String> {
+    let again = match profile {
+        "dev" => "cargo xtask install".to_string(),
+        "release" => "cargo xtask install --release".to_string(),
+        name => format!("cargo xtask install --profile {name}"),
+    };
     let run = [
         (Phase::Rung, "cargo xtask validate"),
         (Phase::Closing, "cargo xtask validate --closing"),
@@ -122,16 +147,18 @@ fn validated(
     ]
     .into_iter()
     .find(|(phase, _)| ws.phase_profiles(*phase).iter().any(|p| p == profile))
-    .map(|(_, cmd)| format!("run `{cmd}`, then install again"))
+    .map(|(_, cmd)| {
+        format!("run `{cmd}` then `{again}`,\n  or without validation `{again} --build`")
+    })
     .unwrap_or_else(|| {
         // OK: no phase runs the profile, which the message says
         format!("no phase validates {profile}: name it in [workspace.metadata.xtask.profiles]")
     });
     let kept = record::kept(&ws.target_dir, &bin.name, profile);
-    let refuse = |why: String| format!("install: {why}: {run}");
+    let refuse = |why: String| format!("{why}\n  {run}");
     let Some(entry) = record::recorded(&ws.target_dir, &bin.name, profile) else {
         return Err(refuse(format!(
-            "no validation kept a {profile} `{}`",
+            "there is no validated {profile} `{}`",
             bin.name
         )));
     };
@@ -146,7 +173,7 @@ fn validated(
     }
     let dirty = |what: String| {
         format!(
-            "install: {what}, so its version would name a commit not holding what was built: \
+            "{what}, so its version would name a commit not holding what was built\n  \
              fold the edits into `@-` or commit them, then {run}"
         )
     };
@@ -183,6 +210,9 @@ fn validated(
     }
 }
 
+/// What `--build` says of the binary it places.
+const UNTESTED: &str = "untested: built now, and no validation ran on it";
+
 /// Cargo's bin directory, where `install` copies by default:
 /// `$CARGO_HOME/bin`, else `~/.cargo/bin`.
 fn install_dir() -> Result<PathBuf, String> {
@@ -197,13 +227,15 @@ fn install_dir() -> Result<PathBuf, String> {
 
 /// Copy the binary a validation kept for `bin`'s `profile` into `dir`,
 /// else cargo's bin directory, under [`installed_name`], returning
-/// what to print.
+/// what to print. With `build` the profile is built now and that binary
+/// copied, no validation asked of it, which the line returned says.
 fn install(
     root: &Path,
     ws: &Workspace,
     bin: &Bin,
     profile: &str,
     dir: Option<&Path>,
+    build: bool,
     dry_run: bool,
 ) -> Result<String, String> {
     let dir = match dir {
@@ -216,17 +248,27 @@ fn install(
         std::env::consts::EXE_SUFFIX
     );
     let dest = dir.join(&name);
-    let provenance = Provenance::read(root);
-    let path = validated(ws, bin, profile, provenance.as_ref())?;
+    if build && dry_run {
+        return Ok(format!(
+            "install: would run `cargo {}` and copy '{}' to '{}', {UNTESTED}",
+            build_args(profile, bin).join(" "),
+            ws.binary(profile, bin).display(),
+            dest.display()
+        ));
+    }
+    if !dry_run && !dir.is_dir() {
+        return Err(format!("no directory '{}' to install into", dir.display()));
+    }
+    let path = match build {
+        true => crate::tasks::build::build(root, ws, profile, bin)?,
+        false => validated(ws, bin, profile, Provenance::read(root).as_ref())?,
+    };
     if dry_run {
         return Ok(format!(
             "install: would copy '{}' to '{}'",
             path.display(),
             dest.display()
         ));
-    }
-    if !dir.is_dir() {
-        return Err(format!("no directory '{}' to install into", dir.display()));
     }
     let tmp = dir.join(format!("{name}.new"));
     std::fs::copy(&path, &tmp)
@@ -238,7 +280,10 @@ fn install(
         .output()
         .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
         .map_err(|e| format!("'{}' -V did not run: {e}", dest.display()))?;
-    Ok(format!("install: {}\n{version}", dest.display()))
+    Ok(match build {
+        true => format!("install: {}, {UNTESTED}\n{version}", dest.display()),
+        false => format!("install: {}\n{version}", dest.display()),
+    })
 }
 
 #[cfg(test)]
@@ -317,7 +362,11 @@ mod tests {
             assert!(e.contains(why), "{e:?} lacks {why:?}");
         };
 
-        refused(Some(&at("c1", false)), "no validation kept");
+        refused(
+            Some(&at("c1", false)),
+            "there is no validated dev `app`\n  run `cargo xtask validate` then \
+             `cargo xtask install`,\n  or without validation `cargo xtask install --build`",
+        );
         keep(Some(&at("c1", false)));
         assert_eq!(
             check(Some(&at("c1", false))).unwrap(),

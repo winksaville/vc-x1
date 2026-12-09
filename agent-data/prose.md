@@ -80,6 +80,15 @@ A defined term has one spelling, everywhere: `work-repo` and `agent-repo` are al
 spelling by how the term is used. Terminology in AGENTS.md defines the terms, and this section is
 where the spelling rule lives, since a glossary is read for meaning rather than for spelling.
 
+### A term is defined once, at a line's start
+
+A term is defined once, as `Term: definition` at the start of a line, so `rg '^Term:'` finds the
+definition and a plain search its uses ([why](rationale.md#a-term-is-defined-once-at-a-lines-start)).
+The protocol's terms are in `AGENTS.md > ## Terminology`, and a term of another subject is defined
+in the file of that subject, as `REV` and `REVSET` are in [jj.md](jj.md#revsets). A term used and
+defined nowhere is defined where it belongs, or the text names the definition it leans on. A second
+name for something that has one is replaced, not defined.
+
 ### Bullet form
 
 A bullet is a full sentence, capitalized and ending in a period or question mark, unless the list

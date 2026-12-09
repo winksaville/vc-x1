@@ -353,6 +353,14 @@ at most the session's tail, and `rung squash` checks `@-` is the rung's before i
 never lands in the wrong commit. Its description is written with it, a local one that can still
 change before the Land, so the review of the work is not of the words.
 
+**A rung's diff is read before its commit** (wink, 2026-12-08) because an editor's list of changed
+files, Zed's Changes tab for one, shows the working copy alone: a committed rung is read as one long
+diff with no way to open a file of it. The commit was put first so the build tested names it, which
+the test needs and the read does not, so the read comes first, of `@`, and the commit, the
+validation, and the install follow its approval, before the test. The first read and a fix's are
+then one form. The formatter runs before the read because the full validate would otherwise rewrite
+files after it.
+
 **A fix is read as its diff before its squash** (wink, 2026-12-07) because a fix squashed at once
 leaves the review commit showing the whole rung, the fix buried in it, and what changed since the
 last look is a `jj interdiff` the user has to ask for. Left in `@`, the fix is its own diff, read
@@ -527,6 +535,12 @@ after it puts a non-cycle commit on the target after the hard stop, and a squash
 rewrites the landmark just landed and verified. The cost, notes written before the Land they describe,
 suits a close-out. The shape is in the closing so it is in the commit that was reviewed, rather than a
 reshape at Land made after it.
+
+The notes are empty at a closing by default (wink, 2026-12-07) because a section the writer only
+adds to grows into a log: a delegated run of six cycles left a status report, a deferred install, a
+stray typo, and a pointer at uncommitted edits, each of which had a better home, the closed records,
+a Waiting entry, a Todo, and the next opening. A note's home is where the next session acts on it,
+and the notes keep only what has none.
 
 Each close-out step exists because a close-out once went wrong without it.
 
@@ -710,9 +724,12 @@ optional file is broken wherever the file is missing.
 
 ## custom.md
 
-**custom.md is local and optional** (wink, 2026-10-18) because a committed one hands every clone of
-a public repo one machine's layer, its sibling paths and its standing permissions, and whoever
-clones it shares neither. So it is untracked, and the agent reads it when there is one.
+**custom.md is optional** (wink, 2026-10-18), and the agent reads it when there is one. **It is
+committed or ignored, the user's choice** (wink, 2026-11-18): the rule says what the file does and
+not how it is tracked, since a family that shares one layer across its clones commits it, and a
+public repo whose layer is one machine's, its sibling paths and standing permissions, ignores it,
+whoever clones it sharing neither. A committed one is published, so what is one person's stays out
+of it or the file stays ignored.
 
 **It is read first and overrides** because it is the workspace's own word, and **it holds what is
 local to the workspace** because a change every clone needs is a cycle on the agent-file it belongs
@@ -747,6 +764,13 @@ convention is for, and they hold without the lints.
 **jj, not git** because the workflow, bookmarks, the working-copy `@` model, and the ochid
 trailers, is expressed in jj terms, and the git backend is only its storage. Driving the repo with
 raw `git` invites state the jj documentation here does not describe.
+
+**vc-x1 before jj in a cycle** (wink, 2026-12-04) because vc-x1 carries the model jj does not know,
+the pair, the scope, the bookends, the trailers, and the Land, so a raw jj write in a cycle can make
+a state the tool does not expect, a commit with no partner or a bookmark moved past a trailer. A
+reach for one is filed as a Todo, so the gap closes in the tool rather than living on as a
+workaround in the protocol. Read-only jj stays because it changes nothing and is how a state the
+tool did not expect gets seen and undone.
 
 ### Revsets
 
@@ -806,6 +830,15 @@ The rule widened from typeable punctuation to the whole of prose form (2026-08-2
   a reader a judgment call and buys nothing.
 - Bullet form (wink, 2026-08-27): sentence bullets and thing-list bullets read differently, and a
   list that mixes them makes the reader decide which each one is.
+
+### A term is defined once, at a line's start
+
+`REV` and `REVSET` were used in the help, the README, and the agent-files and defined in none of
+them, and a search for either found uses alone (2026-12-04). The agent-files already wrote a
+definition as a line opening with the term and a colon, as Terminology's "Cycle: ...", with no rule
+saying so, so a term was defined by whoever thought of it. Markers of their own, `Term;` and the
+like, were weighed and left: the prose form bans the semicolon, and a colon at a line's start
+already marks a definition.
 
 ### Line widths
 

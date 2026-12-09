@@ -148,7 +148,7 @@ pub fn run(args: &Args) -> Result<ExitCode, String> {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .ok_or("xtask's own directory has no name")?;
-        let said = own_version::check(&root, &rel).map_err(|e| format!("validate: {e}"))?;
+        let said = own_version::check(&root, &rel)?;
         eprintln!("validate: {said}");
     }
     let mut ran = 0;
@@ -164,7 +164,7 @@ pub fn run(args: &Args) -> Result<ExitCode, String> {
             let cmd = command_at(&root, provenance.as_ref(), &words);
             status(cmd, &what).map_err(|e| {
                 format!(
-                    "validate: {e}, command {} of {} in {profile} ({})",
+                    "{e}, command {} of {} in {profile} ({})",
                     i + 1,
                     lists.len(),
                     phase.name()
@@ -231,7 +231,7 @@ fn record_profile(
     cmd.args(&words);
     let what = format!("`cargo {}`", words.join(" "));
     eprintln!("validate: {what}");
-    status(cmd, &what).map_err(|e| format!("validate: {e}, building to record"))?;
+    status(cmd, &what).map_err(|e| format!("{e}, building to record"))?;
     for bin in bins {
         let path = ws.binary(profile, bin);
         let hash = record::record(

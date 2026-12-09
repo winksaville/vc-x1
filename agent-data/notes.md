@@ -63,9 +63,10 @@ auto-generated anchors. The de-facto reference implementation is
 reference links to more detail.
 
 - `## Continuation notes`: where the agent was, for the agent that comes next. Ephemeral, never a
-  record, `_None._` by default, written before a restart or a loss of context, and reset by the
-  agent that reads it, after filing each fact into its home or keeping the bullet whose fact has
-  none, so a reset never destroys the only copy of anything.
+  record, `_None._` by default, written before a restart or a loss of context, emptied by its
+  writer at a closing, each fact filed as a Todo, a Waiting entry, or a rung, and reset by the agent
+  that reads it, after filing each fact into its home or keeping the bullet whose fact has none, so
+  a reset never destroys the only copy of anything.
 - `## In Progress`: the running cycle's record ([Cycle-record](../AGENTS.md#cycle-record)).
 - `## Waiting`: important work that cannot start yet. Each entry names what it waits on and its
   rank once unblocked, and every opening checks the conditions.
@@ -163,9 +164,9 @@ The block is the cycle's only record. A design finding that must outlive the cyc
 
 ## zTOC format
 
-`zTOC.md`, beside `TODO.md` at the work-repo root, is the workspace's index, so the running ladder
-and the files worth knowing are found without reading `TODO.md`'s length, and the `z` sorts it last
-in a listing. Its sections, in this order:
+`zTOC.md`, beside `TODO.md` at the work-repo root, is the workspace's table of contents, so the
+running ladder and the files worth knowing are found without reading `TODO.md`'s length, and the
+`z` sorts it last in a listing. Its sections, in this order:
 
 - `# TOC`, the title.
 - `## Ladder`: the cycle's ladder, its one copy, each rung with its marker as

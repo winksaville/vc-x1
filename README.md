@@ -1,11 +1,16 @@
 # vc-x1
 
-- [Overview](#vc-x1)
+- [Overview](#overview)
 - [Architecture](ARCHITECTURE.md)
 - [Terminology](#terminology)
-- [Build and install](#build-and-install)
-- [Usage](#usage)
+- [Getting started](#getting-started)
+  - [What to install first](#what-to-install-first)
+  - [Install vc-x1](#install-vc-x1)
   - [Shell completion](#shell-completion)
+  - [Starting a new dual-repo project](#starting-a-new-dual-repo-project)
+  - [A first cycle](#a-first-cycle)
+  - [Updating](#updating)
+- [Usage](#usage)
   - [status](#status)
   - [agent-files](#agent-files)
   - [xtask](#xtask)
@@ -28,16 +33,15 @@
   - [sync](#sync)
   - [squash-push](#squash-push)
   - [push](#push)
-  - [Testing push + squash-push](#testing-push--squash-push)
-  - [Testing the ochid-trailer guard](#testing-the-ochid-trailer-guard)
 - [Cross-repo Linking with Git Trailers](#cross-repo-linking-with-git-trailers)
 - [jj Tips for Git Users](#jj-tips-for-git-users)
 - [The session lock](#the-session-lock)
-- [Thoughts for the future](#thoughts-for-the-future)
 - [Contributing](#contributing)
 - [License](#license)
 
-This is experiment 1 to explore creating a Vibe Coding (vc) environment. We will investigate ways of
+## Overview
+
+This is experiment 1 that explores creating a Vibe Coding (vc) environment. We will investigate ways of
 using the dual jj-git repo concept, explored in
 [hw-jjg-bot](https://github.com/winksaville/hw-jjg-bot.git) to initially make it easy to see how the
 code base evolved. This is made possible by the fact that we have two repos one with the code and
@@ -82,68 +86,177 @@ A few naming conventions this project keeps, to avoid ambiguous jargon:
 - a datum in a transcript's `--fields` inventory is a **field**, e.g. `message.content[].type`, its
   levels joined by `.`, with `[]` marking array elements.
 
-## Build and install
+## Getting started
 
-To build and install `vc-x1`, use the workspace's own `cargo xtask`, the `xtask/` package, which
-needs nothing installed. `cargo xtask -h` lists its tasks, and
-[CONTRIBUTING.md](CONTRIBUTING.md#tasks) says when each is used:
+From nothing to a first change landed: the tools, vc-x1 itself, a project made of the two repos
+with the agent-files in it, and one cycle. Each command's reference is its `--help`.
+
+### What to install first
+
+To use vc-x1:
+
+- [git](https://git-scm.com/downloads), which jj stores its commits in and vc-x1 asks a remote
+  with.
+- [Rust](https://rustup.rs), by rustup, 1.85 or later for the 2024 edition, which brings `cargo`.
+- [jj](https://jj-vcs.github.io/jj/latest/install-and-setup/), at the version vc-x1's jj-lib is,
+  `0.46.0` today: `cargo install --locked --bin jj jj-cli --version 0.46.0`. vc-x1 runs `jj -V`
+  before every command and refuses to run without it or beside any other version
+  ([jj version gate](#jj-version-gate)), and `vc-x1 version` prints both. A plain install of jj
+  takes the latest, which is likely newer.
+- [gh](https://cli.github.com), GitHub's CLI, signed in by `gh auth login`, for a project on
+  GitHub: `init` creates its two repos with it, and `repo rename` renames them.
+
+On other hosts, like GitLab or Codeberg, vc-x1 is currently unable to create repos, the solution
+is to create two empty repos there first, `my-project` and `my-project.agent-session`,
+and give `init` the first one's URL.
+
+For vc-x1 itself, `cargo xtask` is a package of the workspace and is used to manage this repo, see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Install vc-x1
 
 ```bash
-cargo xtask validate --fast       # a review's: the unit tests, in dev
-cargo xtask validate              # a rung's: fmt, clippy, and every test, in dev
-cargo xtask validate --closing    # the closing's: the same, in dev, then in release
-cargo xtask install               # the dev binary a validation kept, as ~/.cargo/bin/vc-x1-dev
-cargo xtask install --release     # the release binary one kept, as ~/.cargo/bin/vc-x1
-cargo xtask run st -sb            # build the dev binary, then run `vc-x1 st -sb`
+git clone https://github.com/winksaville/vc-x1.git
+cd vc-x1
+cargo install --path . --locked     # ~/.cargo/bin/vc-x1
+vc-x1 version                       # vc-x1's version, its jj-lib's, and the installed jj's
 ```
 
-`cx` is shorter to type, `cx install --release`, made by an alias in `~/.bashrc` or a script on the
-`PATH`:
+### Shell completion
+
+vc-x1 provides tab completion for all subcommands and flags using clap's
+[unstable-dynamic](https://docs.rs/clap_complete/latest/clap_complete/env/struct.CompleteEnv.html)
+only feature. It is a "simple" implementation and does not complete revsets, but an argument that
+takes an existing bookmark completes its name: `push -b` and `-r`, the `bookmark` subcommands,
+`commit --bookmark`, and the target of `cycle close` and `cycle land`. The names are the
+work-repo's of the workspace the current directory is in, since a completion sees no `-s` or `-R`,
+and a `push` value opening with `a#` completes the agent-repo's.
+
+A new name, `bookmark create`'s and `rename`'s, completes the existing ones, since it is often one
+of them edited, `push -b <NAME>=<REV>` completes the `<REV>` after the `=` from the same repo, and
+`bookmark delete <NAME>@` completes `<NAME>@origin`, origin's bookmark alone, as does a revision
+once an `@` is typed, the `<REV>` after `=` among them. bash cuts a word at
+`=` and `@` before a completion runs, so vc-x1's bash registration passes the line up to the
+cursor too, and vc-x1 completes the whole word, with nothing changed for any other command.
+
+To enable it, add one of the following to your shell's startup file:
 
 ```bash
-alias cx='cargo xtask'
+# bash (~/.bashrc)
+source <(COMPLETE=bash vc-x1)
+
+# zsh (~/.zshrc)
+source <(COMPLETE=zsh vc-x1)
+
+# fish (~/.config/fish/config.fish)
+source (COMPLETE=fish vc-x1 | psub)
 ```
 
-```sh
-#!/bin/sh
-exec cargo xtask "$@"
+Completions are generated dynamically by the binary, so they stay in sync with the installed version
+automatically.
+
+### Starting a new dual-repo project
+
+`vc-x1 init` makes a dual workspace, the work-repo and the agent-repo inside it, each with its
+remote and its first commit, the two cross-linked. `--from` copies a file set into it, the
+agent-files and the starters of the project's own files, from a workspace that carries one, the
+clone of vc-x1 for one. The from option, `--from <path-to-existing-dual-repo-project>`, can
+be used to initialize the agent-files from an existing project such as vc-x1 which in the
+examples below are assumed to exist at `~/src/vc-x1`:
+
+Here is an example of using a URL to set the remote project on GitHub, with the remote
+and project name of `my-project`:
+```bash
+vc-x1 init https://github.com/git-hub-user/my-project --from ~/src/vc-x1 --dry-run
+vc-x1 init https://github.com/git-hub-user/my-project --from ~/src/vc-x1
+cd my-project
+bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
 ```
 
-`cargo xtask completions cx` prints the bash completion for `cargo xtask` and `cx`, installed once
-by saving it and sourcing it from `~/.bashrc`:
+With an account in vc-x1's user config, `~/.config/vc-x1/config.toml` ([init](#init)), the URL
+is not necessary: provide just the path to the project, and the file-name portion of the path,
+such as `my-project`, will be the remote and local name:
+```bash
+vc-x1 init ./my-project --from ~/src/vc-x1 --dry-run
+vc-x1 init ./my-project --from ~/src/vc-x1
+cd my-project
+bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
+```
+
+It is also possible to have the remotes local, bare repos on this machine, which is useful for
+testing and for a project with no host yet. Use the option `--local-remotes [DIR]`:
+```bash
+vc-x1 init ./demo --from ~/src/vc-x1 --local-remotes ./remotes
+```
+
+A bare `--local-remotes` takes its directory from vc-x1's user config,
+`~/.config/vc-x1/config.toml`, and is refused when the key is unset:
+```toml
+[default]
+local-remotes = "~/local-remotes"
+```
+```bash
+vc-x1 init ./demo --from ~/src/vc-x1 --local-remotes
+```
+
+The workspace then holds:
+
+- `AGENTS.md` and `agent-data/`: the agent-files, the rules an agent reads, kept identical to the
+  set's.
+- `TODO.md` and `zTOC.md`: the project's record, its todo list and the running cycle's ladder.
+- `CONTRIBUTING.md`: the project's own layer. Its `## Tasks` is where the project says how it is
+  validated and installed, in whatever language and tools it uses. vc-x1 uses Rust and `cargo
+  xtask`, and a Rust project gets the same tasks by `vc-x1 xtask copy` ([xtask](#xtask)).
+- `.vc-config.md`: where the two repos are.
+- `.agent-session/`: the agent-repo, the conversation that makes the work, which Claude Code
+  writes through the symlink `init` made.
+
+### A first cycle
+
+A change is a cycle, run on a bookmark and landed on `main`. The shortest, a one-off, is one
+commit:
 
 ```bash
-cargo xtask completions cx > ~/.config/cargo-xtask-completion.bash
-echo 'source ~/.config/cargo-xtask-completion.bash' >> ~/.bashrc
+vc-x1 sync -s b                                   # both repos up to date
+vc-x1 cycle plan start "docs: say hello"          # the bookmark and the cycle's record
+echo hello > hello.md                             # the work
+vc-x1 cycle close --squash -s b --body "The project said nothing. It says hello."
+vc-x1 sync -s b
+vc-x1 cycle land main -s b --push                 # main moves and is published
+vc-x1 st -s b                                     # both repos clean
 ```
 
-- Every build carries the jj change it was built from, so `vc-x1 -V` names it,
-  `0.85.39-6+kmrqxyzwuvts`: the working copy's change when it holds edits, else its parent's. A
-  commit keeps the working copy's change id, so committing rebuilds nothing, and the binary a
-  validation tested before a commit is the one installed after it. A build made by plain `cargo`
-  carries git's `HEAD` commit instead, marked `.unknown`.
-- A profile is Cargo's own, `dev` and `release` built in, `dev` by default and `--release` for the
-  release one. Each validation phase runs in the profiles `Cargo.toml` names, and a pass keeps the
-  binary its tests ran.
-- Install builds nothing: it copies the binary a validation kept, refusing when none of the
-  working copy's change was kept, so what is installed is what was tested. The installed name is
-  the binary's for `release` and `<binary>-<profile>` for any other, so a cycle's dev build sits
-  beside the landed `vc-x1` and never replaces it, and the copy is renamed into place, so a running
-  copy keeps the old code.
-- [xtask/README.md](xtask/README.md) is the reference: every task, the phases, and the settings.
-- `cargo install --path . --locked` works too, a plain release install without the commit.
+A larger change is a ladder of rungs, each reviewed before the next:
+[CONTRIBUTING.md](CONTRIBUTING.md#how-a-change-is-made) is the overview and
+[AGENTS.md > Recipes](AGENTS.md#recipes) each shape's commands. With an agent, start it in the
+project's directory and say "acquaint": `AGENTS.md` tells it the rest.
 
-`target/debug/vc-x1 -V` names the exact rung, since the version-of-record carries the cycle's
-suffix (`0.85.6-1`), and the binary banners the name it was invoked as (`argv[0]`), so a copy or a
-symlink self-reports truthfully.
+### Updating
 
-vc-x1's own `validate`, `build`, `run`, and `install`, which ran the `.vc-config.md` tables of
-those names, were deprecated at 0.85.25 and are retired at 0.85.48: each is refused, naming its
-`cargo xtask` task ([Retired: the task commands](#retired-the-task-commands)).
-Another Rust workspace gets the same tasks by `vc-x1 xtask copy` ([xtask](#xtask)).
+vc-x1 itself, from its clone:
 
-vc-x1 links jj-lib and refuses to run when the installed `jj`'s version disagrees with it
-(override per invocation with `--allow-jj-mismatch`, and see `vc-x1 version`).
+```bash
+cd ~/src/vc-x1
+git pull
+cargo install --path . --locked
+vc-x1 version
+```
+
+A new vc-x1 may link a newer jj-lib, and `vc-x1 version` then says the installed `jj` disagrees:
+install the jj it names, as above.
+
+A project's agent-files, from a workspace carrying the newer set, as a cycle of the project's own
+so the change is reviewed and landed like any other:
+
+```bash
+vc-x1 agent-files diff --from ~/src/vc-x1     # what differs, file by file
+vc-x1 agent-files copy --from ~/src/vc-x1     # take the set
+vc-x1 agent-files diff --from ~/src/vc-x1     # zero when the copies are the same
+```
+
+The copy replaces the agent-files and leaves the project's own files, `TODO.md`,
+`CONTRIBUTING.md`, and the rest, as they are. `ls agent-data/agent-files-v*` names the set's
+version ([agent-files](#agent-files)).
 
 ## Usage
 
@@ -281,39 +394,6 @@ and with what:
 - A commit's `--body` is left out, since the commit carries it, and its `--title` is kept. Any
   other value with a newline or over 100 characters is shown as its length, `<N chars>`.
 - vc-x1 adds no view of its own: `jj op log` reads it, and `jj op restore` is the recovery by hand.
-
-### Shell completion
-
-vc-x1 provides tab completion for all subcommands and flags using claps
-[unstable-dynamic](https://docs.rs/clap_complete/latest/clap_complete/env/struct.CompleteEnv.html)
-only feature. It is a "simple" implementation and does not complete revsets, but an argument that
-takes an existing bookmark completes its name: `push -b` and `-r`, the `bookmark` subcommands,
-`commit --bookmark`, and the target of `cycle close` and `cycle land`. The names are the
-work-repo's of the workspace the current directory is in, since a completion sees no `-s` or `-R`,
-and a `push` value opening with `a#` completes the agent-repo's.
-
-A new name, `bookmark create`'s and `rename`'s, completes the existing ones, since it is often one
-of them edited, `push -b <NAME>=<REV>` completes the `<REV>` after the `=` from the same repo, and
-`bookmark delete <NAME>@` completes `<NAME>@origin`, origin's bookmark alone, as does a revision
-once an `@` is typed, the `<REV>` after `=` among them. bash cuts a word at
-`=` and `@` before a completion runs, so vc-x1's bash registration passes the line up to the
-cursor too, and vc-x1 completes the whole word, with nothing changed for any other command.
-
-To enable it, add one of the following to your shell's startup file:
-
-```bash
-# bash (~/.bashrc)
-source <(COMPLETE=bash vc-x1)
-
-# zsh (~/.zshrc)
-source <(COMPLETE=zsh vc-x1)
-
-# fish (~/.config/fish/config.fish)
-source (COMPLETE=fish vc-x1 | psub)
-```
-
-Completions are generated dynamically by the binary, so they stay in sync with the installed version
-automatically.
 
 ### Revision and count
 
@@ -812,7 +892,7 @@ trailers, a markdown file's own links, and the agent repo's at-rest state. `vc-x
 them, and each has its own help. They were `validate-config`, `validate-todo`, `validate-desc`,
 `validate-anchors`, and `validate-agent` before 0.85.25, names deprecated then and refused since
 0.85.48, each naming its check. The work's validation, its formatter,
-lints, and tests, is the project's own task ([Build and install](#build-and-install)).
+lints, and tests, is the project's own task ([Build and install](CONTRIBUTING.md#build-and-install)).
 
 ### check desc
 
@@ -1334,9 +1414,12 @@ vc-x1 init my-project --private
 # Local bare remotes instead of GitHub (offline; used by fixtures)
 vc-x1 init my-project --repo local=/path/to/parent
 
-# A throwaway test repo: the workspace at the target, its bare remotes in
+# Local remotes, a test workspace's: the workspace at the target, its bare remotes in
 # remotes/wt4.git and remotes/wt4.agent-session.git, and nothing leaves this machine
-vc-x1 init ./wt4 --test-repo ./remotes
+vc-x1 init ./wt4 --local-remotes ./remotes
+
+# The same, the directory the user config's `[default] local-remotes`
+vc-x1 init ./wt4 --local-remotes
 
 # Preview without executing
 vc-x1 init my-project --dry-run
@@ -1346,7 +1429,7 @@ vc-x1 init . --adopt
 
 # Rehearse converting an existing repo, a clone or `cargo new`'s: its remotes in
 # remotes/, the old origin kept as `upstream`, and nothing leaves this machine
-vc-x1 init ./t1 --test-repo ./remotes --adopt --upstream
+vc-x1 init ./t1 --local-remotes ./remotes --adopt --upstream
 
 # Name the agent repo's directory and its remote
 vc-x1 init my-project --agent-dir .sessions --agent-suffix -sessions
@@ -1356,13 +1439,13 @@ vc-x1 init my-project --agent-repo my-project.claude
 | Flag | Description |
 |------|-------------|
 | `<TARGET>` | What to create: a URL, a path, or a bare NAME, the one positional, required |
-| `--test-repo <REMOTES>` | Make the target a throwaway test repo, its remotes `<name>.git` and `<name>.agent-session.git` in REMOTES, so test repos share it |
+| `--local-remotes [DIR]` | Make the remotes bare repos on this machine, `<name>.git` and `<name>.agent-session.git` in DIR, so workspaces share it. Bare, DIR is the user config's `[default] local-remotes`, refused when unset, and the bare form goes after TARGET or before another option |
 | `--name <NAME>` | Repo directory name override (URL form only) |
 | `--account <NAME>` | Pick `[account.<a>]` from user config |
 | `--repo <CAT[=VAL]>` | Repo target, e.g. `local=<PARENT>` for local bare remotes |
 | `-s, --scope <SCOPE>` | `both`, a dual workspace, or `por`, a plain single repo (no agent repo) [default: both] |
 | `--adopt` | Convert an existing TARGET into a dual workspace (see below) |
-| `--upstream [NAME]` | With `--test-repo` and `--adopt`, keep the old `origin` as NAME [default: upstream], removed otherwise |
+| `--upstream [NAME]` | With `--local-remotes` and `--adopt`, keep the old `origin` as NAME [default: upstream], removed otherwise |
 | `--no-url-trailer` | Stamp `ochid:` alone, with no `orepo:` line |
 | `--agent-dir <DIR>` | The agent repo's directory, one name [default: .agent-session] |
 | `--agent-repo <NAME>` | The agent repo's whole remote name |
@@ -1431,8 +1514,8 @@ and an entry the copy takes with no file in SOURCE. `--dry-run` lists the step, 
 kind and where it is read, and the `.gitignore` lines:
 
 ```
-vc-x1 init ./hello --test-repo ./remotes --from ../vc-x1 --dry-run
-vc-x1 init ./hello --test-repo ./remotes --from ../vc-x1 -c
+vc-x1 init ./hello --local-remotes ./remotes --from ../vc-x1 --dry-run
+vc-x1 init ./hello --local-remotes ./remotes --from ../vc-x1 -c
 ```
 
 #### A directory a Claude Code session was started in
@@ -1465,9 +1548,9 @@ grows the target into a dual workspace:
   come from `--repo` as for a fresh init, and both are pushed. A working copy with uncommitted work
   is refused, and a git-only repo's colocation is then taken back. A repo with no commit yet, as
   `cargo new` leaves one, has its content committed, as a plain directory has.
-- With `--test-repo`, any of these is adopted as a test repo: its remotes are REMOTES, and an
-  `origin` it has, on GitHub, another host, or a path, is replaced, its history pushed to
-  `REMOTES/<name>.git`. The old `origin` is removed, or kept by `--upstream [NAME]` to fetch from,
+- With `--local-remotes`, any of these is adopted with local remotes: its remotes are in DIR, and
+  an `origin` it has, on GitHub, another host, or a path, is replaced, its history pushed to
+  `DIR/<name>.git`. The old `origin` is removed, or kept by `--upstream [NAME]` to fetch from,
   a NAME the repo has already being refused.
 - A single-repo workspace, one whose config declares `repos.work` alone, such as `init -s por`
   makes: adopted as the repo above, except that its config is edited in place. `agent =` goes into
@@ -1514,7 +1597,7 @@ vc-x1 symlink -l
 `vc-x1 repo` holds what is done to a workspace's repos as a whole, a noun and its verbs as `cycle`
 and `rung` are: `delete`, [`rename`](#repo-rename), and [`move`](#repo-move).
 
-Remove a workspace from this machine, the cleanup a test workspace made by `init --test-repo`
+Remove a workspace from this machine, the cleanup a test workspace made by `init --local-remotes`
 needs. The workspace is found by its `.vc-config.md`: PATH is its root, or the current directory is
 inside it, and a PATH inside a workspace but not its root is refused.
 
@@ -1523,16 +1606,16 @@ inside it, and a PATH inside a workspace but not its root is refused.
 vc-x1 repo delete --dry-run ~/tmp/my-test
 
 # Remove it, its bare remotes included, without asking
-vc-x1 repo delete --local-repos --yes ~/tmp/my-test
+vc-x1 repo delete --local-remotes --yes ~/tmp/my-test
 ```
 
 - What goes: the work-repo's directory, the agent-repo's when the config puts it outside, and the
   Claude Code symlink, `~/.claude/projects/<encoded root>`, when it points at the agent-repo. A
   symlink pointing elsewhere, or a directory Claude Code made there, is left and named.
-- `--local-repos` adds the bare repos the two `origin`s are, when they are paths on this machine.
-  A remote reached by a URL, GitHub's or any host's, is never touched, and `--local-repos` over one
+- `--local-remotes` adds the bare repos the two `origin`s are, when they are paths on this machine.
+  A remote reached by a URL, GitHub's or any host's, is never touched, and `--local-remotes` over one
   is refused.
-- Work that is nowhere else stops it: without `--local-repos` the remote keeps what was pushed, so
+- Work that is nowhere else stops it: without `--local-remotes` the remote keeps what was pushed, so
   uncommitted changes in the work `@`, and commits no remote bookmark reaches, refuse, each named.
   With it nothing survives, so they are listed as lost. The agent `@` holds the session's data and
   is listed, never refused.
@@ -1547,7 +1630,7 @@ vc-x1 repo delete --local-repos --yes ~/tmp/my-test
 
 | Flag | Description |
 |------|-------------|
-| `--local-repos` | Also remove the bare repos the `origin`s are, paths on this machine |
+| `--local-remotes` | Also remove the bare repos the `origin`s are, paths on this machine |
 | `--yes` | Remove without asking |
 | `--dry-run` | Print the plan and remove nothing |
 | `-v` | Print each step as it runs |
@@ -1946,7 +2029,7 @@ Behavior notes:
   As `vc-x1 push`'s stage it takes push's answer, and as a Land's it refuses. A bookmark with no
   remote yet is never asked about.
 - Preflight refuses bad states before rewriting anything: unresolvable squash revsets, an
-  ochid-dropping squash (see [Testing the ochid-trailer guard](#testing-the-ochid-trailer-guard)),
+  ochid-dropping squash (see [Testing the ochid-trailer guard](CONTRIBUTING.md#testing-the-ochid-trailer-guard)),
   conflicts, a missing / untracked / non-forward bookmark, an undescribed push target.
 
 See [inline session push + squash-push
@@ -2060,86 +2143,6 @@ The order they run in, for each shape of cycle, is a recipe in
 A later stage chains as a flag, so `vc-x1 cycle close main -s b --land --push` closes, lands, and
 publishes in one invocation.
 
-#### Testing a candidate before its Land
-
-Closing and landing as two invocations leaves a pause to test in. A Land only fast-forwards, so
-the destination becomes the closing commit itself, its id and its tree, and the release build of
-the committed source, installed off the PATH by `cargo xtask install --release --dir`, is the
-binary that ships:
-
-```bash
-vc-x1 cycle close main -s b             # the closing, main unmoved
-mkdir -p tmp/candidate                     # install --dir takes a directory that exists
-cargo xtask install --release --dir tmp/candidate  # its release build, the plain name, off the PATH
-tmp/candidate/vc-x1 -V                     # the closing's commit, clean
-# ... the final testing, with tmp/candidate/vc-x1 ...
-tmp/candidate/vc-x1 cycle land main -s b --dry-run   # the steps it would take
-tmp/candidate/vc-x1 cycle land main -s b --push      # the tree tested, landed and published
-cargo xtask install --release              # now on main, the same build under the plain name
-cmp tmp/candidate/vc-x1 ~/.cargo/bin/vc-x1  # the binary tested is the one installed
-```
-
-The plain `vc-x1` on the PATH is left to what is on `main` until the Land, so whatever relies on it
-never runs a candidate, and the candidate makes its own Land. A binary embeds its commit and
-whether the tree was clean, no time, so the build after the fast-forward is the build tested.
-
-#### The version
-
-The version is the project's, and no stage writes it. A project that wants a rung's bump checked
-names the file that holds its version and what the version's line starts with, and the command
-that sets it, which [`rung next --ver`](#rung) runs:
-
-```toml
-[version]
-file = "Cargo.toml"
-pattern = 'version = '
-bump = "cargo xtask bump {ver}"
-```
-
-`rung commit` and `cycle close`, and [`commit`](#commit) for a work commit, then refuse a commit
-that changes no line of the file starting with the pattern, before anything is written, and
-`--same-version` commits it as it is. The line is matched at its left margin, so a dependency's
-`version = ` inside a table is not the version's. Without the keys nothing is checked, and a project
-with no manifest names a file of its own.
-
-This project's own bump is an xtask, outside `vc-x1`: `cargo xtask bump next` adds one to the
-version's suffix in `Cargo.toml`, `cargo xtask bump bare` drops the suffix for a close-out, and
-`cargo xtask bump <VERSION>` sets it as written, each keeping the manifest's comments and layout
-and refreshing `Cargo.lock`, the build being `--locked`. `cargo xtask version` prints it, and
-`cargo xtask -h` lists the tasks.
-
-#### xtask's completions
-
-The xtask completes its own tasks. `cargo xtask completions [NAME...]` prints a bash function
-that holds no task names: on each tab it asks the xtask of the repo the shell is in, so one copy
-serves every repo whose xtask answers clap's completion requests, and a repo with none completes
-nothing.
-
-```bash
-cargo xtask completions cx > ~/.config/cargo-xtask-completion.bash  # once, cx a shell alias
-source ~/.config/cargo-xtask-completion.bash                        # in the shell's startup file
-cargo xtask b<TAB>      # bump
-cx bump <TAB>           # next bare
-```
-
-`cargo xtask <TAB>` reaches the function through cargo's own bash completion, which hands a
-subcommand it does not know to the completion registered for `cargo-<name>`, so it needs cargo's
-script completing `cargo`, not another completer's, and bash-completion 2.12 or later. A `NAME`,
-an alias for `cargo xtask`, is completed directly and needs neither. A request takes about 50
-ms once the xtask is built, and the first after its source changes waits for the build.
-
-#### The rehearsal
-
-`cargo xtask rehearse [--keep] [--bin NAME] [DIR]` runs the flow end to end, by
-`scripts/cycle-rehearsal.sh`: it makes a throwaway dual workspace with local remotes and no cargo
-project, in a fresh temporary directory by default, runs eleven cycles through these subcommands,
-single-step, ladder, squashed ladder, commits with no cycle, retitles, and a fix folded into a
-closing, plan to Land, checks what each command left, and tries each way back from a fault found
-after a closing, naming the ones the tool refuses. It runs in a home of its own under the directory,
-`HOME`, `XDG_CONFIG_HOME`, and `JJ_CONFIG`, your jj user carried in, so nothing outside it is
-written. The directory is removed on a pass unless `--keep`, and kept on a failure. `--bin` names
-the binary, `vc-x1-dev` by default and `vc-x1` after an install release.
-
 ### rung
 
 `vc-x1 rung` runs a rung's acts, beside [`vc-x1 cycle`](#cycle)'s stages, each defined by its
@@ -2151,9 +2154,9 @@ the binary, `vc-x1-dev` by default and `vc-x1` after an install release.
   `--title` a commit with no record on a bookmark of its own.
 - `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
 
-The review is of the commit, not the working copy, so the build reviewed names it: a `cargo xtask`
-build's version carries `@-`'s commit id, which each squash rewrites, and `cargo xtask install`
-refuses a build made with edits in `@`. How a review iterates, each fix read as its diff before
+A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit,
+so the build tested names it: a `cargo xtask` build's version carries `@-`'s commit id, which each
+squash rewrites, and `cargo xtask install` refuses a build made with edits in `@`. How a review iterates, each fix read as its diff before
 `rung squash` folds it in, is the agent-files' [per-rung flow](AGENTS.md#the-per-rung-flow).
 
 ### trailers
@@ -2365,128 +2368,6 @@ Rerunning is safe: a bookmark already where `origin` has it is up to date and se
 the user's after a session. The cycle that made push only publish is **feat: push only publishes**,
 its record in `TODO.md`'s `## Closed` once it lands.
 
-### Testing push + squash-push
-
-Always test against a throwaway fixture, never the live workspace. Scaffold one with `vc-x1 init
-<PATH> --test-repo <REMOTES>` or `vc-x1 init <TARGET> --repo local=<PARENT>` (no
-GitHub, no network), then run the complete flow end-to-end. Several test repos may share one REMOTES,
-and a second clone
-of one's remote stands in for another person. The
-work repo uses plain `jj git push`, and the bot repo uses `vc-x1 squash-push` to squash trailing
-writes and push in one shot.
-
-`--repo local=<PARENT>` lays out:
-```
-<PARENT>/
-  remote-work.git/     bare git remote for the work repo
-  remote-bot.git/   bare git remote for the .claude bot repo
-  <NAME>/              work repo (jj colocated, main tracks origin)
-    .vc-config.md      work=".", agent=".claude"
-    .gitignore         /target /.claude /.git /.jj /.claude/settings.local.json
-    TODO.md zTOC.md    the cycle-record's skeletons
-    .claude/           bot repo (jj colocated, main tracks origin)
-      .vc-config.md    work="..", agent="."
-      .gitignore       .git .jj /settings.local.json
-```
-
-```bash
-parent=$(mktemp -u /tmp/vc-x1-test-XXXXXX)
-vc-x1 init "$parent/work" --repo local="$parent"
-work="$parent/work"
-bot="$parent/work/.claude"
-
-# 1. work repo: described commit -> advance main -> push
-echo hello > "$work/hello.txt"
-jj describe @ -R "$work" -m 'feat: add hello.txt'
-jj bookmark set main -r @ -R "$work"
-jj git push -R "$work"
-
-# 2. bot repo: trailing writes -> squash-push (fold into @-, push)
-echo notes > "$bot/notes.md"
-vc-x1 squash-push -s a -R "$bot" --yes
-
-# 3. cleanup when done (init also created a symlink under
-#    ~/.claude/projects/ pointing at the fixture, remove it too)
-rm -rf "$parent"
-```
-
-**Why `jj git push` for the work repo but `squash-push` for `.claude`?** The work repo's workflow is
-a plain dev commit on `@-` that we push directly. The bot repo mirrors the bot's runtime pattern:
-session writes land in `@` (above the last committed commit), and squash-push folds those trailing
-writes into that commit just before pushing, so one atomic state goes upstream.
-
-The fixture's bot `main` is already pushed, so folding into it is a forced push and the example
-passes `--yes`. The run is synchronous, no background child, so what you see is the whole flow:
-```
-$ vc-x1 squash-push -s a -R "$bot" --yes
-squash-push: squashing @ -> @-...
-squash-push: setting bookmark 'main' to @-...
-squash-push: pushing 'main' to origin...
-squash-push: done
-```
-
-Preflight failures (bookmark missing, non-tracking remote, squash revset unresolved, conflicts, push
-target lacks a description) exit with a non-zero status and a pointed error on stderr before
-anything is rewritten.
-
-### Testing the ochid-trailer guard
-
-`squash-push` refuses to drop `ochid:` trailers: when the squash source's message carries trailers
-the destination's message lacks, `--use-destination-message` would silently discard them and leave
-the counterpart repo's cross-links dangling (the incident is recorded in [record finalize ochid-loss
-bug (0.65.1)](./notes/chores/chores-13.md#docs-record-finalize-ochid-loss-bug-0651)). The guard runs
-in preflight, before anything is rewritten.
-
-`squash-push` always pushes, and the fixture's `main` is already published, so example 2's push asks
-first in the current command, `--yes` answering, which the transcripts below predate. The examples run against a
-throwaway init fixture (same shape as [Testing push + squash-push](#testing-push--squash-push))
-using its bot repo:
-
-```bash
-parent=$(mktemp -u /tmp/vc-x1-guard-XXXXXX)
-vc-x1 init "$parent/work" --repo local="$parent"
-bot="$parent/work/.claude"
-
-# example 1, refusal: journal described on @ WITH an ochid
-# trailer; squash-push exits 1 naming the trailer
-echo b >> "$bot/notes.md"
-jj describe -R "$bot" -m 'new journal
-
-ochid: /abc123abc123'
-vc-x1 squash-push -s a -R "$bot"
-
-# example 2, normal case: clear the description; the squash
-# proceeds and the run pushes
-jj describe -R "$bot" -m ''
-vc-x1 squash-push -s a -R "$bot"
-
-# cleanup (also remove the fixture's ~/.claude/projects symlink)
-rm -rf "$parent"
-```
-
-Output captured from a real run, and these transcripts are regenerated with
-[`support/gen-exmpl-1-3.sh`](support/README.md#gen-example-1---3-output). Example 1 is refused with
-exit 1:
-
-```
-$ vc-x1 squash-push -s a -R "$bot"
-error: refusing squash @ -> @-: the squash would drop ochid: trailers
-the destination's message lacks:
-  /abc123abc123
-merge the messages by hand (`jj describe @- -R /tmp/vc-x1-guard-hmevVM/work/.claude`) or clear
-the source's description, then retry
-```
-
-Example 2 with the description cleared squashes and pushes, exit 0:
-
-```
-$ vc-x1 squash-push -s a -R "$bot"
-squash-push: squashing @ -> @-...
-squash-push: setting bookmark 'main' to @-...
-squash-push: pushing 'main' to origin...
-squash-push: done
-```
-
 ## Cross-repo Linking with Git Trailers
 
 Commits in each repo use [git trailers](https://git-scm.com/docs/git-interpret-trailers) to
@@ -2597,224 +2478,13 @@ again](notes/session-lock.md#turning-it-on-again)):
   disk, the holder being a background command ([The sandbox's placeholder
   files](notes/session-lock.md#the-sandboxs-placeholder-files)).
 
-## Testing
-
-The repo ships two flavors of tests:
-
-- **Unit tests**: `#[cfg(test)] mod tests { ... }` blocks inside `src/*.rs`. These call
-  library code directly (no subprocess spawn) and run fastest. The dual / POR fixture tests under
-  `src/init.rs::tests` build throwaway workspaces by invoking `init::init` as a function.
-- **CLI subprocess integration tests**: files under `tests/`. These spawn the `vc-x1` binary that
-  Cargo built, and its absolute path lives in the `CARGO_BIN_EXE_vc-x1` env var that Cargo sets at
-  compile time, which `env!("CARGO_BIN_EXE_vc-x1")` reads and bakes into the test binary as a string
-  literal. Argument parsing, exit codes, and stdout/stderr are all exercised end-to-end. Each
-  subprocess gets a `HOME` override so the user's real `~/.config/vc-x1/` can't leak in or get
-  clobbered.
-
-Run everything with:
-
-```bash
-cargo test                 # unit + integration
-cargo test --bins          # unit tests only, no binary spawned
-cargo test --test cli_init # one integration test crate
-```
-
-### Acceptance fixtures
-
-The lookup's tests run over pre-created dual workspaces with documented relationships, one per
-name under the directory the work side's `[test] fixtures` key names, `.fixtures` here, inside
-the workspace and gitignored. The fixture tests are `#[ignore]`, so `cargo test` passes on a bare
-clone and `cargo test -- --include-ignored`, the full validation, runs them. A test whose fixture
-is absent panics, naming the directory and the command that builds the fixture there, so a missing
-fixture fails rather than passes.
-
-- `dr-1`, `dr` for dual repo, is the simple one-to-one shape: a work repo and its agent repo at
-  `.claude`, laid out as `vc-x1 clone` lays a dual workspace out, run through four cycles by
-  the scripted agent in `support/fixtures/build-dr-1.py`. Its README lists every relationship
-  and `relationships.json` beside it carries them for the tests. Its remotes are
-  `github.com/winksaville/vc-x1-fixtures-dr-1-work` and `vc-x1-fixtures-dr-1-agent`.
-- To build it: `python3 support/fixtures/build-dr-1.py .fixtures --local`, the command the
-  panic names. `git clone` of the two remotes, then `jj git init --colocate` in each, is the
-  other way. **dr-1 is built in Rust** in `TODO.md` retires the script.
-- A one-work-to-many-agents fixture is a numbered sibling, `dr-2`.
-
-### Test tempdir location
-
-Both test layers create throwaway fixtures under a tempdir. The parent directory resolves in
-priority order:
-
-1. `$VC_X1_TEST_TMPDIR`: explicit env override.
-2. `std::env::temp_dir()`: standard fallback (`$TMPDIR` on Unix, else `/tmp`).
-
-Useful when you want tests on a tmpfs / SSD / project-local path without exporting `TMPDIR`
-globally:
-
-```bash
-VC_X1_TEST_TMPDIR=/dev/shm/vc-x1 cargo test
-```
-
-Fixture directories are named `vc-x1-test-<tag>-<ts>-<n>` (unit) and
-`vc-x1-cli-test-<tag>-<ts>-<n>` (CLI). RAII drop removes them on test exit, while SIGKILLs /
-panics in `Drop` can leak, so search and clean manually:
-
-```bash
-find "${VC_X1_TEST_TMPDIR:-${TMPDIR:-/tmp}}" -maxdepth 1 \
-     -name 'vc-x1-*test*' -mtime +1 -exec rm -rf {} +
-```
-
-A future enhancement (tracked in `TODO.md` at the repo root) extends the priority chain through
-the project-local `.vc-config.md`.
-
-### Preserving fixtures for debugging
-
-When a test fails and you want to inspect the workspace it built, set `$VC_X1_TEST_KEEP`. The RAII
-`Drop` impls (`Fixture`, `FixturePor`, `CliFixture`) skip `remove_dir_all` and print the preserved
-path on stderr:
-
-```bash
-VC_X1_TEST_KEEP=1 cargo test -- --nocapture 2>&1 | grep TEST_KEEP
-```
-
-Two shell gotchas worth remembering:
-
-- The preservation message goes to **stderr**, so a plain `cargo test | grep ...` won't see it. Use
-  `2>&1 |` or write the full output to a file.
-- `--nocapture` is needed to bypass libtest's stdout/stderr capture, and without it the messages get
-  swallowed by the test runner's pretty-printer.
-
-`VC_X1_TEST_KEEP` is a debugging knob: every fixture-creating test in the run leaks its tempdir
-while it's set. Clean up with the `find` recipe above, or just `rm -rf` the announced paths.
-
-### Debugging: seeing debug! output from a test
-
-The crate logs through the `log` crate facade, but only the CLI installs a logger (`CliLogger::init`
-at startup, driven by `-v`), so under `cargo test` every `debug!` call is a silent no-op. To watch
-the debug output of one test, install the logger at the top of that test, temporarily:
-
-```rust
-// 1 = debug, 2 = trace; Some("path") also captures to a file
-crate::logging::CliLogger::init(1, None);
-```
-
-and run just that test with capture disabled:
-
-```bash
-cargo test --bins <test-name-substring> -- --nocapture
-```
-
-For example, the index-lock retry test (`mutation_survives_transient_index_lock` in `src/jj.rs`)
-then shows the backoff live on stderr:
-
-```
-git lockfile contended (attempt 1): Could not acquire lock for index file; retrying in 25ms
-git lockfile contended (attempt 2): Could not acquire lock for index file; retrying in 50ms
-git lockfile contended (attempt 3): Could not acquire lock for index file; retrying in 100ms
-test jj::tests::mutation_survives_transient_index_lock ... ok
-```
-
-**The zero-setup variant.** For a quick one-off look, skip the logger entirely: drop a temporary
-`println!` at the point of interest (right next to the `debug!` is natural) and run with
-`--nocapture`. `println!` needs no logger, no level, no init line in the test:
-
-```bash
-cargo test --bins <test-name-substring> -- --nocapture
-```
-
-Same output, one line of setup. The trade-offs: it prints for every caller (no level to turn it
-off), and unlike the test-local `init` line it sits in production code, where a forgotten one ships
-chatter into every real CLI run's stdout. Remove it before committing, since `debug!` is the form
-that stays.
-
-Gotchas, in the order people hit them:
-
-- `CliLogger::new(...)` alone does nothing: it only builds the value. `init` is what registers the
-  global logger and raises `log::max_level`, and without both `debug!` stays a no-op.
-- `--nocapture` is required, same as the fixture-preserving recipe above: debug lines go to stderr
-  and libtest swallows them otherwise.
-- `RUST_LOG` has no effect: `CliLogger` never reads env vars (that is env_logger's convention, not
-  this logger's).
-- Remove the `init` line when done. The logger is process-global, so left in place it makes every
-  test in the binary chatty, and a second test calling `init` would panic: the global logger can be
-  set only once per process.
-
-## Support
-
-Helper scripts for maintaining this repo's docs and examples live in [`support/`](support/), and see
-[support/README.md](support/README.md).
-
-### gen-exmpl-1-3.sh
-
-Regenerates the captured transcripts for [Testing the ochid-trailer
-guard](#testing-the-ochid-trailer-guard) by running the two examples against a throwaway init
-fixture and printing the `$ command` + output blocks ready to paste. Details: [Gen Example 1 - 3
-output](support/README.md#gen-example-1---3-output).
-
-## Thoughts for the future
-
-Forward-looking design discussion lives in [`notes/forks-multi-user.md`](notes/forks-multi-user.md):
-forking the dual-repo workspace, multi-user collaboration, multi-line `ochid:` trailers, bot-repo
-size and scaling thresholds, URL-shaped per-user repos for distributed projects. Treat as a design
-reference, not a status doc, and most of what's there is forward-looking, not yet implemented.
-
 ## Contributing
 
-The project's tasks, how to build, test, and install it, are in
-[CONTRIBUTING.md](CONTRIBUTING.md), with what an agent working here reads beyond the agent-files.
-
-The tool's internal structure (module map, the CLI-args / ops-`Context`+`Params` split, the
-subcommand model, and the two in-flight migrations) is described in
-[ARCHITECTURE.md](ARCHITECTURE.md). Start there to orient.
-
-The agent-facing cycle workflow (opening / commits / closing, its recipes, the per-rung flow with
-`cargo xtask validate`, commit description shape, ochid trailers, pushing) is AGENTS.md's
-[Cycle protocol](AGENTS.md#cycle-protocol).
-
-Bot-facing conventions are canonical in [AGENTS.md](AGENTS.md) (hard rules + file map), its
-`agent-data/` satellites, the project's layer [CONTRIBUTING.md](CONTRIBUTING.md), and a
-workspace's local layer `custom.md`, gitignored:
-
-- [Notes file conventions](agent-data/notes.md): Todo format, Reference numbering, Notes references
-  (`[[N]]` citation style), Markdown anchor links, Retiring Done entries, and Chores conventions
-  (section headers / Done entries exact-title rule, content rules, `Commits:` line format).
-- [Prose form](agent-data/prose.md#prose-form): intro + bullets shape for long-lived prose (commit
-  bodies, chores, doc comments).
-- [Code conventions](agent-data/code.md): doc comments on every file / fn / method, `// OK: ...` on
-  `unwrap*` calls.
-
-Task tracking and release details: near-term tasks in [TODO.md](TODO.md), per-release details in
-`notes/chores/chores-*.md`, and notes-specific formatting rules in
-[notes/README.md](notes/README.md).
-
-### No process spawns
-
-vc-x1 runs jj and git through the jj-lib and gix libraries, never by spawning the `jj` or `git`
-binaries, with one temporary exception named below. The ban is enforced, and the exceptions are
-not: there is no allowlist. What exists is
-three things, and it pays to know which is which.
-
-- **The ban is config.** `clippy.toml` lists `std::process::Command::new` under
-  `disallowed-methods`, and `Cargo.toml` sets that lint to deny, so a bare call anywhere fails
-  `cargo clippy`, which `cargo xtask validate` runs.
-- **An exception is an attribute.** Clippy has no way to list permitted sites, so the only grant
-  is `#[allow(clippy::disallowed_methods)]` on the call itself, with a comment naming the entry
-  it claims. Ten sites carry one today.
-- **The register is prose.** The numbered comment at the top of `clippy.toml` names the five
-  kinds of spawn that are permitted and why: the `jj -V` version probe, init's
-  `gh` calls, the test helpers and the CLI tests' launcher, validate and build running the
-  configured commands, and sync's remote look, `git ls-remote` and a `git fetch` that moves no ref. The
-  last is the one spawn of `git`, and is temporary: jj-lib has no query for the commits a
-  remote's bookmarks are on, and the entry closes when it offers one. Nothing checks the
-  register against the attributes. A site with an attribute and no
-  entry passes the build and is a review finding.
-
-To see every granted site:
-
-```bash
-rg '^\s*#.allow.*disallowed_methods' -A 1
-```
-
-jj-lib's own git children, the network legs of fetch, push and clone, are jj-lib's business and
-no lint here sees them.
+This file is for someone who uses vc-x1. How to change, build, and test it is in
+[CONTRIBUTING.md](CONTRIBUTING.md): the tasks, the tests and their fixtures, the manual test
+procedures, and what an agent working here reads. The code's structure is in
+[ARCHITECTURE.md](ARCHITECTURE.md), the rules a cycle follows in [AGENTS.md](AGENTS.md), and the
+work to do in [TODO.md](TODO.md).
 
 ## License
 

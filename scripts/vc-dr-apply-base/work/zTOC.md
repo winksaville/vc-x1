@@ -1,6 +1,6 @@
 # TOC
 
-The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
+The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 

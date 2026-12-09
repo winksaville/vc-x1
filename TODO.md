@@ -5,33 +5,19 @@ Its shape is [Todo format](agent-data/notes.md#todo-format).
 
 The other files are listed in [zTOC.md](zTOC.md).
 
+- [Continuation notes](#continuation-notes)
+- [In Progress](#in-progress)
+- [Waiting](#waiting)
+- [Todo](#todo)
+- [Ideas](#ideas)
+- [Closed](#closed)
+
 ## Continuation notes
 
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-- wink's delegation of 2026-12-07 runs the six prep Todos before **agent-files(proposal): v0.3.1**,
-  reviews waived and nothing pushed: each cycle closed as a trapezoid and landed locally on `main`.
-  **feat: validate names the file its lists come from**, at `0.85.44`, and **fix: rung squash folds
-  into a closed draft**, at `0.85.45`, and **fix: cycle retitle before the opening renames the
-  bookends**, at `0.85.46`, **feat: the rehearsal is a task a user runs**, at `0.85.47`, and
-  **chore: the deprecated commands are deleted**, at `0.85.48`, and **docs: a cycle is a list of
-  commands, each linked to its definition**, at `0.85.49`, its plan reworked on wink's word, the
-  command reference being `--help`, are done: the six prep cycles before the proposal. The next session checks how far
-  the run got, the cycles in `git log main` since `4f77cfab`, `main@origin` still there, and that
-  the installed `vc-x1` is 0.85.43, the publishes by `squash-push -s b` and the install release
-  wink's. `cargo xtask rehearse --bin vc-x1` after the install release rehearses the release.
-- Before `cargo xtask install --release` of 0.85.48 or later: every member still runs `vc-x1
-  validate` or `install`, and three of the four have no `xtask/`, so the plain `vc-x1` refuses their
-  validation until each adopts v0.3.1. The findings are in **chore: the deprecated commands are
-  deleted**'s Deliberation. A draft for the thread that announced the move, wink's to send or not:
-  "vc-x1 0.85.48 retires `validate`, `build`, `run`, `install`, and the `validate-<what>` names,
-  each refused naming its replacement, and `check config` makes `[validate]`, `[build]`,
-  `[install]`, and `[profile.*]` findings. iiac-perf, zc-ring-x1, and the template have no `xtask/`
-  yet, and io-uring-x1 still names `vc-x1 install`, so the adoption of v0.3.1 is the migration, and
-  the plain `vc-x1` stays at 0.85.47 or earlier until it is."
-- Seen in the rehearsal, not fixed: `cycle ladder`'s refusal reads "a commit's title on the cycle's
-  branch match no rung", "matches" meant. For wink: fix it in a cycle, or a Todo.
+_None._
 
 ## In Progress
 
@@ -84,6 +70,23 @@ and promotes what is met ([Opening](AGENTS.md#opening)).
     arises there.
   - Place when unblocked: directly after it.
 
+- **The plain `vc-x1` is installed at 0.85.48 or later.** (wink + agent, 2026-12-07, from **chore:
+  the deprecated commands are deleted**) From 0.85.48 `vc-x1 validate`, `build`, `run`, `install`,
+  and the `validate-<what>` names are refused, and every member still runs `vc-x1 validate` or
+  `install`: iiac-perf, zc-ring-x1, and the template have no `xtask/`, and io-uring-x1 names `vc-x1
+  install`, the findings in that cycle's Deliberation. So `cargo xtask install --release` keeps the
+  plain `vc-x1` at 0.85.47 or earlier until they migrate, the adoption of v0.3.1 being the
+  migration. A draft for the thread that announced the move, wink's to send or not: "vc-x1 0.85.48
+  retires `validate`, `build`, `run`, `install`, and the `validate-<what>` names, each refused
+  naming its replacement, and `check config` makes `[validate]`, `[build]`, `[install]`, and
+  `[profile.*]` findings. iiac-perf, zc-ring-x1, and the template have no `xtask/` yet, and
+  io-uring-x1 still names `vc-x1 install`, so the adoption of v0.3.1 is the migration, and the
+  plain `vc-x1` stays at 0.85.47 or earlier until it is."
+  - Waits on: each member's `.vc-config.md` holding none of `[validate]`, `[build]`, `[install]`,
+    and `[profile.*]`, and its agent-files naming no `vc-x1 validate` or `install`, as `grep` finds
+    them.
+  - Place when unblocked: first, being one install.
+
 ## Todo
 
 Entries are in priority order, the first highest, and reprioritizing is moving an entry. Each is a
@@ -91,717 +94,172 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### agent-files(proposal): v0.3.1
-
-(wink + agent, 2026-10-18, restructured 2026-10-20) Small rule fixes learned by running v0.3.0,
-dead-end cycles defined, and the end of every rung and of Land reshaped, so that what the user
-reviews is what is published. Follows **feat: vc-x1 commit, install, and run-dev**, whose commands
-the rules below name. Each change is a `####` heading holding what is done, and its `#####` holds
-why.
-
-Adopted locally as the draft `v0.3.1-0`, vc-x1's agent-files since **chore: vc-x1 adopts the
-agent-files v0.3.1-0 draft** (2026-11-03), and `v0.3.1-1` since **chore: vc-x1 adopts the
-agent-files v0.3.1-1 draft** (2026-11-04), which wrote in what came after the first draft: **New
-repos start from an adopter's rules**, **At rest leaves the tail for the next push**,
-**Every unpublished rung's ocid is real before it is published**, **The user decides when each side
-commits and publishes**, **Step 8 names the bookends**, and **The user chooses the dev build**.
-`v0.3.1-2`, since **feat: the cycle record returns to TODO.md, indexed by zTOC.md, v0.3.1-2 draft**
-(2026-11-04), adds **The record stays in TODO.md, and zTOC.md indexes it**, and **feat: vc-dr-apply
-takes the active version and offers language skeletons** makes the working copy the default source
-in **New repos start from an adopter's rules**, and **feat: the ladder lives in zTOC.md alone** adds
-**The ladder lives in zTOC.md alone**, the one draft spanning those rungs by wink's call
-(2026-11-04). The entry stays the proposal.
-
-Gathered for the formal proposal (wink + agent, 2026-11-18), the draft at `v0.3.1-15`: the cycle
-after **feat: the project's tasks move to cargo xtask** proposes `v0.3.1` to the family, bare, its
-version the set's, and writes into this entry, each as a `####` change with its why:
-
-- From **feat: the project's tasks move to cargo xtask**, its docs rung's `v0.3.1-16`: the tasks
-  named by `CONTRIBUTING.md` and cited by name, `check` in place of `validate-*`, the review's
-  word saying what follows the commit, the body's pointer as the heading's own line, nested
-  subcommands allowed with `cycle`'s stages flags for chaining, and `zTOC.md`'s TOC linking the
-  todo list.
-- From **feat: one cycle flow, plan, rungs, close**, its docs rung's `v0.3.1-17`:
-  - The stages as subcommands, `cycle plan start|commit`, `close`, `squash`, `land`, `push`,
-    `status`, and `ladder`, beside `rung next|stop|commit`.
-  - The plan a phase of its own.
-  - `(current)` the working copy's alone.
-  - `--ver` running the config's bump at a step's start.
-  - The shape said by the ending stage, the rules **Shape named, count checked** and **A ladder
-    lands as a trapezoid, never squashed** become **One commit or a ladder**, a squashed ladder's
-    agent side re-pointed.
-  - "Every argument is a flag" gone, a positional allowed where it reads one way.
-- **agent-files(proposal): dry runs interleave**, the dry-run convention into `code.md`.
-- **agent-files(proposal): vc-x1 is the interface, jj the engine**, the rule **jj, not git**
-  becoming vc-x1 in a cycle, a reach for raw jj a vc-x1 gap.
-- **A cycle should dogfood its own changes continuously**, every rung running `vc-x1-dev`.
-  - Made by **fix: a local Land leaves both repos on the target**'s rung **docs: a cycle runs its
-    own dev build** (wink, 2026-11-29), strongly recommended rather than required, the entry
-    retired there.
-- `custom.md` is committed or ignored, the user's choice (wink, 2026-11-18): optional, read first,
-  and overriding, the rule saying what it does and not how it is tracked, with a suggestion and no
-  requirement, commit it to share it with every clone, ignore it to keep it private, and a
-  committed one published with the repo, so what is one person's or one machine's stays out of it
-  or the file stays ignored. The family commits it, said in the proposal's thread and each
-  member's `CONTRIBUTING.md > ## Agents`, not the set. Nothing copies it unless asked, `-c`, as
-  `agent-files copy` already does, and vc-x1 commits its own.
-- The set's manifest, "the" list of agent-files (wink, 2026-11-18): the set declares itself as
-  data that travels with it, `file-set.toml` at the set's root (wink, 2026-11-21), each entry a
-  path and a kind. A verbatim file, the kind named so by wink (2026-11-21) where it was "set", is
-  kept identical, diffed, and replaced on copy, `AGENTS.md` and `agent-data/`. A starter is
-  written only when absent, `{name}` filled, never replaced, its shape the set's and its content
-  the project's, `TODO.md`, `zTOC.md`, `CONTRIBUTING.md`, `notes/`, and `LICENSE-*`, the skeleton
-  `vc-dr-apply` writes today. An optional file is copied only when asked, `custom.md`.
-  `agent-files copy` and `diff` read the source's manifest, a project's config only narrowing it,
-  so the set is defined once, where `AGENTS.md`'s Terminology, `agent_files.rs`, and the script
-  each restate it today.
-  - Designed and made by **feat: init copies a file set and finishes what it starts** (wink,
-    2026-11-21), the cycle before this one, which this proposal then carries.
-
-`init --from DIR` and the manifest are **feat: init copies a file set and finishes what it
-starts**'s, the cycle before. Left for the cycle after: `xtask copy` in the same command, retiring
-`vc-dr-apply.sh`, with the agent repo's starters, which want a side in the manifest, from
-**Initialization leaves no bad link**.
-Left for a later proposal: **Durable messaging between projects**, the family's protocol and not
-the set's, and **The family leaves the committed config**, **init and clone take --custom**, and
-**Every repo's .gitignore ignores .claude**, each shaped by those.
-
-Decided at the acquaint of 2026-11-27 (wink):
-
-- The proposal is one commit, the bare `v0.3.1` and this entry's `####` changes with their whys,
-  and every rule change it carries lands first as a cycle of its own, under a Conventional title,
-  each bumping the draft. So a prep entry titled `agent-files(proposal): ...` takes its
-  Conventional title when its cycle opens, as **feat: a link stays on one line** did.
-- `custom.md` is committed: the bullet above holds, and vc-x1's own, gitignored today, is
-  committed by a prep cycle, `AGENTS.md > custom.md` no longer calling it one machine's.
-
-Decided at **chore: the Todo is ordered for agent-files v0.3.1** (wink, 2026-11-29):
-
-- The prep cycles are the `## Todo` entries above this one, in their order, the proposal's commit
-  following the last of them.
-- vc-x1 is the primary tool, so its usage model, consistent and simple, is the agent-files' at one
-  remove, and a cycle that only changes vc-x1's commands is a prep cycle too.
-- **Drop the retired flags, subcommands, and positionals** stays after the proposal.
-- vc-x1 is the default and jj is used when needed: **agent-files(proposal): vc-x1 is the interface,
-  jj the engine** was a prep cycle of this proposal, its open question answered, raw jj allowed
-  where vc-x1 has no command, and is folded in below.
-
-Decided at the Todo's reorder (wink, 2026-12-04):
-
-- Docs are no Todo of their own: what describes a command or the code is written by the rung that
-  changes it, so **docs: code.md states vc-x1's command shape** went into the cycles it cited. The
-  rule is this proposal's, a line of the per-rung flow's step 3 its likely home.
-- A rule change with no code behind it is carried here, the proposal being the one docs cycle, and
-  three entries are folded in, each a `####` change of this entry when it is written:
-  - **agent-files(proposal): vc-x1 is the interface, jj the engine**: the rule **jj, not git** says
-    version-control operations use jj, but in a cycle the user does not and should not use jj. vc-x1
-    carries the model jj does not know, the pair, the scope, the opening and closing, the trailers,
-    and Land, with jj-lib as its engine.
-    - The rule becomes: in a cycle, version-control operations use vc-x1, and a reach for raw jj is a
-      vc-x1 gap, filed as a Todo rather than written into the protocol as a workaround.
-    - Already said in parts: v0.3.1's **Warn rather than refuse** names raw jj as what "the tool exists
-      to retire", and its re-describe rule retires `jj describe`. The bookmark moves by `jj git push`
-      are what is left.
-    - Open: whether read-only jj, `jj log`, `jj st`, and `jj op log` for recovery, stays allowed as
-      inspection and the escape hatch. The agent's suggestion is that it does.
-  - **agent-files(proposal): a term is defined once, at a line's start**: `REV` and `REVSET` were
-    used in the help, the README, and the agent-files and defined in none of them, and a search for
-    either found uses alone. The agent-files have a form for a definition, a line opening with the
-    term and a colon, as `AGENTS.md > ## Terminology` writes "Cycle: ...", and no rule that says so,
-    so a term is defined by whoever thinks of it.
-    - The rule goes in `agent-data/prose.md`, beside "One spelling per term": a term is defined once,
-      in the form `Term: definition` at the start of a line, so `rg '^Term:'` finds the definition and
-      a plain search its uses.
-    - Weighed and left were markers of their own, `Term;`, `Term;;`, and `Term:;`. The prose form bans
-      the semicolon, and the colon at a line's start already marks a definition.
-    - The protocol's terms stay in `AGENTS.md > ## Terminology`, and a term of another subject is
-      defined in the file of that subject, as `REV` and `REVSET` are in `agent-data/jj.md`.
-    - A sweep finds the terms used and not defined, the option values of the help among them, and
-      defines each or names the definition it leans on.
-    - Three words found in **feat: push only publishes** are replaced, not defined, since each is a
-      second name for something that has one: "fold", a squash of the working copy into its parent,
-      "journal", the agent-repo's working copy and the session's files in it, and "restamp", a
-      rewrite of a description to update its `ochid:` trailer. That cycle replaced "fold" in
-      `src/squash.rs` alone, so the code, the help, `README.md`, and `agent-data/jj.md` still hold
-      all three, some in messages the tool prints.
-  - **docs: attributions go, history holds them**: durable text carries who said a thing and when,
-    `(wink, 2026-08-21)` after a rule, `(wink + agent, <date>)` opening a Todo entry, "at wink's
-    word" in a cycle block. jj and git keep who changed a line and when, `jj file annotate` and `git
-    blame` read it, and the marks make each sentence longer and go stale as the text is reworded.
-    - **Solution**, provisional: a rule in `agent-data/prose.md` that durable text carries no
-      attribution, history holding it, and a sweep removing the marks from the agent-files, `TODO.md`,
-      `notes/` outside the frozen history, and code comments.
-      - Decide whether dates go too, or stay where the date is the content, a measurement's or a
-        state's as of then.
-      - A Todo entry keeps where it came from, `(From **<cycle>**.)`, a link and not an attribution.
-      - Answers the continuation notes' question, whether the cycle block's attribution marks return as
-        dates alone, which the cycle that dropped names from new Todo entries left open.
-    - **Acceptance check**: no `(wink`, `wink's word`, or `(wink + agent` outside the frozen history
-      and the closed cycles' records, and `prose.md` states the rule.
-  - The `REV`, `REVSET`, and replaced words of the second are written by **feat: an earlier commit
-    is reworked as a pair, by desc and squash**, which changes the code that prints them, and the
-    third's sweep is this proposal's last rung before its commit, since it touches every file.
-
-Decided at the closing of **feat: cycle ff is the step, land the sequence** (wink, 2026-12-07):
-
-- The proposal is a single-step cycle, cut from where the draft is, `v0.3.1-24`, after the one
-  prep cycle left, **feat: a cycle or a rung is retitled**, the entry above this one. The
-  2026-11-29 decision is reversed: a cycle that only changes vc-x1's commands is no prep cycle, so
-  the `## Todo` entries that stood above this one run after it, in their order.
-- Three are folded into the proposal's one commit, each rule text alone:
-  - **feat: custom.md is committed or ignored, the user's choice**: `AGENTS.md > custom.md` and its
-    rationale say committed or ignored, and whether vc-x1 tracks its own is the cycle's to say.
-  - **fix: a review validates the format and the lints once**: the per-rung flow's step 5 says when
-    the full `validate` runs, the option picked there.
-  - The commit body's solution list, the local trial in `prose.md`'s Commit-body form, kept or
-    dropped.
-- The set still names `scripts/vc-dr-apply.sh`, whose retirement is **feat: a workspace made by init
-  --from is a set, and vc-dr-apply retires**, after the proposal: the Terminology's Set says `init
-  --from` is the way a repo starts and the script remains, a sentence, the retirement v0.3.2's.
-- The proposal's work is mostly reconciliation: each `####` change here checked against the files
-  as they stand, what later drafts overtook dropped, and the attribution sweep above folded into
-  the one commit or left for after, the cycle's to decide.
-
-Revised at **docs: a fix is reviewed before its squash** (wink, 2026-12-07):
-
-- Six prep cycles run before the proposal, the entries above this one, though four change only
-  vc-x1's commands: **feat: validate names the file its lists come from**, **feat: the rehearsal
-  is a task a user runs**, **chore: the deprecated commands are deleted**, so v0.3.1 carries no
-  deprecated command, **docs: a cycle is a list of commands, each linked to its definition**,
-  since it changes what the set carries, and **fix: rung squash folds into a closed draft** and
-  **fix: cycle retitle before the opening renames the bookends**, the tool's gaps in the flow the
-  proposal states (wink, 2026-12-07). The draft is `v0.3.1-25` from that cycle,
-  which made a fix's diff read before its squash.
-- Close-out step 2 already says a published rung title and the bookend pair keep their names on a
-  retitle, so `cycle retitle` is a line the proposal may add there.
-- zc-ring-x1's agent directory is still `.claude`, renamed to `.agent-session` as it adopts v0.3.1,
-  not before (wink, 2026-12-07): `repo rename zc-ring-x1/.claude .agent-session`, its
-  `.claude/settings*.json`, `.gitignore` line, and former remote name `winksaville/zc-ring-x1.claude`
-  wink's call then.
-
-#### Never rename
-
-- The package keeps its plain name throughout a cycle: Opening step 6 and Land step 1 go, and
-  `versioning.md` Dev artifact name is rewritten around the `[install]` table and the dev root.
-- Land step 4 becomes `vc-x1 build`, a `vc-x1 run -- -V` smoke check, and `vc-x1 install`.
-- Fast and full then differ only by `-- --include-ignored`, the fourteen `dr1_*` tests, and are
-  identical once **dr-1 is built in Rust** drops their `#[ignore]`. What fast becomes is decided
-  then.
-
-##### Why: never rename
-
-The rename's restore at Land changes the closing after its review, by a squash into a pushed
-commit, and Land step 4 names no command.
-
-#### A local commit pair before every push
-
-- Per-rung flow steps 8 and 9 merge, since `commit` pushes what it commits: on the description
-  review's go, `vc-x1 commit -s b --title --body` makes the pair and publishes it. With `--no-push`,
-  or `[commit] push = false`, it keeps the pair local for a look at the commit itself, description
-  and diff together, by `vc-x1 show -s both @-` or gitk, and `vc-x1 push -s b` publishes it after.
-  A fix is edited and folded by `vc-x1 squash -s b`, a description fix by `squash -s b --title
-  --body`.
-- A commit made by hand, a draft below `@` with no description, is described in place by `vc-x1
-  commit -s b -r REV --title --body`, its trailer stamped and its partner made, never by `jj
-  describe`, and `--bookmark` moves the cycle's bookmark onto it past any nearer one.
-- Step 6's work review stays ahead of it.
-- Committing vs pushing is rewritten, `vc-x1 commit` committing both repos, `squash` continuing
-  a rung, and `vc-x1 push` publishing, and `jj.md`'s vc-x1 push section follows.
-- Re-describing: the rule becomes never by hand and never on a published commit, since the pair
-  carries trailers from the start and `squash --title --body` is the sanctioned re-describe.
-
-##### Why: a local commit pair
-
-The last closing's review came after its push, so a change meant a remote rewrite and a
-squash-push in both repos. Made as a pair, both trailers are known at commit and push carries no
-description, so the reviewed commit is the published one. The work review stays first so a
-description is not rewritten while the work still moves.
-
-#### The scope flags in the rules
-
-- **feat: every required argument is a positional** (2026-11-28) made `-s` optional with a
-  default, the agent-files still naming it on every invocation, and each required value a
-  positional, the bookmark verbs and `trailers update` among them, so the items below stand as the
-  invocations' history, the forms they name now refused. Its landmark's `## Closed` holds the
-  decisions.
-- Every `vc-x1` invocation in the agent-files carries its scope: `sync -s b` at the sync points,
-  `commit -s b`, `squash -s b`, `push -s b` in the per-rung flow, and `squash-push -s a` for the
-  user's squash-push, replacing `--scope=both` and `-R <agent-dir>`.
-- Every argument is a flag, no positional: `commit -r REV`, `push -r REV --bookmark NAME`, and
-  `squash-push --bookmark NAME`. The rule itself goes in **feat: one cycle flow, plan, rungs,
-  close** (wink, 2026-11-21), these commands' flags staying. Step 9's `vc-x1 commit -s b --title
-  --body`, At rest's `squash-push -s a`, and `jj.md`'s vc-x1 push section's opening were brought
-  current in this copy by **feat: push, commit, and squash-push take flags only**, the invocations
-  alone, the Committing vs pushing rewrite still this proposal's.
-- The rest of the commands too, by **feat: the other commands take flags only**: `versioning.md`'s
-  adoption names `agent-files copy --from` and `diff --from`, and `hooks.sh`'s guard test names
-  `install --dev`, `build-dev`, `install-dev`, and `run-dev` being `build`, `install`, and `run`
-  with `--dev` now. A rule that says `install-dev` says `install --dev`.
-- And then by profile, by **feat: build, install, and run take --profile**: `--dev` retired to
-  `--profile dev`, so `hooks.sh`'s guard test names `install --profile dev`, and a rule that says
-  `install-dev` or `install --dev` says `install --profile dev`. The `[build]` and `[install]` keys a
-  rule might name are `commands`, `dir`, and the `[profile.<name>]` tables.
-
-##### Why: the scope flags
-
-`-s` is required on the write commands and `sync` once **feat: vc-x1 commit, install, and run-dev**
-lands, so the rules' invocations must carry it or fail.
-
-#### The closing is a trapezoid or linear, and converts
-
-- A multi-step cycle closes as a trapezoid by default or as linear on request, the closing commit
-  carrying the shape, so nothing is reshaped at Land.
-  - `vc-x1 commit --closing <BM|REV>`, naming the cycle's tip, onto the trunk, `--land`'s bookmark
-    or `[cycle] trunk`, `main` when absent, makes the closing in the shape `--shape
-    <trapezoid|linear>` names, else the `.vc-config.md` key `[cycle] closing-shape`, else
-    trapezoid, and prints which decided.
-  - Trapezoid is the merge of the trunk and the ladder's tip. Linear is a plain commit on the
-    ladder, so the trunk carries one commit per rung, the shape the rules called keep separate,
-    renamed.
-  - The key is the project's preference, so each adopter sets its own, and one that sets nothing
-    keeps the trapezoid.
-  - Either converts to the other while the closing is a draft, before Land, by re-parenting the
-    same closing: its change id, trailer, and, with the trunk unmoved, its tree are kept.
-- Land is sync, then `commit --closing <BM|REV> --land [TRUNK]`, the fast-forward and the push,
-  then `vc-x1 install`. To test the closing before it is published, it is made without `--land`,
-  its release build, the candidate, installed off the PATH by `vc-x1 install --dir <DIR>` and
-  tested by its path, and the candidate lands it, `<DIR>/vc-x1 land -s b --onto <TRUNK>`, and
-  installs itself, `<DIR>/vc-x1 install`. The fast-forward lands the tree tested, so `cmp
-  <DIR>/vc-x1` with the installed binary finds no difference, and the plain `vc-x1` is replaced
-  only by what is on the trunk. The bookmark deleted is the one `--closing` names, or for a revision its
-  current or nearest parent bookmark above the trunk, several refused with the list, and the
-  branch's other bookmarks are left and named as merged. The trapezoid recipe goes,
-  Close-out step 5 keeps the user's choice, the key its default, and carries it out by the flag,
-  and `jj.md` Close-out shapes names the two shapes and why squash is not a shape.
-
-- The shape's name: with one rung the figure is a triangle, wink's observation (2026-10-20), so
-  "trapezoid" names one case. The tool calls the operation `merge` and the result the merge
-  close-out, and the rules' text could follow. `commit --closing` merges into the trunk as it is
-  now, a bookmark read where it points, so a `main` that moved during the cycle no longer stops Land
-  for a rebase. A linear closing cannot join a moved trunk without rewriting the reviewed ladder, so
-  its Land refuses one.
-
-##### Why: a trapezoid by default, linear on request
-
-The trapezoid keeps every rung reachable while `git log --first-parent` reads one commit per cycle,
-and it joins a moved trunk. Some prefer a straight history, which linear gives, and the choice is
-made at the closing, so the shape is in the commit that was reviewed rather than a reshape at Land
-made after it. Converting is cheap while the closing is a draft, so the choice is never final
-before Land.
-
-#### A cycle's shape is its branch's commit count
-
-- [Cycle shape](AGENTS.md#cycle-shape)'s "A ladder that shrinks to one rung still closes as a
-  ladder" goes: a branch with one commit above the trunk, the opening alone, is a single-step cycle,
-  and `commit --closing <BM|REV>` finalizes that commit in place, the bare cycle title replacing the
-  opening's, while more commits get the closing commit. Every closing names its tip, by the cycle's
-  bookmark or a revision, `@-` the common one, and the count reads the branch, so there is no bare
-  form, and `--dead-end` always makes the closing commit.
-- Any commit on any line closes: a tip that is not `@-` is closed by a detour, `@` moving onto it
-  and returning after, and the commits above it stay as they are.
-- A parent wrong after the fact is fixed with `vc-x1 reparent`, never by closing again.
-- Every cycle starts with `commit --opening`, a single-step cycle included: its bookmark is created
-  and pushed at the trunk, and its one commit begins as the opening, the work squashed into it. So
-  Opening step 2, the bookmark's creation and publication by `jj git push`, is `commit --opening`'s,
-  and the step names it.
-- The closing's title and body may be left out: the cycle title is read from the opening, and the
-  body comes from `.vc-config.md`'s `[closing] body`.
-
-##### Why: the commit count
-
-The tool tells the shapes apart by counting, with no title to read, and a cycle need not decide its
-shape before its first commit: it is single-step until a second commit makes it a ladder.
-
-#### A commit body is two plain paragraphs
-
-- The problem, then the solution opening "Solution:", ending with the pointer to the record where
-  it is at that commit, "See details in TODO.md.", no bullets, and the rung subsection the full
-  account: the entry **A commit body is an intro and a pointer to the record** in `## Todo`, its
-  rule, specimens, and
-  subsection change. The bookends stay pointers, "Opens the cycle ..." and "Closes the cycle ...",
-  with the same pointer after them.
-- Decided here: the solution's list, a local trial since **feat: a rung is reviewed as a local
-  commit, its version naming it** (wink, 2026-12-06), the sentence followed, when the commit does
-  several things, by a list of them, a few words an item, in the same `--body`. Kept to v0.3.1 if
-  that cycle likes it, then made final or dropped, `no bullets` above going with it.
-
-##### Why: two paragraphs
-
-A `git log` reader gets what was wrong and what was done in two sentences, and the breakdown is
-written once, in the record, rather than twice.
-
-#### Ladder labels from `[0]`
-
-- `notes.md` and the `cycle-model.md` specimen number the ladder's reference labels from `[0]`.
-
-##### Why: labels from zero
-
-Each label then equals its rung's version suffix.
-
-#### A rung may run the acceptance check
-
-- Close-out step 1 says a rung may run it and the closing records the result.
-
-##### Why: a rung may run it
-
-Some checks run only mid-ladder, as in **fix: a missing fixture fails instead of passing**.
-
-#### Dead-end cycles defined
-
-- A cycle abandoned after its opening pushed still closes and lands. Its closing, titled with the
-  cycle title plus " dead-end closing", keeps what is worth keeping, reverts the rest, and records
-  what was tried, why it stopped, and what replaces it, then lands as a trapezoid like any closing.
-- The title cap does not bind the suffix (wink, 2026-10-20).
-- In `AGENTS.md` Close-out, `jj.md` Close-out shapes, and `prose.md`'s bookend titles.
-- Open: whether a dead end's Land releases its bare version or reverts to the last release.
-- First run: **test: the tests build the dr-1 fixture**, closed 2026-10-20.
-
-##### Why: dead ends land
-
-The cycle's agent-repo commits are on `main` and their `ochid:` trailers name its work-repo rungs,
-so dropping the bookmark would leave them naming nothing, and landing keeps every rung reachable.
-
-#### Only push publishes
-
-- A bare `vc-x1 commit`, with or without `--land`, and `vc-x1 land`, which is exactly like it, are
-  local and need no approval. `vc-x1 push`, exactly like `commit --push`, publishes and needs approval
-  unless `--yes`, wink's (2026-10-30). `squash-push` publishes too.
-- `[commit] push` goes, so no workspace setting changes what a bare `commit` does.
-- `land --push` and `commit --land --push` publish in one step, as `commit --push` does, and delete
-  the published bookmark on `origin`, built in **feat: improve trailers**.
-- Open: the approval's mechanism. We think it is the Bash hook sending what publishes to the
-  permission prompt, since an agent can type `--yes` as easily as anything else. And a bare Land's
-  deletion of a published bookmark, which is itself publishing, so `land` deletes the local one and
-  `delete-bookmark` the remote one today, wink's preference being that `push` does.
-
-##### Why: only push publishes
-
-A local commit can be reworked and a push cannot easily be taken back, so the safe act is the one
-done by doing nothing, and publishing has one place to gate.
-
-#### A cycle stays local until its Land
-
-On trial, from **feat: improve trailers**, wink's (2026-10-30), and the cycle of record if
-that cycle's Land works. A new cycle type, for every cycle and not that one alone.
-
-- Every commit is the work half alone, made and kept local: `commit -s w`, the opening's bookmark
-  created and not pushed. The agent `@` is neither committed nor pushed before the Land, so
-  its change id holds for the whole cycle.
-- The work review stays on every commit. The description review goes, wink's (2026-10-30), since a
-  local description can still be changed before the Land. Approval per push reduces to one go, the
-  Land's.
-- The Land commits the agent `@` first, one `ochid:` per work commit, sets each work commit's `ocid:`
-  to its SHA and each `pcid:` to its parent's new SHA, trees unchanged, all on the machine. `push -s b --bookmark <TRUNK>` then pushes
-  the agent repo first and the work repo after. It folds nothing into the agent commit, so the SHA
-  every `ocid:` names holds, and what arrives after it rides the next cycle's agent commit.
-- Each rung's `ochid:` is the same agent change, so it stays right when the Land commits it, and only
-  `ocid:` and `pcid:` are written then.
-- No `squash-push -s a`: At rest's item 2 goes, and "clean" means the work `@` is empty, the agent's
-  `@` being the session's data and no finding, as [Acquaint](AGENTS.md#acquaint) says.
-- A single-step cycle is the same with one commit.
-- A rung that changes the code ends with `vc-x1 install --profile dev`, after validate, wink's
-  (2026-10-30), so the next rung runs the code just reviewed.
-- The sections it rewrites: Opening step 2, the per-rung flow's step 9, Committing vs pushing, At
-  rest, Before any push, and Land. It replaces **A local commit pair before every push** above, a
-  rung no longer making a pair, and Every cycle starts with `commit --opening` holds with the
-  bookmark local.
-- Open:
-  - One machine: a local cycle cannot move between machines or survive a lost disk. We think an
-    explicit backup push of the work bookmark answers it, and that runs into the rule that what is
-    published names nothing unpublished, and into the Land rewriting those commits.
-  - Shared repos: **Cycles in a shared repo, by fork and pull request** needs a branch pushed before
-    anything lands, so stamping and publishing are separate steps of the Land.
-  - One large agent commit: a cycle's whole transcript in one commit nears the limit **fix: snapshot
-    fails on a file the size limit refused** dealt with, and `lookup` gets less precise per rung.
-  - The published form: publishing per rung stays for a cycle someone wants visible while it runs,
-    so this is the default and not the only form.
-
-##### Why: local until the Land
-
-The Land is where the decision is, so one approval belongs there. Nothing published can name a rung,
-so reshaping a ladder costs nothing, and the agent commit made first lets every commit link to it, a
-SHA included. The first cycle run this way changed its ladder several times at no cost.
-
-#### Work commits link by URL
-
-From **feat: improve trailers**, wink's (2026-11-01). In [ochid
-trailers](agent-data/jj.md#cross-repo-linking-ochid-trailers), and **No hand-written trailers** with
-it, which now names `vc-x1 commit`:
-
-- `ochid: <chid>` is the partner's change id in the other repo, a bare id on both sides. Published
-  `/<chid>`, `/.claude/<chid>`, and `<repo-url>#<chid>` stay valid.
-- A work commit also links by URL: `ocid: <agent-repo-url>/commit/<sha>` the agent commit, and `pcid:
-  <work-repo-url>/commit/<parent-sha>` each parent, one line per parent in parent order, the trunk first
-  on a trapezoid. An agent commit carries `ochid:` alone, so the work-repo is the root of the record.
-- The URL is from `origin`, normalized to https, or `file:///<path>` for a local one. `--no-url-trailer`
-  leaves the links out.
-- The agent commit is made first. `commit -s b` then stamps its real SHA, and `commit -s w` stamps
-  `.../commit/xxxx` until a push or a Land makes it. Nothing folds into a commit an `ocid:` names, so `squash` and `push`
-  leave it, and the journal rides the next agent commit.
-- The count is per agent commit, one `ochid:` per work commit it covers, so a local cycle's Land makes
-  one agent commit naming them all.
-- A trailer `vc-x1` does not stamp is kept on a rewrite, so `custom.md` may add its own.
-- `vc-x1 trailers update` moves a range of commits to today's form, and a Land refreshes the links
-  by the same pass.
-
-##### Why: work commits link by URL
-
-An `ochid:` always means the other repo, so a label or URL in it told a tool nothing, and a change id
-survives a rewrite where a URL can go stale. Keeping the URLs on the work commit makes the work-repo
-the durable root: lose the agent-repo and only context goes. A commit cannot hold its own SHA, so a
-parent's is what names the work-repo at a real commit, and it still says where a forked commit came
-from.
-
-#### A local cycle's record may be reworked
-
-- [Cycle-record](AGENTS.md#cycle-record) gains: while a cycle's work commits are local and its agent
-  `@` is neither committed nor pushed, an earlier commit's record may be reworked. By default it is
-  unnecessary, a later rung revising the record, and it is permissible when the error is significant,
-  a word left to the judgment of whoever is reading, with no test fixed, wink's (2026-10-30).
-- A reworked commit's tree is validated again, since no validation saw it.
-- Once published, Never amended and Re-describing hold as they do. No backfill keeps its own subject,
-  that a rung carries no `[[N]]` placeholder, no SHA, and no version.
-
-##### Why: reworking is permitted and not expected
-
-Nothing published names a local commit, so a rework breaks no link. Each commit's ladder is the plan
-as it stood then, and seeing it change has value, so reworking stays the exception.
-
-#### Warn rather than refuse
-
-- Open, asked and unanswered (2026-10-24): wink's principle "warn rather than refuse", for a check
-  whose failure may be a legitimate shape rather than a mistake, possibly a rule in
-  `agent-data/code.md` beside the unwrap alert.
-- Its uses so far, in `commit`: a title ending " closing" without `--closing` is warned about, a
-  draft below `@-` and a closing with no bookmark are kept local with a line saying why, and a
-  closing is never refused for an empty `@`.
-
-##### Why: warn rather than refuse
-
-We think a refusal of a legitimate shape sends the user to raw `jj`, which the tool exists to
-retire, where a warning names what was done and leaves it reviewable before the push.
-
-#### Continuation notes go in the closing
-
-- Close-out step 7's notes are written before the closing commit, which carries them, so the
-  work-repo is clean from the Land on and At rest's "both `@` empty" holds at the restart. A fact
-  known only after the Land is not written: the note names what the next session checks, `main`
-  at the closing, the bookmarks gone, the installed version's commit, and machine-local evidence,
-  a `cmp` or the Land's output, lives in the agent-repo, published by the user's `squash-push -s
-  a` after `/exit`. Provisional, on trial from **feat: vc-x1 land**.
-
-##### Why: notes in the closing
-
-Notes written after the Land have no clean home: a commit after it puts a non-cycle commit on the
-trunk after the hard stop, and a squash into the closing rewrites the landmark just landed and
-verified. The cost, notes written before the Land they describe, suits a close-out.
-
-#### The exit-status rule is one form, and hooks guard it
-
-- Working practices' Exit status becomes one form, the command under test bare and last, `set -o
-  pipefail` first when piped, and the Rules index lists it and One command per invocation.
-- The set carries its Claude Code hooks, `agent-data/bash-guard.sh`, `bash-allow.sh`, and
-  `inhibit-sleep.sh`, with `agent-data/hooks.sh check|install|test`. Acquaint gains a step 2,
-  Hooks, the check, the install the user's.
-- `bash-allow.sh` names this family's commands and `inhibit-sleep.sh` needs systemd, so an adopter
-  may carry other hooks, and `hooks.sh`'s lists are its own. From **feat: a hook enforces the
-  shell rules**.
-
-##### Why: hooks guard the rule
-
-The rule was broken through a whole session with nothing failing, and a deny at the moment of the
-slip is the one fix that does not rely on remembering it.
-
-#### Land is the sequence, and `vc-x1 land` its integrate step
-
-- Land stays the rules' word for the whole sequence that makes a cycle permanent: sync, integrate,
-  install. `vc-x1 land` names the command alone, its integrate step: `--onto` fast-forwarded and
-  pushed and the cycle's bookmark deleted, with no sync and no install. A rule writes "Land" for the
-  sequence and `vc-x1 land` for the command, and never one for the other.
-- Land is onto the trunk, `[cycle] trunk`, `main` when absent, where the rules now assume `main`:
-  Terminology, Sync's "Land syncs", Close-out step 6, and `jj.md`'s Land.
-- `vc-x1 land --onto` a bookmark that is not the trunk, a stack of cycles landing together, is the
-  command and not the sequence: nothing is installed, and the cycle is permanent only when it
-  reaches the trunk.
-
-##### Why: two names for two things
-
-`vc-x1 land` integrates onto any `--onto` and leaves the install to `vc-x1 install`, while the rules'
-Land also installs and assumes `main`, so a reader of either takes the word to mean what the other
-does. Installing only from the trunk keeps the rule above, that the plain `vc-x1` is replaced only
-by what is on the trunk.
-
-#### Scratch files have a durable sibling
-
-Wink's (2026-11-02). Where a thing goes is decided by whether it can be reproduced:
-
-- `tmp/`: disposable, cleared at any time.
-- `tmp-durable/`, gitignored beside it: what we would rather not lose and can reproduce, the index of
-  **lookup builds an index that correlates the two repos** being the example.
-- `notes/`: what must last, committed and pushed. It holds no pointer into `tmp-durable/`.
-- Code set aside: a jj commit with a local bookmark, so either of us can address it, never a patch
-  file. Unplanned work's "sets those edits aside as a patch" changes to this, and the bookmark is not
-  pushed.
-- Working practices' Scratch files says so, and the set's `.gitignore` guidance gains the line.
-
-##### Why: a durable sibling
-
-`rm ./tmp/*`, wink's cleanup, took two set-aside patches a continuation note still named, we think on
-2026-10-30, and another took three trial scripts on 2026-11-02. A commit survives a cleanup and rebases
-with the work, where a patch's context moves. An index costs a rebuild to lose, so it stays out of
-`tmp/`, and being reproducible it needs no commit.
-
-#### New repos start from an adopter's rules
-
-- This cycle writes `scripts/vc-dr-apply.sh`, which applies vc-x1's set and skeletons to a bare
-  dual workspace, **vc-dr-apply.sh applies vc-x1's rules to a dual workspace**, and the
-  Terminology's "template repository is still to come" becomes that: a new repo starts from an
-  adopter's set.
-- The source is the adopter's working copy by default, what it has not committed included, and
-  `--landed` takes its trunk's, wink's (2026-11-04) in `v0.3.1-2`, where `-1` said committed and
-  landed.
-- Its acceptance check includes making the repo exploring the io_uring interface with the script,
-  from vc-x1's `main` after the Land, so the first repo made from v0.3.1 is its test.
-
-##### Why: an adopter's rules
-
-vc-x1 carries the set already, so a template repo is a second copy to keep in step. The working
-copy by default, since the rules being worked on are what a test repo is made to try, and `wt6`
-got `v0.3.0` from `main` when `v0.3.1-2` was the one in use, wink's finding (2026-11-04).
-
-#### At rest leaves the tail for the next push
-
-- Once a work commit's `ocid:` names the agent commit's SHA, that commit is frozen: squashing the
-  session's tail into it changes its SHA, and every `ocid:` naming it dangles. So At rest's second
-  step, the user's `vc-x1 squash-push -s a`, goes. What the transcript gains after the final push,
-  the push's tool result, the "Published", a recap, stays in the agent `@`, and the next push commits
-  it as a commit of its own.
-- push's agent half never folds the journal into a commit a work commit's `ocid:` names.
-
-##### Why: the tail stays
-
-A squash after the push rewrites the commit the links point at, wink's finding (2026-11-03).
-
-#### Every unpublished rung's ocid is real before it is published
-
-- `vc-x1 push -s b` commits the agent `@` and pushes it, then rewrites every unpublished work commit's
-  `ocid:` to that commit's SHA and its `pcid:` to its parent's, oldest first, each tree checked
-  unchanged, as `vc-x1 trailers update` does, and then publishes the bookmark, one command doing all
-  of it. It replaces "each agent commit's SHA is carried by exactly one work commit, the last it
-  names" in the cycle **feat: close, land, and push compose with testing**.
-- `v0.3.1-1` writes it as the three commands that do it today, `commit -s a --covers`, `trailers
-  --update`, and `push -s b`, and one command doing all three, its own name and not an overloaded
-  `push`, wink's preference (2026-11-03), as proposed and not built.
-
-##### Why: every link resolves
-
-A rung left at `xxxx` links nothing, and rewriting commits no one else has, their trees unchanged,
-costs only their SHAs, wink's (2026-11-03).
-
-#### The user decides when each side commits and publishes
-
-- **A cycle stays local until its Land** becomes the default and not a rule: the user decides when
-  the agent side is committed and when either side is published, at any rung, for a backup, a move
-  between machines, or someone else to see it, and every push still takes its own approval.
-- Any mix of work and agent commits is valid, N:M, wink's (2026-11-02), 1:1 and N:1 the common ones:
-  `commit -s b` makes a 1:1 pair, `commit -s w` rungs then `commit -s a --covers <REVSET>` or the Land
-  make N:1, and several agent commits naming one work commit make 1:M. The rule is the links, not the
-  ratio: a work commit's `ochid:` names each agent change it pairs with, an agent commit's names each
-  work commit it covers, and an agent commit whose SHA an `ocid:` names is never folded into.
-- Its "no `squash-push -s a` or `commit -s b` before the Land" goes, and "approval per push reduces
-  to one go, the Land's" with it.
-
-##### Why: the user decides
-
-The user is always in control, wink's (2026-11-03): the per-rung pairs came first, the local cycle
-after, and neither is the only shape, so the rules say what each shape needs rather than choosing one.
-
-#### Step 8 names the bookends
-
-- The per-rung flow's step 8 names `--opening` for the opening and `--closing <BM|REV>` for the
-  closing beside the plain `commit -s w`.
-
-##### Why: the bookends
-
-The `wt5` agent opened and closed by the step without tripping, wink's finding (2026-11-03), but a
-step that names one form leaves the other two to be found elsewhere.
-
-#### The user chooses the dev build
-
-- `versioning.md`'s **Run your own build** becomes **Which build runs**: when the dev build is newer
-  than the plain name, the session asks whether to run it, and otherwise runs the plain name.
-
-##### Why: the user chooses
-
-A dev build left from an earlier cycle is older than the plain name installed at its Land, and
-running it by rule runs stale code, wink's (2026-11-04). In the agent-files rather than `custom.md`,
-since a default is simpler than an exception.
-
-#### The record stays in TODO.md, and zTOC.md indexes it
-
-- The trial's files retire, [Retired record files](notes/README.md#retired-record-files), and the
-  cycle-record and continuation notes stay in `TODO.md`, as the agent-files said all along.
-- `zTOC.md` is new, in [zTOC format](agent-data/notes.md#ztoc-format), which `notes.md` adds. The
-  Terminology, the Cycle-record's Life, and the Close-out name it, and `vc-dr-apply.sh` ships its
-  skeleton.
-- In `TODO.md` the ladder's references were `[0]` to `[49]` and the rest started at `[50]`, which
-  **The ladder lives in zTOC.md alone** made moot, its references leaving `TODO.md`.
-- `vc-x1 commit --closing` moves the block within `TODO.md` and resets the ladder, with no
-  `[record]` table.
-
-##### Why: one record file and an index
-
-Why the trial's files retire is in their entry, wink's (2026-11-04). A default is simpler than a
-table naming files, and a ladder that owns its numbers moves without renumbering.
-
-#### The ladder lives in zTOC.md alone
-
-- The ladder, each rung with its marker, is `zTOC.md`'s one copy, linking across to the rung
-  subsections, which a `#### Rungs` heading holds in the In Progress block, in [The In Progress
-  block](agent-data/notes.md#the-in-progress-block) and [zTOC
-  format](agent-data/notes.md#ztoc-format).
-- Its links are inline, `- N (marker) [<title>](TODO.md#<slug>)`, the version suffix and the marker
-  first so they read down their columns, wink's (2026-11-04), and it is one list with no `#
-  References` beside it, and **Ladder labels from `[0]`** no longer applies.
-- The per-rung flow marks and flips it there, the opening writes it in place of the last cycle's,
-  the closing keeps it so the landmark holds it, and acquaint reports from it. `vc-x1 commit
-  --closing` no longer touches `zTOC.md`.
-
-##### Why: one ladder that can be clicked through
-
-Two copies kept in step by hand drift, and zed's markdown preview follows a link to another file but
-not one within the same file, so only `zTOC.md`'s could be followed, wink's (2026-11-04).
-
-#### The project's layer is CONTRIBUTING.md
-
-- `AGENTS.md` gains `## CONTRIBUTING.md` and its rule: a committed `CONTRIBUTING.md`, required
-  beside `TODO.md` and `zTOC.md`, holds the project's tasks, `## Tasks`, and what its agents read,
-  `## Agents`, read at acquaint after `custom.md`, which overrides it. The two headings are fixed,
-  so the agent-files link them, and `vc-dr-apply`'s base skeleton starts one. Added in the draft `v0.3.1-15` by **docs:
-  CONTRIBUTING.md names the project's tasks**.
-
-##### Why: what every clone needs is committed
-
-`custom.md` is gitignored, so what a project asked of every session was lost on a fresh clone, a
-session on fwlaptop unable to send a message (wink, 2026-11-16), and the agent-files cannot name one
-project's commands.
-
-#### Not in it
-
-Each run on its own:
-
-- A rung inserted before pushed rungs: a `jj.md` recipe, once **lookup is tested on a reordered
-  ladder** has its results.
+### chore: jj-lib and the other crates are upgraded
+
+(wink + agent, 2026-12-09.) vc-x1 links `jj-lib = "0.46"` and the installed `jj` is 0.46.0, and jj
+is at 0.48.0, wink's report. The other crates have newer releases too, `cargo upgrade` to take
+them. Both are likely to break the build, and a cycle of its own takes them, first after
+**agent-files(proposal): v0.3.1** lands.
+
+- **jj-lib first, alone**: two minors of a library that promises no API stability, so the port is
+  its own rung, validated before anything else moves.
+- **gix follows jj-lib**: `gix = "0.88"` is pinned directly, and where our gix types cross into
+  jj-lib's calls the pin is the version jj-lib 0.48 uses, not the latest, so it is set by hand and
+  left out of `cargo upgrade`. To be checked.
+- **Then the rest**: `cargo upgrade`, `xtask/Cargo.toml` with it, the incompatible bumps taken a
+  crate at a time so a failure names its crate.
+- **The jj binary last**: vc-x1 refuses to run when `jj -V` disagrees with its jj-lib, so the port
+  is validated while the binary is 0.46, the binary is upgraded, and the cycle ends on the new dev
+  build. Until its Land and install release, the plain `vc-x1` takes `--allow-jj-mismatch` on
+  every call, in the test workspace and every other project on the machine.
+- **To be checked first**: whether a repo written by jj-lib 0.48 is read by a 0.46 binary, tried
+  in the test workspace before a ported build touches the live one.
+
+### Drop the retired flags, subcommands, and positionals
+
+(wink + agent, 2026-11-03, updated 2026-12-07 at the opening of **agent-files(proposal):
+v0.3.1**) A retired spelling is kept as a hidden argument so it is refused naming its
+replacement, and clap's completion offers a hidden argument once its prefix matches nothing
+visible: `vc-x1-dev init --use<TAB>` completed the retired `--use-template`. vc-x1 has no users but
+wink, so a fix-it no longer pays for the argument carrying it, and every one goes, right after the
+proposal. The refusals of the task commands are what a member that types `vc-x1 validate` reads
+while it migrates, so this runs once the members have adopted v0.3.1, with the Waiting entry **The
+plain `vc-x1` is installed at 0.85.48 or later**, its condition this one's.
+
+- Subcommands, `rg -n 'Old\b|RetiredArgs' src/main.rs`: `validate`, `build`, `install`, `run`, and
+  their `-dev` forms, retired at 0.85.48; `validate-agent`, `validate-desc`, `validate-config`,
+  `validate-anchors`, `validate-todo`, and `validate-bot`; `bot-session`; `open` and `land`, now
+  `cycle`'s; and `move-bookmark` and `delete-bookmark`, now `bookmark`'s. `check::RetiredArgs` and
+  `retired_task` go with the last of them.
+- Flags, `rg -n 'retired_flag|hide = true' src`: `init --por`, `config --validate`, and those
+  `retired_flag::refuse_any` names in `merge`, `clone`, `lookup`, and `bot_session`, with
+  `options_flags/retired_flag.rs` once nothing calls it.
+- Positionals, `rg -ln 'value_name = "RETIRED"' src`: the hidden `RETIRED` one in each file it
+  lists, the rev and count pair `list`, `desc`, `chid`, and `show` share through
+  `options_flags/common_args.rs` among them, with `options_flags/retired_positional.rs` once nothing
+  calls it.
+- The `bot` value of `--scope`, refused as `agent`'s old name.
+- Each goes with its refusal, its tests, and what the help, the README, and `CONTRIBUTING.md` say of
+  it, the README's **Retired: the task commands** section among them, and a typed one gets clap's
+  "unrecognized subcommand" or "unexpected argument".
+- Not retired, so they stay: `agent-session`'s `--no-<item>` negations, hidden to keep its help
+  short, the `--scope` values a command does not take, hidden per command, and any other `hide =
+  true` the search finds that refuses nothing.
+
+### feat: init creates a project's repos by a configured command
+
+(wink + agent, 2026-12-08, from **agent-files(proposal): v0.3.1**) `init` creates a project's
+remotes only on GitHub, by `gh repo create`, and `repo rename` renames them only there. On any
+other host the user creates the two empty repos first, `<name>` and `<name>.agent-session`, and
+gives `init` the one URL, which works today and the README says.
+
+- An account in the user config names the command that creates a repo, its owner and name filled
+  in, run once for each of the two names: `gh repo create` for GitHub, the default, `glab repo
+  create` for GitLab, `tea` or `fj` for a Forgejo or Gitea host. As `[version] bump` is the
+  project's own command, so each host's CLI keeps its own sign-in and vc-x1 holds no token.
+- `repo rename` takes a configured command the same way, or stays GitHub's and says so.
+- GitLab creates a project on a push to a path that does not exist, so it may need no command:
+  tried against gitlab.com first.
+- Weighed and left: a GitHub library in place of `gh`, since the calls are three and the sign-in is
+  what `gh` does, a library needing a token the user makes and vc-x1 keeps, and a provisioner per
+  host in the code.
+
+### feat: vc-x1 runs when no jj is installed
+
+(wink + agent, 2026-12-08, from **agent-files(proposal): v0.3.1**) vc-x1 runs `jj` in one place,
+`jj -V` before every command, to compare the installed jj with its jj-lib, and refuses to run when
+that fails, so someone who only uses vc-x1 must install jj at the one matching version, where git
+and Rust would do. With no jj installed there is no CLI to write the repo in another format.
+
+- A `jj` that cannot be run is a warning, or silence, and a `jj` of another version is refused as
+  now. `notes/jj-version-policy.md` holds the rule and is revised with it.
+- The README's What to install first then lists jj as optional, for reading the repos.
+- To weigh: a user who installs jj later, at any version, is refused then, with the reason.
 
 ### docs: the README names each command and its --help
 
 (wink + agent, 2026-12-07, from **docs: a cycle is a list of commands, each linked to its
 definition**) The README is about 2,800 lines after that cycle cut its `cycle` and `rung` sections
 to an overview, and much of the rest restates `--help`: `sync`, `squash-push`, `check`, `agent-files`,
-`init`, `config`, `push`, and the others. The same cut for each: a short overview naming the
-commands and their `--help`, a detail only the README has moved into the help first, and what
-defines no command kept. Its 51 uses of bot for the agent side, `.claude` its directory, made the
-agent-repo with it, as the Terminology already says.
+`init`, `config`, `push`, and the others. The contributor's material having moved to
+`CONTRIBUTING.md` in **agent-files(proposal): v0.3.1**, the command help is the one definition, in three levels, and the docs hold the
+overview and the why.
+
+- `vc-x1 --help`: what vc-x1 is, the two repos in a paragraph, and the commands grouped, repos,
+  cycle, checks, history, a line each.
+- `vc-x1 <command> --help`: what the group is for, its subcommands, and how they fit, `cycle`'s
+  stages in order with a pointer to the recipes. Several are thin today, so this level is the most
+  work.
+- `vc-x1 <command> <subcommand> --help`: the full definition, as `cycle`'s and `rung`'s are.
+- `-h` the short list and `--help` the overview and the what, as clap divides them, and a README
+  example moved into its command's help as an examples section, `after_long_help`, beside the
+  definition.
+- The README: what vc-x1 is and why, the concepts that span commands, the Terminology, the two
+  repos, trailers, and the session lock, the install, and a map of the commands, a line each and
+  `--help` for the rest, since it is all a reader on GitHub sees before installing.
+  `CONTRIBUTING.md` the why of working here. The cycle's why is `agent-data/rationale.md`'s, linked,
+  not restated.
+- A test that every command and subcommand has a non-empty `--help` overview, beside the one that
+  every command the docs name exists, so `--help` is never a dead end and no command lands without
+  one.
+- A rung per command group: the README's prose compared with the help, a detail only the README has
+  moved into the help, then the prose replaced by its map line.
+- Its 51 uses of bot for the agent side, `.claude` its directory, made the agent-repo with it, as
+  the Terminology already says.
+- What it loses, help having no links and wrapping at 80 columns, is met by the README holding
+  what spans commands, and a browsable page can be generated from the help later if one is wanted.
+
+### docs: independent testing in a test workspace is written down
+
+(wink + agent, 2026-12-08, from **agent-files(proposal): v0.3.1**) `CONTRIBUTING.md > Testing > A
+test workspace` says how one is made and that a separate agent session tests in it, and not how
+that testing runs, which is wink's practice in `tv0` and written nowhere a second developer reads.
+
+- What the tester session is told at its start, and what it is not told.
+- Who writes the findings, where, and in what form, `findings-vc-x1.md` and the bugs file beside
+  `tv0` today, each item marked "(vc-x1 status: ...)": the mark's values and who sets it.
+- How a finding becomes a `## Todo` entry here, and how its fix is checked there.
+- In `CONTRIBUTING.md`, or a `notes/` file it links when it is longer than a section.
+
+### feat: zTOC.md lists the Todo and Waiting entries
+
+(wink + agent, 2026-12-08, from **agent-files(proposal): v0.3.1**) `TODO.md` is over 5,000 lines
+and its `## Todo` about 170 entries, whose order is their priority, so the plan cannot be seen at a
+glance. `TODO.md` has a table of its six sections, static, and a list of its entries changes with
+every Todo filed, retired, retitled, or moved, so a hand-kept one drifts as the ladder did.
+
+- The tool writes the titles under `## Todo` and `## Waiting` into `zTOC.md`, each a link, in the
+  file's order, from the `###` headings and Waiting's bold leads, as `cycle ladder` writes the
+  ladder from the rung headings.
+- In `zTOC.md`, not at the top of `TODO.md`: the acquaint slice is `TODO.md`'s first 60 lines, kept
+  for the continuation notes and the start of In Progress.
+- `## Closed` and `## Ideas` are not listed, Closed being replaced at every closing.
+- To settle: whether the cycle's commands alone refresh it, each already rewriting `zTOC.md`, or a
+  command also does, for a `TODO.md` edited by hand between cycles, and whether `check todo`
+  reports a list that is out of date.
+- [zTOC format](agent-data/notes.md#ztoc-format) gains the section.
+
+### feat: xtask is quiet by default, and -v says more
+
+(wink + agent, 2026-12-08, from **feat: xtask install --build installs a build no validation
+kept**) A passing `cargo xtask validate` prints every test's line, a few thousand, and the lines
+that matter, xtask's own `validate: ...` ones, are the last three. A quiet default and `-v`, `-vv`
+for more were asked for.
+
+- **Solution**, open: by default a task prints its own lines and what failed, `-v` adds each
+  command's output as it runs, today's behaviour, and `-vv` adds xtask's reasoning, the provenance
+  read and the record compared.
+- **Not trivial**: xtask runs the commands the workspace lists and names none of them, so it cannot
+  pass cargo a `-q`. Quiet means capturing a command's output and printing it only on a failure,
+  which loses cargo's progress and its colours unless a terminal is faked or the colour forced.
+- **Open**: whether a long quiet build shows any progress, and whether an agent's validation,
+  which keeps the output in a file, runs with `-v`.
+
+### fix: cycle ladder's refusal says "matches"
+
+(wink + agent, 2026-12-07, seen in the rehearsal of **feat: the rehearsal is a task a user runs**)
+`cycle ladder`'s refusal of a commit that is no rung's reads "a commit's title on the cycle's branch
+match no rung", "matches" meant.
 
 ### Review the init closing and hand-test init
 
@@ -1524,16 +982,27 @@ the term should not suggest it.
 ### fix: a moved test repo's remotes are updated
 
 (From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-05.) A test repo made by
-`init --test-repo <REMOTES>` names its local remotes by path in each repo's `.git/config`,
+`init --local-remotes [DIR]`, `--test-repo <REMOTES>` until 0.86.0, names its local remotes by path in each repo's `.git/config`,
 `[remote "origin"] url`. A workspace moved by `vc-x1 repo move` is fine, its symlink updated and
 its remotes where they were, but the remotes themselves have no move of their own: moved by `mv`,
 every workspace naming them keeps the old path, and its fetches and pushes fail.
 
-- **Solution**, open: a move for the remotes, or a command that points each repo's `origin` at
-  where its remote now is, both repos under `-s b`, by `jj git remote set-url`, shown first and
-  run on the user's word. Several test repos may share one REMOTES, so each workspace naming it
-  is updated. It may be a case of **feat: vc-x1 doctor finds and converts outdated forms**, which
-  finds an `origin` url naming a path that does not exist.
+- **Solution**: `repo move` moves the local remotes too (wink, 2026-12-09, on moving the test
+  workspace's remotes out of its old parent, which took `mv` and an edit of both configs). An
+  option naming the remotes' new directory, `--local-remotes [DIR]` as `init` spells it, the bare
+  form taking the user config's `[default] local-remotes`, moves the bare repos the two `origin`s
+  name and points each `origin` at its new path, both repos, in the plan printed first and run on
+  the user's word. The remotes move with the workspace or alone, the workspace staying where it
+  is.
+- **Shared remotes**: several test repos may share one DIR, so a move of the directory leaves every
+  other workspace naming it with a dead `origin`. The move takes this workspace's two bare repos
+  and leaves the rest, or refuses and names the other workspaces, to be decided.
+- **Trailers**: each commit's `orepo:` is stamped from the `origin` url, so a local remote's is
+  its absolute path, and the commits made before the move name a path that no longer exists.
+  Whether any lookup reads `orepo:` to find the partner is to be checked before the move is
+  written.
+- **A found dead origin**: an `origin` url naming a path that does not exist, the remotes moved by
+  `mv`, may be a case of **feat: vc-x1 doctor finds and converts outdated forms**.
 
 ### feat: a forced push is asked for by --force, and a protected bookmark refuses it
 
@@ -1798,28 +1267,6 @@ each" in the others. wink read `rung commit -h` and missed it, the word far from
   with the phrase, and one with a delimiter says comma.
 - `--body`'s phrase is "Repeatable, each a paragraph:", the paragraph being what a repeat means
   there.
-
-### Drop the retired flags, subcommands, and positionals
-
-(wink + agent, 2026-11-03) A retired spelling is kept as a hidden argument so it is refused naming
-its replacement, and clap's completion offers a hidden argument once its prefix matches nothing
-visible: `vc-x1-dev init --use<TAB>` completed the retired `--use-template`. vc-x1 has no users but
-wink, so a fix-it no longer pays for the argument carrying it, and every one goes, after
-**agent-files(proposal): v0.3.1**, wink's call. `--use-template` went this way in **feat: init drops
---use-template**.
-
-- Flags: `init --por`, `build --dev`, `install --dev`, `run --dev`, and `config --validate`.
-- Subcommands: `bot-session`, `validate-bot`, `build-dev`, `install-dev`, and `run-dev`.
-- Positionals: the hidden `RETIRED` one in `init`, `clone`, `squash-push`, `commit`,
-  `symlink`, `lookup`, `config`, `validate-anchors`, `validate-desc`, `fix-desc`, `validate-todo`,
-  `fix-todo`, `agent-session`, and `agent-files copy`, `diff`, and `size`, and the rev and count
-  pair `list`, `desc`, `chid`, and `show` share through `options_flags/common_args.rs`, with
-  `options_flags/retired_positional.rs` once nothing calls it.
-- The `bot` value of `--scope`, refused as `agent`'s old name.
-- Each goes with its refusal, its tests, and what the help and README say of it, and a typed one
-  gets clap's "unexpected argument".
-- Not retired, so they stay: `agent-session`'s `--no-<item>` negations, hidden to keep its help
-  short, and the `--scope` values a command does not take, hidden per command.
 
 ### feat: lookup says what it searched
 
@@ -5553,7 +5000,7 @@ own directory) are separate traversals over the same three values today, and fou
   rules where there were two, which is the surface the change exists to shrink.
 - The gain is not identical configs: a file has to know where it sits, so one line always differs.
   The gain is that it is one named line and the rest of the table is shared.
-- Related: [Work commits link by URL](#work-commits-link-by-url). An anchored `[repos]` would let a
+- Related: `orepo:`, [Cross-repo linking](agent-data/jj.md#cross-repo-linking-ochid-trailers). An anchored `[repos]` would let a
   trailer prefix be derived rather than the constant it is now.
 
 ## Closed
@@ -5561,126 +5008,599 @@ own directory) are separate traversals over the same three values today, and fou
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### docs: a cycle is a list of commands, each linked to its definition
-
-(wink + agent, 2026-12-07, from **docs: a fix is reviewed before its squash**) The sixth of the
-six prep cycles before **agent-files(proposal): v0.3.1**, under wink's delegation of 2026-12-07,
-recorded in **feat: validate names the file its lists come from**. Opened and its plan committed,
-then stopped at the plan's review for wink's word on where the command reference lives, and the plan
-reworked on it: each audience gets its own place, and the reference is the binary's own help.
+### agent-files(proposal): v0.3.1
 
 #### Problem
 
-A search for `rung squash` finds the cycle in `AGENTS.md` and again in `README.md`, the flow
-restated in each, and the restatement drifts: the README's review loop went stale the day the
-per-rung flow changed, and its Terminology still says bot repo and `.claude`. Its recipes, `#### A
-multi-step` and `#### A single-step`, are code blocks whose comments restate each step's detail.
+(wink + agent, 2026-10-18, restructured 2026-10-20) Small rule fixes learned by running v0.3.0,
+dead-end cycles defined, and the end of every rung and of Land reshaped, so that what the user
+reviews is what is published. Follows **feat: vc-x1 commit, install, and run-dev**, whose commands
+the rules below name. Each change is a `####` heading holding what is done, and its `#####` holds
+why.
+
+Adopted locally as the draft `v0.3.1-0`, vc-x1's agent-files since **chore: vc-x1 adopts the
+agent-files v0.3.1-0 draft** (2026-11-03), and `v0.3.1-1` since **chore: vc-x1 adopts the
+agent-files v0.3.1-1 draft** (2026-11-04), which wrote in what came after the first draft: **New
+repos start from an adopter's rules**, **At rest leaves the tail for the next push**,
+**Every unpublished rung's ocid is real before it is published**, **The user decides when each side
+commits and publishes**, **Step 8 names the bookends**, and **The user chooses the dev build**.
+`v0.3.1-2`, since **feat: the cycle record returns to TODO.md, indexed by zTOC.md, v0.3.1-2 draft**
+(2026-11-04), adds **The record stays in TODO.md, and zTOC.md indexes it**, and **feat: vc-dr-apply
+takes the active version and offers language skeletons** makes the working copy the default source
+in **New repos start from an adopter's rules**, and **feat: the ladder lives in zTOC.md alone** adds
+**The ladder lives in zTOC.md alone**, the one draft spanning those rungs by wink's call
+(2026-11-04). The entry stays the proposal.
+
+Gathered for the formal proposal (wink + agent, 2026-11-18), the draft at `v0.3.1-15`: the cycle
+after **feat: the project's tasks move to cargo xtask** proposes `v0.3.1` to the family, bare, its
+version the set's, and writes into this entry, each as a `####` change with its why:
+
+- From **feat: the project's tasks move to cargo xtask**, its docs rung's `v0.3.1-16`: the tasks
+  named by `CONTRIBUTING.md` and cited by name, `check` in place of `validate-*`, the review's
+  word saying what follows the commit, the body's pointer as the heading's own line, nested
+  subcommands allowed with `cycle`'s stages flags for chaining, and `zTOC.md`'s TOC linking the
+  todo list.
+- From **feat: one cycle flow, plan, rungs, close**, its docs rung's `v0.3.1-17`:
+  - The stages as subcommands, `cycle plan start|commit`, `close`, `squash`, `land`, `push`,
+    `status`, and `ladder`, beside `rung next|stop|commit`.
+  - The plan a phase of its own.
+  - `(current)` the working copy's alone.
+  - `--ver` running the config's bump at a step's start.
+  - The shape said by the ending stage, the rules **Shape named, count checked** and **A ladder
+    lands as a trapezoid, never squashed** become **One commit or a ladder**, a squashed ladder's
+    agent side re-pointed.
+  - "Every argument is a flag" gone, a positional allowed where it reads one way.
+- **agent-files(proposal): dry runs interleave**, the dry-run convention into `code.md`.
+- **agent-files(proposal): vc-x1 is the interface, jj the engine**, the rule **jj, not git**
+  becoming vc-x1 in a cycle, a reach for raw jj a vc-x1 gap.
+- **A cycle should dogfood its own changes continuously**, every rung running `vc-x1-dev`.
+  - Made by **fix: a local Land leaves both repos on the target**'s rung **docs: a cycle runs its
+    own dev build** (wink, 2026-11-29), strongly recommended rather than required, the entry
+    retired there.
+- `custom.md` is committed or ignored, the user's choice (wink, 2026-11-18): optional, read first,
+  and overriding, the rule saying what it does and not how it is tracked, with a suggestion and no
+  requirement, commit it to share it with every clone, ignore it to keep it private, and a
+  committed one published with the repo, so what is one person's or one machine's stays out of it
+  or the file stays ignored. The family commits it, said in the proposal's thread and each
+  member's `CONTRIBUTING.md > ## Agents`, not the set. Nothing copies it unless asked, `-c`, as
+  `agent-files copy` already does, and vc-x1 commits its own.
+- The set's manifest, "the" list of agent-files (wink, 2026-11-18): the set declares itself as
+  data that travels with it, `file-set.toml` at the set's root (wink, 2026-11-21), each entry a
+  path and a kind. A verbatim file, the kind named so by wink (2026-11-21) where it was "set", is
+  kept identical, diffed, and replaced on copy, `AGENTS.md` and `agent-data/`. A starter is
+  written only when absent, `{name}` filled, never replaced, its shape the set's and its content
+  the project's, `TODO.md`, `zTOC.md`, `CONTRIBUTING.md`, `notes/`, and `LICENSE-*`, the skeleton
+  `vc-dr-apply` writes today. An optional file is copied only when asked, `custom.md`.
+  `agent-files copy` and `diff` read the source's manifest, a project's config only narrowing it,
+  so the set is defined once, where `AGENTS.md`'s Terminology, `agent_files.rs`, and the script
+  each restate it today.
+  - Designed and made by **feat: init copies a file set and finishes what it starts** (wink,
+    2026-11-21), the cycle before this one, which this proposal then carries.
+
+`init --from DIR` and the manifest are **feat: init copies a file set and finishes what it
+starts**'s, the cycle before. Left for the cycle after: `xtask copy` in the same command, retiring
+`vc-dr-apply.sh`, with the agent repo's starters, which want a side in the manifest, from
+**Initialization leaves no bad link**.
+Left for a later proposal: **Durable messaging between projects**, the family's protocol and not
+the set's, and **The family leaves the committed config**, **init and clone take --custom**, and
+**Every repo's .gitignore ignores .claude**, each shaped by those.
+
+Decided at the acquaint of 2026-11-27 (wink):
+
+- The proposal is one commit, the bare `v0.3.1` and this entry's `####` changes with their whys,
+  and every rule change it carries lands first as a cycle of its own, under a Conventional title,
+  each bumping the draft. So a prep entry titled `agent-files(proposal): ...` takes its
+  Conventional title when its cycle opens, as **feat: a link stays on one line** did.
+- `custom.md` is committed: the bullet above holds, and vc-x1's own, gitignored today, is
+  committed by a prep cycle, `AGENTS.md > custom.md` no longer calling it one machine's.
+
+Decided at **chore: the Todo is ordered for agent-files v0.3.1** (wink, 2026-11-29):
+
+- The prep cycles are the `## Todo` entries above this one, in their order, the proposal's commit
+  following the last of them.
+- vc-x1 is the primary tool, so its usage model, consistent and simple, is the agent-files' at one
+  remove, and a cycle that only changes vc-x1's commands is a prep cycle too.
+- **Drop the retired flags, subcommands, and positionals** stays after the proposal.
+- vc-x1 is the default and jj is used when needed: **agent-files(proposal): vc-x1 is the interface,
+  jj the engine** was a prep cycle of this proposal, its open question answered, raw jj allowed
+  where vc-x1 has no command, and is folded in below.
+
+Decided at the Todo's reorder (wink, 2026-12-04):
+
+- Docs are no Todo of their own: what describes a command or the code is written by the rung that
+  changes it, so **docs: code.md states vc-x1's command shape** went into the cycles it cited. The
+  rule is this proposal's, a line of the per-rung flow's step 3 its likely home.
+- A rule change with no code behind it is carried here, the proposal being the one docs cycle, and
+  three entries are folded in, each a `####` change of this entry when it is written:
+  - **agent-files(proposal): vc-x1 is the interface, jj the engine**: the rule **jj, not git** says
+    version-control operations use jj, but in a cycle the user does not and should not use jj. vc-x1
+    carries the model jj does not know, the pair, the scope, the opening and closing, the trailers,
+    and Land, with jj-lib as its engine.
+    - The rule becomes: in a cycle, version-control operations use vc-x1, and a reach for raw jj is a
+      vc-x1 gap, filed as a Todo rather than written into the protocol as a workaround.
+    - Already said in parts: v0.3.1's **Warn rather than refuse** names raw jj as what "the tool exists
+      to retire", and its re-describe rule retires `jj describe`. The bookmark moves by `jj git push`
+      are what is left.
+    - Open: whether read-only jj, `jj log`, `jj st`, and `jj op log` for recovery, stays allowed as
+      inspection and the escape hatch. The agent's suggestion is that it does.
+  - **agent-files(proposal): a term is defined once, at a line's start**: `REV` and `REVSET` were
+    used in the help, the README, and the agent-files and defined in none of them, and a search for
+    either found uses alone. The agent-files have a form for a definition, a line opening with the
+    term and a colon, as `AGENTS.md > ## Terminology` writes "Cycle: ...", and no rule that says so,
+    so a term is defined by whoever thinks of it.
+    - The rule goes in `agent-data/prose.md`, beside "One spelling per term": a term is defined once,
+      in the form `Term: definition` at the start of a line, so `rg '^Term:'` finds the definition and
+      a plain search its uses.
+    - Weighed and left were markers of their own, `Term;`, `Term;;`, and `Term:;`. The prose form bans
+      the semicolon, and the colon at a line's start already marks a definition.
+    - The protocol's terms stay in `AGENTS.md > ## Terminology`, and a term of another subject is
+      defined in the file of that subject, as `REV` and `REVSET` are in `agent-data/jj.md`.
+    - A sweep finds the terms used and not defined, the option values of the help among them, and
+      defines each or names the definition it leans on.
+    - Three words found in **feat: push only publishes** are replaced, not defined, since each is a
+      second name for something that has one: "fold", a squash of the working copy into its parent,
+      "journal", the agent-repo's working copy and the session's files in it, and "restamp", a
+      rewrite of a description to update its `ochid:` trailer. That cycle replaced "fold" in
+      `src/squash.rs` alone, so the code, the help, `README.md`, and `agent-data/jj.md` still hold
+      all three, some in messages the tool prints.
+  - **docs: attributions go, history holds them**: durable text carries who said a thing and when,
+    `(wink, 2026-08-21)` after a rule, `(wink + agent, <date>)` opening a Todo entry, "at wink's
+    word" in a cycle block. jj and git keep who changed a line and when, `jj file annotate` and `git
+    blame` read it, and the marks make each sentence longer and go stale as the text is reworded.
+    - **Solution**, provisional: a rule in `agent-data/prose.md` that durable text carries no
+      attribution, history holding it, and a sweep removing the marks from the agent-files, `TODO.md`,
+      `notes/` outside the frozen history, and code comments.
+      - Decide whether dates go too, or stay where the date is the content, a measurement's or a
+        state's as of then.
+      - A Todo entry keeps where it came from, `(From **<cycle>**.)`, a link and not an attribution.
+      - Answers the continuation notes' question, whether the cycle block's attribution marks return as
+        dates alone, which the cycle that dropped names from new Todo entries left open.
+    - **Acceptance check**: no `(wink`, `wink's word`, or `(wink + agent` outside the frozen history
+      and the closed cycles' records, and `prose.md` states the rule.
+  - The `REV`, `REVSET`, and replaced words of the second are written by **feat: an earlier commit
+    is reworked as a pair, by desc and squash**, which changes the code that prints them, and the
+    third's sweep is this proposal's last rung before its commit, since it touches every file.
+
+Decided at the closing of **feat: cycle ff is the step, land the sequence** (wink, 2026-12-07):
+
+- The proposal is a single-step cycle, cut from where the draft is, `v0.3.1-24`, after the one
+  prep cycle left, **feat: a cycle or a rung is retitled**, the entry above this one. The
+  2026-11-29 decision is reversed: a cycle that only changes vc-x1's commands is no prep cycle, so
+  the `## Todo` entries that stood above this one run after it, in their order.
+- Three are folded into the proposal's one commit, each rule text alone:
+  - **feat: custom.md is committed or ignored, the user's choice**: `AGENTS.md > custom.md` and its
+    rationale say committed or ignored, and whether vc-x1 tracks its own is the cycle's to say.
+  - **fix: a review validates the format and the lints once**: the per-rung flow's step 5 says when
+    the full `validate` runs, the option picked there.
+  - The commit body's solution list, the local trial in `prose.md`'s Commit-body form, kept or
+    dropped.
+- The set still names `scripts/vc-dr-apply.sh`, whose retirement is **feat: a workspace made by init
+  --from is a set, and vc-dr-apply retires**, after the proposal: the Terminology's Set says `init
+  --from` is the way a repo starts and the script remains, a sentence, the retirement v0.3.2's.
+- The proposal's work is mostly reconciliation: each `####` change here checked against the files
+  as they stand, what later drafts overtook dropped, and the attribution sweep above folded into
+  the one commit or left for after, the cycle's to decide.
+
+Revised at **docs: a fix is reviewed before its squash** (wink, 2026-12-07):
+
+- Six prep cycles run before the proposal, the entries above this one, though four change only
+  vc-x1's commands: **feat: validate names the file its lists come from**, **feat: the rehearsal
+  is a task a user runs**, **chore: the deprecated commands are deleted**, so v0.3.1 carries no
+  deprecated command, **docs: a cycle is a list of commands, each linked to its definition**,
+  since it changes what the set carries, and **fix: rung squash folds into a closed draft** and
+  **fix: cycle retitle before the opening renames the bookends**, the tool's gaps in the flow the
+  proposal states (wink, 2026-12-07). The draft is `v0.3.1-25` from that cycle,
+  which made a fix's diff read before its squash.
+- Close-out step 2 already says a published rung title and the bookend pair keep their names on a
+  retitle, so `cycle retitle` is a line the proposal may add there.
+- The continuation notes are empty at a closing (wink, 2026-12-07): each note is done, a `## Todo`
+  or `## Waiting` entry, or a rung, and the section `_None._` by default. A note survives only for
+  state recorded nowhere else that the next session must see before acting, a working copy holding
+  something the one example, in a line. Close-out step 6 says the default, where today it invites
+  "anything the next agent needs", and the Todo format the writer's emptying beside the reader's
+  reset. The draft after the prep cycles is `v0.3.1-26`, from **docs: a cycle is a list of
+  commands, each linked to its definition**, which added the recipes.
+- zc-ring-x1's agent directory is still `.claude`, renamed to `.agent-session` as it adopts v0.3.1,
+  not before (wink, 2026-12-07): `repo rename zc-ring-x1/.claude .agent-session`, its
+  `.claude/settings*.json`, `.gitignore` line, and former remote name `winksaville/zc-ring-x1.claude`
+  wink's call then.
+
+#### What v0.3.1 changes from v0.3.0
+
+Written at **docs: the proposal's changes match the files** from the diff of `AGENTS.md` and
+`agent-data/` against **agent-files(proposal): v0.3.0**, replacing the changes gathered draft by
+draft, which named commands later drafts replaced, `commit --opening`, `commit --closing`, `land`,
+and a cycle kept local until its Land. Each change names where it is, and its why is in
+`rationale.md` under the mirrored heading.
+
+#### The cycle is run by vc-x1's stages
+
+- `vc-x1 cycle` and `vc-x1 rung` make every commit of a cycle: `cycle plan start` makes the
+  bookmark and the record, `cycle plan commit` the opening, `rung next`, `rung commit`, and `rung
+  squash` each work rung, `cycle close <target>` the closing, and `cycle land <target>` its
+  integration. **Commit by the tool** replaces **Push commits**, a bare `jj commit` kept for local
+  saves. In [Cycle shape](AGENTS.md#cycle-shape), [Committing vs pushing](AGENTS.md#committing-vs-pushing).
+- [Recipes](AGENTS.md#recipes) lists each shape's commands in order, a command defined by its
+  `--help` and a task by `CONTRIBUTING.md`.
+
+##### Why: the stages
+
+A rule naming raw jj steps left the pair, the trailers, and the bookmark to the agent's care, and
+each was got wrong at least once. The tool carries them, so the rules name what to do, not how.
+
+#### The shape is said at the end
+
+- **One commit or a ladder** replaces **Shape at the first push**: `cycle close <target>` makes a
+  trapezoid by default, `--linear` a plain closing, and `--squash` one commit, the agent side
+  re-pointed so every `ochid:` resolves. A closed draft converts by `--squash`. The trapezoid recipe
+  in `jj.md` goes, the command doing it. In [Cycle shape](AGENTS.md#cycle-shape) and `jj.md`'s
+  Close-out shapes.
+- A dead end closes and lands, `cycle close <target> --dead-end`, keeping what is worth keeping and
+  recording what was tried.
+- Terminology gains Target, the bookmark a cycle lands on, named on each command and never assumed.
+
+##### Why: at the end
+
+Nothing about a cycle's shape is known at its first push, and a count guessed early was wrong as
+often as right. A dead end's agent commits name its rungs, so dropping the bookmark would leave
+them naming nothing.
+
+#### A rung is reviewed as a local commit, then pushed
+
+- The per-rung flow reads a rung's diff while it is uncommitted, so an editor lists its files,
+  then commits, validates, installs, and tests it, the dev build naming the commit. A fix is read
+  as its diff before `rung squash` folds it. The approving word says what follows,
+  "commit" stopping and "go" or "continue" starting the next rung. In
+  [The per-rung flow](AGENTS.md#the-per-rung-flow).
+- **Pushed by default**: each approved commit is draft-pushed, the approval covering it, and the
+  user's word makes a cycle local. Terminology gains Draft push and publish, and **Hard stop after
+  the publish** replaces **Hard stop after the final push**, a draft push stopping nothing.
+- **The ladder is the tool's**: `zTOC.md` holds the ladder, made from the rung headings, `rung
+  next` marking `(current)` and the commits `(done)`, so no marker is typed. `notes.md` gains
+  [zTOC format](agent-data/notes.md#ztoc-format), the record staying in `TODO.md`.
+- **The version is the project's**: `--ver` runs the config's `[version] bump`, and vc-x1 never
+  writes a version.
+
+##### Why: a local commit
+
+The build tested names the commit tested, and a diff, the rung's or a fix's, is read in the working
+copy, where an editor shows its files, before it becomes or changes the commit, so what is approved
+is what is pushed. A draft push gets a copy off the machine after
+every step, and a stop after it bought nothing.
+
+#### The project's layer is CONTRIBUTING.md
+
+- A committed `CONTRIBUTING.md` is required, `## Tasks` naming the commands that validate and
+  install, cited by name, and `## Agents` what an agent reads beyond the set, read after
+  `custom.md`. In [CONTRIBUTING.md](AGENTS.md#contributingmd).
+- `custom.md` is committed or ignored, the user's choice, and still read first and overriding.
+
+##### Why: the layer
+
+What every clone needs was in `custom.md`, one machine's, and a fresh clone lost it.
+
+#### The dev build and the release build
+
+- The package never renames: the dev build installs as `<name>-dev` beside `<name>`, before a
+  rung's review, and the release build only by install release after the Land. **Dogfood**: a cycle
+  that changes the tool it runs runs its own dev build, strongly recommended. In
+  `versioning.md`'s [Dev artifact name](agent-data/versioning.md#dev-artifact-name).
+
+##### Why: never rename
+
+The rename's restore at Land changed the closing after its review.
+
+#### Working practices
+
+- **One command per invocation**, **Exit status**, and **Long output** join the Rules index, the
+  command under test run bare and last, `set -o pipefail` when piped, and a long run's output kept
+  in `tmp/last.log`.
+- The hooks are in the set, `bash-guard.sh` denying the masks it can see, `bash-allow.sh` skipping
+  the prompt for `cargo`, `jj`, and `vc-x1`, and `inhibit-sleep.sh`, installed by `hooks.sh`, which
+  the acquaint checks.
+- Scratch files gain `tmp-durable/`, for what can be reproduced and would rather not be lost.
+
+##### Why: the practices
+
+Each was a mistake made more than once: a masked exit status read as a pass, and a truncated log
+read as the whole.
+
+#### Smaller rules
+
+- **vc-x1, then jj, never git**, replacing **jj, not git**: a raw jj write in a cycle is a vc-x1
+  gap, read-only jj kept.
+- A term is defined once, at a line's start (`prose.md`), and `jj.md` defines `REV` and `REVSET`.
+- The continuation notes are `_None._` at a closing by default, a note kept only for state recorded
+  nowhere else.
+- A cycle-record may be reworked while a draft, and the acceptance check may run in a rung.
+- Set, Adopter, and Proposer: a repo starts by `vc-x1 init --from <adopter>`, the set listed by its
+  `file-set.toml`, `vc-dr-apply.sh` remaining until v0.3.2, and there is no maintainer.
+- An adoption is `agent-files copy --from` and `diff --from`.
+
+##### Why: the smaller rules
+
+Each is in `rationale.md` under the section it changes.
+
+#### Not in it
+
+Each run on its own:
+
+- A rung inserted before pushed rungs: a `jj.md` recipe, once **lookup is tested on a reordered
+  ladder** has its results.
 
 #### Solution
 
-Each fact has one home, and the others name it rather than restate it:
+What was done, a ladder of seven work rungs closed as a trapezoid:
 
-- The order of commands, the recipes, in `AGENTS.md`'s Cycle protocol: one bulleted list per
-  shape, multi-step, single-step, one-off, commits with no cycle, dead end, and a rung stopped or
-  inserted, each step a command named, a task, validate or install, linked to `CONTRIBUTING.md >
-  Tasks`, and a step's when and why left to the per-rung flow. What a command does is its `--help`,
-  said once, so the agent asks the binary it runs and no reference is carried in the set.
-- What a command does, its clap help alone: no generated reference, the help always the binary's
-  own, a `vc-x1-dev` mid-cycle included. A test finds every command the docs name, `vc-x1 <words>`
-  in `AGENTS.md`, `agent-data/`, `CONTRIBUTING.md`, and `README.md`, and fails on a word that is no
-  listed command, so a rename or a retirement cannot leave a doc naming the old one.
-- How a change is made here, for a contributor, `CONTRIBUTING.md`: a short overview of the cycle,
-  its shapes, and where review, validate, and install come, each pointing at its recipe and the
-  per-rung flow.
-- How vc-x1's commands behave, for a user, `README.md`: its `cycle` and `rung` sections cut to an
-  overview naming the commands and their `--help`, what defines no command kept, the candidate
-  tested before its Land, the `[version]` keys, xtask's completions, and the rehearsal, and a detail
-  only the README had moved into the help first. Its Terminology made the agent-repo and
-  `.vc-config.md`'s directory, and its Contributing section's "per-rung flow with `vc-x1 validate`"
-  corrected.
-- The same cut for the rest of the README, about 3,200 lines, a `## Todo` of its own.
+- The rule texts not yet written, applied to the files: the continuation notes empty at a closing,
+  Close-out step 6 and the Todo format; `custom.md` committed or ignored, `AGENTS.md > custom.md`
+  and its why; `cycle retitle` named in Close-out step 2; the Set's sentence that `init --from`
+  starts a repo and `vc-dr-apply.sh` remains until v0.3.2; jj, not git, made vc-x1 in a cycle, raw
+  jj a gap filed as a Todo; and a term defined once, at a line's start, in `prose.md`.
+- The proposal's text reconciled: each `####` change above checked against the files as they stand,
+  one a later draft overtook rewritten to what the files say or dropped, and a `####` change with
+  its why written for each draft since `v0.3.1-15` the entry does not hold yet, the gathered list
+  above and the prep cycles: the tasks in `CONTRIBUTING.md`, one cycle flow, the review of a local
+  commit and its fix's diff, `cycle ff`, the recipes, dry runs, the file-set manifest, and dogfood.
+- What the proposal's review asked for beyond the rules, each a rung of its own: the README says
+  how to start and how to update, the README is the user's and `CONTRIBUTING.md` the developer's,
+  a rung's diff is read before its commit, `cargo xtask install --build` installs a build no
+  validation kept, and `init --local-remotes [DIR]` replaces `--test-repo`, with a default in the
+  user config.
+- The closing makes the set the bare `v0.3.1` and the version `0.86.0`, and the cycle a trapezoid,
+  `cycle close main`, where the plan said one commit by `--squash` (wink, 2026-12-09): the plan was
+  of two docs rungs, and the ladder grew to seven, two of them `feat:` changes to the code, which a
+  squash would fold under the proposal's title and which a merge keeps as commits of their own,
+  the pushed rungs not rewritten.
+- After the Land, on wink's go, the proposal is said to the family in the messages repo, the diff
+  from `v0.3.0` named, each member adopting by `agent-files copy` and `diff`, and the Waiting entry
+  **The plain `vc-x1` is installed at 0.85.48 or later** met by those adoptions.
 
 #### Acceptance check
 
-- The docs-name-commands test passes, and fails when a doc names a retired or misspelled command.
-- `AGENTS.md` holds the recipes, `CONTRIBUTING.md` the overview pointing at them, and `README.md`
-  no recipe code block, `check anchors` passing on all three.
-- Validate closing passes.
+- Every `####` change matches the files: a sample of each change's rule found in the file it names.
+- The agent-files are the bare `v0.3.1`, the size row recorded, the docs-name-commands test and
+  `check anchors` on `AGENTS.md` passing, and validate closing passing.
+
+Run at the closing (2026-12-09):
+
+- Pass: each `####` change's rule is in the file it names, sampled one or more per change,
+  `AGENTS.md`'s Cycle shape, Recipes, the per-rung flow, CONTRIBUTING.md, custom.md, and Working
+  practices, `versioning.md`'s Dev artifact name, `prose.md`'s A term is defined once, `jj.md`'s
+  `REVSET`, `notes.md`'s zTOC format, and `file-set.toml` and `agent-data/hooks.sh` present.
+- Pass: the version file is `agent-data/agent-files-v0.3.1`, the size row is recorded, 10 files
+  and 2238 lines, `every_command_the_docs_name_is_one` passes, and `check anchors --file AGENTS.md`
+  checks 52 links with none failed.
+- Validate closing is run on the closing commit, its result the closing's report.
 
 #### Deliberation
 
-- The reference's place, wink's word, 2026-12-07: a generated reference in the set was about 1,750
-  lines, nearly doubling the agent-files' 2,182, and one outside it a file to keep. The binary's
-  help is the one source, always matching the binary run, and costs nothing, and a browsable page
-  is cheap to generate from it later if one is wanted. What it loses is a cross-linked page to read
-  before installing.
-- The agent needs the order and the rules, a user the behaviour, and a contributor how work is done
-  here, so the three places name one another and hold no copy. Whether any should later combine is
-  left to living with it.
-- `CONTRIBUTING.md` is the project's and seeded per adopter by `vc-dr-apply`, so its overview stays
-  short and mostly pointers, so that copies in other adopters drift little.
-- The agent-files version goes to `v0.3.1-26` with `AGENTS.md`'s change, and a size row is added.
-- This cycle's title is 66 characters, over the 50 a title keeps to, the Todo's as filed.
+The open choices, each with the agent's suggestion, for wink at the plan's review:
+
+- The attribution sweep, removing `(wink, <date>)` and the like: after the proposal, as a cycle of
+  its own. It touches nearly every file, and in the proposal's one commit it would bury the rule
+  changes an adopter reviews.
+- Read-only jj, `jj log`, `jj st`, `jj diff`, and `jj op log` for recovery: allowed, as inspection
+  and the escape hatch, the rule's gap being a write by raw jj.
+- vc-x1's own `custom.md`: kept ignored. It holds this machine's paths, and the rule says committed
+  or ignored, the user's choice.
+- **fix: a review validates the format and the lints once**: answered by the per-rung flow's steps
+  4 to 6 of **docs: a fix is reviewed before its squash**, a fix's read taking validate fast and its
+  squash the full run, so nothing is added.
+- The commit body's solution list, the local trial in Commit-body form: kept, every cycle since its
+  trial having used it.
+- The version is `0.86.0`, wink's word at the opening, a minor for the set made `v0.3.1`, and the
+  agent-files' suffix continues the draft's, `v0.3.1-27` at the opening, bare at the closing.
+- Two rungs, so each is reviewed apart, the record's rules and the reconciled text, squashed to one
+  commit at the closing.
 
 #### Rungs
 
 The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
 
-##### docs: a cycle is a list of commands, each linked to its definition opening
+##### agent-files(proposal): v0.3.1 opening
 
 The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
 Todo entry moved into this block.
 
-##### test: every command the docs name is one
+##### docs: the rules not yet written are written
 
-A test reading `AGENTS.md`, `agent-data/*.md`, `CONTRIBUTING.md`, and `README.md` for `vc-x1
-<words>` in code and checking each word against the command tree, a hidden, retired command counted
-as none, and the docs it finds naming a command that is not one corrected. It checks 376 commands
-named, and fails under 200, so a scan that finds nothing cannot pass. A fence other than `bash`,
-`sh`, or an unlabelled one is output or config and not read, so a refusal shown in a `text` fence
-may name a retired command. Its first run found two, both in `rationale.md`: `vc-x1 open`, history
-now written `open` as `cycle --open` beside it is, and a "we think" that a `vc-x1 start-change`
-would own a bookmark's making, which came true as `cycle plan start` and is said so.
+The rule texts the entry decided and the files did not hold, each in the file it names, with its
+why:
 
-##### docs: AGENTS.md's recipes name each step's command
+- The continuation notes are `_None._` at a closing by default, each note done, a Todo, a Waiting
+  entry, or a rung, and a note stays only for state recorded nowhere else, in a line: Close-out
+  step 6, the Todo format's bullet in `notes.md`, and a why under Close-out.
+- `custom.md` is committed or ignored, the user's choice: `AGENTS.md > custom.md` and its why, which
+  said untracked. vc-x1's own stays ignored.
+- `cycle retitle` is named in Close-out step 2, with `--force` for a draft's bookends and an
+  unopened cycle's retitle taking its bookends and bookmark.
+- The Set term says a repo starts by `vc-x1 init --from <adopter>`, copying what the adopter's
+  `file-set.toml` lists, and `vc-dr-apply.sh` applies it until v0.3.2 retires it.
+- The rule **jj, not git** becomes **vc-x1, then jj, never git**: in a cycle a write is vc-x1's, a
+  raw jj write a gap filed as a Todo, and read-only jj stays for inspection and recovery, in the
+  Rules index, `jj.md > jj Basics`, and a why beside the old one.
+- A term is defined once, as `Term: definition` at a line's start, a section of `prose.md` with its
+  why, and `jj.md` writes `REV` and `REVSET` in that form.
 
-The recipes in the Cycle protocol, a bulleted list per shape, each step a command named, and
-`--help` said once as where a command is defined. The agent-files version `v0.3.1-26`.
-`### Recipes` sits after `### Cycle shape`, its why in `rationale.md` under the same heading, and
-a line in the Rules index. The previous rung's scan read prose a line at a time, so a code span
-wrapped across lines was misread: it reads a paragraph at a time now, and so found the README's
-`vc-x1 validate`, wrapped, in its Contributing section, corrected here rather than in the README's
-rung, the test having to pass in this one.
+##### docs: the proposal's changes match the files
 
-##### docs: CONTRIBUTING.md gives the cycle's overview
+The 26 `####` changes gathered draft by draft named commands later drafts replaced, so rather than
+patch each, they are written again from the diff of `AGENTS.md` and `agent-data/` against v0.3.0:
+seven changes, each with its why, under **What v0.3.1 changes from v0.3.0**. The Rules index's
+renames and additions, Terminology's new terms, and each file's new sections are all named.
 
-A short overview of how a change is made here, the shapes and where review, validate, and install
-come, each pointing at its recipe.
-It is `## How a change is made`, before `## Tasks`, whose intro gave its first sentences: the plan,
-each rung, the closing and the Land, the shapes, and where validate and install come, about a dozen
-lines naming the commands and pointing at the recipes and the per-rung flow.
+- A Todo's link to the removed **Work commits link by URL** points at `jj.md`'s Cross-repo
+  linking, where `orepo:` now is.
+- `file-set.toml`'s comment called `custom.md` local, against the rule that committing it is the
+  user's choice: it says ignored by default, the `.gitignore` line kept.
 
-##### docs: README's cycle and rung sections are an overview
+##### docs: the README says how to start and how to update
 
-The per-command prose and the recipe code blocks cut to an overview naming the commands, what
-defines no command kept, the Terminology and Contributing sections corrected, and the rest of the
-README's cut filed as a Todo.
-The two sections went from 501 lines to 117, each command a bullet naming its `--help`, and
-testing a candidate before its Land, the version, xtask's completions, and the rehearsal kept
-verbatim under headings of their own. A sample of the prose's details was checked against the
-help, and `cycle ladder`'s lacked two, a single-step's ladder being one unlinked rung and a done
-rung below one not done a warning, so they were added to it. The Terminology names the work-repo
-and the agent-repo, noting the bot of before 0.80.0 that some sections still say, and the rest of
-the README is **docs: the README names each command and its --help**, filed after the proposal.
+Inserted at wink's word (2026-12-07), the cycle being documentation's: the README has no overview
+that takes a reader from nothing to a first cycle, and Build and install names no tool to install.
 
-##### docs: a cycle is a list of commands, each linked to its definition closing
+- What to install first, each with a link to its install page: jj, at the version vc-x1's jj-lib
+  wants, the Rust toolchain, and git, and that `xtask` is a crate of the workspace run through a
+  cargo alias, nothing to install.
+- Getting started: `vc-x1 init --from <adopter>` making both repos and copying the set, what the
+  workspace then holds, and a first one-off cycle to its Land.
+- Updating after an install, both senses: vc-x1 itself, a sync and install release, and a
+  workspace's agent-files, `agent-files diff --from` and `copy --from`.
+- vc-x1's own choice, Rust and xtask, kept apart from an adopter's, whose tasks its
+  `CONTRIBUTING.md > ## Tasks` names.
+- What `init` needs beyond jj is checked, not assumed, and each step is run before it is written.
 
-The acceptance check passed: **every_command_the_docs_name_is_one** finds 376 commands named in
-`AGENTS.md`, `agent-data/`, `CONTRIBUTING.md`, and `README.md`, all listed, and
-**the_command_scan_reads_code_and_walks_the_tree** shows it refusing a misspelled command and a
-retired one, `vc-x1 install`. `AGENTS.md` holds the recipes, `CONTRIBUTING.md` the overview, and
-`README.md` no recipe code block, `check anchors` passing on the three. The agent-files are
-`v0.3.1-26`, 2,214 lines, 32 more, the row in `notes/agent-files-size.md`.
+Done as `README.md > ## Getting started`, after the overview and before Terminology: What to
+install first, Install vc-x1, Start a project, A first cycle, and Updating.
+
+- `init` makes GitHub repos by `gh repo create`, so `gh` is named, needed only then.
+- jj is pinned in the install line, `jj-cli` being at 0.48.0 and vc-x1's jj-lib at 0.46.0, so a
+  plain install of jj fails the version gate.
+- Run in a scratch home before it was written: `init ./demo --from <vc-x1> --test-repo`, the
+  one-off cycle to its Land and a clean `st -s b`, and `agent-files diff` and `copy --from`. The
+  URL and account forms of `init` and the `cargo install --path` line were not run.
+- Build and install stays as it is, the contributor's, its move **docs: the README's contributor
+  material moves to CONTRIBUTING.md**'s.
+
+##### docs: the README is the user's and CONTRIBUTING.md the developer's
+
+Inserted at wink's word (2026-12-08). The rule: `README.md` says how to install and use vc-x1,
+`CONTRIBUTING.md` how to change, build, and test it, and `--help` is each command's reference.
+
+- Move to `CONTRIBUTING.md`, under headings of their own, `## Tasks` and `## Agents` keeping their
+  names: Build and install with all of `cargo xtask`, the manual testing procedures, testing a
+  candidate before its Land, the rehearsal, and Thoughts for the future. The long manual
+  procedures may go to `notes/`, linked.
+- `xtask/README.md` and `ARCHITECTURE.md` are linked, not absorbed.
+- What to install first is split by reader: git, Rust, and jj to use vc-x1, since it refuses to
+  run when `jj -V` cannot, `gh` only for `init` and `repo rename` against GitHub, and nothing more
+  to develop it, `cargo xtask` being the workspace's own.
+- Retires the Todo **docs: the README's contributor material moves to CONTRIBUTING.md**. The
+  `--help` trim, **docs: the README names each command and its --help**, stays a Todo.
+
+Done: 496 lines moved, the README 2,504 lines and `CONTRIBUTING.md` 571.
+
+- Moved, each a section of `CONTRIBUTING.md` after `## Agents`: Build and install, with The
+  version a build carries and xtask's completions under it, Testing a candidate before its Land,
+  The rehearsal, Testing with its fixtures and the two manual procedures, Support, No process
+  spawns, and Thoughts for the future. The two completion sections became one.
+- Links that crossed are rewritten both ways, and `ARCHITECTURE.md`, `support/README.md`, and
+  `clippy.toml` name the new place.
+- What to install first is by reader. To use vc-x1: git, Rust, jj at the matching version, since
+  `jj -V` runs before every command, and `gh` for a project on GitHub. On another host the two
+  empty repos are made first and `init` given one URL, run here against two hand-made bare repos.
+  To change vc-x1: nothing more.
+- The README's Contributing is a pointer.
+- Two items of the retired Todo needed nothing: a new adopter's `CONTRIBUTING.md` starts from a
+  template of its own, `file-set.toml`'s `from`, and `## agent-session.col-width` is sample text in
+  a fence, no heading.
+- Filed: **feat: init creates a project's repos by a configured command** and **feat: vc-x1 runs
+  when no jj is installed**.
+
+##### docs: a rung's diff is read before its commit
+
+Inserted at wink's word (2026-12-08): a rung is committed before its review, and an editor's
+changed-file list, Zed's Changes tab, shows the working copy alone, so a committed rung is read as
+one long diff with no way to pick a file.
+
+- The per-rung flow's steps 4 to 6: the work stays in the work `@`, formatted and validate fast
+  run, and the first ask is "please review the diff", `jj diff`. On its approval come `rung
+  commit`, the full validate, the install, and "please test", of the dev build naming the commit,
+  a rung that leaves the artifact as it was asking no test.
+- A fix is as now, read as its diff in `@` and folded by `rung squash`, so the first read and
+  every fix's are one form.
+- The commit still comes before the test, so the build tested names the commit and install
+  refuses one made with edits in `@`.
+- The Recipes' work-rung step, `rationale.md`'s why, `CONTRIBUTING.md`'s How a change is made, and
+  the proposal's change **A rung is reviewed as a local commit, then pushed** follow.
+
+Done: step 4 is the diff's read, of the work `@` after format and validate fast, step 5 the
+review commit, validate, and install on its approval, and step 6 the test and the approving word,
+a fix after the commit read as before. The Recipes' plan and work-rung steps, the why, and
+`CONTRIBUTING.md` say it, whose Tasks gain format, `cargo fmt`, and whose validate and install
+rows say when by the new order.
+
+With it, at wink's word: `CONTRIBUTING.md` opens with a table of contents as the README does, every
+`##` section and its `###` ones, and `TODO.md` with a table of its six sections. Filed: **feat:
+zTOC.md lists the Todo and Waiting entries**.
+
+And `CONTRIBUTING.md > Testing` gains **A test workspace**: a developer may keep one made by
+`init --test-repo --from .`, for hand tests and for a separate agent session testing
+independently, kept current by `agent-files copy --from`, its name and place in their own
+`custom.md`. How the independent testing runs is filed, **docs: independent testing in a test
+workspace is written down**. `tv0`, wink's,
+is named in five Todo entries as where a finding came from and in no code, script, or other doc,
+its path in `custom.md` alone, so vc-x1 builds and validates on a machine without it.
+
+##### feat: xtask install --build installs a build no validation kept
+
+Inserted at wink's word (2026-12-08): after `cargo clean`, `cargo xtask install` refuses, no
+validation having kept a binary, and the only way on is the whole of validate.
+
+- `cargo xtask install --build` builds the profile, as `cargo xtask build` does, and copies that
+  binary, reading and writing no validation record. The line it prints ends "untested: built now,
+  and no validation ran on it".
+- The plain `install` still refuses, so a review's dev build is one a validation tested, and each
+  refusal now names both ways on as commands, on lines of their own under what is wrong: "run
+  `cargo xtask validate` then `cargo xtask install`," and "or without validation `cargo xtask
+  install --build`", the profile's flag with them.
+- An error is printed under its task's name alone, `install: ...`, where it was `xtask: install:
+  ...` for the two tasks that named themselves and `xtask: ...` for the rest. A declared task's
+  keeps `xtask:`, its name being the workspace's.
+- `cargo xtask clean` is `cargo clean`, a task the workspace declares in `Cargo.toml`, so `xtask/`
+  itself gains nothing.
+- `-V` does not mark an untested build. The version says what a build is made of, `@-`'s commit,
+  and a mark for "untested" would be a third value compiled in, so a validated build and an
+  installed one would no longer be the same bytes. The install line says it instead.
+- `--build` allows edits in `@`, which the plain `install` refuses, since the version then ends
+  `.dirty` and so names what was built truthfully.
+- `--build --dry-run` says the cargo command and the copy, and runs neither.
+- xtask's version rises to 0.3.2, its `version-check` asking, and `xtask/README.md` and
+  `CONTRIBUTING.md` say it.
+
+##### feat: init --local-remotes names what it does, and has a default
+
+Inserted at wink's word (2026-12-08): `init --test-repo <REMOTES>` makes the two remotes bare repos
+in a directory and nothing else, no mark on the workspace and no other behavior, so its name says
+why it might be used, not what it does, and the directory is typed every time.
+
+- `--test-repo` becomes `--local-remotes [DIR]`, renamed outright, no stub refusing the old name,
+  as **Drop the retired flags, subcommands, and positionals** decided of fix-its.
+- A bare `--local-remotes` takes the directory from the user config, `[default] local-remotes` in
+  `~/.config/vc-x1/config.toml`, the section that already holds what a flag takes when it names
+  nothing. With neither a directory nor the key it is refused, naming the flag's form and the two
+  config lines. No directory is made in a home unasked. `~` and `$VAR` in the key's value expand
+  as they do in a directory given on the command.
+- The bare form goes after TARGET or before another option, since a path after the flag is its
+  directory: `init --local-remotes ../tv0` names a directory and no target, and is refused for the
+  missing TARGET. `--upstream [NAME]` already reads this way.
+- The flag's help says what it does, "make the workspace's remotes bare repos on this machine",
+  where it said "a throwaway test repo", and its value is DIR, where it was REMOTES.
+- Its tests, `scripts/cycle-rehearsal.sh`, the README's Getting started and `init` reference, and
+  `CONTRIBUTING.md`'s A test workspace follow, whose example becomes `init ../tv0 --from .
+  --local-remotes`, the test workspace beside the repo it tests.
+- `repo delete --local-repos` becomes `repo delete --local-remotes`, a switch still, so the flag
+  that removes the bare repos has the name of the flag that makes them.
+- No Todo is filed for moved remotes: **fix: a moved test repo's remotes are updated** already
+  asks for it, and now names the new flag.
+- Not the rung's: moving wink's own `tv0` and its remotes, wink's to run or to ask for.
+
+##### agent-files(proposal): v0.3.1 closing
+
+Closing out the cycle.
+
+- The version is `0.86.0` and the set the bare `v0.3.1`, its version file renamed from
+  `agent-files-v0.3.1-34`, and `CONTRIBUTING.md > ## Agents` says vc-x1 carries the proposed set.
+- The size row and its column are recorded in `notes/agent-files-size.md`.
+- The solution says what was done and why the closing is a trapezoid, and the acceptance check's
+  results are under it.
+- Two Todos filed while the cycle ran ride in this commit: **chore: jj-lib and the other crates are
+  upgraded**, first in `## Todo`, and the solution of **fix: a moved test repo's remotes are
+  updated**, `repo move` taking `--local-remotes [DIR]`, decided when wink moved the test
+  workspace's remotes by hand.
+- Nothing in the block needs a `notes/` file: the changes and their whys are the proposal, kept by
+  the landmark, and each why is in `rationale.md`.
 
 # References
 
