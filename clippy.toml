@@ -56,7 +56,7 @@
 #    before it makes one, and a fetch changes the repo. jj-lib has no
 #    such query: it spawns git itself for its network legs and keeps
 #    that layer private, and it builds gix with no network client,
-#    as of 0.45.1 and 0.46.0. Opened 2026-10-09 (wink) by the
+#    as of 0.45.1, 0.46.0, and 0.48.0. Opened 2026-10-09 (wink) by the
 #    "feat: sync is safe by default" cycle, and temporary: the entry
 #    closes when jj-lib offers the query (TODO.md > ## Waiting).
 # 7. The workspace's builds (src/install_cmd.rs, src/run_cmd.rs):

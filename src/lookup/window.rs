@@ -24,8 +24,6 @@ use std::sync::Arc;
 use futures::AsyncReadExt as _;
 use jj_lib::backend::TreeValue;
 use jj_lib::commit::Commit;
-use jj_lib::matchers::EverythingMatcher;
-use jj_lib::merged_tree::TreeDiffIterator;
 use jj_lib::repo::{ReadonlyRepo, Repo};
 use jj_lib::repo_path::RepoPath;
 use jj_lib::store::Store;
@@ -72,11 +70,11 @@ pub fn window_of(
     repo: &Arc<ReadonlyRepo>,
     commit: &Commit,
 ) -> Result<Vec<Span>, Box<dyn std::error::Error>> {
-    let parent_tree = commit.parent_tree(repo.as_ref()).block_on()?;
+    let parent_tree = commit.parent_tree(repo.index()).block_on()?;
     let tree = commit.tree();
     let store = repo.store();
     let mut spans = Vec::new();
-    for entry in TreeDiffIterator::new(&parent_tree, &tree, &EverythingMatcher) {
+    for entry in crate::common::tree_diff(&parent_tree, &tree) {
         let path = entry.path.as_internal_file_string().to_string();
         if !path.ends_with(".jsonl") {
             continue;

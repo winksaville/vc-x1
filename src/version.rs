@@ -31,7 +31,6 @@ use jj_lib::default_backend_factories::{
     default_backend_factories, default_working_copy_factories,
 };
 use jj_lib::settings::UserSettings;
-use jj_lib::workspace::Workspace;
 
 use crate::common;
 use crate::jj::session::home_dir;
@@ -284,7 +283,8 @@ pub fn data_version(path: &Path) -> Result<DataVersion, Box<dyn std::error::Erro
     let store_factories = default_backend_factories();
     let working_copy_factories = default_working_copy_factories();
 
-    let workspace = Workspace::load(&settings, path, &store_factories, &working_copy_factories)?;
+    let workspace =
+        crate::common::load_workspace(&settings, path, &store_factories, &working_copy_factories)?;
     let loader = workspace.repo_loader();
 
     Ok(DataVersion {

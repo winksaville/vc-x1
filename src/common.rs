@@ -16,6 +16,8 @@ use jj_lib::default_backend_factories::{
 };
 use jj_lib::fileset::FilesetAliasesMap;
 use jj_lib::hex_util::encode_reverse_hex;
+use jj_lib::matchers::EverythingMatcher;
+use jj_lib::merged_tree::{MergedTree, TreeDiffEntry};
 use jj_lib::object_id::ObjectId;
 use jj_lib::repo::{ReadonlyRepo, Repo};
 use jj_lib::revset::{
@@ -23,8 +25,12 @@ use jj_lib::revset::{
     RevsetExtensions, RevsetParseContext, RevsetWorkspaceContext, SymbolResolver,
 };
 use jj_lib::settings::UserSettings;
+use jj_lib::store_factories::StoreFactories;
 use jj_lib::ui_path::RepoPathUiConverter;
-use jj_lib::workspace::Workspace;
+use jj_lib::workspace::{
+    DefaultWorkspaceLoaderFactory, WorkingCopyFactories, Workspace, WorkspaceLoadError,
+    WorkspaceLoaderFactory,
+};
 use log::{debug, error, info};
 use pollster::FutureExt;
 
@@ -474,10 +480,34 @@ pub fn load_repo(
     let store_factories = default_backend_factories();
     let working_copy_factories = default_working_copy_factories();
 
-    let workspace = Workspace::load(&settings, path, &store_factories, &working_copy_factories)?;
-    let repo = workspace.repo_loader().load_at_head().block_on()?;
+    let workspace = load_workspace(&settings, path, &store_factories, &working_copy_factories)?;
+    let repo = workspace.load_at_head().block_on()?;
 
     Ok((workspace, repo))
+}
+
+/// The entries `before` and `after` differ in, files only, a changed
+/// directory read as its files, in path order: jj-lib's diff is a
+/// stream, read here to its end one entry at a time, since every
+/// caller walks it in a plain loop.
+pub fn tree_diff(before: &MergedTree, after: &MergedTree) -> impl Iterator<Item = TreeDiffEntry> {
+    futures::executor::block_on_stream(before.diff(after, &EverythingMatcher))
+}
+
+/// Load the workspace at `path`: jj-lib loads a workspace by a
+/// loader its factory makes for the path, and the default factory
+/// reads the on-disk format every workspace of ours has.
+pub fn load_workspace(
+    settings: &UserSettings,
+    path: &Path,
+    store_factories: &StoreFactories,
+    working_copy_factories: &WorkingCopyFactories,
+) -> Result<Workspace, WorkspaceLoadError> {
+    DefaultWorkspaceLoaderFactory.create(path)?.load(
+        settings,
+        store_factories,
+        working_copy_factories,
+    )
 }
 
 /// Parse and evaluate a revset string, returning commit IDs.
@@ -556,7 +586,7 @@ fn resolve<'a>(
         aliases_map,
         local_variables: HashMap::new(),
         user_email: "",
-        date_pattern_context: chrono::Utc::now().fixed_offset().into(),
+        current_time: jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC),
         default_ignored_remote,
         fileset_aliases_map: &fileset_aliases_map,
         extensions: &extensions,
@@ -568,7 +598,9 @@ fn resolve<'a>(
 
     let no_extensions: &[Box<dyn jj_lib::revset::SymbolResolverExtension>] = &[];
     let symbol_resolver = SymbolResolver::new(repo.as_ref(), no_extensions);
-    Ok(expression.resolve_user_expression(repo.as_ref(), &symbol_resolver)?)
+    Ok(expression
+        .resolve_user_expression(repo.as_ref(), &symbol_resolver)
+        .block_on()?)
 }
 
 /// Verify all remote refs for `bookmark` in `repo` are tracked.

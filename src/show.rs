@@ -17,8 +17,6 @@ use chrono::Offset;
 use clap::Args;
 use jj_lib::backend::TreeValue;
 use jj_lib::commit::Commit;
-use jj_lib::matchers::EverythingMatcher;
-use jj_lib::merged_tree::TreeDiffIterator;
 use jj_lib::object_id::ObjectId;
 use jj_lib::repo::{ReadonlyRepo, Repo};
 use jj_lib::workspace::Workspace;
@@ -328,10 +326,10 @@ fn print_diff(
     repo: &Arc<ReadonlyRepo>,
     file_limit: FileLimit,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let parent_tree = commit.parent_tree(repo.as_ref()).block_on()?;
+    let parent_tree = commit.parent_tree(repo.index()).block_on()?;
     let commit_tree = commit.tree();
 
-    let diff_iter = TreeDiffIterator::new(&parent_tree, &commit_tree, &EverythingMatcher);
+    let diff_iter = common::tree_diff(&parent_tree, &commit_tree);
 
     let mut lines: Vec<String> = Vec::new();
     for entry in diff_iter {

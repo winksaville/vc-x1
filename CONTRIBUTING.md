@@ -10,6 +10,7 @@ neither file. `## Tasks` and `## Agents` are named by the agent-files and keep t
 - [Build and install](#build-and-install)
   - [The version a build carries](#the-version-a-build-carries)
   - [xtask's completions](#xtasks-completions)
+- [Upgrading jj and the other crates](#upgrading-jj-and-the-other-crates)
 - [Testing a candidate before its Land](#testing-a-candidate-before-its-land)
 - [The rehearsal](#the-rehearsal)
 - [Testing](#testing)
@@ -237,6 +238,65 @@ subcommand it does not know to the completion registered for `cargo-<name>`, so 
 script completing `cargo`, not another completer's, and bash-completion 2.12 or later. A `NAME`,
 an alias for `cargo xtask`, is completed directly and needs neither. A request takes about 50
 ms once the xtask is built, and the first after its source changes waits for the build.
+
+## Upgrading jj and the other crates
+
+vc-x1 links jj-lib and refuses to run beside a `jj` binary of any other version, so the two are
+upgraded together, in one rung, and the other crates in a rung after it. jj-lib promises no stable
+API, so an upgrade is a port, and it is a cycle of its own. `X.Y.Z` below is the jj version being
+moved to.
+
+- Read the release notes first: `https://github.com/jj-vcs/jj/releases`, each release between the
+  two versions, its Breaking changes above all. They describe the `jj` command and not jj-lib's
+  API, so they say what a script or a test calling `jj` meets, and the compiler says the rest.
+- Find the versions jj-lib pins: `cargo info jj-lib@X.Y.Z` downloads it, and its manifest is
+  `~/.cargo/registry/src/*/jj-lib-X.Y.Z/Cargo.toml`. `gix`, `rand`, and `jiff` in our `Cargo.toml`
+  are set to the versions it names, never to their latest, since our types must be jj-lib's own:
+  the lock-contention check in `src/jj/session.rs` downcasts to a gix type, and with two gix
+  versions linked it compiles and never matches.
+- Port: set `jj-lib` and `gix` in `Cargo.toml`, then `cargo check --all-targets` until it is
+  clean. The model for a changed call is jj's own use of it, in
+  `~/.cargo/registry/src/*/jj-cli-X.Y.Z/src/`, which the next step downloads.
+- Build the new `jj` off the PATH: `cargo install --locked jj-cli@X.Y.Z --root tmp/jjX`, so
+  `tmp/jjX/bin/jj` runs beside the installed one.
+- Check the two versions read each other's repos, in a test workspace
+  ([A test workspace](#a-test-workspace)): note `jj op log --limit 1`, make a commit with one `jj`,
+  read and snapshot it with the other and with the installed `vc-x1`, read that with the first,
+  then `jj op restore <the operation noted>`.
+- Upgrade the binary: `cargo install --locked jj-cli@X.Y.Z`, the exact version, since the gate
+  compares all three numbers. From here until install release the plain `vc-x1` takes
+  `--allow-jj-mismatch` on every call, in every project on the machine.
+- Validate: `cargo xtask validate`. Before the binary is upgraded the unit tests can run,
+  `cargo xtask validate --fast`, with one expected failure, the test that the gate passes against
+  the installed `jj`. The CLI tests and the rehearsal run the built binary, which the gate stops
+  until the versions match.
+- Try the build before its commit: `cargo xtask install --build` installs the working copy's
+  build as `vc-x1-dev`, untested. Run it in the test workspace, reads first, `st -s b`, `show`,
+  `sync --dry-run`, then writes in the work repo alone, a commit on a scratch bookmark, a squash,
+  a bookmark renamed, and `jj op restore` puts the workspace back. Then `cargo xtask rehearse`,
+  which runs every cycle shape, pushes included, in a throwaway workspace.
+- Then the rung's commit, by `vc-x1-dev`, and the flow's own validate and install.
+- The other crates, in their own rung, two commands:
+  - `cargo upgrade --incompatible --exclude gix`, from
+    [cargo-edit](https://github.com/killercup/cargo-edit), raises each requirement in the
+    manifests to its crate's latest release, `gix` left at jj-lib's. It touches `Cargo.lock` only
+    under a requirement it raised, so with every requirement current it changes nothing.
+  - `cargo update` then moves `Cargo.lock` to the latest release each requirement admits, and
+    `cargo update --dry-run --verbose` after it lists nothing to lock, and `gix` as the one crate
+    held back.
+  - No `--locked` on either: it refuses any change to `Cargo.lock`, the change being made. It
+    stays on every build and install, so what is built is what the lock file names.
+  - A later patch release of jj-lib moves with `cargo update`, and the `jj` binary is then
+    upgraded to it, the gate comparing all three numbers.
+- Correct what names the old version: the README's prerequisites, jj's and Rust's, jj-lib's
+  `rust-version` being the floor, the comments in `Cargo.toml` and `clippy.toml`, and the comment
+  over `CLI_REVSET_ALIASES` in `src/jj/session.rs`, after comparing the aliases with jj-cli's
+  `src/config/revsets.toml`.
+- Check the Waiting entry **Sync's remote look stops spawning git** in `TODO.md`: whether the new
+  jj-lib has a public query for a remote's refs.
+
+What the 0.46 to 0.48 upgrade met is in the record of **chore: upgrade jj-lib and vc-x1 dep
+crates**, found by `git log --grep`.
 
 ## Testing a candidate before its Land
 

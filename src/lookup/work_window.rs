@@ -19,8 +19,6 @@ use futures::AsyncReadExt as _;
 use jj_lib::backend::TreeValue;
 use jj_lib::commit::Commit;
 use jj_lib::diff::{ContentDiff, DiffHunkKind};
-use jj_lib::matchers::EverythingMatcher;
-use jj_lib::merged_tree::TreeDiffIterator;
 use jj_lib::repo::{ReadonlyRepo, Repo};
 use jj_lib::repo_path::RepoPath;
 use jj_lib::store::Store;
@@ -74,10 +72,10 @@ pub fn changed_files(
     repo: &Arc<ReadonlyRepo>,
     commit: &Commit,
 ) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
-    let parent_tree = commit.parent_tree(repo.as_ref()).block_on()?;
+    let parent_tree = commit.parent_tree(repo.index()).block_on()?;
     let tree = commit.tree();
     let mut out = Vec::new();
-    for entry in TreeDiffIterator::new(&parent_tree, &tree, &EverythingMatcher) {
+    for entry in crate::common::tree_diff(&parent_tree, &tree) {
         let diff = entry.values?;
         let after = diff.after.as_resolved().cloned().flatten();
         let before = diff.before.as_resolved().cloned().flatten();
@@ -99,11 +97,11 @@ pub fn hunks_of(
     commit: &Commit,
     only: Option<&[PathBuf]>,
 ) -> Result<Vec<Hunk>, Box<dyn std::error::Error>> {
-    let parent_tree = commit.parent_tree(repo.as_ref()).block_on()?;
+    let parent_tree = commit.parent_tree(repo.index()).block_on()?;
     let tree = commit.tree();
     let store = repo.store();
     let mut hunks = Vec::new();
-    for entry in TreeDiffIterator::new(&parent_tree, &tree, &EverythingMatcher) {
+    for entry in crate::common::tree_diff(&parent_tree, &tree) {
         let file = PathBuf::from(entry.path.as_internal_file_string());
         if only.is_some_and(|o| !o.contains(&file)) {
             continue;
