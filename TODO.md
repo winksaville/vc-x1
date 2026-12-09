@@ -117,15 +117,43 @@ Todo entry moved into this block.
 
 ##### feat: repo delete's force flag accepts the loss
 
-The refusal for work that is nowhere else has `--local-remotes` as its one way past. `--force`
-becomes that way, `--local-remotes` is refused without it, and each refusal names the command to
-run again, with the help, the README, and the tests.
+Deleting a workspace is refused when it would destroy the only copy of some work. Until now the
+only way past was `--local-remotes`, which also deletes the remotes. Now `--force` is the way
+past, and `--local-remotes` only says to delete the remotes too.
+
+- A refusal that `--force` would get past ends with the exact command to run.
+- `--force` lists what will be lost before it asks.
+- `--yes` only answers the question. It gets past no refusal.
+- A remote reached by a URL is never deleted, with or without `--force`.
+
+What works, `ws` a workspace with local remotes:
+
+| Command | Clean workspace | Unpushed or uncommitted work |
+|---|---|---|
+| `repo delete ws` | deletes the workspace, keeps the remotes | refused, names `--force` |
+| `repo delete ws --force` | the same | deletes the workspace, keeps the remotes |
+| `repo delete ws --local-remotes` | refused, names `--force` | refused, names `--force` |
+| `repo delete ws --local-remotes --force` | deletes both | deletes both |
+| any of them with `--yes` | the same, not asked | the same, not asked |
 
 ##### feat: repo delete removes the local remotes alone
 
-The remotes are removed only with their workspace. `--only-local-remotes` removes them and keeps
-the workspace, or finds them by name when the workspace is gone, refused without `--force`, with
-the help, the README, and the tests.
+The remotes can only be deleted together with their workspace, and once the workspace is gone
+nothing says where they are. `--only-local-remotes` deletes the remotes and nothing else. It
+always needs `--force`, since a remote may be the only other copy of the work.
+
+- With the workspace there, the remotes are the ones its `origin`s name, and the workspace is
+  left with `origin`s that name nothing, which the plan says.
+- With the workspace gone, PATH is where it was, and the remotes are found by its name in the
+  local-remotes directory. Each one found is listed before the question.
+
+What is to work, planned:
+
+| Command | Workspace there | Workspace gone |
+|---|---|---|
+| `repo delete ws --only-local-remotes` | refused, names `--force` | refused, names `--force` |
+| `repo delete ws --only-local-remotes --force` | deletes the remotes, keeps the workspace | deletes the remotes found by name |
+| `repo delete ws --only-local-remotes --local-remotes` | refused, the two do not go together | the same |
 
 ##### feat: repo delete by force, and the remotes alone closing
 

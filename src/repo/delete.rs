@@ -11,12 +11,16 @@
 //!   Code made there, is left and named.
 //! - `--local-remotes` adds the bare repos the two `origin`s name when
 //!   they are paths on this machine. A remote reached by a URL is
-//!   never touched, and `--local-remotes` over one is refused.
-//! - What is nowhere else stops it: without `--local-remotes` the remote
-//!   keeps what was pushed, so uncommitted work in the work `@` and
-//!   commits no remote bookmark reaches refuse. With it nothing
-//!   survives anyway, so they are listed and confirmed. The agent
-//!   `@` holds the session's data and is listed, never refused.
+//!   never touched, and `--local-remotes` over one is refused. It
+//!   chooses what is removed and accepts no loss.
+//! - What removes the last copy of anything is refused: uncommitted
+//!   work in the work `@`, commits no remote bookmark reaches, and,
+//!   under `--local-remotes`, the remotes themselves, the pushed
+//!   commits' other copy. `--force` accepts the loss, what is lost
+//!   listed and confirmed, and a refusal it would lift ends with the
+//!   command to run again. `--yes` answers the question and no
+//!   refusal. The agent `@` holds the session's data and is listed,
+//!   never refused.
 //! - A dual workspace alone, `-s b` its one scope: `-s w`, `a`, and
 //!   `p` are refused, as is a workspace with no agent repo
 //!   ([`refuse_scope`](super::refuse_scope)).
@@ -41,11 +45,18 @@ pub struct DeleteArgs {
     pub path: Option<PathBuf>,
 
     /// Also remove the bare repos the `origin`s are, when they are
-    /// paths on this machine, never a remote reached by a URL
+    /// paths on this machine, never a remote reached by a URL, refused
+    /// without `--force`
     #[arg(long)]
     pub local_remotes: bool,
 
-    /// Remove without asking, for a run with no terminal
+    /// Delete although work is lost: uncommitted or unpushed work, and
+    /// with `--local-remotes` the pushed commits' other copy
+    #[arg(long)]
+    pub force: bool,
+
+    /// Remove without asking, for a run with no terminal, a refusal
+    /// still refusing
     #[arg(long)]
     pub yes: bool,
 
@@ -71,6 +82,7 @@ pub struct DeleteArgs {
 pub struct DeleteParams {
     pub path: Option<PathBuf>,
     pub local_remotes: bool,
+    pub force: bool,
     pub yes: bool,
     pub dry_run: bool,
 }
@@ -80,6 +92,7 @@ impl From<&DeleteArgs> for DeleteParams {
         DeleteParams {
             path: a.path.clone(),
             local_remotes: a.local_remotes,
+            force: a.force,
             yes: a.yes,
             dry_run: a.dry_run.value,
         }
@@ -159,6 +172,9 @@ pub struct Plan {
     pub repos: Vec<Repo>,
     pub link: Link,
     pub local_remotes: bool,
+    /// `--force`: the loss is accepted, so what is nowhere else is
+    /// listed as lost in place of refusing.
+    pub force: bool,
 }
 
 /// The workspace's root: PATH when it is one, else the workspace the
@@ -368,6 +384,7 @@ pub fn plan(
         repos,
         link,
         local_remotes: params.local_remotes,
+        force: params.force,
     })
 }
 
@@ -418,24 +435,68 @@ impl Plan {
         self.repos.iter().any(|r| r.agent && r.dirty_at)
     }
 
-    /// The refusals, each a reason nothing is removed.
-    pub fn refusals(&self) -> Vec<String> {
-        let mut out = Vec::new();
-        if self.local_remotes {
-            for u in self.url_remotes() {
-                out.push(format!(
+    /// The refusals `--force` does not lift: a URL origin under
+    /// `--local-remotes`, which delete never touches.
+    pub fn hard_refusals(&self) -> Vec<String> {
+        if !self.local_remotes {
+            return Vec::new();
+        }
+        self.url_remotes()
+            .iter()
+            .map(|u| {
+                format!(
                     "--local-remotes: the origin of {u} is a URL, which delete never touches: \
                      run without --local-remotes"
-                ));
-            }
-        } else {
-            for w in self.nowhere_else() {
-                out.push(format!(
-                    "{w}, and is nowhere else: push it, or --local-remotes to remove it all"
-                ));
-            }
+                )
+            })
+            .collect()
+    }
+
+    /// The refusals `--force` lifts, each a loss: work that is nowhere
+    /// else, and under `--local-remotes` the remotes themselves, a
+    /// clean workspace's included. None under `--force`.
+    pub fn loss_refusals(&self) -> Vec<String> {
+        if self.force {
+            return Vec::new();
+        }
+        let mut out: Vec<String> = self
+            .nowhere_else()
+            .iter()
+            .map(|w| format!("{w}, and is nowhere else: push it, or --force deletes it anyway"))
+            .collect();
+        if self.local_remotes {
+            out.push(
+                "--local-remotes: a remote is the pushed commits' other copy, so removing it takes \
+                 --force"
+                    .to_string(),
+            );
         }
         out
+    }
+
+    /// The refusals, each a reason nothing is removed.
+    pub fn refusals(&self) -> Vec<String> {
+        let mut out = self.hard_refusals();
+        out.extend(self.loss_refusals());
+        out
+    }
+
+    /// The command that deletes anyway, when `--force` alone lifts
+    /// every refusal, and `None` when one of them is not a loss or
+    /// there is none.
+    pub fn rerun(&self) -> Option<String> {
+        if self.loss_refusals().is_empty() || !self.hard_refusals().is_empty() {
+            return None;
+        }
+        Some(format!(
+            "vc-x1 repo delete {}{} --force",
+            self.root.display(),
+            if self.local_remotes {
+                " --local-remotes"
+            } else {
+                ""
+            }
+        ))
     }
 
     /// The lines that say what goes and what stays.
@@ -501,7 +562,7 @@ impl Plan {
         if self.agent_session() {
             out.push("  the agent @ holds session data, which goes with it".to_string());
         }
-        if self.local_remotes {
+        if self.force {
             for w in self.nowhere_else() {
                 out.push(format!("  lost: {w}"));
             }
@@ -524,8 +585,12 @@ pub fn delete(
     }
     let refusals = plan.refusals();
     if !refusals.is_empty() {
+        let rerun = plan
+            .rerun()
+            .map(|c| format!("\nto delete anyway: `{c}`"))
+            .unwrap_or_default(); // OK: no command lifts a refusal that is not a loss
         return Err(format!(
-            "repo delete: nothing is removed:\n  {}",
+            "repo delete: nothing is removed:\n  {}{rerun}",
             refusals.join("\n  ")
         )
         .into());
@@ -644,5 +709,81 @@ mod tests {
         );
         assert_eq!(local_path("https://github.com/o/ws.git", repo), None);
         assert_eq!(local_path("git@github.com:o/ws.git", repo), None);
+    }
+
+    /// A plan over one work repo with a local origin, clean or
+    /// holding an unpushed commit.
+    fn plan_of(unpushed: bool, local_remotes: bool, force: bool) -> Plan {
+        Plan {
+            root: PathBuf::from("/w/ws"),
+            repos: vec![Repo {
+                label: "work".to_string(),
+                agent: false,
+                path: PathBuf::from("/w/ws"),
+                outside: false,
+                origin: Origin::Local(PathBuf::from("/r/ws.git")),
+                dirty_at: false,
+                unpushed: if unpushed {
+                    vec!["abc123".to_string()]
+                } else {
+                    Vec::new()
+                },
+            }],
+            link: Link::Absent,
+            local_remotes,
+            force,
+        }
+    }
+
+    /// Unpushed work refuses and names `--force`, which lifts it and
+    /// lists the work as lost, and a clean workspace refuses nothing.
+    #[test]
+    fn force_lifts_the_refusal_of_work_nowhere_else() {
+        assert!(plan_of(false, false, false).refusals().is_empty());
+        assert_eq!(plan_of(false, false, false).rerun(), None);
+
+        let p = plan_of(true, false, false);
+        assert_eq!(p.refusals().len(), 1);
+        assert!(p.refusals()[0].contains("--force deletes it anyway"));
+        assert_eq!(
+            p.rerun().as_deref(),
+            Some("vc-x1 repo delete /w/ws --force")
+        );
+        assert!(!p.lines().iter().any(|l| l.contains("lost:")));
+
+        let p = plan_of(true, false, true);
+        assert!(p.refusals().is_empty());
+        assert!(p.lines().iter().any(|l| l.contains("lost: work: 1 commit")));
+    }
+
+    /// `--local-remotes` is refused without `--force`, a clean
+    /// workspace included, and the command to run again keeps it.
+    #[test]
+    fn local_remotes_takes_force_always() {
+        let p = plan_of(false, true, false);
+        assert_eq!(p.refusals().len(), 1);
+        assert!(p.refusals()[0].contains("removing it takes --force"));
+        assert_eq!(
+            p.rerun().as_deref(),
+            Some("vc-x1 repo delete /w/ws --local-remotes --force")
+        );
+        assert_eq!(plan_of(true, true, false).refusals().len(), 2);
+        assert!(plan_of(true, true, true).refusals().is_empty());
+    }
+
+    /// A URL origin under `--local-remotes` is refused with or without
+    /// `--force`, and no command to run again is named.
+    #[test]
+    fn force_lifts_no_url_refusal() {
+        for force in [false, true] {
+            let mut p = plan_of(false, true, force);
+            p.repos[0].origin = Origin::Url("https://example.invalid/o/ws.git".to_string());
+            assert!(
+                p.refusals()
+                    .iter()
+                    .any(|r| r.contains("which delete never touches"))
+            );
+            assert_eq!(p.rerun(), None);
+        }
     }
 }

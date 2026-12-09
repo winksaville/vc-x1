@@ -1606,8 +1606,11 @@ inside it, and a PATH inside a workspace but not its root is refused.
 # See what would go, removing nothing
 vc-x1 repo delete --dry-run ~/tmp/my-test
 
+# Remove it, keeping its bare remotes, though it holds unpushed work
+vc-x1 repo delete --force ~/tmp/my-test
+
 # Remove it, its bare remotes included, without asking
-vc-x1 repo delete --local-remotes --yes ~/tmp/my-test
+vc-x1 repo delete --local-remotes --force --yes ~/tmp/my-test
 ```
 
 - What goes: the work-repo's directory, the agent-repo's when the config puts it outside, and the
@@ -1615,13 +1618,17 @@ vc-x1 repo delete --local-remotes --yes ~/tmp/my-test
   symlink pointing elsewhere, or a directory Claude Code made there, is left and named.
 - `--local-remotes` adds the bare repos the two `origin`s are, when they are paths on this machine.
   A remote reached by a URL, GitHub's or any host's, is never touched, and `--local-remotes` over one
-  is refused.
-- Work that is nowhere else stops it: without `--local-remotes` the remote keeps what was pushed, so
-  uncommitted changes in the work `@`, and commits no remote bookmark reaches, refuse, each named.
-  With it nothing survives, so they are listed as lost. The agent `@` holds the session's data and
-  is listed, never refused.
-- The plan is printed first and asked about. `--yes` removes without asking, and with no terminal
-  and no `--yes` the run is refused. After it, one line says the outcome, and `-v` prints each step
+  is refused. It chooses what is removed and accepts no loss.
+- What removes the last copy of anything is refused, each loss named: uncommitted changes in the
+  work `@`, commits no remote bookmark reaches, and, under `--local-remotes`, the remotes
+  themselves, the pushed commits' other copy, so `--local-remotes` is refused without `--force`
+  even when the workspace is clean. The agent `@` holds the session's data and is listed, never
+  refused.
+- `--force` accepts the loss and deletes anyway, what is lost listed in the plan, and a refusal it
+  lifts ends with the command to run again, "to delete anyway: `vc-x1 repo delete <PATH> --force`".
+  It lifts no other refusal, a URL origin under `--local-remotes` for one.
+- The plan is printed first and asked about. `--yes` removes without asking and lifts no refusal,
+  and with no terminal and no `--yes` the run is refused. After it, one line says the outcome, and `-v` prints each step
   as it runs.
 - A dual workspace alone, so `-s` is hidden: `-s b` is taken, `-s w`, `-s a`, and `-s p` are
   refused with the reason, and a workspace with no agent repo is refused.
@@ -1631,8 +1638,9 @@ vc-x1 repo delete --local-remotes --yes ~/tmp/my-test
 
 | Flag | Description |
 |------|-------------|
-| `--local-remotes` | Also remove the bare repos the `origin`s are, paths on this machine |
-| `--yes` | Remove without asking |
+| `--local-remotes` | Also remove the bare repos the `origin`s are, paths on this machine, refused without `--force` |
+| `--force` | Delete although work is lost: uncommitted or unpushed work, and with `--local-remotes` the pushed commits' other copy |
+| `--yes` | Remove without asking, a refusal still refusing |
 | `--dry-run` | Print the plan and remove nothing |
 | `-v` | Print each step as it runs |
 
