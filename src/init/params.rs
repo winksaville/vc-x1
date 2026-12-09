@@ -22,8 +22,9 @@ use crate::options_flags::push_retry::PushRetryOptions;
 /// - `name`: optional `--name` override.
 /// - `account`: `--account` value (None => default account chain).
 /// - `repo`: `--repo` value parsed into a `RepoSelector`.
-/// - `test_remotes`: `--test-repo`, the directory its bare remotes,
-///   named by the repo, go in, in place of the `--repo` chain.
+/// - `local_remotes`: `--local-remotes`, the directory its bare remotes,
+///   named by the repo, go in, in place of the `--repo` chain, the
+///   inner None a bare flag, whose directory is the user config's.
 /// - `por`: `-s` resolved, `true` for `por`, a plain single repo,
 ///   `false` (default) for dual workspace.
 /// - `private`: `--private`.
@@ -45,7 +46,7 @@ pub struct InitParams {
     pub name: Option<String>,
     pub account: Option<String>,
     pub repo: Option<RepoSelector>,
-    pub test_remotes: Option<String>,
+    pub local_remotes: Option<Option<String>>,
     pub por: bool,
     pub private: bool,
     pub dry_run: bool,
@@ -75,7 +76,7 @@ impl From<&InitArgs> for InitParams {
             name: a.name.clone(),
             account: a.account.value.clone(),
             repo: a.repo.value.clone(),
-            test_remotes: a.test_repo.clone(),
+            local_remotes: a.local_remotes.clone(),
             por: a.por.is_por(),
             private: a.provision.private.value,
             dry_run: a.provision.dry_run.value,

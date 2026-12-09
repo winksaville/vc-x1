@@ -164,9 +164,9 @@ The block is the cycle's only record. A design finding that must outlive the cyc
 
 ## zTOC format
 
-`zTOC.md`, beside `TODO.md` at the work-repo root, is the workspace's index, so the running ladder
-and the files worth knowing are found without reading `TODO.md`'s length, and the `z` sorts it last
-in a listing. Its sections, in this order:
+`zTOC.md`, beside `TODO.md` at the work-repo root, is the workspace's table of contents, so the
+running ladder and the files worth knowing are found without reading `TODO.md`'s length, and the
+`z` sorts it last in a listing. Its sections, in this order:
 
 - `# TOC`, the title.
 - `## Ladder`: the cycle's ladder, its one copy, each rung with its marker as

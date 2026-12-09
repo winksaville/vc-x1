@@ -9,10 +9,10 @@
 //!   `~/.claude/projects/<encoded root>` when it points at the
 //!   agent-repo. A symlink pointing elsewhere, or a directory Claude
 //!   Code made there, is left and named.
-//! - `--local-repos` adds the bare repos the two `origin`s name when
+//! - `--local-remotes` adds the bare repos the two `origin`s name when
 //!   they are paths on this machine. A remote reached by a URL is
-//!   never touched, and `--local-repos` over one is refused.
-//! - What is nowhere else stops it: without `--local-repos` the remote
+//!   never touched, and `--local-remotes` over one is refused.
+//! - What is nowhere else stops it: without `--local-remotes` the remote
 //!   keeps what was pushed, so uncommitted work in the work `@` and
 //!   commits no remote bookmark reaches refuse. With it nothing
 //!   survives anyway, so they are listed and confirmed. The agent
@@ -43,7 +43,7 @@ pub struct DeleteArgs {
     /// Also remove the bare repos the `origin`s are, when they are
     /// paths on this machine, never a remote reached by a URL
     #[arg(long)]
-    pub local_repos: bool,
+    pub local_remotes: bool,
 
     /// Remove without asking, for a run with no terminal
     #[arg(long)]
@@ -70,7 +70,7 @@ pub struct DeleteArgs {
 #[derive(Debug)]
 pub struct DeleteParams {
     pub path: Option<PathBuf>,
-    pub local_repos: bool,
+    pub local_remotes: bool,
     pub yes: bool,
     pub dry_run: bool,
 }
@@ -79,7 +79,7 @@ impl From<&DeleteArgs> for DeleteParams {
     fn from(a: &DeleteArgs) -> Self {
         DeleteParams {
             path: a.path.clone(),
-            local_repos: a.local_repos,
+            local_remotes: a.local_remotes,
             yes: a.yes,
             dry_run: a.dry_run.value,
         }
@@ -158,7 +158,7 @@ pub struct Plan {
     /// The work-repo first, then the agent-repo of a dual workspace.
     pub repos: Vec<Repo>,
     pub link: Link,
-    pub local_repos: bool,
+    pub local_remotes: bool,
 }
 
 /// The workspace's root: PATH when it is one, else the workspace the
@@ -367,7 +367,7 @@ pub fn plan(
         root,
         repos,
         link,
-        local_repos: params.local_repos,
+        local_remotes: params.local_remotes,
     })
 }
 
@@ -380,7 +380,7 @@ fn label_of(agent: &Path) -> String {
 }
 
 impl Plan {
-    /// The URL remotes `--local-repos` would have to leave, which
+    /// The URL remotes `--local-remotes` would have to leave, which
     /// refuse it.
     pub fn url_remotes(&self) -> Vec<String> {
         self.repos
@@ -421,17 +421,17 @@ impl Plan {
     /// The refusals, each a reason nothing is removed.
     pub fn refusals(&self) -> Vec<String> {
         let mut out = Vec::new();
-        if self.local_repos {
+        if self.local_remotes {
             for u in self.url_remotes() {
                 out.push(format!(
-                    "--local-repos: the origin of {u} is a URL, which delete never touches: \
-                     run without --local-repos"
+                    "--local-remotes: the origin of {u} is a URL, which delete never touches: \
+                     run without --local-remotes"
                 ));
             }
         } else {
             for w in self.nowhere_else() {
                 out.push(format!(
-                    "{w}, and is nowhere else: push it, or --local-repos to remove it all"
+                    "{w}, and is nowhere else: push it, or --local-remotes to remove it all"
                 ));
             }
         }
@@ -458,13 +458,13 @@ impl Plan {
             )),
         }
         for r in &self.repos {
-            let line = match (&r.origin, self.local_repos) {
+            let line = match (&r.origin, self.local_remotes) {
                 (Origin::Local(p), true) => {
                     format!("  remove {}'s origin {}", r.label, p.display())
                 }
                 (Origin::Local(p), false) => {
                     format!(
-                        "  keep {}'s origin {}, --local-repos removes it",
+                        "  keep {}'s origin {}, --local-remotes removes it",
                         r.label,
                         p.display()
                     )
@@ -501,7 +501,7 @@ impl Plan {
         if self.agent_session() {
             out.push("  the agent @ holds session data, which goes with it".to_string());
         }
-        if self.local_repos {
+        if self.local_remotes {
             for w in self.nowhere_else() {
                 out.push(format!("  lost: {w}"));
             }
@@ -569,7 +569,7 @@ fn confirm(yes: bool, stdin_is_tty: bool) -> Result<(), Box<dyn std::error::Erro
 
 /// Remove the plan's parts in its order: the symlink, so no Claude
 /// Code session writes into a workspace half gone, the origins under
-/// `--local-repos`, an agent-repo outside the work-repo, and the
+/// `--local-remotes`, an agent-repo outside the work-repo, and the
 /// work-repo last, so a run that stops leaves the workspace findable
 /// and a second run removes the rest. A failure names what is left.
 pub fn remove(plan: &Plan) -> Result<(), Box<dyn std::error::Error>> {
@@ -579,7 +579,7 @@ pub fn remove(plan: &Plan) -> Result<(), Box<dyn std::error::Error>> {
     if let Link::Ours(p) = &plan.link {
         steps.push((format!("the symlink {}", p.display()), p.clone(), true));
     }
-    if plan.local_repos {
+    if plan.local_remotes {
         for r in &plan.repos {
             if let Origin::Local(p) = &r.origin {
                 steps.push((

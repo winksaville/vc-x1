@@ -565,14 +565,23 @@ why it might be used, not what it does, and the directory is typed every time.
 
 - `--test-repo` becomes `--local-remotes [DIR]`, renamed outright, no stub refusing the old name,
   as **Drop the retired flags, subcommands, and positionals** decided of fix-its.
-- A bare `--local-remotes` takes the directory from the user config, a key the rung names, and
-  with neither a directory nor the key it is refused naming both. No directory is made in a home
-  unasked.
-- Its help, tests, `scripts/cycle-rehearsal.sh`, the README's Getting started, and
+- A bare `--local-remotes` takes the directory from the user config, `[default] local-remotes` in
+  `~/.config/vc-x1/config.toml`, the section that already holds what a flag takes when it names
+  nothing. With neither a directory nor the key it is refused, naming the flag's form and the two
+  config lines. No directory is made in a home unasked. `~` and `$VAR` in the key's value expand
+  as they do in a directory given on the command.
+- The bare form goes after TARGET or before another option, since a path after the flag is its
+  directory: `init --local-remotes ../tv0` names a directory and no target, and is refused for the
+  missing TARGET. `--upstream [NAME]` already reads this way.
+- The flag's help says what it does, "make the workspace's remotes bare repos on this machine",
+  where it said "a throwaway test repo", and its value is DIR, where it was REMOTES.
+- Its tests, `scripts/cycle-rehearsal.sh`, the README's Getting started and `init` reference, and
   `CONTRIBUTING.md`'s A test workspace follow, whose example becomes `init ../tv0 --from .
   --local-remotes`, the test workspace beside the repo it tests.
-- Filed with it: a command to point a workspace's origins at moved remotes, `repo move` touching
-  none, so moved bare repos take `jj git remote set-url` in each repo today.
+- `repo delete --local-repos` becomes `repo delete --local-remotes`, a switch still, so the flag
+  that removes the bare repos has the name of the flag that makes them.
+- No Todo is filed for moved remotes: **fix: a moved test repo's remotes are updated** already
+  asks for it, and now names the new flag.
 - Not the rung's: moving wink's own `tv0` and its remotes, wink's to run or to ask for.
 
 ##### agent-files(proposal): v0.3.1 closing
@@ -1513,14 +1522,14 @@ the term should not suggest it.
 ### fix: a moved test repo's remotes are updated
 
 (From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-05.) A test repo made by
-`init --test-repo <REMOTES>` names its local remotes by path in each repo's `.git/config`,
+`init --local-remotes [DIR]`, `--test-repo <REMOTES>` until 0.86.0, names its local remotes by path in each repo's `.git/config`,
 `[remote "origin"] url`. A workspace moved by `vc-x1 repo move` is fine, its symlink updated and
 its remotes where they were, but the remotes themselves have no move of their own: moved by `mv`,
 every workspace naming them keeps the old path, and its fetches and pushes fail.
 
 - **Solution**, open: a move for the remotes, or a command that points each repo's `origin` at
   where its remote now is, both repos under `-s b`, by `jj git remote set-url`, shown first and
-  run on the user's word. Several test repos may share one REMOTES, so each workspace naming it
+  run on the user's word. Several test repos may share one DIR, so each workspace naming it
   is updated. It may be a case of **feat: vc-x1 doctor finds and converts outdated forms**, which
   finds an `origin` url naming a path that does not exist.
 

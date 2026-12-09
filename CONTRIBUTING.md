@@ -87,7 +87,7 @@ What an agent working here reads beyond the agent-files, read at acquaint after 
 ([Acquaint](AGENTS.md#acquaint)). It is the project's layer over the agent-files, committed, so
 every clone has it, and a workspace's `custom.md`, local and gitignored, overrides it.
 
-- Agent-files: vc-x1's are the `v0.3.1-33` draft of `### agent-files(proposal): v0.3.1` in
+- Agent-files: vc-x1's are the `v0.3.1-34` draft of `### agent-files(proposal): v0.3.1` in
   [TODO.md](TODO.md), adopted locally (2026-11-03, `-1` and `-2` 2026-11-04, `-8` to `-10`
   2026-11-11, `-11` to `-13` 2026-11-13, `-14` and `-15` 2026-11-16, `-16` 2026-11-18, `-17`
   2026-11-21, `-18` 2026-11-25, `-19` 2026-11-27, `-20` 2026-11-28, `-21` and `-22` 2026-11-29,
@@ -423,8 +423,12 @@ lasts. A developer may keep one all the same, outside the repo, made as a user's
 so it tests what a user gets, its remotes bare repos on disk so nothing leaves the machine:
 
 ```bash
-vc-x1-dev init ../test-repos/tv0 --test-repo ../test-repos/remotes --from .
+vc-x1-dev init ../tv0 --from . --local-remotes
 ```
+
+The bare `--local-remotes` puts the remotes in the directory the user config names, `[default]
+local-remotes` in `~/.config/vc-x1/config.toml`, so every test workspace on the machine shares one
+place for them, and `--local-remotes <DIR>` names another.
 
 - Hand tests: the dev build is run in it, `vc-x1-dev`, after a rung's install.
 - Independent testing: a separate agent session is started in it. It acquaints from the
@@ -442,8 +446,8 @@ or on the notes kept beside it.
 ### Testing push + squash-push
 
 Always test against a throwaway fixture, never the live workspace. Scaffold one with `vc-x1 init
-<PATH> --test-repo <REMOTES>` or `vc-x1 init <TARGET> --repo local=<PARENT>` (no
-GitHub, no network), then run the complete flow end-to-end. Several test repos may share one REMOTES,
+<PATH> --local-remotes <DIR>` or `vc-x1 init <TARGET> --repo local=<PARENT>` (no
+GitHub, no network), then run the complete flow end-to-end. Several test repos may share one DIR,
 and a second clone
 of one's remote stands in for another person. The
 work repo uses plain `jj git push`, and the bot repo uses `vc-x1 squash-push` to squash trailing

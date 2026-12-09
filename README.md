@@ -183,10 +183,20 @@ cd my-project
 bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
 ```
 
-It is also possible to have remotes local, which is useful for testing, use option
-`--test-repo <DIR>`:
+It is also possible to have the remotes local, bare repos on this machine, which is useful for
+testing and for a project with no host yet. Use the option `--local-remotes [DIR]`:
 ```bash
-vc-x1 init ./demo --from ~/src/vc-x1 --test-repo ./remotes
+vc-x1 init ./demo --from ~/src/vc-x1 --local-remotes ./remotes
+```
+
+A bare `--local-remotes` takes its directory from vc-x1's user config,
+`~/.config/vc-x1/config.toml`, and is refused when the key is unset:
+```toml
+[default]
+local-remotes = "~/local-remotes"
+```
+```bash
+vc-x1 init ./demo --from ~/src/vc-x1 --local-remotes
 ```
 
 The workspace then holds:
@@ -1404,9 +1414,12 @@ vc-x1 init my-project --private
 # Local bare remotes instead of GitHub (offline; used by fixtures)
 vc-x1 init my-project --repo local=/path/to/parent
 
-# A throwaway test repo: the workspace at the target, its bare remotes in
+# Local remotes, a test workspace's: the workspace at the target, its bare remotes in
 # remotes/wt4.git and remotes/wt4.agent-session.git, and nothing leaves this machine
-vc-x1 init ./wt4 --test-repo ./remotes
+vc-x1 init ./wt4 --local-remotes ./remotes
+
+# The same, the directory the user config's `[default] local-remotes`
+vc-x1 init ./wt4 --local-remotes
 
 # Preview without executing
 vc-x1 init my-project --dry-run
@@ -1416,7 +1429,7 @@ vc-x1 init . --adopt
 
 # Rehearse converting an existing repo, a clone or `cargo new`'s: its remotes in
 # remotes/, the old origin kept as `upstream`, and nothing leaves this machine
-vc-x1 init ./t1 --test-repo ./remotes --adopt --upstream
+vc-x1 init ./t1 --local-remotes ./remotes --adopt --upstream
 
 # Name the agent repo's directory and its remote
 vc-x1 init my-project --agent-dir .sessions --agent-suffix -sessions
@@ -1426,13 +1439,13 @@ vc-x1 init my-project --agent-repo my-project.claude
 | Flag | Description |
 |------|-------------|
 | `<TARGET>` | What to create: a URL, a path, or a bare NAME, the one positional, required |
-| `--test-repo <REMOTES>` | Make the target a throwaway test repo, its remotes `<name>.git` and `<name>.agent-session.git` in REMOTES, so test repos share it |
+| `--local-remotes [DIR]` | Make the remotes bare repos on this machine, `<name>.git` and `<name>.agent-session.git` in DIR, so workspaces share it. Bare, DIR is the user config's `[default] local-remotes`, refused when unset, and the bare form goes after TARGET or before another option |
 | `--name <NAME>` | Repo directory name override (URL form only) |
 | `--account <NAME>` | Pick `[account.<a>]` from user config |
 | `--repo <CAT[=VAL]>` | Repo target, e.g. `local=<PARENT>` for local bare remotes |
 | `-s, --scope <SCOPE>` | `both`, a dual workspace, or `por`, a plain single repo (no agent repo) [default: both] |
 | `--adopt` | Convert an existing TARGET into a dual workspace (see below) |
-| `--upstream [NAME]` | With `--test-repo` and `--adopt`, keep the old `origin` as NAME [default: upstream], removed otherwise |
+| `--upstream [NAME]` | With `--local-remotes` and `--adopt`, keep the old `origin` as NAME [default: upstream], removed otherwise |
 | `--no-url-trailer` | Stamp `ochid:` alone, with no `orepo:` line |
 | `--agent-dir <DIR>` | The agent repo's directory, one name [default: .agent-session] |
 | `--agent-repo <NAME>` | The agent repo's whole remote name |
@@ -1501,8 +1514,8 @@ and an entry the copy takes with no file in SOURCE. `--dry-run` lists the step, 
 kind and where it is read, and the `.gitignore` lines:
 
 ```
-vc-x1 init ./hello --test-repo ./remotes --from ../vc-x1 --dry-run
-vc-x1 init ./hello --test-repo ./remotes --from ../vc-x1 -c
+vc-x1 init ./hello --local-remotes ./remotes --from ../vc-x1 --dry-run
+vc-x1 init ./hello --local-remotes ./remotes --from ../vc-x1 -c
 ```
 
 #### A directory a Claude Code session was started in
@@ -1535,9 +1548,9 @@ grows the target into a dual workspace:
   come from `--repo` as for a fresh init, and both are pushed. A working copy with uncommitted work
   is refused, and a git-only repo's colocation is then taken back. A repo with no commit yet, as
   `cargo new` leaves one, has its content committed, as a plain directory has.
-- With `--test-repo`, any of these is adopted as a test repo: its remotes are REMOTES, and an
-  `origin` it has, on GitHub, another host, or a path, is replaced, its history pushed to
-  `REMOTES/<name>.git`. The old `origin` is removed, or kept by `--upstream [NAME]` to fetch from,
+- With `--local-remotes`, any of these is adopted with local remotes: its remotes are in DIR, and
+  an `origin` it has, on GitHub, another host, or a path, is replaced, its history pushed to
+  `DIR/<name>.git`. The old `origin` is removed, or kept by `--upstream [NAME]` to fetch from,
   a NAME the repo has already being refused.
 - A single-repo workspace, one whose config declares `repos.work` alone, such as `init -s por`
   makes: adopted as the repo above, except that its config is edited in place. `agent =` goes into
@@ -1584,7 +1597,7 @@ vc-x1 symlink -l
 `vc-x1 repo` holds what is done to a workspace's repos as a whole, a noun and its verbs as `cycle`
 and `rung` are: `delete`, [`rename`](#repo-rename), and [`move`](#repo-move).
 
-Remove a workspace from this machine, the cleanup a test workspace made by `init --test-repo`
+Remove a workspace from this machine, the cleanup a test workspace made by `init --local-remotes`
 needs. The workspace is found by its `.vc-config.md`: PATH is its root, or the current directory is
 inside it, and a PATH inside a workspace but not its root is refused.
 
@@ -1593,16 +1606,16 @@ inside it, and a PATH inside a workspace but not its root is refused.
 vc-x1 repo delete --dry-run ~/tmp/my-test
 
 # Remove it, its bare remotes included, without asking
-vc-x1 repo delete --local-repos --yes ~/tmp/my-test
+vc-x1 repo delete --local-remotes --yes ~/tmp/my-test
 ```
 
 - What goes: the work-repo's directory, the agent-repo's when the config puts it outside, and the
   Claude Code symlink, `~/.claude/projects/<encoded root>`, when it points at the agent-repo. A
   symlink pointing elsewhere, or a directory Claude Code made there, is left and named.
-- `--local-repos` adds the bare repos the two `origin`s are, when they are paths on this machine.
-  A remote reached by a URL, GitHub's or any host's, is never touched, and `--local-repos` over one
+- `--local-remotes` adds the bare repos the two `origin`s are, when they are paths on this machine.
+  A remote reached by a URL, GitHub's or any host's, is never touched, and `--local-remotes` over one
   is refused.
-- Work that is nowhere else stops it: without `--local-repos` the remote keeps what was pushed, so
+- Work that is nowhere else stops it: without `--local-remotes` the remote keeps what was pushed, so
   uncommitted changes in the work `@`, and commits no remote bookmark reaches, refuse, each named.
   With it nothing survives, so they are listed as lost. The agent `@` holds the session's data and
   is listed, never refused.
@@ -1617,7 +1630,7 @@ vc-x1 repo delete --local-repos --yes ~/tmp/my-test
 
 | Flag | Description |
 |------|-------------|
-| `--local-repos` | Also remove the bare repos the `origin`s are, paths on this machine |
+| `--local-remotes` | Also remove the bare repos the `origin`s are, paths on this machine |
 | `--yes` | Remove without asking |
 | `--dry-run` | Print the plan and remove nothing |
 | `-v` | Print each step as it runs |
@@ -2141,9 +2154,9 @@ publishes in one invocation.
   `--title` a commit with no record on a bookmark of its own.
 - `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
 
-The review is of the commit, not the working copy, so the build reviewed names it: a `cargo xtask`
-build's version carries `@-`'s commit id, which each squash rewrites, and `cargo xtask install`
-refuses a build made with edits in `@`. How a review iterates, each fix read as its diff before
+A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit,
+so the build tested names it: a `cargo xtask` build's version carries `@-`'s commit id, which each
+squash rewrites, and `cargo xtask install` refuses a build made with edits in `@`. How a review iterates, each fix read as its diff before
 `rung squash` folds it in, is the agent-files' [per-rung flow](AGENTS.md#the-per-rung-flow).
 
 ### trailers

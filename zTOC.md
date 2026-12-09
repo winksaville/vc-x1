@@ -1,6 +1,6 @@
 # TOC
 
-The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
+The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-format).
 
 ## Ladder
 
@@ -10,8 +10,8 @@ The workspace's index, in [zTOC format](agent-data/notes.md#ztoc-format).
 - 3 (done) [docs: the README says how to start and how to update](TODO.md#docs-the-readme-says-how-to-start-and-how-to-update)
 - 4 (done) [docs: the README is the user's and CONTRIBUTING.md the developer's](TODO.md#docs-the-readme-is-the-users-and-contributingmd-the-developers)
 - 5 (done) [docs: a rung's diff is read before its commit](TODO.md#docs-a-rungs-diff-is-read-before-its-commit)
-- 6 (current) [feat: xtask install --build installs a build no validation kept](TODO.md#feat-xtask-install---build-installs-a-build-no-validation-kept)
-- [feat: init --local-remotes names what it does, and has a default](TODO.md#feat-init---local-remotes-names-what-it-does-and-has-a-default)
+- 6 (done) [feat: xtask install --build installs a build no validation kept](TODO.md#feat-xtask-install---build-installs-a-build-no-validation-kept)
+- 7 (current) [feat: init --local-remotes names what it does, and has a default](TODO.md#feat-init---local-remotes-names-what-it-does-and-has-a-default)
 - [agent-files(proposal): v0.3.1 closing](TODO.md#agent-filesproposal-v031-closing)
 
 ## The TOC

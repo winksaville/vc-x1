@@ -226,7 +226,7 @@ impl Fixture {
             retired: vec![],
             target_flag: None,
             target: Some(work_path.to_string_lossy().into_owned()),
-            test_repo: None,
+            local_remotes: None,
             name: None,
             account: AccountOption::default(),
             repo: RepoOption {
@@ -326,7 +326,7 @@ impl FixturePor {
             retired: vec![],
             target_flag: None,
             target: Some(work_path.to_string_lossy().into_owned()),
-            test_repo: None,
+            local_remotes: None,
             name: None,
             account: AccountOption::default(),
             repo: RepoOption {

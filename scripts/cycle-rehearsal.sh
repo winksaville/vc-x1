@@ -201,7 +201,7 @@ check_landed() {
 
 step "Workspace: $WS, with $VC, in the home $HOME"
 : >"$LOG"
-run "$VC" init "$WS" --test-repo "$ROOT/remotes" || exit 1
+run "$VC" init "$WS" --local-remotes "$ROOT/remotes" || exit 1
 cd "$WS" || exit 1
 
 cat >TODO.md <<'EOF'
