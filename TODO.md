@@ -1056,6 +1056,45 @@ every workspace naming them keeps the old path, and its fetches and pushes fail.
 - **A found dead origin**: an `origin` url naming a path that does not exist, the remotes moved by
   `mv`, may be a case of **feat: vc-x1 doctor finds and converts outdated forms**.
 
+### feat: clone and repo copy take local remotes, two clones sharing them safely
+
+(wink + agent, 2026-12-10, a hole noticed while thinking of a `vc-x1 repo copy`, neither command
+needed yet.) `init --local-remotes [DIR]` lays a workspace's remotes out as bare repos on this
+machine, `<name>.git` and `<name>.agent-session.git`, and nothing makes a second workspace from
+them: `clone` takes a path, one repo's, and `repo copy` does not exist. Either one makes two
+workspaces of one pair, so two entities, agents or humans, write the same remotes at once.
+
+- **Solution**, open: `clone --local-remotes [DIR] <NAME>` clones the pair `init` laid out in DIR,
+  the bare form taking the user config's `[default] local-remotes`, and `repo copy` makes a second
+  workspace of an existing one, its remotes the same. Neither is written until the points below
+  are settled.
+- **What git already guards**: a bare repo on disk has the remote's concurrency control, as GitHub
+  has. A ref is moved under its lock file, `refs/heads/main.lock`, made by an exclusive create, so
+  one writer holds it and the other fails at once, and the holder checks the ref still has the
+  value the pusher expected before renaming the new one in. The check makes it a compare-and-swap,
+  the second of two pushes refused and never overwriting the first. The lock is per ref, not per
+  repo: pushes to different bookmarks go together, and readers are never blocked. Objects take no
+  lock, named by content and written by rename.
+- **The lease**: we think jj's push sends the remote position it last fetched as the expected old
+  value, git's `--force-with-lease`, so a forced push over a bookmark someone else moved is
+  refused. Confirmed first, as **feat: a forced push is asked for by --force, and a protected
+  bookmark refuses it** asks.
+- **The agent-repo's one writer**: the real hazard, and the same with GitHub remotes, a local
+  remote only making the second clone cheap. The agent `main` is linear and rewritten routinely,
+  `squash-push -s a` forcing it, and the lease protects only a clone that has not fetched the
+  other's work: a clone that syncs, takes in the other's agent commit, then squash-pushes from an
+  `@-` without it passes the lease and drops that commit. Each clone gets its own agent-repo or
+  agent bookmark, the 1:M shape of the `dr-2` fixture, or a shared agent `main` is refused, to be
+  decided with `notes/forks-multi-user.md`.
+- **No server-side guard**: a bare repo on disk has no branch protection. An `update` hook in it
+  refusing a non-fast-forward or a delete of `main` and `release/*`, installed by `init
+  --local-remotes`, is the local form of the protected bookmarks, where
+  `receive.denyNonFastForwards` would refuse the draft bookmarks' forced pushes too.
+- **Limits**: several bookmarks pushed at once are not all-or-nothing unless the push is atomic. A
+  crash can leave a stale `main.lock` that refuses every push to `main` until it is removed. The
+  exclusive create is reliable on a local disk and may not be on NFS or a synced folder, a limit to
+  document. Several humans on one machine need `core.sharedRepository=group` on the bare repos.
+
 ### feat: a forced push is asked for by --force, and a protected bookmark refuses it
 
 (From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06.) A push only adds
