@@ -4,10 +4,14 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [feat: repo delete by force, and the remotes alone opening](TODO.md#feat-repo-delete-by-force-and-the-remotes-alone-opening)
-- 1 (done) [feat: repo delete's force flag accepts the loss](TODO.md#feat-repo-deletes-force-flag-accepts-the-loss)
-- 2 (done) [feat: repo delete removes the local remotes alone](TODO.md#feat-repo-delete-removes-the-local-remotes-alone)
-- 3 (done) [feat: repo delete by force, and the remotes alone closing](TODO.md#feat-repo-delete-by-force-and-the-remotes-alone-closing)
+- 0 (current) [chore: retirements, help, and code spans opening](TODO.md#chore-retirements-help-and-code-spans-opening)
+- [refactor: the retired arguments are dropped](TODO.md#refactor-the-retired-arguments-are-dropped)
+- [feat: the help is sorted and names its scopes](TODO.md#feat-the-help-is-sorted-and-names-its-scopes)
+- [fix: check anchors pairs a wrapped code span](TODO.md#fix-check-anchors-pairs-a-wrapped-code-span)
+- [docs: a code span stays on one line](TODO.md#docs-a-code-span-stays-on-one-line)
+- [fix: two refusals read right, size skips custom.md](TODO.md#fix-two-refusals-read-right-size-skips-custommd)
+- [docs: the stale Todo entries are closed](TODO.md#docs-the-stale-todo-entries-are-closed)
+- [chore: retirements, help, and code spans closing](TODO.md#chore-retirements-help-and-code-spans-closing)
 
 ## The TOC
 

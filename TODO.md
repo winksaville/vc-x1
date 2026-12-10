@@ -25,7 +25,113 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### chore: retirements, help, and code spans
+
+#### Problem
+
+(wink + agent, 2026-12-10.) Cleanup has piled up in `## Todo`, each entry small and none worth a
+cycle alone:
+
+- Retired arguments are kept hidden so each is refused naming its replacement, and clap's
+  completion offers a hidden one, **Drop the retired flags, subcommands, and positionals**.
+  `vc-x1 config` still tells the reader to run the retired `config --validate`, **feat: `vc-x1
+  config` says run the retired `--validate`**, and `family.messages` is a key nothing reads,
+  **chore: family.messages is retired**.
+- `vc-x1 --help` lists the commands in the order they were added and each command its options in
+  field order, and the `--scope` help is said twice, **feat: the help lists in alphabetical order
+  and names each command's scopes**. A repeatable option says so at the end of its help, in three
+  wordings, **docs: a repeatable option's help opens by saying so**.
+- A code span wrapped onto a second line broke `TODO.md`'s `## Closed` in Zed and on GitHub: its
+  second line began `<DIR>`, and `<dir` opens an HTML block, which ends the paragraph mid-span.
+  `check anchors` pairs backticks a line at a time, so a wrapped span reads inverted, its code as
+  prose and the prose after it as code, **validate-anchors misses a citation after a wrapped code
+  span** and a bullet of **validate-anchors has four known issues**.
+- Two refusals read wrong: `cycle ladder`'s "match no rung", **fix: cycle ladder's refusal says
+  "matches"**, and `install --dir`'s, which names no way on, **fix: install --dir's refusal says
+  to make the directory**. `agent-files size` counts `custom.md`, one workspace's file, **feat:
+  agent-files-size should exclude custom.md**.
+- Entries whose subject is gone: **sync follow-up: extract `move-bookmark` command**, `bookmark
+  move` being it, **sync follow-up: retire `--check`, revisit push's auto-rollback**, the alias
+  gone, **`vc-x1 validate --full`: accept the default by name** and **The validate family:
+  umbrella, runner, and `validate-work`**, `validate` now an xtask.
+
+#### Solution
+
+A ladder, one rung per group, each rung deleting the `## Todo` entries it finishes. Provisional.
+
+#### Acceptance check
+
+- `vc-x1 --help` lists the commands alphabetically, and a test over `Cli::command()` keeps the
+  order, the options' order, and the repeatable phrase.
+- Each retired spelling typed gets clap's "unrecognized subcommand" or "unexpected argument", and
+  `rg` for the retired names over `src/`, `README.md`, and `CONTRIBUTING.md` finds only what the
+  rung keeps on purpose.
+- `vc-x1 check anchors` over the work-repo fails on a code span whose continuation line opens a
+  block, and finds a citation after a wrapped span, each with a test.
+- `cargo xtask validate --closing` and `cargo xtask rehearse` pass.
+
+#### Deliberation
+
+- **The task-command refusals**: the Drop entry runs "once the members have adopted v0.3.1", the
+  Waiting entry **The plain `vc-x1` is installed at 0.85.48 or later** its condition, and the
+  condition is not met (2026-12-10): iiac-perf and zc-ring-x1 hold `[validate]` and name `vc-x1
+  validate`, io-uring-x1 holds `[build]`, `[install]`, and `[profile.*]` and names `vc-x1
+  install`. Their refusals of `validate`, `build`, `install`, and `run` are what a member reads
+  while it migrates. They stay, wink's call (2026-12-10): the members adopt after this cycle, and
+  the four refusals are dropped after that, the Drop entry kept for them alone.
+- **The code-span rule is an agent-file change**: `agent-data/prose.md` gains it beside the link
+  rule, a local experiment until it is proposed, so the agent-files version is not bumped.
+- **A wrapped span is legal CommonMark**: hundreds render, the newline read as a space. Only a
+  continuation line that opens a block breaks one, a type-6 HTML tag name (`<dir`, `<div`, `<p`,
+  `<table`, `<ul`, `<li`, ...), `#`, `>`, a list marker, or a fence. So the rule is one line, a style
+  like the link rule's, the check counting the spans that wrap, and it fails only on a break. The
+  existing wraps re-wrap when touched, no mass sweep.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### chore: retirements, help, and code spans opening
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### refactor: the retired arguments are dropped
+
+Every retired subcommand, flag, positional, and `--scope bot` goes with its refusal, its tests, and
+what the help, the README, and `CONTRIBUTING.md` say of it, by the Drop entry's searches, except the
+refusals of `validate`, `build`, `install`, and `run`, kept until the members adopt. `config`'s
+header names `check config`, and `family.messages` leaves the schema, the docs, and `.vc-config.md`.
+
+##### feat: the help is sorted and names its scopes
+
+The commands and each command's options are listed alphabetically, the `--scope` help is the one
+list of the scopes a command takes, and every repeatable option opens its help with "Repeatable:",
+each kept by a test over `Cli::command()`. `agent-data/code.md` says so.
+
+##### fix: check anchors pairs a wrapped code span
+
+The code spans are paired across a paragraph's lines, so a wrapped span hides no citation and
+invents none, and a heading's code span keeps its text in the slug.
+
+##### docs: a code span stays on one line
+
+`agent-data/prose.md` states it beside the link rule, `check anchors` counts the spans that wrap
+and fails on one whose continuation opens a block, and the broken span found at the opening is
+the test's case.
+
+##### fix: two refusals read right, size skips custom.md
+
+`cycle ladder`'s refusal says "matches", `install --dir`'s names `mkdir -p <DIR>`, and
+`agent-files size` and `notes/agent-files-size.md` leave `custom.md` out.
+
+##### docs: the stale Todo entries are closed
+
+The four entries whose subject is gone are deleted, each named in this subsection with why.
+
+##### chore: retirements, help, and code spans closing
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -5098,183 +5204,6 @@ own directory) are separate traversals over the same three values today, and fou
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### feat: repo delete by force, and the remotes alone
-
-#### Problem
-
-(wink + agent, 2026-12-09, from a hand test in `tv0`.) `vc-x1 repo delete` refuses when a repo
-holds uncommitted work or commits no remote bookmark reaches, and the one way past is
-`--local-remotes`, which also removes the bare repos the origins are. One flag does two jobs,
-choosing what is removed and accepting the loss, so a workspace whose unpushed work is not wanted,
-its remotes kept, cannot be deleted, and nothing in the flag's name says it is the way past.
-`--yes` was tried for it and changes nothing, since it answers the prompt and no refusal.
-
-- The default stays: work that is nowhere else, uncommitted or unpushed, refuses the delete.
-- `--force` accepts the loss and deletes anyway, the one way past the refusal.
-- `--local-remotes` chooses and no more: the bare remotes are removed too. It accepts no loss, and
-  removing a remote removes the pushed commits' other copy, so it is refused always without
-  `--force`, a clean workspace included, and removing everything is `repo delete <PATH> --force
-  --local-remotes` (wink, 2026-12-09).
-- `--yes` keeps its one meaning, the answer to the question the command asks after its plan, for a
-  run with no terminal. A script or an agent passes it by reflex, so it overrides no refusal, here
-  or in any command.
-- The refusal ends with the command to run again, `--force` added, so the way past is read where
-  it is needed.
-- The remotes cannot be removed on their own: `repo delete` finds them by the workspace's
-  `origin`s, so once the workspace is deleted nothing names them, and "the workspace now, its
-  remotes later" has no second step (wink, 2026-12-09, at the opening).
-
-#### Solution
-
-What is removed and whether a loss is accepted are separate flags, and the remotes have a form of
-their own, so each of the three deletes is one command:
-
-- `repo delete <PATH>` removes the workspace, the two repos and the symlink, and keeps the
-  remotes. It is refused when work is nowhere else, and `--force` deletes anyway.
-- `repo delete <PATH> --only-local-remotes --force` removes the local remotes and keeps the
-  workspace, whose `origin`s then name nothing, which the plan says.
-- `repo delete <PATH> --local-remotes --force` removes both.
-- A delete that removes a remote is refused always without `--force`, since the remote is the
-  pushed commits' other copy.
-- Either remotes flag takes the remotes' directory, `--local-remotes [DIR]`, the user config's
-  `[default] local-remotes` without one, and an `origin` that is not in it is refused, `--force`
-  lifting nothing.
-- With the workspace gone already, PATH is where it was, and under either remotes flag the
-  remotes are found by its name in that directory, both or neither, each listed in the plan
-  before the question.
-- `--yes` answers the question after the plan and no refusal, in each form.
-- A refusal `--force` lifts ends with the command to run again, `--force` added.
-- A remote reached by a URL is never touched, as before, and `--dry-run` prints the plan alone.
-
-Each command names a set, the workspace, its remotes, or both, and removes all of it or none, all
-being what remains when the workspace is there with a part already gone.
-
-#### Acceptance check
-
-In a throwaway workspace made by `vc-x1-dev init <DIR>/ws --local-remotes <DIR>/remotes`, with a
-commit left unpushed, each run with `--yes`, and each remotes flag naming its directory,
-`<DIR>/remotes`:
-
-- The workspace alone: `repo delete` is refused, naming `--force`, and removes nothing. With
-  `--force` the workspace and its symlink are gone and both remotes remain.
-- The remotes alone, the workspace gone: `repo delete <DIR>/ws --only-local-remotes` is refused,
-  naming `--force`, and with it both remotes are gone.
-- The remotes alone, the workspace present, in a second workspace: `--only-local-remotes --force`
-  removes both remotes and leaves the workspace, and `repo delete --force` then removes it.
-- Both at once, in a third: `--local-remotes` is refused, naming `--force`, and `--local-remotes
-  --force` leaves nothing.
-- `--yes` with no `--force` gets past no refusal above, and `--dry-run` removes nothing in each.
-- A remotes flag naming another directory, or none, is refused with the workspace there, with
-  `--force` too, naming `<DIR>/remotes`.
-- Last, by wink: `tv0` is deleted with the dev build.
-
-Result, 2026-12-09, at the closing, with `vc-x1-dev 0.87.0-2+4bd73698fea7`: pass, each item above
-but the last, 37 checks in four throwaway workspaces, run by a script. By hand, wink deleted
-`tv1` and then its remotes found by name, with the second rung's build before its last fix.
-`tv0` is wink's to delete.
-
-#### Deliberation
-
-- `--force`, not a flag naming the loss: `--discard-unpushed` was the first thought, and `--force`
-  is the name a person tries, the plan above the question listing what is lost.
-- `--local-remotes` accepted the loss by itself until now. It chooses and no more, so removing
-  everything takes both flags, wink's call, and a clean workspace's remotes are refused too,
-  the rule being "what removes the last copy takes `--force`".
-- The remotes of a workspace already gone are found by name: `init --local-remotes` names them
-  `<name>.git` and `<name>.agent-session.git`, confirmed in `src/init.rs`, in the directory the
-  user config's `[default] local-remotes` names. A remote put elsewhere by `init --local-remotes
-  <DIR>` is found with the same words, `repo delete <PATH> --local-remotes <DIR>`.
-- The sweep of every command's refusals is not this cycle's, and is the Todo **Each refusal has a
-  named way past, or is meant to have none**.
-- The titles hold no `--`: the cycle opened as "feat: repo delete --force deletes a workspace
-  holding unpushed work", and the ladder's links to it missed in Zed, which makes a heading's
-  anchor with one hyphen where GitHub's has three, `delete-force` against `delete---force`, so no
-  link fits both. A title with no `--` has one anchor in both, and the cycle and its
-  rungs were retitled before the plan's commit, the new title naming the remotes too. The tool's
-  side is the Todo **A title's anchor is the same in Zed and on GitHub**.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: repo delete by force, and the remotes alone opening
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### feat: repo delete's force flag accepts the loss
-
-Deleting a workspace is refused when it would destroy the only copy of some work. Until now the
-only way past was `--local-remotes`, which also deletes the remotes. Now `--force` is the way
-past, and `--local-remotes` only says to delete the remotes too.
-
-- A refusal that `--force` would get past ends with the exact command to run.
-- `--force` lists what will be lost before it asks.
-- `--yes` only answers the question. It gets past no refusal.
-- A remote reached by a URL is never deleted, with or without `--force`.
-
-What works, `ws` a workspace with local remotes:
-
-| Command | Clean workspace | Unpushed or uncommitted work |
-|---|---|---|
-| `repo delete ws` | deletes the workspace, keeps the remotes | refused, names `--force` |
-| `repo delete ws --force` | the same | deletes the workspace, keeps the remotes |
-| `repo delete ws --local-remotes` | refused, names `--force` | refused, names `--force` |
-| `repo delete ws --local-remotes --force` | deletes both | deletes both |
-| any of them with `--yes` | the same, not asked | the same, not asked |
-
-##### feat: repo delete removes the local remotes alone
-
-The remotes could only be deleted together with their workspace, and once the workspace was gone
-nothing said where they were. Now `--only-local-remotes` deletes the remotes and nothing else, and
-when the workspace is gone already either remotes flag finds them by name. Deleting a remote
-always needs `--force`, since a remote may be the only other copy of the work.
-
-- With the workspace there, the remotes are the ones its `origin`s name. The workspace is left
-  with `origin`s that name nothing, which the plan says, and its unpushed work is no refusal,
-  since the workspace keeps it.
-- With the workspace gone, PATH is where it was. The remotes are looked for as `<name>.git` and
-  `<name>.agent-session.git`, the names `init --local-remotes` gives them, in the directory the
-  user config's `[default] local-remotes` names, or the one the flag names, `--local-remotes
-  <DIR>`.
-- The names are those two exactly, never a pattern, so `ws.old.git` is not taken for a remote of
-  `ws`. A path that is no bare repo is kept, and finding none removes nothing.
-- The two are deleted both or neither, wink's call: finding one alone removes nothing, and what
-  is there is removed by hand. A hand test showed why, `repo delete tx.agent-session
-  --local-remotes --force` fitting `tx`'s agent remote and nothing else.
-- `--local-remotes` with the workspace gone does the same as `--only-local-remotes`, wink's
-  expectation from a hand test: it finishes a delete whose first run kept the remotes.
-- Both flags take the directory as `init` does, `--local-remotes [DIR]`, wink's call over a
-  `--remotes-dir` flag of its own, which the rung first had.
-- With the workspace there, each `origin` must be in that directory, the flag's or the
-  configured one, or the delete is refused, naming the directory it is in. `--force` does not
-  get past it, and neither does naming no directory with none configured. So a remote somewhere
-  unexpected is never deleted, and a flag written before PATH, which takes PATH for its
-  directory, is refused in place of deleting the workspace the shell is in.
-- The location of a remote is its repo's `origin`, read from the repo. `.vc-config.md` holds no
-  remote's path.
-- Two `origin`s in two directories fit no one directory, so their remotes are not deleted by
-  this command, and are removed by hand.
-
-What works, `ws` a workspace with local remotes in the configured directory:
-
-| Command | Workspace there | Workspace gone |
-|---|---|---|
-| `repo delete ws --only-local-remotes` | refused, names `--force` | refused, names `--force` |
-| `repo delete ws --only-local-remotes --force` | deletes the remotes, keeps the workspace | deletes the remotes found by name |
-| `repo delete ws --local-remotes --force` | deletes both | deletes the remotes found by name |
-| `repo delete ws --only-local-remotes --local-remotes` | refused, the two do not go together | the same |
-| either flag with `<DIR>`, the remotes in it | as the rows above | looks in DIR |
-| either flag, a remote not in the directory | refused, names the directory it is in | no remote found, nothing removed |
-| either flag, no directory named or configured | refused, names the directory to give | refused, asks for one |
-
-##### feat: repo delete by force, and the remotes alone closing
-
-Closes the cycle: the acceptance check run and recorded, pass, and the solution rewritten as what
-was done. Two things the plan did not hold came from wink's hand tests and are in the second
-rung: the remotes' directory given to the flag and checked against each `origin`, and the
-remotes of a workspace gone removed both or neither.
 
 # References
 
