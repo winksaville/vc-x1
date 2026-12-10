@@ -14,6 +14,7 @@
   - [status](#status)
   - [agent-files](#agent-files)
   - [xtask](#xtask)
+    - [Your own validation lists](#your-own-validation-lists)
   - [check](#check)
   - [check desc](#check-desc)
   - [fix-desc](#fix-desc)
@@ -759,6 +760,43 @@ vc-x1 xtask copy --from ../vc-x1           # copy, wire, and leave it uncommitte
   -r REV DIR`, or `git -C SRC archive REV xtask | tar -x -C DIR`.
 - A working copy that already changes `xtask/` is refused, so the copy's changes are the only ones
   there, and nothing is committed.
+
+#### Your own validation lists
+
+`cargo xtask validate <level>` runs a level's list of commands, in `dev` unless `--release` or
+`--profile NAME`, and `cargo xtask validate list` prints every command each level runs:
+
+| Level | When | Its default list |
+|---|---|---|
+| `smoke` | at the end of a run of edits | `cargo test --test smoke`, when there is a `tests/smoke.rs` |
+| `fast` | before a diff is read | the smoke's list, then `cargo test --bins` |
+| `full` | after a commit, and with `--release` before a release | `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test -- --include-ignored` |
+
+A project changes a level by giving its list in the root `Cargo.toml`, `validate-smoke`,
+`validate-fast`, or `validate-full`, under `[workspace.metadata.xtask]`. vc-x1's `Cargo.toml` holds
+the three with their defaults, commented out, so a change starts by uncommenting one:
+
+```toml
+[workspace.metadata.xtask]
+validate-full = [
+  ["cargo", "fmt", "--check"],
+  ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
+  ["cargo", "test"],
+  ["cargo", "doc", "--no-deps"],
+]
+```
+
+- A list given replaces the level's default whole, and the levels not given keep theirs.
+- A command is an array of words, `"cargo"` the cargo running the task, run from the workspace
+  root with no shell, in order, stopping at the first failure.
+- A cargo command that builds is given the profile, so a list names none.
+- `cargo xtask validate list` shows the lists as they will run, and its first line names those the
+  manifest gives, so a list is checked before it is run.
+
+How a level runs, what it keeps for `install`, and the rest are in
+[xtask/README.md](xtask/README.md#validation), and the code in
+[xtask/src/tasks/validate.rs](xtask/src/tasks/validate.rs), the defaults in
+[xtask/src/workspace.rs](xtask/src/workspace.rs).
 
 ### agent-session
 

@@ -306,7 +306,7 @@ pub(crate) enum Commands {
     )]
     BotSession(bot_session::BotSessionArgs),
 
-    /// Retired: `validate`, now `cargo xtask validate`, refused naming it
+    /// Retired: `validate`, now `cargo xtask validate full`, refused naming it
     #[command(hide = true)]
     Validate(check::RetiredArgs),
 
@@ -904,7 +904,7 @@ fn main() -> ExitCode {
         Commands::Status(args) => args.dispatch(&mut ctx),
         Commands::Lookup(args) => args.dispatch(&mut ctx),
         Commands::BotSession(args) => args.dispatch(&mut ctx),
-        Commands::Validate(_) => retired(retired_task("validate", "validate")),
+        Commands::Validate(_) => retired(retired_task("validate", "validate full")),
         Commands::Build(_) => retired(retired_task("build", "build")),
         Commands::BuildDev(_) => retired(retired_task("build-dev", "build")),
         Commands::Install(_) => retired(retired_task("install", "install")),

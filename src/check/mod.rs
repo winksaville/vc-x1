@@ -3,7 +3,7 @@
 //! each read-only and exiting non-zero on a finding.
 //!
 //! - They are the domain's checks, apart from the work's validation,
-//!   which is the project's own (`cargo xtask validate` here).
+//!   which is the project's own (`cargo xtask validate full` here).
 
 pub mod agent;
 pub mod anchors;

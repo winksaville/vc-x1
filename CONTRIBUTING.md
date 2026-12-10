@@ -66,9 +66,10 @@ the agent-files use for it.
 |---|---|---|---|
 | bump | sets the version in `Cargo.toml`, refreshes `Cargo.lock`, and removes the builds the old version left in `target/`, `X.Y.Z-N` for a cycle's Nth commit and the bare `X.Y.Z` for its last ([Suffix scheme](agent-data/versioning.md#suffix-scheme)) | first, at each commit of a cycle | `cargo xtask bump next`, or `bump X.Y.Z` |
 | format | formats the code, the one task of a rung's that rewrites files | before a diff is read, so validate changes nothing after | `cargo fmt` |
-| validate | runs `Cargo.toml`'s `[workspace.metadata.xtask] validate` list, here formatting the code, running the lints, and running every test, the fixture tests included, in `dev`, keeping the dev binary, `cargo xtask validate --list` printing each phase's list and profiles | after each commit and each squash, before its test | `cargo xtask validate` |
-| validate fast | runs the `validate-fast` list, here the binaries' unit tests only, changing no file, in `dev`, keeping the dev binary | before a diff is read, a rung's or a fix's | `cargo xtask validate --fast` |
-| validate closing | runs validate's list in `dev`, then again in `release`, keeping both binaries | at the closing, before its review | `cargo xtask validate --closing` |
+| validate | runs xtask's full list, formatting the code, running the lints, and running every test, the fixture tests included, in `dev`, keeping the dev binary, `cargo xtask validate list` printing every level's commands | after each commit and each squash, before its test | `cargo xtask validate full` |
+| validate smoke | runs `tests/smoke.rs`, a check that the binary starts and answers in under a second, changing no file, in `dev`, keeping the dev binary | at the end of a run of edits, before the diff is ready for review | `cargo xtask validate smoke` |
+| validate fast | runs the smoke, then the binaries' unit tests, changing no file, in `dev`, keeping the dev binary | before a diff is read, a rung's or a fix's | `cargo xtask validate fast` |
+| validate closing | runs validate's list in `dev`, then again in `release`, keeping both binaries | at the closing, before its review | `cargo xtask validate full`, then `cargo xtask validate full --release` |
 | test | builds and runs the tests named | to run one test, or the tests matching a filter | `cargo test [<filter>]` |
 | clippy | runs the lints, a warning failing it | to see the lints alone | `cargo clippy --all-targets -- -D warnings` |
 | build | builds the dev binary, `target/debug/vc-x1`, with the commit it was built from | to build the change without running it | `cargo xtask build` |
@@ -96,6 +97,8 @@ every clone has it, and a workspace's `custom.md`, local and gitignored, overrid
   [README.md](https://github.com/winksaville/vc-x1-messages/blob/main/README.md) governs, the
   clone's place and every action included. At an acquaint and at every cycle start the session
   does its Fetch, then its Read messages.
+- Smoke: an agent runs `cargo xtask validate smoke` at the end of a run of edits, before the diff
+  is ready for review, a check of under a second that the binary starts and answers.
 
 ## Build and install
 
@@ -120,15 +123,15 @@ Usage: cargo xtask <COMMAND>
 
 Commands:
   version      Print the version in Cargo.toml
-  bump         Set the version in Cargo.toml, refres/c/h Cargo.lock, and remove the
+  bump         Set the version in Cargo.toml, refresh Cargo.lock, and remove the
                old builds
   completions  Print a bash function that completes `cargo xtask` and its
                aliases
-  validate     Run the workspace's validation lists, which --list shows
+  validate     Run a validation level: smoke, fast, or full
   build        Build a profile, dev by default
   run          Build a profile and run the workspace's binary, its arguments
                untouched
-  install      Copy the binary a validation kept onto the PATH, dev by default
+  install      Install the binary the latest validation built, dev by default
   help         Print this message or the help of the given subcommand(s)
 
 Options:
@@ -140,13 +143,15 @@ or `cargo xtask <subcommand> --help` for event more detailed help:
 [CONTRIBUTING.md](#tasks) some additional information.
 
 ```bash
-cargo xtask validate --fast       # a review's: the unit tests, in dev
-cargo xtask validate              # a rung's: fmt, clippy, and every test, in dev
-cargo xtask validate --closing    # the closing's: the same, in dev, then in release
-cargo xtask install               # the dev binary a validation kept, as ~/.cargo/bin/vc-x1-dev
-cargo xtask install --release     # the release binary one kept, as ~/.cargo/bin/vc-x1
-cargo xtask install --build       # the dev binary built now, untested, as ~/.cargo/bin/vc-x1-dev
-cargo xtask run st -sb            # build the dev binary, then run `vc-x1 st -sb`
+cargo xtask validate smoke           # the quickest: tests/smoke.rs, in dev
+cargo xtask validate fast            # a review's: the smoke, then the unit tests, in dev
+cargo xtask validate full            # a rung's: fmt, clippy, and every test, in dev
+cargo xtask validate full --release  # the closing's second: the same, in release
+cargo xtask validate list            # every level's commands as they will run
+cargo xtask install                  # the dev binary a validation kept, as ~/.cargo/bin/vc-x1-dev
+cargo xtask install --release        # the release binary one kept, as ~/.cargo/bin/vc-x1
+cargo xtask install --build          # the dev binary built now, untested, as ~/.cargo/bin/vc-x1-dev
+cargo xtask run st -sb               # build the dev binary, then run `vc-x1 st -sb`
 ```
 
 Also, you should install a short alias for `cargo xtask ..` such as cx:
@@ -266,8 +271,8 @@ moved to.
 - Upgrade the binary: `cargo install --locked jj-cli@X.Y.Z`, the exact version, since the gate
   compares all three numbers. From here until install release the plain `vc-x1` takes
   `--allow-jj-mismatch` on every call, in every project on the machine.
-- Validate: `cargo xtask validate`. Before the binary is upgraded the unit tests can run,
-  `cargo xtask validate --fast`, with one expected failure, the test that the gate passes against
+- Validate: `cargo xtask validate full`. Before the binary is upgraded the unit tests can run,
+  `cargo test --bins`, with one expected failure, the test that the gate passes against
   the installed `jj`. The CLI tests and the rehearsal run the built binary, which the gate stops
   until the versions match.
 - Try the build before its commit: `cargo xtask install --build` installs the working copy's
@@ -643,7 +648,7 @@ three things, and it pays to know which is which.
 
 - **The ban is config.** `clippy.toml` lists `std::process::Command::new` under
   `disallowed-methods`, and `Cargo.toml` sets that lint to deny, so a bare call anywhere fails
-  `cargo clippy`, which `cargo xtask validate` runs.
+  `cargo clippy`, which `cargo xtask validate full` runs.
 - **An exception is an attribute.** Clippy has no way to list permitted sites, so the only grant
   is `#[allow(clippy::disallowed_methods)]` on the call itself, with a comment naming the entry
   it claims. Ten sites carry one today.

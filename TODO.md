@@ -68,7 +68,7 @@ A ladder, one rung per group, each rung deleting the `## Todo` entries it finish
   rung keeps on purpose.
 - `vc-x1 check anchors` over the work-repo fails on a code span whose continuation line opens a
   block, and finds a citation after a wrapped span, each with a test.
-- `cargo xtask validate --closing` and `cargo xtask rehearse` pass.
+- `cargo xtask validate full --release` and `cargo xtask rehearse` pass.
 
 #### Deliberation
 
@@ -165,13 +165,71 @@ What it changed:
   open, the bookmark and push scope defaults, its own entry, **Do bookmark's and push's scope
   defaults agree**.
 
-##### feat: validate --smoke
+##### feat: a smoke validation, the quickest
 
-A third validation beside the full one and `--fast`: `cargo xtask validate --smoke` runs the
-workspace's `validate-smoke` list, here the `cli_smoke` tests, in about 2 seconds where `--fast`
-takes 17, a check the user or the agent runs at any time, keeping the dev binary as `--fast` does.
-The list and its profile take a fallback when absent, `--list` shows it, and xtask's own version is
-raised (wink, 2026-12-10).
+xtask's validation becomes three levels, each a subcommand, one always named, and each in a
+profile the command names, `dev` by default, as `build` and `install` take one: `cargo xtask
+validate smoke`, the few tests that start the binary, in under a second, at the end of a run of
+edits, `fast`, which runs the smoke first, and `full`, a closing running `full` then `full
+--release`, with `validate list` printing every command each runs. xtask's defaults become vc-x1's
+lists, so a workspace using xtask needs no validation settings of its own, and vc-x1's `Cargo.toml`
+sets none (wink, 2026-12-10).
+
+What it changed:
+
+- `cargo xtask validate` takes a level, `smoke`, `fast`, or `full`, or `list`, bare printing its
+  help, and `--release` or `--profile NAME`, options of `validate` listed in its help, before the
+  level or after it, `list` showing the commands in the profile named, in place of `--smoke`,
+  `--fast`, none, and `--closing`, each named for what it checks. `--closing`'s dev and release
+  passes are `full` then `full --release`, and `install --release`'s refusal names the second. The
+  full level checks xtask's own version, and each level keeps the binary of its profile.
+- Each level's list is `validate-<level>`. The keys read before, `validate` and the `profiles`
+  table, are refused naming what replaced them, so a workspace that set one is not silently given
+  the default.
+- The defaults are vc-x1's lists: the smoke runs the test target `smoke`, `tests/smoke.rs`, when a
+  member has one, else nothing but the build, fast runs the smoke's list then `cargo test --bins`,
+  and full runs `cargo test -- --include-ignored`, an ignored test left out of the full validation
+  being a gap in it. A list set replaces its default whole.
+- `validate list` enumerates each level's commands as they will run in dev, the profile in each
+  and the build that keeps the binary last, under a line naming the lists the manifest sets and
+  one saying `--release` or `--profile NAME` runs the same commands in that profile, in place of
+  each list's source in parentheses.
+- vc-x1's `[workspace.metadata.xtask]` drops `validate`, `validate-fast`, and the profiles, keeping
+  `version-check` and its tasks, and holds the three lists' defaults commented out, with how to
+  change one, where they are changed (wink, 2026-12-10), and `tests/cli_smoke.rs` is
+  `tests/smoke.rs`.
+- `cargo xtask validate-fast`, a list's name typed as a task, is answered "did you mean `cargo
+  xtask validate fast`?", as is each level's key.
+- xtask's own code is optimized in dev, `[profile.dev.package.xtask] opt-level = 3`, since the hash
+  of the 338 MB debug binary validate keeps took about 1.2 seconds unoptimized: a smoke went from
+  1.8 seconds to 0.7, and `install`'s check of the hash gains the same (wink, 2026-12-10). A copy
+  of `xtask/` does not carry the root's profile, so xtask's README recommends it.
+- xtask is 0.4.0, a feature raising the minor, its README giving the levels, the defaults, the
+  smoke's use, and a section on a workspace's own lists, which `validate -h`'s opening names, "Your
+  own lists go in ./Cargo.toml: see xtask/README.md, Validation.", in place of a trailing paragraph,
+  its `--profile` defaulting to `dev` and `--release` its shorthand. vc-x1's README has the how-to,
+  **Your own validation lists** under its xtask section, beside the `Cargo.toml` that holds them,
+  citing xtask's README and code for the rest (wink, 2026-12-10). `CONTRIBUTING.md`'s tasks keep
+  their names, which `AGENTS.md` cites, each running its level, validate closing two commands, the
+  smoke's when the end of a run of edits, and its Agents section has the agent run the smoke then,
+  in the project's layer, so the agent-files and the family are unchanged. vc-x1's messages naming a
+  validation, the retired `vc-x1 validate`'s refusal among them, name the level, and the Rust
+  starter's tasks gain the smoke and the closing.
+- `install -h`, `build -h`, and `run -h` read as `validate -h` does, `--release` the shorthand and
+  `--profile <PROFILE>` defaulting to `dev`, `--bin` a binary target as cargo's `--bin` names it,
+  which picks what is copied, not its name. install's opening names the copy with the options'
+  placeholders, "As <NAME>-<PROFILE>, or <NAME> for release, into <DIR>, ~/.cargo/bin by default.",
+  and `--help` keeps it above the long text (wink, 2026-12-10).
+
+##### feat: install names its copy
+
+`cargo xtask install` takes a name for the copy, for this run alone, so a release build is
+installed beside the stable binary, `cargo xtask install --release --dst-name vc-x1-rel`, without
+replacing it or changing `install-names`. The flag's name is settled here, `--dst-name` proposed
+over `--name`, which reads as `--bin`'s `NAME`, and `--dst`, which reads as a path beside `--dir`.
+Until then the copy is by hand, `cp target/xtask/validated/release/vc-x1 ~/.cargo/bin/vc-x1-rel`.
+Whether each rung then validates and installs a release build is a cycle of its own, the per-rung
+flow's.
 
 ##### fix: check anchors pairs a wrapped code span
 
@@ -3615,7 +3673,7 @@ first session starts without the family's layer.
 
 ### The CLI smoke tests need no jj repo
 
-(wink + agent, 2026-10-18) Three tests in `tests/cli_smoke.rs`,
+(wink + agent, 2026-10-18) Three tests in `tests/smoke.rs`, `cli_smoke.rs` until 0.87.1,
 `cli_version_gate_stops_every_subcommand`, `cli_vv_reports_then_runs_the_subcommand`, and
 `cli_ambient_banner_is_stderr_only`, run `vc-x1` in the source tree, so they need it to be a jj
 repo. A plain `git clone` and `cargo test` fails them with `There is no Jujutsu repo in .`, found

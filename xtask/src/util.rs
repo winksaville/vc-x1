@@ -84,26 +84,31 @@ pub fn status(mut cmd: Command, what: &str) -> Result<(), String> {
 /// The profile flags of the tasks that build.
 #[derive(clap::Args, Debug)]
 pub struct ProfileArgs {
-    /// The release profile
+    /// Shorthand for `--profile release`
     #[arg(long, conflicts_with = "profile")]
     pub release: bool,
 
-    /// A Cargo profile by name, `dev`, `release`, or one Cargo.toml declares
-    #[arg(long, value_name = "NAME", add = ArgValueCandidates::new(profile_candidates))]
-    pub profile: Option<String>,
+    /// A Cargo profile by name: `dev`, `release`, or one Cargo.toml declares
+    #[arg(
+        long,
+        value_name = "PROFILE",
+        default_value = "dev",
+        add = ArgValueCandidates::new(profile_candidates)
+    )]
+    pub profile: String,
 }
 
 impl ProfileArgs {
-    /// The profile named, else `default`.
-    pub fn name(&self, default: &str) -> String {
-        profile_of(self.release, self.profile.as_deref(), default)
+    /// The profile named, `dev` by default.
+    pub fn name(&self) -> String {
+        profile_of(self.release, Some(&self.profile), "dev")
     }
 }
 
 /// The binary flag of the tasks that build.
 #[derive(clap::Args, Debug)]
 pub struct BinArgs {
-    /// One of the workspace's binaries by name, else its default
+    /// A binary target, as cargo's --bin names it, else the workspace's default
     #[arg(long, value_name = "NAME", add = ArgValueCandidates::new(bin_candidates))]
     pub bin: Option<String>,
 }
@@ -130,7 +135,7 @@ pub fn profile_of(release: bool, profile: Option<&str>, default: &str) -> String
 }
 
 /// What `--profile` completes to: the workspace's [`profiles`].
-fn profile_candidates() -> Vec<CompletionCandidate> {
+pub(crate) fn profile_candidates() -> Vec<CompletionCandidate> {
     profiles()
         .into_iter()
         .map(CompletionCandidate::new)

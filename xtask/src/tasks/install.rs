@@ -43,14 +43,18 @@ use crate::provenance::Provenance;
 use crate::record;
 use crate::tasks::build::build_args;
 use crate::util::{BinArgs, ProfileArgs, command, root};
-use crate::workspace::{Bin, Phase, Workspace};
+use crate::workspace::{Bin, Workspace};
 
 /// The task's arguments.
 #[derive(clap::Args, Debug)]
 #[command(
-    about = "Copy the binary a validation kept onto the PATH, dev by default",
-    long_about = "\
-        Copy the binary a passing `cargo xtask validate` kept for a Cargo\n\
+    about = "Install the binary the latest validation built, dev by default",
+    before_help = "As <NAME>-<PROFILE>, or <NAME> for release, into <DIR>, ~/.cargo/bin by default.",
+    help_template = "{about-with-newline}{before-help}{usage-heading} {usage}\n\n{all-args}\
+                     {after-help}",
+    before_long_help = "\
+        As <NAME>-<PROFILE>, or <NAME> for release, into <DIR>, ~/.cargo/bin by default.\n\n\
+        Copy the binary a passing `cargo xtask validate <level>` kept for a Cargo\n\
         profile, dev by default, --bin's or the workspace's default, into\n\
         cargo's bin directory, `$CARGO_HOME/bin` or `~/.cargo/bin`. Nothing\n\
         is built: the kept file is the one the tests ran, copied when its\n\
@@ -84,7 +88,7 @@ pub struct Args {
     pub dir: Option<PathBuf>,
 
     /// Build the profile now and copy that, untested, instead of the
-    /// binary a validation kept
+    /// binary the latest validation built
     #[arg(long)]
     pub build: bool,
 
@@ -103,7 +107,7 @@ pub fn run(args: &Args) -> Result<ExitCode, String> {
         &root,
         &ws,
         bin,
-        &args.profile.name("dev"),
+        &args.profile.name(),
         args.dir.as_deref(),
         args.build,
         args.dry_run,
@@ -140,20 +144,13 @@ fn validated(
         "release" => "cargo xtask install --release".to_string(),
         name => format!("cargo xtask install --profile {name}"),
     };
-    let run = [
-        (Phase::Rung, "cargo xtask validate"),
-        (Phase::Closing, "cargo xtask validate --closing"),
-        (Phase::Review, "cargo xtask validate --fast"),
-    ]
-    .into_iter()
-    .find(|(phase, _)| ws.phase_profiles(*phase).iter().any(|p| p == profile))
-    .map(|(_, cmd)| {
-        format!("run `{cmd}` then `{again}`,\n  or without validation `{again} --build`")
-    })
-    .unwrap_or_else(|| {
-        // OK: no phase runs the profile, which the message says
-        format!("no phase validates {profile}: name it in [workspace.metadata.xtask.profiles]")
-    });
+    let validate = match profile {
+        "dev" => "cargo xtask validate full".to_string(),
+        "release" => "cargo xtask validate full --release".to_string(),
+        name => format!("cargo xtask validate full --profile {name}"),
+    };
+    let run =
+        format!("run `{validate}` then `{again}`,\n  or without validation `{again} --build`");
     let kept = record::kept(&ws.target_dir, &bin.name, profile);
     let refuse = |why: String| format!("{why}\n  {run}");
     let Some(entry) = record::recorded(&ws.target_dir, &bin.name, profile) else {
@@ -299,12 +296,13 @@ mod tests {
         let mut ws = Workspace {
             target_dir: std::path::PathBuf::from("/w/target"),
             bins: Vec::new(),
+            smoke_test: false,
             default_bin: None,
             default_run: None,
-            validate: None,
+            validate_full: None,
             validate_fast: None,
+            validate_smoke: None,
             tasks: BTreeMap::new(),
-            profiles: BTreeMap::new(),
             install_names: BTreeMap::new(),
             version_check: false,
             versions: BTreeMap::new(),
@@ -332,12 +330,13 @@ mod tests {
         let ws = Workspace {
             target_dir: dir.clone(),
             bins: Vec::new(),
+            smoke_test: false,
             default_bin: None,
             default_run: None,
-            validate: None,
+            validate_full: None,
             validate_fast: None,
+            validate_smoke: None,
             tasks: BTreeMap::new(),
-            profiles: BTreeMap::new(),
             install_names: BTreeMap::new(),
             version_check: false,
             versions: BTreeMap::new(),
@@ -364,7 +363,7 @@ mod tests {
 
         refused(
             Some(&at("c1", false)),
-            "there is no validated dev `app`\n  run `cargo xtask validate` then \
+            "there is no validated dev `app`\n  run `cargo xtask validate full` then \
              `cargo xtask install`,\n  or without validation `cargo xtask install --build`",
         );
         keep(Some(&at("c1", false)));

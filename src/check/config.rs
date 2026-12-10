@@ -162,7 +162,8 @@ const RETIRED_TABLES: &[(&str, &str, &str)] = &[
     (
         "validate.",
         "[validate]",
-        "use `cargo xtask validate`, its lists in Cargo.toml's `[workspace.metadata.xtask]`",
+        "use `cargo xtask validate <level>`, its lists in Cargo.toml's `[workspace.metadata.xtask]` \
+         where xtask's defaults do not fit",
     ),
     ("build.", "[build]", "use `cargo xtask build`"),
     ("install.", "[install]", "use `cargo xtask install`"),

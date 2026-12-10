@@ -19,7 +19,7 @@ use std::process::ExitCode;
         ~/.bashrc:\n\n\
         \x20 alias cx='cargo xtask'\n\n\
         Then every task is shorter to type, and completes the same:\n\n\
-        \x20 cargo xtask validate --fast          cx validate --fast\n\
+        \x20 cargo xtask validate fast           cx validate fast\n\
         \x20 cargo xtask run st -sb               cx run st -sb\n\
         \x20 cargo xtask install --release        cx install --release\n\n\
         The function holds no task names: on each tab it asks the xtask of\n\

@@ -1,4 +1,5 @@
-//! CLI subprocess smoke tests.
+//! CLI subprocess smoke tests, the target `smoke` that `cargo xtask
+//! validate smoke` runs by default, and `validate fast` before its own.
 //!
 //! Pre-flight for the rest of the `tests/` crate: spawn `vc-x1`
 //! with no-op-ish arguments and verify the harness wires up
