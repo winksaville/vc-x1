@@ -1,5 +1,4 @@
-//! The three versions `--version` reports, and where each comes
-//! from.
+//! The versions `--version` reports, and where each comes from.
 //!
 //! They answer different questions and have different sources:
 //!
@@ -15,25 +14,14 @@
 //!   `build.rs`, because jj-lib exports no version constant. It is
 //!   what writes ops, so it is compile-time by nature, not by
 //!   compromise.
-//! - the data's: read through jj-lib's public accessors only. What
-//!   comes back is backend *type* names (the `.jj/repo/<backend>/type`
-//!   files `RepoLoader::init_from_file_system` reads), because that
-//!   is all jj-lib exposes: as of 0.44 it has no public version
-//!   constant and no public accessor for one. The commit index does
-//!   carry a format version, but the constant is `pub(super)` and a
-//!   mismatch self-heals by reindexing, while the op store, the
-//!   thing we would be co-writing, carries no stamp at all.
-
-use std::path::Path;
-
-use jj_lib::config::StackedConfig;
-use jj_lib::default_backend_factories::{
-    default_backend_factories, default_working_copy_factories,
-};
-use jj_lib::settings::UserSettings;
+//! - the installed `jj`'s, from `jj -V`, which the gate compares.
+//!
+//! The repos' data is not reported. jj-lib exposes only its backend
+//! type names, the same for every repo vc-x1 can open, and no format
+//! version, so the `jj-data` lines once printed said nothing (dropped
+//! at 0.87.1).
 
 use crate::common;
-use crate::jj::session::home_dir;
 
 /// The full commit id this binary was built from, `None` for a build
 /// with no git checkout to read, a source package's.
@@ -242,74 +230,12 @@ pub fn gate() -> Result<(), GateError> {
     }
 }
 
-/// The backend type names one repo's jj data records about itself.
-///
-/// One field per `type` file jj-lib loads a backend from. Every
-/// value is an identity, never a version.
-#[derive(Debug, PartialEq, Eq)]
-pub struct DataVersion {
-    /// Commit backend, e.g. `git`.
-    pub commit: String,
-    /// Operation store, e.g. `simple_op_store`.
-    pub op: String,
-    /// Operation heads store, e.g. `simple_op_heads_store`.
-    pub op_heads: String,
-    /// Commit index store, e.g. `default`.
-    pub index: String,
-    /// Submodule store, e.g. `default`.
-    pub submodule: String,
-    /// Working copy, e.g. `local`.
-    pub working_copy: String,
-}
-
-impl DataVersion {
-    /// Render as one `key=value` line, without the repo label.
-    pub fn fields(&self) -> String {
-        format!(
-            "commit={} op={} op-heads={} index={} submodule={} working-copy={}",
-            self.commit, self.op, self.op_heads, self.index, self.submodule, self.working_copy
-        )
-    }
-}
-
-/// Read one repo's recorded backend types through jj-lib.
-///
-/// Loads the workspace only, never `load_at_head`: resolving op
-/// heads can merge divergent ones, which is a write, and reporting
-/// a version must not mutate the repo it reports on.
-pub fn data_version(path: &Path) -> Result<DataVersion, Box<dyn std::error::Error>> {
-    let config = StackedConfig::with_defaults();
-    let settings = UserSettings::from_config_and_home_dir(config, home_dir())?;
-    let store_factories = default_backend_factories();
-    let working_copy_factories = default_working_copy_factories();
-
-    let workspace =
-        crate::common::load_workspace(&settings, path, &store_factories, &working_copy_factories)?;
-    let loader = workspace.repo_loader();
-
-    Ok(DataVersion {
-        commit: loader.store().backend().name().to_string(),
-        op: loader.op_store().name().to_string(),
-        op_heads: loader.op_heads_store().name().to_string(),
-        index: loader.index_store().name().to_string(),
-        submodule: loader.submodule_store().name().to_string(),
-        working_copy: workspace.working_copy().name().to_string(),
-    })
-}
-
-/// Render one repo's `jj-data` line, load failure included.
-fn data_line(label: &str, path: &Path) -> String {
-    match data_version(path) {
-        Ok(data) => format!("jj-data {label} {}", data.fields()),
-        Err(e) => format!("jj-data {label} unavailable: {e}"),
-    }
-}
-
 /// Build the full `--version` report, one line per fact.
 ///
-/// The repo lines are best-effort: outside a workspace, or on a
-/// repo that fails to load, the line says so rather than being
-/// dropped, so a missing repo never reads as a clean report.
+/// A line that cannot be read says why rather than being dropped,
+/// so a missing fact never reads as a clean report. The report is
+/// the diagnostic you run when the gate has stopped you, so it
+/// answers, a mismatch saying why the gate refuses.
 pub fn report(banner: &str) -> Vec<String> {
     let root = common::find_workspace_root();
     let mut lines = vec![
@@ -320,35 +246,14 @@ pub fn report(banner: &str) -> Vec<String> {
     ];
 
     match jj_cli_triple() {
-        Ok(theirs) => lines.push(format!("jj {theirs}")),
-        Err(e) => lines.push(format!("jj unavailable: {e}")),
-    }
-
-    // The report is the diagnostic you run when the gate has
-    // stopped you, so it answers rather than refusing. But reading
-    // backend types opens repos, which is the thing the gate
-    // forbids, so on a refusal it says what it withheld.
-    if let Err(e) = gate() {
-        lines.push(format!("jj-data withheld: {e}"));
-        return lines;
-    }
-
-    match root {
-        None => lines.push("jj-data none: not in a vc-x1 workspace".to_string()),
-        Some(root) => {
-            lines.push(data_line("work", &root));
-            match common::bot_repo_path(&root) {
-                Ok(Some(bot)) => lines.push(data_line("agent", &bot)),
-                Ok(None) => lines.push("jj-data bot unavailable: no bot repo".to_string()),
-                Err(e) => lines.push(format!("jj-data bot unavailable: {e}")),
+        Ok(theirs) => {
+            lines.push(format!("jj {theirs}"));
+            if let Err(e) = gate() {
+                lines.push(format!("jj gate refuses: {e}"));
             }
         }
+        Err(e) => lines.push(format!("jj unavailable: {e}")),
     }
-
-    lines.push(
-        "jj-data note: backend type names only; jj-lib exposes no on-disk format version"
-            .to_string(),
-    );
     lines
 }
 
@@ -466,23 +371,6 @@ mod tests {
             Ok(()),
             "jj-lib {} vs installed jj",
             jj_lib_version()
-        );
-    }
-
-    #[test]
-    fn fields_render_every_backend() {
-        let data = DataVersion {
-            commit: "git".to_string(),
-            op: "simple_op_store".to_string(),
-            op_heads: "simple_op_heads_store".to_string(),
-            index: "default".to_string(),
-            submodule: "default".to_string(),
-            working_copy: "local".to_string(),
-        };
-        assert_eq!(
-            data.fields(),
-            "commit=git op=simple_op_store op-heads=simple_op_heads_store index=default \
-             submodule=default working-copy=local"
         );
     }
 }

@@ -28,7 +28,7 @@ use crate::desc_helpers::{
 };
 use crate::jj;
 use crate::options_flags::scope::SCOPE_DEFAULT;
-use crate::options_flags::scope::{REPO_SCOPE_FORMS, RepoScope, repo_scope_parser, side_keyword};
+use crate::options_flags::scope::{RepoScope, repo_scope_parser, side_keyword};
 use crate::subcommand::SubcommandRunner;
 
 #[derive(Args, Debug)]
@@ -54,7 +54,11 @@ pub struct CheckDescArgs {
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "agent", "both"]),
-        help = format!("Whose commits are checked: {REPO_SCOPE_FORMS}, `p` refused {SCOPE_DEFAULT}")
+        help = format!("Whose commits are checked: `w|work`, `a|agent`, or `b|both` {SCOPE_DEFAULT}"),
+        long_help = format!(
+            "Whose commits are checked: `w|work`, `a|agent`, or `b|both`, each side against the \
+             other. `p|por` is refused, a plain repo having no other repo {SCOPE_DEFAULT}"
+        )
     )]
     pub scope: Option<RepoScope>,
 

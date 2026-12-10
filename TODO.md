@@ -80,7 +80,13 @@ A ladder, one rung per group, each rung deleting the `## Todo` entries it finish
   while it migrates. They stay, wink's call (2026-12-10): the members adopt after this cycle, and
   the four refusals are dropped after that, the Drop entry kept for them alone.
 - **The code-span rule is an agent-file change**: `agent-data/prose.md` gains it beside the link
-  rule, a local experiment until it is proposed, so the agent-files version is not bumped.
+  rule, a local experiment until it is proposed, so the agent-files version is not bumped. So is
+  `agent-data/code.md`'s new section **vc-x1's command shape**, vc-x1's alone.
+- **The help's order is one setting over the tree**: clap sorts by a display order, then by name,
+  and the derive numbers each in declaration order. Building the tree first and ranking each
+  command's options broke `--help` two levels down, clap's flag index left stale by a `mut_arg`
+  after the build, so every option and subcommand gets the same order, 0, and the name decides,
+  the `-h` and `help` clap adds keeping its default, last.
 - **A wrapped span is legal CommonMark**: hundreds render, the newline read as a space. Only a
   continuation line that opens a block breaks one, a type-6 HTML tag name (`<dir`, `<div`, `<p`,
   `<table`, `<ul`, `<li`, ...), `#`, `>`, a list marker, or a fence. So the rule is one line, a style
@@ -132,6 +138,40 @@ each kept by a test over `Cli::command()`. `agent-data/code.md` says so. The REA
 sections follow the help's order: `### check config` moves up into the `### check` group, first as
 its intro lists it, `### config` is cut to printing with one pointer to it, and `### Retired: the
 task commands` moves after the commands (wink, 2026-12-10).
+
+What it changed:
+
+- `help_order` in `src/main.rs` sets every option and subcommand of the tree to one display order,
+  so clap's name sort decides, `help`, `-h`, and `-V` last, and hides each `--scope`'s possible
+  values, which an invalid value's error still lists.
+- `chid`, `desc`, `list`, and `show` name their scopes, and `check desc`'s `-h` names the three it
+  takes, its `--help` why `p` is refused.
+- The eleven repeatable options open with "Repeatable:", "Repeatable, each a paragraph:" for each
+  `--body`, and "Repeatable, or a comma-separated list" for `push -b` and `cycle close --join`.
+- `-V` and `-VV` answer under a command group, `repo -VV` among them, which clap refused for its
+  missing subcommand before our counted flag was read, since 0.87.0 at least (found by wink,
+  2026-12-10): the refusal is read again with clap's errors ignored and the version printed.
+- `-VV` and `version` no longer print the `jj-data` lines, which named backend types that are the
+  same for every repo vc-x1 can open, jj-lib exposing no format version (wink, 2026-12-10). A
+  mismatch still says why the gate refuses, `jj gate refuses: ...`, where `jj-data withheld` was,
+  and the retired `bot` wording goes with the lines.
+- Four tests over the tree keep the order, the scopes' help, the repeatable phrase, and `-V` under
+  every command group.
+- `agent-data/code.md` starts **vc-x1's command shape**, and the README's `check config` joins the
+  `check` group, `config` points at it, the task commands' section follows the commands, and an
+  example still passing `check anchors` a positional takes `--file`.
+- The entries **feat: the help lists in alphabetical order and names each command's scopes** and
+  **docs: a repeatable option's help opens by saying so** are deleted, done, the one question left
+  open, the bookmark and push scope defaults, its own entry, **Do bookmark's and push's scope
+  defaults agree**.
+
+##### feat: validate --smoke
+
+A third validation beside the full one and `--fast`: `cargo xtask validate --smoke` runs the
+workspace's `validate-smoke` list, here the `cli_smoke` tests, in about 2 seconds where `--fast`
+takes 17, a check the user or the agent runs at any time, keeping the dev binary as `--fast` does.
+The list and its profile take a fallback when absent, `--list` shows it, and xtask's own version is
+raised (wink, 2026-12-10).
 
 ##### fix: check anchors pairs a wrapped code span
 
@@ -473,59 +513,27 @@ and the `validate-*` commands are one `validate`. 0.80.6 went the other way, `co
   `validate-*` checks became `check`, and `move-bookmark` and `delete-bookmark` became `bookmark
   move` and `bookmark delete`.
 - `squash-push` and the two nouns, `agent-files` and `agent-session`, are asked about first.
-- The old names go outright, as **Drop the retired flags, subcommands, and positionals** says.
+- An old name goes outright, a typed one getting clap's error, the rule since **chore:
+  retirements, help, and code spans**.
 - Every doc naming one changes with it, among them `agent-data/cycle-model.md` and `vc-config.md`,
   which still name `config --validate`, and the `wt5` agent took it from there.
 - **code.md** (from **docs: code.md states vc-x1's command shape**, its docs written by
-  the cycles it cited): the cycle writes vc-x1's command shape into `agent-data/code.md`, starting
-  the section when it lands first: a command is a noun and its verbs, no hyphenated name, a required
-  value is a positional when practical, from **feat: every required argument is a positional**, and
-  a retired spelling is refused naming its replacement, until **Drop the retired flags, subcommands,
-  and positionals**. A command that departs from it is named there with why.
+  the cycles it cited): the cycle adds to `agent-data/code.md`'s **vc-x1's command shape**,
+  started by **chore: retirements, help, and code spans**: a command is a noun and its verbs, no
+  hyphenated name, and a required value is a positional when practical, from **feat: every
+  required argument is a positional**. A command that departs from it is named there with why.
 - **Open**, from the same entry: `commit --title --body`, kept two flags, looked at again,
   positionals if practical, and an optional value's form, `check anchors` and `check todo` taking
   their file as `--file`, so the section says when an optional value is a flag and when a
   positional.
 
-### feat: the help lists in alphabetical order and names each command's scopes
+### Do bookmark's and push's scope defaults agree
 
-`vc-x1 --help` lists the subcommands in the order of the `Commands` enum in `src/main.rs`, which is
-the order they were added: `agent-files`, `version`, `chid`, ... `config` after `squash-push`,
-`commit` after `push`. A reader looking for one scans the whole list.
-
-- Alphabetical order keeps the pairs together, `build` and `build-dev`, `install` and
-  `install-dev`, the `validate-*` commands, and `fix-desc` beside `fix-todo`, and parts the cycle's
-  `commit`, `push`, and `squash`.
-- The alternative is groups by purpose, reading, checking, building, the cycle's commands, which
-  clap draws only with a heading per group.
-- Options too: each command's `--help` lists its options in the order their fields are declared, so
-  the same flag sits in a different place from one command to the next. Sorted by long name, `-h`
-  and `-V` kept last as clap puts them, a flag is found where the alphabet says.
-- We think clap sorts subcommands alphabetically with `next_display_order = None` on the `Cli`
-  command, which leaves the enum's order alone, and options by `next_display_order = None` likewise,
-  or `display_order` on each.
-- **Each command's -s help names the scopes it takes**: every command's `--scope` help writes the
-  scopes out, `w|work`, `a|agent`, `b|both`, `p|por`, and clap then repeats the long names as
-  `[possible values: ...]`, since the parser declares them for completion. A command taking a subset
-  reads worse: `validate-desc` lists four, says "`p` refused", and clap prints three.
-  `delete-bookmark --skip` names its two values and clap repeats them. Found at **feat: vc-x1
-  land**, whose `land` and `merge` `-s` help it fixed, `-h` naming only the scopes taken and
-  `--help` why the others are refused.
-  - The README's `### Write scopes` table, written by **feat: vc-x1 land**'s docs rung, is the list
-    the help is checked against.
-  - `hide_possible_values` on every `--scope` and on `delete-bookmark --skip`, the help text the one
-    list, being the one with the short forms.
-  - `validate-desc`'s `-h` names `w|work`, `a|agent`, or `b|both`, and `--help` says why `p` is
-    refused, in `land`'s and `merge`'s form.
-  - `tests/cli_complete.rs` still offers each command's scopes, since the values are hidden from
-    help alone.
-  - Whether the `bookmark` commands' default of `-s w` should change, a `push` defaulting to `-s b`
-    and a `bookmark delete` to `-s w` though the two are used together. Since **feat: push only
-    publishes** a push names each bookmark's repo, the work-repo's when no label says, so a name is
-    no longer made in both, and what is left is whether the two defaults should agree. Moved here
-    from **feat: bookmark delete can delete on the remote alone**, which that cycle finished.
-- **code.md**: the cycle writes into `agent-data/code.md` that subcommands and options are listed
-  alphabetically.
+(From **feat: bookmark delete can delete on the remote alone**, then the help-order entry, kept
+open by **chore: retirements, help, and code spans**.) The `bookmark` commands default to `-s w`
+and `push` to `-s b`, though the two are used together. Since **feat: push only publishes** a push
+names each bookmark's repo, the work-repo's when no label says, so a name is no longer made in
+both, and what is left is whether the two defaults should agree.
 
 ### feat: a command run as a step reports to its caller
 
@@ -1462,25 +1470,6 @@ Claude Code appends each session's transcript through
   directory changed in the last minute or so, a heuristic, `--force` its override and `--yes` not;
   or the session lock, [session-lock.md](agent-data/session-lock.md), when it is adopted.
 - Until then the rule is a person's: close every session in a workspace before renaming it.
-
-### docs: a repeatable option's help opens by saying so
-
-(2026-12-02, from **feat: push only publishes**) clap prints an option that may be given more
-than once as `--body <STR|@PATH>`, with no `...`, since in its first column `<STR>...` means one
-`--body` taking several values. So the help says it in the description, and vc-x1 says it at the
-end and in different words: push's `-b` ends "Repeatable, and a comma-separated list", its `-r`
-"Repeatable", and `--body` "Repeated, each a paragraph" in one command and "repeated a paragraph
-each" in the others. wink read `rung commit -h` and missed it, the word far from the column read.
-
-- **Solution**: every option that may repeat opens its description with the same phrase, next to
-  the first column: "Repeatable:" for one value each time, and "Repeatable, or a comma-separated
-  list:" where the value also splits at commas, `-b` and push's positional among them, so both
-  ways are said where the eye is.
-- The sweep finds them by their `Vec` field or `ArgAction::Append`, and a comma by
-  `value_delimiter = ','`, and a test over `Cli::command()` keeps it: an option that repeats opens
-  with the phrase, and one with a delimiter says comma.
-- `--body`'s phrase is "Repeatable, each a paragraph:", the paragraph being what a repeat means
-  there.
 
 ### feat: lookup says what it searched
 

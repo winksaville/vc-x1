@@ -363,8 +363,8 @@ pub struct PlanCommitArgs {
     )]
     pub scope: Option<RepoScope>,
 
-    /// The opening's body, or @PATH to read it from a file, repeated a
-    /// paragraph each, and wrapped at 75 columns [default: `[opening]
+    /// Repeatable, each a paragraph: the opening's body, or @PATH to
+    /// read it from a file, wrapped at 75 columns [default: `[opening]
     /// body`]
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,
@@ -398,7 +398,8 @@ pub struct CloseArgs {
     #[arg(long, conflicts_with = "target")]
     pub linear: bool,
 
-    /// Other heads joined, each a parent of the closing after @'s own
+    /// Repeatable, or a comma-separated list: other heads joined, each a
+    /// parent of the closing after @'s own
     #[arg(long, value_name = "REV", value_delimiter = ',')]
     pub join: Vec<String>,
 
@@ -410,8 +411,8 @@ pub struct CloseArgs {
     #[arg(long, value_name = "STR")]
     pub title: Option<String>,
 
-    /// The commit's body, the problem and its solution, or @PATH to
-    /// read it from a file, repeated a paragraph each, and wrapped at 75
+    /// Repeatable, each a paragraph: the commit's body, the problem and
+    /// its solution, or @PATH to read it from a file, wrapped at 75
     /// columns [default: `[closing] body` for a ladder's closing]
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,
@@ -494,8 +495,8 @@ pub struct LandArgs {
     #[arg(long, value_name = "STR", requires = "merge")]
     pub title: Option<String>,
 
-    /// With `--merge`, the merge commit's body, or @PATH to read it from
-    /// a file, repeated a paragraph each, and wrapped at 75 columns
+    /// Repeatable, each a paragraph: with `--merge`, the merge commit's
+    /// body, or @PATH to read it from a file, wrapped at 75 columns
     #[arg(long, value_name = "STR|@PATH", requires = "merge")]
     pub body: Vec<String>,
 
@@ -543,8 +544,8 @@ pub struct SquashArgs {
     #[command(flatten)]
     pub scope: Scope,
 
-    /// The one commit's body, the problem and its solution, or @PATH to
-    /// read it from a file, repeated a paragraph each, and wrapped at 75
+    /// Repeatable, each a paragraph: the one commit's body, the problem
+    /// and its solution, or @PATH to read it from a file, wrapped at 75
     /// columns
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,

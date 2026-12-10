@@ -118,8 +118,8 @@ pub struct CommitArgs {
     #[arg(long, value_name = "STR", required = true)]
     pub title: Option<String>,
 
-    /// Commit body, the problem and its solutions, or @PATH to read
-    /// it from a file, repeated a paragraph each, and wrapped at 75
+    /// Repeatable, each a paragraph: the commit body, the problem and
+    /// its solutions, or @PATH to read it from a file, wrapped at 75
     /// columns
     #[arg(long, value_name = "STR|@PATH", required = true)]
     pub body: Vec<String>,

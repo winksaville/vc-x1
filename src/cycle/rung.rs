@@ -195,9 +195,9 @@ pub struct CommitArgs {
     )]
     pub scope: Option<RepoScope>,
 
-    /// The commit's body, the problem and its solution, or @PATH to
-    /// read it from a file. Repeated, each a paragraph, wrapped at 75
-    /// columns, and the pointer to the rung's record added
+    /// Repeatable, each a paragraph: the commit's body, the problem
+    /// and its solution, or @PATH to read it from a file, wrapped at
+    /// 75 columns, and the pointer to the rung's record added
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,
 

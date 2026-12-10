@@ -5,8 +5,9 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 ## Ladder
 
 - 0 (done) [chore: retirements, help, and code spans opening](TODO.md#chore-retirements-help-and-code-spans-opening)
-- 1 (current) [refactor: the retired arguments are dropped](TODO.md#refactor-the-retired-arguments-are-dropped)
-- [feat: the help is sorted and names its scopes](TODO.md#feat-the-help-is-sorted-and-names-its-scopes)
+- 1 (done) [refactor: the retired arguments are dropped](TODO.md#refactor-the-retired-arguments-are-dropped)
+- 2 (current) [feat: the help is sorted and names its scopes](TODO.md#feat-the-help-is-sorted-and-names-its-scopes)
+- [feat: validate --smoke](TODO.md#feat-validate---smoke)
 - [fix: check anchors pairs a wrapped code span](TODO.md#fix-check-anchors-pairs-a-wrapped-code-span)
 - [docs: a code span stays on one line](TODO.md#docs-a-code-span-stays-on-one-line)
 - [fix: two refusals read right, size skips custom.md](TODO.md#fix-two-refusals-read-right-size-skips-custommd)

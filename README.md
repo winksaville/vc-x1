@@ -291,7 +291,7 @@ vc-x1 squash [--title T --body B]          # Fold the working copies into the pa
 vc-x1 merge TARGET FROM...                 # Add sources to a target's parents, keeping its change
 vc-x1 bookmark create|move|rename|delete ...  # Make, move, rename, or delete a bookmark
 vc-x1 push [BOOKMARK...] [-r REVSET]       # Send bookmarks to origin, or list what could be sent
-vc-x1 version                              # Report vc-x1, agent-files, jj-lib, jj, and jj-data versions
+vc-x1 version                              # Report vc-x1, agent-files, jj-lib, and jj versions
 vc-x1 agent-files version                  # Print the workspace's agent-files set version, bare
 vc-x1 agent-files diff [--from A] [--to B]  # Name the set files that differ between two copies of the set
 vc-x1 agent-files copy [--from S] [--to D]  # Make DST's set a copy of SRC's, uncommitted
@@ -323,8 +323,8 @@ also what is reviewed before a write runs. The same names mean the same thing ev
 
 vc-x1 embeds jj-lib and writes the same repo data the installed `jj` reads, so every subcommand
 refuses to run when the installed `jj`'s version differs from the embedded jj-lib's. The
-`version` subcommand is the one exception: it reports the verdict instead of acting on it, and
-withholds its `jj-data` lines on a mismatch. The rule and its rationale live in
+`version` subcommand is the one exception: it reports the verdict instead of acting on it, a
+mismatch printing why the gate refuses. The rule and its rationale live in
 [notes/jj-version-policy.md](notes/jj-version-policy.md).
 
 **The `..` notation:** dots on the revision show which direction to list commits:
@@ -878,6 +878,46 @@ trailers, a markdown file's own links, and the agent repo's at-rest state. `vc-x
 them, and each has its own help. The work's validation, its formatter,
 lints, and tests, is the project's own task ([Build and install](CONTRIBUTING.md#build-and-install)).
 
+### check config
+
+Check the workspace's config files. `config` prints the schema, and this checks a file against it,
+which is why the two are separate subcommands. Four checks:
+
+- every key is one `vc-config.md` declares for that side, so a typo, a key in the wrong section,
+  or an unknown key is a finding, and a `str-list` key holding a plain string is one too
+- the legacy `[workspace]` schema is rejected with a fix-it, and a dual workspace's two `[repos]`
+  registries must resolve to the same pair
+- the file's own `[[N]]` references and `#anchor` links resolve, and a `vc-config.md#<anchor>` link
+  names a real key section. That last one is a schema lookup rather than a crawl of the other file,
+  since build.rs derives those anchors from the key paths
+- a side's config carries `repos.work`, the one key every instance config has. Not required of a
+  path target, which carries no side information and may name the user config
+
+```
+# Both sides of the surrounding workspace
+vc-x1 check config
+
+# One side, or one explicit file
+vc-x1 check config -s work
+vc-x1 check config --file ../other/.vc-config.md
+
+# -v adds per-file counts, -vv a line per site (every key, every
+# link, every required key, with how each resolved)
+vc-x1 -vv check config
+```
+
+The summary counts what was checked, so a pass says how much it covered rather than only that it
+passed:
+
+```
+check config: 2 file(s), 9 key(s) and 18 link(s) checked, 2 required key(s), 0 problem(s) found
+```
+
+This is an opt-in strict check, since a normal config load ignores unknown keys for
+forward-compatibility. A missing file is reported and skipped rather than failed, for a keyword
+side the workspace lacks and, today, for a path as well, so a mistyped path checks clean (a Todo
+tightens this).
+
 ### check desc
 
 Read-only scan of commit descriptions against the other repo. `-s`, `b` by default in a dual
@@ -1013,7 +1053,7 @@ vc-x1 check anchors --file TODO.md --file notes/bugs.md
 # -v adds per-file counts and each link that spans a line, -vv a
 # line per site (every link with how it resolved, every heading
 # with the slug it produced)
-vc-x1 -vv check anchors TODO.md
+vc-x1 -vv check anchors --file TODO.md
 ```
 
 The summary counts links rather than files, so a pass says how much it covered and the cross-file
@@ -1054,22 +1094,6 @@ vc-x1 check agent -R path/to/.claude
 `vc-x1 squash-push` reports the condition and proceeds, since publishing is its job. `vc-x1 push` no
 longer checks it: a bot repo that hasn't been squash-pushed yet isn't a broken state, and the next
 push publishes it anyway.
-
-### Retired: the task commands
-
-`validate`, `build`, `run`, and `install` ran the work's tasks from `.vc-config.md`'s `[validate]`,
-`[build]`, `[install]`, and `[profile.*]` tables. The tasks are the project's own since 0.85.25,
-`cargo xtask <task>` in a Rust workspace with xtask, else what its
-[CONTRIBUTING.md](CONTRIBUTING.md#tasks) names. Deprecated then, the commands are retired at
-0.85.48: each, its `-dev` form, and any flags after it, is refused, hidden from `vc-x1 -h`:
-
-```text
-error: Retired `vc-x1 build`: use `cargo xtask build` or `cx build` instead
-```
-
-`vc-x1 check config` makes each of the four tables a config still holds one finding, naming its
-replacement, and every other command reads such a config as before
-([Workspace config tables](#workspace-config-tables)).
 
 ### config
 
@@ -1136,57 +1160,12 @@ vc-x1 config -s work
 # Print the whole schema for one file (the user config has no
 # keyword, reach it by path)
 vc-x1 config --file ~/.config/vc-x1/config.toml
-
-# Check a config file: see check config
-vc-x1 check config
 ```
 
 | Flag | Description |
 |------|-------------|
 | `-s, --scope <SCOPE>` | The side whose config: `work`, `agent`, or `work,agent` [default: work,agent] |
 | `--file <PATH>` | A config file by path, the user config's one spelling, exclusive with `-s` |
-
-`check config` takes the same two flags.
-
-### check config
-
-Check the workspace's config files. `config` prints the schema, and this checks a file against it,
-which is why the two are separate subcommands. Four checks:
-
-- every key is one `vc-config.md` declares for that side, so a typo, a key in the wrong section,
-  or an unknown key is a finding, and a `str-list` key holding a plain string is one too
-- the legacy `[workspace]` schema is rejected with a fix-it, and a dual workspace's two `[repos]`
-  registries must resolve to the same pair
-- the file's own `[[N]]` references and `#anchor` links resolve, and a `vc-config.md#<anchor>` link
-  names a real key section. That last one is a schema lookup rather than a crawl of the other file,
-  since build.rs derives those anchors from the key paths
-- a side's config carries `repos.work`, the one key every instance config has. Not required of a
-  path target, which carries no side information and may name the user config
-
-```
-# Both sides of the surrounding workspace
-vc-x1 check config
-
-# One side, or one explicit file
-vc-x1 check config -s work
-vc-x1 check config --file ../other/.vc-config.md
-
-# -v adds per-file counts, -vv a line per site (every key, every
-# link, every required key, with how each resolved)
-vc-x1 -vv check config
-```
-
-The summary counts what was checked, so a pass says how much it covered rather than only that it
-passed:
-
-```
-check config: 2 file(s), 9 key(s) and 18 link(s) checked, 2 required key(s), 0 problem(s) found
-```
-
-This is an opt-in strict check, since a normal config load ignores unknown keys for
-forward-compatibility. A missing file is reported and skipped rather than failed, for a keyword
-side the workspace lacks and, today, for a path as well, so a mistyped path checks clean (a Todo
-tightens this).
 
 ### vc-config.md (the schema prototype)
 
@@ -2382,6 +2361,22 @@ Rerunning is safe: a bookmark already where `origin` has it is up to date and se
 [`squash-push`](#squash-push) is the one that folds the agent `@` into its last commit and pushes,
 the user's after a session. The cycle that made push only publish is **feat: push only publishes**,
 its record in `TODO.md`'s `## Closed` once it lands.
+
+### Retired: the task commands
+
+`validate`, `build`, `run`, and `install` ran the work's tasks from `.vc-config.md`'s `[validate]`,
+`[build]`, `[install]`, and `[profile.*]` tables. The tasks are the project's own since 0.85.25,
+`cargo xtask <task>` in a Rust workspace with xtask, else what its
+[CONTRIBUTING.md](CONTRIBUTING.md#tasks) names. Deprecated then, the commands are retired at
+0.85.48: each, its `-dev` form, and any flags after it, is refused, hidden from `vc-x1 -h`:
+
+```text
+error: Retired `vc-x1 build`: use `cargo xtask build` or `cx build` instead
+```
+
+`vc-x1 check config` makes each of the four tables a config still holds one finding, naming its
+replacement, and every other command reads such a config as before
+([Workspace config tables](#workspace-config-tables)).
 
 ## Cross-repo Linking with Git Trailers
 

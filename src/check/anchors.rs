@@ -36,7 +36,7 @@ use crate::subcommand::SubcommandRunner;
 /// Clap-derived args for `check anchors`.
 #[derive(Args, Debug)]
 pub struct CheckAnchorsArgs {
-    /// A markdown file to check, repeatable. Default: every tracked
+    /// Repeatable: a markdown file to check. Default: every tracked
     /// `.md` in the workspace, excluding the agent repo and build
     /// output.
     #[arg(long = "file", value_name = "PATH")]

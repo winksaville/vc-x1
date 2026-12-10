@@ -44,11 +44,13 @@ pub struct CommonArgs {
     #[arg(short = 'R', long = "repo", value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Side(s) to query, and composes with --repo as workspace root
+    /// Which sides to query: `w|work`, `a|agent`, or `b|both`, also
+    /// `work,agent` and `agent,work` for the order, composing with
+    /// --repo as the workspace root
     #[arg(
         short = 's',
         long = "scope",
-        value_name = "work|agent|both",
+        value_name = "SCOPE",
         value_parser = parse_scope
     )]
     pub scope: Option<Scope>,
