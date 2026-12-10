@@ -36,10 +36,6 @@ use crate::subcommand::SubcommandRunner;
 /// Clap-derived args for `check anchors`.
 #[derive(Args, Debug)]
 pub struct CheckAnchorsArgs {
-    /// Retired: the files, now `--file` each, refused naming it.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired: Vec<String>,
-
     /// A markdown file to check, repeatable. Default: every tracked
     /// `.md` in the workspace, excluding the agent repo and build
     /// output.
@@ -64,16 +60,8 @@ impl From<&CheckAnchorsArgs> for CheckAnchorsParams {
 impl SubcommandRunner for CheckAnchorsArgs {
     type Params = CheckAnchorsParams;
 
-    /// Refuse the retired positionals, naming `--file` once per file,
-    /// else delegate to the `From<&CheckAnchorsArgs>` impl.
+    /// Delegate to the `From<&CheckAnchorsArgs>` impl (total).
     fn to_params(&self) -> Result<Self::Params, String> {
-        if !self.retired.is_empty() {
-            return Err(crate::options_flags::retired_positional::refusal(
-                "check anchors",
-                &self.retired.join(" --file "),
-                "--file",
-            ));
-        }
         Ok(CheckAnchorsParams::from(self))
     }
 
@@ -186,7 +174,7 @@ struct Target {
 /// Every anchor target naming another file, as `(file, slug, line)`.
 ///
 /// The check itself resolves none of these. A caller that knows the
-/// other file can: `config --validate` resolves a config's
+/// other file can: `check config` resolves a config's
 /// `vc-config.md#<anchor>` links against the schema, since build.rs
 /// derives those anchors from the key paths.
 pub fn cross_file_targets(content: &str) -> Vec<(String, String, usize)> {

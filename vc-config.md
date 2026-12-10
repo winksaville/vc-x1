@@ -291,16 +291,15 @@ example = ["https://github.com/owner/myproject.claude"]
 
 ## family.member
 
-This repo's name as a member of an agent-file family: the name its sibling repos know it by,
-which is also its record file in the family's messages repo (`<member>.md`). Environment rather
-than instruction, which is why it lives here and not in the project layer. Work side only: the
-family is a property of the project, and the agent side carries no copy.
+This repo's name as a member of an agent-file family: the name its sibling repos know it by.
+Environment rather than instruction, which is why it lives here and not in the project layer. Work
+side only: the family is a property of the project, and the agent side carries no copy.
 
 ```toml
 [family.member]
 homes = ["workspace-code"]
 kind = "str"
-doc = "This repo's member name in its agent-file family (also its record file in the messages repo)"
+doc = "This repo's member name in its agent-file family"
 used-by = "the acquaint check and replies (agent-data/messaging.md)"
 example = "vc-x1"
 ```
@@ -320,20 +319,6 @@ kind = "str"
 doc = "Path to the family's template payload, the directory holding the pinned agent-files"
 used-by = "agent-files diff and copy, their default DIR"
 example = "../vc-x1-template/work"
-```
-
-## family.messages
-
-Path to the family's messages repo, relative to the config file's directory. Its `README.md` is
-the notification protocol, and `<member>.md` there is this repo's inbound record.
-
-```toml
-[family.messages]
-homes = ["workspace-code"]
-kind = "str"
-doc = "Path to the family's messages repo, relative to this config file's directory"
-used-by = "the acquaint check and replies (agent-data/messaging.md)"
-example = "../vc-x1-messages"
 ```
 
 ## agent-files.diff.dir

@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [chore: retirements, help, and code spans opening](TODO.md#chore-retirements-help-and-code-spans-opening)
-- [refactor: the retired arguments are dropped](TODO.md#refactor-the-retired-arguments-are-dropped)
+- 0 (done) [chore: retirements, help, and code spans opening](TODO.md#chore-retirements-help-and-code-spans-opening)
+- 1 (current) [refactor: the retired arguments are dropped](TODO.md#refactor-the-retired-arguments-are-dropped)
 - [feat: the help is sorted and names its scopes](TODO.md#feat-the-help-is-sorted-and-names-its-scopes)
 - [fix: check anchors pairs a wrapped code span](TODO.md#fix-check-anchors-pairs-a-wrapped-code-span)
 - [docs: a code span stays on one line](TODO.md#docs-a-code-span-stays-on-one-line)

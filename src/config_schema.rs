@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn family_table() {
         let find = |p: &str| schema().iter().find(|k| k.path == p).expect(p);
-        for p in ["family.member", "family.template", "family.messages"] {
+        for p in ["family.member", "family.template"] {
             let k = find(p);
             assert_eq!(k.homes, &[Home::WorkspaceCode], "{p} homes");
             assert_eq!(k.kind, ValueKind::Str, "{p} kind");

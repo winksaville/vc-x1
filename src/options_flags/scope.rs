@@ -51,11 +51,6 @@ pub fn parse_scope(s: &str) -> Result<Scope, String> {
         "both" | "b" | "work,agent" => Ok(Scope(vec![Side::Work, Side::Bot])),
         "agent,work" => Ok(Scope(vec![Side::Bot, Side::Work])),
         "" => Err("--scope: value is empty".into()),
-        "bot" | "work,bot" | "bot,work" => Err(format!(
-            "--scope: '{s}' is the pre-0.80.0 spelling. The agent side is \
-             `agent`: use `{}`.",
-            s.replace("bot", "agent")
-        )),
         other => Err(format!(
             "--scope: '{other}' is not a recognized form. \
              Expected one of `work`, `agent`, `both` (or `w`, `a`, `b`), \
@@ -97,7 +92,6 @@ pub fn parse_repo_scope(s: &str) -> Result<RepoScope, String> {
         "both" | "b" => Ok(RepoScope::Sides(Scope(vec![Side::Work, Side::Bot]))),
         "por" | "p" => Ok(RepoScope::Por),
         "" => Err("-s: value is empty".into()),
-        "bot" => Err("-s: 'bot' is the pre-0.80.0 spelling. The agent side is `a|agent`.".into()),
         other => Err(format!(
             "-s: '{other}' is not a scope. Expected one of {REPO_SCOPE_FORMS}."
         )),
@@ -123,8 +117,6 @@ const REPO_SCOPE_NAMES: [(&str, &str); 4] =
 ///   still parses, and reaches the command's own refusal, which says
 ///   why, as commit's says an agent commit made first is unpaired.
 ///   Completion and the listed values show only what is offered.
-/// - `bot`, the pre-0.80.0 spelling, is hidden too, so typing it still
-///   reaches `parse_repo_scope`'s fix-it naming `a|agent`.
 /// - Any other value is clap's error listing the offered scopes.
 pub fn repo_scope_parser(
     offered: &'static [&'static str],
@@ -135,7 +127,7 @@ pub fn repo_scope_parser(
         offered.iter().all(|o| ALL_REPO_SCOPES.contains(o)),
         "repo_scope_parser: {offered:?} names a scope outside {ALL_REPO_SCOPES:?}"
     );
-    let mut values: Vec<PossibleValue> = REPO_SCOPE_NAMES
+    let values: Vec<PossibleValue> = REPO_SCOPE_NAMES
         .iter()
         .map(|(long, short)| {
             PossibleValue::new(*long)
@@ -143,7 +135,6 @@ pub fn repo_scope_parser(
                 .hide(!offered.contains(long))
         })
         .collect();
-    values.push(PossibleValue::new("bot").hide(true));
     clap::builder::PossibleValuesParser::new(values).try_map(|s: String| parse_repo_scope(&s))
 }
 
@@ -202,18 +193,12 @@ impl Scope {
 mod tests {
     use super::*;
 
-    /// The pre-0.80.0 `bot` keywords are rejected with the respelled
-    /// form as the fix-it, never aliased.
+    /// The pre-0.80.0 `bot` keywords are plain unrecognized forms.
     #[test]
-    fn parse_scope_rejects_old_bot_keywords() {
-        for (old, fixit) in [
-            ("bot", "`agent`"),
-            ("work,bot", "`work,agent`"),
-            ("bot,work", "`agent,work`"),
-        ] {
+    fn parse_scope_does_not_know_bot() {
+        for old in ["bot", "work,bot", "bot,work"] {
             let err = parse_scope(old).unwrap_err();
-            assert!(err.contains("pre-0.80.0"), "{old}: {err}");
-            assert!(err.contains(fixit), "{old}: {err}");
+            assert!(err.contains("is not a recognized form"), "{old}: {err}");
         }
     }
 
@@ -299,8 +284,8 @@ mod tests {
     }
 
     /// The parser takes the four scopes, long and short, as
-    /// `parse_repo_scope` does, hides `bot` but still answers it with
-    /// the fix-it, and refuses anything else, listing what is offered.
+    /// `parse_repo_scope` does, and refuses anything else, `bot`
+    /// included, listing what is offered.
     /// A scope left out of `offered` still parses, for the command's
     /// own refusal, and is missing from the listed values.
     #[test]
@@ -322,7 +307,10 @@ mod tests {
             assert_eq!(all(long).unwrap(), parse_repo_scope(long).unwrap());
         }
         let bot = all("bot").unwrap_err().to_string();
-        assert!(bot.contains("pre-0.80.0"), "{bot}");
+        assert!(
+            bot.contains("[possible values: work, agent, both, por]"),
+            "{bot}"
+        );
         let other = all("work,agent").unwrap_err().to_string();
         assert!(
             other.contains("[possible values: work, agent, both, por]"),

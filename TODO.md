@@ -103,11 +103,35 @@ what the help, the README, and `CONTRIBUTING.md` say of it, by the Drop entry's 
 refusals of `validate`, `build`, `install`, and `run`, kept until the members adopt. `config`'s
 header names `check config`, and `family.messages` leaves the schema, the docs, and `.vc-config.md`.
 
+What it changed, a typed retired spelling now getting clap's own error:
+
+- Subcommands: `bot-session`, the six `validate-<what>` names, `move-bookmark`, `delete-bookmark`,
+  `open`, and `land`, with `check::retired_name`.
+- Flags: `init --por` and `--target`, `config --validate`, `merge --target` and `--from`, `clone
+  --from`, `lookup --line`, `agent-session --file`, `cycle plan start --title`, `commit --opening`,
+  `--closing`, and `--land`, and `bookmark delete --skip`, with `options_flags/retired_flag.rs`.
+- Positionals: every hidden `RETIRED` one, the rev and count pair of `list`, `desc`, `chid`, and
+  `show` among them, with `options_flags/retired_positional.rs`. `trailers` takes a required
+  subcommand, its swallowed tail gone, and `init`'s TARGET is a plain required positional.
+- `--scope bot`, `bot` now an unrecognized form like any other.
+- The task commands and their `-dev` forms stay, refused naming `cargo xtask`, and the Todo entry
+  is cut to them, **Drop the retired task commands**.
+- `family.messages` goes from `vc-config.md`, its model regenerated, the README, and
+  `.vc-config.md`. A config still holding it gets `check config`'s unknown-key finding.
+- Every help text and README sentence describing a refusal goes, and the README's `-s work,bot`
+  examples, already refused, read `work,agent`. `config`'s header and four comments name `check
+  config`.
+- The entries **feat: `vc-x1 config` says run the retired `--validate`** and **chore:
+  family.messages is retired** are deleted, done.
+
 ##### feat: the help is sorted and names its scopes
 
 The commands and each command's options are listed alphabetically, the `--scope` help is the one
 list of the scopes a command takes, and every repeatable option opens its help with "Repeatable:",
-each kept by a test over `Cli::command()`. `agent-data/code.md` says so.
+each kept by a test over `Cli::command()`. `agent-data/code.md` says so. The README's command
+sections follow the help's order: `### check config` moves up into the `### check` group, first as
+its intro lists it, `### config` is cut to printing with one pointer to it, and `### Retired: the
+task commands` moves after the commands (wink, 2026-12-10).
 
 ##### fix: check anchors pairs a wrapped code span
 
@@ -200,36 +224,43 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### Drop the retired flags, subcommands, and positionals
+### feat: install places a validated dirty dev build
 
-(wink + agent, 2026-11-03, updated 2026-12-07 at the opening of **agent-files(proposal):
-v0.3.1**) A retired spelling is kept as a hidden argument so it is refused naming its
-replacement, and clap's completion offers a hidden argument once its prefix matches nothing
-visible: `vc-x1-dev init --use<TAB>` completed the retired `--use-template`. vc-x1 has no users but
-wink, so a fix-it no longer pays for the argument carrying it, and every one goes, right after the
-proposal. The refusals of the task commands are what a member that types `vc-x1 validate` reads
-while it migrates, so this runs once the members have adopted v0.3.1, with the Waiting entry **The
-plain `vc-x1` is installed at 0.85.48 or later**, its condition this one's.
+(wink + agent, 2026-12-10, from the rehearsal of **refactor: the retired arguments are dropped**,
+run on the build `validate --fast` kept from a dirty `@` since install refused it.) `cargo xtask
+install` refuses a build made with edits in `@`, dev and release alike
+(`xtask/src/tasks/install.rs`), so its version names a commit holding what was built. The way past
+is `install --build`, which builds again untested, so the build the tests passed on is the one
+refused and an untested one is placed. For a dev build that is too strict: its name says dev and
+its version ends `.dirty`, and whether to place it is the user's call.
 
-- Subcommands, `rg -n 'Old\b|RetiredArgs' src/main.rs`: `validate`, `build`, `install`, `run`, and
-  their `-dev` forms, retired at 0.85.48; `validate-agent`, `validate-desc`, `validate-config`,
-  `validate-anchors`, `validate-todo`, and `validate-bot`; `bot-session`; `open` and `land`, now
-  `cycle`'s; and `move-bookmark` and `delete-bookmark`, now `bookmark`'s. `check::RetiredArgs` and
-  `retired_task` go with the last of them.
-- Flags, `rg -n 'retired_flag|hide = true' src`: `init --por`, `config --validate`, and those
-  `retired_flag::refuse_any` names in `merge`, `clone`, `lookup`, and `bot_session`, with
-  `options_flags/retired_flag.rs` once nothing calls it.
-- Positionals, `rg -ln 'value_name = "RETIRED"' src`: the hidden `RETIRED` one in each file it
-  lists, the rev and count pair `list`, `desc`, `chid`, and `show` share through
-  `options_flags/common_args.rs` among them, with `options_flags/retired_positional.rs` once nothing
-  calls it.
-- The `bot` value of `--scope`, refused as `agent`'s old name.
-- Each goes with its refusal, its tests, and what the help, the README, and `CONTRIBUTING.md` say of
-  it, the README's **Retired: the task commands** section among them, and a typed one gets clap's
-  "unrecognized subcommand" or "unexpected argument".
-- Not retired, so they stay: `agent-session`'s `--no-<item>` negations, hidden to keep its help
-  short, the `--scope` values a command does not take, hidden per command, and any other `hide =
-  true` the search finds that refuses nothing.
+- **Solution**, open:
+  - **Dev**: a validated build made with edits in `@` is placed, with a warning that `@` holds
+    edits and the version ends `.dirty`, by default or by a flag, to decide. The agent-files keep
+    their own rule, a rung installs after its commit, so the agent's discipline does not rest on
+    the tool's refusal.
+  - **Release**: the refusal stays, the plain name being the binary every session on the machine
+    runs, and it prints the kept binary's full path, `target/xtask/validated/release/<bin>`, and a
+    copy that renames into place, `install -m755 <kept> <dest>.tmp` then `mv`, since a plain `cp`
+    over a running binary can break it.
+  - **Release with `--dir`**: whether a dirty release build is placed off the PATH, as the
+    candidate recipe in `CONTRIBUTING.md` does, nothing else running it by accident.
+- The help, `xtask/README.md`, and `CONTRIBUTING.md`'s Build and install say what install places.
+
+### Drop the retired task commands
+
+(wink + agent, 2026-11-03, cut to the task commands 2026-12-10 by **chore: retirements, help, and
+code spans**, which dropped every other retired argument.) `validate`, `build`, `install`, `run`,
+and their `-dev` forms, retired at 0.85.48, are kept as hidden subcommands so each is refused
+naming its `cargo xtask` task, which is what a member that types `vc-x1 validate` reads while it
+migrates. They go once the members have adopted v0.3.1, wink having them adopt after that cycle,
+the Waiting entry **The plain `vc-x1` is installed at 0.85.48 or later** its condition.
+
+- `rg -n 'RetiredArgs|retired_task' src`: the seven variants in `src/main.rs`, `retired`,
+  `retired_task`, `check::RetiredArgs`, and their test.
+- With them their refusals, and what the README and `CONTRIBUTING.md` say, the README's **Retired:
+  the task commands** section among them, a typed one then getting clap's "unrecognized
+  subcommand".
 
 ### fix: bookmark move's refusal no longer matches jj
 
@@ -1349,20 +1380,6 @@ directory 'tmp/bin' to install into", and names no way on.
 - **Solution**: the refusal is kept, so a mistyped `--dir` places nothing in a directory it made,
   and its message names `mkdir -p <DIR>`.
 
-### chore: family.messages is retired
-
-(From **docs: CONTRIBUTING.md points at the messages README**, wink, 2026-12-07.) The config key
-`family.messages` names the family's messages repo, `"../vc-x1-messages"` in `.vc-config.md` and as
-the example in `vc-config.md`, `vc-config-model.md`, and `README.md`. The messages README v0.4.0
-fixes each member's clone at `tmp/vc-x1-messages` and the shared clone is deleted, so the value
-names nothing. No code reads the key, its one use the schema test in `src/config_schema.rs`, and its
-description is v0.2.0's, "`<member>.md` there is this repo's inbound record", citing an
-`agent-data/messaging.md` that is gone.
-
-- **Solution**: the key goes from the schema, `vc-config.md`, `vc-config-model.md`, `README.md`,
-  and this workspace's `.vc-config.md`, the schema test with it. What a config still holding it is
-  told, a retired key naming the README or an unknown key's warning, is the cycle's to decide.
-
 ### fix: a review validates the format and the lints once
 
 (From **fix: install refuses a binary of an unknown commit**, wink, 2026-12-07.) The per-rung flow
@@ -1891,14 +1908,6 @@ From ~/tmp/t85-22 while testing multi-step:
   number meant to track the set. Two places: the counting rule in notes/agent-files-size.md
   ("wc -l over AGENTS.md, custom.md, and agent-data/*.md") and `vc-x1 agent-files size`, which
   lists custom.md in its count.
-
-### feat: `vc-x1 config` says run the retired `--validate`
-
-From ~/tmp/t85-22 while testing multi-step:
-- The schema header `vc-x1 config` prints still says "run `vc-x1 config --validate`",
-  which was retired at 0.80.6 in favour of `vc-x1 validate-config`, but actually
-  `config --validate` is more correct with our current style where we want to retire
-  hyphenated commands.
 
 ### A parked head is durable and continues on any machine
 

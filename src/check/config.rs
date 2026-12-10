@@ -16,9 +16,8 @@
 //!   build.rs derives those anchors from key paths
 //! - a side's config carries `repos.work`, the one `required` key
 //!
-//! Read-only, and exits non-zero when anything is found. Split out
-//! of `config --validate` at 0.80.6: `config` prints the schema,
-//! and checking a file against it is a different verb that belongs
+//! Read-only, and exits non-zero when anything is found. `config`
+//! prints the schema, and checking a file against it is this verb,
 //! beside `check desc`, `check todo`, `check agent`, and
 //! `check anchors`.
 
@@ -53,10 +52,10 @@ pub struct CheckConfigParams {
 impl SubcommandRunner for CheckConfigArgs {
     type Params = CheckConfigParams;
 
-    /// Resolve the target, refusing the retired positional.
+    /// Resolve the target.
     fn to_params(&self) -> Result<Self::Params, String> {
         Ok(CheckConfigParams {
-            target: self.target.target("check config")?,
+            target: self.target.target(),
         })
     }
 

@@ -35,19 +35,7 @@ use crate::subcommand::SubcommandRunner;
 #[derive(Args, Debug)]
 pub struct TrailersArgs {
     #[command(subcommand)]
-    pub command: Option<TrailersCommand>,
-
-    /// Retired: `trailers --update RANGE` and `--range`, now `trailers
-    /// update RANGE`, swallowed whole so any old invocation is refused
-    /// naming it.
-    #[arg(
-        value_name = "RETIRED",
-        hide = true,
-        trailing_var_arg = true,
-        allow_hyphen_values = true,
-        num_args = 0..
-    )]
-    pub retired: Vec<String>,
+    pub command: TrailersCommand,
 }
 
 /// The `trailers` subcommands.
@@ -98,29 +86,11 @@ pub struct UpdateArgs {
 }
 
 impl TrailersArgs {
-    /// Run the verb asked for, and refuse anything else naming
-    /// `trailers update RANGE`.
+    /// Run the verb asked for.
     pub fn dispatch(&self, ctx: &mut Context) -> std::process::ExitCode {
         match &self.command {
-            Some(TrailersCommand::Update(args)) => args.dispatch(ctx),
-            None => {
-                log::error!("{}", retired_refusal(&self.retired));
-                std::process::ExitCode::FAILURE
-            }
+            TrailersCommand::Update(args) => args.dispatch(ctx),
         }
-    }
-}
-
-/// The refusal for `trailers` with no verb, the retired `--update` and
-/// `--range` forms among it, naming `trailers update RANGE`.
-fn retired_refusal(retired: &[String]) -> String {
-    if retired.is_empty() {
-        "trailers: a verb is required: `trailers update RANGE`".to_string()
-    } else {
-        format!(
-            "trailers {}: retired, the verb and its range a positional now: `trailers update RANGE`",
-            retired.join(" ")
-        )
     }
 }
 
@@ -363,11 +333,9 @@ mod tests {
         }
     }
 
-    /// `update` is the verb and RANGE its required positional, and the
-    /// retired `--update` and `--range` forms, whatever rides with them,
-    /// parse into the swallowed tail, refused naming the verb.
+    /// `update` is the verb and RANGE its required positional.
     #[test]
-    fn update_is_the_verb_and_the_old_forms_are_refused() {
+    fn update_is_the_verb_and_range_is_required() {
         use crate::{Cli, Commands};
         use clap::Parser;
         let parse = |argv: &[&str]| match Cli::try_parse_from(argv) {
@@ -380,31 +348,15 @@ mod tests {
         };
         let a = parse(&["vc-x1", "trailers", "update", "main..@-", "--dry-run"]).expect("parses");
         match a.command {
-            Some(TrailersCommand::Update(u)) => {
+            TrailersCommand::Update(u) => {
                 assert_eq!(u.range, "main..@-");
                 assert!(u.dry_run.value);
             }
-            None => panic!("expected update"),
         }
         let err = parse(&["vc-x1", "trailers", "update"]).unwrap_err();
         assert!(err.contains("<RANGE>"), "{err}");
-        for old in [
-            &["vc-x1", "trailers", "--update", "main..@-"][..],
-            &[
-                "vc-x1",
-                "trailers",
-                "--update",
-                "--range",
-                "main..@-",
-                "--dry-run",
-            ],
-            &["vc-x1", "trailers"],
-        ] {
-            let a = parse(old).unwrap_or_else(|e| panic!("{old:?} parses: {e}"));
-            assert!(a.command.is_none(), "{old:?}");
-            let err = retired_refusal(&a.retired);
-            assert!(err.contains("`trailers update RANGE`"), "{old:?}: {err}");
-        }
+        assert!(parse(&["vc-x1", "trailers"]).is_err());
+        assert!(parse(&["vc-x1", "trailers", "--update", "main..@-"]).is_err());
     }
 
     /// Old forms become the bare change id below `orepo:`, the agent `@`

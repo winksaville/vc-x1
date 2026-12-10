@@ -269,15 +269,6 @@ pub(crate) enum Commands {
     )]
     BotSession(bot_session::BotSessionArgs),
 
-    /// Rejected pre-0.80.0 name of `agent-session`: prints the fix-it
-    /// and exits non-zero, for any flags.
-    #[command(name = "bot-session", hide = true, disable_help_flag = true)]
-    BotSessionOld {
-        /// Swallowed so the fix-it shows for any invocation.
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
-        rest: Vec<String>,
-    },
-
     /// Retired: `validate`, now `cargo xtask validate`, refused naming it
     #[command(hide = true)]
     Validate(check::RetiredArgs),
@@ -312,36 +303,9 @@ pub(crate) enum Commands {
         `check config` its config files, `check anchors` a markdown file's\n\
         own links, `check todo` a todo file's numbering, `check desc` the\n\
         commit descriptions' trailers, and `check agent` that the agent\n\
-        repo is published. They were `validate-config`, `validate-anchors`,\n\
-        `validate-todo`, `validate-desc`, and `validate-agent` before\n\
-        0.85.25, names now refused, each naming its check."
+        repo is published."
     )]
     Check(check::CheckArgs),
-
-    /// Retired: `validate-agent`, now `check agent`, refused naming it
-    #[command(name = "validate-agent", hide = true)]
-    ValidateAgentOld(check::RetiredArgs),
-
-    /// Retired: `validate-bot`, the pre-0.80.0 `validate-agent`, refused
-    /// naming `check agent`
-    #[command(name = "validate-bot", hide = true)]
-    ValidateBotOld(check::RetiredArgs),
-
-    /// Retired: `validate-desc`, now `check desc`, refused naming it
-    #[command(name = "validate-desc", hide = true)]
-    ValidateDescOld(check::RetiredArgs),
-
-    /// Retired: `validate-config`, now `check config`, refused naming it
-    #[command(name = "validate-config", hide = true)]
-    ValidateConfigOld(check::RetiredArgs),
-
-    /// Retired: `validate-anchors`, now `check anchors`, refused naming it
-    #[command(name = "validate-anchors", hide = true)]
-    ValidateAnchorsOld(check::RetiredArgs),
-
-    /// Retired: `validate-todo`, now `check todo`, refused naming it
-    #[command(name = "validate-todo", hide = true)]
-    ValidateTodoOld(check::RetiredArgs),
 
     /// Fix commit descriptions against the other repo (dry-run by default)
     #[command(long_about = "Fix commit descriptions against the other repo.\n\n\
@@ -453,8 +417,7 @@ pub(crate) enum Commands {
         publishes the line you are working and never advances `main`.\n\
         Several candidates, or none, is an error asking you to name\n\
         one, since a wrong guess here publishes something. Every\n\
-        argument is a flag: the old positional is refused, naming\n\
-        --bookmark.\n\n\
+        argument is a flag.\n\n\
         A precheck asks whether the run has work at all: the working\n\
         copy at rest, the bookmark at its origin, and the bookmark\n\
         already at the squash target. That third condition is there\n\
@@ -522,11 +485,9 @@ pub(crate) enum Commands {
         committed as the working copy, else `@-` or any draft below it,\n\
         described in place with no new commit and its trailer stamped, so a\n\
         commit made by hand becomes a rung's. A draft below `@-` is kept\n\
-        local, since push publishes `@-`. The old positional is refused,\n\
-        naming -r.\n\n\
+        local, since push publishes `@-`.\n\n\
         A cycle's opening, rungs, closing, and Land are `vc-x1 cycle`'s, which\n\
-        makes its commits by this command's code. --opening, --closing, and\n\
-        --land are retired, each refused naming its stage.\n\n\
+        makes its commits by this command's code.\n\n\
         -s, `b` in a dual workspace and `p` elsewhere by default: `b` makes\n\
         both commits now, `w` the work half with\n\
         the agent half left to push, `a` the agent repo alone, unpaired, with\n\
@@ -594,30 +555,6 @@ pub(crate) enum Commands {
         naming the repo. A move or rename in the agent repo takes --yes.")]
     Bookmark(bookmark::BookmarkArgs),
 
-    /// Retired: `move-bookmark`, now `bookmark move NAME TARGET`.
-    #[command(name = "move-bookmark", hide = true, disable_help_flag = true)]
-    MoveBookmarkOld {
-        /// Swallowed so the fix-it shows for any invocation.
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
-        rest: Vec<String>,
-    },
-
-    /// Retired: `delete-bookmark`, now `bookmark delete NAME`.
-    #[command(name = "delete-bookmark", hide = true, disable_help_flag = true)]
-    DeleteBookmarkOld {
-        /// Swallowed so the fix-it shows for any invocation.
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
-        rest: Vec<String>,
-    },
-
-    /// Retired: `open`, now `cycle plan`, refused naming it.
-    #[command(name = "open", hide = true, disable_help_flag = true)]
-    OpenOld {
-        /// Swallowed so the fix-it shows for any invocation.
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
-        rest: Vec<String>,
-    },
-
     /// Run a cycle's stages: plan, ladder, status, close, squash, land, ff, and push
     #[command(long_about = concat!("\
         A cycle is one change, run on a bookmark of its own from its plan\n\
@@ -664,20 +601,11 @@ pub(crate) enum Commands {
              An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"))]
     Rung(cycle::rung::RungArgs),
 
-    /// Retired: `land`, now `cycle land`, refused naming it.
-    #[command(name = "land", hide = true, disable_help_flag = true)]
-    LandOld {
-        /// Swallowed so the fix-it shows for any invocation.
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
-        rest: Vec<String>,
-    },
-
     /// Work commits' trailers: `update RANGE` rewrites them to what is stamped today
     #[command(long_about = "\
         A range of work commits' trailers, its verbs each a subcommand:\n\
         `update RANGE` rewrites them to what is stamped today, the one verb\n\
-        so far. `trailers --update RANGE` and `--range` are retired, refused\n\
-        naming it.")]
+        so far.")]
     Trailers(trailers::TrailersArgs),
 }
 
@@ -891,13 +819,6 @@ fn main() -> ExitCode {
         Commands::Status(args) => args.dispatch(&mut ctx),
         Commands::Lookup(args) => args.dispatch(&mut ctx),
         Commands::BotSession(args) => args.dispatch(&mut ctx),
-        Commands::BotSessionOld { .. } => {
-            error!(
-                "bot-session: pre-0.80.0 name. The agent side is `agent`, so the \
-                 subcommand is `agent-session` (same flags)."
-            );
-            ExitCode::FAILURE
-        }
         Commands::Validate(_) => retired(retired_task("validate", "validate")),
         Commands::Build(_) => retired(retired_task("build", "build")),
         Commands::BuildDev(_) => retired(retired_task("build-dev", "build")),
@@ -906,14 +827,6 @@ fn main() -> ExitCode {
         Commands::Run(_) => retired(retired_task("run", "run")),
         Commands::RunDev(_) => retired(retired_task("run-dev", "run")),
         Commands::Check(args) => args.dispatch(&mut ctx),
-        Commands::ValidateBotOld(_) => retired(check::retired_name("validate-bot", "agent")),
-        Commands::ValidateAgentOld(_) => retired(check::retired_name("validate-agent", "agent")),
-        Commands::ValidateDescOld(_) => retired(check::retired_name("validate-desc", "desc")),
-        Commands::ValidateConfigOld(_) => retired(check::retired_name("validate-config", "config")),
-        Commands::ValidateAnchorsOld(_) => {
-            retired(check::retired_name("validate-anchors", "anchors"))
-        }
-        Commands::ValidateTodoOld(_) => retired(check::retired_name("validate-todo", "todo")),
         Commands::FixDesc(args) => args.dispatch(&mut ctx),
         Commands::FixTodo(args) => args.dispatch(&mut ctx),
         Commands::Clone(args) => args.dispatch(&mut ctx),
@@ -928,38 +841,8 @@ fn main() -> ExitCode {
         Commands::Squash(args) => args.dispatch(&mut ctx),
         Commands::Merge(args) => args.dispatch(&mut ctx),
         Commands::Bookmark(args) => args.dispatch(&mut ctx),
-        Commands::MoveBookmarkOld { .. } => {
-            error!(
-                "move-bookmark: retired, a bookmark's verbs being `vc-x1 bookmark`'s: `vc-x1 \
-                 bookmark move NAME TARGET`, the name and the target positionals."
-            );
-            ExitCode::FAILURE
-        }
-        Commands::DeleteBookmarkOld { .. } => {
-            error!(
-                "delete-bookmark: retired, a bookmark's verbs being `vc-x1 bookmark`'s: `vc-x1 \
-                 bookmark delete NAME`, the name a positional."
-            );
-            ExitCode::FAILURE
-        }
-        Commands::OpenOld { .. } => {
-            error!(
-                "open: retired, a cycle's acts being `vc-x1 cycle`'s: `vc-x1 cycle plan start \
-                 \"<cycle title>\"` makes the bookmark and the record, and `--no-record` the \
-                 bookmark alone."
-            );
-            ExitCode::FAILURE
-        }
         Commands::Cycle(args) => args.dispatch(&mut ctx),
         Commands::Rung(args) => args.dispatch(&mut ctx),
-        Commands::LandOld { .. } => {
-            error!(
-                "land: retired, a cycle's acts being `vc-x1 cycle`'s: `vc-x1 cycle land \
-                 <BOOKMARK>` lands a closed cycle on the destination, `--bookmark` naming the \
-                 cycle's when it is not the title's slug."
-            );
-            ExitCode::FAILURE
-        }
         Commands::Trailers(args) => args.dispatch(&mut ctx),
     }
 }
@@ -1161,33 +1044,6 @@ mod tests {
                 "{old}is hidden: {help}"
             );
         }
-    }
-
-    /// `open` and `land` are retired: each still parses, hidden, with
-    /// any arguments, for its refusal to name `cycle`'s stage.
-    #[test]
-    fn the_cycles_commands_are_retired() {
-        let open = Cli::try_parse_from(["vc-x1", "open", "--title", "feat: x"]).expect("parses");
-        assert!(matches!(open.command, Some(Commands::OpenOld { .. })));
-        let land = Cli::try_parse_from(["vc-x1", "land", "-s", "b", "--onto", "main"]).expect("p");
-        assert!(matches!(land.command, Some(Commands::LandOld { .. })));
-    }
-
-    /// `move-bookmark` and `delete-bookmark` are retired: each still
-    /// parses, hidden, with any arguments, for its refusal to name
-    /// `bookmark`'s verb.
-    #[test]
-    fn the_hyphenated_bookmark_commands_are_retired() {
-        let mv =
-            Cli::try_parse_from(["vc-x1", "move-bookmark", "--bookmark", "b", "--target", "@"])
-                .expect("parses");
-        assert!(matches!(mv.command, Some(Commands::MoveBookmarkOld { .. })));
-        let del = Cli::try_parse_from(["vc-x1", "delete-bookmark", "--bookmark", "b", "-s", "w"])
-            .expect("parses");
-        assert!(matches!(
-            del.command,
-            Some(Commands::DeleteBookmarkOld { .. })
-        ));
     }
 
     #[test]

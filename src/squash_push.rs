@@ -63,10 +63,6 @@ use crate::subcommand::SubcommandRunner;
 /// the fold-and-publish that asks nothing, and `-s p` a plain repo.
 #[derive(Args, Debug)]
 pub struct SquashPushArgs {
-    /// Retired: the bookmark, now `--bookmark`, refused naming it.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired: Option<String>,
-
     /// Bookmark to advance and push [default: the bookmark of the
     /// line you are on, the nearest one at or above the squash
     /// target]
@@ -212,16 +208,8 @@ fn params_for_args(a: &SquashPushArgs) -> Result<Vec<SquashPushParams>, String> 
 impl SubcommandRunner for SquashPushArgs {
     type Params = Vec<SquashPushParams>;
 
-    /// Refuse the retired positional, else resolve the scope into repos
-    /// and build each repo's params.
+    /// Resolve the scope into repos and build each repo's params.
     fn to_params(&self) -> Result<Self::Params, String> {
-        if let Some(value) = &self.retired {
-            return Err(crate::options_flags::retired_positional::refusal(
-                "squash-push",
-                value,
-                "--bookmark",
-            ));
-        }
         params_for_args(self)
     }
 
@@ -711,10 +699,9 @@ mod tests {
         );
     }
 
-    /// The bookmark is `--bookmark`, and the retired positional parses,
-    /// hidden, and is refused naming it.
+    /// The bookmark is `--bookmark`, and a positional is an error.
     #[test]
-    fn bookmark_flag_and_the_positional_refused() {
+    fn bookmark_flag_and_a_positional_is_an_error() {
         let args = parse(&[
             "vc-x1",
             "squash-push",
@@ -724,12 +711,9 @@ mod tests {
             "w",
         ]);
         assert_eq!(args.bookmark.as_deref(), Some("dev-0.14.0"));
-        assert_eq!(args.retired, None);
         assert_eq!(args.repo, None);
-        let args = parse(&["vc-x1", "squash-push", "dev-0.14.0", "-s", "w"]);
-        let err = args.to_params().unwrap_err();
-        assert!(err.contains("the positional is retired"), "{err}");
-        assert!(err.contains("`--bookmark dev-0.14.0`"), "{err}");
+        let err = parse_err(&["vc-x1", "squash-push", "dev-0.14.0", "-s", "w"]);
+        assert!(err.contains("unexpected argument"), "{err}");
     }
 
     #[test]
@@ -779,7 +763,7 @@ mod tests {
     }
 
     #[test]
-    fn retired_flags_rejected() {
+    fn gone_flags_rejected() {
         for flag in ["--detach", "--delay", "--exec", "--push"] {
             let err = parse_err(&["vc-x1", "squash-push", flag, "-s", "a"]);
             assert!(err.contains(flag), "flag {flag}: {err}");
@@ -798,7 +782,6 @@ mod tests {
 
         let fx = Fixture::new("sp-try-from");
         let args = SquashPushArgs {
-            retired: None,
             bookmark: None,
             repo: Some(fx.work.clone()),
             scope: Some(RepoScope::Sides(Scope(vec![Side::Bot]))),

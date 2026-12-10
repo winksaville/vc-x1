@@ -9,8 +9,7 @@
 //! from.
 //!
 //! - `LookupArgs`: clap surface, the positional `FILE:LINE`, `-s` for
-//!   the side, `-R` for the workspace root, and the retired `--line`
-//!   and older `SCOPE FILE:LINE` kept hidden to be refused.
+//!   the side, and `-R` for the workspace root.
 //! - `LookupParams`: clap-free, the side when named, the file as
 //!   given, and the line.
 //! - `locate`: the placement, a `Located` naming the side, the
@@ -27,7 +26,6 @@ use jj_lib::repo::Repo;
 
 use crate::common;
 use crate::context::Context;
-use crate::options_flags::retired_positional::refusal;
 use crate::options_flags::scope::{Side, side_keyword, side_keywords};
 use crate::subcommand::SubcommandRunner;
 
@@ -53,15 +51,6 @@ pub struct LookupArgs {
     /// and grep print
     #[arg(value_name = "FILE:LINE", value_hint = ValueHint::FilePath)]
     pub line: String,
-
-    /// Retired: the line of the older `SCOPE FILE:LINE`, now `-s SCOPE
-    /// FILE:LINE`, refused naming it.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired_second: Option<String>,
-
-    /// Retired: the line, now the positional FILE:LINE, refused naming it.
-    #[arg(long = "line", value_name = "RETIRED", hide = true)]
-    pub retired_line: Option<String>,
 
     /// The side the line is on, `work` or `agent` [default: inferred
     /// from the file's path]
@@ -109,17 +98,8 @@ pub struct LookupParams {
 impl TryFrom<&LookupArgs> for LookupParams {
     type Error = String;
 
-    /// The retired forms refused naming the positional, `--line` and
-    /// the older `SCOPE FILE:LINE`, then the line parsed.
+    /// The line parsed, and the tolerance checked.
     fn try_from(a: &LookupArgs) -> Result<Self, String> {
-        crate::options_flags::retired_flag::refuse_any(
-            "lookup",
-            &[("--line", a.retired_line.is_some())],
-            "FILE:LINE",
-        )?;
-        if let Some(target) = &a.retired_second {
-            return Err(refusal("lookup", &format!("{} {target}", a.line), "-s"));
-        }
         let (file, line) = parse_file_line(&a.line)?;
         if a.tolerance < 0 {
             return Err("lookup: --tolerance is a number of seconds, so not negative".into());
@@ -773,14 +753,11 @@ mod tests {
         assert!(T::try_parse_from(["t", "TODO.md:1", "-s", "both"]).is_err());
     }
 
-    /// The retired `--line` and the older `SCOPE FILE:LINE` parse,
-    /// hidden, and are refused naming the positional form.
+    /// The retired `--line` and the older `SCOPE FILE:LINE` are clap errors.
     #[test]
-    fn the_retired_forms_are_refused_naming_the_positional() {
-        let err = params(&["t", "x", "--line", "TODO.md:3"]).unwrap_err();
-        assert!(err.contains("`lookup FILE:LINE`"), "{err}");
-        let err = params(&["t", "agent", "s.jsonl:9"]).unwrap_err();
-        assert!(err.ends_with("`-s agent s.jsonl:9`"), "{err}");
+    fn the_old_forms_are_unknown() {
+        assert!(T::try_parse_from(["t", "x", "--line", "TODO.md:3"]).is_err());
+        assert!(T::try_parse_from(["t", "agent", "s.jsonl:9"]).is_err());
     }
 
     /// A dual workspace with one three-line file on each side.

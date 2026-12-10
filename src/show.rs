@@ -95,7 +95,6 @@ impl SubcommandRunner for ShowArgs {
 
     /// Delegate to the existing `TryFrom<&ShowArgs>` impl above.
     fn to_params(&self) -> Result<Self::Params, String> {
-        self.common.refuse_retired("show")?;
         ShowParams::try_from(self)
     }
 
@@ -429,8 +428,6 @@ mod tests {
         assert_eq!(args.common.repo, None);
         assert_eq!(args.common.scope, None);
         assert_eq!(args.files, "50");
-        assert_eq!(args.common.retired_rev, None);
-        assert_eq!(args.common.retired_count, None);
         assert_eq!(args.common.limit, None);
     }
 
@@ -453,14 +450,10 @@ mod tests {
         assert_eq!(args.common.scope, Some(Scope(vec![Side::Work])));
     }
 
-    /// The retired positional parses, hidden, and `to_params` refuses
-    /// it naming `-r`.
+    /// The old positional is a clap error.
     #[test]
-    fn positional_rev_refused() {
-        use crate::subcommand::SubcommandRunner;
-        let args = parse(&["vc-x1", "show", "@-"]);
-        let err = args.to_params().expect_err("refused");
-        assert!(err.ends_with("`-r @-`"), "{err}");
+    fn positional_is_an_error() {
+        assert!(Cli::try_parse_from(["vc-x1", "show", "@-"]).is_err());
     }
 
     #[test]

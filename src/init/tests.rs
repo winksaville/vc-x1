@@ -18,7 +18,7 @@ fn parse(args: &[&str]) -> InitArgs {
 fn defaults() {
     let args = parse(&["vc-x1", "init", "https://github.com/owner/repo"]);
     assert_eq!(
-        args.target.as_deref(),
+        Some(args.target.as_str()),
         Some("https://github.com/owner/repo")
     );
     assert!(args.name.is_none());
@@ -53,7 +53,7 @@ fn all_opts() {
         "5",
     ]);
     assert_eq!(
-        args.target.as_deref(),
+        Some(args.target.as_str()),
         Some("https://github.com/owner/repo")
     );
     assert_eq!(args.name.as_deref(), Some("my-dir"));
@@ -262,14 +262,14 @@ fn tmp_root(tag: &str) -> PathBuf {
 #[test]
 fn target_url_form_accepted() {
     let args = parse(&["vc-x1", "init", "git@github.com:u/p.git"]);
-    assert_eq!(args.target.as_deref(), Some("git@github.com:u/p.git"));
+    assert_eq!(Some(args.target.as_str()), Some("git@github.com:u/p.git"));
 }
 
 #[test]
 fn target_owner_name_form_accepted() {
     let args = parse(&["vc-x1", "init", "https://github.com/owner/repo"]);
     assert_eq!(
-        args.target.as_deref(),
+        Some(args.target.as_str()),
         Some("https://github.com/owner/repo")
     );
 }
@@ -277,19 +277,19 @@ fn target_owner_name_form_accepted() {
 #[test]
 fn target_path_form_accepted() {
     let args = parse(&["vc-x1", "init", "./tf1"]);
-    assert_eq!(args.target.as_deref(), Some("./tf1"));
+    assert_eq!(Some(args.target.as_str()), Some("./tf1"));
 }
 
 #[test]
 fn target_bare_name_form_accepted() {
     let args = parse(&["vc-x1", "init", "tf1"]);
-    assert_eq!(args.target.as_deref(), Some("tf1"));
+    assert_eq!(Some(args.target.as_str()), Some("tf1"));
 }
 
 #[test]
 fn name_flag_accepted() {
     let args = parse(&["vc-x1", "init", "owner/repo", "--name", "custom-dir"]);
-    assert_eq!(args.target.as_deref(), Some("owner/repo"));
+    assert_eq!(Some(args.target.as_str()), Some("owner/repo"));
     assert_eq!(args.name.as_deref(), Some("custom-dir"));
 }
 
@@ -321,29 +321,18 @@ fn por_scope_parses() {
     assert!(args.por.is_por());
 }
 
-/// The retired forms parse, hidden, and are refused naming what took
-/// their place: `--target` the positional, a second positional `--name`,
-/// and `--por` `--scope por`.
+/// A scope of one side alone is refused, and the retired spellings are
+/// not arguments at all.
 #[test]
-fn the_retired_forms_are_refused_naming_their_flags() {
+fn a_one_sided_scope_is_refused_and_the_old_spellings_are_unknown() {
     use crate::subcommand::SubcommandRunner;
-    let err = parse(&["vc-x1", "init", "--target", "tf1"])
-        .to_params()
-        .err();
-    let err = err.expect("refused");
-    assert!(err.ends_with("`vc-x1 init tf1`"), "{err}");
-    let err = parse(&["vc-x1", "init", "https://h/o/r", "dir"])
-        .to_params()
-        .err();
-    let err = err.expect("refused");
-    assert!(err.ends_with("`--name dir`"), "{err}");
-    let err = parse(&["vc-x1", "init", "tf1", "--por"]).to_params().err();
-    let err = err.expect("refused");
-    assert!(err.ends_with("`--scope por`"), "{err}");
     let err = parse(&["vc-x1", "init", "tf1", "-s", "work"])
         .to_params()
         .err();
     assert!(err.expect("refused").contains("`both` or `por`"));
+    assert!(Cli::try_parse_from(["vc-x1", "init", "--target", "tf1"]).is_err());
+    assert!(Cli::try_parse_from(["vc-x1", "init", "https://h/o/r", "dir"]).is_err());
+    assert!(Cli::try_parse_from(["vc-x1", "init", "tf1", "--por"]).is_err());
 }
 
 /// `--use-template` is gone, not kept hidden, so completion never offers it.
@@ -440,9 +429,7 @@ use std::collections::HashMap;
 /// only the fields it cares about.
 fn args_for(target: &str) -> InitArgs {
     InitArgs {
-        target: Some(target.to_string()),
-        retired: vec![],
-        target_flag: None,
+        target: target.to_string(),
         local_remotes: None,
         name: None,
         account: AccountOption::default(),
@@ -2387,7 +2374,7 @@ fn a_test_repo_takes_a_target() {
         panic!("expected init");
     };
     assert_eq!(args.local_remotes, Some(Some("./remotes".to_string())));
-    assert_eq!(args.target.as_deref(), Some("./wt4"));
+    assert_eq!(Some(args.target.as_str()), Some("./wt4"));
     assert!(Cli::try_parse_from(["vc-x1", "init", "--local-remotes", "./remotes"]).is_err());
     assert!(Cli::try_parse_from(["vc-x1", "init"]).is_err());
     assert!(InitParams::from(&args_for("./tmp/one")).create_symlink);
@@ -2407,7 +2394,7 @@ fn a_bare_local_remotes_names_no_directory() {
     };
     let last = parse(&["./wt4", "--local-remotes"]).expect("the bare flag last");
     assert_eq!(last.local_remotes, Some(None));
-    assert_eq!(last.target.as_deref(), Some("./wt4"));
+    assert_eq!(Some(last.target.as_str()), Some("./wt4"));
     let first = parse(&["--local-remotes", "--adopt", "./wt4"]).expect("before an option");
     assert_eq!(first.local_remotes, Some(None));
     assert!(first.adopt);
@@ -2469,7 +2456,7 @@ fn a_test_repo_refuses_what_it_cannot_mean() {
     }
     let url = test_repo(|a| a.local_remotes = Some(Some("https://github.com/o/n".into()))).unwrap();
     assert!(url.contains("is a URL"), "{url}");
-    let url = test_repo(|a| a.target = Some("https://github.com/o/n".into())).unwrap();
+    let url = test_repo(|a| a.target = "https://github.com/o/n".into()).unwrap();
     assert!(
         url.starts_with("the target") && url.contains("is a URL"),
         "{url}"

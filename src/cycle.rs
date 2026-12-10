@@ -335,10 +335,6 @@ pub struct PlanStartArgs {
     #[arg(value_name = "TITLE")]
     pub title: Option<String>,
 
-    /// Retired: the title, now the positional TITLE, refused naming it.
-    #[arg(long = "title", value_name = "RETIRED", hide = true)]
-    pub retired_title: Option<String>,
-
     /// Make the bookmark alone and write no record
     #[arg(long)]
     pub no_record: bool,
@@ -854,11 +850,6 @@ fn plan_params(a: &PlanArgs) -> Result<CycleParams, String> {
 
 /// `cycle plan start`'s params.
 fn plan_start_params(a: &PlanStartArgs) -> Result<CycleParams, String> {
-    crate::options_flags::retired_flag::refuse_any(
-        "cycle plan start",
-        &[("--title", a.retired_title.is_some())],
-        "\"<TITLE>\"",
-    )?;
     let (running, agent) = a.at.running()?;
     if a.title.is_none() && a.at.bookmark.is_none() {
         return Err("cycle plan start: TITLE or --bookmark names the bookmark".into());
@@ -4613,7 +4604,7 @@ mod tests {
     }
 
     /// `cycle close` is a trapezoid by default, its target named, or
-    /// `--linear` or `--squash`: the retired shape flags are refused,
+    /// `--linear` or `--squash`: the old shape flags are errors,
     /// `--squash` beside a trapezoid's, a dead end's, or a heading's flag
     /// too, `--default-body` needs `--squash`, and a ladder's closing is
     /// refused with no opening, naming `--squash`. Over the opening

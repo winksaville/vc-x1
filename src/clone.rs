@@ -39,21 +39,12 @@ pub struct CloneArgs {
     ///
     /// - URL: `git@host:owner/name(.git)?`, `https://...(.git)?`
     /// - A slashed source with no path prefix (`owner/name`) is
-    ///   refused: it reads equally as a path and as the retired
+    ///   refused: it reads equally as a path and as an
     ///   owner/name shorthand, so pass `./owner/name` or a URL.
     /// - Local path: `./X`, `../X`, `/X`, `~/X`, `~`, `.`, `..`
     ///   (passed directly to `git clone`)
     #[arg(value_name = "FROM", value_hint = ValueHint::AnyPath, verbatim_doc_comment)]
     pub target: String,
-
-    /// Retired: the name of the older `FROM NAME`, now `--name`,
-    /// refused naming it.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired_name: Option<String>,
-
-    /// Retired: the source, now the positional FROM, refused naming it.
-    #[arg(long = "from", value_name = "RETIRED", hide = true)]
-    pub retired_from: Option<String>,
 
     /// Destination dir name in cwd [default: derived from FROM]
     #[arg(long = "name", value_name = "NAME")]
@@ -100,20 +91,9 @@ impl From<&CloneArgs> for CloneParams {
 impl SubcommandRunner for CloneArgs {
     type Params = CloneParams;
 
-    /// Refuse the retired `--from`, the older `FROM NAME`, and `--por`,
-    /// else delegate to
-    /// the `From<&CloneArgs>` impl above.
+    /// Refuse a scope of one side, else delegate to the
+    /// `From<&CloneArgs>` impl above.
     fn to_params(&self) -> Result<Self::Params, String> {
-        crate::options_flags::retired_flag::refuse_any(
-            "clone",
-            &[("--from", self.retired_from.is_some())],
-            "FROM [--name NAME]",
-        )?;
-        if let Some(name) = &self.retired_name {
-            return Err(crate::options_flags::retired_positional::refusal(
-                "clone", name, "--name",
-            ));
-        }
         self.por.check("clone")?;
         Ok(CloneParams::from(self))
     }
@@ -357,25 +337,17 @@ mod tests {
         assert!(args.por.is_por());
     }
 
-    /// The retired `--from`, the older `FROM NAME`, and `--por` parse,
-    /// hidden, and are refused naming their forms.
+    /// The retired spellings are plain clap errors: a second positional,
+    /// `--from`, and `--por`.
     #[test]
-    fn the_retired_forms_are_refused_naming_their_forms() {
-        let err = parse(&["vc-x1", "clone", "./b.git", "cl"])
-            .to_params()
-            .err();
-        let err = err.expect("refused");
-        assert!(err.ends_with("`--name cl`"), "{err}");
-        let err = parse(&["vc-x1", "clone", "x", "--from", "./b.git"])
-            .to_params()
-            .err();
-        let err = err.expect("refused");
-        assert!(err.contains("`clone FROM [--name NAME]`"), "{err}");
-        let err = parse(&["vc-x1", "clone", "./b.git", "--por"])
-            .to_params()
-            .err();
-        let err = err.expect("refused");
-        assert!(err.ends_with("`--scope por`"), "{err}");
+    fn the_old_spellings_are_unknown() {
+        for argv in [
+            &["vc-x1", "clone", "./b.git", "cl"][..],
+            &["vc-x1", "clone", "x", "--from", "./b.git"],
+            &["vc-x1", "clone", "./b.git", "--por"],
+        ] {
+            assert!(Cli::try_parse_from(argv).is_err(), "{argv:?}");
+        }
     }
 
     #[test]

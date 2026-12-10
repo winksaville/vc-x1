@@ -319,16 +319,6 @@ also what is reviewed before a write runs. The same names mean the same thing ev
 | `--bookmark` | A bookmark's name, the one to move or a new one to create |
 | `--file`, `--dir` | A file or a directory a command reads |
 
-A positional a command once took is kept hidden and refused, naming the flag that replaced it with
-the value in place, so a stale doc or a habit is told its own fix:
-
-```
-$ vc-x1 list -s b @-
-error: list: the positional is retired, a flag naming what the word is: `-r @-`
-```
-
-`init --por` and `clone --por` are refused the same way, naming `--scope por`.
-
 ### jj version gate
 
 vc-x1 embeds jj-lib and writes the same repo data the installed `jj` reads, so every subcommand
@@ -412,9 +402,6 @@ vc-x1 list -r ..x.. -n 1       # just x (1 commit)
 
 **Defaults:** with no arguments, REVISION is `@` and COMMITS is 1 (just the working copy).
 
-The positionals these commands once took, `list x 5`, are refused, naming the flag form, `-r x -n
-5`.
-
 ### Multi-repo queries
 
 `-s`/`--scope` selects workspace sides by role keyword. `work` is the work repo, `agent` is the
@@ -422,10 +409,10 @@ The positionals these commands once took, `list x 5`, are refused, naming the fl
 walking up from cwd (the existing `find_workspace_root` rule).
 
 ```
-vc-x1 chid -s work,bot          # both sides of the workspace
+vc-x1 chid -s work,agent        # both sides of the workspace
 vc-x1 chid -s work              # just the work repo
-vc-x1 chid -s agent             # just the bot repo
-vc-x1 list -r @.. -n 3 -s work,bot  # works with chid / desc / list / show
+vc-x1 chid -s agent             # just the agent repo
+vc-x1 list -r @.. -n 3 -s work,agent  # works with chid / desc / list / show
 ```
 
 `-R`/`--repo` takes a single path. Used alone it points at one jj repo (workspace lookup is
@@ -434,7 +421,7 @@ skipped), and combined with `-s` it overrides the workspace root for the role lo
 ```
 vc-x1 chid -R .                  # single repo at .
 vc-x1 chid -R .claude            # single repo at .claude
-vc-x1 chid -R ../other -s work,bot   # both sides of ../other workspace
+vc-x1 chid -R ../other -s work,agent   # both sides of ../other workspace
 ```
 
 Defaults preserve prior behavior: no flag -> `[.]`, `-R foo` alone -> `[foo]`. When multiple repos
@@ -443,25 +430,25 @@ headers by default. Control the label with `-l`/`--label` and `-L`/`--no-label`:
 
 ```
 vc-x1 chid -s work,agent          # default label: === path ===
-vc-x1 chid -s work,bot -l "---"   # custom label:  --- path ---
-vc-x1 chid -s work,bot -L         # no label (raw output)
+vc-x1 chid -s work,agent -l "---"   # custom label:  --- path ---
+vc-x1 chid -s work,agent -L         # no label (raw output)
 ```
 
 Examples:
 
 ```
-$ vc-x1 chid -s work,bot
+$ vc-x1 chid -s work,agent
 === . ===
 kwoyvposvsmv
 
 === .claude ===
 zzpksklxyrnw
 
-$ vc-x1 chid -s work,bot -L
+$ vc-x1 chid -s work,agent -L
 kwoyvposvsmv
 zzpksklxyrnw
 
-$ vc-x1 list -r @.. -n 3 -s work,bot
+$ vc-x1 list -r @.. -n 3 -s work,agent
 === . ===
 kwoyvposvsmv eae175c3c1b5 (no description set)
 pqxtxxpnsmot b0c46930a640 Reorganize notes (0.19.1)
@@ -472,7 +459,7 @@ zzpksklxyrnw 2388185e42ee (no description set)
 tzupykyyvnrp 81ce22e34d41 Reorganize notes (0.19.1)
 slmkmroqtqtp 1c33ccaa567d Unify .. notation and CLI (0.19.0)
 
-$ vc-x1 desc -r @- -s work,bot
+$ vc-x1 desc -r @- -s work,agent
 === . ===
 pqxtxxpnsmot b0c46930a640 Reorganize notes: move older done items to done.md, update todos (0.19.1)
 
@@ -488,7 +475,7 @@ tzupykyyvnrp 81ce22e34d41 Reorganize notes: move older done items to done.md, up
 
     ochid: pqxtxxpnsmot
 
-$ vc-x1 chid -s work,bot -l "---"
+$ vc-x1 chid -s work,agent -l "---"
 --- . ---
 kwoyvposvsmv
 
@@ -501,7 +488,7 @@ strings containing shell metacharacters like `*`, `!`, `#`, `$`, or `~` (e.g. `-
 quotes won't protect against `!` (bash history expansion).
 
 With a single repo resolved, no label is printed, backward compatible with the no-flag default.
-Multi-repo (`-s work,bot`) is supported for `chid`, `desc`, `list`, and `show`. `squash-push`
+Multi-repo (`-s work,agent`) is supported for `chid`, `desc`, `list`, and `show`. `squash-push`
 remains single-repo.
 
 `-s` is keyword-only: `work`, `agent`, `work,agent`, `agent,work`. Path-based single-repo operation uses
@@ -596,8 +583,7 @@ needs](notes/transcript-write.md#what-the-lookup-command-needs).
   relative to that side's repo root, so a repo-relative path works from anywhere once the side is
   said. A named side the path disagrees with is an error, never a hint.
 - `FILE:LINE` splits at its last colon, so a path holding a colon still parses, and the line must
-  exist in the file on disk. The retired `--line` is refused naming the positional, and the older
-  `SCOPE FILE:LINE` naming `-s`.
+  exist in the file on disk.
 - The workspace is `-R`/`--repo` when given, else found from the file.
 - `-r`/`--revision REV` reads the line from the file as of REV instead of from disk, for a line
   the working copy no longer holds, such as a cycle-record line the next opening deleted.
@@ -670,7 +656,7 @@ values relative to the config file's directory. `B` is `--to`, else this workspa
 `diff` compares the payload against this workspace, `--from` alone compares that copy against
 this workspace, and both compare any two copies from anywhere, no workspace needed. The header
 line says where each came from, and a missing or non-directory operand is an error naming what to
-set. The old `[A] [B]` positionals are refused, naming `--from` and `--to`.
+set.
 
 `agent-files copy [--from SRC] [--to DST]` makes the set in `DST` a byte copy of the one in `SRC`: it copies
 what differs or exists only in `SRC`, deletes what exists only in `DST` under `agent-data/`,
@@ -780,8 +766,7 @@ Display a Claude Code session transcript (`.claude/<uuid>.jsonl`) as a readable 
 transcript format is undocumented and evolves, so parsing is tolerant: unknown entry types are
 skipped and counted, and malformed lines (e.g. a live session's truncated last line) warn to
 stderr and never
-fail the run. `vc-x1 agent-session FILE` names the transcript as a positional, and the retired
-`--file` is refused naming it.
+fail the run. `vc-x1 agent-session FILE` names the transcript as a positional.
 
 For what the transcript format looks like (entries, entry types, the `.`/`[]` field notation) and an
 example that walks a small sample through these commands, see
@@ -890,9 +875,7 @@ vc-x1 agent-session --per-line --lines 40,5 F
 `vc-x1 check <config|todo|desc|anchors|agent>`, each a read-only check of the workspace that exits
 non-zero on a finding: its config files, a todo file's numbering, the commit descriptions'
 trailers, a markdown file's own links, and the agent repo's at-rest state. `vc-x1 check -h` lists
-them, and each has its own help. They were `validate-config`, `validate-todo`, `validate-desc`,
-`validate-anchors`, and `validate-agent` before 0.85.25, names deprecated then and refused since
-0.85.48, each naming its check. The work's validation, its formatter,
+them, and each has its own help. The work's validation, its formatter,
 lints, and tests, is the project's own task ([Build and install](CONTRIBUTING.md#build-and-install)).
 
 ### check desc
@@ -1098,20 +1081,19 @@ prototype at the repo root (see
 [vc-config.md (the schema prototype)](#vc-configmd-the-schema-prototype)), so it can't drift
 from what the code actually reads.
 
-- `[TARGET]`: `work`, `agent`, `work,agent` (default), or an explicit config-file path.
-  - a keyword resolves against the surrounding workspace's config files and filters to that
-    side's keys: `agent` prints the `[agent-session]` and `[repos]` keys the agent repo's config
-    may hold, `work` adds `[family]` and `[xtask]`, and `work,agent` prints both sides, one
-    block each, under a header naming the file it resolved to
-  - anything else is taken as a path to a config file. A path carries no side information, so
-    in print mode it gets the whole schema for every home (the user-tier keys included) with the
-    path as a label, and the file is not opened. The user config (`~/.config/vc-x1/config.toml`)
-    has no keyword and is reached only this way
-  - the old `bot` keywords are rejected with the `agent` spelling as the fix-it (0.80.0)
+The target is `-s` or `--file`, the two exclusive:
 
-Checking a config file against the schema is [`check config`](#check-config), a separate
-subcommand since 0.80.6. `config` prints, `check config` checks, and the two take the same
-`[TARGET]`.
+- `-s work`, `-s agent`, or `-s work,agent`, the default, resolves against the surrounding
+  workspace's config files and filters to that side's keys: `agent` prints the `[agent-session]`
+  and `[repos]` keys the agent repo's config may hold, `work` adds `[family]` and `[xtask]`, and
+  `work,agent` prints both sides, one block each, under a header naming the file it resolved to
+- `--file <PATH>` names a config file by path. A path carries no side information, so it gets the
+  whole schema for every home, the user-tier keys included, with the path as a label, and the file
+  is not opened. The user config (`~/.config/vc-x1/config.toml`) has no side and is reached only
+  this way
+
+Checking a config file against the schema is [`check config`](#check-config), and the two take
+the same `-s` and `--file`.
 
 A short sample of the printed schema (workspace home):
 
@@ -1164,7 +1146,6 @@ vc-x1 check config
 | `-s, --scope <SCOPE>` | The side whose config: `work`, `agent`, or `work,agent` [default: work,agent] |
 | `--file <PATH>` | A config file by path, the user config's one spelling, exclusive with `-s` |
 
-The old `[TARGET]` positional is refused, naming `-s` for a side keyword and `--file` for a path.
 `check config` takes the same two flags.
 
 ### check config
@@ -1205,8 +1186,7 @@ check config: 2 file(s), 9 key(s) and 18 link(s) checked, 2 required key(s), 0 p
 This is an opt-in strict check, since a normal config load ignores unknown keys for
 forward-compatibility. A missing file is reported and skipped rather than failed, for a keyword
 side the workspace lacks and, today, for a path as well, so a mistyped path checks clean (a Todo
-tightens this). Was `config --validate` before 0.80.6, which now errors with this spelling as the
-fix-it.
+tightens this).
 
 ### vc-config.md (the schema prototype)
 
@@ -1299,9 +1279,8 @@ agent-repo = "vc-x1.claude"       # the agent repo's name on its remote
 
 ```toml
 [family]
-member = "vc-x1"                  # this repo's name in the family, and its messages record
+member = "vc-x1"                  # this repo's name in the family
 template = "../vc-x1-template/work"  # the payload directory holding the pinned agent-files
-messages = "../vc-x1-messages"    # the family's notification repo
 ```
 
 ```toml
@@ -1352,7 +1331,7 @@ vc-x1 clone git@github.com:owner/my-project.git
 vc-x1 clone https://github.com/owner/my-project
 
 # A slashed source with no path prefix (`owner/my-project`) is
-# refused: it reads equally as a path and as the retired owner/name
+# refused: it reads equally as a path and as an owner/name
 # shorthand.
 
 # Clone with a custom directory name
@@ -1373,8 +1352,7 @@ vc-x1 clone https://github.com/owner/my-project --dry-run
 | `--dry-run` | Show what would be done without executing |
 | `-v, --verbose` | Verbose output |
 
-The retired `--from` is refused naming the positional FROM, the older `FROM NAME` naming `--name`,
-and `--por` naming `--scope por`. Requires `jj` to be installed.
+Requires `jj` to be installed.
 
 ### init
 
@@ -1404,7 +1382,7 @@ vc-x1 init my-project
 
 # A URL or a path target. A slashed target with no path prefix
 # (`myorg/my-project`) is refused: it reads equally as a path and
-# as the retired owner/name shorthand.
+# as an owner/name shorthand.
 vc-x1 init https://github.com/myorg/my-project
 vc-x1 init ~/projects/my-project
 vc-x1 init ./sub/dir/my-project
@@ -1559,9 +1537,7 @@ grows the target into a dual workspace:
   included, stays as it was.
 - A dual-repo workspace is refused, having nothing to grow.
 
-`--adopt` is refused with `-s por`, and on a target that does not exist. `--target` is refused,
-naming the positional, a second positional, the old `<TARGET> [NAME]`, is refused naming `--name`,
-and `--por` is refused, naming `--scope por`.
+`--adopt` is refused with `-s por`, and on a target that does not exist.
 
 Requires `gh` (authenticated) and `jj` to be installed (`gh` is skipped under `--repo local=...`).
 
@@ -2029,7 +2005,7 @@ vc-x1: clean
 
 | Flag | Description |
 |------|-------------|
-| `--bookmark <NAME>` | Bookmark to advance and push [default: the line's own, see above]. The old positional is refused, naming this flag |
+| `--bookmark <NAME>` | Bookmark to advance and push [default: the line's own, see above]. |
 | `-R, --repo <PATH>` | Path to jj repo [default: .] |
 | `--squash [<SOURCE,TARGET>]` | Squash pair [default: @,@-] |
 | `-y, --yes` | Act without asking, once the precheck found work, and confirm a forced push |
@@ -2110,12 +2086,10 @@ trailer stamped, so a commit made by hand becomes a rung's. The draft must be un
 remote bookmark reaching it, carry no trailer yet, since a pair's commit is re-described by
 `squash --title --body`, and hold a change. `@` is left as it is, as `push` leaves new work, the
 line's bookmark advances to the draft, and a draft below `@-` is kept local, since push publishes
-`@-`. The positional it was is refused, naming `-r`.
+`@-`.
 
 A cycle's opening, rungs, closing, and Land are [`cycle`](#cycle)'s, which makes its commits by
 this command's code, so `commit` is the plain commit of the pair, for work outside a cycle.
-`--opening`, `--closing`, and `--land` are retired, each refused naming the stage that took its
-place.
 
 The line's bookmark advances to the work commit, locally: the nearest bookmark below the work
 `@-`, as `push` resolves it, or the one `--bookmark` names. jj moves a bookmark with
@@ -2222,8 +2196,7 @@ trailer holds a SHA, so the range need not go oldest first and there is no casca
 `ochid:` has no partner to link and is only named in the summary. A trailer naming nothing that
 resolves, a `lost` or an old short id, is left as it is, with no guessing. A trailer `vc-x1` does not
 stamp is kept, below the ones it does. The range, RANGE, is required and taken as written, since no
-base is assumed. The retired `trailers --update RANGE` and `--range` are refused naming `trailers
-update RANGE`. A commit in jj's `immutable()`, `main@origin` among them, is refused without
+base is assumed. A commit in jj's `immutable()`, `main@origin` among them, is refused without
 `--ignore-immutable`, as jj refuses it, and a mutable one, a cycle's bookmark pushed for a backup
 among them, is rewritten.
 
@@ -2279,10 +2252,9 @@ vc-x1 merge @ main --dry-run               # say what it would do
 vc-x1 merge -s p -R ../other @ main        # a plain repo
 ```
 
-TARGET and one FROM or more are required positionals, and the retired `--target` and `--from` are
-refused naming them. `-s` is `w` or `p`, since the agent repo never holds a merge, `w` by default in
-a dual workspace and `p` elsewhere. A source that is already a parent is skipped, and a merge adding nothing changes
-nothing. Removing a parent is not a merge: `jj undo` takes back the last one, and `jj rebase -r
+TARGET and one FROM or more are required positionals. `-s` is `w` or `p`, since the agent repo
+never holds a merge, `w` by default in a dual workspace and `p` elsewhere. A source that is already
+a parent is skipped, and a merge adding nothing changes nothing. Removing a parent is not a merge: `jj undo` takes back the last one, and `jj rebase -r
 <target> -o ...` sets any parents. Refused: a source that is the target or below it, a cycle, and
 a target in jj's `immutable()`, under jj's aliases and yours, unless `--ignore-immutable`, as `jj`
 refuses it. A rung pushed to its cycle bookmark is mutable to jj, and the push after its rewrite
@@ -2297,8 +2269,7 @@ A bookmark's verbs, each a subcommand and each value a positional: `create`, `mo
 cycle's bookmarks live and the agent repo needing none, and `p` elsewhere. `-s p` takes the repo
 from `-R`, required, as it is, with none of the workspace's checks, so it acts in either side of a
 dual workspace or in any jj repo, and careful use is yours. Each verb is local, and only `--push`,
-on `rename` and `delete`, reaches `origin`. `move-bookmark` and `delete-bookmark` are retired, each
-refused naming its verb.
+on `rename` and `delete`, reaches `origin`.
 
 ```bash
 vc-x1 bookmark create feature                 # a new bookmark at @
@@ -2334,7 +2305,7 @@ vc-x1 bookmark delete old -s p -R ../other --dry-run  # print, delete nothing
   gone is no error, so a rerun finishes the job, and a bookmark whose local is gone has its remote
   deleted alone. The commits stay, and the line it ends with names the command that recreates it,
   `bookmark create NAME COMMIT -s p -R REPO`, which makes it although `origin` still tracks it,
-  where `jj bookmark create` refuses. The retired `--skip` is refused naming the two forms.
+  where `jj bookmark create` refuses.
 - `move` and `rename` in the agent repo, `-s a` or `-s b`, take `--yes`, since the agent repo's
   `main` is otherwise set by push's agent half. With `-s b` each verb acts in both repos, the same
   name in each and the target resolved in each, every repo checked before any changes.

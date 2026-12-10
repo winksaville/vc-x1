@@ -186,17 +186,13 @@ fn cli_help_lists_init() {
 }
 
 /// The pre-0.80.0 `validate-bot` name, later `validate-agent`, is
-/// rejected with the fix-it naming `check agent`, for any flags,
-/// rather than aliased.
+/// clap's unrecognized subcommand, not aliased.
 #[test]
 fn cli_validate_bot_old_name_rejected() {
     let fx = CliFixture::new("validate-bot-old-name");
     let out = run_err(fx.cmd().arg("validate-bot").arg("-R").arg("x"));
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.contains("Retired `vc-x1 validate-bot`: use `vc-x1 check agent` instead"),
-        "got: {stderr}"
-    );
+    assert!(stderr.contains("unrecognized subcommand"), "got: {stderr}");
 }
 
 /// The banner and the report carry the workspace's agent-files set

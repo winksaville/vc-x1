@@ -245,10 +245,10 @@ fn cli_commit_records_its_run_in_both_repos() {
 }
 
 /// A bare `push` outside any repo takes `-s p`, saying so, and finds
-/// no repo there, and the retired description flags are errors naming
+/// no repo there, and the old description flags are errors naming
 /// themselves.
 #[test]
-fn cli_push_defaults_its_scope_and_refuses_the_retired_flags() {
+fn cli_push_defaults_its_scope_and_refuses_the_old_flags() {
     let fx = CliFixture::new("push-flags");
     let out = run_err(fx.cmd().current_dir(&fx.base).arg("push"));
     assert!(

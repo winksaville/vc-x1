@@ -19,10 +19,6 @@ use crate::todo_helpers::{self, Section, TODO_FILE};
 /// Clap-derived args for `fix-todo`.
 #[derive(Args, Debug)]
 pub struct FixTodoArgs {
-    /// Retired: the file, now `--file`, refused naming it.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired: Option<String>,
-
     /// Todo markdown file to renumber
     #[arg(long, value_name = "PATH", default_value = TODO_FILE)]
     pub file: PathBuf,
@@ -57,11 +53,6 @@ impl SubcommandRunner for FixTodoArgs {
 
     /// Delegate to the `From<&FixTodoArgs>` impl (total).
     fn to_params(&self) -> Result<Self::Params, String> {
-        if let Some(value) = &self.retired {
-            return Err(crate::options_flags::retired_positional::refusal(
-                "fix-todo", value, "--file",
-            ));
-        }
         Ok(FixTodoParams::from(self))
     }
 

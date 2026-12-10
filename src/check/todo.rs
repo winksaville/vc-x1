@@ -19,10 +19,6 @@ use crate::todo_helpers::{self, Section, TODO_FILE};
 /// Clap-derived args for `check todo`.
 #[derive(Args, Debug)]
 pub struct CheckTodoArgs {
-    /// Retired: the file, now `--file`, refused naming it.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired: Option<String>,
-
     /// Todo markdown file to check
     #[arg(long, value_name = "PATH", default_value = TODO_FILE)]
     pub file: PathBuf,
@@ -50,13 +46,6 @@ impl SubcommandRunner for CheckTodoArgs {
 
     /// Delegate to the `From<&CheckTodoArgs>` impl (total).
     fn to_params(&self) -> Result<Self::Params, String> {
-        if let Some(value) = &self.retired {
-            return Err(crate::options_flags::retired_positional::refusal(
-                "check todo",
-                value,
-                "--file",
-            ));
-        }
         Ok(CheckTodoParams::from(self))
     }
 

@@ -12,7 +12,6 @@
 //! - `NAME@origin --push`, jj's name for origin's bookmark, deletes it
 //!   on `origin` alone and keeps the local one, and without `--push`
 //!   it is refused, a delete on `origin` being a push.
-//! - The retired `--skip` is refused naming the two forms.
 //! - The commits stay: jj keeps a commit visible after its bookmark is
 //!   gone, so a deletion is undone by recreating the bookmark at the
 //!   commit it prints.
@@ -61,11 +60,6 @@ pub struct DeleteArgs {
     #[arg(long)]
     pub push: bool,
 
-    /// Retired: `--skip local|remote`, now `--push` or not, refused
-    /// naming the forms.
-    #[arg(long = "skip", value_name = "RETIRED", hide = true)]
-    pub retired_skip: Option<String>,
-
     /// Where: a path in the workspace for `-s w|a|b`, or the repo
     /// itself for `-s p`, required there [default: the current
     /// directory]
@@ -99,16 +93,10 @@ pub struct DeleteBookmarkParams {
 impl TryFrom<&DeleteArgs> for DeleteBookmarkParams {
     type Error = String;
 
-    /// Refuse the retired `--skip`, and resolve the scope to its repos
+    /// Resolve the scope to its repos
     /// ([`bookmark_repos`]), a delete without `--push` keeping the
     /// remote.
     fn try_from(a: &DeleteArgs) -> Result<Self, String> {
-        if let Some(side) = &a.retired_skip {
-            return Err(format!(
-                "{LABEL} --skip {side}: retired, a delete being local unless `--push`: `{LABEL} \
-                 NAME` deletes it locally, and `{LABEL} NAME --push` on origin too"
-            ));
-        }
         // `NAME@origin` is origin's bookmark alone, as jj names it.
         let (bookmark, origin_alone) = match a.bookmark.strip_suffix("@origin") {
             Some(name) if !name.is_empty() => (name.to_string(), true),
@@ -353,8 +341,7 @@ mod tests {
         );
     }
 
-    /// The CLI deletes locally, and on origin with `--push`, the
-    /// retired `--skip` refused naming the forms.
+    /// The CLI deletes locally, and on origin with `--push`.
     #[test]
     fn the_cli_is_local_unless_push() {
         use crate::{Cli, Commands};
@@ -378,8 +365,6 @@ mod tests {
         assert_eq!(local.skip, Some(Keep::Remote));
         let both = params(&["vc-x1", "bookmark", "delete", "b", "--push"]).expect("both");
         assert_eq!(both.skip, None);
-        let err = params(&["vc-x1", "bookmark", "delete", "b", "--skip", "local"]).unwrap_err();
-        assert!(err.contains("`bookmark delete NAME --push`"), "{err}");
 
         published(&fx, "pub");
         let mut ctx = test_ctx();

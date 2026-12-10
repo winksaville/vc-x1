@@ -87,10 +87,6 @@ use crate::subcommand::SubcommandRunner;
 /// commit, with the given title and body.
 #[derive(Args, Debug)]
 pub struct CommitArgs {
-    /// Retired: the revision, now `-r`, refused naming it.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired: Option<String>,
-
     /// The commit the description is for: `@` by default, committed as
     /// the working copy; `@-` or any draft below it is described in
     /// place with no new commit, its trailer stamped, so a commit made
@@ -127,18 +123,6 @@ pub struct CommitArgs {
     /// columns
     #[arg(long, value_name = "STR|@PATH", required = true)]
     pub body: Vec<String>,
-
-    /// Retired: the opening, now `rung commit`, refused naming it.
-    #[arg(long = "opening", value_name = "RETIRED", hide = true, num_args = 0..=1)]
-    pub retired_opening: Option<Option<String>>,
-
-    /// Retired: the closing, now `cycle close`, refused naming it.
-    #[arg(long = "closing", value_name = "RETIRED", hide = true, num_args = 0..=1)]
-    pub retired_closing: Option<Option<String>>,
-
-    /// Retired: the Land, now `cycle land`, refused naming it.
-    #[arg(long = "land", value_name = "RETIRED", hide = true, num_args = 0..=1)]
-    pub retired_land: Option<Option<String>>,
 
     /// The bookmark to advance to the work commit, locally, any on the
     /// work commit's line, at or below it [default: the line's nearest]
@@ -290,22 +274,6 @@ impl TryFrom<&CommitArgs> for CommitParams {
     /// alone, read the body when it names a file, and check the
     /// description is not blank.
     fn try_from(a: &CommitArgs) -> Result<Self, String> {
-        for (flag, given, stage) in [
-            ("--opening", a.retired_opening.is_some(), "rung commit"),
-            ("--closing", a.retired_closing.is_some(), "cycle close"),
-            ("--land", a.retired_land.is_some(), "cycle land <BOOKMARK>"),
-        ] {
-            if given {
-                return Err(format!(
-                    "commit {flag}: retired, a cycle's acts being `vc-x1 cycle`'s: `vc-x1 {stage}`"
-                ));
-            }
-        }
-        if let Some(value) = &a.retired {
-            return Err(crate::options_flags::retired_positional::refusal(
-                "commit", value, "-r",
-            ));
-        }
         if let Some(b) = a.bookmark.as_deref().filter(|b| b.contains('=')) {
             return Err(format!(
                 "commit --bookmark: '{b}' names a commit, and a commit moves the bookmark onto the \
@@ -2152,38 +2120,26 @@ mod tests {
         assert!(err.contains("-r is the work commit's"), "{err}");
     }
 
-    /// The cycle's flags are retired: each parses, hidden, and is refused
-    /// naming the `cycle` stage that took its place.
+    /// The cycle's old flags are clap errors.
     #[test]
-    fn the_cycles_flags_are_retired() {
-        let fx = Fixture::new("commit-retired-flags");
-        for (flag, stage) in [
-            (vec!["--opening"], "rung commit"),
-            (vec!["--closing", "@-"], "cycle close"),
-            (vec!["--land"], "cycle land"),
-        ] {
+    fn the_cycles_flags_are_unknown() {
+        for flag in [&["--opening"][..], &["--closing", "@-"], &["--land"]] {
             let mut argv = vec!["vc-x1", "commit", "-s", "b", "--title", "t", "--body", "b"];
-            argv.extend(&flag);
-            let mut a = parse(&argv).expect("parses");
-            a.repo = Some(fx.work.clone());
-            let err = CommitParams::try_from(&a).unwrap_err();
-            assert!(err.contains("retired") && err.contains(stage), "{err}");
+            argv.extend(flag);
+            assert!(parse(&argv).is_err(), "{flag:?}");
         }
     }
 
-    /// `-r` and `--revision` name the commit, and the retired positional
-    /// parses, hidden, and is refused naming `-r`.
+    /// `-r` and `--revision` name the commit, and a positional is an
+    /// error.
     #[test]
-    fn the_revision_is_a_flag_and_the_positional_is_refused() {
+    fn the_revision_is_a_flag_and_a_positional_is_an_error() {
         let base = ["vc-x1", "commit", "-s", "b", "--title", "t", "--body", "b"];
         let a = parse(&[&base[..], &["-r", "@-"]].concat()).expect("parses");
         assert_eq!(a.rev.as_deref(), Some("@-"));
         let a = parse(&[&base[..], &["--revision", "@--"]].concat()).expect("parses");
         assert_eq!(a.rev.as_deref(), Some("@--"));
-        let a = parse(&[&base[..], &["@-"]].concat()).expect("parses");
-        let err = CommitParams::try_from(&a).unwrap_err();
-        assert!(err.contains("the positional is retired"), "{err}");
-        assert!(err.contains("`-r @-`"), "{err}");
+        assert!(parse(&[&base[..], &["@-"]].concat()).is_err());
     }
 
     /// A draft below `@-` is described and paired but kept local,
