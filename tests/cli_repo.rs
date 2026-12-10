@@ -71,13 +71,14 @@ fn all_there(ws: &Ws) {
 }
 
 /// A dry run names every part, the origins kept without
-/// `--local-remotes` and removed with it, from the root or from inside,
-/// and removes nothing.
+/// `--local-remotes` and removed with it and `--force`, from the root or
+/// from inside, and removes nothing.
 #[test]
 fn a_dry_run_names_every_part_and_removes_nothing() {
     let fx = CliFixture::new("delete-dry-run");
     let ws = make_ws(&fx);
     let root = ws.root.to_str().expect("utf-8");
+    let dir = ws.remotes.to_str().expect("utf-8");
 
     let out = text(&run_ok(&mut delete(
         &fx,
@@ -102,7 +103,7 @@ fn a_dry_run_names_every_part_and_removes_nothing() {
     let out = text(&run_ok(&mut delete(
         &fx,
         &inside,
-        &["-s", "b", "--dry-run", "--local-remotes"],
+        &["-s", "b", "--dry-run", "--force", "--local-remotes", dir],
     )));
     assert!(out.contains("remove work's origin"), "{out}");
     assert!(out.contains("remove .agent-session's origin"), "{out}");
@@ -145,10 +146,11 @@ fn the_wrong_scope_and_a_non_root_are_refused() {
     all_there(&ws);
 }
 
-/// Work that is nowhere else refuses without `--local-remotes`, naming
-/// it, and with it is listed as lost.
+/// Work that is nowhere else refuses without `--force`, naming it and
+/// the command to run again, `--yes` lifting nothing, and with
+/// `--force` it is listed as lost.
 #[test]
-fn work_nowhere_else_refuses_without_local_remotes() {
+fn work_nowhere_else_refuses_without_force() {
     let fx = CliFixture::new("delete-nowhere-else");
     let ws = make_ws(&fx);
     let root = ws.root.to_str().expect("utf-8");
@@ -160,12 +162,26 @@ fn work_nowhere_else_refuses_without_local_remotes() {
         &["-s", "b", "--dry-run", root],
     )));
     assert!(out.contains("work: @ has uncommitted changes"), "{out}");
-    assert!(out.contains("--local-remotes to remove it all"), "{out}");
+    assert!(out.contains("--force deletes it anyway"), "{out}");
+    assert!(
+        out.contains(&format!(
+            "to delete anyway: `vc-x1 repo delete {root} --force`"
+        )),
+        "{out}"
+    );
+
+    let out = text(&run_err(&mut delete(
+        &fx,
+        &fx.base,
+        &["-s", "b", "--yes", root],
+    )));
+    assert!(out.contains("nothing is removed"), "{out}");
+    all_there(&ws);
 
     let out = text(&run_ok(&mut delete(
         &fx,
         &fx.base,
-        &["-s", "b", "--dry-run", "--local-remotes", root],
+        &["-s", "b", "--dry-run", "--force", root],
     )));
     assert!(
         out.contains("lost: work: @ has uncommitted changes"),
@@ -175,8 +191,10 @@ fn work_nowhere_else_refuses_without_local_remotes() {
 }
 
 /// `--yes` removes the workspace and the symlink and keeps the bare
-/// repos, and `--local-remotes --yes` removes them too. A stdin that is
-/// no terminal, without `--yes`, removes nothing.
+/// repos. `--local-remotes --yes` is refused, a clean workspace's too,
+/// naming the command to run again, and with `--force` the bare repos
+/// go too. A stdin that is no terminal, without `--yes`, removes
+/// nothing.
 #[test]
 fn yes_removes_the_workspace_and_the_local_remotes() {
     let fx = CliFixture::new("delete-removes");
@@ -206,10 +224,32 @@ fn yes_removes_the_workspace_and_the_local_remotes() {
     let fx = CliFixture::new("delete-removes-local");
     let ws = make_ws(&fx);
     let root = ws.root.to_str().expect("utf-8").to_string();
+    let dir = ws.remotes.to_str().expect("utf-8").to_string();
+    let out = text(&run_err(&mut delete(
+        &fx,
+        &fx.base,
+        &["-s", "b", "--yes", &root, "--local-remotes", &dir],
+    )));
+    assert!(out.contains("removing it takes --force"), "{out}");
+    assert!(
+        out.contains(&format!(
+            "to delete anyway: `vc-x1 repo delete {root} --local-remotes {dir} --force`"
+        )),
+        "{out}"
+    );
+    all_there(&ws);
     run_ok(&mut delete(
         &fx,
         &fx.base,
-        &["-s", "b", "--yes", "--local-remotes", &root],
+        &[
+            "-s",
+            "b",
+            "--yes",
+            "--force",
+            &root,
+            "--local-remotes",
+            &dir,
+        ],
     ));
     assert!(!ws.root.exists(), "work repo removed");
     assert!(ws.link.symlink_metadata().is_err(), "symlink removed");
@@ -219,6 +259,256 @@ fn yes_removes_the_workspace_and_the_local_remotes() {
         "agent origin removed"
     );
     assert!(ws.remotes.is_dir(), "the remotes' directory is kept");
+}
+
+/// `--only-local-remotes` is refused without `--force`, naming the
+/// command, and with it removes both bare repos and keeps the
+/// workspace and its symlink, which `repo delete` then removes.
+#[test]
+fn only_local_remotes_removes_the_remotes_and_keeps_the_workspace() {
+    let fx = CliFixture::new("delete-only-remotes");
+    let ws = make_ws(&fx);
+    let root = ws.root.to_str().expect("utf-8").to_string();
+    let dir = ws.remotes.to_str().expect("utf-8").to_string();
+
+    let out = text(&run_err(&mut delete(
+        &fx,
+        &fx.base,
+        &["-s", "b", "--yes", &root, "--only-local-remotes", &dir],
+    )));
+    assert!(out.contains("removing it takes --force"), "{out}");
+    assert!(
+        out.contains(&format!(
+            "to delete anyway: `vc-x1 repo delete {root} --only-local-remotes {dir} --force`"
+        )),
+        "{out}"
+    );
+    all_there(&ws);
+
+    let out = text(&run_ok(&mut delete(
+        &fx,
+        &fx.base,
+        &[
+            "-s",
+            "b",
+            "--yes",
+            "--force",
+            &root,
+            "--only-local-remotes",
+            &dir,
+        ],
+    )));
+    assert!(out.contains("remove work's origin"), "{out}");
+    assert!(out.contains("keep the work repo"), "{out}");
+    assert!(!ws.remotes.join("ws.git").exists(), "work origin removed");
+    assert!(
+        !ws.remotes.join("ws.agent-session.git").exists(),
+        "agent origin removed"
+    );
+    assert!(ws.root.join(".agent-session").is_dir(), "workspace kept");
+    assert!(ws.link.symlink_metadata().is_ok(), "symlink kept");
+
+    let out = text(&run_ok(&mut delete(
+        &fx,
+        &fx.base,
+        &["-s", "b", "--yes", "--force", &root],
+    )));
+    assert!(out.contains("is gone already"), "{out}");
+    assert!(!ws.root.exists(), "work repo removed");
+}
+
+/// The two remotes flags do not go together.
+#[test]
+fn the_two_remotes_flags_conflict() {
+    let fx = CliFixture::new("delete-flags-conflict");
+    let ws = make_ws(&fx);
+    let root = ws.root.to_str().expect("utf-8").to_string();
+    let out = text(&run_err(&mut delete(
+        &fx,
+        &fx.base,
+        &["--only-local-remotes", "--local-remotes", "--force", &root],
+    )));
+    assert!(out.contains("cannot be used with"), "{out}");
+    all_there(&ws);
+}
+
+/// A workspace already gone has its remotes found by name, under
+/// either remotes flag, in the flag's DIR: refused without `--force`,
+/// naming the command, and removed with it. A directory holding no
+/// remote of that name removes nothing.
+#[test]
+fn the_remotes_of_a_workspace_gone_are_found_by_name() {
+    for flag in ["--local-remotes", "--only-local-remotes"] {
+        let fx = CliFixture::new("delete-gone");
+        let ws = make_ws(&fx);
+        let root = ws.root.to_str().expect("utf-8").to_string();
+        let dir = ws.remotes.to_str().expect("utf-8").to_string();
+
+        run_ok(&mut delete(&fx, &fx.base, &["-s", "b", "--yes", &root]));
+        assert!(!ws.root.exists(), "work repo removed");
+        assert!(ws.remotes.join("ws.git").is_dir(), "work origin kept");
+
+        let out = text(&run_err(&mut delete(
+            &fx,
+            &fx.base,
+            &["--yes", &root, flag, &dir],
+        )));
+        assert!(out.contains("its remotes found by name"), "{out}");
+        assert!(out.contains("removing it takes --force"), "{out}");
+        assert!(
+            out.contains(&format!(
+                "to delete anyway: `vc-x1 repo delete {root} {flag} {dir} --force`"
+            )),
+            "{out}"
+        );
+        assert!(ws.remotes.join("ws.git").is_dir(), "work origin kept");
+
+        let empty = fx.path("empty");
+        std::fs::create_dir_all(&empty).expect("an empty directory");
+        let out = text(&run_err(&mut delete(
+            &fx,
+            &fx.base,
+            &[
+                "--yes",
+                "--force",
+                &root,
+                flag,
+                empty.to_str().expect("utf-8"),
+            ],
+        )));
+        assert!(out.contains("no remote of 'ws' is in"), "{out}");
+
+        let out = text(&run_ok(&mut delete(
+            &fx,
+            &fx.base,
+            &["--yes", "--force", &root, flag, &dir],
+        )));
+        assert!(out.contains("delete: done"), "{out}");
+        assert!(!ws.remotes.join("ws.git").exists(), "work origin removed");
+        assert!(
+            !ws.remotes.join("ws.agent-session.git").exists(),
+            "agent origin removed"
+        );
+        assert!(ws.remotes.is_dir(), "the remotes' directory is kept");
+    }
+}
+
+/// A workspace gone has its remotes removed both or neither: a name
+/// that fits one remote alone, here the agent remote's own name,
+/// removes nothing.
+#[test]
+fn the_remotes_of_a_workspace_gone_go_both_or_neither() {
+    let fx = CliFixture::new("delete-gone-both");
+    let ws = make_ws(&fx);
+    let root = ws.root.to_str().expect("utf-8").to_string();
+    let dir = ws.remotes.to_str().expect("utf-8").to_string();
+    run_ok(&mut delete(&fx, &fx.base, &["-s", "b", "--yes", &root]));
+
+    let typo = fx.path("ws.agent-session");
+    let out = text(&run_err(&mut delete(
+        &fx,
+        &fx.base,
+        &[
+            "--yes",
+            "--force",
+            typo.to_str().expect("utf-8"),
+            "--local-remotes",
+            &dir,
+        ],
+    )));
+    assert!(out.contains("removed both or neither"), "{out}");
+    assert!(out.contains("1 of the 2"), "{out}");
+    assert!(ws.remotes.join("ws.git").is_dir(), "work origin kept");
+    assert!(
+        ws.remotes.join("ws.agent-session.git").is_dir(),
+        "agent origin kept"
+    );
+}
+
+/// With no DIR and no `[default] local-remotes`, a workspace gone is
+/// refused, naming both, and so is one still there, naming the
+/// directory its origins are in.
+#[test]
+fn a_remotes_flag_with_no_directory_named_is_refused() {
+    let fx = CliFixture::new("delete-no-dir");
+    let gone = fx.path("never-was");
+    let out = text(&run_err(&mut delete(
+        &fx,
+        &fx.base,
+        &[
+            "--yes",
+            "--force",
+            "--local-remotes",
+            "--",
+            gone.to_str().expect("utf-8"),
+        ],
+    )));
+    assert!(out.contains("`--local-remotes <DIR>`"), "{out}");
+    assert!(out.contains("[default] local-remotes"), "{out}");
+
+    let ws = make_ws(&fx);
+    let root = ws.root.to_str().expect("utf-8").to_string();
+    let out = text(&run_err(&mut delete(
+        &fx,
+        &fx.base,
+        &["--yes", "--local-remotes", "--force", &root],
+    )));
+    assert!(out.contains("names no directory"), "{out}");
+    assert!(!out.contains("to delete anyway"), "{out}");
+    all_there(&ws);
+}
+
+/// The user config's `[default] local-remotes` is the directory when
+/// the flag names none, and an origin outside the directory named is
+/// refused, `--force` lifting nothing. The flag before PATH takes PATH
+/// as its DIR, so from inside a workspace that is the same refusal.
+#[test]
+fn the_origins_are_in_the_directory_or_refused() {
+    let fx = CliFixture::new("delete-dir-match");
+    let ws = make_ws(&fx);
+    let root = ws.root.to_str().expect("utf-8").to_string();
+    let elsewhere = fx.path("elsewhere");
+    std::fs::create_dir_all(&elsewhere).expect("another directory");
+
+    let out = text(&run_err(&mut delete(
+        &fx,
+        &fx.base,
+        &[
+            "--yes",
+            "--force",
+            &root,
+            "--local-remotes",
+            elsewhere.to_str().expect("utf-8"),
+        ],
+    )));
+    assert!(out.contains("is not in"), "{out}");
+    assert!(out.contains("name the directory it is in"), "{out}");
+    assert!(!out.contains("to delete anyway"), "{out}");
+    all_there(&ws);
+
+    let out = text(&run_err(&mut delete(
+        &fx,
+        &ws.root,
+        &["--yes", "--force", "--local-remotes", &root],
+    )));
+    assert!(out.contains("is not in"), "{out}");
+    all_there(&ws);
+
+    let cfg = fx.home.join(".config").join("vc-x1");
+    std::fs::create_dir_all(&cfg).expect("the user config's directory");
+    std::fs::write(
+        cfg.join("config.toml"),
+        format!("[default]\nlocal-remotes = \"{}\"\n", ws.remotes.display()),
+    )
+    .expect("write the user config");
+    let out = text(&run_ok(&mut delete(
+        &fx,
+        &fx.base,
+        &["--yes", "--force", "--local-remotes", "--", &root],
+    )));
+    assert!(out.contains("delete: done"), "{out}");
+    assert!(!ws.root.exists(), "work repo removed");
+    assert!(!ws.remotes.join("ws.git").exists(), "work origin removed");
 }
 
 /// A run from inside the workspace removes it and says the shell's
@@ -233,7 +523,8 @@ fn a_run_from_inside_removes_its_own_workspace() {
 }
 
 /// A URL origin is never touched: `--local-remotes` over one is refused,
-/// and without it the workspace goes and the URL is only named.
+/// `--force` lifting nothing and no command to run again named, and
+/// without it the workspace goes and the URL is only named.
 #[test]
 fn a_url_origin_refuses_local_remotes() {
     let fx = CliFixture::new("delete-url");
@@ -253,12 +544,21 @@ fn a_url_origin_refuses_local_remotes() {
     let out = text(&run_err(&mut delete(
         &fx,
         &fx.base,
-        &["-s", "b", "--yes", "--local-remotes", &root],
+        &[
+            "-s",
+            "b",
+            "--yes",
+            "--force",
+            &root,
+            "--local-remotes",
+            ws.remotes.to_str().expect("utf-8"),
+        ],
     )));
     assert!(
         out.contains("is a URL, which delete never touches"),
         "{out}"
     );
+    assert!(!out.contains("to delete anyway"), "{out}");
     all_there(&ws);
 
     let out = text(&run_ok(&mut delete(
@@ -303,12 +603,20 @@ fn an_agent_repo_outside_goes_and_a_foreign_symlink_stays() {
     #[cfg(unix)]
     std::os::unix::fs::symlink(fx.path("elsewhere"), &ws.link).expect("a foreign symlink");
 
-    // The config edit is uncommitted work, so `--local-remotes` takes it.
+    // The config edit is uncommitted work, which `--force` takes.
     let root = ws.root.to_str().expect("utf-8").to_string();
     let out = text(&run_ok(&mut delete(
         &fx,
         &fx.base,
-        &["-s", "b", "--yes", "--local-remotes", &root],
+        &[
+            "-s",
+            "b",
+            "--yes",
+            "--force",
+            &root,
+            "--local-remotes",
+            ws.remotes.to_str().expect("utf-8"),
+        ],
     )));
     assert!(out.contains("not this workspace"), "{out}");
     assert!(!ws.root.exists(), "work repo removed");
@@ -332,7 +640,15 @@ fn a_second_run_finishes_what_a_first_left() {
     let out = text(&run_ok(&mut delete(
         &fx,
         &fx.base,
-        &["-s", "b", "--yes", "--local-remotes", &root],
+        &[
+            "-s",
+            "b",
+            "--yes",
+            "--force",
+            &root,
+            "--local-remotes",
+            ws.remotes.to_str().expect("utf-8"),
+        ],
     )));
     assert!(out.contains("no Claude Code symlink"), "{out}");
     assert!(out.contains("is gone already"), "{out}");

@@ -57,9 +57,14 @@ pub enum RepoCommand {
         long_about = "Remove a workspace from this machine: the work repo's directory, \
         the agent repo's when it is outside, and the Claude Code symlink when it points at the \
         agent repo. --local-remotes also removes the bare repos the origins are when they are \
-        paths here, and a remote reached by a URL is never touched. Work that is nowhere else, \
-        uncommitted or unpushed, refuses unless --local-remotes, which removes it all. The plan is \
-        printed first, and --dry-run prints it alone."
+        paths here, and a remote reached by a URL is never touched. What removes the last copy is \
+        refused, work that is uncommitted or unpushed and, with --local-remotes, the remotes \
+        themselves, and --force deletes anyway, the refusal naming the command. \
+        --only-local-remotes removes the bare repos alone and keeps the workspace. With the \
+        workspace gone already, PATH where it was, either flag finds its remotes by name. Either \
+        flag takes the remotes' directory, the user config's `[default] local-remotes` without \
+        one, and a remote that is not in it is refused. --yes answers the \
+        question and no refusal. The plan is printed first, and --dry-run prints it alone."
     )]
     Delete(delete::DeleteArgs),
     /// Give a workspace, or its agent side alone, a new name

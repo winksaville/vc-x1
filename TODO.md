@@ -139,29 +139,6 @@ from 0.48 jj does not: `jj bookmark set` and `move` make the move with a warning
 - The tests and `scripts/cycle-rehearsal.sh` pass `--allow-backwards` to `jj` in eight places,
   each dropped before jj removes the flag.
 
-### feat: repo delete --force deletes a workspace holding unpushed work
-
-(wink + agent, 2026-12-09, from a hand test in `tv0`.) `vc-x1 repo delete` refuses when a repo
-holds uncommitted work or commits no remote bookmark reaches, and the one way past is
-`--local-remotes`, which also removes the bare repos the origins are. One flag does two jobs,
-choosing what is removed and accepting the loss, so a workspace whose unpushed work is not wanted,
-its remotes kept, cannot be deleted, and nothing in the flag's name says it is the way past.
-`--yes` was tried for it and changes nothing, since it answers the prompt and no refusal.
-
-- The default stays: work that is nowhere else, uncommitted or unpushed, refuses the delete.
-- `--force` accepts the loss and deletes anyway, the one way past the refusal.
-- `--local-remotes` chooses and no more: the bare remotes are removed too. It accepts no loss, and
-  removing a remote removes the pushed commits' other copy, so it is refused always without
-  `--force`, a clean workspace included, and removing everything is `repo delete <PATH> --force
-  --local-remotes` (wink, 2026-12-09).
-- `--yes` keeps its one meaning, the answer to the question the command asks after its plan, for a
-  run with no terminal. A script or an agent passes it by reflex, so it overrides no refusal, here
-  or in any command.
-- The refusal ends with the command to run again, `--force` added, so the way past is read where
-  it is needed.
-- A sweep, its own rung or entry: each command's refusals, and whether each has a named way past
-  or is meant to have none.
-
 ### fix: check desc refuses every commit made before a remote moved
 
 (wink + agent, 2026-12-09, from a hand test in `tv0`.) `vc-x1 check desc` compares a commit's
@@ -182,6 +159,44 @@ errors are permanent, though each `ochid:` still resolves in the other repo.
   them.
 - Not what stopped the Land there: `cycle land --push` refused, rightly, on a work commit whose
   `ochid:` named an agent change the agent-repo did not hold, since marked `/.claude/lost`.
+
+### Each refusal has a named way past, or is meant to have none
+
+(wink + agent, 2026-12-09, from **feat: repo delete --force deletes a workspace holding unpushed
+work**.) `repo delete` refused a workspace holding unpushed work and its way past was a flag
+meaning something else, found only by reading the help. Sweep each command's refusals: each either
+names the flag that overrides it, in the refusal's own words, or is meant to have none, and `--yes`
+answers a question and overrides nothing.
+
+### A title's anchor is the same in Zed and on GitHub
+
+(wink + agent, 2026-12-09, from **feat: repo delete by force, and the remotes alone**.) The ladder
+in `zTOC.md` links each rung to its heading in `TODO.md` by GitHub's anchor, where a title's ` --`
+is three hyphens, `delete---force`. Zed makes it one, `delete-force`, so the link of a title
+naming a flag misses in Zed, where the ladder is read while a cycle runs, and the form Zed takes
+misses on GitHub. It must work in Zed (wink, 2026-12-09).
+
+- Measured (2026-12-09) in `github.com/winksaville/test-hypens`, three headings each linked with
+  one, two, and three hyphens before `force`, from the same file and from another, the two alike.
+  The hyphens of the link that lands:
+
+  | Heading ends | GitHub | Zed |
+  |---|---|---|
+  | ` --force` | 3 | 1 |
+  | ` -force` | 2 | 2 |
+  | ` force` | 1 | 1 |
+
+  So the two differ over `--` alone, and one hyphen is safe. We think Zed's markdown parser reads
+  `--` as a dash, smart punctuation, and the dash is dropped from the anchor as punctuation is,
+  untested for `---` and for a `--` inside backticks.
+- `cycle plan start`, `cycle retitle`, and `cycle ladder` warn of, or refuse, a title or rung
+  heading that holds `--`, naming the word.
+- `check anchors` skips every cross-file link, the ladder's 8 among them, so a ladder link that
+  misses is never found. It checks them.
+- `cycle ladder` and `cycle retitle` refuse a ladder line whose anchor was edited by hand, "a
+  rung's grammar does not fit", and the way on is to put the line back. The refusal says so.
+- Decide whether titles avoiding `--` is enough, a rule in `agent-data/prose.md`, or the anchor's
+  form is the config's to choose.
 
 ### feat: init creates a project's repos by a configured command
 
@@ -5045,206 +5060,182 @@ own directory) are separate traversals over the same three values today, and fou
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### chore: upgrade jj-lib and vc-x1 dep crates
+### feat: repo delete by force, and the remotes alone
 
 #### Problem
 
-(wink + agent, 2026-12-09.) vc-x1 links `jj-lib = "0.46"` and the installed `jj` is 0.46.0, and jj
-is at 0.48.0, wink's report. The other crates have newer releases too, `cargo upgrade` to take
-them. Both are likely to break the build, and a cycle of its own takes them, first after
-**agent-files(proposal): v0.3.1** lands.
+(wink + agent, 2026-12-09, from a hand test in `tv0`.) `vc-x1 repo delete` refuses when a repo
+holds uncommitted work or commits no remote bookmark reaches, and the one way past is
+`--local-remotes`, which also removes the bare repos the origins are. One flag does two jobs,
+choosing what is removed and accepting the loss, so a workspace whose unpushed work is not wanted,
+its remotes kept, cannot be deleted, and nothing in the flag's name says it is the way past.
+`--yes` was tried for it and changes nothing, since it answers the prompt and no refusal.
 
-- **jj-lib first, alone**: two minors of a library that promises no API stability, so the port is
-  its own rung, validated before anything else moves.
-- **gix follows jj-lib**: `gix = "0.88"` is pinned directly, and where our gix types cross into
-  jj-lib's calls the pin is the version jj-lib 0.48 uses, not the latest, so it is set by hand and
-  left out of `cargo upgrade`. To be checked.
-- **Then the rest**: `cargo upgrade`, `xtask/Cargo.toml` with it, the incompatible bumps taken a
-  crate at a time so a failure names its crate.
-- **The jj binary last**: vc-x1 refuses to run when `jj -V` disagrees with its jj-lib, so the port
-  is validated while the binary is 0.46, the binary is upgraded, and the cycle ends on the new dev
-  build. Until its Land and install release, the plain `vc-x1` takes `--allow-jj-mismatch` on
-  every call, in the test workspace and every other project on the machine.
-- **To be checked first**: whether a repo written by jj-lib 0.48 is read by a 0.46 binary, tried
-  in the test workspace before a ported build touches the live one.
+- The default stays: work that is nowhere else, uncommitted or unpushed, refuses the delete.
+- `--force` accepts the loss and deletes anyway, the one way past the refusal.
+- `--local-remotes` chooses and no more: the bare remotes are removed too. It accepts no loss, and
+  removing a remote removes the pushed commits' other copy, so it is refused always without
+  `--force`, a clean workspace included, and removing everything is `repo delete <PATH> --force
+  --local-remotes` (wink, 2026-12-09).
+- `--yes` keeps its one meaning, the answer to the question the command asks after its plan, for a
+  run with no terminal. A script or an agent passes it by reflex, so it overrides no refusal, here
+  or in any command.
+- The refusal ends with the command to run again, `--force` added, so the way past is read where
+  it is needed.
+- The remotes cannot be removed on their own: `repo delete` finds them by the workspace's
+  `origin`s, so once the workspace is deleted nothing names them, and "the workspace now, its
+  remotes later" has no second step (wink, 2026-12-09, at the opening).
 
 #### Solution
 
-What was done, a ladder of two work rungs closed as a trapezoid:
+What is removed and whether a loss is accepted are separate flags, and the remotes have a form of
+their own, so each of the three deletes is one command:
 
-- jj-lib is 0.48 and gix 0.90, the version jj-lib 0.48 uses, every use of a changed call ported,
-  and the `jj` binary on this machine is 0.48.0, upgraded in the same rung after the two versions
-  were seen to read each other's repos.
-- Every other crate is at its latest release, by `cargo update`, `cargo upgrade` having no
-  requirement to raise.
-- `CONTRIBUTING.md` says how the next upgrade is done, **Upgrading jj and the other crates**.
+- `repo delete <PATH>` removes the workspace, the two repos and the symlink, and keeps the
+  remotes. It is refused when work is nowhere else, and `--force` deletes anyway.
+- `repo delete <PATH> --only-local-remotes --force` removes the local remotes and keeps the
+  workspace, whose `origin`s then name nothing, which the plan says.
+- `repo delete <PATH> --local-remotes --force` removes both.
+- A delete that removes a remote is refused always without `--force`, since the remote is the
+  pushed commits' other copy.
+- Either remotes flag takes the remotes' directory, `--local-remotes [DIR]`, the user config's
+  `[default] local-remotes` without one, and an `origin` that is not in it is refused, `--force`
+  lifting nothing.
+- With the workspace gone already, PATH is where it was, and under either remotes flag the
+  remotes are found by its name in that directory, both or neither, each listed in the plan
+  before the question.
+- `--yes` answers the question after the plan and no refusal, in each form.
+- A refusal `--force` lifts ends with the command to run again, `--force` added.
+- A remote reached by a URL is never touched, as before, and `--dry-run` prints the plan alone.
+
+Each command names a set, the workspace, its remotes, or both, and removes all of it or none, all
+being what remains when the workspace is there with a part already gone.
 
 #### Acceptance check
 
-- `cargo upgrade --dry-run --incompatible` lists `gix` alone, held at jj-lib's 0.90, and
-  `cargo update --dry-run` lists no update, so the lock file is at the latest too.
-  - Passed at the closing, after one update: the first run listed `hybrid-array` 0.4.16, released
-    after the lock file rung ran, and the closing took it, wink's call.
-- `jj -V` prints 0.48.0 and `vc-x1-dev version` reports jj-lib 0.48.0, run with no
-  `--allow-jj-mismatch`.
-  - Passed.
-- `cargo xtask validate --closing` passes, and `cargo xtask rehearse` passes on the dev build.
-  - Validate closing passed on the closing's tree, dev and release. The rehearsal passed in the
-    port rung, 147 checks, and is run again on the closed tree before the Land.
+In a throwaway workspace made by `vc-x1-dev init <DIR>/ws --local-remotes <DIR>/remotes`, with a
+commit left unpushed, each run with `--yes`, and each remotes flag naming its directory,
+`<DIR>/remotes`:
+
+- The workspace alone: `repo delete` is refused, naming `--force`, and removes nothing. With
+  `--force` the workspace and its symlink are gone and both remotes remain.
+- The remotes alone, the workspace gone: `repo delete <DIR>/ws --only-local-remotes` is refused,
+  naming `--force`, and with it both remotes are gone.
+- The remotes alone, the workspace present, in a second workspace: `--only-local-remotes --force`
+  removes both remotes and leaves the workspace, and `repo delete --force` then removes it.
+- Both at once, in a third: `--local-remotes` is refused, naming `--force`, and `--local-remotes
+  --force` leaves nothing.
+- `--yes` with no `--force` gets past no refusal above, and `--dry-run` removes nothing in each.
+- A remotes flag naming another directory, or none, is refused with the workspace there, with
+  `--force` too, naming `<DIR>/remotes`.
+- Last, by wink: `tv0` is deleted with the dev build.
+
+Result, 2026-12-09, at the closing, with `vc-x1-dev 0.87.0-2+4bd73698fea7`: pass, each item above
+but the last, 37 checks in four throwaway workspaces, run by a script. By hand, wink deleted
+`tv1` and then its remotes found by name, with the second rung's build before its last fix.
+`tv0` is wink's to delete.
 
 #### Deliberation
 
-What the opening found, 2026-12-09, each by the command named:
-
-- One rung for jj-lib and gix, not two: the session's lock-contention downcast needs our gix types
-  to be jj-lib's own, so a jj-lib raised alone links two gix versions and the downcast never
-  matches.
-  - jj-lib 0.48.0's manifest names `gix = "0.90.0"`, so the pin is 0.90 and not the latest, 0.91,
-    and `rand = "0.10.1"`, which our `rand` and `rand_chacha` already meet.
-  - jj-lib 0.48 is split into crates, `jj-core`, `jj-config`, `jj-git-backend`, and others, where
-    0.46 had `jj-core` alone, so we think paths moved as well as signatures. The uses are 63 lines
-    in `src/jj/session.rs` and about 120 more over twenty files.
-  - Its `rust-version` is 1.97.1 and the toolchain here is 1.100.1.
-- The jj binary is upgraded inside the port rung, not last: the gate in `main` runs `jj -V` for
-  every invocation, the binaries the CLI tests and the rehearsal spawn included, so a jj-lib 0.48
-  build cannot pass validate while `jj` is 0.46.
-  - The Todo entry had the port validated on the 0.46 binary, which holds for the unit tests alone.
-  - The binary is `~/.cargo/bin/jj`, a cargo install, and the agent upgrades it, wink's word at
-    the plan's approval, by `cargo install --locked jj-cli@0.48.0`, the exact version, since the
-    gate compares the whole triple.
-  - From the upgrade until the install release, the plain `vc-x1` takes `--allow-jj-mismatch` on
-    every call, here and in every other project on the machine.
-- The compatibility check comes before the upgrade, in the test workspace: a repo written by jj
-  0.48 read by the 0.46-linked `vc-x1`, and the reverse, since the port rung's review commit is
-  made by a 0.46-linked build in a workspace the 0.48 binary may have written.
-- The rest is `cargo upgrade`, wink's call at the plan's review, where the agent had planned
-  `cargo update`: it raises a requirement when a release calls for one and updates the lock file.
-  - As the manifests stand it raises none: `cargo upgrade --dry-run --incompatible allow` lists
-    `gix` and `jj-lib` alone, every other requirement already admitting its latest release, so no
-    requirement in `xtask/Cargo.toml` changes and xtask's version stays.
-  - The lock file is where the change is, `cargo update --dry-run` listing 112 packages. We think
-    `cargo upgrade` updates it, its `--recursive` option, and the rung runs `cargo update` after
-    it if any package is left behind.
-  - It runs as `cargo upgrade --incompatible --exclude gix`: wink wants the latest of every
-    crate, the code changed to fit, and `gix` is the one held back, at jj-lib's 0.90, since 0.91
-    beside it links two gix versions and the downcast never matches.
-  - It runs without `--locked`, which on `cargo upgrade` refuses any change to `Cargo.lock`, the
-    change the rung is for. The option stays on every build and install, as validate's `cargo
-    build --locked` has it, so what is built is what the lock file names.
-- The release notes of jj 0.47.0 and 0.48.0 describe the CLI and say nothing of jj-lib's API, so
-  what the port meets is learned by compiling it. Of their breaking changes, one reaches us and
-  two are to be checked:
-  - `jj bookmark set` and `move` now move a bookmark backwards or sideways with a warning, and
-    `--allow-backwards` is a deprecated no-op. The tests and the rehearsal pass it to `jj` in
-    eight places, each still working and each to be seen for a deprecation warning. Our own
-    `vc-x1 bookmark move --allow-backwards` refuses "as jj refuses it", words in the help, the
-    README, `agent-data/jj.md`, and `rationale.md` that are no longer true of jj. Whether our
-    refusal follows jj's change is its own Todo, not this cycle's.
-  - `jj git push` now checks the commits in `immutable()` for an empty description, a missing
-    author, and conflicts. We think it is the CLI's check and not jj-lib's, to be seen in the
-    push tests.
-  - `Timestamp.format()` follows jiff's syntax where it followed chrono's. No template of ours
-    formats a timestamp, `src/show.rs` formatting with chrono itself.
-  - The rest does not reach us: non-colocated workspaces, ours being colocated, `jj workspace
-    add`, `jj gerrit upload`, and `jj debug snapshot`. With `--ignore-working-copy` jj 0.48 no
-    longer exports to git, and every use of ours is a read.
-- The Waiting entry **Sync's remote look stops spawning git** is checked in the port rung: `rg -i
-  'ls.remote'` in jj-lib 0.48.0's `src/` prints nothing, and the crates it is split into are read
-  once the build downloads them.
+- `--force`, not a flag naming the loss: `--discard-unpushed` was the first thought, and `--force`
+  is the name a person tries, the plan above the question listing what is lost.
+- `--local-remotes` accepted the loss by itself until now. It chooses and no more, so removing
+  everything takes both flags, wink's call, and a clean workspace's remotes are refused too,
+  the rule being "what removes the last copy takes `--force`".
+- The remotes of a workspace already gone are found by name: `init --local-remotes` names them
+  `<name>.git` and `<name>.agent-session.git`, confirmed in `src/init.rs`, in the directory the
+  user config's `[default] local-remotes` names. A remote put elsewhere by `init --local-remotes
+  <DIR>` is found with the same words, `repo delete <PATH> --local-remotes <DIR>`.
+- The sweep of every command's refusals is not this cycle's, and is the Todo **Each refusal has a
+  named way past, or is meant to have none**.
+- The titles hold no `--`: the cycle opened as "feat: repo delete --force deletes a workspace
+  holding unpushed work", and the ladder's links to it missed in Zed, which makes a heading's
+  anchor with one hyphen where GitHub's has three, `delete-force` against `delete---force`, so no
+  link fits both. A title with no `--` has one anchor in both, and the cycle and its
+  rungs were retitled before the plan's commit, the new title naming the remotes too. The tool's
+  side is the Todo **A title's anchor is the same in Zed and on GitHub**.
 
 #### Rungs
 
 The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
 
-##### chore: upgrade jj-lib and vc-x1 dep crates opening
+##### feat: repo delete by force, and the remotes alone opening
 
 The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
 Todo entry moved into this block.
 
-##### chore: jj-lib and gix are ported to jj 0.48
+##### feat: repo delete's force flag accepts the loss
 
-The code links jj-lib 0.46 and gix 0.88, two minors behind jj. Raise both, modify the vc-x1 code
-to be compatible with them, every use ported in this rung, upgrade the `jj` binary once the
-compatibility check in the test workspace passes, and correct the comments and notes that name
-0.46.
+Deleting a workspace is refused when it would destroy the only copy of some work. Until now the
+only way past was `--local-remotes`, which also deletes the remotes. Now `--force` is the way
+past, and `--local-remotes` only says to delete the remotes too.
 
-* jj-lib 0.48 and gix 0.90 are linked, and the `jj` binary on this machine is 0.48.0.
-  - The first compile had 40 errors in eight files, each a changed signature, and one changed
-    behavior, the lock-contention check below.
-  - The compatibility check passed both ways in the test workspace: a commit made by the 0.48
-    binary was read and snapshotted by the 0.46-linked `vc-x1` and the 0.46 binary, and that
-    snapshot was read by the 0.48 binary. The workspace was restored to the operation it was at.
-* A workspace is loaded by a loader, where `Workspace::load` was.
-  - `common::load_workspace` is the one place that makes it, by jj-lib's default factory, and
-    the session, `load_repo`, and `version` call it.
-  - The repo is loaded by the workspace's own `load_at_head`, since the loader's now takes the
-    workspace's name.
-* A tree diff is a stream, where it was an iterator.
-  - `common::tree_diff` reads it to its end one entry at a time, so the five loops over a
-    commit's changed files keep their shape.
-  - The stream leaves trees out, so each loop's own skip of a tree entry no longer skips
-    anything. They are left, harmless, and removing them is a later tidy.
-* The lock-contention check asks gix for the I/O kind.
-  - gix 0.90 returns its own error type where it returned a wrapper, and a classification now
-    names the `io::Error` itself where it named the marker over it. The check read the marker's
-    source, so it matched nothing: four unit tests failed, which is what they are for.
-  - It now reads the classification's `io_kind`, retryable and `AlreadyExists` as before.
-* What else changed shape:
-  - `reset_head` takes the working-copy commit before the transaction with the one after, and
-    resets the index only when the commit or its parents changed. `finish_tx` already had it.
-  - `rewrite_commit` and resolving a revset are futures, blocked on as the others are.
-  - A commit's parent tree and its emptiness take the repo's index, not the repo.
-  - `init_colocated_git` and `init_external_git` take the workspace's name, the default one.
-  - A fetch takes the ref expression itself, `expand_fetch_refspecs` being private.
-  - A blame line's origin holds the commit, not its id.
-* A dependency is added, `jiff`: the revset parser's current time is jiff's type where it was
-  chrono's. `chrono` stays for `show`'s timestamps.
-* The Waiting entry **Sync's remote look stops spawning git** stays: jj-lib 0.48 and the crates
-  it is split into have no query for a remote's refs, and its git subprocess layer is still
-  private. The entry and `clippy.toml`'s register say so for 0.48.0.
-* The README's prerequisites name jj 0.48.0, and Rust 1.97.1 where they said 1.85, jj-lib 0.48's
-  `rust-version`.
-* The tests that pass `--allow-backwards` to `jj` still pass, and the push tests pass, so we
-  think jj 0.48's new push checks are the CLI's.
-* The ported build was tried before its commit, wink's call: installed from the working copy by
-  `cargo xtask install --build`, run in the test workspace, reads and then writes in the work
-  repo, a commit on a scratch bookmark, a squash, a re-describe, and a bookmark renamed, each read
-  back by the 0.48 `jj`, and the workspace restored. `cargo xtask rehearse` then passed, 147 checks.
-  - `push --dry-run -s b` fails there on a link the test workspace already had broken, the same
-    words from the 0.46 build.
-* `CONTRIBUTING.md` gains **Upgrading jj and the other crates**, the steps this rung took, wink's
-  ask.
-* Filed: **fix: bookmark move's refusal no longer matches jj**, a `## Todo` entry.
+- A refusal that `--force` would get past ends with the exact command to run.
+- `--force` lists what will be lost before it asks.
+- `--yes` only answers the question. It gets past no refusal.
+- A remote reached by a URL is never deleted, with or without `--force`.
 
-##### chore: the lock file takes the latest releases
+What works, `ws` a workspace with local remotes:
 
-Run `cargo upgrade --incompatible --exclude gix`, and modify the vc-x1 code to be compatible with
-what a newer release breaks, a crate at a time when a failure does not name its crate.
+| Command | Clean workspace | Unpushed or uncommitted work |
+|---|---|---|
+| `repo delete ws` | deletes the workspace, keeps the remotes | refused, names `--force` |
+| `repo delete ws --force` | the same | deletes the workspace, keeps the remotes |
+| `repo delete ws --local-remotes` | refused, names `--force` | refused, names `--force` |
+| `repo delete ws --local-remotes --force` | deletes both | deletes both |
+| any of them with `--yes` | the same, not asked | the same, not asked |
 
-* `cargo upgrade --incompatible --exclude gix` changed nothing: no requirement of ours is behind
-  its crate's latest release but `gix`, held at jj-lib's 0.90, so no manifest line moved.
-  - It left `Cargo.lock` alone too. The plan thought its `--recursive` option would update the
-    lock file, and it updates only under a requirement it raised.
-* `cargo update` took the lock file's updates, 112 packages, the plan's fallback.
-  - `cargo update --dry-run --verbose` then lists nothing to lock and one crate held back, `gix`
-    0.90.0 with 0.91.0 available.
-  - jj-lib stays 0.48.0, the `jj` binary's version, there being no later 0.48.
-* No code changed: the full validate passed on the updated lock file as it was.
-* `CONTRIBUTING.md`'s upgrade steps say `cargo update` is what moves the lock file.
+##### feat: repo delete removes the local remotes alone
 
-##### chore: upgrade jj-lib and vc-x1 dep crates closing
+The remotes could only be deleted together with their workspace, and once the workspace was gone
+nothing said where they were. Now `--only-local-remotes` deletes the remotes and nothing else, and
+when the workspace is gone already either remotes flag finds them by name. Deleting a remote
+always needs `--force`, since a remote may be the only other copy of the work.
 
-Closing out the cycle.
+- With the workspace there, the remotes are the ones its `origin`s name. The workspace is left
+  with `origin`s that name nothing, which the plan says, and its unpushed work is no refusal,
+  since the workspace keeps it.
+- With the workspace gone, PATH is where it was. The remotes are looked for as `<name>.git` and
+  `<name>.agent-session.git`, the names `init --local-remotes` gives them, in the directory the
+  user config's `[default] local-remotes` names, or the one the flag names, `--local-remotes
+  <DIR>`.
+- The names are those two exactly, never a pattern, so `ws.old.git` is not taken for a remote of
+  `ws`. A path that is no bare repo is kept, and finding none removes nothing.
+- The two are deleted both or neither, wink's call: finding one alone removes nothing, and what
+  is there is removed by hand. A hand test showed why, `repo delete tx.agent-session
+  --local-remotes --force` fitting `tx`'s agent remote and nothing else.
+- `--local-remotes` with the workspace gone does the same as `--only-local-remotes`, wink's
+  expectation from a hand test: it finishes a delete whose first run kept the remotes.
+- Both flags take the directory as `init` does, `--local-remotes [DIR]`, wink's call over a
+  `--remotes-dir` flag of its own, which the rung first had.
+- With the workspace there, each `origin` must be in that directory, the flag's or the
+  configured one, or the delete is refused, naming the directory it is in. `--force` does not
+  get past it, and neither does naming no directory with none configured. So a remote somewhere
+  unexpected is never deleted, and a flag written before PATH, which takes PATH for its
+  directory, is refused in place of deleting the workspace the shell is in.
+- The location of a remote is its repo's `origin`, read from the repo. `.vc-config.md` holds no
+  remote's path.
+- Two `origin`s in two directories fit no one directory, so their remotes are not deleted by
+  this command, and are removed by hand.
 
-* The acceptance check's "`cargo update --dry-run` lists no update" chases a moving target: a
-  crate released between the lock file rung and the closing fails it, as `hybrid-array` 0.4.16
-  did.
-  - The closing ran `cargo update` and took it, so the closing commit carries a lock file change
-    beside its bookkeeping, tested by validate closing in dev and release.
-  - The next upgrade's check says "at the time the rung ran", or runs `cargo update` at the
-    closing as its first act.
-* The plain `vc-x1` is linked to jj-lib 0.46 until install release, and takes
-  `--allow-jj-mismatch` beside the 0.48.0 `jj` until then, in every project on the machine.
+What works, `ws` a workspace with local remotes in the configured directory:
+
+| Command | Workspace there | Workspace gone |
+|---|---|---|
+| `repo delete ws --only-local-remotes` | refused, names `--force` | refused, names `--force` |
+| `repo delete ws --only-local-remotes --force` | deletes the remotes, keeps the workspace | deletes the remotes found by name |
+| `repo delete ws --local-remotes --force` | deletes both | deletes the remotes found by name |
+| `repo delete ws --only-local-remotes --local-remotes` | refused, the two do not go together | the same |
+| either flag with `<DIR>`, the remotes in it | as the rows above | looks in DIR |
+| either flag, a remote not in the directory | refused, names the directory it is in | no remote found, nothing removed |
+| either flag, no directory named or configured | refused, names the directory to give | refused, asks for one |
+
+##### feat: repo delete by force, and the remotes alone closing
+
+Closes the cycle: the acceptance check run and recorded, pass, and the solution rewritten as what
+was done. Two things the plan did not hold came from wink's hand tests and are in the second
+rung: the remotes' directory given to the flag and checked against each `origin`, and the
+remotes of a workspace gone removed both or neither.
 
 # References
 
