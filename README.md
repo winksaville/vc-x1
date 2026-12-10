@@ -1610,8 +1610,28 @@ vc-x1 repo delete --dry-run ~/tmp/my-test
 vc-x1 repo delete --force ~/tmp/my-test
 
 # Remove it, its bare remotes included, without asking
-vc-x1 repo delete --local-remotes --force --yes ~/tmp/my-test
+vc-x1 repo delete ~/tmp/my-test --local-remotes --force --yes
+
+# Remove its bare remotes alone, the workspace kept
+vc-x1 repo delete ~/tmp/my-test --only-local-remotes --force
+
+# The workspace is gone already: remove the remotes it had, found by name
+vc-x1 repo delete ~/tmp/my-test --local-remotes --force
+
+# The remotes are in a directory other than the user config's default
+vc-x1 repo delete ~/tmp/my-test --local-remotes ~/tmp/remotes --force
 ```
+
+What each does, `ws` a workspace with local remotes:
+
+| Command | Clean workspace | Unpushed or uncommitted work | Workspace gone |
+|---|---|---|---|
+| `repo delete ws` | deletes the workspace, keeps the remotes | refused, names `--force` | refused, no workspace |
+| `repo delete ws --force` | the same | deletes the workspace, keeps the remotes | refused, no workspace |
+| `repo delete ws --local-remotes --force` | deletes both | deletes both | deletes the remotes, found by name |
+| `repo delete ws --only-local-remotes --force` | deletes the remotes, keeps the workspace | the same | deletes the remotes, found by name |
+| either remotes flag without `--force` | refused, names the command | refused, names the command | refused, names the command |
+| either remotes flag, a remote not in its directory | refused, names the directory | refused, names the directory | no remote found there |
 
 - What goes: the work-repo's directory, the agent-repo's when the config puts it outside, and the
   Claude Code symlink, `~/.claude/projects/<encoded root>`, when it points at the agent-repo. A
@@ -1624,6 +1644,20 @@ vc-x1 repo delete --local-remotes --force --yes ~/tmp/my-test
   themselves, the pushed commits' other copy, so `--local-remotes` is refused without `--force`
   even when the workspace is clean. The agent `@` holds the session's data and is listed, never
   refused.
+- `--only-local-remotes` removes those bare repos and nothing else: the workspace and its symlink
+  stay, its `origin`s then naming nothing, which the plan says. Unpushed work is no refusal, since
+  the workspace keeps it. It does not go with `--local-remotes`.
+- Either remotes flag takes the remotes' directory, `--local-remotes [DIR]`, and without one the
+  directory is the user config's `[default] local-remotes`, as `init --local-remotes [DIR]` reads
+  it. An `origin` that is not in that directory is refused, naming the directory it is in, so a
+  bare repo somewhere unexpected is never removed, and a run with no directory named and none
+  configured is refused the same way. `--force` lifts neither. Write PATH before the flag, or
+  `--` before PATH, since the flag takes the word after it as its DIR.
+- A workspace already gone has no `origin` to read, so under either remotes flag, PATH where the
+  workspace was, its remotes are found by name, `<name>.git` and `<name>.agent-session.git` as
+  `init --local-remotes` names them, in that directory. Each one found is listed before the question, a path that is no bare repo is
+  kept, and they are removed both or neither: finding one alone removes nothing, so a name that
+  fits one remote of another workspace is refused, and what is there is removed by hand.
 - `--force` accepts the loss and deletes anyway, what is lost listed in the plan, and a refusal it
   lifts ends with the command to run again, "to delete anyway: `vc-x1 repo delete <PATH> --force`".
   It lifts no other refusal, a URL origin under `--local-remotes` for one.
@@ -1638,7 +1672,8 @@ vc-x1 repo delete --local-remotes --force --yes ~/tmp/my-test
 
 | Flag | Description |
 |------|-------------|
-| `--local-remotes` | Also remove the bare repos the `origin`s are, paths on this machine, refused without `--force` |
+| `--local-remotes [DIR]` | Also remove the bare repos the `origin`s are, paths on this machine in DIR, refused without `--force` [default DIR: the user config's `[default] local-remotes`] |
+| `--only-local-remotes [DIR]` | Remove the bare repos alone, the workspace kept, refused without `--force`, DIR as above |
 | `--force` | Delete although work is lost: uncommitted or unpushed work, and with `--local-remotes` the pushed commits' other copy |
 | `--yes` | Remove without asking, a refusal still refusing |
 | `--dry-run` | Print the plan and remove nothing |

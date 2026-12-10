@@ -9,10 +9,21 @@
 //!   `~/.claude/projects/<encoded root>` when it points at the
 //!   agent-repo. A symlink pointing elsewhere, or a directory Claude
 //!   Code made there, is left and named.
-//! - `--local-remotes` adds the bare repos the two `origin`s name when
-//!   they are paths on this machine. A remote reached by a URL is
+//! - `--local-remotes [DIR]` adds the bare repos the two `origin`s name
+//!   when they are paths on this machine. A remote reached by a URL is
 //!   never touched, and `--local-remotes` over one is refused. It
 //!   chooses what is removed and accepts no loss.
+//! - `--only-local-remotes [DIR]` removes those bare repos and nothing
+//!   else, the workspace kept, its `origin`s then naming nothing.
+//! - The remotes' directory is DIR, or without it the user config's
+//!   `[default] local-remotes`, as `init --local-remotes [DIR]` reads
+//!   it. An `origin` that is not in that directory is refused, so a
+//!   bare repo somewhere unexpected is never removed, and so is a run
+//!   that names no directory when the config sets none.
+//! - A workspace already gone, PATH where it was, has no `origin` to
+//!   read, so under either flag its remotes are found by name,
+//!   `<name>.git` and `<name>.agent-session.git`, in that directory,
+//!   both or neither ([`delete_gone`]).
 //! - What removes the last copy of anything is refused: uncommitted
 //!   work in the work `@`, commits no remote bookmark reaches, and,
 //!   under `--local-remotes`, the remotes themselves, the pushed
@@ -45,10 +56,28 @@ pub struct DeleteArgs {
     pub path: Option<PathBuf>,
 
     /// Also remove the bare repos the `origin`s are, when they are
-    /// paths on this machine, never a remote reached by a URL, refused
-    /// without `--force`
-    #[arg(long)]
-    pub local_remotes: bool,
+    /// paths on this machine in DIR, never a remote reached by a URL,
+    /// refused without `--force` [default DIR: the user config's
+    /// `[default] local-remotes`]
+    #[arg(
+        long,
+        value_name = "DIR",
+        num_args = 0..=1,
+        value_hint = ValueHint::DirPath,
+    )]
+    pub local_remotes: Option<Option<PathBuf>>,
+
+    /// Remove the bare repos the `origin`s are, in DIR, and nothing
+    /// else, the workspace kept, refused without `--force` [default
+    /// DIR: the user config's `[default] local-remotes`]
+    #[arg(
+        long,
+        value_name = "DIR",
+        num_args = 0..=1,
+        conflicts_with = "local_remotes",
+        value_hint = ValueHint::DirPath,
+    )]
+    pub only_local_remotes: Option<Option<PathBuf>>,
 
     /// Delete although work is lost: uncommitted or unpushed work, and
     /// with `--local-remotes` the pushed commits' other copy
@@ -82,6 +111,9 @@ pub struct DeleteArgs {
 pub struct DeleteParams {
     pub path: Option<PathBuf>,
     pub local_remotes: bool,
+    pub only_local_remotes: bool,
+    /// The DIR either remotes flag named.
+    pub remotes_dir: Option<PathBuf>,
     pub force: bool,
     pub yes: bool,
     pub dry_run: bool,
@@ -91,7 +123,13 @@ impl From<&DeleteArgs> for DeleteParams {
     fn from(a: &DeleteArgs) -> Self {
         DeleteParams {
             path: a.path.clone(),
-            local_remotes: a.local_remotes,
+            local_remotes: a.local_remotes.is_some(),
+            only_local_remotes: a.only_local_remotes.is_some(),
+            remotes_dir: a
+                .local_remotes
+                .clone()
+                .or_else(|| a.only_local_remotes.clone())
+                .flatten(),
             force: a.force,
             yes: a.yes,
             dry_run: a.dry_run.value,
@@ -172,6 +210,14 @@ pub struct Plan {
     pub repos: Vec<Repo>,
     pub link: Link,
     pub local_remotes: bool,
+    /// `--only-local-remotes`: the origins go and the workspace stays.
+    pub only_remotes: bool,
+    /// The directory the origins must be in under a remotes flag, the
+    /// flag's DIR or the user config's default, and `None` when neither
+    /// names one.
+    pub remotes_dir: Option<PathBuf>,
+    /// The flag's DIR as typed, for the command to run again.
+    pub dir_arg: Option<PathBuf>,
     /// `--force`: the loss is accepted, so what is nowhere else is
     /// listed as lost in place of refusing.
     pub force: bool,
@@ -379,13 +425,43 @@ pub fn plan(
     projects: &Path,
 ) -> Result<Plan, Box<dyn std::error::Error>> {
     let Survey { root, repos, link } = survey("delete", params.path.as_deref(), cwd, projects)?;
+    let remotes_dir = if params.local_remotes || params.only_local_remotes {
+        remotes_dir(params, cwd)?
+    } else {
+        None
+    };
     Ok(Plan {
         root,
         repos,
         link,
         local_remotes: params.local_remotes,
+        only_remotes: params.only_local_remotes,
+        remotes_dir,
+        dir_arg: params.remotes_dir.clone(),
         force: params.force,
     })
+}
+
+/// The directory a remotes flag's remotes are in: the flag's DIR,
+/// relative to `cwd` when relative, else the user config's `[default]
+/// local-remotes`, and `None` when neither names one.
+fn remotes_dir(
+    params: &DeleteParams,
+    cwd: &Path,
+) -> Result<Option<PathBuf>, Box<dyn std::error::Error>> {
+    let dir = match &params.remotes_dir {
+        Some(d) => d.clone(),
+        None => match crate::config::load()?.default_local_remotes {
+            Some(d) => PathBuf::from(crate::init::expand_vars(&d)?),
+            None => return Ok(None),
+        },
+    };
+    let dir = if dir.is_absolute() {
+        dir
+    } else {
+        cwd.join(dir)
+    };
+    Ok(Some(dir.canonicalize().unwrap_or(dir))) // OK: a directory not there is named as written
 }
 
 /// An agent-repo's label, its directory's name.
@@ -397,6 +473,17 @@ fn label_of(agent: &Path) -> String {
 }
 
 impl Plan {
+    /// The flag that removes the origins, when one was given.
+    fn remotes_flag(&self) -> Option<&'static str> {
+        if self.only_remotes {
+            Some("--only-local-remotes")
+        } else if self.local_remotes {
+            Some("--local-remotes")
+        } else {
+            None
+        }
+    }
+
     /// The URL remotes `--local-remotes` would have to leave, which
     /// refuse it.
     pub fn url_remotes(&self) -> Vec<String> {
@@ -435,41 +522,71 @@ impl Plan {
         self.repos.iter().any(|r| r.agent && r.dirty_at)
     }
 
-    /// The refusals `--force` does not lift: a URL origin under
-    /// `--local-remotes`, which delete never touches.
+    /// The refusals `--force` does not lift, each under a remotes
+    /// flag: a URL origin, which delete never touches, and a bare repo
+    /// that is not in the remotes' directory, or with no directory
+    /// named, so one somewhere unexpected is never removed.
     pub fn hard_refusals(&self) -> Vec<String> {
-        if !self.local_remotes {
+        let Some(flag) = self.remotes_flag() else {
             return Vec::new();
-        }
-        self.url_remotes()
+        };
+        let mut out: Vec<String> = self
+            .url_remotes()
             .iter()
             .map(|u| {
                 format!(
-                    "--local-remotes: the origin of {u} is a URL, which delete never touches: \
-                     run without --local-remotes"
+                    "{flag}: the origin of {u} is a URL, which delete never touches: run without \
+                     {flag}"
                 )
             })
-            .collect()
+            .collect();
+        for r in &self.repos {
+            let Origin::Local(p) = &r.origin else {
+                continue;
+            };
+            let Some(parent) = p.parent() else {
+                continue;
+            };
+            match &self.remotes_dir {
+                Some(dir) if dir == parent => {}
+                Some(dir) => out.push(format!(
+                    "{flag}: {}'s origin {} is not in '{}': name the directory it is in, `{flag} \
+                     {}`",
+                    r.label,
+                    p.display(),
+                    dir.display(),
+                    parent.display()
+                )),
+                None => out.push(format!(
+                    "{flag}: names no directory, and the user config sets no `[default] \
+                     local-remotes`: {}'s origin is in '{}', so `{flag} {}`",
+                    r.label,
+                    parent.display(),
+                    parent.display()
+                )),
+            }
+        }
+        out
     }
 
     /// The refusals `--force` lifts, each a loss: work that is nowhere
-    /// else, and under `--local-remotes` the remotes themselves, a
-    /// clean workspace's included. None under `--force`.
+    /// else, when the workspace goes, and under either remotes flag the
+    /// remotes themselves, a clean workspace's included. None under
+    /// `--force`.
     pub fn loss_refusals(&self) -> Vec<String> {
         if self.force {
             return Vec::new();
         }
-        let mut out: Vec<String> = self
-            .nowhere_else()
-            .iter()
-            .map(|w| format!("{w}, and is nowhere else: push it, or --force deletes it anyway"))
-            .collect();
-        if self.local_remotes {
-            out.push(
-                "--local-remotes: a remote is the pushed commits' other copy, so removing it takes \
-                 --force"
-                    .to_string(),
-            );
+        let mut out: Vec<String> = Vec::new();
+        if !self.only_remotes {
+            out.extend(self.nowhere_else().iter().map(|w| {
+                format!("{w}, and is nowhere else: push it, or --force deletes it anyway")
+            }));
+        }
+        if let Some(flag) = self.remotes_flag() {
+            out.push(format!(
+                "{flag}: a remote is the pushed commits' other copy, so removing it takes --force"
+            ));
         }
         out
     }
@@ -488,15 +605,44 @@ impl Plan {
         if self.loss_refusals().is_empty() || !self.hard_refusals().is_empty() {
             return None;
         }
+        let dir = self
+            .dir_arg
+            .as_ref()
+            .map(|d| format!(" {}", d.display()))
+            .unwrap_or_default(); // OK: no DIR given, none in the command
         Some(format!(
             "vc-x1 repo delete {}{} --force",
             self.root.display(),
-            if self.local_remotes {
-                " --local-remotes"
-            } else {
-                ""
-            }
+            self.remotes_flag()
+                .map(|f| format!(" {f}{dir}"))
+                .unwrap_or_default() // OK: no remotes flag, none in the command
         ))
+    }
+
+    /// One repo's origin, removed or kept and why.
+    fn origin_line(&self, r: &Repo) -> String {
+        match (&r.origin, self.remotes_flag().is_some()) {
+            (Origin::Local(p), true) => {
+                format!("  remove {}'s origin {}", r.label, p.display())
+            }
+            (Origin::Local(p), false) => {
+                format!(
+                    "  keep {}'s origin {}, --local-remotes removes it",
+                    r.label,
+                    p.display()
+                )
+            }
+            (Origin::NotBare(p), _) => format!(
+                "  keep {}'s origin {}, not a bare repo",
+                r.label,
+                p.display()
+            ),
+            (Origin::Url(u), _) => format!("  keep {}'s origin {u}, a URL", r.label),
+            (Origin::Gone(p), _) => {
+                format!("  {}'s origin {} is gone already", r.label, p.display())
+            }
+            (Origin::None, _) => format!("  {} has no origin", r.label),
+        }
     }
 
     /// The lines that say what goes and what stays.
@@ -505,6 +651,16 @@ impl Plan {
             "repo delete: the workspace at '{}'",
             self.root.display()
         )];
+        if self.only_remotes {
+            for r in &self.repos {
+                out.push(self.origin_line(r));
+            }
+            out.push(format!(
+                "  keep the work repo {}, its origins then naming nothing",
+                self.root.display()
+            ));
+            return out;
+        }
         match &self.link {
             Link::Ours(p) => out.push(format!("  remove the symlink {}", p.display())),
             Link::Absent => out.push("  no Claude Code symlink".to_string()),
@@ -519,29 +675,7 @@ impl Plan {
             )),
         }
         for r in &self.repos {
-            let line = match (&r.origin, self.local_remotes) {
-                (Origin::Local(p), true) => {
-                    format!("  remove {}'s origin {}", r.label, p.display())
-                }
-                (Origin::Local(p), false) => {
-                    format!(
-                        "  keep {}'s origin {}, --local-remotes removes it",
-                        r.label,
-                        p.display()
-                    )
-                }
-                (Origin::NotBare(p), _) => format!(
-                    "  keep {}'s origin {}, not a bare repo",
-                    r.label,
-                    p.display()
-                ),
-                (Origin::Url(u), _) => format!("  keep {}'s origin {u}, a URL", r.label),
-                (Origin::Gone(p), _) => {
-                    format!("  {}'s origin {} is gone already", r.label, p.display())
-                }
-                (Origin::None, _) => format!("  {} has no origin", r.label),
-            };
-            out.push(line);
+            out.push(self.origin_line(r));
         }
         for r in self.repos.iter().filter(|r| r.outside) {
             out.push(format!(
@@ -579,6 +713,9 @@ pub fn delete(
     cwd: &Path,
     projects: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(gone) = gone_workspace(params, cwd) {
+        return delete_gone(ctx, params, &gone, cwd);
+    }
     let plan = plan(params, cwd, projects)?;
     for line in plan.lines() {
         info!("{line}");
@@ -601,11 +738,151 @@ pub fn delete(
     }
     confirm(params.yes, ctx.stdin_is_tty)?;
     remove(&plan)?;
-    if cwd.starts_with(&plan.root) {
+    if !plan.only_remotes && cwd.starts_with(&plan.root) {
         info!("repo delete: done, and this shell's directory is gone with it: `cd` out of it");
     } else {
         info!("repo delete: done");
     }
+    Ok(())
+}
+
+/// PATH made absolute when it names nothing on disk and a remotes
+/// flag was given: a workspace already gone, whose remotes are found
+/// by name. `None` otherwise, the workspace then found as always.
+fn gone_workspace(params: &DeleteParams, cwd: &Path) -> Option<PathBuf> {
+    if !params.local_remotes && !params.only_local_remotes {
+        return None;
+    }
+    let p = params.path.as_ref()?;
+    let p = if p.is_absolute() {
+        p.clone()
+    } else {
+        cwd.join(p)
+    };
+    (!p.exists()).then_some(p)
+}
+
+/// The bare repos `init --local-remotes` names for the workspace
+/// `name` in `dir`, each with whether it is there and bare.
+pub fn remotes_by_name(name: &str, dir: &Path) -> Vec<(PathBuf, Origin)> {
+    [
+        format!("{name}.git"),
+        format!("{name}{}.git", crate::init::DEFAULT_AGENT_SUFFIX),
+    ]
+    .into_iter()
+    .map(|f| {
+        let path = dir.join(f);
+        let origin = if !path.exists() {
+            Origin::Gone(path.clone())
+        } else if gix::open(&path).map(|r| r.is_bare()).unwrap_or(false) {
+            // OK: unreadable is not bare
+            Origin::Local(path.clone())
+        } else {
+            Origin::NotBare(path.clone())
+        };
+        (path, origin)
+    })
+    .collect()
+}
+
+/// Remove the remotes of a workspace already gone, `gone` where it
+/// was. Nothing names them but the workspace's name, so they are
+/// looked for as `init --local-remotes` names them, in the flag's DIR
+/// or the user config's `[default] local-remotes`, each one found
+/// listed before the question. Refused without `--force`, as any
+/// delete of a remote is, and unless both are found, so a name that
+/// fits one remote of another workspace removes nothing.
+fn delete_gone(
+    ctx: &mut Context,
+    params: &DeleteParams,
+    gone: &Path,
+    cwd: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let flag = if params.only_local_remotes {
+        "--only-local-remotes"
+    } else {
+        "--local-remotes"
+    };
+    let name = gone.file_name().and_then(|n| n.to_str()).ok_or_else(|| {
+        format!(
+            "repo delete: '{}' has no name to find remotes by",
+            gone.display()
+        )
+    })?;
+    let dir = remotes_dir(params, cwd)?.ok_or_else(|| {
+        format!(
+            "repo delete: '{}' is gone, and its remotes are found by name in a directory none \
+             names: give one, `{flag} <DIR>`, or set `[default] local-remotes` in the user config",
+            gone.display()
+        )
+    })?;
+    info!(
+        "repo delete: the workspace at '{}' is gone, its remotes found by name in '{}'",
+        gone.display(),
+        dir.display()
+    );
+    let remotes = remotes_by_name(name, &dir);
+    let mut found: Vec<&PathBuf> = Vec::new();
+    for (path, origin) in &remotes {
+        match origin {
+            Origin::Local(_) => {
+                info!("  remove {}", path.display());
+                found.push(path);
+            }
+            Origin::NotBare(_) => info!("  keep {}, not a bare repo", path.display()),
+            _ => info!("  no {}", path.display()),
+        }
+    }
+    if found.is_empty() {
+        return Err(format!(
+            "repo delete: nothing is removed: no remote of '{name}' is in '{}', and `{flag} \
+             <DIR>` names another directory",
+            dir.display()
+        )
+        .into());
+    }
+    if found.len() != remotes.len() {
+        return Err(format!(
+            "repo delete: nothing is removed: a workspace's remotes are removed both or neither, \
+             and {} of the {} named for '{name}' is a bare repo in '{}': what is there is removed \
+             by hand",
+            found.len(),
+            remotes.len(),
+            dir.display()
+        )
+        .into());
+    }
+    if !params.force {
+        let remotes_dir = params
+            .remotes_dir
+            .as_ref()
+            .map(|d| format!(" {}", d.display()))
+            .unwrap_or_default(); // OK: none given, none in the command
+        return Err(format!(
+            "repo delete: nothing is removed:\n  {flag}: a remote is the pushed commits' other \
+             copy, so removing it takes --force\nto delete anyway: `vc-x1 repo delete {} \
+             {flag}{remotes_dir} --force`",
+            gone.display()
+        )
+        .into());
+    }
+    if params.dry_run {
+        info!("repo delete: [dry-run] nothing is removed");
+        return Ok(());
+    }
+    confirm(params.yes, ctx.stdin_is_tty)?;
+    for (i, path) in found.iter().enumerate() {
+        std::fs::remove_dir_all(path).map_err(|e| {
+            let left: Vec<String> = found[i..].iter().map(|p| p.display().to_string()).collect();
+            format!(
+                "repo delete: cannot remove {}: {e}. Left: {}. A second run removes the rest",
+                path.display(),
+                left.join(", ")
+            )
+        })?;
+        debug!("repo delete: removed {}", path.display());
+    }
+    info!("repo delete: done");
     Ok(())
 }
 
@@ -641,10 +918,12 @@ pub fn remove(plan: &Plan) -> Result<(), Box<dyn std::error::Error>> {
     // Each step: what it is called, its path, and whether it is the
     // symlink, a file, rather than a directory.
     let mut steps: Vec<(String, PathBuf, bool)> = Vec::new();
-    if let Link::Ours(p) = &plan.link {
+    if let Link::Ours(p) = &plan.link
+        && !plan.only_remotes
+    {
         steps.push((format!("the symlink {}", p.display()), p.clone(), true));
     }
-    if plan.local_remotes {
+    if plan.remotes_flag().is_some() {
         for r in &plan.repos {
             if let Origin::Local(p) = &r.origin {
                 steps.push((
@@ -655,14 +934,18 @@ pub fn remove(plan: &Plan) -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    for r in plan.repos.iter().filter(|r| r.outside) {
+    for r in plan
+        .repos
+        .iter()
+        .filter(|r| r.outside && !plan.only_remotes)
+    {
         steps.push((
             format!("the {} repo {}", r.label, r.path.display()),
             r.path.clone(),
             false,
         ));
     }
-    if plan.root.exists() {
+    if plan.root.exists() && !plan.only_remotes {
         steps.push((
             format!("the work repo {}", plan.root.display()),
             plan.root.clone(),
@@ -731,8 +1014,32 @@ mod tests {
             }],
             link: Link::Absent,
             local_remotes,
+            only_remotes: false,
+            remotes_dir: Some(PathBuf::from("/r")),
+            dir_arg: None,
             force,
         }
+    }
+
+    /// `--only-local-remotes` takes `--force` whatever the workspace
+    /// holds, its unpushed work no refusal since the workspace stays,
+    /// and its plan removes the origin and keeps the work repo.
+    #[test]
+    fn only_local_remotes_takes_force_and_keeps_the_workspace() {
+        let mut p = plan_of(true, false, false);
+        p.only_remotes = true;
+        assert_eq!(p.refusals().len(), 1);
+        assert!(p.refusals()[0].starts_with("--only-local-remotes:"));
+        assert_eq!(
+            p.rerun().as_deref(),
+            Some("vc-x1 repo delete /w/ws --only-local-remotes --force")
+        );
+        p.force = true;
+        assert!(p.refusals().is_empty());
+        let lines = p.lines();
+        assert!(lines.iter().any(|l| l.contains("remove work's origin")));
+        assert!(lines.iter().any(|l| l.contains("keep the work repo /w/ws")));
+        assert!(!lines.iter().any(|l| l.contains("lost:")));
     }
 
     /// Unpushed work refuses and names `--force`, which lifts it and
@@ -769,6 +1076,39 @@ mod tests {
         );
         assert_eq!(plan_of(true, true, false).refusals().len(), 2);
         assert!(plan_of(true, true, true).refusals().is_empty());
+    }
+
+    /// An origin outside the remotes' directory, or with no directory
+    /// named, is refused under a remotes flag, `--force` lifting
+    /// nothing, and without the flag it is no refusal. A DIR typed is
+    /// in the command to run again.
+    #[test]
+    fn an_origin_outside_the_directory_is_refused() {
+        for force in [false, true] {
+            let mut p = plan_of(false, true, force);
+            p.remotes_dir = Some(PathBuf::from("/elsewhere"));
+            assert!(p.refusals().iter().any(
+                |r| r.contains("is not in '/elsewhere'") && r.contains("`--local-remotes /r`")
+            ));
+            assert_eq!(p.rerun(), None);
+            p.remotes_dir = None;
+            assert!(
+                p.refusals()
+                    .iter()
+                    .any(|r| r.contains("names no directory"))
+            );
+            assert_eq!(p.rerun(), None);
+        }
+        let mut p = plan_of(false, false, false);
+        p.remotes_dir = None;
+        assert!(p.refusals().is_empty());
+
+        let mut p = plan_of(false, true, false);
+        p.dir_arg = Some(PathBuf::from("/r"));
+        assert_eq!(
+            p.rerun().as_deref(),
+            Some("vc-x1 repo delete /w/ws --local-remotes /r --force")
+        );
     }
 
     /// A URL origin under `--local-remotes` is refused with or without

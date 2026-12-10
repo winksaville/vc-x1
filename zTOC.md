@@ -5,8 +5,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 ## Ladder
 
 - 0 (done) [feat: repo delete by force, and the remotes alone opening](TODO.md#feat-repo-delete-by-force-and-the-remotes-alone-opening)
-- 1 (current) [feat: repo delete's force flag accepts the loss](TODO.md#feat-repo-deletes-force-flag-accepts-the-loss)
-- [feat: repo delete removes the local remotes alone](TODO.md#feat-repo-delete-removes-the-local-remotes-alone)
+- 1 (done) [feat: repo delete's force flag accepts the loss](TODO.md#feat-repo-deletes-force-flag-accepts-the-loss)
+- 2 (current) [feat: repo delete removes the local remotes alone](TODO.md#feat-repo-delete-removes-the-local-remotes-alone)
 - [feat: repo delete by force, and the remotes alone closing](TODO.md#feat-repo-delete-by-force-and-the-remotes-alone-closing)
 
 ## The TOC

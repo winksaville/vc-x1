@@ -72,7 +72,8 @@ get a form of their own, so each of the three deletes is one command:
 #### Acceptance check
 
 In a throwaway workspace made by `vc-x1-dev init <DIR>/ws --local-remotes <DIR>/remotes`, with a
-commit left unpushed, each run with `--yes`:
+commit left unpushed, each run with `--yes`, and each remotes flag naming its directory,
+`<DIR>/remotes`:
 
 - The workspace alone: `repo delete` is refused, naming `--force`, and removes nothing. With
   `--force` the workspace and its symlink are gone and both remotes remain.
@@ -83,6 +84,8 @@ commit left unpushed, each run with `--yes`:
 - Both at once, in a third: `--local-remotes` is refused, naming `--force`, and `--local-remotes
   --force` leaves nothing.
 - `--yes` with no `--force` gets past no refusal above, and `--dry-run` removes nothing in each.
+- A remotes flag naming another directory, or none, is refused with the workspace there, with
+  `--force` too, naming `<DIR>/remotes`.
 - Last, by wink: `tv0` is deleted with the dev build.
 
 #### Deliberation
@@ -92,11 +95,10 @@ commit left unpushed, each run with `--yes`:
 - `--local-remotes` accepted the loss by itself until now. It chooses and no more, so removing
   everything takes both flags, wink's call, and a clean workspace's remotes are refused too,
   the rule being "what removes the last copy takes `--force`".
-- The remotes of a workspace already gone are found by name. We think `init --local-remotes`
-  names them `<name>.git` and `<name>.<agent-dir>.git` in the directory the user config's
-  `[default] local-remotes` names, which the rung confirms. A remote put elsewhere by
-  `--local-remotes <DIR>` is then not found, and whether `--only-local-remotes` takes a directory
-  is decided there.
+- The remotes of a workspace already gone are found by name: `init --local-remotes` names them
+  `<name>.git` and `<name>.agent-session.git`, confirmed in `src/init.rs`, in the directory the
+  user config's `[default] local-remotes` names. A remote put elsewhere by `init --local-remotes
+  <DIR>` is found with the same words, `repo delete <PATH> --local-remotes <DIR>`.
 - The sweep of every command's refusals is not this cycle's, and is the Todo **Each refusal has a
   named way past, or is meant to have none**.
 - The titles hold no `--`: the cycle opened as "feat: repo delete --force deletes a workspace
@@ -138,22 +140,48 @@ What works, `ws` a workspace with local remotes:
 
 ##### feat: repo delete removes the local remotes alone
 
-The remotes can only be deleted together with their workspace, and once the workspace is gone
-nothing says where they are. `--only-local-remotes` deletes the remotes and nothing else. It
+The remotes could only be deleted together with their workspace, and once the workspace was gone
+nothing said where they were. Now `--only-local-remotes` deletes the remotes and nothing else, and
+when the workspace is gone already either remotes flag finds them by name. Deleting a remote
 always needs `--force`, since a remote may be the only other copy of the work.
 
-- With the workspace there, the remotes are the ones its `origin`s name, and the workspace is
-  left with `origin`s that name nothing, which the plan says.
-- With the workspace gone, PATH is where it was, and the remotes are found by its name in the
-  local-remotes directory. Each one found is listed before the question.
+- With the workspace there, the remotes are the ones its `origin`s name. The workspace is left
+  with `origin`s that name nothing, which the plan says, and its unpushed work is no refusal,
+  since the workspace keeps it.
+- With the workspace gone, PATH is where it was. The remotes are looked for as `<name>.git` and
+  `<name>.agent-session.git`, the names `init --local-remotes` gives them, in the directory the
+  user config's `[default] local-remotes` names, or the one the flag names, `--local-remotes
+  <DIR>`.
+- The names are those two exactly, never a pattern, so `ws.old.git` is not taken for a remote of
+  `ws`. A path that is no bare repo is kept, and finding none removes nothing.
+- The two are deleted both or neither, wink's call: finding one alone removes nothing, and what
+  is there is removed by hand. A hand test showed why, `repo delete tx.agent-session
+  --local-remotes --force` fitting `tx`'s agent remote and nothing else.
+- `--local-remotes` with the workspace gone does the same as `--only-local-remotes`, wink's
+  expectation from a hand test: it finishes a delete whose first run kept the remotes.
+- Both flags take the directory as `init` does, `--local-remotes [DIR]`, wink's call over a
+  `--remotes-dir` flag of its own, which the rung first had.
+- With the workspace there, each `origin` must be in that directory, the flag's or the
+  configured one, or the delete is refused, naming the directory it is in. `--force` does not
+  get past it, and neither does naming no directory with none configured. So a remote somewhere
+  unexpected is never deleted, and a flag written before PATH, which takes PATH for its
+  directory, is refused in place of deleting the workspace the shell is in.
+- The location of a remote is its repo's `origin`, read from the repo. `.vc-config.md` holds no
+  remote's path.
+- Two `origin`s in two directories fit no one directory, so their remotes are not deleted by
+  this command, and are removed by hand.
 
-What is to work, planned:
+What works, `ws` a workspace with local remotes in the configured directory:
 
 | Command | Workspace there | Workspace gone |
 |---|---|---|
 | `repo delete ws --only-local-remotes` | refused, names `--force` | refused, names `--force` |
 | `repo delete ws --only-local-remotes --force` | deletes the remotes, keeps the workspace | deletes the remotes found by name |
+| `repo delete ws --local-remotes --force` | deletes both | deletes the remotes found by name |
 | `repo delete ws --only-local-remotes --local-remotes` | refused, the two do not go together | the same |
+| either flag with `<DIR>`, the remotes in it | as the rows above | looks in DIR |
+| either flag, a remote not in the directory | refused, names the directory it is in | no remote found, nothing removed |
+| either flag, no directory named or configured | refused, names the directory to give | refused, asks for one |
 
 ##### feat: repo delete by force, and the remotes alone closing
 
