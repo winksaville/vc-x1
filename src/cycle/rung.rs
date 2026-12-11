@@ -80,7 +80,7 @@ pub enum RungCommand {
     )]
     Stop(Where),
 
-    /// Make the current rung's review commit: its title the rung's, the rung kept `(current)`
+    /// Commit the current rung: its heading is the commit's title
     #[command(
         long_about = "Commit the working copies as the current rung, its title the\n\
         rung's, by the code `vc-x1 commit` runs, so a dual workspace gets\n\
@@ -195,9 +195,8 @@ pub struct CommitArgs {
     )]
     pub scope: Option<RepoScope>,
 
-    /// Repeatable, each a paragraph: the commit's body, the problem
-    /// and its solution, or @PATH to read it from a file, wrapped at
-    /// 75 columns, and the pointer to the rung's record added
+    /// Repeatable, a paragraph each or @PATH for a file: the commit's
+    /// body, its problem and solution, required but for the opening
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,
 
@@ -209,9 +208,8 @@ pub struct CommitArgs {
     #[arg(long)]
     pub same_version: bool,
 
-    /// With no cycle in progress, the commit's title: the work @ is
-    /// committed as it is, on a bookmark made for it, the title's slug
-    /// or --bookmark's
+    /// With no cycle in progress, commit the work @ under this title,
+    /// onto the bookmark on @- or the one --bookmark names
     #[arg(long, value_name = "STR")]
     pub title: Option<String>,
 

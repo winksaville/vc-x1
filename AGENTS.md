@@ -272,11 +272,11 @@ install, by [CONTRIBUTING.md > Tasks](CONTRIBUTING.md#tasks), and a step's when 
   1. `vc-x1 sync -s b`, then `vc-x1 cycle plan start "<title>" --ver <X.Y.Z-0>`, the plan written,
      and `vc-x1 cycle ladder`.
   2. The plan read as a rung's diff is, then `vc-x1 cycle plan commit -s b`, validate, and install.
-  3. Each work rung: `vc-x1 rung next --ver <X.Y.Z-N>`, the work, format and validate fast, and
-     the diff read in `@`. On its approval `vc-x1 rung commit -s b --body "..."`, validate, and
-     install, for the test, each fix after it read as its diff and folded by `vc-x1 rung squash -s
-     b`, then validate and install. On approval `vc-x1 rung squash -s b` and `vc-x1 cycle push -s
-     b`.
+  3. Each work rung: `vc-x1 rung next --ver <X.Y.Z-N>`, the work, format, validate fast, and install
+     review, and the diff read in `@`. On its approval `vc-x1 rung commit -s b --body "..."`,
+     validate, and install, for the test, each fix after it read as its diff and folded by `vc-x1
+     rung squash -s b`, then validate and install. On approval `vc-x1 rung squash -s b` and `vc-x1
+     cycle push -s b`.
   4. The closing: `vc-x1 sync -s b`, `vc-x1 rung next --ver <X.Y.Z>`, the record finalized, `vc-x1
      cycle close <target> -s b`, and validate closing.
   5. On the user's go, `vc-x1 sync -s b` and `vc-x1 cycle land <target> -s b --push`, and install
@@ -393,8 +393,10 @@ status` says where the cycle stands and which rung is next:
    Rungs`.
 4. Diff review: the work stays in the work `@`, uncommitted, so an editor's list of changed files
    shows the rung's and any one of them is opened. The format task and validate fast run first, so
-   the full validate rewrites nothing after the read. The ask is its own message, "please review
-   the diff", of `jj diff`, and what the read asks for is changed in `@` and read the same way.
+   the full validate rewrites nothing after the read, then install review when the rung changes the
+   artifact, so the reviewer's dev build runs the diff's code, not the previous rung's. The ask is
+   its own message, "please review the diff", of `jj diff`, and what the read asks for is changed
+   in `@` and read the same way, install review run again after it.
 5. Review commit, validate, install: on the diff's approval, `vc-x1 rung commit -s b --body "..."`
    makes the rung's review commit, its description written in
    [Commit-body form](agent-data/prose.md#commit-body-form), read from the file first with its
@@ -411,15 +413,15 @@ status` says where the cycle stands and which rung is next:
    changes are outside the artifact. A rung has its own test and no more, the acceptance check
    being the closing's.
 6. Test and approve: "please test", its own message, of the dev build naming `@-`, and of the
-   commit, `vc-x1 show -s b -r @-`. A rung that leaves the artifact as it was, a record's words or
-   a comment, asks no test, and its commit is reported for the approval. A fix after the commit is
-   as the first read was: it stays in the work `@`, "please review the diff", and on its approval
+   commit, `vc-x1 show -s b -r @-`. A rung that leaves the artifact as it was, a record's words or a
+   comment, asks no test, and its commit is reported for the approval. A fix after the commit is as
+   the first read was: it stays in the work `@`, "please review the diff", and on its approval
    `vc-x1 rung squash -s b` folds it in, checking `@-` is the rung's review commit first, the
    description kept unless the fix warrants new words, then step 5's validate and install and
-   "please test" again, validate fast being what a fix waiting in `@` gets. Iterate over steps 2
-   through 6 until the user approves the rung, and the word approving says what follows: "commit"
-   approves and stops, so the user reviews the commit, the ladder, and the Todos and says what is
-   next, and "go" or "continue" approves and starts the next rung.
+   "please test" again, validate fast and install review being what a fix waiting in `@` gets.
+   Iterate over steps 2 through 6 until the user approves the rung, and the word approving says what
+   follows: "commit" approves and stops, so the user reviews the commit, the ladder, and the Todos
+   and says what is next, and "go" or "continue" approves and starts the next rung.
 7. Approve: a last `vc-x1 rung squash -s b` folds the session's tail into the pair, and `vc-x1
    cycle push -s b` draft-pushes it, the approval covering the push
    ([Committing vs pushing](#committing-vs-pushing),

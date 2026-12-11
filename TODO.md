@@ -307,6 +307,34 @@ The per-rung flow's step 4 says to install the working copy's build, `install --
 rungs 4 to 6 of this cycle were reviewed on the previous rung's build. A rule lives in the rules,
 `AGENTS.md`, and its why in the rationale (wink, 2026-12-11).
 
+What it changed:
+
+- `CONTRIBUTING.md`'s tasks gain **install review**, `cargo xtask install --build`, the working
+  copy's build installed as `vc-x1-dev`, untested, before a diff is read, and the Rust starter's
+  tasks gain it too, so an adopter's `CONTRIBUTING.md` names it.
+- `AGENTS.md`'s step 4 runs it after the format task and validate fast when the rung changes the
+  artifact, and again after a change the read asks for, step 6 gives it to a fix waiting in `@`,
+  and the multi-step recipe lists it, the agent-files citing the task by name as they cite the
+  others.
+- The rationale keeps the why, unchanged.
+- `rung commit`'s one line, `-h`'s and `rung -h`'s, is "Commit the current rung: its heading is
+  the commit's title", the `(current)` marker left to `--help` (wink, 2026-12-11).
+- Its `--title` says what it does, "With no cycle in progress, commit the work @ under this title,
+  onto the bookmark on @- or the one --bookmark names", where it said a bookmark was made for it,
+  which only `--bookmark` does, and `--body` says it is required, the opening's aside (wink,
+  2026-12-11).
+
+##### refactor: xtask's defaults are a TOML file
+
+xtask's built-in validation lists move from Rust constants in `xtask/src/workspace.rs` to
+`xtask/defaults.toml`, compiled in, written as a project's `Cargo.toml` writes them under
+`[workspace.metadata.xtask]`, so the defaults have one source a reader takes in without the code
+and a project copies a level from to change it. The project's lists stay in its `Cargo.toml`, a
+list given replacing the default whole. vc-x1's commented copy of the defaults in `Cargo.toml`, a
+second copy nothing keeps in step, becomes a pointer to the file, and the README and `validate -h`
+name it (wink, 2026-12-11). A personal layer between them is a Todo, **feat: validation defaults
+of your own, for every project**.
+
 ##### fix: check markdown reads the tracked files
 
 The default set is the work-repo's tracked `.md` files, not a walk of the directory, so an ignored
@@ -5193,6 +5221,20 @@ cycle, and no validation runs it, so nothing noticed.
   `[1]` at 1194 defined but never cited.
 - `vc-config-model.md:194`: `[30]` defined but never cited.
 - Once it passes, whether `[workspace.metadata.xtask] validate` runs it, so it stays passing.
+
+### feat: validation defaults of your own, for every project
+
+(wink + agent, 2026-12-11, from **chore: retirements, help, and code spans**.) A developer may want
+validation lists of their own across their projects, set once. A user-level file, `xtask`'s own,
+say `~/.config/xtask/config.toml` or under `$XDG_CONFIG_HOME`, holds `validate-smoke`,
+`validate-fast`, and `validate-full` in the defaults file's syntax, between xtask's built-in
+defaults and the project's `Cargo.toml`, the project winning, since its lists are its gate.
+
+- `cargo xtask validate list` names each level's source: built-in, the personal file, or
+  `Cargo.toml`, so a run that differs between two people says why.
+- The cost: a project that sets no list validates differently for each person, so one whose
+  validation gates its Land pins its lists in `Cargo.toml`.
+- It is xtask's file, not vc-x1's config, since xtask runs where vc-x1 is not.
 
 ## Ideas
 
