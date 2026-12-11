@@ -130,7 +130,7 @@ fn convert(
     let bookmark = match &r.bookmark {
         Some(b) => b.clone(),
         None => super::closed_bookmark(work, todo)?
-            .unwrap_or_else(|| crate::check::anchors::anchor_slug(cycle)),
+            .unwrap_or_else(|| crate::check::markdown::anchor_slug(cycle)),
     };
     if !jj::local_bookmark_exists(work, &bookmark)? {
         return Err(format!(

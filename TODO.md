@@ -66,8 +66,9 @@ A ladder, one rung per group, each rung deleting the `## Todo` entries it finish
 - Each retired spelling typed gets clap's "unrecognized subcommand" or "unexpected argument", and
   `rg` for the retired names over `src/`, `README.md`, and `CONTRIBUTING.md` finds only what the
   rung keeps on purpose.
-- `vc-x1 check anchors` over the work-repo fails on a code span whose continuation line opens a
-  block, and finds a citation after a wrapped span, each with a test.
+- `vc-x1 check markdown`, `check anchors` until this cycle, over the work-repo fails on a code
+  span whose continuation line opens a block, and finds a citation after a wrapped span, each with
+  a test, and once the found spans are fixed it finds nothing.
 - `cargo xtask validate full --release` and `cargo xtask rehearse` pass.
 
 #### Deliberation
@@ -275,12 +276,36 @@ What it changed:
 The command checks a markdown record's links, citations, duplicate anchors, and code spans, more
 than anchors, so it is `vc-x1 check markdown`, and its config table, new in the next rung, is
 `[check.markdown]`, a table following its command's name. `check anchors` is dropped with no
-refusal, nothing typing it: across the family's workspaces it is named only in the agent-files'
-own sentences, `agent-data/prose.md` and `agent-data/rationale.md`, which this rung updates and
-an adopter takes with its next `agent-files copy` (wink, 2026-12-11). The README, CONTRIBUTING,
-and the Todo entries naming it follow. Its last line, `error: N anchor problem(s) found`, becomes
-`check markdown: N issue(s) found`, plain output: each finding is a `warn:`, and an `error:` is for
-the command failing, not for what it found, the exit status still 1 (wink, 2026-12-11).
+refusal, nothing typing it: across the family's workspaces it is named only in the agent-files' own
+sentences, `agent-data/prose.md` and `agent-data/rationale.md`, which this rung updates and an
+adopter takes with its next `agent-files copy` (wink, 2026-12-11). The README, CONTRIBUTING, and the
+Todo entries naming it follow. Its last line, `error: N anchor problem(s) found`, becomes the
+summary's opening, `check markdown: N issue(s) found, ...`, plain output: each finding is a `warn:`,
+and an `error:` is for the command failing, not for what it found, the exit status still 1 (wink,
+2026-12-11).
+
+What it changed:
+
+- `vc-x1 check markdown` is the command, its module `check::markdown`, and `check anchors` is gone,
+  clap's unrecognized subcommand answering, a test keeping it so.
+- The help, the module doc, and README's section, retitled **check markdown**, name the four checks,
+  the code spans among them, and the README's sample output is a run of today's.
+- The summary opens with the count, `check markdown: N issue(s) found, 73 files, ...`, its `N
+  failed` dropped, plain output, and the exit status 1, the `error:` line gone (wink, 2026-12-11). A
+  subcommand returns `Reported`, a marker meaning its findings and summary are already printed,
+  and the dispatcher exits non-zero logging nothing more, where any other error is still `error:`.
+- `agent-data/prose.md` and `agent-data/rationale.md`, the Rust-less starter's tasks, and the open
+  Todo entries name `check markdown`, the two entries about it retitled, **check markdown has two
+  known issues** and **check markdown passes on vc-x1's own tree**. `--file` stays until the next
+  rung.
+
+##### docs: the dev build is installed before the review
+
+The per-rung flow's step 4 says to install the working copy's build, `install --build`, before
+"please review the diff", so the reviewer's `vc-x1-dev` runs the diff's code. It is stated only in
+`agent-data/rationale.md`, which the agent reads when changing a rule, not when following one, so
+rungs 4 to 6 of this cycle were reviewed on the previous rung's build. A rule lives in the rules,
+`AGENTS.md`, and its why in the rationale (wink, 2026-12-11).
 
 ##### fix: check markdown reads the tracked files
 
@@ -290,6 +315,10 @@ out, as the help says. The files skipped are the workspace's to name, `[check.ma
 `.vc-config.md`, paths from the workspace root, a trailing `/` a directory, in place of the names
 compiled in, `chores` and `done.md` matched at any depth. vc-x1's config sets `notes/chores/` and
 `notes/done.md`, its frozen history, and with no table nothing is skipped (wink, 2026-12-11).
+The files are named by positional paths in place of `--file`, so a shell's glob works,
+`notes/chores/*`, and a directory is walked for its `.md`, `notes/chores`. A path named is checked
+whatever is ignored or skipped, which is how frozen history is read, and only the default set
+filters (wink, 2026-12-11).
 
 ##### docs: a code span stays on one line
 
@@ -482,7 +511,7 @@ misses on GitHub. It must work in Zed (wink, 2026-12-09).
   untested for `---` and for a `--` inside backticks.
 - `cycle plan start`, `cycle retitle`, and `cycle ladder` warn of, or refuse, a title or rung
   heading that holds `--`, naming the word.
-- `check anchors` skips every cross-file link, the ladder's 8 among them, so a ladder link that
+- `check markdown` skips every cross-file link, the ladder's 8 among them, so a ladder link that
   misses is never found. It checks them.
 - `cycle ladder` and `cycle retitle` refuse a ladder line whose anchor was edited by hand, "a
   rung's grammar does not fit", and the way on is to put the line back. The refusal says so.
@@ -637,7 +666,7 @@ and the `validate-*` commands are one `validate`. 0.80.6 went the other way, `co
   hyphenated name, and a required value is a positional when practical, from **feat: every
   required argument is a positional**. A command that departs from it is named there with why.
 - **Open**, from the same entry: `commit --title --body`, kept two flags, looked at again,
-  positionals if practical, and an optional value's form, `check anchors` and `check todo` taking
+  positionals if practical, and an optional value's form, `check markdown` and `check todo` taking
   their file as `--file`, so the section says when an optional value is a flag and when a
   positional.
 
@@ -1176,7 +1205,7 @@ undefined. The reader is assumed to have read nothing.
   - **A glossary**: one list of the terms, `vc-x1 help terms` or a hidden subcommand, since clap has
     no help topics, matching the agent-files' Terminology and each help pointing at it.
   - **The links checked**: a test that each help link's anchor is a heading of the file it names,
-    by `check anchors`' slug, so a renamed heading fails the build rather than a reader's click.
+    by `check markdown`'s slug, so a renamed heading fails the build rather than a reader's click.
   - **Which version**: a link to `blob/HEAD` can describe a newer tool than the one installed. A
     release could link its tag, and a dev build, whose review commit is not pushed, `HEAD`.
   - The base is overridable by **feat: a command's defaults are configured per repo and per
@@ -3842,13 +3871,13 @@ trailers, and the two checkers read the last one alone, read from the code on th
 - It overlaps [vc-x1 push: record uncovered work commits (N:1
   work<->agent)](#vc-x1-push-record-uncovered-work-commits-n1-work-agent).
 
-### check anchors has two known issues
+### check markdown has two known issues
 
-(wink + agent, 2026-10-13) `vc-x1 check anchors` over the whole work-repo reports a duplicate
-anchor no link names, and it skips every cross-file link, so it is in no validation and a rung's
-broken link fails nothing. The issues are one entry, each a bullet. Two more, a heading's code span
-slugged without its text and a citation hidden after a wrapped code span, were fixed by **fix: check
-anchors pairs a wrapped code span** (2026-12-10).
+(wink + agent, 2026-10-13) `vc-x1 check markdown`, `check anchors` until 0.87.1, over the whole
+work-repo reports a duplicate anchor no link names, and it skips every cross-file link, so it is in
+no validation and a rung's broken link fails nothing. The issues are one entry, each a bullet. Two
+more, a heading's code span slugged without its text and a citation hidden after a wrapped code
+span, were fixed by **fix: check anchors pairs a wrapped code span** (2026-12-10).
 
 - The live case at 0.87.1-5: `notes/design-cli/por-dual-parity-audit.md:489`, a duplicate
   `#summary` that no link names, the first issue below.
@@ -5152,14 +5181,14 @@ completions` prints a bash function, clap's registration script calling `cargo x
 one binary. clap's engine already answers zsh, fish, elvish, and PowerShell, so each shell wants its
 own registration script and a test, and `completions` a `--shell` choosing one.
 
-### check anchors passes on vc-x1's own tree
+### check markdown passes on vc-x1's own tree
 
 (wink + agent, 2026-11-18, from **feat: the project's tasks move to cargo xtask**) `vc-x1 check
-anchors` fails on this workspace with 4 problems, none from that cycle, and no validation runs it,
-so nothing noticed.
+markdown`, `check anchors` until 0.87.1, fails on this workspace with 4 problems, none from that
+cycle, and no validation runs it, so nothing noticed.
 
 - `.fixtures/dr-1/TODO.md:7`, a duplicate `#todo` heading. `.fixtures/` is gitignored, a test's
-  leftover, so the fix is likely that `check anchors` skips what the repo ignores, not an edit.
+  leftover, so the fix is likely that `check markdown` skips what the repo ignores, not an edit.
 - `notes/design-cli/por-dual-parity-audit.md`: a duplicate `#summary` at 489, first at 295, and
   `[1]` at 1194 defined but never cited.
 - `vc-config-model.md:194`: `[30]` defined but never cited.

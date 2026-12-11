@@ -20,7 +20,7 @@
   - [fix-desc](#fix-desc)
   - [check todo](#check-todo)
   - [fix-todo](#fix-todo)
-  - [check anchors](#check-anchors)
+  - [check markdown](#check-markdown)
   - [check config](#check-config)
   - [check agent](#check-agent)
   - [Retired: the task commands](#retired-the-task-commands)
@@ -297,7 +297,7 @@ vc-x1 fix-desc [OPTS]                     # Fix commit descriptions (dry-run def
 vc-x1 check todo [--file F]               # Check todo-file entry numbering
 vc-x1 fix-todo [--file F]                 # Renumber todo file (dry-run default)
 vc-x1 check config [OPTS]                 # Check the config files against the schema
-vc-x1 check anchors [OPTS]                # Check a markdown file's own links
+vc-x1 check markdown [OPTS]               # Check a markdown file's links and code spans
 vc-x1 check agent [OPTS]                  # Check the agent repo is published
 vc-x1 config [OPTS]                       # Print the settable config keys
 vc-x1 clone FROM [--name N] [OPTS]       # Clone a project, dual or with -s por plain
@@ -1083,19 +1083,24 @@ vc-x1 fix-todo --file path/to/todo.md
 |------|-------------|
 | `--no-dry-run` | Write the renumbered file in place [default: dry-run] |
 
-### check anchors
+### check markdown
 
-Check a markdown record's own links, so a dead anchor is found by a command rather than by a
-reader. Three checks, all within one file:
+Check that a markdown record renders and links as written, so a dead anchor or a broken code span
+is found by a command rather than by a reader. It was `check anchors` until 0.87.1. Four checks,
+all within one file:
 
 - every `](#slug)` link and `[N]: #slug` definition resolves to a heading in the same file
 - every `[[N]]` citation has an `[N]:` definition, and every definition is cited, counting the
   `[text][N]` reference-link form a ladder rung uses for its own subsection
 - no two headings slug to the same anchor, which markdown resolves silently, so every link to it
   reaches the first heading
+- no code span is cut off by a line that starts a block, a heading or an HTML block such as
+  `<dir`, which renders the span's backtick as text and the rest as something else
 
-Cross-file targets (`](other.md#slug)`) are counted but not resolved, since resolving one means
-slugging another file. Read-only, and exits non-zero when anything is found.
+Code spans pair as CommonMark pairs them, across a paragraph's lines, so a link or a citation in a
+span is code and one after a wrapped span is seen. Cross-file targets (`](other.md#slug)`) are
+counted but not resolved, since resolving one means slugging another file. Read-only, it prints
+each issue, then a summary that opens with their count, and exits non-zero when there is any.
 
 Beside the checks a style count, never a failure: a link whose text began on an earlier line, a
 `](` or `][` with no `[` of its own before it, which a search for the link's text misses. The rule
@@ -1104,23 +1109,23 @@ summary says how many and `-v` names each.
 
 ```
 # Every markdown record in the workspace
-vc-x1 check anchors
+vc-x1 check markdown
 
 # Specific files, which is also how the frozen history is checked,
 # since notes/chores/ and notes/done.md are out of the default set
-vc-x1 check anchors --file TODO.md --file notes/bugs.md
+vc-x1 check markdown --file TODO.md --file notes/bugs.md
 
 # -v adds per-file counts and each link that spans a line, -vv a
 # line per site (every link with how it resolved, every heading
 # with the slug it produced)
-vc-x1 -vv check anchors --file TODO.md
+vc-x1 -vv check markdown --file TODO.md
 ```
 
 The summary counts links rather than files, so a pass says how much it covered and the cross-file
 tally names what it did not:
 
 ```
-check anchors: 40 files, 220 link(s) checked, 8 failed, 220 cross-file skipped, 511 heading(s)
+check markdown: 6 issue(s) found, 73 files, 335 link(s) checked, 365 cross-file skipped, 891 heading(s), 54 link(s) span a line
 ```
 
 A failing target names the nearest heading in the file when one is close enough to be worth

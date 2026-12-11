@@ -6,9 +6,9 @@
 //!   which is the project's own (`cargo xtask validate full` here).
 
 pub mod agent;
-pub mod anchors;
 pub mod config;
 pub mod desc;
+pub mod markdown;
 pub mod todo;
 
 use std::process::ExitCode;
@@ -61,15 +61,18 @@ pub enum CheckCommand {
         anything is found.")]
     Config(config::CheckConfigArgs),
 
-    /// Check a markdown record's own anchors and references
-    #[command(long_about = "Check a markdown file's same-file links.\n\n\
+    /// Check a markdown record's links, citations, and code spans
+    #[command(
+        long_about = "Check that a markdown record renders and links as written.\n\n\
         Verifies every `](#slug)` link and `[N]: #slug` definition\n\
         resolves to a heading in the same file, every `[[N]]` citation\n\
-        has a definition and every definition is cited, and no two\n\
-        headings slug to one anchor. Cross-file targets are skipped.\n\
-        Read-only; exits non-zero when anything is found. With no\n\
-        FILE, checks every `.md` in the workspace.")]
-    Anchors(anchors::CheckAnchorsArgs),
+        has a definition and every definition is cited, no two headings\n\
+        slug to one anchor, and no code span is cut off by a line that\n\
+        starts a block. Cross-file targets are skipped. Read-only, it\n\
+        prints each issue, then a summary opening with their count, and\n\
+        exits non-zero when there is any. With no FILE, checks every `.md` in the workspace."
+    )]
+    Markdown(markdown::CheckMarkdownArgs),
 
     /// Check todo-file entry numbering and indent
     #[command(
@@ -89,7 +92,7 @@ impl CheckArgs {
             CheckCommand::Agent(args) => args.dispatch(ctx),
             CheckCommand::Desc(args) => args.dispatch(ctx),
             CheckCommand::Config(args) => args.dispatch(ctx),
-            CheckCommand::Anchors(args) => args.dispatch(ctx),
+            CheckCommand::Markdown(args) => args.dispatch(ctx),
             CheckCommand::Todo(args) => args.dispatch(ctx),
         }
     }
@@ -117,7 +120,7 @@ mod tests {
             ("agent", &[][..], "Agent"),
             ("desc", &["-s", "b"][..], "Desc"),
             ("config", &[][..], "Config"),
-            ("anchors", &[][..], "Anchors"),
+            ("markdown", &[][..], "Markdown"),
             ("todo", &[][..], "Todo"),
         ] {
             let mut args = vec!["vc-x1", "check", new];
@@ -125,5 +128,15 @@ mod tests {
             let parsed = format!("{:?}", parse(&args));
             assert!(parsed.contains(&format!("{expect}(")), "{new}: {parsed}");
         }
+    }
+
+    /// `check anchors`, `check markdown` since 0.87.1, is gone with no
+    /// refusal of its own, clap's unrecognized subcommand answering.
+    #[test]
+    fn check_anchors_is_gone() {
+        use crate::Cli;
+        use clap::Parser;
+        let e = Cli::try_parse_from(["vc-x1", "check", "anchors"]).unwrap_err();
+        assert_eq!(e.kind(), clap::error::ErrorKind::InvalidSubcommand, "{e}");
     }
 }

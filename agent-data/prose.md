@@ -117,7 +117,7 @@ row, indented code in a comment).
 A link stays on one line, its text and destination, inline or reference-style, a style to strive
 for and not a requirement. One that does not fit within the width starts the next line, the text
 after it going on along that line, and one longer than the width alone is the exception, as an URL
-is. `check anchors` counts the links that span a line and fails on none
+is. `check markdown` counts the links that span a line and fails on none
 ([why](rationale.md#line-widths)).
 
 ### Problem-first shape

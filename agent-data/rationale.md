@@ -845,7 +845,7 @@ already marks a definition.
 A link stays on one line (wink, 2026-11-25, a style 2026-11-27) because a wrapped link is found by
 neither a search for its text nor a check reading a line at a time, and a reader cannot tell at a
 glance that `[Working` and `practices](...)` are one link. The early break is ragged in the source
-alone, never rendered, a fair trade. It is a style and not a requirement, so `check anchors` counts
+alone, never rendered, a fair trade. It is a style and not a requirement, so `check markdown` counts
 the links and fails on none, the count keeping the number in view while older text re-wraps as it
 is touched.
 

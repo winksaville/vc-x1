@@ -337,8 +337,8 @@ pub(crate) enum Commands {
     /// Check the workspace: its config, records, descriptions, and agent repo
     #[command(
         long_about = "Check the workspace, read-only, exiting non-zero on a finding.\n\n\
-        `check config` its config files, `check anchors` a markdown file's\n\
-        own links, `check todo` a todo file's numbering, `check desc` the\n\
+        `check config` its config files, `check markdown` a markdown file's\n\
+        links and code spans, `check todo` a todo file's numbering, `check desc` the\n\
         commit descriptions' trailers, and `check agent` that the agent\n\
         repo is published."
     )]

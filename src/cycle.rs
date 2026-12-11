@@ -2377,7 +2377,7 @@ pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std:
             remote.get(b.as_str()) != local.as_ref()
         })
         .collect();
-    let slug = crate::check::anchors::anchor_slug(&cycle);
+    let slug = crate::check::markdown::anchor_slug(&cycle);
     let stale = remote.contains_key(&slug).then_some(slug);
     let (said, publish) = match ahead.as_slice() {
         [] => (

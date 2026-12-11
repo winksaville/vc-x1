@@ -11,7 +11,7 @@
 //!   a dual workspace's two `[repos]` registries must resolve to the
 //!   same pair
 //! - the file's own `[[N]]` references and `#anchor` links resolve
-//!   ([`crate::check_anchors`]), and a `vc-config.md#<anchor>`
+//!   ([`crate::check::markdown`]), and a `vc-config.md#<anchor>`
 //!   link names a real key section, which is a schema lookup since
 //!   build.rs derives those anchors from key paths
 //! - a side's config carries `repos.work`, the one `required` key
@@ -19,7 +19,7 @@
 //! Read-only, and exits non-zero when anything is found. `config`
 //! prints the schema, and checking a file against it is this verb,
 //! beside `check desc`, `check todo`, `check agent`, and
-//! `check anchors`.
+//! `check markdown`.
 
 use std::collections::HashMap;
 use std::error::Error;
@@ -339,7 +339,7 @@ fn agent_repo_suggestion(map: &HashMap<String, String>) -> Option<String> {
 /// schema documentation.
 ///
 /// The second half is why a config file gets more than
-/// `check anchors` gives any other file. Those links are
+/// `check markdown` gives any other file. Those links are
 /// generated from key paths, so "does this resolve" is a schema
 /// lookup rather than the markdown crawl the cross-file check
 /// deliberately leaves out.
@@ -348,7 +348,7 @@ fn validate_links(path: &Path, label: &str) -> Result<Counts, Box<dyn Error>> {
         .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let mut counts = Counts::default();
 
-    let report = crate::check::anchors::analyze(&text);
+    let report = crate::check::markdown::analyze(&text);
     for site in &report.sites {
         trace!(
             "{label} ({}):{}: {}",
@@ -375,7 +375,7 @@ fn validate_links(path: &Path, label: &str) -> Result<Counts, Box<dyn Error>> {
         .iter()
         .filter_map(|k| k.reference.rsplit_once('#').map(|(_, a)| a))
         .collect();
-    for (file, slug, line) in crate::check::anchors::cross_file_targets(&text) {
+    for (file, slug, line) in crate::check::markdown::cross_file_targets(&text) {
         if !file.ends_with("vc-config.md") {
             continue;
         }

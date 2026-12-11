@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::check::anchors::anchor_slug;
+use crate::check::markdown::anchor_slug;
 use crate::commit::{NONE_IN_PROGRESS, RECORD, section};
 
 /// The ladder's file, beside the record.

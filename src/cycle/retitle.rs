@@ -51,11 +51,11 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
         return Err(format!("{LABEL}: the cycle is titled '{old}' already").into());
     }
     crate::commit::refuse_suffixed(&new, "cycle retitle TITLE")?;
-    let slug = crate::check::anchors::anchor_slug(&new);
+    let slug = crate::check::markdown::anchor_slug(&new);
     if let Some(clash) = todo
         .lines()
         .filter_map(|l| l.trim_start_matches('#').strip_prefix(' '))
-        .find(|h| h.trim_end() != old && crate::check::anchors::anchor_slug(h) == slug)
+        .find(|h| h.trim_end() != old && crate::check::markdown::anchor_slug(h) == slug)
     {
         return Err(format!(
             "{LABEL}: {} has a heading '{clash}' whose anchor is the new title's, '#{slug}', so \
@@ -72,7 +72,7 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
     let rename = match (&c.rename_bookmark, unopened) {
         (Some(to), _) => Some(to.clone()),
         (None, true)
-            if super::cycle_bookmark(r, LABEL)? == crate::check::anchors::anchor_slug(&old) =>
+            if super::cycle_bookmark(r, LABEL)? == crate::check::markdown::anchor_slug(&old) =>
         {
             Some(String::new())
         }

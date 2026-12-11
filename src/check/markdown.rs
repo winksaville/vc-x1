@@ -1,8 +1,9 @@
-//! The `check anchors` subcommand: check a markdown record's
-//! own links, so a dead anchor is found by a command rather than
-//! by a reader.
+//! The `check markdown` subcommand: check that a markdown record
+//! renders and links as written, so a dead anchor or a broken code
+//! span is found by a command rather than by a reader. It was `check
+//! anchors` until 0.87.1, when the code spans made it more than that.
 //!
-//! Three checks, all same-file:
+//! Four checks, all same-file:
 //!
 //! - every `](#slug)` link and `[N]: #slug` definition resolves to
 //!   a heading in the same file
@@ -11,6 +12,8 @@
 //! - no two headings slug to the same anchor, which markdown
 //!   silently disambiguates, so the second link lands on the first
 //!   heading
+//! - no code span is cut off by a line that starts a block, which
+//!   renders its backtick as text
 //!
 //! Beside them a style count, never a finding: the links whose text
 //! began on an earlier line, which a search for the text misses.
@@ -24,9 +27,8 @@
 //! a code span is a quoted identifier rather than a citation, and a
 //! `#` line inside a fence is code rather than a heading. Spans pair
 //! as CommonMark pairs them, across a paragraph's lines and by run
-//! length, and a span a block-starting line cuts off, its next line a
-//! heading or an `<dir` HTML block, is a finding, since it renders as
-//! text. A heading keeps its code span's text in its slug.
+//! length, a cut span being the fourth check. A heading keeps its code
+//! span's text in its slug.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -37,9 +39,9 @@ use log::{debug, info, trace, warn};
 use crate::context::Context;
 use crate::subcommand::SubcommandRunner;
 
-/// Clap-derived args for `check anchors`.
+/// Clap-derived args for `check markdown`.
 #[derive(Args, Debug)]
-pub struct CheckAnchorsArgs {
+pub struct CheckMarkdownArgs {
     /// Repeatable: a markdown file to check. Default: every tracked
     /// `.md` in the workspace, excluding the agent repo and build
     /// output.
@@ -47,31 +49,31 @@ pub struct CheckAnchorsArgs {
     pub files: Vec<PathBuf>,
 }
 
-/// Inputs to the check anchors op, flat, owned, clap-free.
-pub struct CheckAnchorsParams {
+/// Inputs to the check markdown op, flat, owned, clap-free.
+pub struct CheckMarkdownParams {
     pub files: Vec<PathBuf>,
 }
 
-impl From<&CheckAnchorsArgs> for CheckAnchorsParams {
+impl From<&CheckMarkdownArgs> for CheckMarkdownParams {
     /// Convert clap-derived args into the flat params (total).
-    fn from(a: &CheckAnchorsArgs) -> Self {
+    fn from(a: &CheckMarkdownArgs) -> Self {
         Self {
             files: a.files.clone(),
         }
     }
 }
 
-impl SubcommandRunner for CheckAnchorsArgs {
-    type Params = CheckAnchorsParams;
+impl SubcommandRunner for CheckMarkdownArgs {
+    type Params = CheckMarkdownParams;
 
-    /// Delegate to the `From<&CheckAnchorsArgs>` impl (total).
+    /// Delegate to the `From<&CheckMarkdownArgs>` impl (total).
     fn to_params(&self) -> Result<Self::Params, String> {
-        Ok(CheckAnchorsParams::from(self))
+        Ok(CheckMarkdownParams::from(self))
     }
 
-    /// Run the `check_anchors` op.
+    /// Run the `check_markdown` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        check_anchors(ctx, params)
+        check_markdown(ctx, params)
     }
 }
 
@@ -776,17 +778,18 @@ fn default_files(root: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// Run the `check anchors` subcommand: check each file's own
-/// links and report every finding, erroring when any was found.
+/// Run the `check markdown` subcommand: check each file's own
+/// links and code spans and report every finding, then a summary and
+/// the issues' count, failing when any was found.
 ///
 /// `ctx` is unused: the check reads plain files and neither the
 /// user config nor the `--log` path applies. It is present for the
 /// uniform subcommand-layer signature.
-pub fn check_anchors(
+pub fn check_markdown(
     _ctx: &Context,
-    params: &CheckAnchorsParams,
+    params: &CheckMarkdownParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    debug!("check anchors: enter");
+    debug!("check markdown: enter");
     let files = if params.files.is_empty() {
         let root = crate::common::find_workspace_root()
             .ok_or("not inside a workspace: name the files to check")?;
@@ -841,17 +844,18 @@ pub fn check_anchors(
     // that checked something from one that had nothing to check.
     let checked = total.anchors_checked + total.refs_cited;
     // The spanning count is style, reported and never failed on.
+    // The issues lead, so the line says first whether the run passed.
     info!(
-        "check anchors: {n} {word}, {checked} link(s) checked, {} failed, {} cross-file \
-         skipped, {} heading(s), {} link(s) span a line",
-        findings, total.anchors_cross_file, total.headings, total.links_spanning
+        "check markdown: {findings} issue(s) found, {n} {word}, {checked} link(s) checked, {} \
+         cross-file skipped, {} heading(s), {} link(s) span a line",
+        total.anchors_cross_file, total.headings, total.links_spanning
     );
     if findings == 0 {
-        debug!("check anchors: exit");
+        debug!("check markdown: exit");
         Ok(())
     } else {
-        debug!("check anchors: exit with findings");
-        Err(format!("{findings} anchor problem(s) found").into())
+        debug!("check markdown: exit with findings");
+        Err(crate::subcommand::Reported.into())
     }
 }
 
