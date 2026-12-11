@@ -358,6 +358,7 @@ insert / delete / reorder.
     - **Fix direction:** slug from the heading's rendered text, stripping the span's delimiters
       and keeping its content, per the documented algorithm. The command is not in the
       `[validate]` table, which is why the defect has survived.
+    - **Fixed** by "fix: check anchors pairs a wrapped code span", with bug 19.
 
 16. **`clone --dry-run` names `.claude` as the bot dir whatever the config says.** The real clone
     reads the cloned work-repo's `repos.agent` and puts the bot repo where it names
@@ -418,6 +419,8 @@ insert / delete / reorder.
     - **Fix direction:** strip the backticks and keep the span's text. The strip is in place today,
       the shape the anchor rule already names for the em dash, so the spaces on both sides of a span
       survive and double the hyphen.
+    - **Fixed** by "fix: check anchors pairs a wrapped code span": a heading is slugged from its
+      own text, the span's kept and its backticks dropped, as bug 15 asks too.
 
 20. **A snapshot leaves a new file over 1MiB out without a word.** The jj facade snapshots with
     jj's `snapshot.max-new-file-size`, 1MiB by default, and discards the snapshot's report of the

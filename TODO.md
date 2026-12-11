@@ -248,11 +248,55 @@ What it changed:
 The code spans are paired across a paragraph's lines, so a wrapped span hides no citation and
 invents none, and a heading's code span keeps its text in the slug.
 
+What it changed:
+
+- Backticks pair as CommonMark pairs them: a run of N opens a span closed by the next run of
+  exactly N, on the same line or a later one of the paragraph, a run with no closer is text, and
+  `` \` `` outside a span is text. A paragraph ends at a blank line, a fence, or a line that starts
+  a block: a heading, a list item, a quote, a break, a table row, or an HTML block that interrupts
+  a paragraph, `<dir` among them.
+- A span still open where a block starts is cut, markdown rendering its backtick as text, and is
+  a finding naming both lines, "keep the span on one line". It was the next rung's, and came here
+  since the pairing finds it.
+- A heading is slugged from its own text, a code span's text kept and its backticks dropped, as
+  GitHub's anchor has it, so a link to such a heading resolves.
+- Over the work-repo, the two false "defined but never cited", `por-dual-parity-audit.md:1194` and
+  `vc-config-model.md:147`, are gone, and four cut spans are found, each real: the opening's
+  `` `TODO.md > `` before a `## In Progress` line in `agent-data/cycle-model.md` and
+  `notes/messages/agent-files-proposal-0827.md`, a missing backtick in `por-dual-parity-audit.md`,
+  and bug 15's escaped backticks in a span in `notes/bugs.md`, which a span does not honor. The
+  next rung fixes them.
+- **validate-anchors misses a citation after a wrapped code span** is deleted, **validate-anchors
+  has four known issues** keeps its other two as **check anchors has two known issues**, and bugs
+  15 and 19 are marked fixed.
+
+##### refactor: check anchors is check markdown
+
+The command checks a markdown record's links, citations, duplicate anchors, and code spans, more
+than anchors, so it is `vc-x1 check markdown`, and its config table, new in the next rung, is
+`[check.markdown]`, a table following its command's name. `check anchors` is dropped with no
+refusal, nothing typing it: across the family's workspaces it is named only in the agent-files'
+own sentences, `agent-data/prose.md` and `agent-data/rationale.md`, which this rung updates and
+an adopter takes with its next `agent-files copy` (wink, 2026-12-11). The README, CONTRIBUTING,
+and the Todo entries naming it follow. Its last line, `error: N anchor problem(s) found`, becomes
+`check markdown: N issue(s) found`, plain output: each finding is a `warn:`, and an `error:` is for
+the command failing, not for what it found, the exit status still 1 (wink, 2026-12-11).
+
+##### fix: check markdown reads the tracked files
+
+The default set is the work-repo's tracked `.md` files, not a walk of the directory, so an ignored
+file, `.fixtures/` and `tmp-durable/`, and the agent repo wherever `.vc-config.md` puts it, are
+out, as the help says. The files skipped are the workspace's to name, `[check.markdown] skip` in
+`.vc-config.md`, paths from the workspace root, a trailing `/` a directory, in place of the names
+compiled in, `chores` and `done.md` matched at any depth. vc-x1's config sets `notes/chores/` and
+`notes/done.md`, its frozen history, and with no table nothing is skipped (wink, 2026-12-11).
+
 ##### docs: a code span stays on one line
 
-`agent-data/prose.md` states it beside the link rule, `check anchors` counts the spans that wrap
-and fails on one whose continuation opens a block, and the broken span found at the opening is
-the test's case.
+`agent-data/prose.md` states it beside the link rule, `check markdown` counts the spans that wrap,
+a style count as for links, and the four cut spans found by **fix: check anchors pairs a wrapped
+code span** are fixed, and one of `por-dual-parity-audit.md`'s two `## Summary` headings is
+renamed, so `check markdown` over the work-repo finds nothing (wink, 2026-12-11).
 
 ##### fix: two refusals read right, size skips custom.md
 
@@ -2765,14 +2809,6 @@ side under `-s both`.
   `main`, may be the better default for reading a workspace's state.
 - Found in **feat: improve vc-x1 cycle flow**'s testing, not caused by it.
 
-### validate-anchors misses a citation after a wrapped code span
-
-`vc-config-model.md` cites `[[30]]` right after a code span that wraps across two lines, `cargo`
-and `test`, and `vc-x1 validate-anchors` reports `[30]` as defined and never cited, on `main` too
-(2026-11-11). We think the code spans are blanked a line at a time, so the span's second half
-opens one that swallows the citation. The model is generated, so either the check or the wrap
-changes. Found by **feat: improve vc-x1 cycle flow**.
-
 ### validate-desc -r takes a revset without a word, and clone leaves a symlink
 
 (wink + agent, 2026-11-10) Found at the closing of **chore: complete vc-x1, ready for vc-x2**, and
@@ -3806,45 +3842,16 @@ trailers, and the two checkers read the last one alone, read from the code on th
 - It overlaps [vc-x1 push: record uncovered work commits (N:1
   work<->agent)](#vc-x1-push-record-uncovered-work-commits-n1-work-agent).
 
-### validate-anchors has four known issues
+### check anchors has two known issues
 
-(wink + agent, 2026-10-13) `vc-x1 validate-anchors` over the whole work-repo exits 1 on three
-problems, two of them false, and it skips every cross-file link, so it is not in
-`.vc-config.md`'s `[validate]` table and a rung's broken link fails nothing. The issues are one
-entry, each a bullet, and we think each a rung of one cycle that ends with the command in the
-table.
+(wink + agent, 2026-10-13) `vc-x1 check anchors` over the whole work-repo reports a duplicate
+anchor no link names, and it skips every cross-file link, so it is in no validation and a rung's
+broken link fails nothing. The issues are one entry, each a bullet. Two more, a heading's code span
+slugged without its text and a citation hidden after a wrapped code span, were fixed by **fix: check
+anchors pairs a wrapped code span** (2026-12-10).
 
-- The whole-repo run at 0.84.26, 47 files, 260 links checked, 275 cross-file skipped, 3 failed:
-  - `notes/design-cli/por-dual-parity-audit.md:489`, a duplicate `#summary` that no link names,
-    the third issue below
-  - `notes/design-cli/por-dual-parity-audit.md:1194`, `[1]` defined but never cited, the second
-    issue below
-  - `vc-config-model.md:121`, `[17]` defined but never cited, the second issue below.
-- **validate-anchors keeps a heading's code-span text when it slugs.** (wink + agent, 2026-10-11)
-  A heading holding a code span is slugged as though the span's text were absent, so a correct
-  link to it is reported as broken and the "did you mean" line offers the slug that breaks it. It
-  is bugs 15 and 19 in [bugs.md](notes/bugs.md).
-  - The case: ``### Support POR workspaces in `push` `` is `#support-por-workspaces-in-push` on
-    GitHub, and the command computes `#support-por-workspaces-in`.
-    - It was live in this file until 2026-10-13, when the heading lost its backticks, wink's
-      edit, and the link was changed to match. That stepped around the fault and fixed nothing.
-    - A scratch file with that heading and its link still fails at 0.84.26, as does ``## A in
-      `mid` word`` with `#a-in-mid-word`.
-  - The fix is bug 19's: strip the backticks and keep the span's text.
-  - Bugs 15 and 19 are one fault found twice, and one retires into the other.
-  - `vc-x1 validate-anchors TODO.md` runs to zero today because no link here names a heading
-    holding a code span, eleven headings having one.
-- **validate-anchors finds a citation that follows a wrapped code span.** (wink + agent,
-  2026-10-13) A code span that wraps onto a second line hides a `[[N]]` citation after it on that
-  line, so the definition is reported as defined but never cited.
-  - The live cases are the two in the run above: `vc-config-model.md:97` cites `[[17]]` after
-    the tail of a span opened on line 96, and `por-dual-parity-audit.md:9` cites `[[1]]` the
-    same way.
-  - A scratch file fails at 0.84.26 with the span wrapped and passes with it on one line.
-  - The cause, we think, not read from the code: backticks are paired one line at a time, so the
-    wrapped span's closing backtick reads as an opening one and the rest of the line is taken
-    for code.
-  - `vc-config-model.md` is generated, so until the fix its wrap is the generator's to avoid.
+- The live case at 0.87.1-5: `notes/design-cli/por-dual-parity-audit.md:489`, a duplicate
+  `#summary` that no link names, the first issue below.
 - **validate-anchors warns on a duplicate anchor only when a link names it.** (wink + agent,
   2026-10-11) Two headings that slug alike are reported as a duplicate anchor whether or not
   anything links to either, and a duplicate is a fault only for a link, which reaches the first

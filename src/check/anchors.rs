@@ -22,7 +22,11 @@
 //!
 //! Fenced code and code spans are excluded throughout. A `[[N]]` in
 //! a code span is a quoted identifier rather than a citation, and a
-//! `#` line inside a fence is code rather than a heading.
+//! `#` line inside a fence is code rather than a heading. Spans pair
+//! as CommonMark pairs them, across a paragraph's lines and by run
+//! length, and a span a block-starting line cuts off, its next line a
+//! heading or an `<dir` HTML block, is a finding, since it renders as
+//! text. A heading keeps its code span's text in its slug.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -101,61 +105,278 @@ pub fn anchor_slug(heading: &str) -> String {
         .collect()
 }
 
-/// Blank out code spans in one line, keeping its length so column
-/// arithmetic still lines up.
+/// Whether `line` starts a block of its own, so a paragraph above it
+/// ends there and a code span left open is cut: a heading, a list
+/// item, a block quote, a fence, a thematic break, a table row, or an
+/// HTML block that may interrupt a paragraph, `<dir` among them.
+fn starts_block(line: &str) -> bool {
+    let t = line.trim_start();
+    let is_heading = {
+        let rest = t.trim_start_matches('#');
+        rest.len() < t.len()
+            && t.len() - rest.len() <= 6
+            && (rest.is_empty() || rest.starts_with(' '))
+    };
+    let is_bullet =
+        ["- ", "* ", "+ "].iter().any(|m| t.starts_with(m)) || matches!(t, "-" | "*" | "+");
+    let is_ordered = {
+        let digits = t.chars().take_while(|c| c.is_ascii_digit()).count();
+        (1..=9).contains(&digits)
+            && matches!(t[digits..].chars().next(), Some('.' | ')'))
+            && t[digits + 1..].chars().next().is_none_or(|c| c == ' ')
+    };
+    let is_break = {
+        let marks: String = t.chars().filter(|c| !c.is_whitespace()).collect();
+        marks.len() >= 3
+            && ["-", "*", "_"]
+                .iter()
+                .any(|m| marks.chars().all(|c| c.to_string() == *m))
+    };
+    is_heading
+        || is_bullet
+        || is_ordered
+        || is_break
+        || t.starts_with('>')
+        || t.starts_with("```")
+        || t.starts_with("~~~")
+        || t.starts_with('|')
+        || opens_html_block(t)
+}
+
+/// Whether `t` opens an HTML block that interrupts a paragraph,
+/// CommonMark's kinds 1 to 6: a comment, a processing instruction, a
+/// declaration, CDATA, or a block-level tag such as `<dir` or `</div`.
+fn opens_html_block(t: &str) -> bool {
+    const RAW: [&str; 4] = ["script", "pre", "style", "textarea"];
+    const BLOCK: [&str; 62] = [
+        "address",
+        "article",
+        "aside",
+        "base",
+        "basefont",
+        "blockquote",
+        "body",
+        "caption",
+        "center",
+        "col",
+        "colgroup",
+        "dd",
+        "details",
+        "dialog",
+        "dir",
+        "div",
+        "dl",
+        "dt",
+        "fieldset",
+        "figcaption",
+        "figure",
+        "footer",
+        "form",
+        "frame",
+        "frameset",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "head",
+        "header",
+        "hr",
+        "html",
+        "iframe",
+        "legend",
+        "li",
+        "link",
+        "main",
+        "menu",
+        "menuitem",
+        "nav",
+        "noframes",
+        "ol",
+        "optgroup",
+        "option",
+        "p",
+        "param",
+        "search",
+        "section",
+        "summary",
+        "table",
+        "tbody",
+        "td",
+        "tfoot",
+        "th",
+        "thead",
+        "title",
+        "tr",
+        "track",
+        "ul",
+    ];
+    let Some(rest) = t.strip_prefix('<') else {
+        return false;
+    };
+    if ["!--", "?", "![CDATA["].iter().any(|p| rest.starts_with(p))
+        || rest.starts_with('!') && rest[1..].starts_with(|c: char| c.is_ascii_alphabetic())
+    {
+        return true;
+    }
+    let closing = rest.starts_with('/');
+    let rest = rest.strip_prefix('/').unwrap_or(rest);
+    let name: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    let after = &rest[name.len()..];
+    let ends = after.is_empty() || after.starts_with([' ', '\t', '>']) || after.starts_with("/>");
+    (!closing && RAW.contains(&name.as_str()) && ends) || (BLOCK.contains(&name.as_str()) && ends)
+}
+
+/// Blank the code spans of one paragraph, its lines given, keeping
+/// each line's length in characters so column arithmetic still lines
+/// up, and return the line, counted within the paragraph, of each
+/// backtick run left unpaired.
 ///
-/// Backticks pair left to right. An unpaired backtick opens a span
-/// that runs to the end of the line, which is the reading that
-/// errs toward ignoring text rather than inventing a citation in
-/// it.
-fn blank_code_spans(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut in_span = false;
-    for c in line.chars() {
-        if c == '`' {
-            in_span = !in_span;
-            out.push(' ');
-        } else if in_span {
-            out.push(' ');
-        } else {
-            out.push(c);
+/// CommonMark's pairing: a run of N backticks opens a span closed by
+/// the next run of exactly N, on this line or a later one of the same
+/// paragraph, and a run with no closer is literal text, as is a
+/// backtick escaped by a backslash outside a span.
+fn blank_paragraph(lines: &[&str]) -> (Vec<String>, Vec<usize>) {
+    let mut chars: Vec<(char, usize)> = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        if i > 0 {
+            chars.push(('\n', i));
+        }
+        chars.extend(line.chars().map(|c| (c, i)));
+    }
+    let run_at = |k: usize| chars[k..].iter().take_while(|(c, _)| *c == '`').count();
+    let mut blank = vec![false; chars.len()];
+    let mut unpaired = Vec::new();
+    let mut k = 0;
+    while k < chars.len() {
+        if chars[k].0 != '`' {
+            k += 1;
+            continue;
+        }
+        // `\`` outside a span is a literal backtick, opening nothing.
+        if k > 0 && chars[k - 1].0 == '\\' {
+            k += 1;
+            continue;
+        }
+        let n = run_at(k);
+        let mut j = k + n;
+        let close = loop {
+            if j >= chars.len() {
+                break None;
+            }
+            if chars[j].0 != '`' {
+                j += 1;
+                continue;
+            }
+            let m = run_at(j);
+            if m == n {
+                break Some(j);
+            }
+            j += m;
+        };
+        match close {
+            Some(j) => {
+                for b in blank.iter_mut().take(j + n).skip(k) {
+                    *b = true;
+                }
+                k = j + n;
+            }
+            None => {
+                unpaired.push(chars[k].1);
+                k += n;
+            }
         }
     }
-    out
+    let mut out = vec![String::new(); lines.len()];
+    for (idx, (c, i)) in chars.iter().enumerate() {
+        match (*c, blank[idx]) {
+            ('\n', _) => {}
+            (_, true) => out[*i].push(' '),
+            (c, false) => out[*i].push(c),
+        }
+    }
+    (out, unpaired)
 }
 
 /// The file's lines with fenced blocks and code spans blanked, so
-/// every later scan sees prose only.
-fn prose_lines(content: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut in_fence = false;
-    for line in content.lines() {
+/// every later scan sees prose only, and a finding for each code span
+/// a block-starting line cuts off.
+///
+/// Spans pair across a paragraph's lines, so a wrapped span hides no
+/// citation and invents none. A paragraph ends at a blank line, a
+/// fence, and a line that starts a block, [`starts_block`], where a
+/// span still open is cut: markdown renders its backtick as text and
+/// the paragraph's tail as something else, an HTML block for a line
+/// opening `<dir`, so it is a finding.
+fn prose_lines(content: &str) -> (Vec<String>, Vec<Finding>) {
+    let raw: Vec<&str> = content.lines().collect();
+    let mut out = Vec::with_capacity(raw.len());
+    let mut findings = Vec::new();
+    let mut i = 0;
+    while i < raw.len() {
+        let line = raw[i];
         if line.trim_start().starts_with("```") {
-            in_fence = !in_fence;
             out.push(String::new());
+            i += 1;
+            while i < raw.len() && !raw[i].trim_start().starts_with("```") {
+                out.push(String::new());
+                i += 1;
+            }
+            if i < raw.len() {
+                out.push(String::new());
+                i += 1;
+            }
             continue;
         }
-        if in_fence {
+        if line.trim().is_empty() {
             out.push(String::new());
+            i += 1;
             continue;
         }
-        out.push(blank_code_spans(line));
+        let start = i;
+        i += 1;
+        let one_line = line.trim_start().starts_with('#') && starts_block(line)
+            || line.trim_start().starts_with('|');
+        while !one_line && i < raw.len() && !raw[i].trim().is_empty() && !starts_block(raw[i]) {
+            i += 1;
+        }
+        let (blanked, unpaired) = blank_paragraph(&raw[start..i]);
+        out.extend(blanked);
+        let cut_by = (i < raw.len() && !raw[i].trim().is_empty()).then_some(i + 1);
+        if let (Some(cut), Some(at)) = (cut_by, unpaired.last()) {
+            findings.push(Finding {
+                line: start + at + 1,
+                message: format!(
+                    "a code span opened here is cut by line {cut}, which starts a block, so it \
+                     renders as text: keep the span on one line"
+                ),
+            });
+        }
     }
-    out
+    (out, findings)
 }
 
 /// Collect `(slug, line)` for every heading, in document order.
-fn headings(lines: &[String]) -> Vec<(String, usize)> {
+///
+/// A heading is found in the prose, `lines`, so one inside a fence is
+/// not, and slugged from the file's own text, `raw`, so a code span's
+/// text stays in its slug as GitHub keeps it, the backticks dropped.
+fn headings(lines: &[String], raw: &[&str]) -> Vec<(String, usize)> {
     let mut out = Vec::new();
     for (i, line) in lines.iter().enumerate() {
         let Some(rest) = line.strip_prefix('#') else {
             continue;
         };
-        let text = rest.trim_start_matches('#');
         // `#foo` is not a heading, `# foo` is.
-        if !text.starts_with(' ') {
+        if !rest.trim_start_matches('#').starts_with(' ') {
             continue;
         }
+        let text = raw[i].trim_start_matches('#');
         out.push((anchor_slug(text.trim()), i + 1));
     }
     out
@@ -178,7 +399,7 @@ struct Target {
 /// `vc-config.md#<anchor>` links against the schema, since build.rs
 /// derives those anchors from the key paths.
 pub fn cross_file_targets(content: &str) -> Vec<(String, String, usize)> {
-    anchor_targets(&prose_lines(content))
+    anchor_targets(&prose_lines(content).0)
         .into_iter()
         .filter_map(|t| t.file.map(|f| (f, t.slug, t.line)))
         .collect()
@@ -402,12 +623,12 @@ pub struct Report {
 /// Pure: the caller reads the file and reports. See the module doc
 /// for the three checks.
 pub fn analyze(content: &str) -> Report {
-    let lines = prose_lines(content);
-    let mut findings: Vec<Finding> = Vec::new();
+    let (lines, mut findings) = prose_lines(content);
+    let raw: Vec<&str> = content.lines().collect();
     let mut sites: Vec<Site> = Vec::new();
     let mut counts = Counts::default();
 
-    let heads = headings(&lines);
+    let heads = headings(&lines, &raw);
     let slugs: BTreeSet<&str> = heads.iter().map(|(s, _)| s.as_str()).collect();
     counts.headings = heads.len();
 
@@ -641,6 +862,60 @@ mod tests {
     /// The findings alone, which is what most of these assert on.
     fn findings(md: &str) -> Vec<Finding> {
         analyze(md).findings
+    }
+
+    /// A span wrapped across a paragraph's lines pairs as one: the
+    /// citation after its tail is seen, and one inside it is not.
+    #[test]
+    fn a_wrapped_span_hides_no_citation_and_invents_none() {
+        let md = "# A\n\nRun `cargo\ntest` first [[1]].\n\nAnd `x\n[[2]] y` too.\n\n[1]: #a\n";
+        assert!(findings(md).is_empty(), "{:?}", findings(md));
+    }
+
+    /// A run of N backticks closes only at a run of N, so a single
+    /// backtick inside a double-backtick span opens nothing, and an
+    /// escaped one outside a span is text.
+    #[test]
+    fn backtick_runs_pair_by_length_and_an_escape_is_text() {
+        let md = "# A\n\n``a `[[9]]` b`` and \\`x [[1]].\n\n[1]: #a\n";
+        assert!(findings(md).is_empty(), "{:?}", findings(md));
+    }
+
+    /// An unpaired backtick in a paragraph a blank line ends is
+    /// literal text, no finding.
+    #[test]
+    fn an_unpaired_backtick_is_text() {
+        assert!(findings("A ` alone.\n\nNext.\n").is_empty());
+    }
+
+    /// A span whose next line starts a block is cut there, as the
+    /// opening's broken `TODO.md > ## In Progress` was and an `<dir`
+    /// HTML block is, each a finding naming both lines.
+    #[test]
+    fn a_span_cut_by_a_block_is_a_finding() {
+        for md in [
+            "Read `TODO.md >\n## In Progress` here.\n",
+            "Copy into `--dir\n<DIR>` now.\n",
+            "- one `two\n- three` four\n",
+        ] {
+            let f = findings(md);
+            assert_eq!(f.len(), 1, "{md:?}: {f:?}");
+            assert_eq!(f[0].line, 1, "{md:?}");
+            assert!(f[0].message.contains("cut by line 2"), "{md:?}: {f:?}");
+        }
+        assert!(
+            findings("- one `two\n  three` four\n").is_empty(),
+            "a continuation"
+        );
+    }
+
+    /// A heading's code span keeps its text in the slug, the
+    /// backticks dropped, as GitHub's anchor has it.
+    #[test]
+    fn a_headings_code_span_keeps_its_text() {
+        let md = "### Support POR workspaces in `push`\n\n## A in `mid` word\n\n\
+                  [a](#support-por-workspaces-in-push) [b](#a-in-mid-word)\n";
+        assert!(findings(md).is_empty(), "{:?}", findings(md));
     }
 
     /// The documented algorithm, on the cases the rule names: a
