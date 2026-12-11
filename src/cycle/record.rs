@@ -544,7 +544,7 @@ pub(crate) fn ladder_of(
         .collect();
     if !strays.is_empty() {
         return Err(format!(
-            "{} on the cycle's branch match no rung under `#### Rungs`, and every commit of a \
+            "{} on the cycle's branch {} no rung under `#### Rungs`, and every commit of a \
              cycle is a rung's: {}. A rung retitled after its commit takes the new heading when \
              the commit is re-described to it, `vc-x1 squash -s <SCOPE> --title --body` for \
              the work @-",
@@ -552,6 +552,11 @@ pub(crate) fn ladder_of(
                 "a commit's title".to_string()
             } else {
                 format!("{} commits' titles", strays.len())
+            },
+            if strays.len() == 1 {
+                "matches"
+            } else {
+                "match"
             },
             strays
                 .iter()
@@ -1133,6 +1138,23 @@ The last cycle's record.
 
     fn titles(t: &[&str]) -> Vec<String> {
         t.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// A commit that is no rung's is refused, the verb agreeing with
+    /// the count, one title "matches", several "match".
+    #[test]
+    fn a_stray_commit_is_refused_in_agreement() {
+        let one = ladder_of("feat: c", &rungs(), &titles(&["feat: x"]), None).unwrap_err();
+        assert!(
+            one.starts_with("a commit's title on the cycle's branch matches no rung"),
+            "{one}"
+        );
+        let two =
+            ladder_of("feat: c", &rungs(), &titles(&["feat: x", "feat: y"]), None).unwrap_err();
+        assert!(
+            two.starts_with("2 commits' titles on the cycle's branch match no rung"),
+            "{two}"
+        );
     }
 
     /// A rung with a commit is done, numbered by its position, and the

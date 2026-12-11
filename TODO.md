@@ -403,6 +403,24 @@ renamed, so `check markdown` over the work-repo finds nothing (wink, 2026-12-11)
 `cycle ladder`'s refusal says "matches", `install --dir`'s names `mkdir -p <DIR>`, and
 `agent-files size` and `notes/agent-files-size.md` leave `custom.md` out.
 
+- `cycle ladder` refuses a stray commit with its verb agreeing, "a commit's title ... matches no
+  rung", "2 commits' titles ... match", with a test.
+- `cargo xtask install --dir` refuses a missing directory naming the way on, "make it with
+  `mkdir -p <DIR>`, or name another --dir", still making nothing.
+- `agent-files size` counts `AGENTS.md` and `agent-data/*.md`, `custom.md` left out as one
+  workspace's file, its older numbers kept in the table until they slide out, and
+  `notes/agent-files-size.md` says so, rows before it having counted it. The three Todo entries
+  are closed.
+- `agent-files size` with the leftmost column's label, the same version counted again, takes that
+  column anew in place rather than warning and sliding in a second, a column being a version, and
+  says "column v0.3.1 matches the current count, nothing to change" when it holds the count already.
+  The listing shows each file's number in the table's leftmost column beside its current count, so
+  what a write changes reads from the two, the table itself no longer printed, and the hint says
+  "update column v0.3.1", a new version's "add column v0.3.2" (wink, 2026-12-11).
+- The log's wrap to the terminal's width keeps a line that fits as written: it rejoined every
+  line's words with single spaces, so a listing's aligned columns collapsed on a terminal and only
+  there, piped output being unwrapped. A line too wide is still broken between words.
+
 ##### docs: the stale Todo entries are closed
 
 The four entries whose subject is gone are deleted, each named in this subsection with why.
@@ -741,12 +759,6 @@ for more were asked for.
   which loses cargo's progress and its colours unless a terminal is faked or the colour forced.
 - **Open**: whether a long quiet build shows any progress, and whether an agent's validation,
   which keeps the output in a file, runs with `-v`.
-
-### fix: cycle ladder's refusal says "matches"
-
-(wink + agent, 2026-12-07, seen in the rehearsal of **feat: the rehearsal is a task a user runs**)
-`cycle ladder`'s refusal of a commit that is no rung's reads "a commit's title on the cycle's branch
-match no rung", "matches" meant.
 
 ### Review the init closing and hand-test init
 
@@ -1637,15 +1649,6 @@ reaches.
   over a size threshold, its message naming the Read tool's slice or `sed -n` of a range. We think a
   warning is enough for the reads, since a whole small file is often what is wanted.
 
-### fix: install --dir's refusal says to make the directory
-
-(From tv0's hand test of **fix: install refuses a binary of an unknown commit**, `m-16-0`, finding
-2, 2026-12-07.) `cargo xtask install --dir tmp/bin` refuses a directory that does not exist, "no
-directory 'tmp/bin' to install into", and names no way on.
-
-- **Solution**: the refusal is kept, so a mistyped `--dir` places nothing in a directory it made,
-  and its message names `mkdir -p <DIR>`.
-
 ### fix: a review validates the format and the lints once
 
 (From **fix: install refuses a binary of an unknown commit**, wink, 2026-12-07.) The per-rung flow
@@ -2146,15 +2149,6 @@ pushed ref keeps. One cycle, its rungs below, wink's "we'll see how it goes".
     closing rung says what today's dead-end path taught. `m-13` and `m-14` are told when it lands.
   - Out of it, each its own entry: **feat: a short form for ending a cycle**, **feat: a cycle takes
     an added bookmark**, and **A parked head is durable and continues on any machine**.
-
-### feat: agent-files-size should exclude custom.md
-
-From ~/tmp/t85-22 while testing multi-step:
-- Please leave custom.md out of the agent-files size count. It's local to one workspace and
-  gitignored, not part of the shared set, so counting it mixes one machine's overrides into a
-  number meant to track the set. Two places: the counting rule in notes/agent-files-size.md
-  ("wc -l over AGENTS.md, custom.md, and agent-data/*.md") and `vc-x1 agent-files size`, which
-  lists custom.md in its count.
 
 ### A parked head is durable and continues on any machine
 

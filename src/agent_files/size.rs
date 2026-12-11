@@ -1,8 +1,9 @@
 //! `agent-files size`: the set's line count, and the slide of
 //! the per-file table that records it.
 //!
-//! The count is `wc -l` over the set's markdown, `AGENTS.md`,
-//! `custom.md`, and `agent-data/*.md`. The
+//! The count is `wc -l` over the set's markdown, `AGENTS.md` and
+//! `agent-data/*.md`, `custom.md` left out, since it is one
+//! workspace's, often untracked, and not the set's. The
 //! `agent-data/agent-files-vX.Y.Z` marker has no `.md` extension, so
 //! it falls out by that rule rather than by a name this module has to
 //! know. The marker is empty, so its lines were never what the rule
@@ -15,12 +16,14 @@
 //!   rules' why, and a rule gaining one would otherwise read as the
 //!   set growing.
 //! - `report`: the per-file listing, an uncounted file's number in
-//!   angle brackets so it is shown without being summed.
+//!   angle brackets so it is shown without being summed, and
+//!   `compare` the same beside the table's leftmost column.
 //! - `find_table` / `slide` / `render`: the per-file table in the
 //!   notes file, parsed, given a new leftmost column and shortened by
 //!   its rightmost one, and written back. The window keeps the width
 //!   it had, so widening it is an edit to the file rather than a flag
-//!   here.
+//!   here. `refresh` takes the leftmost column again when its label is
+//!   the one counted, so a version counted twice is one column.
 //! - `SizeArgs`: the clap surface. Dry-run by default and
 //!   `--no-dry-run` applies, the spelling `fix-desc` and `fix-todo`
 //!   already carry.
@@ -29,7 +32,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Args;
-use log::{error, info, warn};
+use log::{error, info};
 
 use crate::common;
 
@@ -81,15 +84,13 @@ fn wc_l(path: &Path) -> Result<usize, Box<dyn std::error::Error>> {
 }
 
 /// The set's markdown under `dir`, each with its line count, in the
-/// order the table reads: `AGENTS.md`, `custom.md`, then the
-/// `agent-data/` files sorted. A missing file is simply absent, so a
-/// set without `custom.md` is a set of one fewer.
+/// order the table reads: `AGENTS.md`, then the `agent-data/` files
+/// sorted. `custom.md` is not counted, one workspace's overrides
+/// rather than the set, and a missing file is simply absent.
 pub fn count_set(dir: &Path) -> Result<Vec<FileCount>, Box<dyn std::error::Error>> {
     let mut paths: Vec<String> = Vec::new();
-    for name in [AGENTS_MD, CUSTOM_MD] {
-        if dir.join(name).is_file() {
-            paths.push(name.to_string());
-        }
+    if dir.join(AGENTS_MD).is_file() {
+        paths.push(AGENTS_MD.to_string());
     }
     let mut data: Vec<String> = Vec::new();
     if let Ok(entries) = std::fs::read_dir(dir.join(AGENT_DATA)) {
@@ -134,6 +135,65 @@ pub fn report(counts: &[FileCount]) -> String {
             "{:<name_width$}  {:>cell_width$}\n",
             c.path,
             c.cell()
+        ));
+    }
+    let counted = counts.iter().filter(|c| c.counted).count();
+    out.push_str(&format!("{counted} files, {} lines\n", total(counts)));
+    out
+}
+
+/// The per-file listing beside the table's leftmost column: each file
+/// with the number the table holds, then the count, `-` where either
+/// has none, a file the table names and the set no longer has
+/// included, and the totals, so what a write would change reads from
+/// the two columns.
+pub fn compare(counts: &[FileCount], table: &Table) -> String {
+    let held = |name: &str| -> String {
+        table
+            .rows
+            .iter()
+            .find(|(n, _)| n == name)
+            .and_then(|(_, c)| c.first())
+            .filter(|c| !c.is_empty())
+            .cloned()
+            .unwrap_or_else(|| "-".to_string())
+    };
+    let mut rows: Vec<(String, String, String)> = counts
+        .iter()
+        .map(|c| (c.path.clone(), held(&c.path), c.cell()))
+        .collect();
+    for (name, _) in &table.rows {
+        if name != TOTAL_ROW && !counts.iter().any(|c| &c.path == name) && held(name) != "-" {
+            rows.push((name.clone(), held(name), "-".to_string()));
+        }
+    }
+    rows.sort_by_key(|(n, _, _)| order_key(n));
+    rows.push((
+        TOTAL_ROW.to_string(),
+        held(TOTAL_ROW),
+        total(counts).to_string(),
+    ));
+    let head = table.labels.first().cloned().unwrap_or_default();
+    let name_w = rows.iter().map(|r| r.0.len()).max().unwrap_or(0);
+    let held_w = rows
+        .iter()
+        .map(|r| r.1.len())
+        .chain([head.len()])
+        .max()
+        .unwrap_or(0);
+    let count_w = rows
+        .iter()
+        .map(|r| r.2.len())
+        .chain(["current".len()])
+        .max()
+        .unwrap_or(0);
+    let mut out = format!(
+        "{:<name_w$}  {head:>held_w$}  {:>count_w$}\n",
+        "", "current"
+    );
+    for (name, was, is) in &rows {
+        out.push_str(&format!(
+            "{name:<name_w$}  {was:>held_w$}  {is:>count_w$}\n"
         ));
     }
     let counted = counts.iter().filter(|c| c.counted).count();
@@ -260,9 +320,30 @@ pub fn slide(table: &Table, label: &str, counts: &[FileCount]) -> Table {
     Table { labels, rows }
 }
 
+/// The table with its leftmost column taken again from `counts`, the
+/// other columns as they were: the same version counted a second time,
+/// a cycle's agent-files changed after its first count.
+pub fn refresh(table: &Table, counts: &[FileCount]) -> Table {
+    // Drop the leftmost column and pad the right with an empty one, so
+    // the slide, which drops the rightmost, keeps every other column.
+    let Some(label) = table.labels.first() else {
+        return table.clone();
+    };
+    let mut rest = table.clone();
+    rest.labels.remove(0);
+    rest.labels.push(String::new());
+    for (_, cells) in &mut rest.rows {
+        if !cells.is_empty() {
+            cells.remove(0);
+        }
+        cells.push(String::new());
+    }
+    slide(&rest, label, counts)
+}
+
 /// The table's reading order: the two root files first, then
 /// everything else lexically, so a file gone from the set still sorts
-/// into the slot it held.
+/// into the slot it held, `custom.md`'s older numbers among them.
 fn order_key(name: &str) -> (u8, String) {
     match name {
         AGENTS_MD => (0, String::new()),
@@ -329,46 +410,66 @@ impl SizeArgs {
         let dir = diff::resolve_here(root.as_deref(), self.dir.as_deref())?;
         let counts = count_set(&dir.path)?;
         info!("agent-files size: {} ({})", dir.shown, dir.source);
-        info!("{}", report(&counts).trim_end());
 
         let file = self
             .file
             .clone()
             .unwrap_or_else(|| dir.path.join(SIZE_NOTE));
         if !file.is_file() {
+            info!("{}", report(&counts).trim_end());
             info!("{}: no such file, so no table to slide", file.display());
             return Ok(());
         }
         let text = std::fs::read_to_string(&file)
             .map_err(|e| format!("cannot read {}: {e}", file.display()))?;
         let Some(span) = find_table(&text) else {
+            info!("{}", report(&counts).trim_end());
             info!(
                 "{}: no table headed `| {FILE_HEADER} |`, so nothing to slide",
                 file.display()
             );
             return Ok(());
         };
+        info!("{}", compare(&counts, &span.table).trim_end());
 
         let label = self.label(&dir.path)?;
-        if span.table.labels.first() == Some(&label) {
-            warn!("column {label} is already the leftmost one: --label names another");
+        // A label already leftmost is this version counted again, so
+        // its column is taken anew in place rather than slid in twice.
+        let again = span.table.labels.first() == Some(&label);
+        let slid = if again {
+            refresh(&span.table, &counts)
+        } else {
+            slide(&span.table, &label, &counts)
+        };
+        if again && slid == span.table {
+            info!(
+                "{}: column {label} matches the current count, nothing to change",
+                file.display()
+            );
+            return Ok(());
         }
-        let slid = slide(&span.table, &label, &counts);
-        let dropped = span
-            .table
-            .labels
-            .last()
-            .cloned()
-            .unwrap_or_else(|| "none".to_string());
-        info!(
-            "{}: column {label} in, column {dropped} out",
-            file.display()
-        );
+        if again {
+            info!(
+                "{}: column {label} differs from the current count",
+                file.display()
+            );
+        } else {
+            let dropped = span
+                .table
+                .labels
+                .last()
+                .cloned()
+                .unwrap_or_else(|| "none".to_string());
+            info!(
+                "{}: column {label} in, column {dropped} out",
+                file.display()
+            );
+        }
 
         let rendered = render(&slid);
+        let act = if again { "update" } else { "add" };
         if !self.no_dry_run {
-            info!("{}", rendered.trim_end());
-            info!("re-run with --no-dry-run to apply");
+            info!("re-run with --no-dry-run to {act} column {label}");
             return Ok(());
         }
         let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
@@ -381,7 +482,8 @@ impl SizeArgs {
             out.push('\n');
         }
         std::fs::write(&file, out).map_err(|e| format!("cannot write {}: {e}", file.display()))?;
-        info!("{}: slid", file.display());
+        let done = if again { "updated" } else { "added" };
+        info!("{}: column {label} {done}", file.display());
         Ok(())
     }
 
@@ -467,9 +569,9 @@ mod tests {
         assert!(T::try_parse_from(["t", "../x"]).is_err());
     }
 
-    /// The count is `wc -l`, the two root files lead and
-    /// `agent-data/` follows sorted, the version marker is not
-    /// markdown so it is absent, and the why-file is counted without
+    /// The count is `wc -l`, `AGENTS.md` leads and `agent-data/`
+    /// follows sorted, `custom.md` and the version marker, not
+    /// markdown, are absent, and the why-file is counted without
     /// being totalled.
     #[test]
     fn count_set_orders_and_excludes() {
@@ -490,7 +592,6 @@ mod tests {
             counts.iter().map(|c| c.path.as_str()).collect::<Vec<_>>(),
             vec![
                 "AGENTS.md",
-                "custom.md",
                 "agent-data/code.md",
                 "agent-data/prose.md",
                 "agent-data/rationale.md",
@@ -498,8 +599,8 @@ mod tests {
         );
         assert_eq!(counts[0].lines, 3);
         assert!(counts.iter().all(|c| c.counted == (c.path != RATIONALE)));
-        // 3 + 1 + 4 + 2, the why-file's 3 left out.
-        assert_eq!(total(&counts), 10);
+        // 3 + 4 + 2, custom.md's 1 and the why-file's 3 left out.
+        assert_eq!(total(&counts), 9);
     }
 
     /// A file with no final newline counts as the shell counts it,
@@ -700,6 +801,68 @@ mod tests {
             "{after}"
         );
         assert!(after.contains("| total | 3 | 490 | 530 |\n"), "{after}");
+    }
+
+    /// The leftmost column's label counted again takes that column anew,
+    /// in place, the rest kept, and a count it already holds changes
+    /// nothing, no column slid in twice.
+    #[test]
+    fn the_same_label_again_takes_its_column_in_place() {
+        let dir = set_dir(
+            "again",
+            &[
+                ("AGENTS.md", "a\nb\nc\n"),
+                ("agent-data/rationale.md", "w\nh\ny\n"),
+                ("agent-data/agent-files-v0.2.5", ""),
+                (SIZE_NOTE, &format!("# Size\n\n{TABLE}")),
+            ],
+        );
+        let note = dir.join(SIZE_NOTE);
+        let args = SizeArgs {
+            dir: Some(dir.clone()),
+            file: None,
+            label: None,
+            no_dry_run: true,
+        };
+        args.size().expect("taken again");
+        let once = std::fs::read_to_string(&note).expect("read");
+        assert!(
+            once.contains("| File | v0.2.5 | v0.2.4 | v0.2.3 |\n"),
+            "{once}"
+        );
+        assert!(once.contains("| AGENTS.md | 3 | 384 | 384 |\n"), "{once}");
+        assert!(once.contains("| total | 3 | 530 |"), "{once}");
+
+        let table = find_table(TABLE).expect("found").table;
+        let counts = count_set(&dir).expect("count");
+        let listed = compare(&counts, &table);
+        assert!(
+            listed.starts_with("                         v0.2.5  current\n"),
+            "{listed}"
+        );
+        assert!(
+            listed.contains("AGENTS.md                   384        3\n"),
+            "{listed}"
+        );
+        assert!(
+            listed.contains("custom.md                    12        -\n"),
+            "{listed}"
+        );
+        assert!(
+            listed.contains("agent-data/rationale.md   <543>      <3>\n"),
+            "{listed}"
+        );
+        assert!(
+            listed.contains("total                       490        3\n"),
+            "{listed}"
+        );
+        assert!(
+            !listed.contains("messaging.md"),
+            "no number on either side: {listed}"
+        );
+
+        args.size().expect("matches");
+        assert_eq!(std::fs::read_to_string(&note).expect("read"), once);
     }
 
     /// No version file and no `--label` is an error naming both, and

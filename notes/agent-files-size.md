@@ -11,11 +11,14 @@ A finding from the proposal cycle (2026-08-27), for whoever next tries a cut: a 
 AGENTS.md from 370 to 320 lines with every rule kept found that the remaining bulk is the rules
 themselves, so a further cut has to cut rules, and that is a convention decision, not an edit.
 
-The count is `wc -l` over `AGENTS.md`, `custom.md`, and `agent-data/*.md`, the total leaving out
+The count is `wc -l` over `AGENTS.md` and `agent-data/*.md`, the total leaving out
 `rationale.md`, taken at the close-out of a cycle that changed an agent-file and recorded here as
 the closing rung's last edit, with the cycle title as the row's label. `rationale.md` is out of the
 total because it is the rules' why and grows with every rule that gains one, so a rule gaining a
-why does not read as the set growing. Rows before v0.2.5 counted it.
+why does not read as the set growing. Rows before v0.2.5 counted it. `custom.md` is left out since
+**fix: two refusals read right, size skips custom.md** (2026-12-11), one workspace's overrides and
+often untracked, so counting it mixed one machine's file into the set's number. Rows before it
+counted it.
 
 `vc-x1 agent-files size` takes the count and slides the per-file table, a new leftmost column in
 and the oldest out. It is dry-run by default and `--no-dry-run` writes the file, `--label=TEXT`

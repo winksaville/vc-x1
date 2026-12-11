@@ -273,7 +273,11 @@ fn install(root: &Path, ws: &Workspace, bin: &Bin, args: &Args) -> Result<String
         ));
     }
     if !dry_run && !dir.is_dir() {
-        return Err(format!("no directory '{}' to install into", dir.display()));
+        return Err(format!(
+            "no directory '{0}' to install into: make it with `mkdir -p {0}`, or name another \
+             --dir",
+            dir.display()
+        ));
     }
     let path = match build {
         true => crate::tasks::build::build(root, ws, profile, bin)?,
