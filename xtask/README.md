@@ -88,19 +88,22 @@ validate-full = [
 
 ## Install
 
-`install` copies the binary a validation kept into cargo's bin directory, `$CARGO_HOME/bin` or
-`~/.cargo/bin`, and builds nothing, so the file placed is the one the tests ran.
+`install` copies the binary the latest validation built into cargo's bin directory,
+`$CARGO_HOME/bin` or `~/.cargo/bin`, and builds nothing, so the file placed is the one the tests
+ran.
 
 - It copies when the kept file's hash is still the recorded one and it was built clean from `@-`,
   `@` empty then and now, and refuses otherwise, naming what to run. An edit after the validation
   leaves `@` dirty, which is refused, so the build placed is the commit its version names.
 - `dev` is the default, so the plain name is replaced only by `install --release`.
+- `--dst-name DST_NAME` names this one copy, `--dir` still the directory, so a release build sits
+  beside the plain name, `install --release --dst-name app-rel`, with `install-names` unchanged.
 - The name is `install-names`' for the profile, else the binary's for `release` and
   `<bin>-<profile>` for any other, so a dev build sits beside the release.
 - The copy is a temporary file renamed into place, so a running copy of the old binary keeps
   running, and the installed binary's `-V` is printed.
 - `install --build` builds the profile now, as `build` does, and copies that binary, reading and
-  writing no record. It is the way on when no validation kept a build, after a `cargo clean` say,
+  writing no record. It is the way on when no validation built one, after a `cargo clean` say,
   and the line it prints says the build is untested. Edits in `@` are built too, the version then
   ending `.dirty`. A refusal of the plain `install` names it beside the validation to run.
 

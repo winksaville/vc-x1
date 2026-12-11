@@ -124,6 +124,25 @@ cargo install --path . --locked     # ~/.cargo/bin/vc-x1
 vc-x1 version                       # vc-x1's version, its jj-lib's, and the installed jj's
 ```
 
+Or with the clone's own tasks, `cargo xtask`, which need nothing installed and by default place
+only a build that passed the tests:
+
+```bash
+cargo xtask validate full --release                  # fmt, clippy, every test, kept in release
+cargo xtask install --release                        # that build, as ~/.cargo/bin/vc-x1
+cargo xtask install --release --dst-name vc-x1-rel   # or beside it, as ~/.cargo/bin/vc-x1-rel
+cargo xtask install --release --build                # untested, as `cargo install` is
+```
+
+- Install copies the build the latest validation built, building nothing, and refuses one made
+  before the last change, naming what to run.
+- `--dst-name` names the copy, so a build is tried beside the installed `vc-x1` without replacing
+  it, and `--dir DIR` puts it in another directory.
+- Without `--release` the profile is dev, installed as `vc-x1-dev`, the build vc-x1's own cycles
+  test.
+- `cargo xtask -h` lists the tasks, and [CONTRIBUTING.md](CONTRIBUTING.md#tasks) and
+  [xtask/README.md](xtask/README.md) have the rest.
+
 ### Shell completion
 
 vc-x1 provides tab completion for all subcommands and flags using clap's
@@ -243,6 +262,9 @@ git pull
 cargo install --path . --locked
 vc-x1 version
 ```
+
+Or, tested first, `cargo xtask validate full --release` then `cargo xtask install --release`, as in
+[Install vc-x1](#install-vc-x1).
 
 A new vc-x1 may link a newer jj-lib, and `vc-x1 version` then says the installed `jj` disagrees:
 install the jj it names, as above.

@@ -127,7 +127,7 @@ mod tests {
             .to_string();
         let second = short.lines().nth(1).unwrap_or_default();
         assert!(
-            second.starts_with("As <NAME>-<PROFILE>, or <NAME> for release"),
+            second.starts_with("As <DST_NAME>, else <NAME>-<PROFILE>"),
             "{short}"
         );
         assert!(
@@ -243,7 +243,15 @@ mod tests {
             Task::Install(a) => {
                 assert_eq!(a.profile.name(), "dev");
                 assert_eq!(a.bin.bin, None);
+                assert_eq!(a.dst_name, None, "the copy's name is the profile's");
                 assert!(!a.build, "a build is asked for by name");
+            }
+            other => panic!("{other:?}"),
+        }
+        match parse(&["xtask", "install", "--release", "--dst-name", "app-rel"]) {
+            Task::Install(a) => {
+                assert_eq!(a.profile.name(), "release");
+                assert_eq!(a.dst_name.as_deref(), Some("app-rel"));
             }
             other => panic!("{other:?}"),
         }

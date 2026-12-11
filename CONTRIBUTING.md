@@ -74,10 +74,10 @@ the agent-files use for it.
 | clippy | runs the lints, a warning failing it | to see the lints alone | `cargo clippy --all-targets -- -D warnings` |
 | build | builds the dev binary, `target/debug/vc-x1`, with the commit it was built from | to build the change without running it | `cargo xtask build` |
 | run | builds the dev binary, then runs it with the arguments, no `--` needed | to try the change | `cargo xtask run <args>` |
-| install | copies the dev binary the last validation kept, building nothing, into `~/.cargo/bin` as `vc-x1-dev`, beside the installed `vc-x1` | after the validation of a rung's commit, and of each squash | `cargo xtask install` |
+| install | copies the dev binary the latest validation built, building nothing, into `~/.cargo/bin` as `vc-x1-dev`, beside the installed `vc-x1` | after the validation of a rung's commit, and of each squash | `cargo xtask install` |
 | install release | copies the release binary validate closing kept into `~/.cargo/bin` as `vc-x1`, printing its version | after a Land, on the user's word | `cargo xtask install --release` |
 | rehearse | runs every cycle shape, plan to Land, against an installed binary in a throwaway workspace and home, removed on a pass, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] rehearse` | after an install, to try the cycle flow end to end, `--bin vc-x1` after install release | `cargo xtask rehearse [--keep] [--bin NAME] [DIR]` |
-| clean | removes `target/`, every build and each binary a validation kept, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] clean` | when the disk or a stale build asks, a validate or an `install --build` then needed before an install | `cargo xtask clean` |
+| clean | removes `target/`, every build and each binary a validation built, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] clean` | when the disk or a stale build asks, a validate or an `install --build` then needed before an install | `cargo xtask clean` |
 
 Each building task takes `--release` or `--profile NAME`, a `Cargo.toml` profile, dev by default,
 and `--bin NAME` for another binary. vc-x1's own `validate`, `build`, `run`, and `install` are
@@ -148,8 +148,8 @@ cargo xtask validate fast            # a review's: the smoke, then the unit test
 cargo xtask validate full            # a rung's: fmt, clippy, and every test, in dev
 cargo xtask validate full --release  # the closing's second: the same, in release
 cargo xtask validate list            # every level's commands as they will run
-cargo xtask install                  # the dev binary a validation kept, as ~/.cargo/bin/vc-x1-dev
-cargo xtask install --release        # the release binary one kept, as ~/.cargo/bin/vc-x1
+cargo xtask install                  # the dev binary the latest validation built, as ~/.cargo/bin/vc-x1-dev
+cargo xtask install --release        # the release binary, the same way, as ~/.cargo/bin/vc-x1
 cargo xtask install --build          # the dev binary built now, untested, as ~/.cargo/bin/vc-x1-dev
 cargo xtask run st -sb               # build the dev binary, then run `vc-x1 st -sb`
 ```
@@ -174,14 +174,14 @@ have the same completion capabilities as `cargo xtask`:
   validation tested before a commit is the one installed after it. A build made by plain `cargo`
   carries git's `HEAD` commit instead, marked `.unknown`.
 - A profile is Cargo's own, `dev` and `release` built in, `dev` by default and `--release` for the
-  release one. Each validation phase runs in the profiles `Cargo.toml` names, and a pass keeps the
-  binary its tests ran.
-- Install builds nothing: it copies the binary a validation kept, refusing when none of the
-  working copy's change was kept, so what is installed is what was tested. The installed name is
+  release one. A validation runs in the profile its `--release` or `--profile` names, and a pass
+  keeps the binary its tests ran.
+- Install builds nothing: it copies the binary the latest validation built, refusing when none of
+  the working copy's change was kept, so what is installed is what was tested. The installed name is
   the binary's for `release` and `<binary>-<profile>` for any other, so a cycle's dev build sits
   beside the landed `vc-x1` and never replaces it, and the copy is renamed into place, so a running
   copy keeps the old code.
-- `install --build` builds and installs in one step, for when no validation kept a build, after a
+- `install --build` builds and installs in one step, for when no validation built one, after a
   `cargo clean` say. The build is untested and the line printed says so, and a cycle's rungs use
   the plain `install`, so what a rung tests is what its validation passed.
 - [xtask/README.md](xtask/README.md) is the reference: every task, the phases, and the settings.

@@ -224,12 +224,24 @@ What it changed:
 ##### feat: install names its copy
 
 `cargo xtask install` takes a name for the copy, for this run alone, so a release build is
-installed beside the stable binary, `cargo xtask install --release --dst-name vc-x1-rel`, without
-replacing it or changing `install-names`. The flag's name is settled here, `--dst-name` proposed
-over `--name`, which reads as `--bin`'s `NAME`, and `--dst`, which reads as a path beside `--dir`.
-Until then the copy is by hand, `cp target/xtask/validated/release/vc-x1 ~/.cargo/bin/vc-x1-rel`.
-Whether each rung then validates and installs a release build is a cycle of its own, the per-rung
-flow's.
+installed beside the stable binary without replacing it or changing `install-names`.
+
+What it changed:
+
+- `--dst-name DST_NAME` names the copy, `cargo xtask install --release --dst-name vc-x1-rel`
+  placing the release build the latest validation kept as `~/.cargo/bin/vc-x1-rel`. The name was
+  chosen over `--name`, which reads as `--bin`'s `NAME`, and `--dst`, which reads as a path beside
+  `--dir` (wink, 2026-12-10).
+- It is a file name, the platform's executable suffix added when absent, and a path, an empty name,
+  `.`, or `..` is refused naming `--dir`, which keeps the directory.
+- install's opening names it first, "As <DST_NAME>, else <NAME>-<PROFILE>, <NAME> for release, into
+  <DIR>, ~/.cargo/bin by default.", and xtask's README gives it a bullet. xtask stays 0.4.0, the
+  cycle's raise, since no copy of 0.4.0 is published yet.
+- `README.md`'s Install vc-x1 gives the tasks' route beside `cargo install`, a tested release build,
+  one beside the installed binary by `--dst-name`, and the dev build, and Updating points at it, so
+  a user who clones vc-x1 to run it finds them, not a contributor alone (wink, 2026-12-10).
+- Whether each rung validates and installs a release build is a cycle of its own, the per-rung
+  flow's, this rung giving it the name to install under.
 
 ##### fix: check anchors pairs a wrapped code span
 
