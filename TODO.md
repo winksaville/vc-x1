@@ -390,6 +390,14 @@ a style count as for links, and the four cut spans found by **fix: check anchors
 code span** are fixed, and one of `por-dual-parity-audit.md`'s two `## Summary` headings is
 renamed, so `check markdown` over the work-repo finds nothing (wink, 2026-12-11).
 
+- `agent-data/prose.md`'s Line widths states it, a code span on one line, a cut span a failure and
+  a wrapped one a style count, its why in `rationale.md`.
+- `check markdown` counts a span whose backticks are on two lines, on its closing line, `-v`
+  naming each, and the summary reads `54 link(s) and 192 code span(s) span a line`.
+- The four cut spans are fixed, two of them having rendered a phantom `## In Progress` heading,
+  and `por-dual-parity-audit.md`'s second `### Summary` is **Commonality summary**, so the check
+  over the work-repo finds 0 issues.
+
 ##### fix: two refusals read right, size skips custom.md
 
 `cycle ladder`'s refusal says "matches", `install --dir`'s names `mkdir -p <DIR>`, and
@@ -5292,14 +5300,15 @@ own registration script and a test, and `completions` a `--shell` choosing one.
 
 (wink + agent, 2026-11-18, from **feat: the project's tasks move to cargo xtask**) `vc-x1 check
 markdown`, `check anchors` until 0.87.1, fails on this workspace with 4 problems, none from that
-cycle, and no validation runs it, so nothing noticed.
+cycle, and no validation runs it, so nothing noticed. It passes since **docs: a code span stays on
+one line** (2026-12-11), what is left being that no validation runs it.
 
 - `.fixtures/dr-1/TODO.md:7`, a duplicate `#todo` heading, gone since **fix: check markdown reads
   the tracked files**, the default set being the tracked `.md`.
-- `notes/design-cli/por-dual-parity-audit.md`: a duplicate `#summary` at 489, first at 295, and
-  `[1]` at 1194 defined but never cited.
-- `vc-config-model.md:194`: `[30]` defined but never cited.
-- Once it passes, whether `[workspace.metadata.xtask] validate` runs it, so it stays passing.
+- `notes/design-cli/por-dual-parity-audit.md`: a duplicate `#summary` at 489, first at 295, the
+  second renamed **Commonality summary**, and `[1]` at 1194, cited since.
+- `vc-config-model.md:194`: `[30]`, gone with the model's regeneration.
+- Open: whether the validation in `./Cargo.toml` runs it, so it stays passing.
 
 ### feat: validation defaults of your own, for every project
 

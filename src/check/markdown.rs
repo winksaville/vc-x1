@@ -15,8 +15,9 @@
 //! - no code span is cut off by a line that starts a block, which
 //!   renders its backtick as text
 //!
-//! Beside them a style count, never a finding: the links whose text
-//! began on an earlier line, which a search for the text misses.
+//! Beside them two style counts, never a finding: the links whose text
+//! began on an earlier line, and the code spans whose backticks are on
+//! two lines, which a search for the text misses.
 //!
 //! Cross-file targets (`](other.md#slug)`, `[N]: /notes/x.md#y`)
 //! are recognized and skipped: resolving one means slugging another
@@ -236,13 +237,14 @@ fn opens_html_block(t: &str) -> bool {
 /// Blank the code spans of one paragraph, its lines given, keeping
 /// each line's length in characters so column arithmetic still lines
 /// up, and return the line, counted within the paragraph, of each
-/// backtick run left unpaired.
+/// backtick run left unpaired, and the line each span that wraps, its
+/// opener and closer on different lines, closes on.
 ///
 /// CommonMark's pairing: a run of N backticks opens a span closed by
 /// the next run of exactly N, on this line or a later one of the same
 /// paragraph, and a run with no closer is literal text, as is a
 /// backtick escaped by a backslash outside a span.
-fn blank_paragraph(lines: &[&str]) -> (Vec<String>, Vec<usize>) {
+fn blank_paragraph(lines: &[&str]) -> (Vec<String>, Vec<usize>, Vec<usize>) {
     let mut chars: Vec<(char, usize)> = Vec::new();
     for (i, line) in lines.iter().enumerate() {
         if i > 0 {
@@ -253,6 +255,7 @@ fn blank_paragraph(lines: &[&str]) -> (Vec<String>, Vec<usize>) {
     let run_at = |k: usize| chars[k..].iter().take_while(|(c, _)| *c == '`').count();
     let mut blank = vec![false; chars.len()];
     let mut unpaired = Vec::new();
+    let mut wrapped = Vec::new();
     let mut k = 0;
     while k < chars.len() {
         if chars[k].0 != '`' {
@@ -282,6 +285,9 @@ fn blank_paragraph(lines: &[&str]) -> (Vec<String>, Vec<usize>) {
         };
         match close {
             Some(j) => {
+                if chars[j].1 != chars[k].1 {
+                    wrapped.push(chars[j].1);
+                }
                 for b in blank.iter_mut().take(j + n).skip(k) {
                     *b = true;
                 }
@@ -301,7 +307,7 @@ fn blank_paragraph(lines: &[&str]) -> (Vec<String>, Vec<usize>) {
             (c, false) => out[*i].push(c),
         }
     }
-    (out, unpaired)
+    (out, unpaired, wrapped)
 }
 
 /// The file's lines with fenced blocks and code spans blanked, so
@@ -313,11 +319,14 @@ fn blank_paragraph(lines: &[&str]) -> (Vec<String>, Vec<usize>) {
 /// fence, and a line that starts a block, [`starts_block`], where a
 /// span still open is cut: markdown renders its backtick as text and
 /// the paragraph's tail as something else, an HTML block for a line
-/// opening `<dir`, so it is a finding.
-fn prose_lines(content: &str) -> (Vec<String>, Vec<Finding>) {
+/// opening `<dir`, so it is a finding. A span that wraps and is not
+/// cut renders, and its closing line, 1-based, is in the third result,
+/// a style count as a link that spans a line is.
+fn prose_lines(content: &str) -> (Vec<String>, Vec<Finding>, Vec<usize>) {
     let raw: Vec<&str> = content.lines().collect();
     let mut out = Vec::with_capacity(raw.len());
     let mut findings = Vec::new();
+    let mut wrapped_spans = Vec::new();
     let mut i = 0;
     while i < raw.len() {
         let line = raw[i];
@@ -348,8 +357,9 @@ fn prose_lines(content: &str) -> (Vec<String>, Vec<Finding>) {
         while !one_line && i < raw.len() && !raw[i].trim().is_empty() && !starts_block(raw[i]) {
             i += 1;
         }
-        let (blanked, unpaired) = blank_paragraph(&raw[start..i]);
+        let (blanked, unpaired, wrapped) = blank_paragraph(&raw[start..i]);
         out.extend(blanked);
+        wrapped_spans.extend(wrapped.iter().map(|w| start + w + 1));
         let cut_by = (i < raw.len() && !raw[i].trim().is_empty()).then_some(i + 1);
         if let (Some(cut), Some(at)) = (cut_by, unpaired.last()) {
             findings.push(Finding {
@@ -361,7 +371,7 @@ fn prose_lines(content: &str) -> (Vec<String>, Vec<Finding>) {
             });
         }
     }
-    (out, findings)
+    (out, findings, wrapped_spans)
 }
 
 /// Collect `(slug, line)` for every heading, in document order.
@@ -600,6 +610,9 @@ pub struct Counts {
     /// Links whose text began on an earlier line, a style count that
     /// never fails the check.
     pub links_spanning: usize,
+    /// Code spans whose closing backticks are on a later line than
+    /// their opening ones, a style count as well.
+    pub spans_wrapping: usize,
 }
 
 /// One thing the check looked at, for `-vv`.
@@ -617,6 +630,8 @@ pub struct Report {
     pub sites: Vec<Site>,
     /// The lines of the links that span a line, for `-v`.
     pub spanning: Vec<usize>,
+    /// The closing lines of the code spans that wrap, for `-v`.
+    pub wrapped_spans: Vec<usize>,
     pub counts: Counts,
 }
 
@@ -626,7 +641,7 @@ pub struct Report {
 /// Pure: the caller reads the file and reports. See the module doc
 /// for the three checks.
 pub fn analyze(content: &str) -> Report {
-    let (lines, mut findings) = prose_lines(content);
+    let (lines, mut findings, wrapped_spans) = prose_lines(content);
     let raw: Vec<&str> = content.lines().collect();
     let mut sites: Vec<Site> = Vec::new();
     let mut counts = Counts::default();
@@ -724,6 +739,7 @@ pub fn analyze(content: &str) -> Report {
 
     let spanning = spanning_links(&lines);
     counts.links_spanning = spanning.len();
+    counts.spans_wrapping = wrapped_spans.len();
 
     findings.sort_by_key(|f| f.line);
     sites.sort_by_key(|s| s.line);
@@ -731,6 +747,7 @@ pub fn analyze(content: &str) -> Report {
         findings,
         sites,
         spanning,
+        wrapped_spans,
         counts,
     }
 }
@@ -838,6 +855,12 @@ pub fn check_markdown(
                 file.display()
             );
         }
+        for line in &report.wrapped_spans {
+            debug!(
+                "{}:{line}: a code span spans a line, its opening backticks above",
+                file.display()
+            );
+        }
         let c = &report.counts;
         debug!(
             "{}: {} heading(s), {} link(s) checked, {} failed, {} cross-file, {} ref(s) defined, \
@@ -858,6 +881,7 @@ pub fn check_markdown(
         total.refs_defined += c.refs_defined;
         total.refs_cited += c.refs_cited;
         total.links_spanning += c.links_spanning;
+        total.spans_wrapping += c.spans_wrapping;
     }
 
     let n = files.len();
@@ -865,12 +889,12 @@ pub fn check_markdown(
     // The link count is the summary's point: it separates a pass
     // that checked something from one that had nothing to check.
     let checked = total.anchors_checked + total.refs_cited;
-    // The spanning count is style, reported and never failed on.
+    // The spanning counts are style, reported and never failed on.
     // The issues lead, so the line says first whether the run passed.
     info!(
         "check markdown: {findings} issue(s) found, {n} {word}, {checked} link(s) checked, {} \
-         cross-file skipped, {} heading(s), {} link(s) span a line",
-        total.anchors_cross_file, total.headings, total.links_spanning
+         cross-file skipped, {} heading(s), {} link(s) and {} code span(s) span a line",
+        total.anchors_cross_file, total.headings, total.links_spanning, total.spans_wrapping
     );
     if findings == 0 {
         debug!("check markdown: exit");
@@ -933,6 +957,17 @@ mod tests {
             findings("- one `two\n  three` four\n").is_empty(),
             "a continuation"
         );
+    }
+
+    /// A span whose backticks are on two lines is counted once, on its
+    /// closing line, and a span on one line or in a fence is not.
+    #[test]
+    fn a_wrapped_code_span_is_counted_on_its_closing_line() {
+        let md = "A `one line` span, and `one\nwrapped` span.\n\n```\n`a\nb`\n```\n\n`x\ny\nz`\n";
+        let report = analyze(md);
+        assert_eq!(report.wrapped_spans, vec![2, 11]);
+        assert_eq!(report.counts.spans_wrapping, 2);
+        assert!(report.findings.is_empty(), "{:?}", report.findings);
     }
 
     /// A skip names a file exactly, or a directory, ending `/`, and

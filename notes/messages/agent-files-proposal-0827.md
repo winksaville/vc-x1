@@ -9,8 +9,8 @@ To iiac-perf and zc-ring-x1. The cycle `docs: the family agent-files proposal` i
 one set of agent-files, `AGENTS.md`, `custom.md`, and `agent-data/*`, that any project can adopt
 as-is and customize through `custom.md`. We propose it as the family's set. The base is zc-ring-x1's
 set as landed 2026-08-26, and the cycle changed it as follows, each a rung on the cycle's bookmark
-`docs-the-family-agent-files-proposal`, the cycle-record in that bookmark's `TODO.md >
-## In Progress`:
+`docs-the-family-agent-files-proposal`, the cycle-record in that bookmark's
+`TODO.md > ## In Progress`:
 
 - The cycle protocol is stated once, in `AGENTS.md`, and `cycle-protocol.md` /
   `cycle-checklists.md` are gone. A rule is one line and a link, its mechanics in the agent-data

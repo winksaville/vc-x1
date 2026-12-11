@@ -849,6 +849,12 @@ alone, never rendered, a fair trade. It is a style and not a requirement, so `ch
 the links and fails on none, the count keeping the number in view while older text re-wraps as it
 is touched.
 
+A code span stays on one line (wink, 2026-12-11) for the same search, and because a wrapped span
+can be cut: CommonMark ends a paragraph at a line that starts a block, so a span whose second line
+opens `## ` or `<dir` renders its backtick as text, and four such spans were found in vc-x1's own
+records, two of them rendering a phantom `## In Progress` heading. The cut is a failure, the wrap a
+style count, as for links.
+
 ### Semicolons
 
 A touched file's conversion is paid in a penultimate rung (2026-09-05) rather than in the rung that

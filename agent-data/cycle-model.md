@@ -23,8 +23,8 @@ Who writes what:
 
 ## A ladder, mid-run
 
-The `config loader` cycle with its opening committed and its one work rung current, `TODO.md >
-## In Progress`:
+The `config loader` cycle with its opening committed and its one work rung current,
+`TODO.md > ## In Progress`:
 
 ```
 ## In Progress

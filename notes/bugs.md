@@ -343,11 +343,11 @@ insert / delete / reorder.
       deletes that chain, with #10 and #11.
 
 15. **`validate-anchors` mis-slugs a heading holding a code span.** GitHub strips the backticks
-    and keeps the text, so `### Support POR workspaces in \`push\`` anchors at
+    and keeps the text, so `` ### Support POR workspaces in `push` `` anchors at
     `#support-por-workspaces-in-push`, which is what
     [Markdown anchor links](../agent-data/notes.md#markdown-anchor-links) documents. The command
     drops a trailing span outright, offering `#support-por-workspaces-in`, and turns an interior
-    one into a hyphen per character, so `### A workspace anchor, so \`[repos]\` is shareable`
+    one into a hyphen per character, so `` ### A workspace anchor, so `[repos]` is shareable ``
     is reported as `#a-workspace-anchor-so-----------is-shareable`.
     - **Cost:** every correct link to such a heading is reported as a failure, so the command's
       output is noise wherever headings name code, and a reader who trusts it edits a working

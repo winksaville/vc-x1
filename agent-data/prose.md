@@ -120,6 +120,12 @@ after it going on along that line, and one longer than the width alone is the ex
 is. `check markdown` counts the links that span a line and fails on none
 ([why](rationale.md#line-widths)).
 
+A code span stays on one line too, its backticks and what is between them, one that does not fit
+starting the next line. A span that wraps renders, unless the line it wraps to starts a block, a
+heading, a list item, or an HTML tag, which cuts it, so its backtick shows as text and the rest
+renders as that block. `check markdown` fails on a cut span and counts the others, a style count as
+for links.
+
 ### Problem-first shape
 
 `## In Progress` cycle blocks, `## Todo` entries, and commit bodies use a sharper form of the same

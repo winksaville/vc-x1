@@ -1102,10 +1102,11 @@ span is code and one after a wrapped span is seen. Cross-file targets (`](other.
 counted but not resolved, since resolving one means slugging another file. Read-only, it prints
 each issue, then a summary that opens with their count, and exits non-zero when there is any.
 
-Beside the checks a style count, never a failure: a link whose text began on an earlier line, a
-`](` or `][` with no `[` of its own before it, which a search for the link's text misses. The rule
-it counts is [Line widths](./agent-data/prose.md#line-widths)', a style to strive for, so the
-summary says how many and `-v` names each.
+Beside the checks two style counts, never a failure: a link whose text began on an earlier line, a
+`](` or `][` with no `[` of its own before it, which a search for the link's text misses, and a
+code span whose backticks are on two lines, which a search for its text misses too. The rule they
+count is [Line widths](./agent-data/prose.md#line-widths)', a style to strive for, so the summary
+says how many and `-v` names each.
 
 With no path it checks the work-repo's tracked `.md`, so an ignored file is out, less what the
 workspace's `.vc-config.md` skips, a list of paths, a trailing `/` a directory, where a record
@@ -1127,9 +1128,9 @@ vc-x1 check markdown
 # checked, since the skip does not apply to a path named
 vc-x1 check markdown TODO.md notes/chores
 
-# -v adds per-file counts and each link that spans a line, -vv a
-# line per site (every link with how it resolved, every heading
-# with the slug it produced)
+# -v adds per-file counts and each link and code span that spans
+# a line, -vv a line per site (every link with how it resolved,
+# every heading with the slug it produced)
 vc-x1 -vv check markdown TODO.md
 ```
 
@@ -1137,7 +1138,7 @@ The summary counts links rather than files, so a pass says how much it covered a
 tally names what it did not:
 
 ```
-check markdown: 6 issue(s) found, 73 files, 335 link(s) checked, 365 cross-file skipped, 891 heading(s), 54 link(s) span a line
+check markdown: 0 issue(s) found, 60 files, 335 link(s) checked, 368 cross-file skipped, 866 heading(s), 54 link(s) and 192 code span(s) span a line
 ```
 
 A failing target names the nearest heading in the file when one is close enough to be worth
