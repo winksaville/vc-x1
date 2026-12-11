@@ -151,7 +151,9 @@ mod tests {
         );
         let pointer = short.lines().nth(1).unwrap_or_default();
         assert!(
-            pointer.contains("./Cargo.toml") && pointer.contains("xtask/README.md, Validation"),
+            pointer.contains("xtask/defaults.toml")
+                && pointer.contains("./Cargo.toml")
+                && pointer.contains("xtask/README.md"),
             "{short}"
         );
         assert!(

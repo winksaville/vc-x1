@@ -40,9 +40,8 @@ use crate::workspace::{LEVELS, Level, Workspace};
 #[derive(clap::Args, Debug)]
 #[command(
     about = "Run a validation level: smoke, fast, or full",
-    help_template = "{about-with-newline}Your own lists go in ./Cargo.toml: see \
-                     xtask/README.md, Validation.\n\n{usage-heading} {usage}\n\n\
-                     {all-args}{after-help}",
+    help_template = "{about-with-newline}Defaults: xtask/defaults.toml. Your own: ./Cargo.toml, \
+                     see xtask/README.md.\n\n{usage-heading} {usage}\n\n{all-args}{after-help}",
     arg_required_else_help = true
 )]
 pub struct Args {
@@ -189,8 +188,9 @@ pub fn listing(ws: &Workspace, manifest: &Path, profile: &str) -> String {
         "{} [workspace.metadata.xtask] sets {}\n",
         manifest.display(),
         match set.is_empty() {
-            true => "none of the validation's lists, so every level is xtask's default".to_string(),
-            false => format!("{}, the rest xtask's default", set.join(", ")),
+            true => "none of the validation's lists, so every level is xtask/defaults.toml's"
+                .to_string(),
+            false => format!("{}, the rest xtask/defaults.toml's", set.join(", ")),
         }
     );
     out.push_str(&format!(
@@ -350,7 +350,7 @@ mod tests {
         assert!(
             out.starts_with(
                 "/w/Cargo.toml [workspace.metadata.xtask] sets none of the validation's lists, \
-                 so every level is xtask's default\n"
+                 so every level is xtask/defaults.toml's\n"
             ),
             "{out}"
         );
@@ -387,7 +387,7 @@ mod tests {
             "dev",
         );
         assert!(
-            out.contains("sets validate-full, the rest xtask's default\n"),
+            out.contains("sets validate-full, the rest xtask/defaults.toml's\n"),
             "{out}"
         );
         assert!(

@@ -41,8 +41,9 @@ prints every command each level runs, in order, running nothing:
 | `fast` | before a diff is read | the smoke's list, then `validate-fast`, else `cargo test --bins` |
 | `full` | after a commit | `validate-full`, else fmt, clippy, and `cargo test -- --include-ignored` |
 
-- The defaults fit most workspaces, so a workspace sets a list only where it differs. A list set
-  replaces the default whole.
+- The defaults are [defaults.toml](defaults.toml), compiled into xtask, in the syntax a workspace's
+  `Cargo.toml` uses. They fit most workspaces, so a workspace sets a list only where it differs,
+  and a list set replaces the default whole.
 - The smoke is the few quick tests that start the binary, `tests/smoke.rs` by default, run at the
   end of a run of edits and first by the fast level, so a binary that fails to start is seen in a
   second, before the slower tests.
@@ -60,8 +61,10 @@ prints every command each level runs, in order, running nothing:
 
 ### Your own lists
 
-A level runs xtask's default unless the root `Cargo.toml` gives its list, `validate-smoke`,
-`validate-fast`, or `validate-full`, under `[workspace.metadata.xtask]`:
+A level runs xtask's default, from [defaults.toml](defaults.toml), unless the root `Cargo.toml`
+gives its list, `validate-smoke`, `validate-fast`, or `validate-full`, under
+`[workspace.metadata.xtask]`. A change starts by copying the level from `defaults.toml`, whose
+table is the same:
 
 ```toml
 [workspace.metadata.xtask]
@@ -82,9 +85,9 @@ validate-full = [
 - The fast level runs the smoke's list, given or default, before its own.
 - `cargo xtask validate list` prints each level's commands as they will run, the first line naming
   the lists the manifest sets, so a list is checked before it is run.
-- The three lists with their defaults, commented out under `[workspace.metadata.xtask]`, put the
-  defaults where they are changed, a list then uncommented and edited, as vc-x1's `Cargo.toml`
-  does. A copy of `xtask/` does not write them, the root `Cargo.toml` being the workspace's.
+- `defaults.toml` is the workspace's, brought by `vc-x1 xtask copy` with the rest of `xtask/` as a
+  base, and a workspace may change it, as it may any of `xtask/`. A later copy then names the change
+  as a local one, refused unless `--force`, which replaces it.
 
 ## Install
 

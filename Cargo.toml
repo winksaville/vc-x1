@@ -1,6 +1,6 @@
 [package]
 name = "vc-x1"
-version = "0.87.1-7"
+version = "0.87.1-8"
 edition = "2024"
 default-run = "vc-x1"
 
@@ -23,25 +23,14 @@ default-members = [".", "xtask"]
 # - version-check: on because xtask is developed here, so validate
 #   refuses a change to `xtask/` that does not raise xtask's version.
 # - validate-smoke, validate-fast, validate-full: each validation
-#   level's commands, `cargo xtask validate <level>`, shown below with
-#   their defaults, commented out. To change a level, uncomment its list
-#   and edit it: it replaces the default whole. A cargo command that
-#   builds is given the profile, dev unless --release or --profile NAME,
-#   so a list names none. `cargo xtask validate list` shows what each
-#   level runs, and README.md, "Your own validation lists", has the rest.
+#   level's commands, `cargo xtask validate <level>`, none set here, so
+#   each is xtask's default, in xtask/defaults.toml. To change a level,
+#   copy its list from that file to here and edit it: it replaces the
+#   default whole. A cargo command that builds is given the profile, so a
+#   list names none. `cargo xtask validate list` shows what each level
+#   runs, and README.md, "Your own validation lists", has the rest.
 [workspace.metadata.xtask]
 version-check = true
-# validate-smoke = [                  # default: tests/smoke.rs, if any
-#   ["cargo", "test", "--test", "smoke"],
-# ]
-# validate-fast = [                   # runs after the smoke's list
-#   ["cargo", "test", "--bins"],
-# ]
-# validate-full = [
-#   ["cargo", "fmt"],
-#   ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
-#   ["cargo", "test", "--", "--include-ignored"],
-# ]
 
 # The workspace's own tasks, `cargo xtask <name> [ARGS]`, the arguments
 # appended to the last command. `rehearse` runs every cycle shape, plan

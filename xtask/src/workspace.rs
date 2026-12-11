@@ -8,10 +8,11 @@
 //!   - `default-bin`: the binary a task takes when `--bin` names none.
 //!   - `validate-smoke`, `validate-fast`, and `validate-full`: each
 //!     [`Level`]'s commands, each an array of words, `"cargo"` the cargo
-//!     running the task, in place of the defaults: the test target
-//!     [`SMOKE_TEST`] when there is one, [`FAST`], and [`FULL`]. The
-//!     fast level runs the smoke's list before its own, and the profile
-//!     is the command's, `dev` by default.
+//!     running the task, in place of the defaults, [`DEFAULTS`],
+//!     `xtask/defaults.toml` in the same table, the smoke's used when
+//!     there is a test target [`SMOKE_TEST`]. The fast level runs the
+//!     smoke's list before its own, and the profile is the command's,
+//!     `dev` by default.
 //!   - The keys read before the levels, `validate` and the `profiles`
 //!     table, are refused naming what replaced them.
 //!   - `install-names`: a table of the name `install` gives each
@@ -31,25 +32,77 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use crate::util::{cargo, command, profile_dir};
 
-/// The default full validation, each element one command, every test
-/// run, an ignored one included, since a test left out of the full
-/// validation is a gap in it.
-pub const FULL: &[&[&str]] = &[
-    &["cargo", "fmt"],
-    &["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
-    &["cargo", "test", "--", "--include-ignored"],
-];
+/// The workspace's default validation lists, `xtask/defaults.toml`, compiled
+/// in: a `[workspace.metadata.xtask]` table in a `Cargo.toml`'s syntax,
+/// one list per level, so a workspace copies a level from it into its
+/// own `Cargo.toml` to change it.
+pub const DEFAULTS: &str = include_str!("../defaults.toml");
 
-/// The default fast validation, the binaries' unit tests alone.
-pub const FAST: &[&[&str]] = &[&["cargo", "test", "--bins"]];
-
-/// The test target the default smoke validation runs, `tests/smoke.rs`
-/// by cargo's convention, the few quick tests that start the binary.
-/// A workspace with none has no smoke commands, the pass's build alone.
+/// The test target whose presence uses the default smoke list,
+/// `tests/smoke.rs` by cargo's convention, the few quick tests that
+/// start the binary. A workspace with none has no smoke commands, the
+/// pass's build alone.
 pub const SMOKE_TEST: &str = "smoke";
+
+/// The level's list in [`DEFAULTS`], parsed once.
+pub fn default_validation(level: Level) -> Vec<Vec<String>> {
+    static PARSED: OnceLock<BTreeMap<String, Vec<Vec<String>>>> = OnceLock::new();
+    let parsed = PARSED.get_or_init(|| {
+        // OK: defaults.toml is compiled in, and a test parses it, so a
+        // malformed one fails the validation before it ships.
+        parse_defaults(DEFAULTS).expect("xtask/defaults.toml parses")
+    });
+    parsed.get(&level.list_key()).cloned().unwrap_or_default()
+}
+
+/// The lists of a defaults file's `[workspace.metadata.xtask]`, each
+/// level's key required and checked as a workspace's list is.
+fn parse_defaults(text: &str) -> Result<BTreeMap<String, Vec<Vec<String>>>, String> {
+    let doc: toml_edit::DocumentMut = text
+        .parse()
+        .map_err(|e| format!("xtask/defaults.toml: {e}"))?;
+    let table = doc["workspace"]["metadata"]["xtask"].clone();
+    let json = to_json(&table);
+    LEVELS
+        .iter()
+        .map(|level| {
+            let key = level.list_key();
+            match commands(&json[&key], &key)? {
+                Some(lists) => Ok((key, lists)),
+                None => Err(format!("xtask/defaults.toml gives no {key}")),
+            }
+        })
+        .collect()
+}
+
+/// A TOML item as JSON, the form the settings are read in: strings,
+/// numbers, booleans, arrays, and tables, anything else null.
+fn to_json(item: &toml_edit::Item) -> serde_json::Value {
+    use serde_json::Value as J;
+    fn value(v: &toml_edit::Value) -> J {
+        match v {
+            toml_edit::Value::String(s) => J::String(s.value().clone()),
+            toml_edit::Value::Integer(i) => J::from(*i.value()),
+            toml_edit::Value::Boolean(b) => J::Bool(*b.value()),
+            toml_edit::Value::Array(a) => J::Array(a.iter().map(value).collect()),
+            toml_edit::Value::InlineTable(t) => {
+                J::Object(t.iter().map(|(k, v)| (k.to_string(), value(v))).collect())
+            }
+            _ => J::Null,
+        }
+    }
+    match item {
+        toml_edit::Item::Value(v) => value(v),
+        toml_edit::Item::Table(t) => {
+            J::Object(t.iter().map(|(k, i)| (k.to_string(), to_json(i))).collect())
+        }
+        _ => J::Null,
+    }
+}
 
 /// Every level, in the order `validate list` prints them, quickest
 /// first.
@@ -309,23 +362,19 @@ impl Workspace {
         lists
     }
 
-    /// The level's own list, the workspace's when it gives one, else the
-    /// default: the test target [`SMOKE_TEST`] for the smoke, when there
-    /// is one, [`FAST`], and [`FULL`].
+    /// The level's own list, the workspace's when it gives one, else
+    /// [`DEFAULTS`]', the smoke's only when there is a test target
+    /// [`SMOKE_TEST`].
     pub fn own_validation(&self, level: Level) -> Vec<Vec<String>> {
-        let smoke: &[&[&str]] = &[&["cargo", "test", "--test", SMOKE_TEST]];
-        let (given, default) = match level {
-            Level::Smoke if self.smoke_test => (&self.validate_smoke, smoke),
-            Level::Smoke => (&self.validate_smoke, &[][..]),
-            Level::Fast => (&self.validate_fast, FAST),
-            Level::Full => (&self.validate_full, FULL),
+        let given = match level {
+            Level::Smoke => &self.validate_smoke,
+            Level::Fast => &self.validate_fast,
+            Level::Full => &self.validate_full,
         };
-        match given {
-            Some(lists) => lists.clone(),
-            None => default
-                .iter()
-                .map(|words| words.iter().map(|w| w.to_string()).collect())
-                .collect(),
+        match (given, level) {
+            (Some(lists), _) => lists.clone(),
+            (None, Level::Smoke) if !self.smoke_test => Vec::new(),
+            (None, level) => default_validation(level),
         }
     }
 
@@ -554,6 +603,45 @@ mod tests {
 
     /// The validation is the workspace's when given, else the defaults,
     /// and a malformed list is refused naming its key.
+    /// The compiled-in defaults parse, each level's list as it was a
+    /// constant, and the same text in a workspace's `Cargo.toml` gives
+    /// the same lists, so a level copied from the file runs as it did.
+    #[test]
+    fn the_defaults_file_holds_each_levels_list() {
+        assert_eq!(
+            default_validation(Level::Smoke),
+            [["cargo", "test", "--test", "smoke"]]
+        );
+        assert_eq!(
+            default_validation(Level::Fast),
+            [["cargo", "test", "--bins"]]
+        );
+        assert_eq!(
+            default_validation(Level::Full),
+            [
+                vec!["cargo", "fmt"],
+                vec!["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
+                vec!["cargo", "test", "--", "--include-ignored"],
+            ]
+        );
+    }
+
+    /// A defaults file missing a level, or giving one that is no list
+    /// of commands, is refused naming the key.
+    #[test]
+    fn a_defaults_file_without_a_level_is_refused() {
+        let missing = "[workspace.metadata.xtask]\nvalidate-fast = [[\"cargo\", \"test\"]]\n";
+        let e = parse_defaults(missing).unwrap_err();
+        assert!(e.contains("validate-smoke"), "{e}");
+        let bad = "[workspace.metadata.xtask]\nvalidate-smoke = []\nvalidate-fast = [[\"a\"]]\n\
+                   validate-full = [[\"a\"]]\n";
+        let e = parse_defaults(bad).unwrap_err();
+        assert!(
+            e.contains("validate-smoke is not a list of commands"),
+            "{e}"
+        );
+    }
+
     #[test]
     fn the_validation_is_the_workspaces_or_the_defaults() {
         let ws = |xtask| {

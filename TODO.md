@@ -335,6 +335,23 @@ second copy nothing keeps in step, becomes a pointer to the file, and the README
 name it (wink, 2026-12-11). A personal layer between them is a Todo, **feat: validation defaults
 of your own, for every project**.
 
+What it changed:
+
+- `xtask/defaults.toml` holds the three lists under `[workspace.metadata.xtask]`, each level with
+  a comment saying when it runs, and xtask reads it by `include_str!`, parsed once, through the
+  same check a workspace's list gets, the constants `FULL` and `FAST` gone. `SMOKE_TEST` stays,
+  the test target whose presence uses the smoke's default.
+- Tests parse the compiled-in file, each level's list as it was, and refuse a file missing a level
+  or giving a bad list, so a malformed `defaults.toml` fails the validation, not a run.
+- `validate -h` opens "Defaults: xtask/defaults.toml. Your own: ./Cargo.toml, see
+  xtask/README.md.", and `validate list`'s first line names the file for the levels not set.
+- vc-x1's `Cargo.toml` drops its commented copy of the lists, saying where they are and how a
+  level is changed, and both READMEs point at the file, a change starting by copying a level from
+  it. xtask stays 0.4.0, the cycle's raise.
+- The file is the workspace's, not xtask's alone: `xtask copy` brings it as a base, and a workspace
+  may change it, as it may any of `xtask/`, one holding C code building and testing that too (wink,
+  2026-12-11).
+
 ##### fix: check markdown reads the tracked files
 
 The default set is the work-repo's tracked `.md` files, not a walk of the directory, so an ignored
@@ -347,6 +364,12 @@ The files are named by positional paths in place of `--file`, so a shell's glob 
 `notes/chores/*`, and a directory is walked for its `.md`, `notes/chores`. A path named is checked
 whatever is ignored or skipped, which is how frozen history is read, and only the default set
 filters (wink, 2026-12-11).
+A fence closes as CommonMark closes it, on a line of its opening character, at least as long, with
+nothing after it, `~~~` a fence too, in both readers: `check markdown`, which toggled at any three
+backticks, so a `toml` example inside a ````` ````markdown ````` fence read its lines as prose, and
+`src/md_fence.rs`, the config reader, which closed the outer fence at the example's end, so the
+`toml` fence after it was swallowed and its settings silently dropped. `check markdown` uses
+`md_fence.rs`'s rule, one copy, each reader with a test of a nested example (wink, 2026-12-11).
 
 ##### docs: a code span stays on one line
 
@@ -367,6 +390,11 @@ The four entries whose subject is gone are deleted, each named in this subsectio
 ##### chore: retirements, help, and code spans closing
 
 Closing out the cycle.
+
+To decide here: whether the agent-files version is bumped. The set changed in `code.md`,
+`prose.md`, `rationale.md`, and `AGENTS.md`, outside a proposal cycle. A bump to `v0.3.2` needs
+`AGENTS.md`'s "until v0.3.2 retires it" reworded, and leaving `v0.3.1` is reasonable, since only
+vc-x1 and its test repos carry it (wink, 2026-12-11).
 
 ## Waiting
 
@@ -434,6 +462,45 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
+
+### feat: init writes the config a table at a time
+
+(wink + agent, 2026-12-11, from **chore: retirements, help, and code spans**.) `vc-x1 init` writes
+`.vc-config.md` as one large `toml` fence, `[repos]` and every other key commented inside it, so a
+reader scrolls a block of TOML comments to find a setting and its documentation is a link away.
+The reader already joins every `toml` fence in document order (`src/config_md.rs`), so the file
+can be an entry per table, each its prose and then its own fence.
+
+- An entry per table, not per key: TOML refuses a table declared twice, so two fences each
+  opening `[agent-files.copy]`, its `dir` and its `custom`, would not parse, commented keys or not.
+  Each fence opens with its table's header, so a key uncommented captures nothing of another table.
+- Each entry: the table as a heading, then per key its one-line doc, a line of its own, and under
+  it a list, its default and its reference, then the fence, the header and the keys commented. The
+  list is indented at most three spaces past the doc line, so it starts a list rather than
+  continuing the paragraph, which would run the lines together when rendered (wink, 2026-12-11):
+
+  ## [squash-push]
+
+  yes: Default for squash-push: act without asking once the precheck found work
+    - default: true
+    - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
+
+  ```toml
+  [squash-push]
+  # yes = true
+  ```
+
+- Each reference is a clickable markdown link, rendered, that takes the reader to the key's entry
+  in `vc-config.md`, never a URL to copy and paste, so it sits in the prose, since a link inside a
+  fence is text. Its target is `blob/HEAD/vc-config.md#<anchor>`, the base `VC_X1_REFERENCE_BASE`
+  the help's links use, and a test checks each anchor is a heading of `vc-config.md`, as
+  `check config` resolves a config's `vc-config.md#<anchor>` links (wink, 2026-12-11).
+- The layout is `vc-config-model.md`'s, a fence per table, so `init` reuses its renderer, and the
+  intro says the fences, plural, are the configuration. The comment on `render_vc_config` that
+  chose one fence, "a document of empty fences", goes: no fence is empty, each holding its header.
+- A "used by" line is left out: the schema records each key's doc and reference, not the commands
+  reading it, and the doc says it, "Default for squash-push: ...".
+- A test parses a generated file of each role, the carrier reading it as the one-fence file was.
 
 ### feat: install places a validated dirty dev build
 

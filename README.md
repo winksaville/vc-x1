@@ -788,15 +788,15 @@ vc-x1 xtask copy --from ../vc-x1           # copy, wire, and leave it uncommitte
 `cargo xtask validate <level>` runs a level's list of commands, in `dev` unless `--release` or
 `--profile NAME`, and `cargo xtask validate list` prints every command each level runs:
 
-| Level | When | Its default list |
+| Level | When | Its default list, from [xtask/defaults.toml](xtask/defaults.toml) |
 |---|---|---|
 | `smoke` | at the end of a run of edits | `cargo test --test smoke`, when there is a `tests/smoke.rs` |
 | `fast` | before a diff is read | the smoke's list, then `cargo test --bins` |
 | `full` | after a commit, and with `--release` before a release | `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test -- --include-ignored` |
 
 A project changes a level by giving its list in the root `Cargo.toml`, `validate-smoke`,
-`validate-fast`, or `validate-full`, under `[workspace.metadata.xtask]`. vc-x1's `Cargo.toml` holds
-the three with their defaults, commented out, so a change starts by uncommenting one:
+`validate-fast`, or `validate-full`, under `[workspace.metadata.xtask]`, the table
+`xtask/defaults.toml` holds the defaults in, so a change starts by copying a level from it:
 
 ```toml
 [workspace.metadata.xtask]
@@ -817,7 +817,7 @@ validate-full = [
 
 How a level runs, what it keeps for `install`, and the rest are in
 [xtask/README.md](xtask/README.md#validation), and the code in
-[xtask/src/tasks/validate.rs](xtask/src/tasks/validate.rs), the defaults in
+[xtask/src/tasks/validate.rs](xtask/src/tasks/validate.rs) and
 [xtask/src/workspace.rs](xtask/src/workspace.rs).
 
 ### agent-session
