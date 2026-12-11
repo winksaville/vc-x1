@@ -81,17 +81,24 @@ The `[xtask]` table
 dir = "../vc-x1"
 ```
 
+The `[check.markdown]` table
+- skip: Paths check markdown leaves out of its default set, a trailing / a directory [[16]]
+```toml
+[check.markdown]
+skip = ["notes/chores/", "notes/done.md"]
+```
+
 The `[squash-push]` table
-- yes: Default for squash-push: act without asking once the precheck found work [[16]]
+- yes: Default for squash-push: act without asking once the precheck found work [[17]]
 ```toml
 [squash-push]
 yes = true
 ```
 
 The `[version]` table
-- file: The file holding the version, whose change a work commit is checked for [[17]]
-- pattern: What the version's line starts with, in `version.file` [[18]]
-- bump: The command that sets the version, `{ver}` the version given [[19]]
+- file: The file holding the version, whose change a work commit is checked for [[18]]
+- pattern: What the version's line starts with, in `version.file` [[19]]
+- bump: The command that sets the version, `{ver}` the version given [[20]]
 ```toml
 [version]
 file = "Cargo.toml"
@@ -100,14 +107,14 @@ bump = "cargo xtask bump {ver}"
 ```
 
 The `[opening]` table
-- body: The opening commit's default body, `{title}` the cycle title [[20]]
+- body: The opening commit's default body, `{title}` the cycle title [[21]]
 ```toml
 [opening]
 body = "Opens the cycle {title}."
 ```
 
 The `[closing]` table
-- body: The closing commit's default body, `{title}` the cycle title [[21]]
+- body: The closing commit's default body, `{title}` the cycle title [[22]]
 ```toml
 [closing]
 body = "Closes the cycle {title}."
@@ -115,7 +122,7 @@ body = "Closes the cycle {title}."
 
 The `[test]` table
 - fixtures: Directory of the acceptance-test fixtures, one dual workspace per name, read by `cargo
-  test` [[22]]
+  test` [[23]]
 ```toml
 [test]
 fixtures = ".fixtures"
@@ -138,10 +145,11 @@ fixtures = ".fixtures"
 [13]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filescopydir
 [14]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filescopycustom
 [15]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#xtaskdir
-[16]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes
-[17]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionfile
-[18]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionpattern
-[19]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionbump
-[20]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#openingbody
-[21]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#closingbody
-[22]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#testfixtures
+[16]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#checkmarkdownskip
+[17]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes
+[18]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionfile
+[19]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionpattern
+[20]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionbump
+[21]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#openingbody
+[22]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#closingbody
+[23]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#testfixtures

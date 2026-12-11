@@ -366,6 +366,23 @@ pub fn tree_of(repo: &Path, rev: &str) -> Result<String> {
         .collect())
 }
 
+/// The files the one commit `rev` holds, each a path relative to the
+/// repo root, `@` snapshotting the working copy first, as jj's own
+/// `file list` does, so a new file not yet committed is listed and an
+/// ignored one is not.
+pub fn files_of(repo: &Path, rev: &str) -> Result<Vec<String>> {
+    let commits = commits_of(repo, rev)?;
+    let [commit] = commits.as_slice() else {
+        return Err(format!("'{rev}' names {} commits, and one is read", commits.len()).into());
+    };
+    let mut out = Vec::new();
+    for (path, value) in futures::executor::block_on_stream(commit.tree().entries()) {
+        value?;
+        out.push(path.as_internal_file_string().to_string());
+    }
+    Ok(out)
+}
+
 /// The full commit id of `rev`.
 pub fn cid_of(repo: &Path, rev: &str) -> Result<String> {
     Ok(commits_of(repo, rev)?

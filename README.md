@@ -297,7 +297,7 @@ vc-x1 fix-desc [OPTS]                     # Fix commit descriptions (dry-run def
 vc-x1 check todo [--file F]               # Check todo-file entry numbering
 vc-x1 fix-todo [--file F]                 # Renumber todo file (dry-run default)
 vc-x1 check config [OPTS]                 # Check the config files against the schema
-vc-x1 check markdown [OPTS]               # Check a markdown file's links and code spans
+vc-x1 check markdown [PATH]...            # Check a markdown file's links and code spans
 vc-x1 check agent [OPTS]                  # Check the agent repo is published
 vc-x1 config [OPTS]                       # Print the settable config keys
 vc-x1 clone FROM [--name N] [OPTS]       # Clone a project, dual or with -s por plain
@@ -1107,18 +1107,30 @@ Beside the checks a style count, never a failure: a link whose text began on an 
 it counts is [Line widths](./agent-data/prose.md#line-widths)', a style to strive for, so the
 summary says how many and `-v` names each.
 
+With no path it checks the work-repo's tracked `.md`, so an ignored file is out, less what the
+workspace's `.vc-config.md` skips, a list of paths, a trailing `/` a directory, where a record
+nothing may fix, frozen history, is named:
+
+```toml
+[check.markdown]
+skip = ["notes/chores/", "notes/done.md"]
 ```
-# Every markdown record in the workspace
+
+Absent, nothing is skipped. A path named on the command line is checked whatever the skip says, a
+directory walked for its `.md`.
+
+```
+# The work-repo's tracked markdown, less the skip
 vc-x1 check markdown
 
-# Specific files, which is also how the frozen history is checked,
-# since notes/chores/ and notes/done.md are out of the default set
-vc-x1 check markdown --file TODO.md --file notes/bugs.md
+# Files and directories, which is also how the frozen history is
+# checked, since the skip does not apply to a path named
+vc-x1 check markdown TODO.md notes/chores
 
 # -v adds per-file counts and each link that spans a line, -vv a
 # line per site (every link with how it resolved, every heading
 # with the slug it produced)
-vc-x1 -vv check markdown --file TODO.md
+vc-x1 -vv check markdown TODO.md
 ```
 
 The summary counts links rather than files, so a pass says how much it covered and the cross-file

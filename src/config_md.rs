@@ -380,6 +380,18 @@ col-width = 68
     }
 
     #[test]
+    fn a_toml_example_inside_a_longer_fence_is_illustration() {
+        // The example's own fence is the outer fence's content, and the
+        // real fence after it is read, not swallowed by a phantom fence.
+        let doc = "````markdown\n```toml\nexample = \"no\"\n```\n````\n\
+                   ```toml\nk = \"v\"\n```\n~~~toml\nt = \"w\"\n~~~\n";
+        let map = toml_simple::toml_parse(&md_to_toml(doc).unwrap());
+        assert!(!map.contains_key("example"), "{map:?}");
+        assert!(map.contains_key("k"), "{map:?}");
+        assert!(map.contains_key("t"), "a tilde fence is a fence: {map:?}");
+    }
+
+    #[test]
     fn non_toml_fences_are_illustration() {
         let doc = "```\nignored = \"yes\"\n```\n```sh\nexport X=1\n```\n```toml\nk = \"v\"\n```\n";
         let map = toml_simple::toml_parse(&md_to_toml(doc).unwrap());

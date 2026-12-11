@@ -42,23 +42,23 @@ use crate::subcommand::SubcommandRunner;
 /// Clap-derived args for `check markdown`.
 #[derive(Args, Debug)]
 pub struct CheckMarkdownArgs {
-    /// Repeatable: a markdown file to check. Default: every tracked
-    /// `.md` in the workspace, excluding the agent repo and build
-    /// output.
-    #[arg(long = "file", value_name = "PATH")]
-    pub files: Vec<PathBuf>,
+    /// Markdown files or directories to check, a directory's `.md`
+    /// walked [default: the work-repo's tracked `.md`, less
+    /// `check.markdown.skip`]
+    #[arg(value_name = "PATH")]
+    pub paths: Vec<PathBuf>,
 }
 
 /// Inputs to the check markdown op, flat, owned, clap-free.
 pub struct CheckMarkdownParams {
-    pub files: Vec<PathBuf>,
+    pub paths: Vec<PathBuf>,
 }
 
 impl From<&CheckMarkdownArgs> for CheckMarkdownParams {
     /// Convert clap-derived args into the flat params (total).
     fn from(a: &CheckMarkdownArgs) -> Self {
         Self {
-            files: a.files.clone(),
+            paths: a.paths.clone(),
         }
     }
 }
@@ -139,8 +139,7 @@ fn starts_block(line: &str) -> bool {
         || is_ordered
         || is_break
         || t.starts_with('>')
-        || t.starts_with("```")
-        || t.starts_with("~~~")
+        || crate::md_fence::fence_open(t).is_some()
         || t.starts_with('|')
         || opens_html_block(t)
 }
@@ -322,10 +321,12 @@ fn prose_lines(content: &str) -> (Vec<String>, Vec<Finding>) {
     let mut i = 0;
     while i < raw.len() {
         let line = raw[i];
-        if line.trim_start().starts_with("```") {
+        if let Some(open) = crate::md_fence::fence_open(line) {
+            // Only a line of the opener's character, as long or longer,
+            // closes it, so an example's shorter fence inside is code.
             out.push(String::new());
             i += 1;
-            while i < raw.len() && !raw[i].trim_start().starts_with("```") {
+            while i < raw.len() && !crate::md_fence::fence_closes(raw[i], &open) {
                 out.push(String::new());
                 i += 1;
             }
@@ -734,47 +735,68 @@ pub fn analyze(content: &str) -> Report {
     }
 }
 
-/// Directories the default set never descends into.
+/// The default set: the work-repo's tracked `.md` files, those the
+/// workspace's `check.markdown.skip` names left out, a path ending `/`
+/// skipping a directory and everything under it.
 ///
-/// Build output and the two repo internals hold no records, and
-/// `.claude` is the agent repo, whose session data is a journal
-/// rather than a record. `notes/chores` is frozen history, which
-/// nothing edits, so a finding there names a file no commit may
-/// touch ([Frozen
-/// history](../agent-data/notes.md#frozen-history-chores-and-done)).
-const SKIP_DIRS: &[&str] = &["target", ".git", ".jj", ".claude", "tmp", "chores"];
+/// Tracked, so an ignored file, a fixture or a scratch file, and the
+/// agent repo, a repo of its own wherever the config puts it, are out,
+/// and nothing about the layout is compiled in.
+fn default_files(root: &Path) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
+    let skip = match crate::config_md::load(root)? {
+        Some(cfg) => {
+            crate::toml_simple::toml_get_list(&cfg.map, "check.markdown.skip")?.unwrap_or_default()
+        }
+        None => Vec::new(),
+    };
+    let mut out: Vec<PathBuf> = crate::jj::files_of(root, "@")?
+        .into_iter()
+        .filter(|f| f.ends_with(".md") && !skipped(f, &skip))
+        .map(|f| root.join(f))
+        .collect();
+    out.sort();
+    Ok(out)
+}
 
-/// Files the default set skips for the same frozen-history reason
-/// as `notes/chores`.
-const SKIP_FILES: &[&str] = &["done.md"];
+/// Whether `file`, relative to the workspace root, is one `skip` names:
+/// the same path, or under one ending `/`.
+fn skipped(file: &str, skip: &[String]) -> bool {
+    skip.iter().any(|s| match s.strip_suffix('/') {
+        Some(dir) => file.starts_with(&format!("{dir}/")),
+        None => file == s,
+    })
+}
 
-/// Markdown files to check when the caller named none: every `.md`
-/// under `root` that a commit may still edit.
-///
-/// Naming a file explicitly checks it regardless, which is how the
-/// frozen history is read when someone wants it.
-fn default_files(root: &Path) -> Vec<PathBuf> {
+/// The files the paths named: a file as given, a directory walked for
+/// its `.md`, `.git` and `.jj` aside, nothing skipped, since a path
+/// named asks for it, frozen history included.
+fn named_files(paths: &[PathBuf]) -> Vec<PathBuf> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
             return;
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
             if path.is_dir() {
-                if SKIP_DIRS.contains(&name.as_ref()) {
-                    continue;
+                if !matches!(entry.file_name().to_str(), Some(".git" | ".jj")) {
+                    walk(&path, out);
                 }
-                walk(&path, out);
-            } else if name.ends_with(".md") && !SKIP_FILES.contains(&name.as_ref()) {
+            } else if path.extension().is_some_and(|e| e == "md") {
                 out.push(path);
             }
         }
     }
     let mut out = Vec::new();
-    walk(root, &mut out);
-    out.sort();
+    for path in paths {
+        if path.is_dir() {
+            let mut found = Vec::new();
+            walk(path, &mut found);
+            found.sort();
+            out.extend(found);
+        } else {
+            out.push(path.clone());
+        }
+    }
     out
 }
 
@@ -790,12 +812,12 @@ pub fn check_markdown(
     params: &CheckMarkdownParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
     debug!("check markdown: enter");
-    let files = if params.files.is_empty() {
+    let files = if params.paths.is_empty() {
         let root = crate::common::find_workspace_root()
-            .ok_or("not inside a workspace: name the files to check")?;
-        default_files(&root)
+            .ok_or("not inside a workspace: name the paths to check")?;
+        default_files(&root)?
     } else {
-        params.files.clone()
+        named_files(&params.paths)
     };
 
     let mut total = Counts::default();
@@ -910,6 +932,54 @@ mod tests {
         assert!(
             findings("- one `two\n  three` four\n").is_empty(),
             "a continuation"
+        );
+    }
+
+    /// A skip names a file exactly, or a directory, ending `/`, and
+    /// everything under it, never a file that only shares its prefix.
+    #[test]
+    fn a_skip_names_a_file_or_a_directory() {
+        let skip = ["notes/chores/".to_string(), "notes/done.md".to_string()];
+        assert!(skipped("notes/done.md", &skip));
+        assert!(skipped("notes/chores/chores-01.md", &skip));
+        assert!(skipped("notes/chores/sub/x.md", &skip));
+        assert!(!skipped("notes/done.md.bak", &skip));
+        assert!(!skipped("notes/chores-index.md", &skip));
+        assert!(!skipped("notes/bugs.md", &skip));
+        assert!(!skipped("x.md", &[]));
+    }
+
+    /// A named directory is walked for its `.md`, sorted, `.jj` and
+    /// `.git` aside, and a named file is taken as given.
+    #[test]
+    fn a_named_directory_is_walked_for_its_markdown() {
+        let dir = crate::test_tmp_root::resolve_tmp_root().join("vc_x1_check_markdown_walk");
+        let _ = std::fs::remove_dir_all(&dir);
+        for f in ["b.md", "a.md", "c.txt", "sub/d.md", ".jj/e.md", ".git/f.md"] {
+            let p = dir.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, "# x\n").unwrap();
+        }
+        let named = dir.join("c.txt");
+        let got: Vec<String> = named_files(&[dir.clone(), named])
+            .iter()
+            .map(|p| p.strip_prefix(&dir).unwrap().display().to_string())
+            .collect();
+        assert_eq!(got, ["a.md", "b.md", "sub/d.md", "c.txt"]);
+    }
+
+    /// A fence closes only at a run of its character at least as long,
+    /// so an example's shorter fence inside is code: its heading and
+    /// its link are not the file's, and the prose after it is read.
+    #[test]
+    fn a_fence_inside_a_longer_fence_is_code() {
+        let md = "# A\n\n````markdown\n## A\n```toml\n[x](#nowhere)\n```\n````\n\n\
+                  See [a](#a) [[1]].\n\n~~~\n[[2]]\n~~~\n\n[1]: #a\n";
+        assert!(findings(md).is_empty(), "{:?}", findings(md));
+        assert_eq!(
+            analyze(md).counts.headings,
+            1,
+            "the example's heading is code"
         );
     }
 

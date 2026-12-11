@@ -371,6 +371,18 @@ backticks, so a `toml` example inside a ````` ````markdown ````` fence read its 
 `toml` fence after it was swallowed and its settings silently dropped. `check markdown` uses
 `md_fence.rs`'s rule, one copy, each reader with a test of a nested example (wink, 2026-12-11).
 
+- The default set is `jj`'s file list of the work `@`, its `.md`, less `check.markdown.skip`, a new
+  `str-list` key in `vc-config.md`, the model regenerated, and vc-x1's `.vc-config.md` sets
+  `notes/chores/` and `notes/done.md`. The names compiled in are gone.
+- `check markdown [PATH]...` takes files and directories, a directory walked for its `.md`, `.jj`
+  and `.git` aside, nothing skipped for a path named, and `--file` is gone. The help and README's
+  section say so, README showing the table.
+- `md_fence.rs` gives `fence_open` and `fence_closes`, CommonMark's rule, backticks or tildes, a
+  closing at least as long with nothing after it, and both readers use them, each with a test of a
+  `toml` example inside a longer fence.
+- Over the work-repo the check finds 5 issues, the cut spans and duplicate `#summary` the next rung
+  fixes, `.fixtures/`'s duplicate `#todo` gone with the untracked files.
+
 ##### docs: a code span stays on one line
 
 `agent-data/prose.md` states it beside the link rule, `check markdown` counts the spans that wrap,
@@ -761,9 +773,9 @@ and the `validate-*` commands are one `validate`. 0.80.6 went the other way, `co
   hyphenated name, and a required value is a positional when practical, from **feat: every
   required argument is a positional**. A command that departs from it is named there with why.
 - **Open**, from the same entry: `commit --title --body`, kept two flags, looked at again,
-  positionals if practical, and an optional value's form, `check markdown` and `check todo` taking
-  their file as `--file`, so the section says when an optional value is a flag and when a
-  positional.
+  positionals if practical, and an optional value's form, `check todo` taking its file as
+  `--file` and `check markdown` its paths as positionals since **fix: check markdown reads the
+  tracked files**, so the section says when an optional value is a flag and when a positional.
 
 ### Do bookmark's and push's scope defaults agree
 
@@ -5282,8 +5294,8 @@ own registration script and a test, and `completions` a `--shell` choosing one.
 markdown`, `check anchors` until 0.87.1, fails on this workspace with 4 problems, none from that
 cycle, and no validation runs it, so nothing noticed.
 
-- `.fixtures/dr-1/TODO.md:7`, a duplicate `#todo` heading. `.fixtures/` is gitignored, a test's
-  leftover, so the fix is likely that `check markdown` skips what the repo ignores, not an edit.
+- `.fixtures/dr-1/TODO.md:7`, a duplicate `#todo` heading, gone since **fix: check markdown reads
+  the tracked files**, the default set being the tracked `.md`.
 - `notes/design-cli/por-dual-parity-audit.md`: a duplicate `#summary` at 489, first at 295, and
   `[1]` at 1194 defined but never cited.
 - `vc-config-model.md:194`: `[30]` defined but never cited.

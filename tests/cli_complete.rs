@@ -50,7 +50,7 @@ fn path_arguments_complete() {
         (&["config", "--file", "no"], "notes.md"),
         (&["check", "config", "--file", "no"], "notes.md"),
         // Already a `PathBuf`, so it completed before the hints.
-        (&["check", "markdown", "--file", "no"], "notes.md"),
+        (&["check", "markdown", "no"], "notes.md"),
     ];
     for (args, want) in cases {
         let got = complete(&fx, &dir, args);

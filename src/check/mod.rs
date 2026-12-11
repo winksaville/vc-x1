@@ -70,7 +70,11 @@ pub enum CheckCommand {
         slug to one anchor, and no code span is cut off by a line that\n\
         starts a block. Cross-file targets are skipped. Read-only, it\n\
         prints each issue, then a summary opening with their count, and\n\
-        exits non-zero when there is any. With no FILE, checks every `.md` in the workspace."
+        exits non-zero when there is any.\n\n\
+        With no PATH, checks the work-repo's tracked `.md`, less the\n\
+        paths `[check.markdown] skip` names in `.vc-config.md`. A PATH\n\
+        named is checked whatever the skip says, a directory walked\n\
+        for its `.md`."
     )]
     Markdown(markdown::CheckMarkdownArgs),
 
