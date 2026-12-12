@@ -46,8 +46,8 @@ One renderer, the entry per table `init` writes today, makes all three, every ke
 
 - A key `init` sets is active. Every other is commented, at its default, or at its example under an
   `example:` line when it has no default.
-- The model is the file `init` writes for the work side, at sample values and under an intro of its
-  own, so a new config and the model differ only in the intro and the values `init` set.
+- The model is the file `init` writes for the work-repo, at sample values, so a new config and the
+  model differ only in the line naming the file and the values `init` set.
 - `vc-x1 config` prints the same entries for a markdown config, and keeps its `#` lines for a TOML
   one.
 - This repo's own two configs are put in the form by hand, their prose kept.
@@ -56,8 +56,8 @@ One renderer, the entry per table `init` writes today, makes all three, every ke
 
 With the cycle's build, in scratch workspaces:
 
-- A dual `init`'s work config and `vc-config-model.md`, from their first `## [` on, differ only in
-  the `agent-repo` value.
+- A dual `init`'s work config and `vc-config-model.md` differ only in the line naming the file and the
+  `agent-repo` value.
 - `vc-x1 config -s work` and `-s agent`, run in that workspace, print the entries its two files
   hold, and `config --file` on a `.toml` path prints what it does at 0.87.3, its version line aside.
 - `check config` finds nothing in the work, agent, and plain-repo files as written, nor with every
@@ -95,11 +95,11 @@ With the cycle's build, in scratch workspaces:
   is the job of
   [feat: config update brings a config up to date](#feat-config-update-brings-a-config-up-to-date),
   and these are its first use.
-- A work side's file goes from about 90 lines to about 200 (wink, 2026-12-12, every key and not only
+- A work-repo's file goes from about 90 lines to about 200 (wink, 2026-12-12, every key and not only
   those with a default).
 - The url is written inside the link's parentheses, which a terminal may take as part of the url.
-  The check is wink's, best made now on `../t2/.vc-config.md`. If it fails, the line becomes
-  `- reference: https://...`, bare.
+  wink opened links from `cat` of `../t2` and `../t5`'s `.vc-config.md` and they are fine
+  (2026-12-13), so the form stays.
 
 #### Rungs
 
@@ -113,8 +113,28 @@ Todo entry moved into this block.
 ##### feat: init and the model share one renderer
 
 The model and `init` write one schema in two shapes, and `init` leaves out the keys with no default.
-The entry renderer moves to `src/config_md.rs` and writes every key the side may hold, and the
-model is made by it, with its tests, its committed file, and the README's section.
+The entry renderer moves to `src/config_md.rs` and writes every key a repo's config may hold,
+and the model is made by it, with its tests, its committed file, and the README's section.
+
+* The model and a new config could not be compared, two renderers writing one schema.
+  - `config_md::render_entries` takes which keys the file may hold and the value it sets for each, so
+    it knows no role, and `init` and the model each call it. The model is the work config `init`
+    writes at sample values, which a test holds it to.
+  - The two share their intro, how the file is read and where its documentation is, and differ in the
+    one line naming the file.
+  - `[repos]` and `[remote]` come first by name rather than by being set, so a plain repo's file and
+    a dual one's are in one order.
+* A key with no default was shown nowhere in a new workspace.
+  - Each repo's config shows every key it may hold, one with no default at its example and under an
+    `example:` line. A key the file sets shows no example, its own value being one.
+  - The intro says such a key is unset while commented, where one with a default takes it.
+* A plain repo's file now has `[repos] agent` and `[remote]` commented, which `init --adopt` edits.
+  - It sets each key in the place of its commented line, where it used to add a line and would have
+    left the two side by side. A comment in the user's own words is left, and the line is added.
+* `remote.agent-repo`'s section did not give its main reason, and named `sync` as a reader of it.
+  - It says the agent-repo's name on its remote may differ from its local directory's, as the
+    work-repo's may, that `clone` reads it before there is an agent-repo to ask, and why the
+    work-repo's config has no `remote.work-repo`.
 
 ##### feat: vc-x1 config prints the entries
 
@@ -197,6 +217,63 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
+### feat: a cycle's bookends are named in parentheses
+
+(wink + agent, 2026-12-12) A cycle's first and last commits are its title plus " opening" and
+" closing", so a title's last words run into the suffix: **feat: every config listing shares one
+renderer opening** reads as a "renderer opening". The suffix becomes " (opening)", " (closing)", and
+" (dead-end closing)".
+
+- Parentheses, over "- opening" and "[opening]" (wink, 2026-12-12). The heading's anchor is the same
+  as today's, a dash adds to it, and a square bracket sits inside the ladder link's own.
+- The tool writes the suffix and knows a cycle's bookends by it, in `src/commit.rs`, `src/cycle.rs`,
+  `src/cycle/record.rs`, and `src/cycle/retitle.rs`. The suffixes become constants in one place.
+- It writes the new form alone and recognizes both, so a cycle open under the old one closes.
+- `git log --grep "<cycle title>"` finds the commits as before.
+- `AGENTS.md`, `agent-data/prose.md`, and the specimens in `agent-data/` name the suffix, so it is
+  an agent-files change, proposed to the family.
+
+### feat: check config compares agent-repo with its origin
+
+(wink, 2026-12-12) `[remote] agent-repo` is what `clone` finds the agent-repo by, and nothing checks
+it, so a wrong one is found on another machine, when a clone fails. `check config` answers whether
+`clone` would find this workspace's agent-repo.
+
+- It makes the URL as `clone` does, from the work-repo's `origin` and the key, or the name derived
+  from `repos.agent` without one, and compares it with the agent-repo's `origin`. So it finds an
+  agent-repo under another owner or host too, and tests the derived name.
+- The https and ssh forms of one repo are equal, as `canonical_repo_url` has them.
+- Nothing is compared when the agent-repo is absent or either repo has no `origin`.
+- The eleven workspaces on wink's machine were compared by hand on 2026-12-12. All agree but the
+  template, whose agent-repo is absent.
+
+### The family leaves the committed config
+
+(wink + agent, 2026-10-17) `.vc-config.md`'s `[family]` table names this repo's member name and two
+sibling paths, `template` and `messages`, which hold only where the repos sit on this machine, and
+`agent-files diff` and `copy` fall back to `family.template`. With the family local, its shared
+`custom.md` layer tells the agent where the template and the messages repo are, and the tool needs
+no family at all.
+
+- `[family]` leaves `.vc-config.md`, `vc-config.md`, and the schema, and the code reading it goes,
+  `agent-files diff` and `copy` taking their directory from the argument or `[agent-files.*] dir`.
+- `vc-x1 agent-files` stops treating `custom.md` as part of the set, as v0.3.0's text does: `size`
+  counts it when present, a local file in the set's total, and `diff` and `copy` compare and copy
+  it under `-c` and `agent-files.diff.custom`.
+- The entries that find the messages repo through `[family] messages`, [sync fetches the messages
+  repo too](#sync-fetches-the-messages-repo-too) and [feat: vc-x1 msg, the messages protocol as
+  code](#feat-vc-x1-msg-the-messages-protocol-as-code), are revisited, since that key goes.
+- The family itself moves to `../vc-x1-family`, its own repo beside the members, outside this one.
+- The cycle **feat: the family directory** (2026-10-16) moved the family into vc-x1 as `family/`,
+  the opposite direction, and its bookmark was abandoned unlanded (2026-10-17). Its two unrelated
+  changes, the touched files' prose losing its semicolons and `[validate] fast` becoming
+  `cargo test --bins`, are redone when wanted.
+- Before [feat: config update brings a config up to
+  date](#feat-config-update-brings-a-config-up-to-date), so the command retires the table from its
+  first version and a member updates once (wink + agent, 2026-12-12). What reads the table today:
+  `agent-files diff` and `copy` for `template`, and a "kept" note of `repo rename` for `member`,
+  whose section names an `agent-data/messaging.md` that is gone. `messages` is in no schema.
+
 ### feat: config update brings a config up to date
 
 (wink, 2026-09-02, wink + agent, 2026-12-12) A workspace whose config predates a change learns of it
@@ -210,6 +287,20 @@ io-uring-x1, and 6 in the template.
   or table stays listed with what replaced it. A rename is then one edit to the schema, which
   `check config` reports and `config update` applies, each finding naming the command. The table in
   `src/check/config.rs` and the renames in `src/legacy_vc_config.rs` move there.
+- Retired items and references are kept until the next major version, and then may be removed (wink,
+  2026-12-12). A config's links open the latest `vc-config.md`, which may be newer than the `vc-x1`
+  that wrote them, so until then a link still opens its section.
+  - A renamed or retired key's section stays, saying what replaced it and in which version, and a
+    section says since when a key is there, so a reader on an older `vc-x1` learns from it that there
+    is a newer one. A test fails when a section goes within a major version.
+  - The last release before a major is tagged, and the top of `vc-config.md` says that a key not
+    listed was removed before this major, linking to the docs at that tag. A link whose section is
+    gone opens the top of the page, so that line is what it shows.
+  - A config is updated one major at a time: an unknown key is reported as perhaps older than the
+    last major, to be updated by the last release before it first.
+  - We think an item retired shortly before a major is kept through it, a judgement and not a rule.
+  - 1.0 is the first removal: the `[workspace]` forms, `repos.bot`, and the retired tables may go
+    then, the family having updated.
 - No version in the config: it reads which keys are there, so a file many releases behind is
   brought up in one run, and a second run changes nothing.
 - It changes what it must: an old key is renamed, a retired one removed, and a missing one added as
@@ -257,21 +348,68 @@ becomes `repos.agent-dir`, and `repos.work` becomes `repos.work-dir` with it.
 - `AGENTS.md` and `agent-data/jj.md` name `[repos] work` and `[repos] agent`, so the cycle changes
   the agent-files, and a member's copy names the old keys until it adopts them.
 
-### feat: a cycle's bookends are named in parentheses
+### Every command finds the repos from the configs, and none assumes nesting
 
-(wink + agent, 2026-12-12) A cycle's first and last commits are its title plus " opening" and
-" closing", so a title's last words run into the suffix: **feat: every config listing shares one
-renderer opening** reads as a "renderer opening". The suffix becomes " (opening)", " (closing)", and
-" (dead-end closing)".
+(wink + agent, 2026-10-09) The two roots are meant to be found from a `.vc-config.*` and the paths
+in it, the agent-repo sitting anywhere. The lookup already does that: the walk up takes the nearest
+config's `repos.work` as the work root, `repos.agent` may be relative or absolute, and a directory
+is the agent side when the config resolves to it. Run by hand on 2026-12-12 against a scratch
+workspace `p` with its agent-repo beside it, `../p-agent` and `../p` in the two configs: `check
+config`, `sync`, `rung commit`, `show`, and `cycle land --push` work, `sync` and `check config` from
+the agent-repo too, and `repo rename` and `repo delete` plan the right changes, dry runs alone. What still assumes nesting or a name:
 
-- Parentheses, over "- opening" and "[opening]" (wink, 2026-12-12). The heading's anchor is the same
-  as today's, a dash adds to it, and a square bracket sits inside the ladder link's own.
-- The tool writes the suffix and knows a cycle's bookends by it, in `src/commit.rs`, `src/cycle.rs`,
-  `src/cycle/record.rs`, and `src/cycle/retitle.rs`. The suffixes become constants in one place.
-- It writes the new form alone and recognizes both, so a cycle open under the old one closes.
-- `git log --grep "<cycle title>"` finds the commits as before.
-- `AGENTS.md`, `agent-data/prose.md`, and the specimens in `agent-data/` name the suffix, so it is
-  an agent-files change, proposed to the family.
+- `symlink`, and `clone` through it, link to a directory that is not there:
+  `default_bot_target` in `src/symlink.rs` keeps the last component of `repos.agent`, so
+  `../p-agent` is linked as `p/p-agent`, and a session there would not reach the agent-repo. First.
+- `clone --name q` makes the work-repo `q` while the agent-repo's config says `../p`, so the
+  agent-repo finds no work-repo. `check config` reports it from the work-repo, and from the
+  agent-repo reads 0 files and reports 0 problems, which it should not.
+- `init` cannot create the layout: `--agent-dir` takes one name inside the project, so a non-nested
+  workspace is made by moving the agent-repo and editing both configs by hand.
+- `symlink` and `validate-bot` fall back to a literal `.claude` when no config resolves, and
+  `validate-anchors` skips a fixed list of directories that holds `.claude` and not what
+  `repos.agent` names. These overlap [The docs and the code say .claude where they mean the
+  agent-repo
+  directory](#the-docs-and-the-code-say-claude-where-they-mean-the-agent-repo-directory).
+- No test runs the commands against a non-nested workspace, so the cycle adds a fixture with the
+  agent-repo beside the work-repo and each command run from both roots, which finds what this list
+  missed.
+- The generated `.gitignore`, which names the agent directory inside the work-repo, is not yet read
+  for the assumption.
+
+### feat: a workspace is restored from its agent-repo
+
+(wink, 2026-12-12) Someone clones an agent-repo alone, and wants the workspace. Today `sync` there
+takes it for a plain repo and says it is up to date, and `check config` reads no file and finds no
+problem. The work-repo is fetched and the two are put back as they were laid out.
+
+- The agent-repo's config names the work-repo on its remote, `[remote] work-repo`, the mirror of
+  `agent-repo` in the work-repo's: each config names the repo that may not be there yet. `init`
+  writes it, `repo rename` keeps it current, and `check config` compares it as it does `agent-repo`.
+  - The work-repo's own config holds no such key, `clone` being handed that URL.
+  - An agent commit's `orepo:` holds the work-repo's URL as of that commit, so it is out of date
+    after a rename. It may serve an agent-repo made before the key.
+- The work-repo is cloned into the directory the agent-repo is in, then the two are moved to where
+  they belong (wink, 2026-12-12). The layout is the original one, nested or side by side, never a
+  choice made here.
+- The two `[repos]` tables say the layout, and must agree: from the work-repo `repos.agent` leads to
+  the agent-repo, and from there `repos.work` leads back. When they do not, nothing is moved, and
+  both repos are left where they are with the two values reported.
+- Side by side, `../p` and `../p-agent`: each config gives the other repo's directory name, so a
+  directory cloned under another name is renamed.
+- Nested, `..` and `.agent-session`: the work-repo's place is the directory above the agent-repo,
+  which holds other things, so the agent-repo is what moves, into the new work-repo. No config says
+  the work-repo's directory name, so it takes its name on the remote.
+- What stops it, before anything is moved: a destination that exists, and an absolute path in either
+  table, which says one machine's layout.
+- The moves are planned and printed first, and uncommitted work in the agent-repo moves with it. The
+  symlink is made last.
+- Open: which command does it, `clone` given an agent-repo's URL, `sync` in a lone agent-repo, or
+  both over one function. `sync` at the least says the work-repo is absent and what to run.
+- With [sync clones a declared but absent
+  agent-repo](#sync-clones-a-declared-but-absent-agent-repo), the other direction, and after
+  [Every command finds the repos from the configs, and none assumes
+  nesting](#every-command-finds-the-repos-from-the-configs-and-none-assumes-nesting).
 
 ### feat: a new Rust project's first steps are said
 
@@ -3592,28 +3730,6 @@ After the reorder, the same form, `author/committer` both 2026-10-19 UTC:
   a relationships file written from the pairs above, pass or fail per hypothesis, and each result
   is recorded.
 
-### The family leaves the committed config
-
-(wink + agent, 2026-10-17) `.vc-config.md`'s `[family]` table names this repo's member name and two
-sibling paths, `template` and `messages`, which hold only where the repos sit on this machine, and
-`agent-files diff` and `copy` fall back to `family.template`. With the family local, its shared
-`custom.md` layer tells the agent where the template and the messages repo are, and the tool needs
-no family at all.
-
-- `[family]` leaves `.vc-config.md`, `vc-config.md`, and the schema, and the code reading it goes,
-  `agent-files diff` and `copy` taking their directory from the argument or `[agent-files.*] dir`.
-- `vc-x1 agent-files` stops treating `custom.md` as part of the set, as v0.3.0's text does: `size`
-  counts it when present, a local file in the set's total, and `diff` and `copy` compare and copy
-  it under `-c` and `agent-files.diff.custom`.
-- The entries that find the messages repo through `[family] messages`, [sync fetches the messages
-  repo too](#sync-fetches-the-messages-repo-too) and [feat: vc-x1 msg, the messages protocol as
-  code](#feat-vc-x1-msg-the-messages-protocol-as-code), are revisited, since that key goes.
-- The family itself moves to `../vc-x1-family`, its own repo beside the members, outside this one.
-- The cycle **feat: the family directory** (2026-10-16) moved the family into vc-x1 as `family/`,
-  the opposite direction, and its bookmark was abandoned unlanded (2026-10-17). Its two unrelated
-  changes, the touched files' prose losing its semicolons and `[validate] fast` becoming
-  `cargo test --bins`, are redone when wanted.
-
 ### init and clone take --custom
 
 (wink + agent, 2026-10-17) With `custom.md` uncommitted, a fresh `init` or `clone` has none, and its
@@ -3968,27 +4084,6 @@ paragraph. A multi-step cycle, one rung per group:
   bot](#the-code-says-agent-where-it-still-says-bot) and
   [feat: the repos keys are work-dir and agent-dir](#feat-the-repos-keys-are-work-dir-and-agent-dir) touch the same
   lines, so the three are ordered or folded into one program before any opens.
-
-### Every command finds the repos from the configs, and none assumes nesting
-
-(wink + agent, 2026-10-09) The two roots are meant to be found from a `.vc-config.*` and the paths
-in it, the agent-repo sitting anywhere. The lookup already does that: the walk up takes the nearest
-config's `repos.work` as the work root, `repos.agent` may be relative or absolute, and a directory
-is the agent side when the config resolves to it. Read from the code, and never run against a
-workspace whose agent-repo is outside the work-repo. What still assumes nesting or a name:
-
-- `init` cannot create the layout: `--agent-dir` takes one name inside the project, so a non-nested
-  workspace is made by moving the agent-repo and editing both configs by hand.
-- `symlink` and `validate-bot` fall back to a literal `.claude` when no config resolves, and
-  `validate-anchors` skips a fixed list of directories that holds `.claude` and not what
-  `repos.agent` names. These overlap [The docs and the code say .claude where they mean the
-  agent-repo
-  directory](#the-docs-and-the-code-say-claude-where-they-mean-the-agent-repo-directory).
-- No test runs the commands against a non-nested workspace, so the first rung is a fixture with
-  the agent-repo beside the work-repo and each command run from both roots, which turns "read from
-  the code" into a result and finds what this list missed.
-- `clone` and the generated `.gitignore`, which names the agent directory inside the work-repo,
-  are not yet read for the assumption.
 
 ### vc-config.md states that a settable key's leaf is its flag's long name
 
@@ -4693,10 +4788,7 @@ as "hand the bookmark to the trunk's owner" with two endings: the owner is the u
 sequence) or someone else (push the bookmark, open the review request, close the cycle as a `##
 Waiting` entry on the merge, delete the bookmark once merged, the long-lived case in jj.md). The
 close-out shape then follows the owner's merge policy. Also drop any wording that assumes a single
-user, so the agent-files fit anyone's repo as well as wink's. With it, rename the `[family]` config
-table and its `family.member` key (2026-08-27: the words left the agent-files' prose for set /
-adopter / maintainer, and the key is the last holder), a schema change with the usual fix-it
-rejection of the old spelling.
+user, so the agent-files fit anyone's repo as well as wink's.
 
 ### Probe a full re-describe of a landed ladder, or retire the question
 

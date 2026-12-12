@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [feat: every config listing shares one renderer opening](TODO.md#feat-every-config-listing-shares-one-renderer-opening)
-- [feat: init and the model share one renderer](TODO.md#feat-init-and-the-model-share-one-renderer)
+- 0 (done) [feat: every config listing shares one renderer opening](TODO.md#feat-every-config-listing-shares-one-renderer-opening)
+- 1 (current) [feat: init and the model share one renderer](TODO.md#feat-init-and-the-model-share-one-renderer)
 - [feat: vc-x1 config prints the entries](TODO.md#feat-vc-x1-config-prints-the-entries)
 - [docs: this repo's configs are in the entry form](TODO.md#docs-this-repos-configs-are-in-the-entry-form)
 - [feat: every config listing shares one renderer closing](TODO.md#feat-every-config-listing-shares-one-renderer-closing)

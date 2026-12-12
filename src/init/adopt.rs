@@ -160,11 +160,13 @@ pub(crate) fn check_clean(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
 
 /// Add the agent side to a single-repo workspace's config, in place.
 ///
-/// Only lines are added: `agent = "<agent_dir>"` after the last key of
-/// `[repos]`, and `agent-repo = "<agent_repo>"` under `[remote]`, a
-/// header added after the `agent` line when the file has none. The
-/// prose, the comments, and every other key stay as they are, since
-/// the file is the user's. The result is read back, and a file that
+/// `agent = "<agent_dir>"` goes in `[repos]` and `agent-repo =
+/// "<agent_repo>"` in `[remote]`, each in place of the line that shows
+/// it commented out, as `init` writes one. With no such line, `agent`
+/// goes after the last key of `[repos]` and `agent-repo` under
+/// `[remote]`, a header added after the `agent` line when the file has
+/// none. The prose, every other comment, and every other key stay as
+/// they are, since the file is the user's. The result is read back, and a file that
 /// does not then declare both keys is restored and refused.
 pub(crate) fn add_agent_to_config(
     dir: &Path,
@@ -192,6 +194,19 @@ pub(crate) fn add_agent_to_config(
         .into());
     }
     Ok(())
+}
+
+/// True when `line` is `key` commented out with a string value and
+/// nothing after it, `# agent = ".agent-session"`, the shape `init`
+/// shows an unset key in. A comment of the user's own words is not one.
+fn is_commented_key(line: &str, key: &str) -> bool {
+    line.trim()
+        .strip_prefix('#')
+        .and_then(|l| l.split_once('='))
+        .is_some_and(|(k, v)| {
+            let value = v.trim().strip_prefix('"').and_then(|v| v.strip_suffix('"'));
+            k.trim() == key && value.is_some_and(|v| !v.contains('"'))
+        })
 }
 
 /// The lines-only edit behind [`add_agent_to_config`].
@@ -224,6 +239,8 @@ pub(crate) fn add_agent_keys(
     let mut table: Option<&str> = None;
     let mut repos_last_key = None;
     let mut remote_header = None;
+    let mut agent_commented = None;
+    let mut repo_commented = None;
     for (i, line) in lines.iter().enumerate() {
         if !in_toml[i] {
             continue;
@@ -235,11 +252,17 @@ pub(crate) fn add_agent_keys(
                 remote_header = Some(i);
             }
             table = Some(name);
+        } else if table == Some("repos") && is_commented_key(t, "agent") {
+            agent_commented = Some(i);
+        } else if table == Some("remote") && is_commented_key(t, "agent-repo") {
+            repo_commented = Some(i);
         } else if !t.is_empty() && !t.starts_with('#') && table == Some("repos") {
             repos_last_key = Some(i);
         }
     }
     let last = repos_last_key.ok_or("no [repos] table with a key under it")?;
+    // A `[remote]` added goes after both, or it would take `agent`.
+    let repos_end = agent_commented.map_or(last, |i| last.max(i));
 
     let indent: String = lines[last]
         .chars()
@@ -249,16 +272,22 @@ pub(crate) fn add_agent_keys(
     let repo_line = format!("agent-repo = \"{agent_repo}\"");
     let mut out: Vec<String> = Vec::with_capacity(lines.len() + 4);
     for (i, line) in lines.iter().enumerate() {
-        out.push((*line).to_string());
-        if i == last {
+        if Some(i) == agent_commented {
             out.push(agent_line.clone());
-            if remote_header.is_none() {
-                out.push(String::new());
-                out.push("[remote]".to_string());
-                out.push(repo_line.clone());
-            }
+        } else if Some(i) == repo_commented {
+            out.push(repo_line.clone());
+        } else {
+            out.push((*line).to_string());
         }
-        if Some(i) == remote_header {
+        if i == last && agent_commented.is_none() {
+            out.push(agent_line.clone());
+        }
+        if i == repos_end && remote_header.is_none() {
+            out.push(String::new());
+            out.push("[remote]".to_string());
+            out.push(repo_line.clone());
+        }
+        if Some(i) == remote_header && repo_commented.is_none() {
             out.push(repo_line.clone());
         }
     }

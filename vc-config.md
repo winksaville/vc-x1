@@ -228,8 +228,10 @@ example = ".agent-session"
 
 ## remote.agent-repo
 
-The agent-repo's name on its remote, which `clone` and `sync` need when there is no agent-repo yet
-to ask. Its own table rather than a `[repos]` entry: `[repos]` registers local paths and this is a
+The agent-repo's name on its remote, which need not be its local directory's name, `repos.agent`,
+just as the work-repo's directory need not have its remote's name. `clone` reads it, since the
+agent-repo is not yet on the machine to be asked. Once cloned, the agent-repo's own `origin` is what
+is used. Its own table rather than a `[repos]` entry: `[repos]` registers local paths and this is a
 remote name, and two keys a letter apart, one a path and one a name, were misread the day the key
 was drafted.
 
@@ -245,15 +247,17 @@ is the whole name (`../myproject-agent` gives `myproject-agent`). init records t
 derivation serves a workspace created before it, whose agent dir and agent-repo name were made
 together.
 
-There is no `[remote] work`: clone is handed the work-repo's URL as its argument and git holds it
-after that, so a recorded copy could only disagree with the remote the repo actually has.
+The work-repo's config has no `remote.work-repo`: `clone` is handed the work-repo's URL as its
+argument and git holds it after that. The agent-repo's config may come to have one, the subject of
+the [a workspace is restored from its
+agent-repo](TODO.md#feat-a-workspace-is-restored-from-its-agent-repo) entry.
 
 ```toml
 [remote.agent-repo]
 homes = ["workspace-code"]
 kind = "str"
-doc = "The agent-repo's name on its remote, the last URL segment only, since the owner and host come from the work-repo's remote. Absent means a name derived from repos.agent: a dot-led last component appended to the work repo's name, any other used whole"
-used-by = "clone and sync, deriving the agent-repo's URL"
+doc = "The agent-repo's name on its remote, which may differ from its local directory's, the last URL segment only, since the owner and host come from the work-repo's remote. Absent means a name derived from repos.agent: a dot-led last component appended to the work repo's name, any other used whole"
+used-by = "clone, deriving the agent-repo's URL, and repo rename, which keeps it current"
 example = "myproject.agent-session"
 ```
 

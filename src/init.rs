@@ -309,10 +309,10 @@ pub(crate) enum ConfigRole<'a> {
 }
 
 impl ConfigRole<'_> {
-    /// True when this side's config may hold a key of `homes`, by the
-    /// tests `check config` judges a side's file with.
+    /// True when this repo's config may hold a key of `homes`, by the
+    /// tests `check config` judges a config file with.
     ///
-    /// A plain repo's config is the work side's.
+    /// A plain repo's config may hold what a work-repo's may.
     pub(crate) fn holds(self, homes: &[crate::config_schema::Home]) -> bool {
         match self {
             ConfigRole::DualWork { .. } | ConfigRole::WorkOnly => {
@@ -327,9 +327,9 @@ impl ConfigRole<'_> {
     ///
     /// - The `[repos]` values are relative to the file's own directory,
     ///   so the two sides differ, and the `"."` entry names the side.
-    /// - The agent-repo's remote name is the work side's to record:
-    ///   clone and sync read it there, since at the moment they need it
-    ///   there is no agent-repo to ask. One not recorded is derived from
+    /// - The agent-repo's remote name is the work-repo's to record:
+    ///   clone reads it there, since at the moment it needs it there is
+    ///   no agent-repo to ask. One not recorded is derived from
     ///   the agent dir (see `crate::url::derive_agent_repo`).
     fn active_value(&self, path: &str) -> Option<&str> {
         match (self, path) {
@@ -343,107 +343,17 @@ impl ConfigRole<'_> {
     }
 }
 
-/// The prose a generated `.vc-config.md` opens with, above its
-/// entries.
-///
-/// A new workspace's file says what it is and where its
-/// documentation lives, and a relative link names nothing in the new
-/// repo, so each link is the vc-x1 documentation's url.
-const CONFIG_MD_INTRO: &str = concat!(
-    "\
-# vc-x1 config file
-
-This workspace's configuration. The `toml` fences, joined in the order they appear, are the
-configuration itself, and the prose around them is documentation, yours to edit: only a fence tagged
-exactly `toml` is read. Each entry is one table, its keys described above its fence, and a key
-commented out takes its default, so uncomment one and edit it to set it.
-
-Every settable key is documented in
-[vc-config.md](",
-    env!("VC_X1_REFERENCE_BASE"),
-    "/blob/HEAD/vc-config.md), and
-[vc-config-model.md](",
-    env!("VC_X1_REFERENCE_BASE"),
-    "/blob/HEAD/vc-config-model.md)
-shows every table with its default or a typical value. `vc-x1 config` prints the same schema from
-the binary you are running.
-"
-);
-
 /// Renders the complete generated `.vc-config.md` content for
-/// `role`: the intro prose, then an entry per table
-/// ([`render_table_entry`]), from `config_schema::schema()`, so the
-/// file cannot drift from the keys the binary knows.
-///
-/// - A table holding a key this role sets comes first, `[repos]` and
-///   `[remote]`, then the rest in schema order.
-/// - A key is shown when its side may hold it and it has something to
-///   show, the role's value or a default. One with neither is the
-///   workspace's to invent, and a table of such keys alone
-///   (`[family]`, `[version]`) is left out.
-/// - The entry is a table rather than a key, since TOML refuses a
-///   table declared twice.
+/// `role`: the intro, then every key that repo's config may hold, an
+/// entry per table ([`crate::config_md::render_file`]), the ones the
+/// role sets active, so the file cannot drift from the keys the binary
+/// knows.
 pub(crate) fn render_vc_config(role: ConfigRole) -> String {
-    use crate::config_schema::{by_table, schema};
-
-    let shown = schema().iter().filter(|k| {
-        role.holds(k.homes) && (role.active_value(k.path).is_some() || k.default.is_some())
-    });
-    let (active, optional): (Vec<_>, Vec<_>) = by_table(shown)
-        .into_iter()
-        .partition(|(_, keys)| keys.iter().any(|k| role.active_value(k.path).is_some()));
-
-    let mut out = String::from(CONFIG_MD_INTRO);
-    for (table, keys) in active.iter().chain(&optional) {
-        out.push_str(&render_table_entry(role, table, keys));
-    }
-    out
-}
-
-/// Renders one table's entry: its name as a heading, then per key its
-/// doc, a line of its own, over a list of its default, when it has
-/// one, and its reference, a link that opens the key's documentation,
-/// then the table's `toml` fence.
-///
-/// - The fence opens with the table's header, so a key uncommented
-///   captures nothing of another table. A key `role` sets is active
-///   and every other is commented, showing its default.
-/// - The list is indented two spaces, at most three starting a list
-///   under a paragraph, and a blank line parts one key from the next,
-///   or its doc would continue the last list item.
-fn render_table_entry(
-    role: ConfigRole,
-    table: &str,
-    keys: &[&crate::config_schema::ConfigKey],
-) -> String {
-    use crate::config_schema::{PROSE_WIDTH, format_value, section_and_leaf, wrap_prefixed};
-
-    let mut out = format!("\n## [{table}]\n");
-    let mut fence = format!("```toml\n[{table}]\n");
-    for key in keys {
-        let (_table, leaf) = section_and_leaf(key.path);
-        out.push('\n');
-        out.push_str(&wrap_prefixed(
-            &format!("{leaf}: {}", key.doc),
-            "",
-            "",
-            PROSE_WIDTH,
-        ));
-        let default = key.default.map(|d| format_value(key.kind, d));
-        if let Some(default) = &default {
-            out.push_str(&format!("  - default: {default}\n"));
-        }
-        out.push_str(&format!(
-            "  - reference: [{}]({})\n",
-            key.path, key.reference
-        ));
-        if let Some(value) = role.active_value(key.path) {
-            fence.push_str(&format!("{leaf} = {}\n", format_value(key.kind, value)));
-        } else if let Some(default) = &default {
-            fence.push_str(&format!("# {leaf} = {default}\n"));
-        }
-    }
-    format!("{out}\n{fence}```\n")
+    crate::config_md::render_file(
+        "This workspace's configuration.",
+        |homes| role.holds(homes),
+        |path| role.active_value(path),
+    )
 }
 
 /// Claude Code's local project settings file, as a work repo's

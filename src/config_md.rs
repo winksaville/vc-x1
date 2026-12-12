@@ -18,6 +18,10 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use crate::config_schema::{
+    ConfigKey, Home, PROSE_WIDTH, by_table, format_value, render_value, schema, section_and_leaf,
+    wrap_prefixed,
+};
 use crate::desc_helpers::VC_CONFIG_FILE;
 use crate::md_fence::md_to_toml;
 use crate::toml_simple;
@@ -79,21 +83,136 @@ pub fn load(dir: &Path) -> Result<Option<VcConfig>, Box<dyn std::error::Error>> 
     Ok(Some(VcConfig { path, map }))
 }
 
+/// What every generated config file says of itself under its title and
+/// the line naming it: how it is read, and where its documentation is.
+///
+/// A relative link names nothing in a new workspace's repo, so each
+/// link is the vc-x1 documentation's url.
+const FILE_INTRO: &str = concat!(
+    "\
+The `toml` fences, joined in the order they appear, are the configuration itself, and the prose
+around them is documentation, yours to edit: only a fence tagged exactly `toml` is read. Each entry
+is one table, its keys described above its fence, and a key commented out takes its default, or is
+unset when it shows an example instead, so uncomment one and edit it to set it.
+
+Every settable key is documented in
+[vc-config.md](",
+    env!("VC_X1_REFERENCE_BASE"),
+    "/blob/HEAD/vc-config.md), and
+[vc-config-model.md](",
+    env!("VC_X1_REFERENCE_BASE"),
+    "/blob/HEAD/vc-config-model.md)
+is a work-repo's file at sample values, every table and key in it. `vc-x1 config` prints the same
+schema from the binary you are running.
+"
+);
+
+/// Render a whole markdown config file: its title, `lead`, the one line
+/// that says which file it is, [`FILE_INTRO`], and its entries
+/// ([`render_entries`]), so two files differ in `lead` and their values
+/// alone.
+pub(crate) fn render_file<'v>(
+    lead: &str,
+    holds: impl Fn(&[Home]) -> bool,
+    value: impl Fn(&str) -> Option<&'v str>,
+) -> String {
+    format!(
+        "# vc-x1 config file\n\n{lead}\n\n{FILE_INTRO}{}",
+        render_entries(holds, value)
+    )
+}
+
+/// The tables every listing puts first, the ones that say which repos
+/// the workspace has. The rest follow in schema order.
+const FIRST_TABLES: [&str; 2] = ["repos", "remote"];
+
+/// Render the schema's keys as a markdown config file's entries, one
+/// per table, the one shape every markdown listing of the schema has:
+/// the config `init` writes and the committed model.
+///
+/// - `holds` picks the keys by their homes, the ones the file may
+///   hold, and every key it picks is shown.
+/// - `value` gives the value the file sets for a key's path, `None` for
+///   one it leaves unset, whose line is commented.
+/// - The entry is a table rather than a key, since TOML refuses a
+///   table declared twice.
+pub(crate) fn render_entries<'v>(
+    holds: impl Fn(&[Home]) -> bool,
+    value: impl Fn(&str) -> Option<&'v str>,
+) -> String {
+    let (first, rest): (Vec<_>, Vec<_>) = by_table(schema().iter().filter(|k| holds(k.homes)))
+        .into_iter()
+        .partition(|(table, _)| FIRST_TABLES.contains(table));
+    first
+        .iter()
+        .chain(&rest)
+        .map(|(table, keys)| render_table_entry(table, keys, &value))
+        .collect()
+}
+
+/// Render one table's entry: its name as a heading, then per key its
+/// doc, a line of its own, over a list of its default and its
+/// reference, a link that opens the key's documentation, then the
+/// table's `toml` fence.
+///
+/// - The fence opens with the table's header, so a key uncommented
+///   captures nothing of another table. A key `value` sets is active
+///   and every other is commented, showing its default.
+/// - A key with no default shows its example, under that name, unless
+///   it is set, its own value then being the example.
+/// - The list is indented two spaces, at most three starting a list
+///   under a paragraph, and a blank line parts one key from the next,
+///   or its doc would continue the last list item.
+fn render_table_entry<'v>(
+    table: &str,
+    keys: &[&ConfigKey],
+    value: &impl Fn(&str) -> Option<&'v str>,
+) -> String {
+    let mut out = format!("\n## [{table}]\n");
+    let mut fence = format!("```toml\n[{table}]\n");
+    for key in keys {
+        let (_table, leaf) = section_and_leaf(key.path);
+        out.push('\n');
+        out.push_str(&wrap_prefixed(
+            &format!("{leaf}: {}", key.doc),
+            "",
+            "",
+            PROSE_WIDTH,
+        ));
+        let set = value(key.path).map(|v| format_value(key.kind, v));
+        // `render_value` is the default, and a placeholder for a key
+        // with neither, which build.rs refuses.
+        let shown = match (key.default, key.example) {
+            (None, Some(example)) => format_value(key.kind, example),
+            _ => render_value(key),
+        };
+        if key.default.is_some() {
+            out.push_str(&format!("  - default: {shown}\n"));
+        } else if set.is_none() {
+            out.push_str(&format!("  - example: {shown}\n"));
+        }
+        out.push_str(&format!(
+            "  - reference: [{}]({})\n",
+            key.path, key.reference
+        ));
+        match set {
+            Some(value) => fence.push_str(&format!("{leaf} = {value}\n")),
+            None => fence.push_str(&format!("# {leaf} = {shown}\n")),
+        }
+    }
+    format!("{out}\n{fence}```\n")
+}
+
 /// The config-file model's generator.
 ///
 /// Test-only on purpose. The artifact is the committed
 /// `vc-config-model.md`, and this module is what writes it, run by
 /// `model_file_is_current` with `VC_X1_UPDATE_MODEL=1`. Nothing in
-/// the shipped binary reads a model, so shipping its generator
-/// would be dead weight, and the checks that will read one lift out
-/// what they need when they land.
+/// the shipped binary reads a model, and the entries it is made of are
+/// the binary's own, [`render_file`](super::render_file).
 #[cfg(test)]
 mod model {
-    use crate::config_schema::{
-        ConfigKey, Home, PROSE_WIDTH, ValueKind, by_table, format_value, schema, section_and_leaf,
-        wrap_prefixed,
-    };
-    use crate::toml_simple;
+    use crate::config_schema::{ConfigKey, Home, schema};
 
     /// The model config file's name, at the repo root.
     ///
@@ -102,108 +221,44 @@ mod model {
     /// `model_file_is_current` test keeps the committed copy so.
     pub const VC_CONFIG_MODEL: &str = "vc-config-model.md";
 
-    /// The model's prose header, everything above its first table.
-    const MODEL_INTRO: &str = "\
-# vc-x1 config file
+    /// The line that says the file is the model.
+    const MODEL_LEAD: &str = "The model, generated from the schema: what `vc-x1 init` writes for a work-repo, at sample values.";
 
-A model config file: every table and key a workspace config may carry, each with its default or a
-typical value. Generated from the schema, so it cannot fall behind the keys the binary knows. Copy
-the tables you need into your own `.vc-config.md` and drop the rest.
+    /// The keys the model shows active, the ones `init` sets in a dual
+    /// workspace's work config, each at its example.
+    const ACTIVE: [&str; 3] = ["repos.work", "repos.agent", "remote.agent-repo"];
 
-The values inside a `toml` fence are the workspace's own, and the prose around them is
-documentation. Only a fence tagged exactly `toml` is read, so any other fence is prose like the
-text beside it. Each bullet links to its key's entry in the schema documentation.
-";
-
-    /// The value a model file shows for `key`: its default, else its
-    /// representative example, else a placeholder by kind.
-    ///
-    /// The prototype requires one of the two, so the placeholder arm is
-    /// unreachable for a schema build.rs accepted, and it stays for the
-    /// same reason [`crate::config_schema::render_value`] has one.
-    fn model_value(key: &ConfigKey) -> String {
-        match key.default.or(key.example) {
-            Some(v) => format_value(key.kind, v),
-            None => crate::config_schema::render_value(key),
-        }
-    }
-
-    /// Render one key's assignment line (or lines) for a model fence.
-    ///
-    /// A `str-list` whose one-line form would run past the prose width
-    /// breaks one element per line, which is the shape a real config
-    /// file uses for a `[validate]` table and the one a reader can diff
-    /// a command out of. Everything else is one line.
-    fn model_assignment(key: &ConfigKey) -> String {
-        let (_section, leaf) = section_and_leaf(key.path);
-        let value = model_value(key);
-        let one_line = format!("{leaf} = {value}\n");
-        if key.kind != ValueKind::StrList || one_line.len() <= PROSE_WIDTH {
-            return one_line;
-        }
-        let Ok(items) = toml_simple::parse_array(&value, key.path) else {
-            return one_line;
-        };
-        let mut out = format!("{leaf} = [\n");
-        for item in items {
-            out.push_str(&format!("  {item:?},\n"));
-        }
-        out.push_str("]\n");
-        out
-    }
-
-    /// True when `key` belongs in a workspace config file at all.
+    /// True when a key of `homes` belongs in a workspace config file at
+    /// all.
     ///
     /// The user-home-only keys (`default.*`, `repo.*`, `account.*`)
     /// are a different file, so a model of a workspace config never
     /// shows them.
-    pub(super) fn in_workspace(key: &ConfigKey) -> bool {
-        key.homes
+    fn workspace_home(homes: &[Home]) -> bool {
+        homes
             .iter()
             .any(|h| matches!(h, Home::WorkspaceCode | Home::WorkspaceBot))
     }
 
-    /// Render the model config file: every workspace-side key grouped
-    /// into its table, each table's keys listed as doc-link bullets
-    /// above a `toml` fence carrying that table's values.
-    ///
-    /// The shape is the compact one a hand-written `.vc-config.md`
-    /// uses, so the model reads as the thing it models:
-    ///
-    /// - one `- <leaf>: <doc> [[N]]` bullet per key, wrapped at the
-    ///   prose width, its `[[N]]` defined in the trailing
-    ///   `# References` section as that key's documentation url
-    /// - one fence per table, keys in schema order, so the file's
-    ///   reading order is the schema's
+    /// [`workspace_home`] of `key`.
+    pub(super) fn in_workspace(key: &ConfigKey) -> bool {
+        workspace_home(key.homes)
+    }
+
+    /// Render the model config file: every workspace-side key, in the
+    /// entries `init` writes.
     ///
     /// A key's url is its `reference`, which build.rs derives from
     /// `[vc-config] reference-base`, so a fork's model points at the
     /// fork's own copy of the documentation.
     pub fn render_model() -> String {
-        let sections = by_table(schema().iter().filter(|k| in_workspace(k)));
-
-        let mut out = String::from(MODEL_INTRO);
-        let mut references: Vec<&'static str> = Vec::new();
-        for (section, keys) in &sections {
-            out.push_str(&format!("\nThe `[{section}]` table\n"));
-            for key in keys {
-                references.push(key.reference);
-                let (_section, leaf) = section_and_leaf(key.path);
-                let bullet = format!("{leaf}: {} [[{}]]", key.doc, references.len());
-                out.push_str(&wrap_prefixed(&bullet, "- ", "  ", PROSE_WIDTH));
-            }
-            out.push_str(&format!("```toml\n[{section}]\n"));
-            for key in keys {
-                out.push_str(&model_assignment(key));
-            }
-            out.push_str("```\n");
-        }
-
-        out.push_str("\n# References\n\n");
-        for (i, reference) in references.iter().enumerate() {
-            out.push_str(&format!("[{}]: {reference}\n", i + 1));
-        }
-        out
+        let value = |path: &str| {
+            schema()
+                .iter()
+                .find(|k| k.path == path && ACTIVE.contains(&path))
+                .and_then(|k| k.example)
+        };
+        super::render_file(MODEL_LEAD, workspace_home, value)
     }
 }
 
@@ -211,7 +266,6 @@ text beside it. Each bullet links to its key's entry in the schema documentation
 mod tests {
     use super::model::{VC_CONFIG_MODEL, in_workspace, render_model};
     use super::*;
-    use crate::config_schema::schema;
 
     /// The committed model file, resolved from the manifest dir so
     /// the test does not depend on the harness's working directory.
@@ -241,15 +295,18 @@ mod tests {
         );
     }
 
+    /// The model's keys with every commented one uncommented.
+    fn model_keys() -> HashMap<String, String> {
+        crate::test_helpers::config_keys_uncommented(&render_model())
+    }
+
     /// Every workspace-side key reaches the model.
     ///
     /// The property the file exists to hold, asserted against the
     /// schema rather than counted by hand.
     #[test]
     fn model_carries_every_workspace_key() {
-        let rendered = render_model();
-        let toml = md_to_toml(&rendered).expect("the model's fences");
-        let map = toml_simple::toml_parse(&toml);
+        let map = model_keys();
         for key in schema().iter().filter(|k| in_workspace(k)) {
             assert!(
                 map.contains_key(key.path),
@@ -260,13 +317,10 @@ mod tests {
     }
 
     /// No key the model shows is one a workspace config may not
-    /// hold, which is the other half of `--validate`'s question.
+    /// hold, which is the other half of `check config`'s question.
     #[test]
     fn model_shows_no_user_only_key() {
-        let rendered = render_model();
-        let toml = md_to_toml(&rendered).expect("the model's fences");
-        let map = toml_simple::toml_parse(&toml);
-        for path in map.keys() {
+        for path in model_keys().keys() {
             let key = schema()
                 .iter()
                 .find(|k| k.path == path)
@@ -275,9 +329,25 @@ mod tests {
         }
     }
 
-    /// The compact shape the model renders and a hand-written
-    /// config file uses: one fence per table, doc-link bullets
-    /// above it.
+    /// The model is the work config `init` writes at the model's sample
+    /// values, so a new workspace's config and the model compare line by
+    /// line.
+    #[test]
+    fn model_is_the_work_config_init_writes() {
+        // All but the third line, the one that says which file it is.
+        let rest = |text: &str| -> Vec<String> {
+            let lines = text.lines().enumerate().filter(|(i, _)| *i != 2);
+            lines.map(|(_, l)| l.to_string()).collect()
+        };
+        let work = crate::init::render_vc_config(crate::init::ConfigRole::DualWork {
+            agent_dir: ".agent-session",
+            agent_repo: Some("myproject.agent-session"),
+        });
+        assert_eq!(rest(&render_model()), rest(&work));
+    }
+
+    /// The compact shape a hand-written config file uses: one fence
+    /// per table, doc-link bullets above it.
     const COMPACT: &str = "\
 # vc-x1 config file
 

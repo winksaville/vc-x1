@@ -1261,9 +1261,9 @@ built-in default constants the binary compiles against. One file drives every su
 - each key's `reference:` url, so a reader of any generated config can click through to that
   key's own section
 - [vc-config-model.md](vc-config-model.md), a model config file carrying every table a workspace
-  may hold with each key's default or a typical value. Generated rather than maintained, so
-  "carries every key" holds by construction, and a test fails when the committed copy falls
-  behind the schema
+  may hold, in the entries `init` writes, each key's default or an example shown. Generated rather
+  than maintained, so "carries every key" holds by construction, and a test fails when the committed
+  copy falls behind the schema
 
 The file is read in the same format as an instance config: the `toml` fences, concatenated in
 document order, form the TOML, and build.rs shares the filter (`src/md_fence.rs`) with the
@@ -1506,11 +1506,11 @@ in, is gone.
 #### The config init writes
 
 Each repo's `.vc-config.md` is an entry per table: the table's name, each key's doc over its default
-and a link to its documentation, and a `toml` fence of the table's own. The keys `init` sets,
-`[repos]` and the work side's `[remote]`, are active, and every other is commented out, showing its
-default, so setting one is uncommenting it in place. A file offers only the keys its side may hold,
-and leaves out a table whose keys have no default, which
-[vc-config-model.md](vc-config-model.md) shows. An entry:
+and a link to its documentation, and a `toml` fence of the table's own. Each file shows every key
+that repo's config may hold. The keys `init` sets, `[repos]` and the work-repo's `[remote] agent-repo`,
+are active, and every other is commented out at its default, or at an `example` when it has none, so
+setting one is uncommenting it in place. [vc-config-model.md](vc-config-model.md) is the work-repo's
+file at sample values, so the two compare line by line. An entry:
 
 ````markdown
 ## [squash-push]
@@ -1613,8 +1613,8 @@ grows the target into a dual workspace:
   a NAME the repo has already being refused.
 - A single-repo workspace, one whose config declares `repos.work` alone, such as `init -s por`
   makes: adopted as the repo above, except that its config is edited in place. `agent =` goes into
-  `[repos]` and `agent-repo =` under `[remote]`, and every other line, prose and comments
-  included, stays as it was.
+  `[repos]` and `agent-repo =` under `[remote]`, each in place of the line showing it commented out
+  when there is one, and every other line, prose and comments included, stays as it was.
 - A dual-repo workspace is refused, having nothing to grow.
 
 `--adopt` is refused with `-s por`, and on a target that does not exist.
