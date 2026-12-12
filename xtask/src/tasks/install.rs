@@ -1,5 +1,5 @@
 //! `cargo xtask install [--release | --profile PROFILE] [--bin NAME]
-//! [--dir DIR] [--dst-name DST_NAME] [--build] [--dry-run]`: copy the binary a passing
+//! [--dir DIR] [--dst-name DST_NAME] [--dirty | --build] [--dry-run]`: copy the binary a passing
 //! validation kept for a profile, dev by default, into cargo's bin
 //! directory, building nothing, or with `--build` build it now and copy
 //! that, untested.
@@ -17,7 +17,14 @@
 //!   moved target, is validated again. A commit known on one side
 //!   alone, the record's or `@-`'s, is refused, and a workspace with no
 //!   jj repo names none on either.
-//! - So the version an installed build prints names the commit it is
+//! - `--dirty` places a dirty build the tests passed on, when `@` holds
+//!   the edits it was built with, by `@`'s own commit id, saying its
+//!   version ends `.dirty`. Whether to place one is the user's call, so
+//!   it is asked for by name. It never goes to the release's plain name
+//!   in cargo's bin directory, the binary every session on the machine
+//!   runs, and that refusal prints the kept file and a copy to make by
+//!   hand.
+//! - So without it the version an installed build prints names the commit it is
 //!   made of, and an edit after the validation is seen: it leaves `@`
 //!   dirty, which is refused.
 //! - `--build` is the way on when no validation built one, after a
@@ -65,7 +72,11 @@ use crate::workspace::{Bin, Workspace};
         bytes are still the recorded ones and it was built clean from `@-`,\n\
         `@` empty then and now, and refused otherwise, naming what to run:\n\
         a build with edits in `@` would print a version naming a commit not\n\
-        holding what was built.\n\
+        holding what was built.\n\n\
+        --dirty installs that build as it is, validated with edits in `@` and\n\
+        `@` holding the same edits still, its version ending `.dirty`. It is\n\
+        refused for the release's plain name in cargo's bin directory, so a\n\
+        dirty release build takes --dir or --dst-name.\n\n\
         The name is [workspace.metadata.xtask.install-names]'s for the\n\
         profile, `{bin}` the binary's, else `<bin>` for release and\n\
         `<bin>-<profile>` for any other, so `--profile dev` installs\n\
@@ -94,6 +105,10 @@ pub struct Args {
     /// Name the copy DST_NAME, a file name, for this install alone
     #[arg(long, value_name = "DST_NAME")]
     pub dst_name: Option<String>,
+
+    /// Place a build validated with edits in `@`, when `@` still holds them
+    #[arg(long, conflicts_with = "build")]
+    pub dirty: bool,
 
     /// Build the profile now and copy that, untested, instead of the
     /// binary the latest validation built
@@ -148,18 +163,30 @@ fn dst_name(name: &str) -> Result<String, String> {
     })
 }
 
+/// What a validation kept, fit to install.
+#[derive(Debug, PartialEq, Eq)]
+enum Kept {
+    /// Built clean from `@-`, the commit its version names.
+    Clean(PathBuf),
+    /// Built with the edits `@` holds now, so its version ends `.dirty`.
+    Dirty(PathBuf),
+}
+
 /// The file a validation kept for `bin`'s `profile`, refused unless
 /// it is there, its bytes are still the recorded ones, and it was built
-/// clean from `now`, the provenance of the working copy, itself clean,
-/// naming what to run. A commit known on one side alone is refused, so
-/// a build is placed only when both name the same commit or neither
-/// names one, a workspace with no jj repo.
+/// from what the working copy, `now`, holds, naming what to run.
+///
+/// - Clean: both are clean and name the same commit, or neither names
+///   one, a workspace with no jj repo. A commit known on one side alone
+///   is refused.
+/// - Dirty: both are dirty with the same edits on the same commit,
+///   which is the caller's to place or refuse.
 fn validated(
     ws: &Workspace,
     bin: &Bin,
     profile: &str,
     now: Option<&Provenance>,
-) -> Result<PathBuf, String> {
+) -> Result<Kept, String> {
     let again = match profile {
         "dev" => "cargo xtask install".to_string(),
         "release" => "cargo xtask install --release".to_string(),
@@ -196,7 +223,21 @@ fn validated(
         )
     };
     if let Some(now) = now
-        && now.dirty
+        && now.dirty()
+        && entry.dirty
+    {
+        return match entry.commit.as_deref() == Some(now.commit.as_str())
+            && entry.edits == now.edits
+        {
+            true => Ok(Kept::Dirty(kept)),
+            false => Err(refuse(format!(
+                "the kept {profile} `{}` was built with other edits than `@` holds now",
+                bin.name
+            ))),
+        };
+    }
+    if let Some(now) = now
+        && now.dirty()
     {
         return Err(dirty(format!("`@` holds edits on {}", now.short())));
     }
@@ -224,9 +265,47 @@ fn validated(
             bin.name,
             short(then)
         ))),
-        _ => Ok(kept),
+        _ => Ok(Kept::Clean(kept)),
     }
 }
+
+/// Whether `dest` is the release's plain name in cargo's bin directory,
+/// the binary every session on the machine runs, which a dirty build
+/// never takes, whatever its profile or flags.
+fn is_plain(ws: &Workspace, bin: &Bin, dir: &Path, name: &str, cargo_bin: &Path) -> bool {
+    let plain = format!(
+        "{}{}",
+        installed_name(ws, &bin.name, "release"),
+        std::env::consts::EXE_SUFFIX
+    );
+    let same = match (dir.canonicalize(), cargo_bin.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => dir == cargo_bin,
+    };
+    same && name == plain
+}
+
+/// The refusal of a dirty build, `kept`, for `dest`: the ways on are a
+/// commit, `--dirty`, and for the plain name, `plain`, another name or
+/// directory or a copy by hand, renamed into place since one written
+/// over a running binary can break it.
+fn dirty_refusal(kept: &Path, dest: &Path, plain: bool) -> String {
+    let why = "the kept build was made with edits in `@`, so its version names a commit not \
+               holding what was built\n  \
+               fold the edits into `@-` or commit them, then validate and install again";
+    let (kept, dest) = (kept.display(), dest.display());
+    match plain {
+        false => format!("{why},\n  or add `--dirty` to install it as it is, marked `.dirty`"),
+        true => format!(
+            "{why},\n  or add `--dirty` and `--dir` or `--dst-name`, '{dest}' taking no dirty \
+             build,\n  or copy it by hand, renamed into place:\n    \
+             install -m755 '{kept}' '{dest}.tmp'\n    mv '{dest}.tmp' '{dest}'"
+        ),
+    }
+}
+
+/// What `--dirty` says of the binary it places.
+const DIRTY: &str = "validated with the edits `@` holds, so its version ends `.dirty`";
 
 /// What `--build` says of the binary it places.
 const UNTESTED: &str = "untested: built now, and no validation ran on it";
@@ -245,9 +324,10 @@ fn install_dir() -> Result<PathBuf, String> {
 
 /// Copy the binary a validation kept for `bin`'s profile into `--dir`,
 /// else cargo's bin directory, as `--dst-name`, else [`installed_name`],
-/// returning what to print. With `--build` the profile is built now and
-/// that binary copied, no validation asked of it, which the line
-/// returned says.
+/// returning what to print. A dirty build is copied with `--dirty`, and
+/// never to the release's plain name. With `--build` the profile is
+/// built now and that binary copied, no validation asked of it. The
+/// line returned says either.
 fn install(root: &Path, ws: &Workspace, bin: &Bin, args: &Args) -> Result<String, String> {
     let profile = &args.profile.name();
     let (build, dry_run) = (args.build, args.dry_run);
@@ -279,13 +359,26 @@ fn install(root: &Path, ws: &Workspace, bin: &Bin, args: &Args) -> Result<String
             dir.display()
         ));
     }
-    let path = match build {
-        true => crate::tasks::build::build(root, ws, profile, bin)?,
-        false => validated(ws, bin, profile, Provenance::read(root).as_ref())?,
+    let (path, note) = match build {
+        true => (
+            crate::tasks::build::build(root, ws, profile, bin)?,
+            Some(UNTESTED),
+        ),
+        false => match validated(ws, bin, profile, Provenance::read(root).as_ref())? {
+            Kept::Clean(path) => (path, None),
+            Kept::Dirty(path) => {
+                let plain = install_dir().is_ok_and(|d| is_plain(ws, bin, &dir, &name, &d));
+                if plain || !args.dirty {
+                    return Err(dirty_refusal(&path, &dest, plain));
+                }
+                (path, Some(DIRTY))
+            }
+        },
     };
+    let note = note.map(|n| format!(", {n}")).unwrap_or_default(); // OK: a clean build has no note
     if dry_run {
         return Ok(format!(
-            "install: would copy '{}' to '{}'",
+            "install: would copy '{}' to '{}'{note}",
             path.display(),
             dest.display()
         ));
@@ -300,10 +393,7 @@ fn install(root: &Path, ws: &Workspace, bin: &Bin, args: &Args) -> Result<String
         .output()
         .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
         .map_err(|e| format!("'{}' -V did not run: {e}", dest.display()))?;
-    Ok(match build {
-        true => format!("install: {}, {UNTESTED}\n{version}", dest.display()),
-        false => format!("install: {}\n{version}", dest.display()),
-    })
+    Ok(format!("install: {}{note}\n{version}", dest.display()))
 }
 
 #[cfg(test)]
@@ -353,12 +443,69 @@ mod tests {
         assert_eq!(installed_name(&ws, "app", "release"), "app-stable");
     }
 
-    /// A kept build is placed only when it was built clean from the
-    /// commit `@-` is now, both naming it or neither: a merge or a
-    /// squash since, which makes a new commit, edits in `@` on either
-    /// side, and a commit known on one side alone are refused.
+    /// The plain name is the release's in cargo's bin directory, however
+    /// the directory is spelled, and no other name or directory.
     #[test]
-    fn install_takes_only_a_clean_build_of_the_commit_at_at_parent() {
+    fn the_plain_name_is_the_releases_in_cargos_bin() {
+        let base = std::env::temp_dir().join(format!("xtask-plain-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let bin_dir = base.join("bin");
+        std::fs::create_dir_all(&bin_dir).unwrap();
+        let ws = Workspace {
+            target_dir: base.clone(),
+            bins: Vec::new(),
+            smoke_test: false,
+            default_bin: None,
+            default_run: None,
+            validate_full: None,
+            validate_fast: None,
+            validate_smoke: None,
+            tasks: BTreeMap::new(),
+            install_names: BTreeMap::new(),
+            version_check: false,
+            versions: BTreeMap::new(),
+        };
+        let bin = Bin {
+            name: "app".to_string(),
+            package: "app".to_string(),
+            default_member: true,
+        };
+        let app = format!("app{}", std::env::consts::EXE_SUFFIX);
+        let plain = |dir: &Path, name: &str| is_plain(&ws, &bin, dir, name, &bin_dir);
+        assert!(plain(&bin_dir, &app));
+        assert!(plain(&base.join("bin").join("..").join("bin"), &app));
+        assert!(!plain(&bin_dir, "app-dev"));
+        assert!(!plain(&base, &app));
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// A dirty build's refusal names `--dirty`, and for the plain name
+    /// the kept file and a copy renamed into place instead.
+    #[test]
+    fn a_dirty_refusal_names_the_ways_on() {
+        let (kept, dest) = (Path::new("/t/kept/app"), Path::new("/c/bin/app"));
+        let other = dirty_refusal(kept, dest, false);
+        assert!(other.contains("add `--dirty` to install it"), "{other}");
+        assert!(!other.contains("/t/kept/app"), "{other}");
+        let plain = dirty_refusal(kept, dest, true);
+        assert!(plain.contains("`--dir` or `--dst-name`"), "{plain}");
+        assert!(
+            plain.ends_with(
+                "    install -m755 '/t/kept/app' '/c/bin/app.tmp'\n    \
+                 mv '/c/bin/app.tmp' '/c/bin/app'"
+            ),
+            "{plain}"
+        );
+    }
+
+    /// A kept build is placed only when it was built from what the
+    /// working copy holds: clean from the commit `@-` is now, both naming
+    /// it or neither, or dirty with the edits `@` still holds, which is
+    /// told apart. A merge or a squash since, which makes a new commit,
+    /// edits on one side alone or other edits, and a commit known on one
+    /// side alone are refused.
+    #[test]
+    fn install_takes_only_a_build_of_what_the_working_copy_holds() {
         let dir = std::env::temp_dir().join(format!("xtask-install-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -381,9 +528,13 @@ mod tests {
             package: "app".to_string(),
             default_member: true,
         };
+        let with = |commit: &str, edits: &str| Provenance {
+            commit: commit.to_string(),
+            edits: Some(edits.to_string()),
+        };
         let at = |commit: &str, dirty: bool| Provenance {
             commit: commit.to_string(),
-            dirty,
+            edits: dirty.then(|| "e1".to_string()),
         };
         let binary = dir.join("built");
         std::fs::write(&binary, b"bytes").unwrap();
@@ -404,7 +555,7 @@ mod tests {
         keep(Some(&at("c1", false)));
         assert_eq!(
             check(Some(&at("c1", false))).unwrap(),
-            record::kept(&dir, "app", "dev")
+            Kept::Clean(record::kept(&dir, "app", "dev"))
         );
         refused(Some(&at("c2", false)), "is of commit c1, `@-` is c2 now");
         refused(Some(&at("c1", true)), "`@` holds edits on c1.dirty");
@@ -412,6 +563,12 @@ mod tests {
 
         keep(Some(&at("c1", true)));
         refused(Some(&at("c1", false)), "was built with edits in `@`");
+        assert_eq!(
+            check(Some(&at("c1", true))).unwrap(),
+            Kept::Dirty(record::kept(&dir, "app", "dev"))
+        );
+        refused(Some(&with("c1", "e2")), "other edits than `@` holds now");
+        refused(Some(&with("c2", "e1")), "other edits than `@` holds now");
 
         keep(None);
         refused(Some(&at("c1", false)), "names no commit");

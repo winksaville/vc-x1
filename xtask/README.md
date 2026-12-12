@@ -98,6 +98,13 @@ ran.
 - It copies when the kept file's hash is still the recorded one and it was built clean from `@-`,
   `@` empty then and now, and refuses otherwise, naming what to run. An edit after the validation
   leaves `@` dirty, which is refused, so the build placed is the commit its version names.
+- `install --dirty` places a build validated with edits in `@`, as it is, its version ending
+  `.dirty`, and the line it prints says so. `@` must still hold those edits: the record keeps `@`'s
+  commit id, which jj changes with every edit, so any edit since asks for the validation again, and
+  so does a file `cargo fmt` rewrote while the validation ran.
+- No dirty build takes the release's plain name in cargo's bin directory, whatever the flags:
+  `install --release --dirty` takes `--dir` or `--dst-name`, and the refusal prints the kept file's
+  path and the two commands that copy it by hand, renamed into place.
 - `dev` is the default, so the plain name is replaced only by `install --release`.
 - `--dst-name DST_NAME` names this one copy, `--dir` still the directory, so a release build sits
   beside the plain name, `install --release --dst-name app-rel`, with `install-names` unchanged.
@@ -116,9 +123,8 @@ Every task that runs cargo passes `XTASK_BUILD_COMMIT`, the commit id of `@-`, a
 `XTASK_BUILD_STATE`, `clean` when `@` is empty and `dirty` when it holds edits. A `build.rs` may
 compile them into a banner, `<version>+<commit>`, rerunning when they change. A squash rewrites
 `@-`, so each build of a review names the commit it was made from, and `install` refuses a dirty
-build, whose version would name a commit not holding what was built, `install --build` placing
-one marked `.dirty`. With no jj repo nothing is
-passed.
+build, whose version would name a commit not holding what was built, unless `--dirty` or `--build`
+asks for one, marked `.dirty`. With no jj repo nothing is passed.
 
 ## Settings
 
