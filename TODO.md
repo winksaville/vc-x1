@@ -25,7 +25,110 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### feat: every config listing shares one renderer
+
+#### Problem
+
+(wink + agent, 2026-12-12, from reading the configs of `t1` and `t2` beside `vc-config-model.md`.)
+One schema is written out in three shapes, so the files that should read alike do not:
+
+- `init` writes an entry per table, the model a bullet per key with its links numbered at the foot,
+  and `vc-x1 config` a block of `#` lines per key.
+- `init` leaves out every key with no default, so a new workspace shows nothing of `[version]`,
+  `[family]`, `[xtask]`, `[check.markdown]`, `[opening]`, `[closing]`, or `[test]`, nor of some keys
+  of the tables it does show.
+- The model's numbered links are nothing a terminal can open, where the whole url in `vc-x1 config`
+  is.
+
+#### Solution
+
+One renderer, the entry per table `init` writes today, makes all three, every key in it.
+
+- A key `init` sets is active. Every other is commented, at its default, or at its example under an
+  `example:` line when it has no default.
+- The model is the file `init` writes for the work side, at sample values and under an intro of its
+  own, so a new config and the model differ only in the intro and the values `init` set.
+- `vc-x1 config` prints the same entries for a markdown config, and keeps its `#` lines for a TOML
+  one.
+- This repo's own two configs are put in the form by hand, their prose kept.
+
+#### Acceptance check
+
+With the cycle's build, in scratch workspaces:
+
+- A dual `init`'s work config and `vc-config-model.md`, from their first `## [` on, differ only in
+  the `agent-repo` value.
+- `vc-x1 config -s work` and `-s agent`, run in that workspace, print the entries its two files
+  hold, and `config --file` on a `.toml` path prints what it does at 0.87.3, its version line aside.
+- `check config` finds nothing in the work, agent, and plain-repo files as written, nor with every
+  key uncommented.
+- No `[[N]]` is left in the model, a generated file, or this repo's two configs, and
+  `vc-x1 check config` and `check markdown` pass here.
+- wink opens a reference link from `cat .vc-config.md` in a terminal.
+
+#### Deliberation
+
+- The model shows its optional keys commented, where every key is active today.
+  - It is what makes the model and a new config compare line by line, and a table copied from it
+    sets nothing until a key is uncommented.
+  - The cost: a key copied from the model is uncommented by hand.
+- `used by`, a line of the `#` form, is not in the entry, so `vc-x1 config` stops printing it for a
+  markdown config.
+  - Most docs name the command, and the reference opens the section that does. Adding it would cost
+    every generated file a line per key.
+  - The `#` form keeps it.
+- `vc-x1 config` chooses the form by the file it is about, `.md` the entries and `.toml` the `#`
+  lines, a side's as well as `--file`'s, since each is for pasting into that file.
+  - A side with no config file is shown in markdown, the carrier `init` writes, its hint naming
+    `.vc-config.md` where it names `.vc-config.toml` today.
+  - `--file` keeps printing the whole schema, a path naming no side.
+- `vc-x1 config` still prints the schema, and not the values in effect, which stays the rest of
+  [vc-x1 config and init write a simple config](#vc-x1-config-and-init-write-a-simple-config), an
+  entry revised here to say so.
+- A plain repo's config shows `# agent = ".agent-session"` under `[repos]` and the `[remote]` keys,
+  since its side may hold them.
+  - Uncommenting `agent` declares an agent-repo that is not there, so `check config` says so. The
+    entry's doc says the key signals a dual repo.
+- The renderer lives in `src/config_md.rs`, the markdown carrier's module, and takes the values a
+  file sets as an argument, so it knows nothing of `init`'s roles.
+- This repo's own configs hold the tables they set and no commented rest. Adding what a file lacks
+  is the job of
+  [feat: config update brings a config up to date](#feat-config-update-brings-a-config-up-to-date),
+  and these are its first use.
+- A work side's file goes from about 90 lines to about 200 (wink, 2026-12-12, every key and not only
+  those with a default).
+- The url is written inside the link's parentheses, which a terminal may take as part of the url.
+  The check is wink's, best made now on `../t2/.vc-config.md`. If it fails, the line becomes
+  `- reference: https://...`, bare.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: every config listing shares one renderer opening
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### feat: init and the model share one renderer
+
+The model and `init` write one schema in two shapes, and `init` leaves out the keys with no default.
+The entry renderer moves to `src/config_md.rs` and writes every key the side may hold, and the
+model is made by it, with its tests, its committed file, and the README's section.
+
+##### feat: vc-x1 config prints the entries
+
+`vc-x1 config` prints `#` lines a markdown config cannot take. It prints the entries for a markdown
+config and the `#` lines for a TOML one, and the README and the October entry on it say so.
+
+##### docs: this repo's configs are in the entry form
+
+This repo's two `.vc-config.md` files cite their keys by number, with a `# References` list at the
+foot. Each table becomes an entry, its prose kept and its reference links inline.
+
+##### feat: every config listing shares one renderer closing
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -93,6 +196,114 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
+
+### feat: config update brings a config up to date
+
+(wink, 2026-09-02, wink + agent, 2026-12-12) A workspace whose config predates a change learns of it
+from `vc-x1 check config`, or by reading the model, and edits by hand. The family's short-term need
+and the long-term one are the same: a straightforward way to carry a config along as vc-x1 evolves.
+Measured 2026-12-12, `check config` finds 2 problems in iiac-perf, 9 in zc-ring-x1, 3 in
+io-uring-x1, and 6 in the template.
+
+- `vc-x1 config update`: one command, driven by the schema, as `check config` and `init` are.
+- The schema records history: in `vc-config.md` a key lists its former names, and a retired key
+  or table stays listed with what replaced it. A rename is then one edit to the schema, which
+  `check config` reports and `config update` applies, each finding naming the command. The table in
+  `src/check/config.rs` and the renames in `src/legacy_vc_config.rs` move there.
+- No version in the config: it reads which keys are there, so a file many releases behind is
+  brought up in one run, and a second run changes nothing.
+- It changes what it must: an old key is renamed, a retired one removed, and a missing one added as
+  a commented entry, from the renderer of
+  **feat: every config listing shares one renderer**. Values and prose are kept, and prose
+  still naming an old key is reported rather than rewritten, the file's prose being the
+  workspace's own.
+- A `.vc-config.toml` is rewritten whole as `.vc-config.md`, its values carried, since a side holds
+  one carrier. The two `[workspace]` generations are read as `[repos]`.
+- A dry run by default, as `fix-desc` is, both sides at once, and the result is left uncommitted
+  for review.
+- Nothing is dropped in silence: an unknown key is reported and kept, and a removed value is
+  printed, iiac-perf's `[validate]` commands for one, which may belong in its `Cargo.toml`.
+- Tests update a saved config of each generation: the two `[workspace]` ones, the later
+  `.vc-config.toml`, and the family's stale `.vc-config.md`. From then on a change that breaks a
+  config adds its history and a saved config.
+- The family: each member's own agent runs it there, once
+  [feat: the repos keys are work-dir and agent-dir](#feat-the-repos-keys-are-work-dir-and-agent-dir)
+  has landed too, so a member updates once. It settles the config alone, and a member
+  naming `vc-x1 validate` or `install` needs `xtask/` and the newer agent-files as well. The
+  template's config names an `.agent-session` that is not there, which is fixed by hand.
+- iiac-perf's `update-config FILE` does this job by writing the file again from its template,
+  keeping the values and losing the prose, and fails on a key it does not know.
+
+### feat: the repos keys are work-dir and agent-dir
+
+(wink, 2026-09-02, 2026-09-21, wink + agent, 2026-12-12) `repos.agent` holds the agent-repo's
+directory, while `[remote] agent-repo` holds its name on the remote, and the flag that sets the
+directory is `--agent-dir`. A key's leaf is its flag's long name everywhere else. So `repos.agent`
+becomes `repos.agent-dir`, and `repos.work` becomes `repos.work-dir` with it.
+
+- Both, though `repos.work` has no flag: each is a directory, and `work` beside `agent-dir` reads as
+  two kinds of thing. Every config changes for the one, so the other costs little now and a second
+  breaking change later.
+- Directly after
+  [feat: config update brings a config up to date](#feat-config-update-brings-a-config-up-to-date),
+  its first rename, and landed before the family runs the command, so each member updates once and
+  not twice (wink, 2026-12-12).
+- Breaking: the old keys are rejected with a fix-it naming `vc-x1 config update`, as `repos.bot` was
+  at 0.80.0 (`reject_old_agent_keys` in `src/legacy_vc_config.rs`), never read as an alias.
+- Root discovery knows a workspace by `repos.work` (`src/common.rs`), so a config with the old key
+  would read as no workspace at all. It recognizes the old key, to say the fix-it, and
+  `config update` finds and edits such a config where every other command refuses it.
+- One way: an older `vc-x1` reads no updated config, so each machine's is upgraded first.
+- `AGENTS.md` and `agent-data/jj.md` name `[repos] work` and `[repos] agent`, so the cycle changes
+  the agent-files, and a member's copy names the old keys until it adopts them.
+
+### feat: a cycle's bookends are named in parentheses
+
+(wink + agent, 2026-12-12) A cycle's first and last commits are its title plus " opening" and
+" closing", so a title's last words run into the suffix: **feat: every config listing shares one
+renderer opening** reads as a "renderer opening". The suffix becomes " (opening)", " (closing)", and
+" (dead-end closing)".
+
+- Parentheses, over "- opening" and "[opening]" (wink, 2026-12-12). The heading's anchor is the same
+  as today's, a dash adds to it, and a square bracket sits inside the ladder link's own.
+- The tool writes the suffix and knows a cycle's bookends by it, in `src/commit.rs`, `src/cycle.rs`,
+  `src/cycle/record.rs`, and `src/cycle/retitle.rs`. The suffixes become constants in one place.
+- It writes the new form alone and recognizes both, so a cycle open under the old one closes.
+- `git log --grep "<cycle title>"` finds the commits as before.
+- `AGENTS.md`, `agent-data/prose.md`, and the specimens in `agent-data/` name the suffix, so it is
+  an agent-files change, proposed to the family.
+
+### feat: a new Rust project's first steps are said
+
+(wink + agent, 2026-12-12, from making hello-world dual workspaces, `t1` to `t3`.) Making one by
+hand met three things nothing explained: `cargo init` refused after `vc-x1 xtask copy`, a first
+`cargo xtask run` that took 3 seconds and showed 0.07, and an `xtask` in `~/.cargo/bin` that acts on
+another workspace.
+
+- The first build is seen: the alias is `cargo run --quiet --package xtask --`, so xtask and its
+  dependencies build in silence. `xtask copy` ends by building xtask with cargo's output shown.
+  - The alias keeps `--quiet`, or every `cargo xtask` prints cargo's lines. So the first one after a
+    `cargo clean` stays silent, the cost accepted unless wink would rather drop it.
+- The order is said: with no `Cargo.toml`, `xtask copy` makes one, a workspace of xtask alone, and
+  `cargo init` then refuses the directory. When it makes one it says there is no package yet, and
+  names `cargo new <name>` for a member, or `cargo init` before the copy for a package at the root.
+- The README shows a Rust hello-world from start to finish, the order that worked:
+
+  ```
+  vc-x1 init t2 --from vc-x1 --local-remotes
+  cd t2
+  cargo init --bin
+  vc-x1 xtask copy --from ../vc-x1
+  cargo xtask run
+  ```
+
+- An installed xtask refuses to run: it finds its workspace by the path it was compiled in, `root`
+  in `xtask/src/util.rs`, so one placed by `cargo install --path xtask` and typed in `t3` acts on
+  vc-x1, `xtask bump next` changing vc-x1's version. One was found, 0.3.1 from 2026-12-08, and
+  removed.
+  - It refuses unless started by `cargo xtask`, saying why. How it tells is to decide: `CARGO`,
+    which cargo sets for what it runs, or the current directory being inside its workspace.
+  - xtask's version is raised with it.
 
 ### docs: install review places the validated build
 
@@ -3754,9 +3965,8 @@ paragraph. A multi-step cycle, one rung per group:
 - The ochid label: goes to **Work commits link by URL**.
 - Tests and fixtures: `.claude` as an arbitrary directory name is harmless and mostly stays.
 - Overlap: [The code says agent where it still says
-  bot](#the-code-says-agent-where-it-still-says-bot) and [repos.agent becomes repos.agent-dir, and
-  a command brings a config up to
-  date](#reposagent-becomes-reposagent-dir-and-a-command-brings-a-config-up-to-date) touch the same
+  bot](#the-code-says-agent-where-it-still-says-bot) and
+  [feat: the repos keys are work-dir and agent-dir](#feat-the-repos-keys-are-work-dir-and-agent-dir) touch the same
   lines, so the three are ordered or folded into one program before any opens.
 
 ### Every command finds the repos from the configs, and none assumes nesting
@@ -4029,35 +4239,6 @@ facets stated answers where problems go, "the name" left its referent a paragrap
 assumed the reader knew `.vc-config.md` and the markdown-as-config carrier, and "this workspace
 records" gave a workspace agency it has not got.
 
-### repos.agent becomes repos.agent-dir, and a command brings a config up to date
-
-(wink, 2026-09-02, 2026-09-21) Two changes that need each other: a key rename every adopter must
-apply, and a command that applies it.
-
-- `repos.agent` becomes `repos.agent-dir`. It holds the agent-repo's directory while `[remote]
-  agent-repo` holds its name on the remote, and the flag that sets the directory is `--agent-dir`.
-  A key's leaf is its flag's long name everywhere else.
-  - Breaking, unlike the `[remote]` key: every adopter's config carries `repos.agent`, and
-    workspace-root discovery reads it. The old key is rejected with a fix-it, as `repos.bot` was
-    at 0.80.0 (`reject_old_agent_keys` in `src/legacy_vc_config.rs`), never read as an alias.
-- A command brings a config up to date, and the fix-it names it. Today `vc-x1 config` prints and
-  validates, and a workspace whose config predates a change learns of it only by reading the model.
-  - It renames every old key found, across both sides' config files, from one old-to-new table that
-    also carries `repos.bot`.
-  - It adds the model's tables and keys the file lacks, as commented lines with their default or
-    example, and leaves what the file holds untouched.
-  - It edits in place and keeps the prose: in a `.vc-config.md` only the key lines inside the `toml`
-    fences change, and prose that still names an old key is reported rather than rewritten.
-  - A dry run by default, as `fix-desc` and `fix-todo` are, and the result is reviewed in the
-    working copy.
-  - First use: this repo's `.vc-config.md`, which the **feat: the status and agent-files commands**
-    cycle left without the `[agent-files.*]` tables on purpose.
-- The name is undecided. iiac-perf has `update-config FILE`, which does the same job by
-  regenerating the file from its template, keeping the values and losing the prose, and fails on a
-  key it no longer knows rather than renaming it. The same spelling across the family would be
-  nice, not required. The candidates are `update-config`, `config --update`, and `config update`
-  under **Nest the validate and fix commands**.
-
 ### --repo takes a URL, and a separate flag takes the path for local remotes
 
 (wink, 2026-09-21) `--repo local=<dir>` reads as the local work repo, where it names the directory
@@ -4076,9 +4257,8 @@ them by what they take:
   holds several repos. The fixtures and `tests/cli_sync.rs` are built on the fixed names.
 - The user config's account keys, `repo.default` and `repo.category.<cat>`, were shaped for one
   flag with categories (0.41.1-4). Two flags want a key each, named by their long names, and the
-  old keys rejected with a fix-it, which is work for [repos.agent becomes repos.agent-dir, and a
-  command brings a config up to
-  date](#reposagent-becomes-reposagent-dir-and-a-command-brings-a-config-up-to-date).
+  old keys rejected with a fix-it, which is work for
+  [feat: config update brings a config up to date](#feat-config-update-brings-a-config-up-to-date).
 - `local=` and `remote=` as category values are rejected with a fix-it, not kept as aliases.
 
 ### The opening deletes the closed block's reference definitions with it
@@ -4926,114 +5106,6 @@ own directory) are separate traversals over the same three values today, and fou
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### feat: install places a validated dirty dev build
-
-#### Problem
-
-`cargo xtask install` refuses a build made with edits in `@`, dev and release alike, and the way
-past is `install --build`, which builds again and tests nothing. So the build the tests passed on is
-refused and an untested one is placed, where whether to place a dev build, its name saying dev and
-its version ending `.dirty`, is the user's call.
-
-#### Solution
-
-`cargo xtask install --dirty` places the build a validation kept from a dirty `@`, when `@` still
-holds the edits it was built with, and says its version ends `.dirty`. Without the flag the refusal
-stays and names it. The release's plain name on the `PATH` never takes one, `--dir` or `--dst-name`
-placing it elsewhere, and that refusal prints the kept file's path and a copy to make by hand.
-
-#### Acceptance check
-
-In this workspace, with an edit in `@` and `cargo xtask validate fast` passed:
-
-- `cargo xtask install` refuses, naming `--dirty`, and `cargo xtask install --dirty` places
-  `vc-x1-dev`, its bytes the kept file's and its `-V` ending `.dirty`.
-- After another edit `--dirty` is refused, naming the validation to run.
-- With `validate fast --release` passed, and `CARGO_HOME` a scratch directory so the machine's own
-  `vc-x1` is never at stake, `install --release --dirty` is refused, the plain name there untouched,
-  and prints the kept path and a copy that renames into place, which run as printed places it, and
-  `install --release --dirty --dir tmp/candidate` places it there.
-- With `@` clean the plain `install` places the clean build as before.
-
-#### Deliberation
-
-- A flag, not the default: the Todo left it open, and `--dirty` it is.
-  - Whether to place one is the user's call, and a flag is that call, as `--build` is asked for by
-    name so that nothing untested is placed by a flag forgotten.
-  - The per-rung flow's step 5 in `AGENTS.md` says install refuses a build made with edits in `@`,
-    which stays true, so the cycle touches no agent-file.
-  - The alternative, dev by default with a warning, is a word fewer to type and makes a forgotten
-    commit an install with a warning rather than a refusal.
-- The same edits: a dirty build's record says `@` held edits and not which, so one kept before
-  further edits would be placed as if it held them. The record gains `@`'s own commit id, which jj
-  changes with every edit, and `--dirty` asks that it is `@`'s still.
-  - It is read before the validation's first command, so an edit made while the tests run, or a file
-    `cargo fmt` rewrote, is a mismatch and the validation is run again. That is strict, and right:
-    the tests did not run on what `@` held when the record was made.
-  - A change of `@`'s description is a mismatch too, the cost accepted.
-  - A record from before has no such id, and its dirty build is refused.
-- The plain release name is the one refused: by where the copy goes, cargo's bin directory under the
-  release's name, rather than by the profile, so a dirty release build may go anywhere else and
-  `--dst-name vc-x1` is no way round for a dev one.
-- `install --build --release` places an untested build under the plain name today, dirty or not. It
-  is asked for by name and its line says untested, so it is left as it is.
-- Delegated: the cycle runs on the agent's own (wink, 2026-12-11, "also complete the next top todo
-  ... on your own"), with what is covered and not as for the cycle before it: each rung's reviews
-  and approvals, the draft pushes, the closing, and the Land on `main` with its publish, and not
-  install release, a forced push, or a deviation from the plan.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: install places a validated dirty dev build opening
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### feat: install takes a validated dirty build
-
-Record `@`'s commit id with a dirty build, add `--dirty`, which places one whose edits `@` still
-holds anywhere but the release's plain name, and have each refusal name its way on. xtask's version
-is raised, and its README and the help say what install places.
-
-* The provenance holds `@`'s commit id in place of a flag, `edits`, so dirty and which edits are one
-  fact, and the validation's record keeps it beside `dirty`.
-* What a validation kept is found fit, then said clean or dirty, and placing a dirty one is decided
-  after, by `--dirty` and by where the copy goes.
-  - The record's checks stay the first: the kept file there, its bytes the recorded ones, and built
-    from what the working copy holds.
-  - `--dirty` on a clean build changes nothing, so it may be typed always.
-  - `--dirty` and `--build` together are refused, one placing what was tested and the other not.
-* The plain name is told by the directory itself and the release's installed name, so a path spelled
-  another way, and an `install-names` of the workspace's own, are the same place.
-* The copy by hand is printed for the plain name alone, where no flag places it.
-
-##### docs: the docs say what install places
-
-`CONTRIBUTING.md`'s Build and install and the README's `rung` section say what install places and
-refuses. The first bullet of Build and install says a dirty build carries the working copy's commit
-id, and it carries `@-`'s, `.dirty` after it, so it is corrected.
-
-* The same bullet said a build validated before a commit is the one installed after it, which the
-  commit id in the version ended: the commit is new, so the validation is run again.
-* The Tasks table is left as it is. Its install review is `install --build`, and after validate fast
-  `install --dirty` would place the very build the fast tests passed on, so whether the review's
-  install becomes that is a question for wink, a change to the flow rather than to the docs.
-
-##### feat: install places a validated dirty dev build closing
-
-Closing out the cycle.
-
-* The acceptance check passes, run on the closing's own edits: the refusal names `--dirty`,
-  `--dirty` places the kept bytes as `vc-x1-dev` and an edit after refuses it, and the plain name in
-  a scratch `CARGO_HOME` is refused to a release build and to a dev one named `vc-x1`, the printed
-  copy run as printed placing it.
-* Found while planning and left: `install --build --release` places an untested build, dirty or not,
-  under the plain name.
-* Whether install review becomes `--dirty` is the Todo **docs: install review places the validated
-  build**.
 
 # References
 
