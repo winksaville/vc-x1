@@ -6,7 +6,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 - 0 (done) [feat: init writes the config a table at a time opening](TODO.md#feat-init-writes-the-config-a-table-at-a-time-opening)
 - 1 (done) [fix: init offers each side its own keys](TODO.md#fix-init-offers-each-side-its-own-keys)
-- 2 (current) [feat: init's config is an entry per table](TODO.md#feat-inits-config-is-an-entry-per-table)
+- 2 (done) [feat: init's config is an entry per table](TODO.md#feat-inits-config-is-an-entry-per-table)
+- 3 (current) [docs: the README's prose drops its semicolons](TODO.md#docs-the-readmes-prose-drops-its-semicolons)
 - [feat: init writes the config a table at a time closing](TODO.md#feat-init-writes-the-config-a-table-at-a-time-closing)
 
 ## The TOC

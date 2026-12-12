@@ -146,6 +146,13 @@ follows.
   under it, the second key's doc a paragraph of its own.
 * A workspace made before keeps its file, which reads the same.
 
+##### docs: the README's prose drops its semicolons
+
+The rung before edited the README, so the semicolons left in its prose are owed. Rewrite each, the
+ones in code and in transcribed output staying.
+
+* Four table rows held one, and each is now a comma and a conjunction or a sentence of its own.
+
 ##### feat: init writes the config a table at a time closing
 
 Closing out the cycle.
