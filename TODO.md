@@ -114,6 +114,12 @@ is raised, and its README and the help say what install places.
 refuses. The first bullet of Build and install says a dirty build carries the working copy's commit
 id, and it carries `@-`'s, `.dirty` after it, so it is corrected.
 
+* The same bullet said a build validated before a commit is the one installed after it, which the
+  commit id in the version ended: the commit is new, so the validation is run again.
+* The Tasks table is left as it is. Its install review is `install --build`, and after validate fast
+  `install --dirty` would place the very build the fast tests passed on, so whether the review's
+  install becomes that is a question for wink, a change to the flow rather than to the docs.
+
 ##### feat: install places a validated dirty dev build closing
 
 Closing out the cycle.

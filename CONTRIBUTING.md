@@ -153,6 +153,7 @@ cargo xtask validate full --release  # the closing's second: the same, in releas
 cargo xtask validate list            # every level's commands as they will run
 cargo xtask install                  # the dev binary the latest validation built, as ~/.cargo/bin/vc-x1-dev
 cargo xtask install --release        # the release binary, the same way, as ~/.cargo/bin/vc-x1
+cargo xtask install --dirty          # the dev binary validated with edits in @, as it is, the same name
 cargo xtask install --build          # the dev binary built now, untested, as ~/.cargo/bin/vc-x1-dev
 cargo xtask run st -sb               # build the dev binary, then run `vc-x1 st -sb`
 ```
@@ -171,19 +172,24 @@ exec cargo xtask "$@"
 If you followed the instructions above to install the xtask completions `cx` is an alias and will
 have the same completion capabilities as `cargo xtask`:
 
-- Every build carries the commit-id it was built from, and printed by `vc-x1 -V`, such as
-  `vc-x1 0.85.43+4f77cfabc002`: the working copy's commit-id when it holds edits, else its parent's.
-  A commit keeps the working copy's change id, so committing rebuilds nothing, and the binary a
-  validation tested before a commit is the one installed after it. A build made by plain `cargo`
-  carries git's `HEAD` commit instead, marked `.unknown`.
+- Every build carries a commit-id, printed by `vc-x1 -V`, such as `vc-x1 0.85.43+4f77cfabc002`: the
+  commit under the working copy, `@-`, with `.dirty` after it when the working copy held edits,
+  which are built too and which that commit does not hold. Committing them makes a new commit, so
+  the validation is run again and its build installed. A build made by plain `cargo` carries git's
+  `HEAD` commit instead, marked `.unknown`.
 - A profile is Cargo's own, `dev` and `release` built in, `dev` by default and `--release` for the
   release one. A validation runs in the profile its `--release` or `--profile` names, and a pass
   keeps the binary its tests ran.
-- Install builds nothing: it copies the binary the latest validation built, refusing when none of
-  the working copy's change was kept, so what is installed is what was tested. The installed name is
+- Install builds nothing: it copies the binary the latest validation built, so what is installed is
+  what was tested, and refuses one that is not of `@-` with a clean `@`. The installed name is
   the binary's for `release` and `<binary>-<profile>` for any other, so a cycle's dev build sits
   beside the landed `vc-x1` and never replaces it, and the copy is renamed into place, so a running
   copy keeps the old code.
+- `install --dirty` installs a build validated with edits in `@`, as it is, its version ending
+  `.dirty`, when `@` still holds the same edits. It is for trying tested edits before they are
+  committed, and a cycle's rungs use the plain `install`. `vc-x1` itself, the release's name in
+  `~/.cargo/bin`, never takes one: a dirty release build goes elsewhere by `--dir` or `--dst-name`,
+  and the refusal prints the copy to make by hand.
 - `install --build` builds and installs in one step, for when no validation built one, after a
   `cargo clean` say. The build is untested and the line printed says so, and a cycle's rungs use
   the plain `install`, so what a rung tests is what its validation passed.

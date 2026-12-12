@@ -2254,8 +2254,9 @@ publishes in one invocation.
 
 A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit,
 so the build tested names it: a `cargo xtask` build's version carries `@-`'s commit id, which each
-squash rewrites, and `cargo xtask install` refuses a build made with edits in `@`. How a review iterates, each fix read as its diff before
-`rung squash` folds it in, is the agent-files' [per-rung flow](AGENTS.md#the-per-rung-flow).
+squash rewrites, and `cargo xtask install` refuses a build made with edits in `@` unless `--dirty`
+asks for it. How a review iterates, each fix read as its diff before `rung squash` folds it in, is
+the agent-files' [per-rung flow](AGENTS.md#the-per-rung-flow).
 
 ### trailers
 
