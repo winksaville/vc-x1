@@ -87,6 +87,27 @@ pub fn section_and_leaf(path: &str) -> (&str, &str) {
     }
 }
 
+/// The prose width the project wraps durable text at, which every
+/// generated config file's text follows.
+pub(crate) const PROSE_WIDTH: usize = 100;
+
+/// `keys` grouped into their tables, each table's name and its keys,
+/// in the order the keys come, a table's keys being adjacent in the
+/// schema.
+pub(crate) fn by_table<'a>(
+    keys: impl Iterator<Item = &'a ConfigKey>,
+) -> Vec<(&'a str, Vec<&'a ConfigKey>)> {
+    let mut tables: Vec<(&str, Vec<&ConfigKey>)> = Vec::new();
+    for key in keys {
+        let (table, _leaf) = section_and_leaf(key.path);
+        match tables.last_mut() {
+            Some((seen, keys)) if *seen == table => keys.push(key),
+            _ => tables.push((table, vec![key])),
+        }
+    }
+    tables
+}
+
 /// Format a raw value string per `kind`, the way a default or an
 /// example is rendered on the assignment line: `Usize` and `Bool`
 /// bare, `Str`/`ItemList` quoted.
@@ -197,9 +218,9 @@ pub(crate) fn wrap_prefixed(
 /// - a trailing blank line, so consecutive blocks read as
 ///   paragraph-separated entries.
 ///
-/// Shared by `crate::config_cmd` (printed schema) and `crate::init`
-/// (commented defaults in the generated `.vc-config.toml`) so the
-/// two surfaces cannot drift from each other's wording.
+/// This is `crate::config_cmd`'s printed schema, a TOML file's shape
+/// for the user config too. `crate::init`'s generated `.vc-config.md`
+/// says the same in markdown, each key's text from the schema.
 pub fn render_key_block(key: &ConfigKey) -> String {
     let mut out = String::new();
     let header_text = format!("{}: {}", key.path, key.doc);

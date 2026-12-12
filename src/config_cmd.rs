@@ -131,8 +131,7 @@ pub(crate) fn in_any(_homes: &[Home]) -> bool {
 /// Print one target group: a divider (`header` verbatim), then each
 /// key grouped by section (schema order, first-seen section order),
 /// one `[section]` header per section. Each key renders as a
-/// multi-line doc-block via `render_key_block` (shared with
-/// `crate::init`'s generated `.vc-config.md`).
+/// multi-line doc-block via `render_key_block`.
 fn print_group(header: &str, keys: &[&ConfigKey]) {
     info!("# -- {header} --");
     let mut sections: Vec<&str> = Vec::new();

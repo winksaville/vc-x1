@@ -132,6 +132,20 @@ Tests parse each role's file through the carrier, as written and with every key 
 check each reference is a heading of `vc-config.md`. The README's account of what `init` writes
 follows.
 
+* A role's file is one walk over the schema: a key is shown when the side may hold it and it has
+  something to show, the value the role sets or a default, so `[repos]` and `[remote]` are entries
+  like the rest and no longer a hand-written header.
+  - The tables a role sets come first, then the schema's order.
+  - The value's source is `ConfigRole::active_value`, and why the agent-repo's name is recorded on
+    the work side moved to its comment.
+* Grouping keys into tables is `config_schema::by_table`, which the model's generator now uses too.
+  The model's text is unchanged.
+* `repo rename`, `repo move`, and `--adopt` edit a config by table and key across its fences, so the
+  new shape needed nothing of them.
+* Rendered by `cmark-gfm`, a key's doc is a paragraph and its default and reference a list of two
+  under it, the second key's doc a paragraph of its own.
+* A workspace made before keeps its file, which reads the same.
+
 ##### feat: init writes the config a table at a time closing
 
 Closing out the cycle.

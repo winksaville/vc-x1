@@ -1254,7 +1254,8 @@ that key's metadata, and build.rs parses the file and generates the schema table
 built-in default constants the binary compiles against. One file drives every surface:
 
 - the `config` subcommand's printed schema (above)
-- the commented blocks `init` writes into a new workspace's instance config
+- the entries `init` writes into a new workspace's instance config
+  ([The config init writes](#the-config-init-writes))
 - the built-in defaults themselves (e.g. `agent-session --col-width`'s 68), consumed from the
   generated constants, so behavior cannot disagree with documentation
 - each key's `reference:` url, so a reader of any generated config can click through to that
@@ -1501,6 +1502,28 @@ cycle's record is written into, so a first Todo can be written and [`cycle plan 
 no file made by hand. A record file an adopted directory or repo has is kept. What else goes in the
 workspace is a file set's, copied by `--from`. `--use-template`, which copied template directories
 in, is gone.
+
+#### The config init writes
+
+Each repo's `.vc-config.md` is an entry per table: the table's name, each key's doc over its default
+and a link to its documentation, and a `toml` fence of the table's own. The keys `init` sets,
+`[repos]` and the work side's `[remote]`, are active, and every other is commented out, showing its
+default, so setting one is uncommenting it in place. A file offers only the keys its side may hold,
+and leaves out a table whose keys have no default, which
+[vc-config-model.md](vc-config-model.md) shows. An entry:
+
+````markdown
+## [squash-push]
+
+yes: Default for squash-push: act without asking once the precheck found work
+  - default: true
+  - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
+
+```toml
+[squash-push]
+# yes = true
+```
+````
 
 #### The file set
 

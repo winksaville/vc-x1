@@ -121,22 +121,10 @@ fn config_optional_keys_are_commented_only() {
         agent_dir: ".agent-session",
         agent_repo: None,
     });
-    // The doc-block header/used-by/default lines precede the
-    // commented assignment.
-    assert!(work.contains("used by: agent-session --col-width"));
-    assert!(work.contains("used by: agent-session --result-lines"));
     assert!(work.contains("# col-width = 68"));
     assert!(work.contains("# result-lines = 10"));
-    assert!(
-        !work
-            .lines()
-            .any(|l| l.trim_start().starts_with("col-width"))
-    );
-    assert!(
-        !work
-            .lines()
-            .any(|l| l.trim_start().starts_with("result-lines"))
-    );
+    assert!(!work.lines().any(|l| l.starts_with("col-width =")));
+    assert!(!work.lines().any(|l| l.starts_with("result-lines =")));
 }
 
 /// Every role `init` writes a config for.
@@ -196,6 +184,91 @@ fn config_offers_each_side_its_own_keys() {
     assert!(agent.contains_key("squash-push.yes"));
 }
 
+/// An entry is its table's heading, each key's doc over its default
+/// and its reference, then the table's own fence, its key commented.
+#[test]
+fn config_entry_shape() {
+    let agent = render_vc_config(ConfigRole::DualBot);
+    let entry = "
+## [squash-push]
+
+yes: Default for squash-push: act without asking once the precheck found work
+  - default: true
+  - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
+
+```toml
+[squash-push]
+# yes = true
+```
+";
+    assert!(agent.ends_with(entry), "{agent}");
+    // An active key has no default to show, and its value is this side's.
+    assert!(
+        agent.contains("\n```toml\n[repos]\nwork = \"..\"\nagent = \".\"\n```\n"),
+        "{agent}"
+    );
+}
+
+/// Every role's file is an entry per table, its fence opening with the
+/// header its heading names, and the only TOML comments are the
+/// commented keys.
+#[test]
+fn config_is_an_entry_per_table() {
+    for role in ROLES {
+        let rendered = render_vc_config(role);
+        let mut headings = Vec::new();
+        let mut tables = Vec::new();
+        let mut lines = rendered.lines();
+        while let Some(line) = lines.next() {
+            if let Some(h) = line.strip_prefix("## ") {
+                headings.push(h);
+            }
+            if line != "```toml" {
+                continue;
+            }
+            tables.push(lines.next().expect("a header"));
+            for body in lines.by_ref().take_while(|l| *l != "```") {
+                assert!(!body.starts_with('['), "a second table: {body}");
+                assert!(body.contains(" = "), "not a key: {body}");
+            }
+        }
+        assert_eq!(headings, tables);
+        let mut unique = tables.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), tables.len(), "a table declared twice");
+    }
+}
+
+/// Each offered key's reference is a whole link on one line, to a
+/// heading of `vc-config.md`, whose slugs the schema's own test
+/// derives its anchors against.
+#[test]
+fn config_references_are_links_into_vc_config_md() {
+    let doc = include_str!("../../vc-config.md");
+    for role in ROLES {
+        let rendered = render_vc_config(role);
+        let references: Vec<&str> = rendered
+            .lines()
+            .filter_map(|l| l.strip_prefix("  - reference: "))
+            .collect();
+        assert_eq!(references.len(), keys_uncommented(&rendered).len());
+        for link in references {
+            let (text, url) = link
+                .strip_prefix('[')
+                .and_then(|l| l.strip_suffix(')'))
+                .and_then(|l| l.split_once("]("))
+                .unwrap_or_else(|| panic!("not a link: {link}"));
+            assert!(
+                doc.lines().any(|l| l == format!("## {text}")),
+                "{text} is no heading of vc-config.md"
+            );
+            let anchor = format!("/blob/HEAD/vc-config.md#{}", text.replace('.', ""));
+            assert!(url.ends_with(&anchor), "{url} does not open {text}");
+        }
+    }
+}
+
 #[test]
 fn config_generated_toml_parses_to_active_keys_only() {
     let dir = std::env::temp_dir().join(format!(
@@ -235,9 +308,8 @@ fn config_generated_toml_parses_to_active_keys_only() {
 
 /// No table header is emitted without a key under it.
 ///
-/// A section whose keys all lack defaults (`[family]`, `[validate]`)
-/// has nothing to render, and emitting its header anyway left a
-/// generated config ending in two bare tables.
+/// A table whose keys all lack defaults (`[family]`, `[version]`) has
+/// nothing to show, so it has no entry.
 #[test]
 fn config_generated_has_no_empty_table() {
     let rendered = render_vc_config(ConfigRole::DualWork {
