@@ -90,7 +90,8 @@ pub fn load(dir: &Path) -> Result<Option<VcConfig>, Box<dyn std::error::Error>> 
 #[cfg(test)]
 mod model {
     use crate::config_schema::{
-        ConfigKey, Home, ValueKind, format_value, schema, section_and_leaf, wrap_prefixed,
+        ConfigKey, Home, PROSE_WIDTH, ValueKind, by_table, format_value, schema, section_and_leaf,
+        wrap_prefixed,
     };
     use crate::toml_simple;
 
@@ -100,10 +101,6 @@ mod model {
     /// by construction rather than by a hand count. The
     /// `model_file_is_current` test keeps the committed copy so.
     pub const VC_CONFIG_MODEL: &str = "vc-config-model.md";
-
-    /// The prose width the project wraps durable text at, which the
-    /// model's bullets and its `str-list` values follow.
-    const PROSE_WIDTH: usize = 100;
 
     /// The model's prose header, everything above its first table.
     const MODEL_INTRO: &str = "\
@@ -183,14 +180,7 @@ text beside it. Each bullet links to its key's entry in the schema documentation
     /// `[vc-config] reference-base`, so a fork's model points at the
     /// fork's own copy of the documentation.
     pub fn render_model() -> String {
-        let mut sections: Vec<(&str, Vec<&ConfigKey>)> = Vec::new();
-        for key in schema().iter().filter(|k| in_workspace(k)) {
-            let (section, _leaf) = section_and_leaf(key.path);
-            match sections.last_mut() {
-                Some((seen, keys)) if *seen == section => keys.push(key),
-                _ => sections.push((section, vec![key])),
-            }
-        }
+        let sections = by_table(schema().iter().filter(|k| in_workspace(k)));
 
         let mut out = String::from(MODEL_INTRO);
         let mut references: Vec<&'static str> = Vec::new();

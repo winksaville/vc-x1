@@ -308,163 +308,142 @@ pub(crate) enum ConfigRole<'a> {
     WorkOnly,
 }
 
-/// Renders the header comment + active `[repos]` registry for a
-/// generated config file, role-specific. The text is TOML, and
-/// `render_vc_config` fences it.
-fn render_workspace_header(role: ConfigRole) -> String {
-    match role {
-        ConfigRole::DualWork {
-            agent_dir,
-            agent_repo,
-        } => {
-            // The agent-repo's remote name is the work side's to
-            // record: clone and sync read it from here, since at the
-            // moment they need it there is no agent-repo to ask. It
-            // gets a table of its own because `[repos]` registers
-            // local paths and this is a remote name. A `None` name
-            // omits the table, which clone reads as a name derived
-            // from `agent_dir` (see `crate::url::derive_agent_repo`).
-            let remote_table = match agent_repo {
-                Some(name) => format!("\n[remote]\nagent-repo = \"{name}\"\n"),
-                None => String::new(),
-            };
-            format!(
-                r#"# vc-config: Vibe Coding workspace configuration
-#
-# [repos] is the workspace's repo registry: work and bot are paths
-# relative to this file's directory (absolute allowed, discouraged).
-# The entry that resolves to this config's own directory names the
-# side: work = "." makes this the work repo.
-#
-# [remote] holds remote names rather than paths. agent-repo is the
-# agent-repo's name on its remote, the last URL segment only, since
-# the owner and the host come from the work repo's own remote.
-
-[repos]
-work = "."
-agent = "{agent_dir}"
-{remote_table}"#
-            )
-        }
-        ConfigRole::DualBot => r#"# vc-config: Vibe Coding workspace configuration
-#
-# [repos] is the workspace's repo registry: work and bot are paths
-# relative to this file's directory (absolute allowed, discouraged).
-# The entry that resolves to this config's own directory names the
-# side: agent = "." makes this the agent repo.
-
-[repos]
-work = ".."
-agent = "."
-"#
-        .to_string(),
-        ConfigRole::WorkOnly => r#"# vc-config: Vibe Coding workspace configuration
-#
-# [repos] is the workspace's repo registry: work is this repo's
-# path relative to this file's directory. Used to resolve changeID
-# paths in git trailers (e.g. ochid: /changeID).
-
-[repos]
-work = "."
-"#
-        .to_string(),
-    }
-}
-
-/// Renders a commented block documenting every settable workspace
-/// config key not already covered by the active `[repos]` block
-/// above, sourced from `config_schema::schema()` (itself generated
-/// from the `vc-config.md` prototype) so this list cannot drift
-/// from the schema.
-///
-/// Grouped by TOML section (schema/first-seen order), each key
-/// emitted via `config_schema::render_key_block`: a multi-line
-/// doc-block whose assignment line is `# <leaf> = <value>` (a
-/// non-`required` key always renders commented, and every optional
-/// key here is non-`required` by construction, see the
-/// `workspace.*` skip below), so the whole block parses as
-/// comments only.
-fn render_optional_keys_block() -> String {
-    use crate::config_schema::{Home, render_key_block, schema, section_and_leaf};
-
-    let mut out = String::new();
-    out.push_str(
-        "\n# Optional keys: uncomment and edit to override the built-in\n\
-         # default. `vc-x1 config` prints this list from the binary.\n",
-    );
-
-    let mut current_section: Option<String> = None;
-    for key in schema() {
-        // `[repos]` and `[remote]` are rendered actively above, so
-        // their keys are not offered again as commented overrides.
-        if key.path.starts_with("repos.") || key.path.starts_with("remote.") {
-            continue;
-        }
-        if !key
-            .homes
-            .iter()
-            .any(|h| matches!(h, Home::WorkspaceCode | Home::WorkspaceBot))
-        {
-            continue;
-        }
-        // A key with no default has nothing to offer a generated
-        // file: its value is the workspace's to invent. Skipped
-        // before its section header is written, or a section whose
-        // keys are all defaultless (`[family]`, `[validate]`) would
-        // leave a bare header behind with nothing under it.
-        if key.default.is_none() {
-            continue;
-        }
-        let (section, _leaf) = section_and_leaf(key.path);
-        if current_section.as_deref() != Some(section) {
-            // The first section needs a blank line separating it from
-            // the intro comment above, while later sections inherit
-            // one from the previous key block's trailing blank line
-            // (`render_key_block` always ends with one).
-            if current_section.is_none() {
-                out.push('\n');
+impl ConfigRole<'_> {
+    /// True when this side's config may hold a key of `homes`, by the
+    /// tests `check config` judges a side's file with.
+    ///
+    /// A plain repo's config is the work side's.
+    pub(crate) fn holds(self, homes: &[crate::config_schema::Home]) -> bool {
+        match self {
+            ConfigRole::DualWork { .. } | ConfigRole::WorkOnly => {
+                crate::config_cmd::in_work_side(homes)
             }
-            out.push_str(&format!("[{section}]\n"));
-            current_section = Some(section.to_string());
+            ConfigRole::DualBot => crate::config_cmd::in_bot_side(homes),
         }
-        out.push_str(&render_key_block(key));
     }
 
-    out
+    /// The value this role's file sets for the key `path`, `None` for
+    /// a key it leaves to the default.
+    ///
+    /// - The `[repos]` values are relative to the file's own directory,
+    ///   so the two sides differ, and the `"."` entry names the side.
+    /// - The agent-repo's remote name is the work side's to record:
+    ///   clone and sync read it there, since at the moment they need it
+    ///   there is no agent-repo to ask. One not recorded is derived from
+    ///   the agent dir (see `crate::url::derive_agent_repo`).
+    fn active_value(&self, path: &str) -> Option<&str> {
+        match (self, path) {
+            (ConfigRole::DualBot, "repos.work") => Some(".."),
+            (_, "repos.work") => Some("."),
+            (ConfigRole::DualBot, "repos.agent") => Some("."),
+            (ConfigRole::DualWork { agent_dir, .. }, "repos.agent") => Some(agent_dir),
+            (ConfigRole::DualWork { agent_repo, .. }, "remote.agent-repo") => *agent_repo,
+            _ => None,
+        }
+    }
 }
 
 /// The prose a generated `.vc-config.md` opens with, above its
-/// one `toml` fence.
+/// entries.
 ///
 /// A new workspace's file says what it is and where its
-/// documentation lives, and the links are relative to nothing in
-/// the new repo, so they name the vc-x1 documentation by url.
-const CONFIG_MD_INTRO: &str = "\
+/// documentation lives, and a relative link names nothing in the new
+/// repo, so each link is the vc-x1 documentation's url.
+const CONFIG_MD_INTRO: &str = concat!(
+    "\
 # vc-x1 config file
 
-This workspace's configuration. The `toml` fence below is the configuration itself, and the prose
-around it is yours to write: only a fence tagged exactly `toml` is read.
+This workspace's configuration. The `toml` fences, joined in the order they appear, are the
+configuration itself, and the prose around them is documentation, yours to edit: only a fence tagged
+exactly `toml` is read. Each entry is one table, its keys described above its fence, and a key
+commented out takes its default, so uncomment one and edit it to set it.
 
-Every settable key is documented in vc-x1's `vc-config.md`, and `vc-config-model.md` beside it
+Every settable key is documented in
+[vc-config.md](",
+    env!("VC_X1_REFERENCE_BASE"),
+    "/blob/HEAD/vc-config.md), and
+[vc-config-model.md](",
+    env!("VC_X1_REFERENCE_BASE"),
+    "/blob/HEAD/vc-config-model.md)
 shows every table with its default or a typical value. `vc-x1 config` prints the same schema from
 the binary you are running.
-
-";
+"
+);
 
 /// Renders the complete generated `.vc-config.md` content for
-/// `role`: the intro prose, then one `toml` fence holding the
-/// active header + `[repos]` registry and a commented block
-/// documenting the rest of the settable-key surface (see
-/// `render_optional_keys_block`).
+/// `role`: the intro prose, then an entry per table
+/// ([`render_table_entry`]), from `config_schema::schema()`, so the
+/// file cannot drift from the keys the binary knows.
 ///
-/// One fence rather than one per table: everything after `[repos]`
-/// is commented, so splitting it into per-table fences would make a
-/// document of empty fences. A workspace that uncomments a key is
-/// free to split the file up, which the carrier reads the same way.
+/// - A table holding a key this role sets comes first, `[repos]` and
+///   `[remote]`, then the rest in schema order.
+/// - A key is shown when its side may hold it and it has something to
+///   show, the role's value or a default. One with neither is the
+///   workspace's to invent, and a table of such keys alone
+///   (`[family]`, `[version]`) is left out.
+/// - The entry is a table rather than a key, since TOML refuses a
+///   table declared twice.
 pub(crate) fn render_vc_config(role: ConfigRole) -> String {
-    let mut toml = render_workspace_header(role);
-    toml.push_str(&render_optional_keys_block());
-    format!("{CONFIG_MD_INTRO}```toml\n{toml}```\n")
+    use crate::config_schema::{by_table, schema};
+
+    let shown = schema().iter().filter(|k| {
+        role.holds(k.homes) && (role.active_value(k.path).is_some() || k.default.is_some())
+    });
+    let (active, optional): (Vec<_>, Vec<_>) = by_table(shown)
+        .into_iter()
+        .partition(|(_, keys)| keys.iter().any(|k| role.active_value(k.path).is_some()));
+
+    let mut out = String::from(CONFIG_MD_INTRO);
+    for (table, keys) in active.iter().chain(&optional) {
+        out.push_str(&render_table_entry(role, table, keys));
+    }
+    out
+}
+
+/// Renders one table's entry: its name as a heading, then per key its
+/// doc, a line of its own, over a list of its default, when it has
+/// one, and its reference, a link that opens the key's documentation,
+/// then the table's `toml` fence.
+///
+/// - The fence opens with the table's header, so a key uncommented
+///   captures nothing of another table. A key `role` sets is active
+///   and every other is commented, showing its default.
+/// - The list is indented two spaces, at most three starting a list
+///   under a paragraph, and a blank line parts one key from the next,
+///   or its doc would continue the last list item.
+fn render_table_entry(
+    role: ConfigRole,
+    table: &str,
+    keys: &[&crate::config_schema::ConfigKey],
+) -> String {
+    use crate::config_schema::{PROSE_WIDTH, format_value, section_and_leaf, wrap_prefixed};
+
+    let mut out = format!("\n## [{table}]\n");
+    let mut fence = format!("```toml\n[{table}]\n");
+    for key in keys {
+        let (_table, leaf) = section_and_leaf(key.path);
+        out.push('\n');
+        out.push_str(&wrap_prefixed(
+            &format!("{leaf}: {}", key.doc),
+            "",
+            "",
+            PROSE_WIDTH,
+        ));
+        let default = key.default.map(|d| format_value(key.kind, d));
+        if let Some(default) = &default {
+            out.push_str(&format!("  - default: {default}\n"));
+        }
+        out.push_str(&format!(
+            "  - reference: [{}]({})\n",
+            key.path, key.reference
+        ));
+        if let Some(value) = role.active_value(key.path) {
+            fence.push_str(&format!("{leaf} = {}\n", format_value(key.kind, value)));
+        } else if let Some(default) = &default {
+            fence.push_str(&format!("# {leaf} = {default}\n"));
+        }
+    }
+    format!("{out}\n{fence}```\n")
 }
 
 /// Claude Code's local project settings file, as a work repo's

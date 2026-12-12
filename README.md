@@ -536,7 +536,7 @@ Scopes: `w`=work, `a`=agent, `b`=both, `p`=por.
 | `commit` | `w a b p` | `a` refused with a REV, and on an agent `@` paired to a work commit |
 | `cycle` | `w b p` | taken with `close`, `land`, and `push` and by no other stage, `w` refused with `land` and `push`, which could publish trailers naming agent commits left unpublished |
 | `merge` | `w p` | the agent repo never holds a merge |
-| `repo delete`, `rename`, `move` | `b` | each writes a dual workspace whole, `rename`'s side said by CURRENT, and a plain repo is read by vc-x1, not written; `-s` is hidden, one value telling the reader nothing |
+| `repo delete`, `rename`, `move` | `b` | each writes a dual workspace whole, `rename`'s side said by CURRENT, and a plain repo is read by vc-x1, not written. `-s` is hidden, one value telling the reader nothing |
 
 The rule: a scope is valid when what it publishes names nothing it leaves unpublished. A commit made
 by `commit -s b` carries an `ochid:` trailer naming its partner in the other repo, so publishing
@@ -1254,7 +1254,8 @@ that key's metadata, and build.rs parses the file and generates the schema table
 built-in default constants the binary compiles against. One file drives every surface:
 
 - the `config` subcommand's printed schema (above)
-- the commented blocks `init` writes into a new workspace's instance config
+- the entries `init` writes into a new workspace's instance config
+  ([The config init writes](#the-config-init-writes))
 - the built-in defaults themselves (e.g. `agent-session --col-width`'s 68), consumed from the
   generated constants, so behavior cannot disagree with documentation
 - each key's `reference:` url, so a reader of any generated config can click through to that
@@ -1501,6 +1502,28 @@ cycle's record is written into, so a first Todo can be written and [`cycle plan 
 no file made by hand. A record file an adopted directory or repo has is kept. What else goes in the
 workspace is a file set's, copied by `--from`. `--use-template`, which copied template directories
 in, is gone.
+
+#### The config init writes
+
+Each repo's `.vc-config.md` is an entry per table: the table's name, each key's doc over its default
+and a link to its documentation, and a `toml` fence of the table's own. The keys `init` sets,
+`[repos]` and the work side's `[remote]`, are active, and every other is commented out, showing its
+default, so setting one is uncommenting it in place. A file offers only the keys its side may hold,
+and leaves out a table whose keys have no default, which
+[vc-config-model.md](vc-config-model.md) shows. An entry:
+
+````markdown
+## [squash-push]
+
+yes: Default for squash-push: act without asking once the precheck found work
+  - default: true
+  - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
+
+```toml
+[squash-push]
+# yes = true
+```
+````
 
 #### The file set
 
@@ -1775,7 +1798,7 @@ vc-x1 repo rename ~/tmp/my-test --remote my-test.work
 
 | Flag | Description |
 |------|-------------|
-| `--remote <NAME>` | The remote's new name, when it is not the one NEW gives; without NEW, the remote alone |
+| `--remote <NAME>` | The remote's new name, when it is not the one NEW gives, and without NEW, the remote alone |
 | `--yes` | Rename without asking |
 | `--local` | Commit the edits and push nothing |
 | `--dry-run` | Print the plan and change nothing |
@@ -2428,8 +2451,8 @@ Rerunning is safe: a bookmark already where `origin` has it is up to date and se
 | Flag | Description |
 |------|-------------|
 | `[BOOKMARK]...` | Bookmarks to send, each as `-b` takes it |
-| `-b, --bookmark <BOOKMARK>` | Send this bookmark, `<NAME>` or `<NAME>=<REV>`, a repo label first with `-s b`; repeatable, a comma-separated list |
-| `-r, --revision <REVSET>` | Send the bookmarks on these commits, a repo label first with `-s b`; repeatable |
+| `-b, --bookmark <BOOKMARK>` | Send this bookmark, `<NAME>` or `<NAME>=<REV>`, a repo label first with `-s b`. Repeatable, or a comma-separated list |
+| `-r, --revision <REVSET>` | Send the bookmarks on these commits, a repo label first with `-s b`. Repeatable |
 | `-s, --scope <SCOPE>` | `b|both`, `w|work`, `a|agent`, or `p|por` [default: `b` in either side of a dual workspace, `p` elsewhere] |
 | `-R, --repo <PATH>` | Where: a path in the workspace, or the plain repo [default: the cwd] |
 | `--dry-run` | Say what would be sent, and send nothing |
