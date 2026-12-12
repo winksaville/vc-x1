@@ -25,7 +25,86 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### feat: install places a validated dirty dev build
+
+#### Problem
+
+`cargo xtask install` refuses a build made with edits in `@`, dev and release alike, and the way
+past is `install --build`, which builds again and tests nothing. So the build the tests passed on is
+refused and an untested one is placed, where whether to place a dev build, its name saying dev and
+its version ending `.dirty`, is the user's call.
+
+#### Solution
+
+`cargo xtask install --dirty` places the build a validation kept from a dirty `@`, when `@` still
+holds the edits it was built with, and says its version ends `.dirty`. Without the flag the refusal
+stays and names it. The release's plain name on the `PATH` never takes one, `--dir` or `--dst-name`
+placing it elsewhere, and that refusal prints the kept file's path and a copy to make by hand.
+
+#### Acceptance check
+
+In this workspace, with an edit in `@` and `cargo xtask validate fast` passed:
+
+- `cargo xtask install` refuses, naming `--dirty`, and `cargo xtask install --dirty` places
+  `vc-x1-dev`, its bytes the kept file's and its `-V` ending `.dirty`.
+- After another edit `--dirty` is refused, naming the validation to run.
+- With `validate fast --release` passed, and `CARGO_HOME` a scratch directory so the machine's own
+  `vc-x1` is never at stake, `install --release --dirty` is refused, the plain name there untouched,
+  and prints the kept path and a copy that renames into place, which run as printed places it, and
+  `install --release --dirty --dir tmp/candidate` places it there.
+- With `@` clean the plain `install` places the clean build as before.
+
+#### Deliberation
+
+- A flag, not the default: the Todo left it open, and `--dirty` it is.
+  - Whether to place one is the user's call, and a flag is that call, as `--build` is asked for by
+    name so that nothing untested is placed by a flag forgotten.
+  - The per-rung flow's step 5 in `AGENTS.md` says install refuses a build made with edits in `@`,
+    which stays true, so the cycle touches no agent-file.
+  - The alternative, dev by default with a warning, is a word fewer to type and makes a forgotten
+    commit an install with a warning rather than a refusal.
+- The same edits: a dirty build's record says `@` held edits and not which, so one kept before
+  further edits would be placed as if it held them. The record gains `@`'s own commit id, which jj
+  changes with every edit, and `--dirty` asks that it is `@`'s still.
+  - It is read before the validation's first command, so an edit made while the tests run, or a file
+    `cargo fmt` rewrote, is a mismatch and the validation is run again. That is strict, and right:
+    the tests did not run on what `@` held when the record was made.
+  - A change of `@`'s description is a mismatch too, the cost accepted.
+  - A record from before has no such id, and its dirty build is refused.
+- The plain release name is the one refused: by where the copy goes, cargo's bin directory under the
+  release's name, rather than by the profile, so a dirty release build may go anywhere else and
+  `--dst-name vc-x1` is no way round for a dev one.
+- `install --build --release` places an untested build under the plain name today, dirty or not. It
+  is asked for by name and its line says untested, so it is left as it is.
+- Delegated: the cycle runs on the agent's own (wink, 2026-12-11, "also complete the next top todo
+  ... on your own"), with what is covered and not as for the cycle before it: each rung's reviews
+  and approvals, the draft pushes, the closing, and the Land on `main` with its publish, and not
+  install release, a forced push, or a deviation from the plan.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: install places a validated dirty dev build opening
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### feat: install takes a validated dirty build
+
+Record `@`'s commit id with a dirty build, add `--dirty`, which places one whose edits `@` still
+holds anywhere but the release's plain name, and have each refusal name its way on. xtask's version
+is raised, and its README and the help say what install places.
+
+##### docs: the docs say what install places
+
+`CONTRIBUTING.md`'s Build and install and the README's `rung` section say what install places and
+refuses. The first bullet of Build and install says a dirty build carries the working copy's commit
+id, and it carries `@-`'s, `.dirty` after it, so it is corrected.
+
+##### feat: install places a validated dirty dev build closing
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -93,29 +172,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### feat: install places a validated dirty dev build
-
-(wink + agent, 2026-12-10, from the rehearsal of **refactor: the retired arguments are dropped**,
-run on the build `validate --fast` kept from a dirty `@` since install refused it.) `cargo xtask
-install` refuses a build made with edits in `@`, dev and release alike
-(`xtask/src/tasks/install.rs`), so its version names a commit holding what was built. The way past
-is `install --build`, which builds again untested, so the build the tests passed on is the one
-refused and an untested one is placed. For a dev build that is too strict: its name says dev and
-its version ends `.dirty`, and whether to place it is the user's call.
-
-- **Solution**, open:
-  - **Dev**: a validated build made with edits in `@` is placed, with a warning that `@` holds
-    edits and the version ends `.dirty`, by default or by a flag, to decide. The agent-files keep
-    their own rule, a rung installs after its commit, so the agent's discipline does not rest on
-    the tool's refusal.
-  - **Release**: the refusal stays, the plain name being the binary every session on the machine
-    runs, and it prints the kept binary's full path, `target/xtask/validated/release/<bin>`, and a
-    copy that renames into place, `install -m755 <kept> <dest>.tmp` then `mv`, since a plain `cp`
-    over a running binary can break it.
-  - **Release with `--dir`**: whether a dirty release build is placed off the PATH, as the
-    candidate recipe in `CONTRIBUTING.md` does, nothing else running it by accident.
-- The help, `xtask/README.md`, and `CONTRIBUTING.md`'s Build and install say what install places.
 
 ### Drop the retired task commands
 
@@ -4936,150 +4992,6 @@ own directory) are separate traversals over the same three values today, and fou
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### feat: init writes the config a table at a time
-
-#### Problem
-
-`vc-x1 init` writes `.vc-config.md` as one large `toml` fence, `[repos]` active and every other key
-commented inside it, so a reader scrolls a block of TOML comments to find a setting, and a key's
-documentation is a URL to copy out of a comment, since a link inside a fence is text.
-
-#### Solution
-
-A generated `.vc-config.md` is an entry per table, the table's heading, each key's doc with its
-default and a clickable reference under it, then a `toml` fence of the table's own, the tables
-`init` sets first. Each side's file offers the keys that side may hold and no other, by the tests
-`check config` judges it with. An entry reads:
-
-    ## [squash-push]
-
-    yes: Default for squash-push: act without asking once the precheck found work
-      - default: true
-      - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
-
-    ```toml
-    [squash-push]
-    # yes = true
-    ```
-
-#### Acceptance check
-
-- `vc-x1-dev init` makes a dual workspace and a plain repo in a scratch directory, and each of the
-  three `.vc-config.md` files holds one entry per table of the shape above, with no TOML comment
-  but the commented keys.
-- `vc-x1-dev check config` in each reports no finding, every reference in the files among the links
-  it checks, and reports none again with every commented key uncommented.
-- A key uncommented in place, `col-width` in the work side's, is the value `agent-session` uses.
-- wink reads a generated file rendered in Zed, the doc, the default, and the reference on lines of
-  their own and the reference a link that opens the key's section.
-
-#### Deliberation
-
-- An entry per table, not per key: TOML refuses a table declared twice, so two fences each opening
-  `[agent-files.copy]`, its `dir` and its `custom`, would not parse.
-  - Each fence opens with its table's header, so a key uncommented captures nothing of another
-    table, and no fence is empty, which was the reason for one fence in the comment on
-    `render_vc_config`.
-- Doc line, then a list: the doc is a line of its own, the default and the reference a list under
-  it, indented at most three spaces, so it starts a list rather than continuing the paragraph,
-  which would run the lines together when rendered (wink, 2026-12-11).
-  - A table's second key is parted from the first by a blank line, or its doc would continue the
-    first's last list item.
-- A reference is a link: rendered and clickable, in the prose, to the key's entry in
-  `vc-config.md`, never a URL to copy (wink, 2026-12-11). The URL is the schema's `reference`,
-  which `build.rs` derives, and a test checks each anchor is a heading of `vc-config.md`.
-- No "used by" line: the doc says it, "Default for squash-push: ...".
-  - The Todo's reason, that the schema does not record what reads a key, is wrong: it does, as
-    `used_by`, which the TOML comments print today and `vc-x1 config` keeps printing. Leaving it
-    out is a choice, and one line to reverse.
-- `[repos]` and `[remote]` take the same shape: active tables, their values filled in by `init`, so
-  their entries carry the doc and the reference and no default, having none. The header comments
-  that explained them go, the docs saying the same.
-- Tables with no default stay out: `[family]`, `[version]`, and the others have no value to offer,
-  as now, and the intro points to `vc-config-model.md`, which shows every table.
-- The model keeps its shape: `vc-config-model.md` lists a bullet per key, its links numbered under
-  `# References`, the compact form a hand-written config uses. `init` shares the grouping of keys
-  into tables, now a test-only function in `src/config_md.rs`, and not the bullets. The
-  alternative is one renderer and the model in the new shape too, longer by two lines a key.
-- The side's own keys, a rung of its own: `init` renders a key for both sides when either may hold
-  it, so the agent-repo's file offers `[agent-session]` and `[agent-files.*]`, the work side's
-  alone, and a key uncommented there is what `check config` reports as a finding. Found while
-  planning, and first, so the new entries are made from the right keys.
-- Delegated: the cycle runs on the agent's own (wink, 2026-12-11, "permission to complete the cycle
-  on your own"), and **feat: install places a validated dirty dev build** after it.
-  - Covered: each rung's reviews and approvals, the draft pushes, the closing, and the Land on
-    `main` with its publish, a run of delegated cycles landing each before the next opens.
-  - Not covered: install release, a forced push, and a deviation from the plan, each wink's.
-  - The acceptance check's read in Zed is wink's and cannot be delegated, so the agent renders the
-    file as HTML and checks that, and the closing says the read in Zed is not made.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: init writes the config a table at a time opening
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### fix: init offers each side its own keys
-
-`init` writes the agent-repo's config with keys only the work side may hold. Filter the optional
-keys by the side the file is for, with the tests `check config` uses, `in_work_side` and
-`in_bot_side`, and test that every key a role's file offers is one that side accepts.
-
-* A config's role says which keys it may hold, `ConfigRole::holds`, by the two tests `check config`
-  judges a side's file with, so what `init` offers and what the check accepts cannot differ.
-  - A plain repo's config is the work side's, as the check reads it.
-  - The agent-repo's file now offers `[squash-push]` alone, the one table with a default its side
-    may hold.
-* The test uncomments every key of each role's file and reads it back through the carrier, so it
-  holds for the one fence and for the next rung's entries alike.
-  - It also finds a key with a default that a side may hold and its file does not offer.
-
-##### feat: init's config is an entry per table
-
-Replace the one fence with the entries, the intro saying the fences, plural, are the configuration.
-Tests parse each role's file through the carrier, as written and with every key uncommented, and
-check each reference is a heading of `vc-config.md`. The README's account of what `init` writes
-follows.
-
-* A role's file is one walk over the schema: a key is shown when the side may hold it and it has
-  something to show, the value the role sets or a default, so `[repos]` and `[remote]` are entries
-  like the rest and no longer a hand-written header.
-  - The tables a role sets come first, then the schema's order.
-  - The value's source is `ConfigRole::active_value`, and why the agent-repo's name is recorded on
-    the work side moved to its comment.
-* Grouping keys into tables is `config_schema::by_table`, which the model's generator now uses too.
-  The model's text is unchanged.
-* `repo rename`, `repo move`, and `--adopt` edit a config by table and key across its fences, so the
-  new shape needed nothing of them.
-* Rendered by `cmark-gfm`, a key's doc is a paragraph and its default and reference a list of two
-  under it, the second key's doc a paragraph of its own.
-* A workspace made before keeps its file, which reads the same.
-
-##### docs: the README's prose drops its semicolons
-
-The rung before edited the README, so the semicolons left in its prose are owed. Rewrite each, the
-ones in code and in transcribed output staying.
-
-* Four table rows held one, and each is now a comma and a conjunction or a sentence of its own.
-
-##### feat: init writes the config a table at a time closing
-
-Closing out the cycle.
-
-* The acceptance check passes but for wink's read in Zed, which is not made, the cycle having run on
-  the agent's own.
-  - Three files, the two sides' and a plain repo's, hold 6, 2, and 5 entries, with no TOML comment
-    but the commented keys.
-  - `check config` reports no finding over them, as written and with every key uncommented, all 12
-    references of the dual workspace and 7 of the plain repo among its links.
-  - `col-width` uncommented and set to 31 is the width `agent-session --fields` prints.
-  - `cmark-gfm` renders the doc, the default, and the reference on lines of their own and the
-    reference a link, which stands in for the read in Zed and does not replace it.
-* A rung was added to the plan, the README's semicolons, owed once the README was edited.
 
 # References
 
