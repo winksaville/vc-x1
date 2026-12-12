@@ -5,7 +5,9 @@
 //! A commit id changes with every rewrite, a squash's among them, so
 //! each build of a review names the commit it was made from, and the
 //! commit approved is the one tested. A build from a dirty `@` names a
-//! commit that does not hold what was built, so `install` refuses it.
+//! commit that does not hold what was built, so `install` refuses it
+//! unless `--dirty` asks for it, and `@`'s own commit id, which jj
+//! changes with every edit, says which edits it was built with.
 //!
 //! A workspace's `build.rs` may read them, to compile
 //! `<version>+<commit>` into a banner, say, `.dirty` after it for a
@@ -31,18 +33,21 @@ pub const COMMIT_VAR: &str = "XTASK_BUILD_COMMIT";
 pub const STATE_VAR: &str = "XTASK_BUILD_STATE";
 
 /// The template `jj log` reads the provenance with: whether `@` is
-/// empty, then its parents' commit ids.
-const TEMPLATE: &str =
-    r#"if(empty, "empty", "edits") ++ " " ++ parents.map(|c| c.commit_id()).join(" ")"#;
+/// empty, its own commit id, then its parents'.
+const TEMPLATE: &str = concat!(
+    r#"if(empty, "empty", "edits") ++ " " ++ commit_id ++ " " ++ "#,
+    r#"parents.map(|c| c.commit_id()).join(" ")"#
+);
 
 /// What a build is made from.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Provenance {
     /// The full commit id of `@-`, `@`'s first parent.
     pub commit: String,
-    /// Whether `@` held edits, compiled too, so the build is not
-    /// exactly `commit`'s tree.
-    pub dirty: bool,
+    /// The full commit id of `@` when it held edits, compiled too, so
+    /// the build is not exactly `commit`'s tree, and `None` when `@`
+    /// was empty.
+    pub edits: Option<String>,
 }
 
 impl Provenance {
@@ -84,9 +89,14 @@ impl Provenance {
         }
     }
 
+    /// Whether `@` held edits.
+    pub fn dirty(&self) -> bool {
+        self.edits.is_some()
+    }
+
     /// The state's word, `clean` or `dirty`.
     pub fn state(&self) -> &'static str {
-        match self.dirty {
+        match self.dirty() {
             true => "dirty",
             false => "clean",
         }
@@ -96,7 +106,7 @@ impl Provenance {
     /// for a dirty build, as the banner prints it.
     pub fn short(&self) -> String {
         let short = &self.commit[..self.commit.len().min(12)];
-        match self.dirty {
+        match self.dirty() {
             true => format!("{short}.dirty"),
             false => short.to_string(),
         }
@@ -110,8 +120,8 @@ impl Provenance {
 }
 
 /// The provenance in `jj log`'s output for [`TEMPLATE`]: `@`'s first
-/// parent's commit id, clean when `@` is empty and dirty when it holds
-/// edits, refused when an empty `@` has more or fewer parents than one,
+/// parent's commit id, clean when `@` is empty and dirty, with `@`'s
+/// own id, when it holds edits, refused when an empty `@` has more or fewer parents than one,
 /// since its tree is then no one commit's.
 fn parse(out: &str) -> Result<Provenance, String> {
     let mut words = out.split_whitespace();
@@ -120,6 +130,10 @@ fn parse(out: &str) -> Result<Provenance, String> {
         Some("empty") => false,
         _ => return Err(format!("jj printed '{}', not a state", out.trim())),
     };
+    let own = words
+        .next()
+        .filter(|w| is_commit_id(w))
+        .ok_or_else(|| format!("jj printed '{}', no commit id for `@`", out.trim()))?;
     let parents: Vec<&str> = words.collect();
     let commit = match (dirty, parents.as_slice()) {
         (true, [first, ..]) => first,
@@ -135,7 +149,7 @@ fn parse(out: &str) -> Result<Provenance, String> {
     match is_commit_id(commit) {
         true => Ok(Provenance {
             commit: commit.to_string(),
-            dirty,
+            edits: dirty.then(|| own.to_string()),
         }),
         false => Err(format!("jj printed '{commit}', not a commit id")),
     }
@@ -159,23 +173,28 @@ mod tests {
     /// saying what jj printed.
     #[test]
     fn the_provenance_is_the_commit_being_built() {
+        let own = "00112233445566778899aabbccddeeff00112233";
         let first = "0123456789abcdef0123456789abcdef01234567";
         let second = "fedcba9876543210fedcba9876543210fedcba98";
-        let clean = parse(&format!("empty {first}\n")).unwrap();
+        let clean = parse(&format!("empty {own} {first}\n")).unwrap();
         assert_eq!((clean.commit.as_str(), clean.state()), (first, "clean"));
         assert_eq!(clean.short(), "0123456789ab");
-        let dirty = parse(&format!("edits {first} {second}")).unwrap();
+        assert_eq!(clean.edits, None);
+        let dirty = parse(&format!("edits {own} {first} {second}")).unwrap();
+        assert_eq!(dirty.edits.as_deref(), Some(own), "which edits");
         assert_eq!(
             (dirty.commit.as_str(), dirty.state()),
             (first, "dirty"),
             "edits name the first parent, dirty"
         );
         assert_eq!(dirty.short(), "0123456789ab.dirty");
-        let merge = parse(&format!("empty {first} {second}")).unwrap_err();
+        let merge = parse(&format!("empty {own} {first} {second}")).unwrap_err();
         assert!(merge.contains("2 parents"), "{merge}");
-        assert!(parse("empty").unwrap_err().contains("0 parents"));
-        assert!(parse("edits").unwrap_err().contains("no parent"));
-        let bad = parse("edits kmrqxyzwuvts").unwrap_err();
+        let none = |state: &str| parse(&format!("{state} {own}")).unwrap_err();
+        assert!(none("empty").contains("0 parents"));
+        assert!(none("edits").contains("no parent"));
+        assert!(parse("edits").unwrap_err().contains("no commit id for `@`"));
+        let bad = parse(&format!("edits {own} kmrqxyzwuvts")).unwrap_err();
         assert!(bad.contains("not a commit id"), "{bad}");
         assert!(parse("").unwrap_err().contains("not a state"));
     }

@@ -12,9 +12,10 @@
 //!   copy-on-write one pays little for it.
 //! - `validated.json` records each: a table of binaries, each a table
 //!   of profiles, each the hash of the kept file's bytes, the phase
-//!   whose validation passed, and the commit it was built from with
-//!   whether `@` held edits then, `dirty`. A
-//!   later pass of the same binary and profile replaces the entry and
+//!   whose validation passed, the commit it was built from, whether `@`
+//!   held edits then, `dirty`, and `@`'s own commit id when it did,
+//!   `edits`, which jj changes with every edit, so a build is matched to
+//!   the edits it was made with. A later pass of the same binary and profile replaces the entry and
 //!   the file.
 //! - `install` hashes the kept file again and refuses a mismatch, so
 //!   an edit to it after the validation is seen.
@@ -73,7 +74,8 @@ pub fn record(
         "hash": hash,
         "phase": phase,
         "commit": provenance.map(|p| p.commit.as_str()),
-        "dirty": provenance.is_some_and(|p| p.dirty),
+        "dirty": provenance.is_some_and(Provenance::dirty),
+        "edits": provenance.and_then(|p| p.edits.as_deref()),
     });
     let profiles = all.entry(bin).or_insert_with(|| Value::Object(Map::new()));
     match profiles.as_object_mut() {
@@ -113,6 +115,9 @@ pub struct Entry {
     /// Whether `@` held edits compiled with it, so it is not exactly
     /// `commit`'s tree.
     pub dirty: bool,
+    /// The commit id of `@` when it held them, `None` for a clean build
+    /// and for a record from before the id was kept.
+    pub edits: Option<String>,
 }
 
 /// What a passing validation recorded for `bin`'s build of `profile`,
@@ -120,12 +125,11 @@ pub struct Entry {
 pub fn recorded(target_dir: &Path, bin: &str, profile: &str) -> Option<Entry> {
     let all = read(&path(target_dir));
     let entry = all.get(bin)?.get(profile)?;
+    let text = |key: &str| entry.get(key).and_then(Value::as_str).map(str::to_string);
     Some(Entry {
-        hash: entry.get("hash")?.as_str()?.to_string(),
-        commit: entry
-            .get("commit")
-            .and_then(Value::as_str)
-            .map(str::to_string),
+        hash: text("hash")?,
+        commit: text("commit"),
+        edits: text("edits"),
         // OK: an entry without the key is from before it, a clean build's
         dirty: entry.get("dirty").and_then(Value::as_bool).unwrap_or(false),
     })
@@ -175,7 +179,7 @@ mod tests {
 
         let p = Provenance {
             commit: "abc".to_string(),
-            dirty: false,
+            edits: None,
         };
         std::fs::write(&binary, b"one").unwrap();
         assert_eq!(
@@ -198,6 +202,7 @@ mod tests {
                 hash: two.clone(),
                 commit: Some("abc".to_string()),
                 dirty: false,
+                edits: None,
             })
         );
         assert_eq!(recorded(&dir, "app", "release").unwrap().commit, None);
@@ -220,10 +225,19 @@ mod tests {
         assert_eq!(
             all["app"],
             json!({
-                "dev": {"hash": two, "phase": "review", "commit": "abc", "dirty": false},
-                "release": {"hash": two, "phase": "closing", "commit": null, "dirty": false},
+                "dev": {"hash": two, "phase": "review", "commit": "abc",
+                    "dirty": false, "edits": null},
+                "release": {"hash": two, "phase": "closing", "commit": null,
+                    "dirty": false, "edits": null},
             })
         );
+        let dirty = Provenance {
+            commit: "abc".to_string(),
+            edits: Some("def".to_string()),
+        };
+        record(&dir, "app", &binary, "dev", "fast", Some(&dirty)).unwrap();
+        let entry = recorded(&dir, "app", "dev").unwrap();
+        assert_eq!((entry.dirty, entry.edits.as_deref()), (true, Some("def")));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

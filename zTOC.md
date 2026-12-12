@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [feat: install places a validated dirty dev build opening](TODO.md#feat-install-places-a-validated-dirty-dev-build-opening)
-- [feat: install takes a validated dirty build](TODO.md#feat-install-takes-a-validated-dirty-build)
+- 0 (done) [feat: install places a validated dirty dev build opening](TODO.md#feat-install-places-a-validated-dirty-dev-build-opening)
+- 1 (current) [feat: install takes a validated dirty build](TODO.md#feat-install-takes-a-validated-dirty-build)
 - [docs: the docs say what install places](TODO.md#docs-the-docs-say-what-install-places)
 - [feat: install places a validated dirty dev build closing](TODO.md#feat-install-places-a-validated-dirty-dev-build-closing)
 

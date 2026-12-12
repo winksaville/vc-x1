@@ -96,6 +96,18 @@ Record `@`'s commit id with a dirty build, add `--dirty`, which places one whose
 holds anywhere but the release's plain name, and have each refusal name its way on. xtask's version
 is raised, and its README and the help say what install places.
 
+* The provenance holds `@`'s commit id in place of a flag, `edits`, so dirty and which edits are one
+  fact, and the validation's record keeps it beside `dirty`.
+* What a validation kept is found fit, then said clean or dirty, and placing a dirty one is decided
+  after, by `--dirty` and by where the copy goes.
+  - The record's checks stay the first: the kept file there, its bytes the recorded ones, and built
+    from what the working copy holds.
+  - `--dirty` on a clean build changes nothing, so it may be typed always.
+  - `--dirty` and `--build` together are refused, one placing what was tested and the other not.
+* The plain name is told by the directory itself and the release's installed name, so a path spelled
+  another way, and an `install-names` of the workspace's own, are the same place.
+* The copy by hand is printed for the plain name alone, where no flag places it.
+
 ##### docs: the docs say what install places
 
 `CONTRIBUTING.md`'s Build and install and the README's `rung` section say what install places and
