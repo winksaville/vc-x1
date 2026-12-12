@@ -425,6 +425,18 @@ renamed, so `check markdown` over the work-repo finds nothing (wink, 2026-12-11)
 
 The four entries whose subject is gone are deleted, each named in this subsection with why.
 
+- **The validate family: umbrella, runner, and `validate-work`**: the runner is
+  `cargo xtask validate`, its levels by name, the install the release task the Land's step names,
+  and the at-rest checks are the `vc-x1 check` family. What the entry left open, a bare `check`
+  running every check and a `check work` of the work side at rest, has no Todo of its own, filed
+  again when wanted.
+- **sync follow-up: extract `move-bookmark` command**: `vc-x1 bookmark move` is it.
+- **sync follow-up: retire `--check`, revisit push's auto-rollback**: `sync --check` is refused as
+  an unexpected argument. Push's rollback by `jj op restore` stays, the entry's own word being to
+  revisit it only on a case where the hidden evidence mattered, and none came.
+- **`vc-x1 validate --full`: accept the default by name**: `vc-x1 validate` is retired to
+  `cargo xtask validate full`, every level named.
+
 ##### chore: retirements, help, and code spans closing
 
 Closing out the cycle.
@@ -4850,40 +4862,6 @@ so the reshape is built in-process.
   and gains the open/close rename step beside the version bump (custom.md on `main` is the bare
   skeleton, so neither has a home until that merge).
 
-### The validate family: umbrella, runner, and `validate-work`
-
-(wink + agent, 2026-08-21) The 0.80.0 cycle shipped bare `vc-x1 validate` running the `[validate]`
-table, beside `validate-agent`, `validate-desc`, and `validate-todo`, which are at-rest checks of
-repo state. Read as a family the bare name looks like their parent and is not: it runs cargo while
-its siblings check bookmarks and records. Supersedes "A committed cycle-check runner" (resolved by
-`vc-x1 validate`, whose "not a vc-x1 subcommand" line was decided the other way at that cycle: the
-commands live in config, so the tool assumes nothing about the medium) and absorbs the backlog's
-"Add `validate-repo` subcommand", retired into this entry 2026-08-28, whose "runs all" is this
-umbrella under a name that no longer fits the family.
-- rename the runner to `validate-artifact` (`--fast` kept), `validate` rejecting the old meaning the
-  way `bot-session` does, and the per-rung flow saying `validate-artifact` per rung and plain
-  `validate` at close-out
-- with the rename, tighten jj.md's Land step 4: it names the act ("promote the artifact from
-  `main`") but no command, so a raw `cargo install` was improvised there (2026-08-31). The step
-  should name the runner, whose full table ends in the install, so the config stays the single
-  source of the commands and the landed tree is re-proved at the commit being promoted. A
-  set-level edit, so it rides the next agent-files proposal
-- add `validate-work`: the work side at rest, the cycle bookmark tracked and at origin,
-  `validate-config` clean, mostly the push preflight exposed read-only
-- landed early, 2026-08-28: `validate-config` is out of `config --validate` and into this family,
-  with the old flag rejected by name. What is left here is the runner rename and the umbrella
-- bare `validate` runs everything that applies to the workspace (artifact, work, agent, desc, todo),
-  each reported by name, exit status the worst of them, a side the workspace lacks skipped by name
-- the `[validate]` config key stays as it is: it is the artifact's validation, and the umbrella
-  reads it
-- implementation, carried from the retired entry: promote `verify_state_sanity` /
-  `verify_completion_sanity` from `push.rs` to `common.rs`, which is the surface `validate-work`
-  reads the push preflight through, and the sketch is [the validate-repo
-  design](notes/chores/chores-06.md#vc-x1-validate-repo-command-design)
-- two of that entry's items did not survive it: the chores-to-commit consistency check, whose
-  `Commits:` lines retired with the chores record form, and the exit code as a count of failed
-  checks, which the umbrella's "the worst of them" above replaces
-
 ### `squash-push --title` / `--body`
 
 `squash-push` amends content only: it folds the working copy into the last commit and force-updates
@@ -4909,28 +4887,6 @@ it one.
 - Amending a just-pushed commit is a real workflow, not a rare one: the cycle-record cites no SHA by
   design, so a rewrite costs nothing. Message fixes naturally cluster there, which is exactly where
   the two-step shape bites.
-
-### sync follow-up: extract `move-bookmark` command
-
-The "put the bookmark / `@` where it belongs" step at the end of sync (reposition logic) is useful
-standalone (e.g. the t1B scenario where `main` is right but `@` isn't on it) and deserves an
-honestly-named command instead of a mode.
-- `vc-x1 move-bookmark` (name open): no fetch, and move `@` (and optionally the bookmark) onto a
-  target under the same safety rules as sync's reposition step.
-- Sync's final step becomes a call to the same logic.
-- Follow-up to the 0.67.0 single-mode sync cycle.
-
-### sync follow-up: retire `--check`, revisit push's auto-rollback
-
-The first half of this entry (push shelling out to `vc-x1 sync --check`, which was racy and not
-actually read-only) is done: 0.77.0-3 deleted preflight outright, taking the shell-out and its PATH
-dependency with it. What survives:
-- Remove sync's deprecated hidden `--check` alias. Nothing invokes it now except
-  `tests/cli_sync.rs`'s alias test, so this became actionable the moment preflight went.
-- Push's commit-stage rollback auto-runs `jj op restore`, which hides the evidence of what failed.
-  This cycle deliberately kept it, since an in-process snapshot taken moments earlier is knowledge,
-  not a guess, and both index-lock failures during 0.77.0 cost nothing because of it. Revisit only
-  with a concrete case where the hidden evidence mattered.
 
 ### vc-x1 push: record uncovered work commits (N:1 work<->agent)
 
@@ -4996,12 +4952,6 @@ the candidates). Separately, any `revert` reintroduction first needs the op-log-
 identifiable sync operations, target the parent of the run's earliest op, preview and confirm,
 refuse on intervening non-sync operations. Background in
 [chores-16](notes/chores/chores-16.md#refactor-drop-sync-state-and-remove-revert).
-
-### `vc-x1 validate --full`: accept the default by name
-
-(wink, 2026-08-21) `full` is the `[validate]` table `vc-x1 validate` runs and `--fast` names the
-other, so `--full` should be accepted too, unnecessary but allowed, so a reader of a command sees
-which table ran.
 
 ### `vc-x1 closed "<title>"`: print a landed cycle's block
 

@@ -15,8 +15,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 8 (done) [refactor: xtask's defaults are a TOML file](TODO.md#refactor-xtasks-defaults-are-a-toml-file)
 - 9 (done) [fix: check markdown reads the tracked files](TODO.md#fix-check-markdown-reads-the-tracked-files)
 - 10 (done) [docs: a code span stays on one line](TODO.md#docs-a-code-span-stays-on-one-line)
-- 11 (current) [fix: two refusals read right, size skips custom.md](TODO.md#fix-two-refusals-read-right-size-skips-custommd)
-- [docs: the stale Todo entries are closed](TODO.md#docs-the-stale-todo-entries-are-closed)
+- 11 (done) [fix: two refusals read right, size skips custom.md](TODO.md#fix-two-refusals-read-right-size-skips-custommd)
+- 12 (current) [docs: the stale Todo entries are closed](TODO.md#docs-the-stale-todo-entries-are-closed)
 - [chore: retirements, help, and code spans closing](TODO.md#chore-retirements-help-and-code-spans-closing)
 
 ## The TOC
