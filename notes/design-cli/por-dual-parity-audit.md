@@ -241,7 +241,7 @@ Jump by task:
   - `src/chid.rs`, `src/desc.rs`, `src/list.rs`,
     `src/show.rs` — neutral; they don't read ochids, only
     accept `-R .claude` as a repo path. The flexibility is
-    in shared `CommonArgs` (anchored at `common.rs:674-684,
+    in shared `CommonArgs` (anchored at `common.rs:674-684`,
     `resolve_repos`).
 - Divergence: `validate_desc` and `fix_desc` *require* a
   `.vc-config.toml` with `workspace.other-repo`; running
@@ -486,7 +486,7 @@ furthest (architectural work):
    equalization above, not a prerequisite — codify it
    once the prototype validates the shape.
 
-### Summary
+### Commonality summary
 
 Three structural classes today:
 

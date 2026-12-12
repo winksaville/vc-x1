@@ -221,7 +221,8 @@ fn words(line: &str) -> Vec<String> {
 /// first are indented by [`HANG`] too, so an error's detail sits under
 /// its first line. A word wider than the line, a long path or command,
 /// gets a line of its own and is not split, and a blank line stays
-/// blank.
+/// blank. A line that fits is kept as written, its runs of spaces
+/// included, so a listing's aligned columns stay aligned.
 pub(crate) fn wrap(text: &str, width: usize, indent_lines: bool) -> String {
     let mut out: Vec<String> = Vec::new();
     for (n, source) in text.lines().enumerate() {
@@ -235,6 +236,11 @@ pub(crate) fn wrap(text: &str, width: usize, indent_lines: bool) -> String {
         } else {
             format!("{HANG}{}", &source[..own])
         };
+        let as_written = format!("{indent}{}", source.trim_start());
+        if as_written.chars().count() <= width {
+            out.push(as_written);
+            continue;
+        }
         let hang = format!("{HANG}{indent}");
         let mut line = indent.clone();
         let mut fresh = true;
@@ -267,6 +273,20 @@ pub(crate) fn wrap(text: &str, width: usize, indent_lines: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A line that fits keeps its runs of spaces, so a listing's columns
+    /// stay aligned on a terminal, and only a line too wide is rejoined.
+    #[test]
+    fn a_line_that_fits_keeps_its_spacing() {
+        let listing =
+            "            v0.3.1  current\nAGENTS.md      699      701\ntotal         2238     2246";
+        assert_eq!(wrap(listing, 80, false), listing);
+        assert_eq!(
+            wrap("a    b    c    d", 10, false),
+            "a b c d",
+            "a line too wide is broken between words, its spacing single"
+        );
+    }
 
     /// A long message breaks between words, its later lines indented,
     /// none wider than the width unless one word is.

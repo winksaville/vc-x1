@@ -11,11 +11,14 @@ A finding from the proposal cycle (2026-08-27), for whoever next tries a cut: a 
 AGENTS.md from 370 to 320 lines with every rule kept found that the remaining bulk is the rules
 themselves, so a further cut has to cut rules, and that is a convention decision, not an edit.
 
-The count is `wc -l` over `AGENTS.md`, `custom.md`, and `agent-data/*.md`, the total leaving out
+The count is `wc -l` over `AGENTS.md` and `agent-data/*.md`, the total leaving out
 `rationale.md`, taken at the close-out of a cycle that changed an agent-file and recorded here as
 the closing rung's last edit, with the cycle title as the row's label. `rationale.md` is out of the
 total because it is the rules' why and grows with every rule that gains one, so a rule gaining a
-why does not read as the set growing. Rows before v0.2.5 counted it.
+why does not read as the set growing. Rows before v0.2.5 counted it. `custom.md` is left out since
+**fix: two refusals read right, size skips custom.md** (2026-12-11), one workspace's overrides and
+often untracked, so counting it mixed one machine's file into the set's number. Rows before it
+counted it.
 
 `vc-x1 agent-files size` takes the count and slides the per-file table, a new leftmost column in
 and the oldest out. It is dry-run by default and `--no-dry-run` writes the file, `--label=TEXT`
@@ -68,6 +71,7 @@ since its note is prose.
 | 2026-12-07 | docs: a fix is reviewed before its squash | 10 | 2182 | the draft `v0.3.1-25`: a fix after a rung's first review commit is read as its diff before its squash, then tested, the per-rung flow's steps 4 to 6, `AGENTS.md` 5 more; `custom.md`'s 7 more, its Local paths, is this machine's local file, no cycle's change, and the why 7 lines in `rationale.md`, out of the total |
 | 2026-12-07 | docs: a cycle is a list of commands, each linked to its definition | 10 | 2214 | the draft `v0.3.1-26`: `AGENTS.md`'s Recipes, a bulleted list of commands per cycle shape, each defined by its `--help`, and its line in the Rules index, 32 more; the why 10 lines in `rationale.md`, out of the total, which also corrects two retired command names |
 | 2026-12-09 | agent-files(proposal): v0.3.1 | 10 | 2238 | the bare `v0.3.1`, the drafts `v0.3.1-27` to `-34` in one column: the rules not yet written, the continuation notes empty at a closing, `custom.md` committed or ignored, `cycle retitle`, the Set by `init --from`, and vc-x1, then jj, never git, and a rung's diff read before its commit, `AGENTS.md` 7 more, `prose.md` 9 for a term defined once, `jj.md` 7, `notes.md` 1; the whys 33 lines in `rationale.md`, out of the total |
+| 2026-12-11 | chore: retirements, help, and code spans | 9 | 2246 | the bare `v0.3.2`, bumped at the closing outside a proposal cycle: `custom.md` no longer counted, one workspace's file, so the files are 9 and the set less its 17 lines 2221 at `v0.3.1`, then `code.md` 17 more for vc-x1's command shape, `prose.md` 6 for a code span on one line, and `AGENTS.md` 2 for the dev build installed before a review, 25 in all; the why 6 lines in `rationale.md`, out of the total |
 
 Per file for the three most recent rows, newest on the left, the window sliding at each close-out
 so the earlier history is in the commits. A column is labeled by the set version it carries, the
@@ -76,17 +80,17 @@ landings before the set was versioned relative to the first version (`- v0.1.0` 
 its own row above. A cell in angle brackets, `<543>`, is a file the total leaves out, shown so a
 reader sees what it costs, and an empty cell is a file that was not in the set that landing.
 
-| File | v0.3.1 | v0.3.1-26 | v0.3.1-25 |
+| File | v0.3.2 | v0.3.1 | v0.3.1-26 |
 |---|---:|---:|---:|
-| AGENTS.md | 699 | 692 | 660 |
-| custom.md | 17 | 17 | 17 |
-| agent-data/code.md | 90 | 90 | 90 |
+| AGENTS.md | 701 | 699 | 692 |
+| custom.md |  | 17 | 17 |
+| agent-data/code.md | 107 | 90 | 90 |
 | agent-data/commit-model.md | 64 | 64 | 64 |
 | agent-data/cycle-model.md | 146 | 146 | 146 |
-| agent-data/jj.md | 368 | 361 | 361 |
-| agent-data/notes.md | 194 | 193 | 193 |
-| agent-data/prose.md | 409 | 400 | 400 |
-| agent-data/rationale.md | <1004> | <971> | <961> |
+| agent-data/jj.md | 368 | 368 | 361 |
+| agent-data/notes.md | 194 | 194 | 193 |
+| agent-data/prose.md | 415 | 409 | 400 |
+| agent-data/rationale.md | <1010> | <1004> | <971> |
 | agent-data/session-lock.md | 43 | 43 | 43 |
 | agent-data/versioning.md | 208 | 208 | 208 |
-| total | 2238 | 2214 | 2182 |
+| total | 2246 | 2238 | 2214 |

@@ -335,10 +335,6 @@ pub struct PlanStartArgs {
     #[arg(value_name = "TITLE")]
     pub title: Option<String>,
 
-    /// Retired: the title, now the positional TITLE, refused naming it.
-    #[arg(long = "title", value_name = "RETIRED", hide = true)]
-    pub retired_title: Option<String>,
-
     /// Make the bookmark alone and write no record
     #[arg(long)]
     pub no_record: bool,
@@ -367,8 +363,8 @@ pub struct PlanCommitArgs {
     )]
     pub scope: Option<RepoScope>,
 
-    /// The opening's body, or @PATH to read it from a file, repeated a
-    /// paragraph each, and wrapped at 75 columns [default: `[opening]
+    /// Repeatable, each a paragraph: the opening's body, or @PATH to
+    /// read it from a file, wrapped at 75 columns [default: `[opening]
     /// body`]
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,
@@ -402,7 +398,8 @@ pub struct CloseArgs {
     #[arg(long, conflicts_with = "target")]
     pub linear: bool,
 
-    /// Other heads joined, each a parent of the closing after @'s own
+    /// Repeatable, or a comma-separated list: other heads joined, each a
+    /// parent of the closing after @'s own
     #[arg(long, value_name = "REV", value_delimiter = ',')]
     pub join: Vec<String>,
 
@@ -414,8 +411,8 @@ pub struct CloseArgs {
     #[arg(long, value_name = "STR")]
     pub title: Option<String>,
 
-    /// The commit's body, the problem and its solution, or @PATH to
-    /// read it from a file, repeated a paragraph each, and wrapped at 75
+    /// Repeatable, each a paragraph: the commit's body, the problem and
+    /// its solution, or @PATH to read it from a file, wrapped at 75
     /// columns [default: `[closing] body` for a ladder's closing]
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,
@@ -498,8 +495,8 @@ pub struct LandArgs {
     #[arg(long, value_name = "STR", requires = "merge")]
     pub title: Option<String>,
 
-    /// With `--merge`, the merge commit's body, or @PATH to read it from
-    /// a file, repeated a paragraph each, and wrapped at 75 columns
+    /// Repeatable, each a paragraph: with `--merge`, the merge commit's
+    /// body, or @PATH to read it from a file, wrapped at 75 columns
     #[arg(long, value_name = "STR|@PATH", requires = "merge")]
     pub body: Vec<String>,
 
@@ -547,8 +544,8 @@ pub struct SquashArgs {
     #[command(flatten)]
     pub scope: Scope,
 
-    /// The one commit's body, the problem and its solution, or @PATH to
-    /// read it from a file, repeated a paragraph each, and wrapped at 75
+    /// Repeatable, each a paragraph: the one commit's body, the problem
+    /// and its solution, or @PATH to read it from a file, wrapped at 75
     /// columns
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,
@@ -854,11 +851,6 @@ fn plan_params(a: &PlanArgs) -> Result<CycleParams, String> {
 
 /// `cycle plan start`'s params.
 fn plan_start_params(a: &PlanStartArgs) -> Result<CycleParams, String> {
-    crate::options_flags::retired_flag::refuse_any(
-        "cycle plan start",
-        &[("--title", a.retired_title.is_some())],
-        "\"<TITLE>\"",
-    )?;
     let (running, agent) = a.at.running()?;
     if a.title.is_none() && a.at.bookmark.is_none() {
         return Err("cycle plan start: TITLE or --bookmark names the bookmark".into());
@@ -2385,7 +2377,7 @@ pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std:
             remote.get(b.as_str()) != local.as_ref()
         })
         .collect();
-    let slug = crate::check::anchors::anchor_slug(&cycle);
+    let slug = crate::check::markdown::anchor_slug(&cycle);
     let stale = remote.contains_key(&slug).then_some(slug);
     let (said, publish) = match ahead.as_slice() {
         [] => (
@@ -4613,7 +4605,7 @@ mod tests {
     }
 
     /// `cycle close` is a trapezoid by default, its target named, or
-    /// `--linear` or `--squash`: the retired shape flags are refused,
+    /// `--linear` or `--squash`: the old shape flags are errors,
     /// `--squash` beside a trapezoid's, a dead end's, or a heading's flag
     /// too, `--default-body` needs `--squash`, and a ladder's closing is
     /// refused with no opening, naming `--squash`. Over the opening

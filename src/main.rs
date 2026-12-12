@@ -138,7 +138,45 @@ fn cli_with_banner() -> clap::Command {
     // from argv itself, but the manual `print_help` on the
     // no-subcommand path never sees argv and would fall back to
     // the package name, printing `Usage: vc-x1` under vc-x1-dev.
-    add_to_subs(Cli::command().bin_name(invoked_name()))
+    help_order(add_to_subs(Cli::command().bin_name(invoked_name())))
+}
+
+/// The help's order: each command's options and subcommands by
+/// name, so one is found where the alphabet says. clap sorts by a
+/// display order, then by name, the short form's letter for an
+/// option that has one, and the derive numbers each in declaration
+/// order, so every one is given the same order, 0, and the name
+/// decides. The `-h` and `help` clap adds when it builds keep its
+/// default, 999, so they stay last, and `-V` after `-h`. A global
+/// option carries its order into every subcommand. A `--scope`'s
+/// values are said by its help, each with its short form, so clap's
+/// `[possible values: ...]`, which repeats them without, is hidden.
+fn help_order(mut cmd: clap::Command) -> clap::Command {
+    let options: Vec<String> = cmd
+        .get_arguments()
+        .filter(|a| !a.is_positional())
+        .map(|a| a.get_id().to_string())
+        .collect();
+    for id in options {
+        let order = if id == "version" { 1000 } else { 0 };
+        let scope = id == "scope";
+        cmd = cmd.mut_arg(id, |a| {
+            let a = a.display_order(order);
+            if scope {
+                a.hide_possible_values(true)
+            } else {
+                a
+            }
+        });
+    }
+    let names: Vec<String> = cmd
+        .get_subcommands()
+        .map(|c| c.get_name().to_string())
+        .collect();
+    for name in names {
+        cmd = cmd.mut_subcommand(name, |c| help_order(c.display_order(0)));
+    }
+    cmd
 }
 
 #[derive(Parser, Debug)]
@@ -197,13 +235,12 @@ pub(crate) enum Commands {
     /// A project's xtask/: copy it into a Rust workspace, or bring it up to date
     Xtask(xtask_cmd::XtaskArgs),
 
-    /// Print vc-x1, jj-lib, and jj-data versions
+    /// Print vc-x1, agent-files, jj-lib, and jj versions
     #[command(
-        long_about = "Print every version that describes this run: vc-x1's own,\n\
-        the jj-lib it links against, and what each repo's jj data\n\
-        records about itself.\n\n\
-        The jj-data lines are backend type names, not versions:\n\
-        jj records no format version we can read."
+        long_about = "Print every version that describes this run: vc-x1's own\n\
+        and the commit it was built from, the workspace's agent-files\n\
+        set, the jj-lib it links against, and the installed jj, with\n\
+        why the version gate refuses when the two jj versions differ."
     )]
     Version,
 
@@ -269,16 +306,7 @@ pub(crate) enum Commands {
     )]
     BotSession(bot_session::BotSessionArgs),
 
-    /// Rejected pre-0.80.0 name of `agent-session`: prints the fix-it
-    /// and exits non-zero, for any flags.
-    #[command(name = "bot-session", hide = true, disable_help_flag = true)]
-    BotSessionOld {
-        /// Swallowed so the fix-it shows for any invocation.
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
-        rest: Vec<String>,
-    },
-
-    /// Retired: `validate`, now `cargo xtask validate`, refused naming it
+    /// Retired: `validate`, now `cargo xtask validate full`, refused naming it
     #[command(hide = true)]
     Validate(check::RetiredArgs),
 
@@ -309,39 +337,12 @@ pub(crate) enum Commands {
     /// Check the workspace: its config, records, descriptions, and agent repo
     #[command(
         long_about = "Check the workspace, read-only, exiting non-zero on a finding.\n\n\
-        `check config` its config files, `check anchors` a markdown file's\n\
-        own links, `check todo` a todo file's numbering, `check desc` the\n\
+        `check config` its config files, `check markdown` a markdown file's\n\
+        links and code spans, `check todo` a todo file's numbering, `check desc` the\n\
         commit descriptions' trailers, and `check agent` that the agent\n\
-        repo is published. They were `validate-config`, `validate-anchors`,\n\
-        `validate-todo`, `validate-desc`, and `validate-agent` before\n\
-        0.85.25, names now refused, each naming its check."
+        repo is published."
     )]
     Check(check::CheckArgs),
-
-    /// Retired: `validate-agent`, now `check agent`, refused naming it
-    #[command(name = "validate-agent", hide = true)]
-    ValidateAgentOld(check::RetiredArgs),
-
-    /// Retired: `validate-bot`, the pre-0.80.0 `validate-agent`, refused
-    /// naming `check agent`
-    #[command(name = "validate-bot", hide = true)]
-    ValidateBotOld(check::RetiredArgs),
-
-    /// Retired: `validate-desc`, now `check desc`, refused naming it
-    #[command(name = "validate-desc", hide = true)]
-    ValidateDescOld(check::RetiredArgs),
-
-    /// Retired: `validate-config`, now `check config`, refused naming it
-    #[command(name = "validate-config", hide = true)]
-    ValidateConfigOld(check::RetiredArgs),
-
-    /// Retired: `validate-anchors`, now `check anchors`, refused naming it
-    #[command(name = "validate-anchors", hide = true)]
-    ValidateAnchorsOld(check::RetiredArgs),
-
-    /// Retired: `validate-todo`, now `check todo`, refused naming it
-    #[command(name = "validate-todo", hide = true)]
-    ValidateTodoOld(check::RetiredArgs),
 
     /// Fix commit descriptions against the other repo (dry-run by default)
     #[command(long_about = "Fix commit descriptions against the other repo.\n\n\
@@ -453,8 +454,7 @@ pub(crate) enum Commands {
         publishes the line you are working and never advances `main`.\n\
         Several candidates, or none, is an error asking you to name\n\
         one, since a wrong guess here publishes something. Every\n\
-        argument is a flag: the old positional is refused, naming\n\
-        --bookmark.\n\n\
+        argument is a flag.\n\n\
         A precheck asks whether the run has work at all: the working\n\
         copy at rest, the bookmark at its origin, and the bookmark\n\
         already at the squash target. That third condition is there\n\
@@ -522,11 +522,9 @@ pub(crate) enum Commands {
         committed as the working copy, else `@-` or any draft below it,\n\
         described in place with no new commit and its trailer stamped, so a\n\
         commit made by hand becomes a rung's. A draft below `@-` is kept\n\
-        local, since push publishes `@-`. The old positional is refused,\n\
-        naming -r.\n\n\
+        local, since push publishes `@-`.\n\n\
         A cycle's opening, rungs, closing, and Land are `vc-x1 cycle`'s, which\n\
-        makes its commits by this command's code. --opening, --closing, and\n\
-        --land are retired, each refused naming its stage.\n\n\
+        makes its commits by this command's code.\n\n\
         -s, `b` in a dual workspace and `p` elsewhere by default: `b` makes\n\
         both commits now, `w` the work half with\n\
         the agent half left to push, `a` the agent repo alone, unpaired, with\n\
@@ -594,30 +592,6 @@ pub(crate) enum Commands {
         naming the repo. A move or rename in the agent repo takes --yes.")]
     Bookmark(bookmark::BookmarkArgs),
 
-    /// Retired: `move-bookmark`, now `bookmark move NAME TARGET`.
-    #[command(name = "move-bookmark", hide = true, disable_help_flag = true)]
-    MoveBookmarkOld {
-        /// Swallowed so the fix-it shows for any invocation.
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
-        rest: Vec<String>,
-    },
-
-    /// Retired: `delete-bookmark`, now `bookmark delete NAME`.
-    #[command(name = "delete-bookmark", hide = true, disable_help_flag = true)]
-    DeleteBookmarkOld {
-        /// Swallowed so the fix-it shows for any invocation.
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
-        rest: Vec<String>,
-    },
-
-    /// Retired: `open`, now `cycle plan`, refused naming it.
-    #[command(name = "open", hide = true, disable_help_flag = true)]
-    OpenOld {
-        /// Swallowed so the fix-it shows for any invocation.
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
-        rest: Vec<String>,
-    },
-
     /// Run a cycle's stages: plan, ladder, status, close, squash, land, ff, and push
     #[command(long_about = concat!("\
         A cycle is one change, run on a bookmark of its own from its plan\n\
@@ -664,20 +638,11 @@ pub(crate) enum Commands {
              An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"))]
     Rung(cycle::rung::RungArgs),
 
-    /// Retired: `land`, now `cycle land`, refused naming it.
-    #[command(name = "land", hide = true, disable_help_flag = true)]
-    LandOld {
-        /// Swallowed so the fix-it shows for any invocation.
-        #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
-        rest: Vec<String>,
-    },
-
     /// Work commits' trailers: `update RANGE` rewrites them to what is stamped today
     #[command(long_about = "\
         A range of work commits' trailers, its verbs each a subcommand:\n\
         `update RANGE` rewrites them to what is stamped today, the one verb\n\
-        so far. `trailers --update RANGE` and `--range` are retired, refused\n\
-        naming it.")]
+        so far.")]
     Trailers(trailers::TrailersArgs),
 }
 
@@ -758,6 +723,43 @@ fn retired_task(old: &str, task: &str) -> String {
     format!("Retired `vc-x1 {old}`: use `cargo xtask {task}` or `cx {task}` instead")
 }
 
+/// What `-V` asks for, counted `n` times: the banner, or from `-VV`
+/// on the full report, both on stdout.
+fn print_version(n: u8) {
+    if n == 1 {
+        log::info!("{}", run_banner());
+    } else {
+        for line in version::report(banner()) {
+            log::info!("{line}");
+        }
+    }
+}
+
+/// How many times `-V` was given, read with clap's errors ignored,
+/// for a command line clap refused: the count at every level the
+/// parse reached, since the flag is global.
+fn version_asked<I, T>(args: I) -> u8
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    let Ok(m) = cli_with_banner()
+        .ignore_errors(true)
+        .try_get_matches_from(args)
+    else {
+        return 0;
+    };
+    let mut asked = 0;
+    let mut at = Some(&m);
+    while let Some(m) = at {
+        if let Ok(Some(n)) = m.try_get_one::<u8>("version") {
+            asked = asked.max(*n);
+        }
+        at = m.subcommand().map(|(_, sub)| sub);
+    }
+    asked
+}
+
 fn main() -> ExitCode {
     CompleteEnv::with_factory(cli_with_banner)
         .shells(Shells(&[
@@ -768,7 +770,23 @@ fn main() -> ExitCode {
             &Zsh,
         ]))
         .complete();
-    let matches = cli_with_banner().get_matches();
+    let matches = match cli_with_banner().try_get_matches() {
+        Ok(m) => m,
+        Err(e) => {
+            // `-V` is a counted flag of ours, not clap's version
+            // action, so clap's "requires a subcommand" refusal comes
+            // before it: `repo -VV` was refused while `-VV` and
+            // `sync -VV` answered. A refusal for a missing subcommand
+            // asked with `-V` answers the version instead.
+            let asked = version_asked(std::env::args_os());
+            if e.kind() == clap::error::ErrorKind::MissingSubcommand && asked > 0 {
+                logging::CliLogger::init(0, None);
+                print_version(asked);
+                return ExitCode::SUCCESS;
+            }
+            e.exit();
+        }
+    };
     let cli = match Cli::from_arg_matches(&matches) {
         Ok(cli) => cli,
         Err(e) => {
@@ -806,12 +824,7 @@ fn main() -> ExitCode {
                     eprintln!("{}", run_banner());
                 }
             }
-            1 => log::info!("{}", run_banner()),
-            _ => {
-                for line in version::report(banner()) {
-                    log::info!("{line}");
-                }
-            }
+            n => print_version(n),
         }
     }
 
@@ -891,14 +904,7 @@ fn main() -> ExitCode {
         Commands::Status(args) => args.dispatch(&mut ctx),
         Commands::Lookup(args) => args.dispatch(&mut ctx),
         Commands::BotSession(args) => args.dispatch(&mut ctx),
-        Commands::BotSessionOld { .. } => {
-            error!(
-                "bot-session: pre-0.80.0 name. The agent side is `agent`, so the \
-                 subcommand is `agent-session` (same flags)."
-            );
-            ExitCode::FAILURE
-        }
-        Commands::Validate(_) => retired(retired_task("validate", "validate")),
+        Commands::Validate(_) => retired(retired_task("validate", "validate full")),
         Commands::Build(_) => retired(retired_task("build", "build")),
         Commands::BuildDev(_) => retired(retired_task("build-dev", "build")),
         Commands::Install(_) => retired(retired_task("install", "install")),
@@ -906,14 +912,6 @@ fn main() -> ExitCode {
         Commands::Run(_) => retired(retired_task("run", "run")),
         Commands::RunDev(_) => retired(retired_task("run-dev", "run")),
         Commands::Check(args) => args.dispatch(&mut ctx),
-        Commands::ValidateBotOld(_) => retired(check::retired_name("validate-bot", "agent")),
-        Commands::ValidateAgentOld(_) => retired(check::retired_name("validate-agent", "agent")),
-        Commands::ValidateDescOld(_) => retired(check::retired_name("validate-desc", "desc")),
-        Commands::ValidateConfigOld(_) => retired(check::retired_name("validate-config", "config")),
-        Commands::ValidateAnchorsOld(_) => {
-            retired(check::retired_name("validate-anchors", "anchors"))
-        }
-        Commands::ValidateTodoOld(_) => retired(check::retired_name("validate-todo", "todo")),
         Commands::FixDesc(args) => args.dispatch(&mut ctx),
         Commands::FixTodo(args) => args.dispatch(&mut ctx),
         Commands::Clone(args) => args.dispatch(&mut ctx),
@@ -928,38 +926,8 @@ fn main() -> ExitCode {
         Commands::Squash(args) => args.dispatch(&mut ctx),
         Commands::Merge(args) => args.dispatch(&mut ctx),
         Commands::Bookmark(args) => args.dispatch(&mut ctx),
-        Commands::MoveBookmarkOld { .. } => {
-            error!(
-                "move-bookmark: retired, a bookmark's verbs being `vc-x1 bookmark`'s: `vc-x1 \
-                 bookmark move NAME TARGET`, the name and the target positionals."
-            );
-            ExitCode::FAILURE
-        }
-        Commands::DeleteBookmarkOld { .. } => {
-            error!(
-                "delete-bookmark: retired, a bookmark's verbs being `vc-x1 bookmark`'s: `vc-x1 \
-                 bookmark delete NAME`, the name a positional."
-            );
-            ExitCode::FAILURE
-        }
-        Commands::OpenOld { .. } => {
-            error!(
-                "open: retired, a cycle's acts being `vc-x1 cycle`'s: `vc-x1 cycle plan start \
-                 \"<cycle title>\"` makes the bookmark and the record, and `--no-record` the \
-                 bookmark alone."
-            );
-            ExitCode::FAILURE
-        }
         Commands::Cycle(args) => args.dispatch(&mut ctx),
         Commands::Rung(args) => args.dispatch(&mut ctx),
-        Commands::LandOld { .. } => {
-            error!(
-                "land: retired, a cycle's acts being `vc-x1 cycle`'s: `vc-x1 cycle land \
-                 <BOOKMARK>` lands a closed cycle on the destination, `--bookmark` naming the \
-                 cycle's when it is not the title's slug."
-            );
-            ExitCode::FAILURE
-        }
         Commands::Trailers(args) => args.dispatch(&mut ctx),
     }
 }
@@ -1163,31 +1131,122 @@ mod tests {
         }
     }
 
-    /// `open` and `land` are retired: each still parses, hidden, with
-    /// any arguments, for its refusal to name `cycle`'s stage.
-    #[test]
-    fn the_cycles_commands_are_retired() {
-        let open = Cli::try_parse_from(["vc-x1", "open", "--title", "feat: x"]).expect("parses");
-        assert!(matches!(open.command, Some(Commands::OpenOld { .. })));
-        let land = Cli::try_parse_from(["vc-x1", "land", "-s", "b", "--onto", "main"]).expect("p");
-        assert!(matches!(land.command, Some(Commands::LandOld { .. })));
+    /// Every command of the tree the binary parses with, by its
+    /// words, `["cycle", "close"]`, the top level's empty.
+    fn every_command() -> Vec<(Vec<String>, clap::Command)> {
+        fn walk(
+            path: Vec<String>,
+            cmd: &clap::Command,
+            out: &mut Vec<(Vec<String>, clap::Command)>,
+        ) {
+            for sub in cmd.get_subcommands() {
+                let mut p = path.clone();
+                p.push(sub.get_name().to_string());
+                walk(p, sub, out);
+            }
+            out.push((path, cmd.clone()));
+        }
+        let mut out = Vec::new();
+        walk(Vec::new(), &cli_with_banner(), &mut out);
+        out
     }
 
-    /// `move-bookmark` and `delete-bookmark` are retired: each still
-    /// parses, hidden, with any arguments, for its refusal to name
-    /// `bookmark`'s verb.
+    /// The help lists each command's options and subcommands by
+    /// name: each has the one display order, so clap's name sort
+    /// decides, `-V` after the `-h` clap adds.
     #[test]
-    fn the_hyphenated_bookmark_commands_are_retired() {
-        let mv =
-            Cli::try_parse_from(["vc-x1", "move-bookmark", "--bookmark", "b", "--target", "@"])
-                .expect("parses");
-        assert!(matches!(mv.command, Some(Commands::MoveBookmarkOld { .. })));
-        let del = Cli::try_parse_from(["vc-x1", "delete-bookmark", "--bookmark", "b", "-s", "w"])
-            .expect("parses");
-        assert!(matches!(
-            del.command,
-            Some(Commands::DeleteBookmarkOld { .. })
-        ));
+    fn the_help_is_in_alphabetical_order() {
+        for (path, cmd) in every_command() {
+            for a in cmd.get_arguments().filter(|a| !a.is_positional()) {
+                let want = if a.get_id() == "version" { 1000 } else { 0 };
+                assert_eq!(a.get_display_order(), want, "{path:?} {}", a.get_id());
+            }
+            for sub in cmd.get_subcommands() {
+                assert_eq!(sub.get_display_order(), 0, "{path:?} {}", sub.get_name());
+            }
+        }
+        let help = cli_with_banner().render_help().to_string();
+        let names: Vec<&str> = help
+            .lines()
+            .skip_while(|l| !l.starts_with("Commands:"))
+            .skip(1)
+            .take_while(|l| !l.is_empty())
+            .filter(|l| l.starts_with("  ") && !l.starts_with("   "))
+            .filter_map(|l| l.split_whitespace().next())
+            .collect();
+        let mut sorted = names[..names.len() - 1].to_vec();
+        sorted.sort();
+        assert_eq!(&names[..names.len() - 1], &sorted[..], "{help}");
+        assert_eq!(names.last(), Some(&"help"), "{help}");
+    }
+
+    /// A `--scope`'s help names its values, each with its short
+    /// form, so clap's list, which repeats them without, is hidden.
+    #[test]
+    fn a_scopes_values_are_its_helps() {
+        for (path, cmd) in every_command() {
+            if let Some(a) = cmd.get_arguments().find(|a| a.get_id() == "scope") {
+                assert!(a.is_hide_possible_values_set(), "{path:?}");
+                let help = a.get_help().map(|h| h.to_string()).unwrap_or_default();
+                assert!(help.contains('`'), "{path:?} names no scope: {help}");
+            }
+        }
+    }
+
+    /// An option that may be given more than once says so first,
+    /// beside the column the eye reads, since clap's `<VALUE>` shows
+    /// no `...` for it: "Repeatable", and "comma" in it where a value
+    /// also splits at commas. A positional shows its `...`.
+    #[test]
+    fn a_repeatable_option_opens_by_saying_so() {
+        let mut bad = Vec::new();
+        for (path, cmd) in every_command() {
+            if cmd.is_hide_set() {
+                continue;
+            }
+            for a in cmd.get_arguments() {
+                if a.is_positional()
+                    || a.is_hide_set()
+                    || !matches!(a.get_action(), clap::ArgAction::Append)
+                {
+                    continue;
+                }
+                let help = a.get_help().map(|h| h.to_string()).unwrap_or_default();
+                let comma = a.get_value_delimiter() == Some(',');
+                if !help.starts_with("Repeatable") || (comma && !help.contains("comma")) {
+                    bad.push(format!("{path:?} {}: {help}", a.get_id()));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    /// `-V` and `-VV` answer under every command group, whose missing
+    /// subcommand clap refuses before our counted flag is read.
+    #[test]
+    fn the_version_answers_under_a_command_group() {
+        let mut bad = Vec::new();
+        let mut groups = 0;
+        for (path, cmd) in every_command() {
+            if !cmd.is_subcommand_required_set() || cmd.is_hide_set() {
+                continue;
+            }
+            groups += 1;
+            for (flag, want) in [("-V", 1), ("-VV", 2), ("--version", 1)] {
+                let mut argv = vec!["vc-x1".to_string()];
+                argv.extend(path.iter().cloned());
+                argv.push(flag.to_string());
+                let refused = cli_with_banner().try_get_matches_from(&argv);
+                let kind = refused.as_ref().err().map(|e| e.kind());
+                let asked = version_asked(&argv);
+                if kind != Some(clap::error::ErrorKind::MissingSubcommand) || asked != want {
+                    bad.push(format!("{argv:?}: {kind:?}, asked {asked}"));
+                }
+            }
+        }
+        assert!(groups > 5, "only {groups} command groups found");
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+        assert_eq!(version_asked(["vc-x1", "repo"]), 0);
     }
 
     #[test]

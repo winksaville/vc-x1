@@ -240,7 +240,7 @@ fn short(id: &str) -> String {
 fn install_hint(repo: &Path) -> String {
     match repo.join("xtask").join("Cargo.toml").is_file() {
         true => " Installing is its own step, `cargo xtask install --release`, the binary \
-             `cargo xtask validate --closing` kept"
+             `cargo xtask validate full --release` kept"
             .to_string(),
         false => String::new(),
     }

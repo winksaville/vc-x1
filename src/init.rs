@@ -40,24 +40,14 @@ pub struct InitArgs {
     ///   `--repo` chain.
     ///
     /// A slashed target with no path prefix (`owner/name`) is
-    /// refused: it reads equally as a path and as the retired
-    /// owner/name shorthand, so pass `./owner/name` or a URL.
+    /// refused: it reads equally as a path and as an owner/name
+    /// shorthand, so pass `./owner/name` or a URL.
     #[arg(
         value_name = "TARGET",
         value_hint = ValueHint::AnyPath,
-        required_unless_present = "target_flag",
         verbatim_doc_comment
     )]
-    pub target: Option<String>,
-
-    /// Retired: a second positional, the old `TARGET NAME`, refused
-    /// naming `--name`.
-    #[arg(value_name = "RETIRED", hide = true, num_args = 0..)]
-    pub retired: Vec<String>,
-
-    /// Retired: `--target`, the target positional now, refused naming it.
-    #[arg(long = "target", value_name = "TARGET", hide = true)]
-    pub target_flag: Option<String>,
+    pub target: String,
 
     /// Make the workspace's remotes bare repos on this machine, in
     /// DIR, so nothing leaves it: a test workspace, or one with no
@@ -1352,9 +1342,8 @@ impl InitArgs {
                 "--local-remotes takes a path, and '{path}' is a URL: nothing leaves this machine"
             ));
         }
-        if let Some(target) = &self.target
-            && let Ok(Target::Url(_)) = parse_target(target)
-        {
+        let target = &self.target;
+        if let Ok(Target::Url(_)) = parse_target(target) {
             return Err(format!(
                 "the target '{target}' is a URL, and --local-remotes makes a workspace at a path: nothing leaves this \
                  machine"
@@ -1367,20 +1356,9 @@ impl InitArgs {
 impl SubcommandRunner for InitArgs {
     type Params = InitParams;
 
-    /// Refuse the retired positionals and `--por`, else delegate to
-    /// the `From<&InitArgs>` impl in [`crate::init::params`].
+    /// Refuse a scope of one side and a misplaced `--local-remotes`,
+    /// else delegate to the `From<&InitArgs>` impl in [`crate::init::params`].
     fn to_params(&self) -> Result<Self::Params, String> {
-        if let Some(t) = &self.target_flag {
-            return Err(format!(
-                "init --target: the target is positional now: `vc-x1 init {t}`"
-            ));
-        }
-        if let Some(name) = self.retired.first() {
-            return Err(format!(
-                "init: the one positional is the TARGET, and '{name}' is a second: the directory \
-                 name is `--name {name}`"
-            ));
-        }
         self.por.check("init")?;
         self.check_local_remotes()?;
         Ok(InitParams::from(self))

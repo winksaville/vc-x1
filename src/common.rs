@@ -858,7 +858,7 @@ pub fn find_workspace_root_from(start: &Path) -> Option<PathBuf> {
 /// [`legacy_vc_config::reject`](crate::legacy_vc_config::reject)
 /// rewrite instead. A config with both a `[repos]` registry and
 /// stray legacy keys passes (the registry drives behavior, and
-/// `config --validate` flags the strays). Also rejects an empty
+/// `check config` flags the strays). Also rejects an empty
 /// `repos.work`: every reader would silently misresolve it.
 pub fn reject_legacy_config(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let cfg = match crate::config_md::load(dir) {

@@ -26,11 +26,6 @@ use crate::file_set;
 /// CLI args for `agent-files copy`.
 #[derive(Args, Debug)]
 pub struct CopyArgs {
-    /// Retired: the two directories, now `--from` and `--to`, refused
-    /// naming them.
-    #[arg(value_name = "RETIRED", hide = true, num_args = 0..=2)]
-    pub retired: Vec<String>,
-
     /// The directory to copy the set from [default:
     /// agent-files.copy.dir, else family.template, else an error]
     #[arg(long = "from", value_name = "DIR")]
@@ -154,7 +149,6 @@ impl CopyArgs {
 
     /// Resolve, guard, print the plan, apply it.
     fn copy(&self) -> Result<(), Box<dyn std::error::Error>> {
-        diff::refuse_from_to("agent-files copy", &self.retired)?;
         let root = common::find_workspace_root();
         let cfg = match &root {
             Some(r) => super::config_at(r)?,
@@ -258,9 +252,7 @@ mod tests {
             .a;
         assert_eq!(a.dst, Some(PathBuf::from("../y")));
         assert!(T::try_parse_from(["t", "-c", "--no-custom"]).is_err());
-        let a = T::try_parse_from(["t", "../x", "../y"]).unwrap().a;
-        let err = diff::refuse_from_to("agent-files copy", &a.retired).unwrap_err();
-        assert!(err.ends_with("`--from ../x --to ../y`"), "{err}");
+        assert!(T::try_parse_from(["t", "../x", "../y"]).is_err());
     }
 
     /// A copy plan copies what differs or is only in the source,

@@ -28,19 +28,11 @@ use crate::desc_helpers::{
 };
 use crate::jj;
 use crate::options_flags::scope::SCOPE_DEFAULT;
-use crate::options_flags::scope::{REPO_SCOPE_FORMS, RepoScope, repo_scope_parser, side_keyword};
+use crate::options_flags::scope::{RepoScope, repo_scope_parser, side_keyword};
 use crate::subcommand::SubcommandRunner;
 
 #[derive(Args, Debug)]
 pub struct CheckDescArgs {
-    /// Retired: the revision, now `-r`, refused naming it.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired_rev: Option<String>,
-
-    /// Retired: the count, now `-n`, refused naming it, kept as typed.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired_count: Option<String>,
-
     /// Revision(s) to scan, with optional .. notation
     #[arg(short, long, default_value = "@")]
     pub revision: String,
@@ -62,7 +54,11 @@ pub struct CheckDescArgs {
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "agent", "both"]),
-        help = format!("Whose commits are checked: {REPO_SCOPE_FORMS}, `p` refused {SCOPE_DEFAULT}")
+        help = format!("Whose commits are checked: `w|work`, `a|agent`, or `b|both` {SCOPE_DEFAULT}"),
+        long_help = format!(
+            "Whose commits are checked: `w|work`, `a|agent`, or `b|both`, each side against the \
+             other. `p|por` is refused, a plain repo having no other repo {SCOPE_DEFAULT}"
+        )
     )]
     pub scope: Option<RepoScope>,
 
@@ -81,8 +77,7 @@ pub struct CheckDescArgs {
 /// Mirrors `CheckDescArgs`: `--revision` / `--commits`
 /// (`revision` / `limit`), `--other-repo`, `--id-len`, and `-s`
 /// with `-R` resolved into `repos`, each side's label and path in
-/// scope order. The retired positionals are refused before it is
-/// built.
+/// scope order.
 #[derive(Debug)]
 pub struct CheckDescParams {
     pub revision: String,
@@ -99,11 +94,6 @@ impl TryFrom<&CheckDescArgs> for CheckDescParams {
     /// their keywords, and copy the rest over. `-s p` is refused
     /// here, before anything is read.
     fn try_from(a: &CheckDescArgs) -> Result<Self, String> {
-        crate::options_flags::retired_positional::refuse_rev_count(
-            "check desc",
-            a.retired_rev.as_deref(),
-            a.retired_count.as_deref(),
-        )?;
         let scope =
             crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "check desc");
         let sides = match &scope {

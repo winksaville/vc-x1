@@ -1,5 +1,5 @@
-//! `cargo xtask install [--release | --profile NAME] [--bin NAME]
-//! [--dir DIR] [--build] [--dry-run]`: copy the binary a passing
+//! `cargo xtask install [--release | --profile PROFILE] [--bin NAME]
+//! [--dir DIR] [--dst-name DST_NAME] [--build] [--dry-run]`: copy the binary a passing
 //! validation kept for a profile, dev by default, into cargo's bin
 //! directory, building nothing, or with `--build` build it now and copy
 //! that, untested.
@@ -20,7 +20,7 @@
 //! - So the version an installed build prints names the commit it is
 //!   made of, and an edit after the validation is seen: it leaves `@`
 //!   dirty, which is refused.
-//! - `--build` is the way on when no validation kept a build, after a
+//! - `--build` is the way on when no validation built one, after a
 //!   `cargo clean` say, or when one is wanted without the tests: the
 //!   profile is built as `build` builds it and that binary copied, no
 //!   record read or written, and the line printed says it is untested.
@@ -31,7 +31,9 @@
 //! - The copy is named by `[workspace.metadata.xtask.install-names]`,
 //!   else by the profile: `<bin>` for `release` and `<bin>-<profile>`
 //!   for any other, so a dev build sits beside the release and never
-//!   replaces it.
+//!   replaces it. `--dst-name` names this one copy, a release build
+//!   beside the plain name, `--release --dst-name app-rel`, without
+//!   changing `install-names`. It is a file name, `--dir` the directory.
 //! - The copy is a temporary file beside the destination renamed into
 //!   place, so a running copy of the old binary is undisturbed and a
 //!   failed copy leaves it, and the installed binary's `-V` is printed.
@@ -43,14 +45,20 @@ use crate::provenance::Provenance;
 use crate::record;
 use crate::tasks::build::build_args;
 use crate::util::{BinArgs, ProfileArgs, command, root};
-use crate::workspace::{Bin, Phase, Workspace};
+use crate::workspace::{Bin, Workspace};
 
 /// The task's arguments.
 #[derive(clap::Args, Debug)]
 #[command(
-    about = "Copy the binary a validation kept onto the PATH, dev by default",
-    long_about = "\
-        Copy the binary a passing `cargo xtask validate` kept for a Cargo\n\
+    about = "Install the binary the latest validation built, dev by default",
+    before_help = "As <DST_NAME>, else <NAME>-<PROFILE>, <NAME> for release, into <DIR>,\n\
+                   ~/.cargo/bin by default.",
+    help_template = "{about-with-newline}{before-help}{usage-heading} {usage}\n\n{all-args}\
+                     {after-help}",
+    before_long_help = "\
+        As <DST_NAME>, else <NAME>-<PROFILE>, <NAME> for release, into <DIR>,\n\
+        ~/.cargo/bin by default.\n\n\
+        Copy the binary a passing `cargo xtask validate <level>` kept for a Cargo\n\
         profile, dev by default, --bin's or the workspace's default, into\n\
         cargo's bin directory, `$CARGO_HOME/bin` or `~/.cargo/bin`. Nothing\n\
         is built: the kept file is the one the tests ran, copied when its\n\
@@ -69,7 +77,7 @@ use crate::workspace::{Bin, Phase, Workspace};
         binary's -V is printed.\n\n\
         --build builds the profile now, as `cargo xtask build` does, and\n\
         copies that binary, which no validation tested, saying so. It is for\n\
-        when no validation kept a build, after a `cargo clean` say. Edits in\n\
+        when no validation built one, after a `cargo clean` say. Edits in\n\
         `@` are built too, and the version then ends `.dirty`."
 )]
 pub struct Args {
@@ -83,8 +91,12 @@ pub struct Args {
     #[arg(long, value_name = "DIR")]
     pub dir: Option<PathBuf>,
 
+    /// Name the copy DST_NAME, a file name, for this install alone
+    #[arg(long, value_name = "DST_NAME")]
+    pub dst_name: Option<String>,
+
     /// Build the profile now and copy that, untested, instead of the
-    /// binary a validation kept
+    /// binary the latest validation built
     #[arg(long)]
     pub build: bool,
 
@@ -99,15 +111,7 @@ pub fn run(args: &Args) -> Result<ExitCode, String> {
     let root = root();
     let ws = Workspace::read(&root)?;
     let bin = ws.bin(args.bin.bin.as_deref())?;
-    let said = install(
-        &root,
-        &ws,
-        bin,
-        &args.profile.name("dev"),
-        args.dir.as_deref(),
-        args.build,
-        args.dry_run,
-    )?;
+    let said = install(&root, &ws, bin, args)?;
     println!("{said}");
     Ok(ExitCode::SUCCESS)
 }
@@ -121,6 +125,27 @@ pub fn installed_name(ws: &Workspace, bin: &str, profile: &str) -> String {
         (None, "release") => bin.to_string(),
         (None, name) => format!("{bin}-{name}"),
     }
+}
+
+/// The file name `--dst-name` gives, refused unless it is one: not
+/// empty, `.`, or `..`, and holding no path separator, `--dir` naming
+/// the directory. The platform's executable suffix is added when absent.
+fn dst_name(name: &str) -> Result<String, String> {
+    let bad = name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.contains('/')
+        || name.contains(std::path::MAIN_SEPARATOR);
+    if bad {
+        return Err(format!(
+            "--dst-name `{name}` is not a file name: the directory is --dir's"
+        ));
+    }
+    let suffix = std::env::consts::EXE_SUFFIX;
+    Ok(match name.ends_with(suffix) {
+        true => name.to_string(),
+        false => format!("{name}{suffix}"),
+    })
 }
 
 /// The file a validation kept for `bin`'s `profile`, refused unless
@@ -140,20 +165,13 @@ fn validated(
         "release" => "cargo xtask install --release".to_string(),
         name => format!("cargo xtask install --profile {name}"),
     };
-    let run = [
-        (Phase::Rung, "cargo xtask validate"),
-        (Phase::Closing, "cargo xtask validate --closing"),
-        (Phase::Review, "cargo xtask validate --fast"),
-    ]
-    .into_iter()
-    .find(|(phase, _)| ws.phase_profiles(*phase).iter().any(|p| p == profile))
-    .map(|(_, cmd)| {
-        format!("run `{cmd}` then `{again}`,\n  or without validation `{again} --build`")
-    })
-    .unwrap_or_else(|| {
-        // OK: no phase runs the profile, which the message says
-        format!("no phase validates {profile}: name it in [workspace.metadata.xtask.profiles]")
-    });
+    let validate = match profile {
+        "dev" => "cargo xtask validate full".to_string(),
+        "release" => "cargo xtask validate full --release".to_string(),
+        name => format!("cargo xtask validate full --profile {name}"),
+    };
+    let run =
+        format!("run `{validate}` then `{again}`,\n  or without validation `{again} --build`");
     let kept = record::kept(&ws.target_dir, &bin.name, profile);
     let refuse = |why: String| format!("{why}\n  {run}");
     let Some(entry) = record::recorded(&ws.target_dir, &bin.name, profile) else {
@@ -225,28 +243,26 @@ fn install_dir() -> Result<PathBuf, String> {
     }
 }
 
-/// Copy the binary a validation kept for `bin`'s `profile` into `dir`,
-/// else cargo's bin directory, under [`installed_name`], returning
-/// what to print. With `build` the profile is built now and that binary
-/// copied, no validation asked of it, which the line returned says.
-fn install(
-    root: &Path,
-    ws: &Workspace,
-    bin: &Bin,
-    profile: &str,
-    dir: Option<&Path>,
-    build: bool,
-    dry_run: bool,
-) -> Result<String, String> {
-    let dir = match dir {
+/// Copy the binary a validation kept for `bin`'s profile into `--dir`,
+/// else cargo's bin directory, as `--dst-name`, else [`installed_name`],
+/// returning what to print. With `--build` the profile is built now and
+/// that binary copied, no validation asked of it, which the line
+/// returned says.
+fn install(root: &Path, ws: &Workspace, bin: &Bin, args: &Args) -> Result<String, String> {
+    let profile = &args.profile.name();
+    let (build, dry_run) = (args.build, args.dry_run);
+    let name = match args.dst_name.as_deref() {
+        Some(dst) => dst_name(dst)?,
+        None => format!(
+            "{}{}",
+            installed_name(ws, &bin.name, profile),
+            std::env::consts::EXE_SUFFIX
+        ),
+    };
+    let dir = match args.dir.as_deref() {
         Some(dir) => dir.to_path_buf(),
         None => install_dir()?,
     };
-    let name = format!(
-        "{}{}",
-        installed_name(ws, &bin.name, profile),
-        std::env::consts::EXE_SUFFIX
-    );
     let dest = dir.join(&name);
     if build && dry_run {
         return Ok(format!(
@@ -257,7 +273,11 @@ fn install(
         ));
     }
     if !dry_run && !dir.is_dir() {
-        return Err(format!("no directory '{}' to install into", dir.display()));
+        return Err(format!(
+            "no directory '{0}' to install into: make it with `mkdir -p {0}`, or name another \
+             --dir",
+            dir.display()
+        ));
     }
     let path = match build {
         true => crate::tasks::build::build(root, ws, profile, bin)?,
@@ -292,6 +312,18 @@ mod tests {
 
     use super::*;
 
+    /// `--dst-name` is a file name, the suffix added, and a path or an
+    /// empty name is refused naming `--dir`.
+    #[test]
+    fn a_dst_name_is_a_file_name() {
+        let suffix = std::env::consts::EXE_SUFFIX;
+        assert_eq!(dst_name("app-rel").unwrap(), format!("app-rel{suffix}"));
+        for bad in ["", ".", "..", "bin/app", "/usr/bin/app"] {
+            let e = dst_name(bad).unwrap_err();
+            assert!(e.contains("--dir"), "{bad}: {e}");
+        }
+    }
+
     /// The installed name is the workspace's for the profile, else the
     /// binary's with the profile appended, release's plain.
     #[test]
@@ -299,12 +331,13 @@ mod tests {
         let mut ws = Workspace {
             target_dir: std::path::PathBuf::from("/w/target"),
             bins: Vec::new(),
+            smoke_test: false,
             default_bin: None,
             default_run: None,
-            validate: None,
+            validate_full: None,
             validate_fast: None,
+            validate_smoke: None,
             tasks: BTreeMap::new(),
-            profiles: BTreeMap::new(),
             install_names: BTreeMap::new(),
             version_check: false,
             versions: BTreeMap::new(),
@@ -332,12 +365,13 @@ mod tests {
         let ws = Workspace {
             target_dir: dir.clone(),
             bins: Vec::new(),
+            smoke_test: false,
             default_bin: None,
             default_run: None,
-            validate: None,
+            validate_full: None,
             validate_fast: None,
+            validate_smoke: None,
             tasks: BTreeMap::new(),
-            profiles: BTreeMap::new(),
             install_names: BTreeMap::new(),
             version_check: false,
             versions: BTreeMap::new(),
@@ -364,7 +398,7 @@ mod tests {
 
         refused(
             Some(&at("c1", false)),
-            "there is no validated dev `app`\n  run `cargo xtask validate` then \
+            "there is no validated dev `app`\n  run `cargo xtask validate full` then \
              `cargo xtask install`,\n  or without validation `cargo xtask install --build`",
         );
         keep(Some(&at("c1", false)));

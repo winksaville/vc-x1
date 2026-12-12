@@ -74,8 +74,8 @@ pub struct SquashArgs {
     #[arg(long, value_name = "STR", requires = "body")]
     pub title: Option<String>,
 
-    /// A new body, or @PATH to read it from a file, with --title,
-    /// repeated a paragraph each, and wrapped at 75 columns
+    /// Repeatable, each a paragraph: a new body, or @PATH to read it
+    /// from a file, with --title, wrapped at 75 columns
     #[arg(long, value_name = "STR|@PATH", requires = "title")]
     pub body: Vec<String>,
 

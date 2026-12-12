@@ -1,4 +1,5 @@
-//! CLI subprocess smoke tests.
+//! CLI subprocess smoke tests, the target `smoke` that `cargo xtask
+//! validate smoke` runs by default, and `validate fast` before its own.
 //!
 //! Pre-flight for the rest of the `tests/` crate: spawn `vc-x1`
 //! with no-op-ish arguments and verify the harness wires up
@@ -23,21 +24,20 @@ fn cli_version_runs() {
     );
 }
 
-/// `vc-x1 version` exits 0 and reports all three versions on
-/// stdout. Outside a workspace the jj-data line says so rather
-/// than being dropped, which is what makes the report usable when
-/// the workspace is the thing that's broken.
+/// `vc-x1 version` exits 0 and reports the versions on stdout,
+/// and no `jj-data` line, which named only backend types.
 #[test]
-fn cli_version_subcommand_reports_all_three() {
+fn cli_version_subcommand_reports_the_versions() {
     let fx = CliFixture::new("smoke-version-sub");
     let out = run_ok(fx.cmd().arg("version"));
     let stdout = String::from_utf8_lossy(&out.stdout);
-    for expected in ["vc-x1", "jj-lib ", "jj-data "] {
+    for expected in ["vc-x1", "jj-lib ", "jj "] {
         assert!(
             stdout.contains(expected),
             "expected `version` output to contain {expected:?}, got: {stdout:?}"
         );
     }
+    assert!(!stdout.contains("jj-data"), "got: {stdout:?}");
 }
 
 /// A mismatched `jj` stops every subcommand, is overridable for
@@ -102,12 +102,11 @@ fn cli_version_gate_stops_every_subcommand() {
             .args(["--file", "TODO.md"]),
     );
 
-    // The diagnostic still answers, withholding only what it may
-    // not read.
+    // The diagnostic still answers, saying why the gate refuses.
     let report = run_ok(fx.cmd().env("PATH", &path).arg("version"));
     let stdout = String::from_utf8_lossy(&report.stdout);
     assert!(
-        stdout.contains("jj 0.99.0") && stdout.contains("jj-data withheld"),
+        stdout.contains("jj 0.99.0") && stdout.contains("jj gate refuses"),
         "expected a degraded report, got: {stdout:?}"
     );
 }
@@ -122,7 +121,7 @@ fn cli_vv_reports_then_runs_the_subcommand() {
     let out = run_ok(fx.cmd().arg("-VV").arg("chid").args(["-r", "@"]));
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(
-        stdout.contains("jj-lib ") && stdout.contains("jj-data "),
+        stdout.contains("jj-lib ") && stdout.contains("jj "),
         "expected the full report on stdout, got: {stdout:?}"
     );
     assert!(
@@ -186,17 +185,13 @@ fn cli_help_lists_init() {
 }
 
 /// The pre-0.80.0 `validate-bot` name, later `validate-agent`, is
-/// rejected with the fix-it naming `check agent`, for any flags,
-/// rather than aliased.
+/// clap's unrecognized subcommand, not aliased.
 #[test]
 fn cli_validate_bot_old_name_rejected() {
     let fx = CliFixture::new("validate-bot-old-name");
     let out = run_err(fx.cmd().arg("validate-bot").arg("-R").arg("x"));
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.contains("Retired `vc-x1 validate-bot`: use `vc-x1 check agent` instead"),
-        "got: {stderr}"
-    );
+    assert!(stderr.contains("unrecognized subcommand"), "got: {stderr}");
 }
 
 /// The banner and the report carry the workspace's agent-files set

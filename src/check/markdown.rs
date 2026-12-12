@@ -1,8 +1,9 @@
-//! The `check anchors` subcommand: check a markdown record's
-//! own links, so a dead anchor is found by a command rather than
-//! by a reader.
+//! The `check markdown` subcommand: check that a markdown record
+//! renders and links as written, so a dead anchor or a broken code
+//! span is found by a command rather than by a reader. It was `check
+//! anchors` until 0.87.1, when the code spans made it more than that.
 //!
-//! Three checks, all same-file:
+//! Four checks, all same-file:
 //!
 //! - every `](#slug)` link and `[N]: #slug` definition resolves to
 //!   a heading in the same file
@@ -11,9 +12,12 @@
 //! - no two headings slug to the same anchor, which markdown
 //!   silently disambiguates, so the second link lands on the first
 //!   heading
+//! - no code span is cut off by a line that starts a block, which
+//!   renders its backtick as text
 //!
-//! Beside them a style count, never a finding: the links whose text
-//! began on an earlier line, which a search for the text misses.
+//! Beside them two style counts, never a finding: the links whose text
+//! began on an earlier line, and the code spans whose backticks are on
+//! two lines, which a search for the text misses.
 //!
 //! Cross-file targets (`](other.md#slug)`, `[N]: /notes/x.md#y`)
 //! are recognized and skipped: resolving one means slugging another
@@ -22,7 +26,10 @@
 //!
 //! Fenced code and code spans are excluded throughout. A `[[N]]` in
 //! a code span is a quoted identifier rather than a citation, and a
-//! `#` line inside a fence is code rather than a heading.
+//! `#` line inside a fence is code rather than a heading. Spans pair
+//! as CommonMark pairs them, across a paragraph's lines and by run
+//! length, a cut span being the fourth check. A heading keeps its code
+//! span's text in its slug.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -33,53 +40,41 @@ use log::{debug, info, trace, warn};
 use crate::context::Context;
 use crate::subcommand::SubcommandRunner;
 
-/// Clap-derived args for `check anchors`.
+/// Clap-derived args for `check markdown`.
 #[derive(Args, Debug)]
-pub struct CheckAnchorsArgs {
-    /// Retired: the files, now `--file` each, refused naming it.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired: Vec<String>,
-
-    /// A markdown file to check, repeatable. Default: every tracked
-    /// `.md` in the workspace, excluding the agent repo and build
-    /// output.
-    #[arg(long = "file", value_name = "PATH")]
-    pub files: Vec<PathBuf>,
+pub struct CheckMarkdownArgs {
+    /// Markdown files or directories to check, a directory's `.md`
+    /// walked [default: the work-repo's tracked `.md`, less
+    /// `check.markdown.skip`]
+    #[arg(value_name = "PATH")]
+    pub paths: Vec<PathBuf>,
 }
 
-/// Inputs to the check anchors op, flat, owned, clap-free.
-pub struct CheckAnchorsParams {
-    pub files: Vec<PathBuf>,
+/// Inputs to the check markdown op, flat, owned, clap-free.
+pub struct CheckMarkdownParams {
+    pub paths: Vec<PathBuf>,
 }
 
-impl From<&CheckAnchorsArgs> for CheckAnchorsParams {
+impl From<&CheckMarkdownArgs> for CheckMarkdownParams {
     /// Convert clap-derived args into the flat params (total).
-    fn from(a: &CheckAnchorsArgs) -> Self {
+    fn from(a: &CheckMarkdownArgs) -> Self {
         Self {
-            files: a.files.clone(),
+            paths: a.paths.clone(),
         }
     }
 }
 
-impl SubcommandRunner for CheckAnchorsArgs {
-    type Params = CheckAnchorsParams;
+impl SubcommandRunner for CheckMarkdownArgs {
+    type Params = CheckMarkdownParams;
 
-    /// Refuse the retired positionals, naming `--file` once per file,
-    /// else delegate to the `From<&CheckAnchorsArgs>` impl.
+    /// Delegate to the `From<&CheckMarkdownArgs>` impl (total).
     fn to_params(&self) -> Result<Self::Params, String> {
-        if !self.retired.is_empty() {
-            return Err(crate::options_flags::retired_positional::refusal(
-                "check anchors",
-                &self.retired.join(" --file "),
-                "--file",
-            ));
-        }
-        Ok(CheckAnchorsParams::from(self))
+        Ok(CheckMarkdownParams::from(self))
     }
 
-    /// Run the `check_anchors` op.
+    /// Run the `check_markdown` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        check_anchors(ctx, params)
+        check_markdown(ctx, params)
     }
 }
 
@@ -113,61 +108,288 @@ pub fn anchor_slug(heading: &str) -> String {
         .collect()
 }
 
-/// Blank out code spans in one line, keeping its length so column
-/// arithmetic still lines up.
+/// Whether `line` starts a block of its own, so a paragraph above it
+/// ends there and a code span left open is cut: a heading, a list
+/// item, a block quote, a fence, a thematic break, a table row, or an
+/// HTML block that may interrupt a paragraph, `<dir` among them.
+fn starts_block(line: &str) -> bool {
+    let t = line.trim_start();
+    let is_heading = {
+        let rest = t.trim_start_matches('#');
+        rest.len() < t.len()
+            && t.len() - rest.len() <= 6
+            && (rest.is_empty() || rest.starts_with(' '))
+    };
+    let is_bullet =
+        ["- ", "* ", "+ "].iter().any(|m| t.starts_with(m)) || matches!(t, "-" | "*" | "+");
+    let is_ordered = {
+        let digits = t.chars().take_while(|c| c.is_ascii_digit()).count();
+        (1..=9).contains(&digits)
+            && matches!(t[digits..].chars().next(), Some('.' | ')'))
+            && t[digits + 1..].chars().next().is_none_or(|c| c == ' ')
+    };
+    let is_break = {
+        let marks: String = t.chars().filter(|c| !c.is_whitespace()).collect();
+        marks.len() >= 3
+            && ["-", "*", "_"]
+                .iter()
+                .any(|m| marks.chars().all(|c| c.to_string() == *m))
+    };
+    is_heading
+        || is_bullet
+        || is_ordered
+        || is_break
+        || t.starts_with('>')
+        || crate::md_fence::fence_open(t).is_some()
+        || t.starts_with('|')
+        || opens_html_block(t)
+}
+
+/// Whether `t` opens an HTML block that interrupts a paragraph,
+/// CommonMark's kinds 1 to 6: a comment, a processing instruction, a
+/// declaration, CDATA, or a block-level tag such as `<dir` or `</div`.
+fn opens_html_block(t: &str) -> bool {
+    const RAW: [&str; 4] = ["script", "pre", "style", "textarea"];
+    const BLOCK: [&str; 62] = [
+        "address",
+        "article",
+        "aside",
+        "base",
+        "basefont",
+        "blockquote",
+        "body",
+        "caption",
+        "center",
+        "col",
+        "colgroup",
+        "dd",
+        "details",
+        "dialog",
+        "dir",
+        "div",
+        "dl",
+        "dt",
+        "fieldset",
+        "figcaption",
+        "figure",
+        "footer",
+        "form",
+        "frame",
+        "frameset",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "head",
+        "header",
+        "hr",
+        "html",
+        "iframe",
+        "legend",
+        "li",
+        "link",
+        "main",
+        "menu",
+        "menuitem",
+        "nav",
+        "noframes",
+        "ol",
+        "optgroup",
+        "option",
+        "p",
+        "param",
+        "search",
+        "section",
+        "summary",
+        "table",
+        "tbody",
+        "td",
+        "tfoot",
+        "th",
+        "thead",
+        "title",
+        "tr",
+        "track",
+        "ul",
+    ];
+    let Some(rest) = t.strip_prefix('<') else {
+        return false;
+    };
+    if ["!--", "?", "![CDATA["].iter().any(|p| rest.starts_with(p))
+        || rest.starts_with('!') && rest[1..].starts_with(|c: char| c.is_ascii_alphabetic())
+    {
+        return true;
+    }
+    let closing = rest.starts_with('/');
+    let rest = rest.strip_prefix('/').unwrap_or(rest);
+    let name: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    let after = &rest[name.len()..];
+    let ends = after.is_empty() || after.starts_with([' ', '\t', '>']) || after.starts_with("/>");
+    (!closing && RAW.contains(&name.as_str()) && ends) || (BLOCK.contains(&name.as_str()) && ends)
+}
+
+/// Blank the code spans of one paragraph, its lines given, keeping
+/// each line's length in characters so column arithmetic still lines
+/// up, and return the line, counted within the paragraph, of each
+/// backtick run left unpaired, and the line each span that wraps, its
+/// opener and closer on different lines, closes on.
 ///
-/// Backticks pair left to right. An unpaired backtick opens a span
-/// that runs to the end of the line, which is the reading that
-/// errs toward ignoring text rather than inventing a citation in
-/// it.
-fn blank_code_spans(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut in_span = false;
-    for c in line.chars() {
-        if c == '`' {
-            in_span = !in_span;
-            out.push(' ');
-        } else if in_span {
-            out.push(' ');
-        } else {
-            out.push(c);
+/// CommonMark's pairing: a run of N backticks opens a span closed by
+/// the next run of exactly N, on this line or a later one of the same
+/// paragraph, and a run with no closer is literal text, as is a
+/// backtick escaped by a backslash outside a span.
+fn blank_paragraph(lines: &[&str]) -> (Vec<String>, Vec<usize>, Vec<usize>) {
+    let mut chars: Vec<(char, usize)> = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        if i > 0 {
+            chars.push(('\n', i));
+        }
+        chars.extend(line.chars().map(|c| (c, i)));
+    }
+    let run_at = |k: usize| chars[k..].iter().take_while(|(c, _)| *c == '`').count();
+    let mut blank = vec![false; chars.len()];
+    let mut unpaired = Vec::new();
+    let mut wrapped = Vec::new();
+    let mut k = 0;
+    while k < chars.len() {
+        if chars[k].0 != '`' {
+            k += 1;
+            continue;
+        }
+        // `\`` outside a span is a literal backtick, opening nothing.
+        if k > 0 && chars[k - 1].0 == '\\' {
+            k += 1;
+            continue;
+        }
+        let n = run_at(k);
+        let mut j = k + n;
+        let close = loop {
+            if j >= chars.len() {
+                break None;
+            }
+            if chars[j].0 != '`' {
+                j += 1;
+                continue;
+            }
+            let m = run_at(j);
+            if m == n {
+                break Some(j);
+            }
+            j += m;
+        };
+        match close {
+            Some(j) => {
+                if chars[j].1 != chars[k].1 {
+                    wrapped.push(chars[j].1);
+                }
+                for b in blank.iter_mut().take(j + n).skip(k) {
+                    *b = true;
+                }
+                k = j + n;
+            }
+            None => {
+                unpaired.push(chars[k].1);
+                k += n;
+            }
         }
     }
-    out
+    let mut out = vec![String::new(); lines.len()];
+    for (idx, (c, i)) in chars.iter().enumerate() {
+        match (*c, blank[idx]) {
+            ('\n', _) => {}
+            (_, true) => out[*i].push(' '),
+            (c, false) => out[*i].push(c),
+        }
+    }
+    (out, unpaired, wrapped)
 }
 
 /// The file's lines with fenced blocks and code spans blanked, so
-/// every later scan sees prose only.
-fn prose_lines(content: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut in_fence = false;
-    for line in content.lines() {
-        if line.trim_start().starts_with("```") {
-            in_fence = !in_fence;
+/// every later scan sees prose only, and a finding for each code span
+/// a block-starting line cuts off.
+///
+/// Spans pair across a paragraph's lines, so a wrapped span hides no
+/// citation and invents none. A paragraph ends at a blank line, a
+/// fence, and a line that starts a block, [`starts_block`], where a
+/// span still open is cut: markdown renders its backtick as text and
+/// the paragraph's tail as something else, an HTML block for a line
+/// opening `<dir`, so it is a finding. A span that wraps and is not
+/// cut renders, and its closing line, 1-based, is in the third result,
+/// a style count as a link that spans a line is.
+fn prose_lines(content: &str) -> (Vec<String>, Vec<Finding>, Vec<usize>) {
+    let raw: Vec<&str> = content.lines().collect();
+    let mut out = Vec::with_capacity(raw.len());
+    let mut findings = Vec::new();
+    let mut wrapped_spans = Vec::new();
+    let mut i = 0;
+    while i < raw.len() {
+        let line = raw[i];
+        if let Some(open) = crate::md_fence::fence_open(line) {
+            // Only a line of the opener's character, as long or longer,
+            // closes it, so an example's shorter fence inside is code.
             out.push(String::new());
+            i += 1;
+            while i < raw.len() && !crate::md_fence::fence_closes(raw[i], &open) {
+                out.push(String::new());
+                i += 1;
+            }
+            if i < raw.len() {
+                out.push(String::new());
+                i += 1;
+            }
             continue;
         }
-        if in_fence {
+        if line.trim().is_empty() {
             out.push(String::new());
+            i += 1;
             continue;
         }
-        out.push(blank_code_spans(line));
+        let start = i;
+        i += 1;
+        let one_line = line.trim_start().starts_with('#') && starts_block(line)
+            || line.trim_start().starts_with('|');
+        while !one_line && i < raw.len() && !raw[i].trim().is_empty() && !starts_block(raw[i]) {
+            i += 1;
+        }
+        let (blanked, unpaired, wrapped) = blank_paragraph(&raw[start..i]);
+        out.extend(blanked);
+        wrapped_spans.extend(wrapped.iter().map(|w| start + w + 1));
+        let cut_by = (i < raw.len() && !raw[i].trim().is_empty()).then_some(i + 1);
+        if let (Some(cut), Some(at)) = (cut_by, unpaired.last()) {
+            findings.push(Finding {
+                line: start + at + 1,
+                message: format!(
+                    "a code span opened here is cut by line {cut}, which starts a block, so it \
+                     renders as text: keep the span on one line"
+                ),
+            });
+        }
     }
-    out
+    (out, findings, wrapped_spans)
 }
 
 /// Collect `(slug, line)` for every heading, in document order.
-fn headings(lines: &[String]) -> Vec<(String, usize)> {
+///
+/// A heading is found in the prose, `lines`, so one inside a fence is
+/// not, and slugged from the file's own text, `raw`, so a code span's
+/// text stays in its slug as GitHub keeps it, the backticks dropped.
+fn headings(lines: &[String], raw: &[&str]) -> Vec<(String, usize)> {
     let mut out = Vec::new();
     for (i, line) in lines.iter().enumerate() {
         let Some(rest) = line.strip_prefix('#') else {
             continue;
         };
-        let text = rest.trim_start_matches('#');
         // `#foo` is not a heading, `# foo` is.
-        if !text.starts_with(' ') {
+        if !rest.trim_start_matches('#').starts_with(' ') {
             continue;
         }
+        let text = raw[i].trim_start_matches('#');
         out.push((anchor_slug(text.trim()), i + 1));
     }
     out
@@ -186,11 +408,11 @@ struct Target {
 /// Every anchor target naming another file, as `(file, slug, line)`.
 ///
 /// The check itself resolves none of these. A caller that knows the
-/// other file can: `config --validate` resolves a config's
+/// other file can: `check config` resolves a config's
 /// `vc-config.md#<anchor>` links against the schema, since build.rs
 /// derives those anchors from the key paths.
 pub fn cross_file_targets(content: &str) -> Vec<(String, String, usize)> {
-    anchor_targets(&prose_lines(content))
+    anchor_targets(&prose_lines(content).0)
         .into_iter()
         .filter_map(|t| t.file.map(|f| (f, t.slug, t.line)))
         .collect()
@@ -388,6 +610,9 @@ pub struct Counts {
     /// Links whose text began on an earlier line, a style count that
     /// never fails the check.
     pub links_spanning: usize,
+    /// Code spans whose closing backticks are on a later line than
+    /// their opening ones, a style count as well.
+    pub spans_wrapping: usize,
 }
 
 /// One thing the check looked at, for `-vv`.
@@ -405,6 +630,8 @@ pub struct Report {
     pub sites: Vec<Site>,
     /// The lines of the links that span a line, for `-v`.
     pub spanning: Vec<usize>,
+    /// The closing lines of the code spans that wrap, for `-v`.
+    pub wrapped_spans: Vec<usize>,
     pub counts: Counts,
 }
 
@@ -414,12 +641,12 @@ pub struct Report {
 /// Pure: the caller reads the file and reports. See the module doc
 /// for the three checks.
 pub fn analyze(content: &str) -> Report {
-    let lines = prose_lines(content);
-    let mut findings: Vec<Finding> = Vec::new();
+    let (lines, mut findings, wrapped_spans) = prose_lines(content);
+    let raw: Vec<&str> = content.lines().collect();
     let mut sites: Vec<Site> = Vec::new();
     let mut counts = Counts::default();
 
-    let heads = headings(&lines);
+    let heads = headings(&lines, &raw);
     let slugs: BTreeSet<&str> = heads.iter().map(|(s, _)| s.as_str()).collect();
     counts.headings = heads.len();
 
@@ -512,6 +739,7 @@ pub fn analyze(content: &str) -> Report {
 
     let spanning = spanning_links(&lines);
     counts.links_spanning = spanning.len();
+    counts.spans_wrapping = wrapped_spans.len();
 
     findings.sort_by_key(|f| f.line);
     sites.sort_by_key(|s| s.line);
@@ -519,71 +747,94 @@ pub fn analyze(content: &str) -> Report {
         findings,
         sites,
         spanning,
+        wrapped_spans,
         counts,
     }
 }
 
-/// Directories the default set never descends into.
+/// The default set: the work-repo's tracked `.md` files, those the
+/// workspace's `check.markdown.skip` names left out, a path ending `/`
+/// skipping a directory and everything under it.
 ///
-/// Build output and the two repo internals hold no records, and
-/// `.claude` is the agent repo, whose session data is a journal
-/// rather than a record. `notes/chores` is frozen history, which
-/// nothing edits, so a finding there names a file no commit may
-/// touch ([Frozen
-/// history](../agent-data/notes.md#frozen-history-chores-and-done)).
-const SKIP_DIRS: &[&str] = &["target", ".git", ".jj", ".claude", "tmp", "chores"];
+/// Tracked, so an ignored file, a fixture or a scratch file, and the
+/// agent repo, a repo of its own wherever the config puts it, are out,
+/// and nothing about the layout is compiled in.
+fn default_files(root: &Path) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
+    let skip = match crate::config_md::load(root)? {
+        Some(cfg) => {
+            crate::toml_simple::toml_get_list(&cfg.map, "check.markdown.skip")?.unwrap_or_default()
+        }
+        None => Vec::new(),
+    };
+    let mut out: Vec<PathBuf> = crate::jj::files_of(root, "@")?
+        .into_iter()
+        .filter(|f| f.ends_with(".md") && !skipped(f, &skip))
+        .map(|f| root.join(f))
+        .collect();
+    out.sort();
+    Ok(out)
+}
 
-/// Files the default set skips for the same frozen-history reason
-/// as `notes/chores`.
-const SKIP_FILES: &[&str] = &["done.md"];
+/// Whether `file`, relative to the workspace root, is one `skip` names:
+/// the same path, or under one ending `/`.
+fn skipped(file: &str, skip: &[String]) -> bool {
+    skip.iter().any(|s| match s.strip_suffix('/') {
+        Some(dir) => file.starts_with(&format!("{dir}/")),
+        None => file == s,
+    })
+}
 
-/// Markdown files to check when the caller named none: every `.md`
-/// under `root` that a commit may still edit.
-///
-/// Naming a file explicitly checks it regardless, which is how the
-/// frozen history is read when someone wants it.
-fn default_files(root: &Path) -> Vec<PathBuf> {
+/// The files the paths named: a file as given, a directory walked for
+/// its `.md`, `.git` and `.jj` aside, nothing skipped, since a path
+/// named asks for it, frozen history included.
+fn named_files(paths: &[PathBuf]) -> Vec<PathBuf> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
             return;
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            let name = entry.file_name();
-            let name = name.to_string_lossy();
             if path.is_dir() {
-                if SKIP_DIRS.contains(&name.as_ref()) {
-                    continue;
+                if !matches!(entry.file_name().to_str(), Some(".git" | ".jj")) {
+                    walk(&path, out);
                 }
-                walk(&path, out);
-            } else if name.ends_with(".md") && !SKIP_FILES.contains(&name.as_ref()) {
+            } else if path.extension().is_some_and(|e| e == "md") {
                 out.push(path);
             }
         }
     }
     let mut out = Vec::new();
-    walk(root, &mut out);
-    out.sort();
+    for path in paths {
+        if path.is_dir() {
+            let mut found = Vec::new();
+            walk(path, &mut found);
+            found.sort();
+            out.extend(found);
+        } else {
+            out.push(path.clone());
+        }
+    }
     out
 }
 
-/// Run the `check anchors` subcommand: check each file's own
-/// links and report every finding, erroring when any was found.
+/// Run the `check markdown` subcommand: check each file's own
+/// links and code spans and report every finding, then a summary and
+/// the issues' count, failing when any was found.
 ///
 /// `ctx` is unused: the check reads plain files and neither the
 /// user config nor the `--log` path applies. It is present for the
 /// uniform subcommand-layer signature.
-pub fn check_anchors(
+pub fn check_markdown(
     _ctx: &Context,
-    params: &CheckAnchorsParams,
+    params: &CheckMarkdownParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    debug!("check anchors: enter");
-    let files = if params.files.is_empty() {
+    debug!("check markdown: enter");
+    let files = if params.paths.is_empty() {
         let root = crate::common::find_workspace_root()
-            .ok_or("not inside a workspace: name the files to check")?;
-        default_files(&root)
+            .ok_or("not inside a workspace: name the paths to check")?;
+        default_files(&root)?
     } else {
-        params.files.clone()
+        named_files(&params.paths)
     };
 
     let mut total = Counts::default();
@@ -601,6 +852,12 @@ pub fn check_anchors(
         for line in &report.spanning {
             debug!(
                 "{}:{line}: a link spans a line, its text begun above",
+                file.display()
+            );
+        }
+        for line in &report.wrapped_spans {
+            debug!(
+                "{}:{line}: a code span spans a line, its opening backticks above",
                 file.display()
             );
         }
@@ -624,6 +881,7 @@ pub fn check_anchors(
         total.refs_defined += c.refs_defined;
         total.refs_cited += c.refs_cited;
         total.links_spanning += c.links_spanning;
+        total.spans_wrapping += c.spans_wrapping;
     }
 
     let n = files.len();
@@ -631,18 +889,19 @@ pub fn check_anchors(
     // The link count is the summary's point: it separates a pass
     // that checked something from one that had nothing to check.
     let checked = total.anchors_checked + total.refs_cited;
-    // The spanning count is style, reported and never failed on.
+    // The spanning counts are style, reported and never failed on.
+    // The issues lead, so the line says first whether the run passed.
     info!(
-        "check anchors: {n} {word}, {checked} link(s) checked, {} failed, {} cross-file \
-         skipped, {} heading(s), {} link(s) span a line",
-        findings, total.anchors_cross_file, total.headings, total.links_spanning
+        "check markdown: {findings} issue(s) found, {n} {word}, {checked} link(s) checked, {} \
+         cross-file skipped, {} heading(s), {} link(s) and {} code span(s) span a line",
+        total.anchors_cross_file, total.headings, total.links_spanning, total.spans_wrapping
     );
     if findings == 0 {
-        debug!("check anchors: exit");
+        debug!("check markdown: exit");
         Ok(())
     } else {
-        debug!("check anchors: exit with findings");
-        Err(format!("{findings} anchor problem(s) found").into())
+        debug!("check markdown: exit with findings");
+        Err(crate::subcommand::Reported.into())
     }
 }
 
@@ -653,6 +912,119 @@ mod tests {
     /// The findings alone, which is what most of these assert on.
     fn findings(md: &str) -> Vec<Finding> {
         analyze(md).findings
+    }
+
+    /// A span wrapped across a paragraph's lines pairs as one: the
+    /// citation after its tail is seen, and one inside it is not.
+    #[test]
+    fn a_wrapped_span_hides_no_citation_and_invents_none() {
+        let md = "# A\n\nRun `cargo\ntest` first [[1]].\n\nAnd `x\n[[2]] y` too.\n\n[1]: #a\n";
+        assert!(findings(md).is_empty(), "{:?}", findings(md));
+    }
+
+    /// A run of N backticks closes only at a run of N, so a single
+    /// backtick inside a double-backtick span opens nothing, and an
+    /// escaped one outside a span is text.
+    #[test]
+    fn backtick_runs_pair_by_length_and_an_escape_is_text() {
+        let md = "# A\n\n``a `[[9]]` b`` and \\`x [[1]].\n\n[1]: #a\n";
+        assert!(findings(md).is_empty(), "{:?}", findings(md));
+    }
+
+    /// An unpaired backtick in a paragraph a blank line ends is
+    /// literal text, no finding.
+    #[test]
+    fn an_unpaired_backtick_is_text() {
+        assert!(findings("A ` alone.\n\nNext.\n").is_empty());
+    }
+
+    /// A span whose next line starts a block is cut there, as the
+    /// opening's broken `TODO.md > ## In Progress` was and an `<dir`
+    /// HTML block is, each a finding naming both lines.
+    #[test]
+    fn a_span_cut_by_a_block_is_a_finding() {
+        for md in [
+            "Read `TODO.md >\n## In Progress` here.\n",
+            "Copy into `--dir\n<DIR>` now.\n",
+            "- one `two\n- three` four\n",
+        ] {
+            let f = findings(md);
+            assert_eq!(f.len(), 1, "{md:?}: {f:?}");
+            assert_eq!(f[0].line, 1, "{md:?}");
+            assert!(f[0].message.contains("cut by line 2"), "{md:?}: {f:?}");
+        }
+        assert!(
+            findings("- one `two\n  three` four\n").is_empty(),
+            "a continuation"
+        );
+    }
+
+    /// A span whose backticks are on two lines is counted once, on its
+    /// closing line, and a span on one line or in a fence is not.
+    #[test]
+    fn a_wrapped_code_span_is_counted_on_its_closing_line() {
+        let md = "A `one line` span, and `one\nwrapped` span.\n\n```\n`a\nb`\n```\n\n`x\ny\nz`\n";
+        let report = analyze(md);
+        assert_eq!(report.wrapped_spans, vec![2, 11]);
+        assert_eq!(report.counts.spans_wrapping, 2);
+        assert!(report.findings.is_empty(), "{:?}", report.findings);
+    }
+
+    /// A skip names a file exactly, or a directory, ending `/`, and
+    /// everything under it, never a file that only shares its prefix.
+    #[test]
+    fn a_skip_names_a_file_or_a_directory() {
+        let skip = ["notes/chores/".to_string(), "notes/done.md".to_string()];
+        assert!(skipped("notes/done.md", &skip));
+        assert!(skipped("notes/chores/chores-01.md", &skip));
+        assert!(skipped("notes/chores/sub/x.md", &skip));
+        assert!(!skipped("notes/done.md.bak", &skip));
+        assert!(!skipped("notes/chores-index.md", &skip));
+        assert!(!skipped("notes/bugs.md", &skip));
+        assert!(!skipped("x.md", &[]));
+    }
+
+    /// A named directory is walked for its `.md`, sorted, `.jj` and
+    /// `.git` aside, and a named file is taken as given.
+    #[test]
+    fn a_named_directory_is_walked_for_its_markdown() {
+        let dir = crate::test_tmp_root::resolve_tmp_root().join("vc_x1_check_markdown_walk");
+        let _ = std::fs::remove_dir_all(&dir);
+        for f in ["b.md", "a.md", "c.txt", "sub/d.md", ".jj/e.md", ".git/f.md"] {
+            let p = dir.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, "# x\n").unwrap();
+        }
+        let named = dir.join("c.txt");
+        let got: Vec<String> = named_files(&[dir.clone(), named])
+            .iter()
+            .map(|p| p.strip_prefix(&dir).unwrap().display().to_string())
+            .collect();
+        assert_eq!(got, ["a.md", "b.md", "sub/d.md", "c.txt"]);
+    }
+
+    /// A fence closes only at a run of its character at least as long,
+    /// so an example's shorter fence inside is code: its heading and
+    /// its link are not the file's, and the prose after it is read.
+    #[test]
+    fn a_fence_inside_a_longer_fence_is_code() {
+        let md = "# A\n\n````markdown\n## A\n```toml\n[x](#nowhere)\n```\n````\n\n\
+                  See [a](#a) [[1]].\n\n~~~\n[[2]]\n~~~\n\n[1]: #a\n";
+        assert!(findings(md).is_empty(), "{:?}", findings(md));
+        assert_eq!(
+            analyze(md).counts.headings,
+            1,
+            "the example's heading is code"
+        );
+    }
+
+    /// A heading's code span keeps its text in the slug, the
+    /// backticks dropped, as GitHub's anchor has it.
+    #[test]
+    fn a_headings_code_span_keeps_its_text() {
+        let md = "### Support POR workspaces in `push`\n\n## A in `mid` word\n\n\
+                  [a](#support-por-workspaces-in-push) [b](#a-in-mid-word)\n";
+        assert!(findings(md).is_empty(), "{:?}", findings(md));
     }
 
     /// The documented algorithm, on the cases the rule names: a

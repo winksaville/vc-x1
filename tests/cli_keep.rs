@@ -6,7 +6,7 @@
 //! with sibling tests reading `$VC_X1_TEST_KEEP` from their own
 //! `Drop` impls. Cargo compiles each `tests/*.rs` as its own
 //! binary, so this process is isolated from `cli_init` /
-//! `cli_smoke`.
+//! `smoke`.
 
 mod common;
 

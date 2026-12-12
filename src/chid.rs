@@ -73,7 +73,6 @@ impl SubcommandRunner for ChidArgs {
 
     /// Delegate to the existing `TryFrom<&ChidArgs>` impl above.
     fn to_params(&self) -> Result<Self::Params, String> {
-        self.common.refuse_retired("chid")?;
         ChidParams::try_from(self)
     }
 
@@ -189,20 +188,11 @@ mod tests {
         assert!(c.no_label);
     }
 
-    /// The retired positionals parse, hidden, and are refused naming
-    /// `-r` and `-n`.
+    /// The old positionals are clap errors.
     #[test]
-    fn positional_rev_and_count_refused() {
-        let c = parse(&["vc-x1", "chid", "@-"]);
-        let err = c.refuse_retired("chid").unwrap_err();
-        assert!(err.ends_with("`-r @-`"), "{err}");
-        let c = parse(&["vc-x1", "chid", "..abcd..", "3"]);
-        let err = c.refuse_retired("chid").unwrap_err();
-        assert!(err.ends_with("`-r ..abcd.. -n 3`"), "{err}");
-        assert_eq!(
-            parse(&["vc-x1", "chid", "-r", "@-"]).refuse_retired("chid"),
-            Ok(())
-        );
+    fn positionals_are_errors() {
+        assert!(Cli::try_parse_from(["vc-x1", "chid", "@-"]).is_err());
+        assert!(Cli::try_parse_from(["vc-x1", "chid", "..abcd..", "3"]).is_err());
     }
 
     #[test]

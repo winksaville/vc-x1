@@ -31,10 +31,9 @@ struct Cli {
     task: Task,
 }
 
-/// The command as parsed and completed: the derive's, its help naming
-/// the workspace's manifest where only the run knows it.
+/// The command as parsed and completed: the derive's.
 fn command() -> clap::Command {
-    tasks::validate::with_manifest(Cli::command(), &util::root().join("Cargo.toml"))
+    Cli::command()
 }
 
 fn main() -> ExitCode {
@@ -119,34 +118,53 @@ mod tests {
         );
     }
 
-    /// validate's help names the manifest its lists come from, with
-    /// `-h` and `--help`, points at `--list`, and says the defaults are
-    /// the fallback, not what runs.
+    /// install's help says in its opening what the copy is named, since
+    /// `--bin` picks what is copied and not its name.
     #[test]
-    fn validates_help_names_the_manifest() {
-        let help = |flag: &str| {
-            tasks::validate::with_manifest(Cli::command(), std::path::Path::new("/w/Cargo.toml"))
-                .try_get_matches_from(["xtask", "validate", flag])
-                .unwrap_err()
-                .to_string()
-        };
-        let short = help("-h");
+    fn installs_help_names_the_copy() {
+        let short = Cli::try_parse_from(["xtask", "install", "-h"])
+            .unwrap_err()
+            .to_string();
+        let second = short.lines().nth(1).unwrap_or_default();
         assert!(
-            short.contains("/w/Cargo.toml [workspace.metadata.xtask]"),
+            second.starts_with("As <DST_NAME>, else <NAME>-<PROFILE>"),
             "{short}"
         );
-        assert!(short.contains("--list shows"), "{short}");
-        assert!(!short.contains("by default"), "{short}");
-        let tasks = tasks::validate::with_manifest(Cli::command(), std::path::Path::new("/w/C"))
-            .render_help()
-            .to_string();
         assert!(
-            !tasks.contains("/w/C"),
-            "the task list keeps it short: {tasks}"
+            short.contains("Shorthand for `--profile release`"),
+            "{short}"
         );
-        let long = help("--help");
-        assert!(long.contains("/w/Cargo.toml's"), "{long}");
-        assert!(long.contains("A key absent leaves the fallback"), "{long}");
+        assert!(short.contains("[default: dev]"), "{short}");
+    }
+
+    /// validate's help says in its opening where to read how to give a
+    /// workspace's own lists, and lists the profile flags as options.
+    #[test]
+    fn validates_help_points_at_the_readme() {
+        let short = Cli::try_parse_from(["xtask", "validate", "-h"])
+            .unwrap_err()
+            .to_string();
+        let opening = short.lines().next().unwrap_or_default();
+        assert_eq!(
+            opening, "Run a validation level: smoke, fast, or full",
+            "{short}"
+        );
+        let pointer = short.lines().nth(1).unwrap_or_default();
+        assert!(
+            pointer.contains("xtask/defaults.toml")
+                && pointer.contains("./Cargo.toml")
+                && pointer.contains("xtask/README.md"),
+            "{short}"
+        );
+        assert!(
+            short.contains("Shorthand for `--profile release`"),
+            "{short}"
+        );
+        assert!(short.contains("[default: dev]"), "{short}");
+        assert!(
+            short.trim_end().ends_with("Print help"),
+            "no trailing paragraph: {short}"
+        );
     }
 
     /// `run` parses as `cargo run` does: its own flags first, and the
@@ -155,7 +173,7 @@ mod tests {
     #[test]
     fn run_takes_the_binarys_arguments_as_cargo_run_does() {
         let run = |args: &[&str]| match Cli::try_parse_from(args).unwrap().task {
-            Task::Run(a) => (a.profile.name("dev"), a.args),
+            Task::Run(a) => (a.profile.name(), a.args),
             other => panic!("expected run, got {other:?}"),
         };
         let words = |s: &str| s.split(' ').map(str::to_string).collect::<Vec<_>>();
@@ -204,7 +222,7 @@ mod tests {
     fn build_and_install_take_a_profile() {
         let parse = |args: &[&str]| Cli::try_parse_from(args).unwrap().task;
         match parse(&["xtask", "build"]) {
-            Task::Build(a) => assert_eq!(a.profile.name("dev"), "dev"),
+            Task::Build(a) => assert_eq!(a.profile.name(), "dev"),
             other => panic!("{other:?}"),
         }
         match parse(&[
@@ -217,7 +235,7 @@ mod tests {
             "d",
         ]) {
             Task::Install(a) => {
-                assert_eq!(a.profile.name("dev"), "dev");
+                assert_eq!(a.profile.name(), "dev");
                 assert_eq!(a.dir, Some(std::path::PathBuf::from("d")));
                 assert!(a.dry_run);
             }
@@ -225,38 +243,71 @@ mod tests {
         }
         match parse(&["xtask", "install"]) {
             Task::Install(a) => {
-                assert_eq!(a.profile.name("dev"), "dev");
+                assert_eq!(a.profile.name(), "dev");
                 assert_eq!(a.bin.bin, None);
+                assert_eq!(a.dst_name, None, "the copy's name is the profile's");
                 assert!(!a.build, "a build is asked for by name");
+            }
+            other => panic!("{other:?}"),
+        }
+        match parse(&["xtask", "install", "--release", "--dst-name", "app-rel"]) {
+            Task::Install(a) => {
+                assert_eq!(a.profile.name(), "release");
+                assert_eq!(a.dst_name.as_deref(), Some("app-rel"));
             }
             other => panic!("{other:?}"),
         }
         match parse(&["xtask", "install", "--build", "--release"]) {
             Task::Install(a) => {
                 assert!(a.build);
-                assert_eq!(a.profile.name("dev"), "release");
+                assert_eq!(a.profile.name(), "release");
             }
             other => panic!("{other:?}"),
         }
+        use tasks::validate::What;
+        let level = |args: &[&str]| match parse(args) {
+            Task::Validate(a) => a.what.level().map(|l| (l.name(), a.profile())),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(
+            level(&["xtask", "validate", "smoke"]),
+            Some(("smoke", "dev".into()))
+        );
+        assert_eq!(
+            level(&["xtask", "validate", "fast"]),
+            Some(("fast", "dev".into()))
+        );
+        assert_eq!(
+            level(&["xtask", "validate", "full", "--release"]),
+            Some(("full", "release".into()))
+        );
+        assert_eq!(
+            level(&["xtask", "validate", "fast", "--profile", "soak"]),
+            Some(("fast", "soak".into()))
+        );
+        assert_eq!(
+            level(&["xtask", "validate", "--release", "full"]),
+            Some(("full", "release".into())),
+            "the flags are validate's, before the level or after it"
+        );
         assert!(matches!(
-            parse(&["xtask", "validate", "--fast"]),
-            Task::Validate(a) if a.fast
+            parse(&["xtask", "validate", "list", "--release"]),
+            Task::Validate(a) if a.what == What::List && a.profile() == "release"
         ));
-        assert!(matches!(
-            parse(&["xtask", "validate", "--closing"]),
-            Task::Validate(a) if a.closing
-        ));
-        let both = Cli::try_parse_from(["xtask", "validate", "--fast", "--closing"]);
-        assert!(both.is_err(), "a validation is of one phase");
-        assert!(matches!(
-            parse(&["xtask", "validate", "--list"]),
-            Task::Validate(a) if a.list
-        ));
-        for phase in ["--fast", "--closing"] {
-            let listed = Cli::try_parse_from(["xtask", "validate", "--list", phase]);
+        assert!(
+            Cli::try_parse_from(["xtask", "validate", "release"]).is_err(),
+            "the release is full --release"
+        );
+        let bare = Cli::try_parse_from(["xtask", "validate"]).unwrap_err();
+        assert_eq!(
+            bare.kind(),
+            clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand,
+            "a level is required, its absence answered with the help"
+        );
+        for retired in ["--fast", "--closing", "--smoke", "--list"] {
             assert!(
-                listed.is_err(),
-                "--list lists every phase, so {phase} is refused"
+                Cli::try_parse_from(["xtask", "validate", retired]).is_err(),
+                "{retired} is a level's subcommand now"
             );
         }
     }

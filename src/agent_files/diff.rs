@@ -36,11 +36,6 @@ pub const AGENT_DATA: &str = "agent-data";
 /// CLI args for `agent-files diff`.
 #[derive(Args, Debug)]
 pub struct DiffArgs {
-    /// Retired: the two directories, now `--from` and `--to`, refused
-    /// naming them.
-    #[arg(value_name = "RETIRED", hide = true, num_args = 0..=2)]
-    pub retired: Vec<String>,
-
     /// A directory holding a copy of the set [default:
     /// agent-files.diff.dir, else family.template, else an error]
     #[arg(long = "from", value_name = "DIR")]
@@ -170,13 +165,6 @@ pub fn resolve_set_dir(
     }
 }
 
-/// The retired `[A] [B]` or `[SRC] [DST]` positionals of `command`,
-/// refused naming `--from` and `--to` with the directories in place,
-/// and nothing to refuse when neither was given.
-pub fn refuse_from_to(command: &str, retired: &[String]) -> Result<(), String> {
-    crate::options_flags::retired_positional::refuse_two(command, retired, "--from", "--to")
-}
-
 /// The second set directory, `--to`: the operand as given, else the
 /// workspace around the current directory.
 pub fn resolve_here(
@@ -276,7 +264,6 @@ impl DiffArgs {
 
     /// Print the report and say whether the sets are the same.
     fn diff(&self) -> Result<bool, Box<dyn std::error::Error>> {
-        refuse_from_to("agent-files diff", &self.retired)?;
         let root = common::find_workspace_root();
         let cfg = match &root {
             Some(r) => super::config_at(r)?,
@@ -351,17 +338,11 @@ mod tests {
         assert!(T::try_parse_from(["t", "-c", "--no-custom"]).is_err());
     }
 
-    /// The retired operands parse, hidden, and are refused naming
-    /// `--from`, and `--to` with it when both were given.
+    /// The old operands are clap errors.
     #[test]
-    fn the_retired_operands_are_refused_naming_their_flags() {
-        let a = T::try_parse_from(["t", "../x"]).unwrap().a;
-        let err = refuse_from_to("agent-files diff", &a.retired).unwrap_err();
-        assert!(err.ends_with("`--from ../x`"), "{err}");
-        let a = T::try_parse_from(["t", "../x", "../y"]).unwrap().a;
-        let err = refuse_from_to("agent-files diff", &a.retired).unwrap_err();
-        assert!(err.ends_with("`--from ../x --to ../y`"), "{err}");
-        assert_eq!(refuse_from_to("agent-files diff", &[]), Ok(()));
+    fn the_old_operands_are_errors() {
+        assert!(T::try_parse_from(["t", "../x"]).is_err());
+        assert!(T::try_parse_from(["t", "../x", "../y"]).is_err());
     }
 
     /// Flag, then key, then default, in that order.

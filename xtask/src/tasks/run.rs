@@ -55,7 +55,7 @@ pub fn run(args: &Args) -> Result<ExitCode, String> {
     let root = root();
     let ws = Workspace::read(&root)?;
     let bin = ws.bin(args.bin.bin.as_deref())?;
-    let path = build(&root, &ws, &args.profile.name("dev"), bin)?;
+    let path = build(&root, &ws, &args.profile.name(), bin)?;
     let status = command(&path)
         .args(&args.args)
         .status()

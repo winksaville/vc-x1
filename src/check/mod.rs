@@ -2,19 +2,13 @@
 //! config, its records, its commit descriptions, and its agent repo,
 //! each read-only and exiting non-zero on a finding.
 //!
-//! - `check agent`, `check desc`, `check config`, `check anchors`, and
-//!   `check todo` were `validate-agent`, `validate-desc`,
-//!   `validate-config`, `validate-anchors`, and `validate-todo` before
-//!   0.85.25. The old names are refused, each naming its check by
-//!   [`retired_name`], as `validate-bot`, the pre-0.80.0
-//!   `validate-agent`, is.
 //! - They are the domain's checks, apart from the work's validation,
-//!   which is the project's own (`cargo xtask validate` here).
+//!   which is the project's own (`cargo xtask validate full` here).
 
 pub mod agent;
-pub mod anchors;
 pub mod config;
 pub mod desc;
+pub mod markdown;
 pub mod todo;
 
 use std::process::ExitCode;
@@ -64,18 +58,25 @@ pub enum CheckCommand {
         the legacy schema is rejected, a dual workspace's two [repos]\n\
         registries agree, the file's own links resolve, and a side's\n\
         config carries `repos.work`. Read-only; exits non-zero when\n\
-        anything is found. Was `config --validate` before 0.80.6.")]
+        anything is found.")]
     Config(config::CheckConfigArgs),
 
-    /// Check a markdown record's own anchors and references
-    #[command(long_about = "Check a markdown file's same-file links.\n\n\
+    /// Check a markdown record's links, citations, and code spans
+    #[command(
+        long_about = "Check that a markdown record renders and links as written.\n\n\
         Verifies every `](#slug)` link and `[N]: #slug` definition\n\
         resolves to a heading in the same file, every `[[N]]` citation\n\
-        has a definition and every definition is cited, and no two\n\
-        headings slug to one anchor. Cross-file targets are skipped.\n\
-        Read-only; exits non-zero when anything is found. With no\n\
-        FILE, checks every `.md` in the workspace.")]
-    Anchors(anchors::CheckAnchorsArgs),
+        has a definition and every definition is cited, no two headings\n\
+        slug to one anchor, and no code span is cut off by a line that\n\
+        starts a block. Cross-file targets are skipped. Read-only, it\n\
+        prints each issue, then a summary opening with their count, and\n\
+        exits non-zero when there is any.\n\n\
+        With no PATH, checks the work-repo's tracked `.md`, less the\n\
+        paths `[check.markdown] skip` names in `.vc-config.md`. A PATH\n\
+        named is checked whatever the skip says, a directory walked\n\
+        for its `.md`."
+    )]
+    Markdown(markdown::CheckMarkdownArgs),
 
     /// Check todo-file entry numbering and indent
     #[command(
@@ -95,7 +96,7 @@ impl CheckArgs {
             CheckCommand::Agent(args) => args.dispatch(ctx),
             CheckCommand::Desc(args) => args.dispatch(ctx),
             CheckCommand::Config(args) => args.dispatch(ctx),
-            CheckCommand::Anchors(args) => args.dispatch(ctx),
+            CheckCommand::Markdown(args) => args.dispatch(ctx),
             CheckCommand::Todo(args) => args.dispatch(ctx),
         }
     }
@@ -110,54 +111,20 @@ pub struct RetiredArgs {
     pub rest: Vec<String>,
 }
 
-/// The fix-it for a retired check name, `old`, now `check <new>`,
-/// its flags unchanged.
-pub fn retired_name(old: &str, new: &str) -> String {
-    format!("Retired `vc-x1 {old}`: use `vc-x1 check {new}` instead")
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
 
-    /// The fix-it names the old command and the new.
+    /// Each check parses by its name.
     #[test]
-    fn a_retired_name_names_its_check() {
-        assert_eq!(
-            retired_name("validate-config", "config"),
-            "Retired `vc-x1 validate-config`: use `vc-x1 check config` instead"
-        );
-    }
-
-    /// Each old name parses, whatever flags follow, `-h` among them, to
-    /// its refusal, and each check by its new name.
-    #[test]
-    fn the_old_names_parse_to_a_refusal_and_the_new_to_their_check() {
+    fn each_check_parses_by_its_name() {
         use crate::Cli;
         use clap::Parser;
         let parse = |args: &[&str]| Cli::try_parse_from(args).expect("parses").command;
-        for (old, flags, expect) in [
-            (
-                "validate-bot",
-                &["-s", "b", "--bogus"][..],
-                "ValidateBotOld(",
-            ),
-            ("validate-agent", &[][..], "ValidateAgentOld("),
-            ("validate-desc", &["-s", "b"][..], "ValidateDescOld("),
-            ("validate-config", &["--bogus"][..], "ValidateConfigOld("),
-            ("validate-anchors", &["-h"][..], "ValidateAnchorsOld("),
-            ("validate-todo", &[][..], "ValidateTodoOld("),
-        ] {
-            let mut args = vec!["vc-x1", old];
-            args.extend(flags);
-            let parsed = format!("{:?}", parse(&args));
-            assert!(parsed.contains(expect), "{old}: {parsed}");
-        }
         for (new, flags, expect) in [
             ("agent", &[][..], "Agent"),
             ("desc", &["-s", "b"][..], "Desc"),
             ("config", &[][..], "Config"),
-            ("anchors", &[][..], "Anchors"),
+            ("markdown", &[][..], "Markdown"),
             ("todo", &[][..], "Todo"),
         ] {
             let mut args = vec!["vc-x1", "check", new];
@@ -165,5 +132,15 @@ mod tests {
             let parsed = format!("{:?}", parse(&args));
             assert!(parsed.contains(&format!("{expect}(")), "{new}: {parsed}");
         }
+    }
+
+    /// `check anchors`, `check markdown` since 0.87.1, is gone with no
+    /// refusal of its own, clap's unrecognized subcommand answering.
+    #[test]
+    fn check_anchors_is_gone() {
+        use crate::Cli;
+        use clap::Parser;
+        let e = Cli::try_parse_from(["vc-x1", "check", "anchors"]).unwrap_err();
+        assert_eq!(e.kind(), clap::error::ErrorKind::InvalidSubcommand, "{e}");
     }
 }

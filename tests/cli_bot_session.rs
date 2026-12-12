@@ -597,9 +597,9 @@ fn cli_bot_session_missing_file() {
     assert!(stderr.contains("cannot read"), "got: {stderr}");
 }
 
-/// The retired `--file` is refused, naming the positional FILE.
+/// The old `--file` flag is clap's unexpected argument.
 #[test]
-fn cli_bot_session_file_flag_refused() {
+fn cli_bot_session_file_flag_is_unknown() {
     let fx = CliFixture::new("agent-session-file-flag");
     let out = run_err(
         fx.cmd()
@@ -607,16 +607,14 @@ fn cli_bot_session_file_flag_refused() {
             .args(["x.jsonl", "--file", "y.jsonl"]),
     );
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("`agent-session FILE`"), "got: {stderr}");
+    assert!(stderr.contains("unexpected argument"), "got: {stderr}");
 }
 
-/// The pre-0.80.0 `bot-session` name is rejected with the fix-it,
-/// for any flags, rather than aliased.
+/// The pre-0.80.0 `bot-session` name is clap's unrecognized subcommand.
 #[test]
 fn cli_bot_session_old_name_rejected() {
     let fx = CliFixture::new("bot-session-old-name");
     let out = run_err(fx.cmd().arg("bot-session").arg("--fields").arg("x.jsonl"));
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("pre-0.80.0"), "got: {stderr}");
-    assert!(stderr.contains("`agent-session`"), "got: {stderr}");
+    assert!(stderr.contains("unrecognized subcommand"), "got: {stderr}");
 }

@@ -61,8 +61,7 @@ pub enum BookmarkCommand {
         Land: the remote goes first, so a failed push leaves the local\n\
         bookmark, and a side already gone is no error, so a rerun finishes\n\
         the job, and a bookmark whose local is gone has its remote deleted\n\
-        alone. The commits stay, and the commit it was at is printed.\n\
-        --skip is retired, refused naming the two forms.\n\n\
+        alone. The commits stay, and the commit it was at is printed.\n\n\
         -s is optional: `w` the work repo, its default in a dual workspace,\n\
         `a` the agent repo, `b` both, and `p` the repo -R names, as it is.")]
     Delete(delete::DeleteArgs),

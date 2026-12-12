@@ -147,12 +147,11 @@ fn cli_config_validate_dynamic_ok() {
     assert!(stdout.contains("0 problem(s) found"), "got: {stdout}");
 }
 
-/// The retired `config --validate` spelling errors with a fix-it
-/// naming the subcommand, rather than silently printing the schema
-/// or dying in clap.
+/// The old `config --validate` spelling is clap's unexpected argument,
+/// not a silent print of the schema.
 #[test]
-fn cli_config_validate_flag_retired() {
-    let fx = CliFixture::new("config-validate-retired");
+fn cli_config_validate_flag_is_unknown() {
+    let fx = CliFixture::new("config-validate-unknown");
     let out = run_err(
         fx.cmd()
             .current_dir(&fx.base)
@@ -160,5 +159,5 @@ fn cli_config_validate_flag_retired() {
             .arg("--validate"),
     );
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("check config"), "got: {stderr}");
+    assert!(stderr.contains("unexpected argument"), "got: {stderr}");
 }

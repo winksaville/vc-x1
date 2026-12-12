@@ -449,7 +449,7 @@ fn empty_repos_work_rejected() {
 
 /// A config carrying both a `[repos]` registry and stray legacy
 /// keys passes the legacy guard: the registry drives behavior,
-/// and `config --validate` flags the strays.
+/// and `check config` flags the strays.
 #[test]
 fn legacy_guard_accepts_mixed_keys() {
     let base = ws_tempdir("legacy-mixed");

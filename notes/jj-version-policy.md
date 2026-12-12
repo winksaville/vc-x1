@@ -94,8 +94,7 @@ like a guarantee and is not.
 Every subcommand is gated. The one exception is `vc-x1 version`,
 and it is not really an exception: it reports the verdict rather
 than acting on it, and on a refusal it prints our version, their
-version and the reason, then says the `jj-data` lines are
-withheld. The diagnostic you run when the gate has stopped you
+version and the reason. The diagnostic you run when the gate has stopped you
 has to answer.
 
 An earlier draft exempted the commands that do not open a repo

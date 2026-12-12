@@ -47,21 +47,18 @@ agent-former = ["https://github.com/owner/myproject.claude"]
 ```
 
 The `[family]` table
-- member: This repo's member name in its agent-file family (also its record file in the messages
-  repo) [[9]]
+- member: This repo's member name in its agent-file family [[9]]
 - template: Path to the family's template payload, the directory holding the pinned agent-files
   [[10]]
-- messages: Path to the family's messages repo, relative to this config file's directory [[11]]
 ```toml
 [family]
 member = "vc-x1"
 template = "../vc-x1-template/work"
-messages = "../vc-x1-messages"
 ```
 
 The `[agent-files.diff]` table
-- dir: Default DIR for agent-files diff: a directory holding a copy of the set [[12]]
-- custom: Default for agent-files diff --custom: compare custom.md like the rest of the set [[13]]
+- dir: Default DIR for agent-files diff: a directory holding a copy of the set [[11]]
+- custom: Default for agent-files diff --custom: compare custom.md like the rest of the set [[12]]
 ```toml
 [agent-files.diff]
 dir = "../iiac-perf"
@@ -69,8 +66,8 @@ custom = false
 ```
 
 The `[agent-files.copy]` table
-- dir: Default DIR for agent-files copy: a directory holding a copy of the set [[14]]
-- custom: Default for agent-files copy --custom: copy custom.md with the rest of the set [[15]]
+- dir: Default DIR for agent-files copy: a directory holding a copy of the set [[13]]
+- custom: Default for agent-files copy --custom: copy custom.md with the rest of the set [[14]]
 ```toml
 [agent-files.copy]
 dir = "../vc-x1-template/work"
@@ -78,10 +75,17 @@ custom = false
 ```
 
 The `[xtask]` table
-- dir: Default --from for xtask copy and diff: a directory holding xtask/ [[16]]
+- dir: Default --from for xtask copy and diff: a directory holding xtask/ [[15]]
 ```toml
 [xtask]
 dir = "../vc-x1"
+```
+
+The `[check.markdown]` table
+- skip: Paths check markdown leaves out of its default set, a trailing / a directory [[16]]
+```toml
+[check.markdown]
+skip = ["notes/chores/", "notes/done.md"]
 ```
 
 The `[squash-push]` table
@@ -136,12 +140,12 @@ fixtures = ".fixtures"
 [8]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#remoteagent-former
 [9]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#familymember
 [10]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#familytemplate
-[11]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#familymessages
-[12]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filesdiffdir
-[13]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filesdiffcustom
-[14]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filescopydir
-[15]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filescopycustom
-[16]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#xtaskdir
+[11]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filesdiffdir
+[12]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filesdiffcustom
+[13]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filescopydir
+[14]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filescopycustom
+[15]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#xtaskdir
+[16]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#checkmarkdownskip
 [17]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes
 [18]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionfile
 [19]: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#versionpattern

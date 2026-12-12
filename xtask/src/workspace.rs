@@ -6,18 +6,21 @@
 //! - The settings are `[workspace.metadata.xtask]` in the root
 //!   `Cargo.toml`, every key optional:
 //!   - `default-bin`: the binary a task takes when `--bin` names none.
-//!   - `validate` and `validate-fast`: the validation's commands, each
-//!     an array of words, `"cargo"` the cargo running the task, in
-//!     place of [`FULL`] and [`FAST`].
-//!   - `profiles`: a table of the cargo profiles each [`Phase`] of the
-//!     validation runs, `review`, `rung`, and `closing`, each a list,
-//!     in place of [`Phase::default_profiles`].
+//!   - `validate-smoke`, `validate-fast`, and `validate-full`: each
+//!     [`Level`]'s commands, each an array of words, `"cargo"` the cargo
+//!     running the task, in place of the defaults, [`DEFAULTS`],
+//!     `xtask/defaults.toml` in the same table, the smoke's used when
+//!     there is a test target [`SMOKE_TEST`]. The fast level runs the
+//!     smoke's list before its own, and the profile is the command's,
+//!     `dev` by default.
+//!   - The keys read before the levels, `validate` and the `profiles`
+//!     table, are refused naming what replaced them.
 //!   - `install-names`: a table of the name `install` gives each
 //!     profile's binary, `{bin}` standing for the binary's name, in
 //!     place of `{bin}` for `release` and `{bin}-<profile>` for any
 //!     other.
-//!   - `version-check`: `true` where xtask is developed, so a rung's
-//!     and the closing's validation check that a change to `xtask/`
+//!   - `version-check`: `true` where xtask is developed, so the full
+//!     validation checks that a change to `xtask/`
 //!     raised xtask's own version ([`crate::own_version`]).
 //!   - `tasks`: the workspace's own tasks, each a name and its list of
 //!     commands in the same form, run as `cargo xtask <name>`, so a
@@ -29,68 +32,125 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use crate::util::{cargo, command, profile_dir};
 
-/// The default full validation, each element one command.
-pub const FULL: &[&[&str]] = &[
-    &["cargo", "fmt"],
-    &["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
-    &["cargo", "test"],
-];
+/// The workspace's default validation lists, `xtask/defaults.toml`, compiled
+/// in: a `[workspace.metadata.xtask]` table in a `Cargo.toml`'s syntax,
+/// one list per level, so a workspace copies a level from it into its
+/// own `Cargo.toml` to change it.
+pub const DEFAULTS: &str = include_str!("../defaults.toml");
 
-/// The default fast validation, the binaries' unit tests alone.
-pub const FAST: &[&[&str]] = &[&["cargo", "test", "--bins"]];
+/// The test target whose presence uses the default smoke list,
+/// `tests/smoke.rs` by cargo's convention, the few quick tests that
+/// start the binary. A workspace with none has no smoke commands, the
+/// pass's build alone.
+pub const SMOKE_TEST: &str = "smoke";
 
-/// A phase of the validation, saying which commands run and in which
-/// profiles.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Phase {
-    /// While a review iterates: the fast commands.
-    Review,
-    /// A rung's completion: the full commands.
-    Rung,
-    /// The closing: the full commands, in the closing's profiles.
-    Closing,
+/// The level's list in [`DEFAULTS`], parsed once.
+pub fn default_validation(level: Level) -> Vec<Vec<String>> {
+    static PARSED: OnceLock<BTreeMap<String, Vec<Vec<String>>>> = OnceLock::new();
+    let parsed = PARSED.get_or_init(|| {
+        // OK: defaults.toml is compiled in, and a test parses it, so a
+        // malformed one fails the validation before it ships.
+        parse_defaults(DEFAULTS).expect("xtask/defaults.toml parses")
+    });
+    parsed.get(&level.list_key()).cloned().unwrap_or_default()
 }
 
-impl Phase {
-    /// The phase's key in `[workspace.metadata.xtask.profiles]`.
+/// The lists of a defaults file's `[workspace.metadata.xtask]`, each
+/// level's key required and checked as a workspace's list is.
+fn parse_defaults(text: &str) -> Result<BTreeMap<String, Vec<Vec<String>>>, String> {
+    let doc: toml_edit::DocumentMut = text
+        .parse()
+        .map_err(|e| format!("xtask/defaults.toml: {e}"))?;
+    let table = doc["workspace"]["metadata"]["xtask"].clone();
+    let json = to_json(&table);
+    LEVELS
+        .iter()
+        .map(|level| {
+            let key = level.list_key();
+            match commands(&json[&key], &key)? {
+                Some(lists) => Ok((key, lists)),
+                None => Err(format!("xtask/defaults.toml gives no {key}")),
+            }
+        })
+        .collect()
+}
+
+/// A TOML item as JSON, the form the settings are read in: strings,
+/// numbers, booleans, arrays, and tables, anything else null.
+fn to_json(item: &toml_edit::Item) -> serde_json::Value {
+    use serde_json::Value as J;
+    fn value(v: &toml_edit::Value) -> J {
+        match v {
+            toml_edit::Value::String(s) => J::String(s.value().clone()),
+            toml_edit::Value::Integer(i) => J::from(*i.value()),
+            toml_edit::Value::Boolean(b) => J::Bool(*b.value()),
+            toml_edit::Value::Array(a) => J::Array(a.iter().map(value).collect()),
+            toml_edit::Value::InlineTable(t) => {
+                J::Object(t.iter().map(|(k, v)| (k.to_string(), value(v))).collect())
+            }
+            _ => J::Null,
+        }
+    }
+    match item {
+        toml_edit::Item::Value(v) => value(v),
+        toml_edit::Item::Table(t) => {
+            J::Object(t.iter().map(|(k, i)| (k.to_string(), to_json(i))).collect())
+        }
+        _ => J::Null,
+    }
+}
+
+/// Every level, in the order `validate list` prints them, quickest
+/// first.
+pub const LEVELS: [Level; 3] = [Level::Smoke, Level::Fast, Level::Full];
+
+/// A level of the validation, `cargo xtask validate <level>`, saying
+/// which commands run, in the profile the command names, `dev` by
+/// default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Level {
+    /// The quickest, at the end of a run of edits: the few tests that
+    /// start the binary.
+    Smoke,
+    /// Before a diff is read: the smoke, then the unit tests.
+    Fast,
+    /// After a commit, and with `--release` before a release: fmt,
+    /// clippy, and every test.
+    Full,
+}
+
+impl Level {
+    /// The level's name, its subcommand.
     pub fn name(self) -> &'static str {
         match self {
-            Phase::Review => "review",
-            Phase::Rung => "rung",
-            Phase::Closing => "closing",
+            Level::Smoke => "smoke",
+            Level::Fast => "fast",
+            Level::Full => "full",
         }
     }
 
-    /// The command that runs the phase.
-    pub fn command(self) -> &'static str {
-        match self {
-            Phase::Review => "validate --fast",
-            Phase::Rung => "validate",
-            Phase::Closing => "validate --closing",
-        }
-    }
-
-    /// The `[workspace.metadata.xtask]` key holding the phase's list.
-    pub fn list_key(self) -> &'static str {
-        match self {
-            Phase::Review => "validate-fast",
-            Phase::Rung | Phase::Closing => "validate",
-        }
-    }
-
-    /// The profiles the phase runs when the workspace names none: `dev`,
-    /// and `release` too at the closing, so the binary a Land carries is
-    /// tested optimized once without slowing a rung.
-    pub fn default_profiles(self) -> &'static [&'static str] {
-        match self {
-            Phase::Review | Phase::Rung => &["dev"],
-            Phase::Closing => &["dev", "release"],
-        }
+    /// The `[workspace.metadata.xtask]` key holding the level's list,
+    /// `validate-<name>`.
+    pub fn list_key(self) -> String {
+        format!("validate-{}", self.name())
     }
 }
+
+/// The keys xtask read before the levels, each refused naming what
+/// replaced it, so a workspace that set one is not silently given the
+/// default.
+const RETIRED_KEYS: &[(&str, &str)] = &[
+    ("validate", "it is validate-full now"),
+    (
+        "profiles",
+        "the profile is the command's now, `cargo xtask validate <level> --release` or \
+         `--profile PROFILE`, dev by default",
+    ),
+];
 
 /// A bin target of a workspace member.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,17 +171,18 @@ pub struct Workspace {
     pub target_dir: PathBuf,
     /// The members' bin targets, xtask's own left out.
     pub bins: Vec<Bin>,
+    /// Whether a member has the test target [`SMOKE_TEST`].
+    pub smoke_test: bool,
     /// `[workspace.metadata.xtask] default-bin`.
     pub default_bin: Option<String>,
     /// The root package's `default-run`, when the root is a package.
     pub default_run: Option<String>,
-    /// `[workspace.metadata.xtask] validate`.
-    pub validate: Option<Vec<Vec<String>>>,
+    /// `[workspace.metadata.xtask] validate-full`.
+    pub validate_full: Option<Vec<Vec<String>>>,
     /// `[workspace.metadata.xtask] validate-fast`.
     pub validate_fast: Option<Vec<Vec<String>>>,
-    /// `[workspace.metadata.xtask.profiles]`, each phase's profiles by
-    /// its name.
-    pub profiles: BTreeMap<String, Vec<String>>,
+    /// `[workspace.metadata.xtask] validate-smoke`.
+    pub validate_smoke: Option<Vec<Vec<String>>>,
     /// `[workspace.metadata.xtask.install-names]`, each profile's
     /// installed name by the profile's name, `{bin}` the binary's.
     pub install_names: BTreeMap<String, String>,
@@ -173,6 +234,7 @@ impl Workspace {
             None => Vec::new(),
         };
         let mut bins = Vec::new();
+        let mut smoke_test = false;
         let mut default_run = None;
         let mut versions = BTreeMap::new();
         for package in meta["packages"].as_array().into_iter().flatten() {
@@ -191,9 +253,13 @@ impl Workspace {
                 .as_str()
                 .is_some_and(|id| defaults.contains(&id));
             for target in package["targets"].as_array().into_iter().flatten() {
-                let is_bin = target["kind"]
-                    .as_array()
-                    .is_some_and(|kinds| kinds.iter().any(|k| k == "bin"));
+                let is = |kind: &str| {
+                    target["kind"]
+                        .as_array()
+                        .is_some_and(|kinds| kinds.iter().any(|k| k == kind))
+                };
+                smoke_test |= is("test") && target["name"] == SMOKE_TEST;
+                let is_bin = is("bin");
                 if let (true, Some(name)) = (is_bin, text(&target["name"])) {
                     bins.push(Bin {
                         name,
@@ -205,14 +271,22 @@ impl Workspace {
             }
         }
         let settings = &meta["metadata"]["xtask"];
+        for (key, now) in RETIRED_KEYS {
+            if !settings[*key].is_null() {
+                return Err(format!(
+                    "[workspace.metadata.xtask] {key} is retired: {now}"
+                ));
+            }
+        }
         Ok(Workspace {
             target_dir,
             bins,
+            smoke_test,
             default_bin: text(&settings["default-bin"]),
             default_run,
-            validate: commands(&settings["validate"], "validate")?,
+            validate_full: commands(&settings["validate-full"], "validate-full")?,
             validate_fast: commands(&settings["validate-fast"], "validate-fast")?,
-            profiles: profiles(&settings["profiles"])?,
+            validate_smoke: commands(&settings["validate-smoke"], "validate-smoke")?,
             install_names: install_names(&settings["install-names"])?,
             version_check: flag(&settings["version-check"], "version-check")?,
             tasks: tasks(&settings["tasks"])?,
@@ -276,49 +350,46 @@ impl Workspace {
         ))
     }
 
-    /// The commands `phase` runs, the workspace's when it gives them,
-    /// else the defaults: the fast list at a review, the full list at a
-    /// rung and the closing.
-    pub fn validation(&self, phase: Phase) -> Vec<Vec<String>> {
-        let (given, default) = match phase {
-            Phase::Review => (&self.validate_fast, FAST),
-            Phase::Rung | Phase::Closing => (&self.validate, FULL),
+    /// The commands `level` runs, its own list then, at the fast level,
+    /// the smoke's before it, so it starts the binary before its slower
+    /// tests.
+    pub fn validation(&self, level: Level) -> Vec<Vec<String>> {
+        let mut lists = match level {
+            Level::Fast => self.own_validation(Level::Smoke),
+            _ => Vec::new(),
         };
-        match given {
-            Some(lists) => lists.clone(),
-            None => default
-                .iter()
-                .map(|words| words.iter().map(|w| w.to_string()).collect())
-                .collect(),
+        lists.extend(self.own_validation(level));
+        lists
+    }
+
+    /// The level's own list, the workspace's when it gives one, else
+    /// [`DEFAULTS`]', the smoke's only when there is a test target
+    /// [`SMOKE_TEST`].
+    pub fn own_validation(&self, level: Level) -> Vec<Vec<String>> {
+        let given = match level {
+            Level::Smoke => &self.validate_smoke,
+            Level::Fast => &self.validate_fast,
+            Level::Full => &self.validate_full,
+        };
+        match (given, level) {
+            (Some(lists), _) => lists.clone(),
+            (None, Level::Smoke) if !self.smoke_test => Vec::new(),
+            (None, level) => default_validation(level),
         }
     }
 
-    /// Whether the workspace gives `phase`'s list, rather than the
-    /// default being used.
-    pub fn validation_given(&self, phase: Phase) -> bool {
-        match phase {
-            Phase::Review => self.validate_fast.is_some(),
-            Phase::Rung | Phase::Closing => self.validate.is_some(),
-        }
-    }
-
-    /// Whether the workspace names `phase`'s profiles, rather than the
-    /// phase's default being used.
-    pub fn profiles_given(&self, phase: Phase) -> bool {
-        self.profiles.contains_key(phase.name())
-    }
-
-    /// The profiles `phase` runs, the workspace's when it names them,
-    /// else the phase's default.
-    pub fn phase_profiles(&self, phase: Phase) -> Vec<String> {
-        match self.profiles.get(phase.name()) {
-            Some(names) => names.clone(),
-            None => phase
-                .default_profiles()
-                .iter()
-                .map(|p| p.to_string())
-                .collect(),
-        }
+    /// The `[workspace.metadata.xtask]` list keys the workspace sets,
+    /// in the levels' order.
+    pub fn validation_set(&self) -> Vec<String> {
+        LEVELS
+            .into_iter()
+            .filter(|level| match level {
+                Level::Smoke => self.validate_smoke.is_some(),
+                Level::Fast => self.validate_fast.is_some(),
+                Level::Full => self.validate_full.is_some(),
+            })
+            .map(Level::list_key)
+            .collect()
     }
 }
 
@@ -353,42 +424,6 @@ fn flag(value: &serde_json::Value, key: &str) -> Result<bool, String> {
             "[workspace.metadata.xtask] {key} is not true or false"
         )),
     }
-}
-
-/// Each phase's profiles, `[workspace.metadata.xtask.profiles]`, a
-/// table of phase names, each a non-empty list of profile names.
-/// Absent is none, each phase its default.
-fn profiles(value: &serde_json::Value) -> Result<BTreeMap<String, Vec<String>>, String> {
-    if value.is_null() {
-        return Ok(BTreeMap::new());
-    }
-    let phases = [Phase::Review, Phase::Rung, Phase::Closing].map(Phase::name);
-    let bad = || {
-        format!(
-            "[workspace.metadata.xtask] profiles is not a table of phases, {}, each a list of \
-             profiles, such as closing = [\"dev\", \"release\"]",
-            phases.join(", ")
-        )
-    };
-    let table = value.as_object().ok_or_else(bad)?;
-    let mut out = BTreeMap::new();
-    for (phase, value) in table {
-        if !phases.contains(&phase.as_str()) {
-            return Err(format!(
-                "[workspace.metadata.xtask] profiles names `{phase}`, not a phase, whose are {}",
-                phases.join(", ")
-            ));
-        }
-        let names = value
-            .as_array()
-            .filter(|l| !l.is_empty())
-            .ok_or_else(bad)?
-            .iter()
-            .map(|p| p.as_str().map(str::to_string).ok_or_else(bad))
-            .collect::<Result<Vec<_>, _>>()?;
-        out.insert(phase.clone(), names);
-    }
-    Ok(out)
 }
 
 /// The workspace's own tasks, `[workspace.metadata.xtask.tasks]`, a
@@ -568,54 +603,126 @@ mod tests {
 
     /// The validation is the workspace's when given, else the defaults,
     /// and a malformed list is refused naming its key.
+    /// The compiled-in defaults parse, each level's list as it was a
+    /// constant, and the same text in a workspace's `Cargo.toml` gives
+    /// the same lists, so a level copied from the file runs as it did.
+    #[test]
+    fn the_defaults_file_holds_each_levels_list() {
+        assert_eq!(
+            default_validation(Level::Smoke),
+            [["cargo", "test", "--test", "smoke"]]
+        );
+        assert_eq!(
+            default_validation(Level::Fast),
+            [["cargo", "test", "--bins"]]
+        );
+        assert_eq!(
+            default_validation(Level::Full),
+            [
+                vec!["cargo", "fmt"],
+                vec!["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
+                vec!["cargo", "test", "--", "--include-ignored"],
+            ]
+        );
+    }
+
+    /// A defaults file missing a level, or giving one that is no list
+    /// of commands, is refused naming the key.
+    #[test]
+    fn a_defaults_file_without_a_level_is_refused() {
+        let missing = "[workspace.metadata.xtask]\nvalidate-fast = [[\"cargo\", \"test\"]]\n";
+        let e = parse_defaults(missing).unwrap_err();
+        assert!(e.contains("validate-smoke"), "{e}");
+        let bad = "[workspace.metadata.xtask]\nvalidate-smoke = []\nvalidate-fast = [[\"a\"]]\n\
+                   validate-full = [[\"a\"]]\n";
+        let e = parse_defaults(bad).unwrap_err();
+        assert!(
+            e.contains("validate-smoke is not a list of commands"),
+            "{e}"
+        );
+    }
+
     #[test]
     fn the_validation_is_the_workspaces_or_the_defaults() {
         let ws = |xtask| {
             Workspace::from_metadata(&meta(&[("app", &["app"], None, true)], xtask), "xtask")
         };
         let plain = ws(json!(null)).unwrap();
-        assert_eq!(plain.validation(Phase::Rung).len(), 3);
-        assert_eq!(plain.validation(Phase::Closing).len(), 3);
+        assert!(plain.validation(Level::Smoke).is_empty());
+        assert!(plain.validation_set().is_empty());
+        assert_eq!(plain.validation(Level::Full).len(), 3);
         assert_eq!(
-            plain.validation(Phase::Review),
-            [["cargo", "test", "--bins"]]
+            plain.validation(Level::Full)[2],
+            ["cargo", "test", "--", "--include-ignored"]
         );
-        let given =
-            ws(json!({"validate": [["cargo", "test", "--", "--include-ignored"]]})).unwrap();
+        assert_eq!(plain.validation(Level::Fast), [["cargo", "test", "--bins"]]);
+        let given = ws(json!({"validate-full": [["cargo", "test"]]})).unwrap();
+        assert_eq!(given.validation(Level::Full), [["cargo", "test"]]);
+        assert_eq!(given.validation(Level::Fast), [["cargo", "test", "--bins"]]);
+        assert_eq!(given.validation_set(), ["validate-full"]);
+        let smoke = ws(json!({"validate-smoke": [["cargo", "test", "--test", "smoke"]]})).unwrap();
         assert_eq!(
-            given.validation(Phase::Rung),
-            [["cargo", "test", "--", "--include-ignored"]]
+            smoke.validation(Level::Smoke),
+            [["cargo", "test", "--test", "smoke"]]
         );
         assert_eq!(
-            given.validation(Phase::Review),
-            [["cargo", "test", "--bins"]]
+            smoke.validation(Level::Fast),
+            [
+                vec!["cargo", "test", "--test", "smoke"],
+                vec!["cargo", "test", "--bins"]
+            ],
+            "the fast level runs the smoke's list first"
         );
-        for bad in [json!([]), json!([[]]), json!(["cargo test"]), json!([[1]])] {
-            let e = ws(json!({ "validate-fast": bad })).unwrap_err();
-            assert!(e.contains("validate-fast is not a list of commands"), "{e}");
+        for key in ["validate-fast", "validate-smoke", "validate-full"] {
+            for bad in [json!([]), json!([[]]), json!(["cargo test"]), json!([[1]])] {
+                let e = ws(json!({ key: bad })).unwrap_err();
+                assert!(
+                    e.contains(&format!("{key} is not a list of commands")),
+                    "{e}"
+                );
+            }
         }
     }
 
-    /// Each phase's profiles are the workspace's when named, else the
-    /// phase's default, and a malformed table is refused.
+    /// A key read before the levels is refused, naming its new one.
     #[test]
-    fn each_phases_profiles_are_the_workspaces_or_the_defaults() {
+    fn a_retired_key_names_its_new_one() {
         let ws = |xtask| {
             Workspace::from_metadata(&meta(&[("app", &["app"], None, true)], xtask), "xtask")
         };
-        let plain = ws(json!(null)).unwrap();
-        assert_eq!(plain.phase_profiles(Phase::Review), ["dev"]);
-        assert_eq!(plain.phase_profiles(Phase::Rung), ["dev"]);
-        assert_eq!(plain.phase_profiles(Phase::Closing), ["dev", "release"]);
-        let given = ws(json!({"profiles": {"rung": ["release"]}})).unwrap();
-        assert_eq!(given.phase_profiles(Phase::Rung), ["release"]);
-        assert_eq!(given.phase_profiles(Phase::Review), ["dev"]);
-        let e = ws(json!({"profiles": {"land": ["dev"]}})).unwrap_err();
-        assert!(e.contains("names `land`, not a phase"), "{e}");
-        for bad in [json!(["dev"]), json!({"rung": []}), json!({"rung": "dev"})] {
-            let e = ws(json!({ "profiles": bad })).unwrap_err();
-            assert!(e.contains("profiles is not a table of phases"), "{e}");
-        }
+        let e = ws(json!({"validate": [["cargo", "test"]]})).unwrap_err();
+        assert!(
+            e.contains("validate is retired: it is validate-full now"),
+            "{e}"
+        );
+        let e = ws(json!({"profiles": {"closing": ["release"]}})).unwrap_err();
+        assert!(
+            e.contains("profiles is retired: the profile is the command's"),
+            "{e}"
+        );
+    }
+
+    /// With no list given, the smoke runs the test target `smoke` when a
+    /// member has one, and nothing when none does.
+    #[test]
+    fn the_default_smoke_is_the_smoke_test_target() {
+        let mut meta = meta(&[("app", &["app"], None, true)], json!(null));
+        assert!(
+            Workspace::from_metadata(&meta, "xtask")
+                .unwrap()
+                .validation(Level::Smoke)
+                .is_empty()
+        );
+        meta["packages"][0]["targets"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"name": "smoke", "kind": ["test"]}));
+        let ws = Workspace::from_metadata(&meta, "xtask").unwrap();
+        assert_eq!(
+            ws.validation(Level::Smoke),
+            [["cargo", "test", "--test", "smoke"]]
+        );
+        assert_eq!(ws.validation(Level::Fast).len(), 2);
     }
 
     /// The installed names are read by profile, none when absent, and

@@ -76,21 +76,21 @@ pub struct PushArgs {
     )]
     pub positional: Vec<String>,
 
-    /// Send the bookmarks on these commits. With `-s b` a revset is the
-    /// work-repo's, `w#<REVSET>` saying so, or `a#<REVSET>` the
-    /// agent-repo's, and the agent-repo sends its `main` when none is.
-    /// Repeatable
+    /// Repeatable: send the bookmarks on these commits. With `-s b` a
+    /// revset is the work-repo's, `w#<REVSET>` saying so, or
+    /// `a#<REVSET>` the agent-repo's, and the agent-repo sends its
+    /// `main` when none is
     #[arg(short = 'r', long, value_name = "REVSET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::labeled_revisions))]
     pub revision: Vec<String>,
 
-    /// Send this bookmark from the commit it is on: `<NAME>`, or
+    /// Repeatable, or a comma-separated list as a positional is: send
+    /// this bookmark from the commit it is on, `<NAME>`, or
     /// `<NAME>=<REV>` to put it on that commit first, made there when
     /// the name is new, the one form that moves or makes a bookmark.
     /// With `-s b` a bookmark is the work-repo's, `w#<NAME>` saying so,
     /// or `a#<NAME>` the agent-repo's, and the agent-repo sends its
-    /// `main` when none is. Repeatable, and a comma-separated list, as a
-    /// positional is [default: with no bookmark and no `-r`, list what
-    /// could be sent and ask]
+    /// `main` when none is [default: with no bookmark and no `-r`, list
+    /// what could be sent and ask]
     #[arg(
         short = 'b',
         long,

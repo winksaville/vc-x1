@@ -49,7 +49,6 @@ impl SubcommandRunner for DescArgs {
 
     /// Delegate to the existing `TryFrom<&DescArgs>` impl above.
     fn to_params(&self) -> Result<Self::Params, String> {
-        self.common.refuse_retired("desc")?;
         DescParams::try_from(self)
     }
 
@@ -141,13 +140,10 @@ mod tests {
         assert_eq!(c.limit, Some(3));
     }
 
-    /// The retired positionals parse, hidden, and are refused naming
-    /// `-r` and `-n`.
+    /// The old positionals are clap errors.
     #[test]
-    fn positional_rev_and_count_refused() {
-        let c = parse(&["vc-x1", "desc", "@..", "5"]);
-        let err = c.refuse_retired("desc").unwrap_err();
-        assert!(err.ends_with("`-r @.. -n 5`"), "{err}");
+    fn positionals_are_errors() {
+        assert!(Cli::try_parse_from(["vc-x1", "desc", "@..", "5"]).is_err());
     }
 
     #[test]

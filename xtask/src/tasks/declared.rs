@@ -26,6 +26,18 @@ pub fn run(words: &[String], builtin: &[String]) -> Result<ExitCode, String> {
     let ws = Workspace::read(&root)?;
     refuse_shadows(&ws, builtin)?;
     let Some(lists) = ws.tasks.get(name) else {
+        // A list's key typed as a task, `validate-fast` for
+        // `validate fast`, the names being alike.
+        if let Some(level) = crate::workspace::LEVELS
+            .into_iter()
+            .find(|l| l.list_key() == *name)
+        {
+            return Err(format!(
+                "no task `{name}`, the name of a list in [workspace.metadata.xtask]: did you mean \
+                 `cargo xtask validate {}`?",
+                level.name()
+            ));
+        }
         return Err(format!(
             "no task `{name}`: the built-in tasks are {}, and the workspace's {}",
             builtin.join(", "),
@@ -118,10 +130,12 @@ mod tests {
         Workspace {
             target_dir: PathBuf::from("/w/target"),
             bins: Vec::new(),
+            smoke_test: false,
             default_bin: None,
             default_run: None,
-            validate: None,
+            validate_full: None,
             validate_fast: None,
+            validate_smoke: None,
             tasks: tasks
                 .iter()
                 .map(|(name, lists)| {
@@ -132,7 +146,6 @@ mod tests {
                     (name.to_string(), lists)
                 })
                 .collect::<BTreeMap<_, _>>(),
-            profiles: BTreeMap::new(),
             install_names: BTreeMap::new(),
             version_check: false,
             versions: BTreeMap::new(),

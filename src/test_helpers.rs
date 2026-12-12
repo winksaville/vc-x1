@@ -223,9 +223,7 @@ impl Fixture {
         //   <base>/remote-work.agent-session.git (bot bare origin)
         let work_path = base.join("work");
         let args = InitArgs {
-            retired: vec![],
-            target_flag: None,
-            target: Some(work_path.to_string_lossy().into_owned()),
+            target: work_path.to_string_lossy().into_owned(),
             local_remotes: None,
             name: None,
             account: AccountOption::default(),
@@ -323,9 +321,7 @@ impl FixturePor {
         //   <base>/remote.git   (bare origin)
         let work_path = base.join("work");
         let args = InitArgs {
-            retired: vec![],
-            target_flag: None,
-            target: Some(work_path.to_string_lossy().into_owned()),
+            target: work_path.to_string_lossy().into_owned(),
             local_remotes: None,
             name: None,
             account: AccountOption::default(),
@@ -337,7 +333,6 @@ impl FixturePor {
             },
             por: PorFlag {
                 scope: Some(crate::options_flags::scope::RepoScope::Por),
-                retired_por: false,
             },
             provision: ProvisionOptionFlagBundle::default(),
             config: ConfigOption { value: config },

@@ -70,9 +70,7 @@ impl From<&InitArgs> for InitParams {
     /// directly (or post-edit the field).
     fn from(a: &InitArgs) -> Self {
         Self {
-            // OK: clap requires TARGET unless the retired --target was
-            // given, and `to_params` refuses that first
-            target: a.target.clone().unwrap_or_default(),
+            target: a.target.clone(),
             name: a.name.clone(),
             account: a.account.value.clone(),
             repo: a.repo.value.clone(),

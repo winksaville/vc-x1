@@ -25,14 +25,6 @@ use crate::subcommand::SubcommandRunner;
 /// Fix commit descriptions against the other repo.
 #[derive(Args, Debug)]
 pub struct FixDescArgs {
-    /// Retired: the revision, now `-r`, refused naming it.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired_rev: Option<String>,
-
-    /// Retired: the count, now `-n`, refused naming it, kept as typed.
-    #[arg(value_name = "RETIRED", hide = true)]
-    pub retired_count: Option<String>,
-
     /// Revision(s) to scan, with optional .. notation
     #[arg(short, long, default_value = "@")]
     pub revision: String,
@@ -79,8 +71,7 @@ pub struct FixDescArgs {
 /// Mirrors `FixDescArgs` field-for-field: `--revision` / `--commits`
 /// (`revision` / `limit`), `--max-fixes`, `--repo`, `--other-repo`,
 /// `--id-len`, `--title`, `--fallback`, `--no-dry-run`,
-/// `--add-missing`. The retired positionals are refused before it is
-/// built.
+/// `--add-missing`.
 pub struct FixDescParams {
     pub revision: String,
     pub limit: Option<usize>,
@@ -116,14 +107,8 @@ impl From<&FixDescArgs> for FixDescParams {
 impl SubcommandRunner for FixDescArgs {
     type Params = FixDescParams;
 
-    /// Refuse the retired positionals, else delegate to the
-    /// `From<&FixDescArgs>` impl above.
+    /// Delegate to the `From<&FixDescArgs>` impl above (total).
     fn to_params(&self) -> Result<Self::Params, String> {
-        crate::options_flags::retired_positional::refuse_rev_count(
-            "fix-desc",
-            self.retired_rev.as_deref(),
-            self.retired_count.as_deref(),
-        )?;
         Ok(FixDescParams::from(self))
     }
 

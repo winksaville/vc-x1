@@ -43,6 +43,21 @@ use log::error;
 
 use crate::context::Context;
 
+/// An error the subcommand has already reported, its findings
+/// printed and a summary said: the exit is a failure and nothing more
+/// is logged, so a check's findings end in its own summary line, not an
+/// `error:`.
+#[derive(Debug)]
+pub struct Reported;
+
+impl std::fmt::Display for Reported {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("already reported")
+    }
+}
+
+impl std::error::Error for Reported {}
+
 /// Trait implemented by every subcommand's clap `Args` type so
 /// `main.rs` can dispatch via a single `args.dispatch(&mut ctx)`
 /// call.
@@ -85,6 +100,7 @@ pub trait SubcommandRunner {
         crate::bm_track("enter", &command_name);
         let exit_code = match Self::run(ctx, &params) {
             Ok(()) => ExitCode::SUCCESS,
+            Err(e) if e.is::<Reported>() => ExitCode::FAILURE,
             Err(e) => {
                 error!("{e}");
                 ExitCode::FAILURE

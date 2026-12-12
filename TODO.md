@@ -94,36 +94,82 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### Drop the retired flags, subcommands, and positionals
+### feat: init writes the config a table at a time
 
-(wink + agent, 2026-11-03, updated 2026-12-07 at the opening of **agent-files(proposal):
-v0.3.1**) A retired spelling is kept as a hidden argument so it is refused naming its
-replacement, and clap's completion offers a hidden argument once its prefix matches nothing
-visible: `vc-x1-dev init --use<TAB>` completed the retired `--use-template`. vc-x1 has no users but
-wink, so a fix-it no longer pays for the argument carrying it, and every one goes, right after the
-proposal. The refusals of the task commands are what a member that types `vc-x1 validate` reads
-while it migrates, so this runs once the members have adopted v0.3.1, with the Waiting entry **The
-plain `vc-x1` is installed at 0.85.48 or later**, its condition this one's.
+(wink + agent, 2026-12-11, from **chore: retirements, help, and code spans**.) `vc-x1 init` writes
+`.vc-config.md` as one large `toml` fence, `[repos]` and every other key commented inside it, so a
+reader scrolls a block of TOML comments to find a setting and its documentation is a link away.
+The reader already joins every `toml` fence in document order (`src/config_md.rs`), so the file
+can be an entry per table, each its prose and then its own fence.
 
-- Subcommands, `rg -n 'Old\b|RetiredArgs' src/main.rs`: `validate`, `build`, `install`, `run`, and
-  their `-dev` forms, retired at 0.85.48; `validate-agent`, `validate-desc`, `validate-config`,
-  `validate-anchors`, `validate-todo`, and `validate-bot`; `bot-session`; `open` and `land`, now
-  `cycle`'s; and `move-bookmark` and `delete-bookmark`, now `bookmark`'s. `check::RetiredArgs` and
-  `retired_task` go with the last of them.
-- Flags, `rg -n 'retired_flag|hide = true' src`: `init --por`, `config --validate`, and those
-  `retired_flag::refuse_any` names in `merge`, `clone`, `lookup`, and `bot_session`, with
-  `options_flags/retired_flag.rs` once nothing calls it.
-- Positionals, `rg -ln 'value_name = "RETIRED"' src`: the hidden `RETIRED` one in each file it
-  lists, the rev and count pair `list`, `desc`, `chid`, and `show` share through
-  `options_flags/common_args.rs` among them, with `options_flags/retired_positional.rs` once nothing
-  calls it.
-- The `bot` value of `--scope`, refused as `agent`'s old name.
-- Each goes with its refusal, its tests, and what the help, the README, and `CONTRIBUTING.md` say of
-  it, the README's **Retired: the task commands** section among them, and a typed one gets clap's
-  "unrecognized subcommand" or "unexpected argument".
-- Not retired, so they stay: `agent-session`'s `--no-<item>` negations, hidden to keep its help
-  short, the `--scope` values a command does not take, hidden per command, and any other `hide =
-  true` the search finds that refuses nothing.
+- An entry per table, not per key: TOML refuses a table declared twice, so two fences each
+  opening `[agent-files.copy]`, its `dir` and its `custom`, would not parse, commented keys or not.
+  Each fence opens with its table's header, so a key uncommented captures nothing of another table.
+- Each entry: the table as a heading, then per key its one-line doc, a line of its own, and under
+  it a list, its default and its reference, then the fence, the header and the keys commented. The
+  list is indented at most three spaces past the doc line, so it starts a list rather than
+  continuing the paragraph, which would run the lines together when rendered (wink, 2026-12-11):
+
+  ## [squash-push]
+
+  yes: Default for squash-push: act without asking once the precheck found work
+    - default: true
+    - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
+
+  ```toml
+  [squash-push]
+  # yes = true
+  ```
+
+- Each reference is a clickable markdown link, rendered, that takes the reader to the key's entry
+  in `vc-config.md`, never a URL to copy and paste, so it sits in the prose, since a link inside a
+  fence is text. Its target is `blob/HEAD/vc-config.md#<anchor>`, the base `VC_X1_REFERENCE_BASE`
+  the help's links use, and a test checks each anchor is a heading of `vc-config.md`, as
+  `check config` resolves a config's `vc-config.md#<anchor>` links (wink, 2026-12-11).
+- The layout is `vc-config-model.md`'s, a fence per table, so `init` reuses its renderer, and the
+  intro says the fences, plural, are the configuration. The comment on `render_vc_config` that
+  chose one fence, "a document of empty fences", goes: no fence is empty, each holding its header.
+- A "used by" line is left out: the schema records each key's doc and reference, not the commands
+  reading it, and the doc says it, "Default for squash-push: ...".
+- A test parses a generated file of each role, the carrier reading it as the one-fence file was.
+
+### feat: install places a validated dirty dev build
+
+(wink + agent, 2026-12-10, from the rehearsal of **refactor: the retired arguments are dropped**,
+run on the build `validate --fast` kept from a dirty `@` since install refused it.) `cargo xtask
+install` refuses a build made with edits in `@`, dev and release alike
+(`xtask/src/tasks/install.rs`), so its version names a commit holding what was built. The way past
+is `install --build`, which builds again untested, so the build the tests passed on is the one
+refused and an untested one is placed. For a dev build that is too strict: its name says dev and
+its version ends `.dirty`, and whether to place it is the user's call.
+
+- **Solution**, open:
+  - **Dev**: a validated build made with edits in `@` is placed, with a warning that `@` holds
+    edits and the version ends `.dirty`, by default or by a flag, to decide. The agent-files keep
+    their own rule, a rung installs after its commit, so the agent's discipline does not rest on
+    the tool's refusal.
+  - **Release**: the refusal stays, the plain name being the binary every session on the machine
+    runs, and it prints the kept binary's full path, `target/xtask/validated/release/<bin>`, and a
+    copy that renames into place, `install -m755 <kept> <dest>.tmp` then `mv`, since a plain `cp`
+    over a running binary can break it.
+  - **Release with `--dir`**: whether a dirty release build is placed off the PATH, as the
+    candidate recipe in `CONTRIBUTING.md` does, nothing else running it by accident.
+- The help, `xtask/README.md`, and `CONTRIBUTING.md`'s Build and install say what install places.
+
+### Drop the retired task commands
+
+(wink + agent, 2026-11-03, cut to the task commands 2026-12-10 by **chore: retirements, help, and
+code spans**, which dropped every other retired argument.) `validate`, `build`, `install`, `run`,
+and their `-dev` forms, retired at 0.85.48, are kept as hidden subcommands so each is refused
+naming its `cargo xtask` task, which is what a member that types `vc-x1 validate` reads while it
+migrates. They go once the members have adopted v0.3.1, wink having them adopt after that cycle,
+the Waiting entry **The plain `vc-x1` is installed at 0.85.48 or later** its condition.
+
+- `rg -n 'RetiredArgs|retired_task' src`: the seven variants in `src/main.rs`, `retired`,
+  `retired_task`, `check::RetiredArgs`, and their test.
+- With them their refusals, and what the README and `CONTRIBUTING.md` say, the README's **Retired:
+  the task commands** section among them, a typed one then getting clap's "unrecognized
+  subcommand".
 
 ### fix: bookmark move's refusal no longer matches jj
 
@@ -191,7 +237,7 @@ misses on GitHub. It must work in Zed (wink, 2026-12-09).
   untested for `---` and for a `--` inside backticks.
 - `cycle plan start`, `cycle retitle`, and `cycle ladder` warn of, or refuse, a title or rung
   heading that holds `--`, naming the word.
-- `check anchors` skips every cross-file link, the ladder's 8 among them, so a ladder link that
+- `check markdown` skips every cross-file link, the ladder's 8 among them, so a ladder link that
   misses is never found. It checks them.
 - `cycle ladder` and `cycle retitle` refuse a ladder line whose anchor was edited by hand, "a
   rung's grammar does not fit", and the way on is to put the line back. The refusal says so.
@@ -307,12 +353,6 @@ for more were asked for.
 - **Open**: whether a long quiet build shows any progress, and whether an agent's validation,
   which keeps the output in a file, runs with `-v`.
 
-### fix: cycle ladder's refusal says "matches"
-
-(wink + agent, 2026-12-07, seen in the rehearsal of **feat: the rehearsal is a task a user runs**)
-`cycle ladder`'s refusal of a commit that is no rung's reads "a commit's title on the cycle's branch
-match no rung", "matches" meant.
-
 ### Review the init closing and hand-test init
 
 (wink, 2026-11-21, a continuation note until 2026-12-07) **feat: init copies a file set and
@@ -336,59 +376,27 @@ and the `validate-*` commands are one `validate`. 0.80.6 went the other way, `co
   `validate-*` checks became `check`, and `move-bookmark` and `delete-bookmark` became `bookmark
   move` and `bookmark delete`.
 - `squash-push` and the two nouns, `agent-files` and `agent-session`, are asked about first.
-- The old names go outright, as **Drop the retired flags, subcommands, and positionals** says.
+- An old name goes outright, a typed one getting clap's error, the rule since **chore:
+  retirements, help, and code spans**.
 - Every doc naming one changes with it, among them `agent-data/cycle-model.md` and `vc-config.md`,
   which still name `config --validate`, and the `wt5` agent took it from there.
 - **code.md** (from **docs: code.md states vc-x1's command shape**, its docs written by
-  the cycles it cited): the cycle writes vc-x1's command shape into `agent-data/code.md`, starting
-  the section when it lands first: a command is a noun and its verbs, no hyphenated name, a required
-  value is a positional when practical, from **feat: every required argument is a positional**, and
-  a retired spelling is refused naming its replacement, until **Drop the retired flags, subcommands,
-  and positionals**. A command that departs from it is named there with why.
+  the cycles it cited): the cycle adds to `agent-data/code.md`'s **vc-x1's command shape**,
+  started by **chore: retirements, help, and code spans**: a command is a noun and its verbs, no
+  hyphenated name, and a required value is a positional when practical, from **feat: every
+  required argument is a positional**. A command that departs from it is named there with why.
 - **Open**, from the same entry: `commit --title --body`, kept two flags, looked at again,
-  positionals if practical, and an optional value's form, `check anchors` and `check todo` taking
-  their file as `--file`, so the section says when an optional value is a flag and when a
-  positional.
+  positionals if practical, and an optional value's form, `check todo` taking its file as
+  `--file` and `check markdown` its paths as positionals since **fix: check markdown reads the
+  tracked files**, so the section says when an optional value is a flag and when a positional.
 
-### feat: the help lists in alphabetical order and names each command's scopes
+### Do bookmark's and push's scope defaults agree
 
-`vc-x1 --help` lists the subcommands in the order of the `Commands` enum in `src/main.rs`, which is
-the order they were added: `agent-files`, `version`, `chid`, ... `config` after `squash-push`,
-`commit` after `push`. A reader looking for one scans the whole list.
-
-- Alphabetical order keeps the pairs together, `build` and `build-dev`, `install` and
-  `install-dev`, the `validate-*` commands, and `fix-desc` beside `fix-todo`, and parts the cycle's
-  `commit`, `push`, and `squash`.
-- The alternative is groups by purpose, reading, checking, building, the cycle's commands, which
-  clap draws only with a heading per group.
-- Options too: each command's `--help` lists its options in the order their fields are declared, so
-  the same flag sits in a different place from one command to the next. Sorted by long name, `-h`
-  and `-V` kept last as clap puts them, a flag is found where the alphabet says.
-- We think clap sorts subcommands alphabetically with `next_display_order = None` on the `Cli`
-  command, which leaves the enum's order alone, and options by `next_display_order = None` likewise,
-  or `display_order` on each.
-- **Each command's -s help names the scopes it takes**: every command's `--scope` help writes the
-  scopes out, `w|work`, `a|agent`, `b|both`, `p|por`, and clap then repeats the long names as
-  `[possible values: ...]`, since the parser declares them for completion. A command taking a subset
-  reads worse: `validate-desc` lists four, says "`p` refused", and clap prints three.
-  `delete-bookmark --skip` names its two values and clap repeats them. Found at **feat: vc-x1
-  land**, whose `land` and `merge` `-s` help it fixed, `-h` naming only the scopes taken and
-  `--help` why the others are refused.
-  - The README's `### Write scopes` table, written by **feat: vc-x1 land**'s docs rung, is the list
-    the help is checked against.
-  - `hide_possible_values` on every `--scope` and on `delete-bookmark --skip`, the help text the one
-    list, being the one with the short forms.
-  - `validate-desc`'s `-h` names `w|work`, `a|agent`, or `b|both`, and `--help` says why `p` is
-    refused, in `land`'s and `merge`'s form.
-  - `tests/cli_complete.rs` still offers each command's scopes, since the values are hidden from
-    help alone.
-  - Whether the `bookmark` commands' default of `-s w` should change, a `push` defaulting to `-s b`
-    and a `bookmark delete` to `-s w` though the two are used together. Since **feat: push only
-    publishes** a push names each bookmark's repo, the work-repo's when no label says, so a name is
-    no longer made in both, and what is left is whether the two defaults should agree. Moved here
-    from **feat: bookmark delete can delete on the remote alone**, which that cycle finished.
-- **code.md**: the cycle writes into `agent-data/code.md` that subcommands and options are listed
-  alphabetically.
+(From **feat: bookmark delete can delete on the remote alone**, then the help-order entry, kept
+open by **chore: retirements, help, and code spans**.) The `bookmark` commands default to `-s w`
+and `push` to `-s b`, though the two are used together. Since **feat: push only publishes** a push
+names each bookmark's repo, the work-repo's when no label says, so a name is no longer made in
+both, and what is left is whether the two defaults should agree.
 
 ### feat: a command run as a step reports to its caller
 
@@ -917,7 +925,7 @@ undefined. The reader is assumed to have read nothing.
   - **A glossary**: one list of the terms, `vc-x1 help terms` or a hidden subcommand, since clap has
     no help topics, matching the agent-files' Terminology and each help pointing at it.
   - **The links checked**: a test that each help link's anchor is a heading of the file it names,
-    by `check anchors`' slug, so a renamed heading fails the build rather than a reader's click.
+    by `check markdown`'s slug, so a renamed heading fails the build rather than a reader's click.
   - **Which version**: a link to `blob/HEAD` can describe a newer tool than the one installed. A
     release could link its tag, and a dev build, whose review commit is not pushed, `HEAD`.
   - The base is overridable by **feat: a command's defaults are configured per repo and per
@@ -1234,29 +1242,6 @@ reaches.
   over a size threshold, its message naming the Read tool's slice or `sed -n` of a range. We think a
   warning is enough for the reads, since a whole small file is often what is wanted.
 
-### fix: install --dir's refusal says to make the directory
-
-(From tv0's hand test of **fix: install refuses a binary of an unknown commit**, `m-16-0`, finding
-2, 2026-12-07.) `cargo xtask install --dir tmp/bin` refuses a directory that does not exist, "no
-directory 'tmp/bin' to install into", and names no way on.
-
-- **Solution**: the refusal is kept, so a mistyped `--dir` places nothing in a directory it made,
-  and its message names `mkdir -p <DIR>`.
-
-### chore: family.messages is retired
-
-(From **docs: CONTRIBUTING.md points at the messages README**, wink, 2026-12-07.) The config key
-`family.messages` names the family's messages repo, `"../vc-x1-messages"` in `.vc-config.md` and as
-the example in `vc-config.md`, `vc-config-model.md`, and `README.md`. The messages README v0.4.0
-fixes each member's clone at `tmp/vc-x1-messages` and the shared clone is deleted, so the value
-names nothing. No code reads the key, its one use the schema test in `src/config_schema.rs`, and its
-description is v0.2.0's, "`<member>.md` there is this repo's inbound record", citing an
-`agent-data/messaging.md` that is gone.
-
-- **Solution**: the key goes from the schema, `vc-config.md`, `vc-config-model.md`, `README.md`,
-  and this workspace's `.vc-config.md`, the schema test with it. What a config still holding it is
-  told, a retired key naming the README or an unknown key's warning, is the cycle's to decide.
-
 ### fix: a review validates the format and the lints once
 
 (From **fix: install refuses a binary of an unknown commit**, wink, 2026-12-07.) The per-rung flow
@@ -1339,25 +1324,6 @@ Claude Code appends each session's transcript through
   directory changed in the last minute or so, a heuristic, `--force` its override and `--yes` not;
   or the session lock, [session-lock.md](agent-data/session-lock.md), when it is adopted.
 - Until then the rule is a person's: close every session in a workspace before renaming it.
-
-### docs: a repeatable option's help opens by saying so
-
-(2026-12-02, from **feat: push only publishes**) clap prints an option that may be given more
-than once as `--body <STR|@PATH>`, with no `...`, since in its first column `<STR>...` means one
-`--body` taking several values. So the help says it in the description, and vc-x1 says it at the
-end and in different words: push's `-b` ends "Repeatable, and a comma-separated list", its `-r`
-"Repeatable", and `--body` "Repeated, each a paragraph" in one command and "repeated a paragraph
-each" in the others. wink read `rung commit -h` and missed it, the word far from the column read.
-
-- **Solution**: every option that may repeat opens its description with the same phrase, next to
-  the first column: "Repeatable:" for one value each time, and "Repeatable, or a comma-separated
-  list:" where the value also splits at commas, `-b` and push's positional among them, so both
-  ways are said where the eye is.
-- The sweep finds them by their `Vec` field or `ArgAction::Append`, and a comma by
-  `value_delimiter = ','`, and a test over `Cli::command()` keeps it: an option that repeats opens
-  with the phrase, and one with a delimiter says comma.
-- `--body`'s phrase is "Repeatable, each a paragraph:", the paragraph being what a repeat means
-  there.
 
 ### feat: lookup says what it searched
 
@@ -1776,23 +1742,6 @@ pushed ref keeps. One cycle, its rungs below, wink's "we'll see how it goes".
     closing rung says what today's dead-end path taught. `m-13` and `m-14` are told when it lands.
   - Out of it, each its own entry: **feat: a short form for ending a cycle**, **feat: a cycle takes
     an added bookmark**, and **A parked head is durable and continues on any machine**.
-
-### feat: agent-files-size should exclude custom.md
-
-From ~/tmp/t85-22 while testing multi-step:
-- Please leave custom.md out of the agent-files size count. It's local to one workspace and
-  gitignored, not part of the shared set, so counting it mixes one machine's overrides into a
-  number meant to track the set. Two places: the counting rule in notes/agent-files-size.md
-  ("wc -l over AGENTS.md, custom.md, and agent-data/*.md") and `vc-x1 agent-files size`, which
-  lists custom.md in its count.
-
-### feat: `vc-x1 config` says run the retired `--validate`
-
-From ~/tmp/t85-22 while testing multi-step:
-- The schema header `vc-x1 config` prints still says "run `vc-x1 config --validate`",
-  which was retired at 0.80.6 in favour of `vc-x1 validate-config`, but actually
-  `config --validate` is more correct with our current style where we want to retire
-  hyphenated commands.
 
 ### A parked head is durable and continues on any machine
 
@@ -2590,14 +2539,6 @@ side under `-s both`.
 - Its default is `@` and the commits below it to `-n`. `all()`, or the cycle's branch with
   `main`, may be the better default for reading a workspace's state.
 - Found in **feat: improve vc-x1 cycle flow**'s testing, not caused by it.
-
-### validate-anchors misses a citation after a wrapped code span
-
-`vc-config-model.md` cites `[[30]]` right after a code span that wraps across two lines, `cargo`
-and `test`, and `vc-x1 validate-anchors` reports `[30]` as defined and never cited, on `main` too
-(2026-11-11). We think the code spans are blanked a line at a time, so the span's second half
-opens one that swallows the citation. The model is generated, so either the check or the wrap
-changes. Found by **feat: improve vc-x1 cycle flow**.
 
 ### validate-desc -r takes a revset without a word, and clone leaves a symlink
 
@@ -3511,7 +3452,7 @@ first session starts without the family's layer.
 
 ### The CLI smoke tests need no jj repo
 
-(wink + agent, 2026-10-18) Three tests in `tests/cli_smoke.rs`,
+(wink + agent, 2026-10-18) Three tests in `tests/smoke.rs`, `cli_smoke.rs` until 0.87.1,
 `cli_version_gate_stops_every_subcommand`, `cli_vv_reports_then_runs_the_subcommand`, and
 `cli_ambient_banner_is_stderr_only`, run `vc-x1` in the source tree, so they need it to be a jj
 repo. A plain `git clone` and `cargo test` fails them with `There is no Jujutsu repo in .`, found
@@ -3632,45 +3573,16 @@ trailers, and the two checkers read the last one alone, read from the code on th
 - It overlaps [vc-x1 push: record uncovered work commits (N:1
   work<->agent)](#vc-x1-push-record-uncovered-work-commits-n1-work-agent).
 
-### validate-anchors has four known issues
+### check markdown has two known issues
 
-(wink + agent, 2026-10-13) `vc-x1 validate-anchors` over the whole work-repo exits 1 on three
-problems, two of them false, and it skips every cross-file link, so it is not in
-`.vc-config.md`'s `[validate]` table and a rung's broken link fails nothing. The issues are one
-entry, each a bullet, and we think each a rung of one cycle that ends with the command in the
-table.
+(wink + agent, 2026-10-13) `vc-x1 check markdown`, `check anchors` until 0.87.1, over the whole
+work-repo reports a duplicate anchor no link names, and it skips every cross-file link, so it is in
+no validation and a rung's broken link fails nothing. The issues are one entry, each a bullet. Two
+more, a heading's code span slugged without its text and a citation hidden after a wrapped code
+span, were fixed by **fix: check anchors pairs a wrapped code span** (2026-12-10).
 
-- The whole-repo run at 0.84.26, 47 files, 260 links checked, 275 cross-file skipped, 3 failed:
-  - `notes/design-cli/por-dual-parity-audit.md:489`, a duplicate `#summary` that no link names,
-    the third issue below
-  - `notes/design-cli/por-dual-parity-audit.md:1194`, `[1]` defined but never cited, the second
-    issue below
-  - `vc-config-model.md:121`, `[17]` defined but never cited, the second issue below.
-- **validate-anchors keeps a heading's code-span text when it slugs.** (wink + agent, 2026-10-11)
-  A heading holding a code span is slugged as though the span's text were absent, so a correct
-  link to it is reported as broken and the "did you mean" line offers the slug that breaks it. It
-  is bugs 15 and 19 in [bugs.md](notes/bugs.md).
-  - The case: ``### Support POR workspaces in `push` `` is `#support-por-workspaces-in-push` on
-    GitHub, and the command computes `#support-por-workspaces-in`.
-    - It was live in this file until 2026-10-13, when the heading lost its backticks, wink's
-      edit, and the link was changed to match. That stepped around the fault and fixed nothing.
-    - A scratch file with that heading and its link still fails at 0.84.26, as does ``## A in
-      `mid` word`` with `#a-in-mid-word`.
-  - The fix is bug 19's: strip the backticks and keep the span's text.
-  - Bugs 15 and 19 are one fault found twice, and one retires into the other.
-  - `vc-x1 validate-anchors TODO.md` runs to zero today because no link here names a heading
-    holding a code span, eleven headings having one.
-- **validate-anchors finds a citation that follows a wrapped code span.** (wink + agent,
-  2026-10-13) A code span that wraps onto a second line hides a `[[N]]` citation after it on that
-  line, so the definition is reported as defined but never cited.
-  - The live cases are the two in the run above: `vc-config-model.md:97` cites `[[17]]` after
-    the tail of a span opened on line 96, and `por-dual-parity-audit.md:9` cites `[[1]]` the
-    same way.
-  - A scratch file fails at 0.84.26 with the span wrapped and passes with it on one line.
-  - The cause, we think, not read from the code: backticks are paired one line at a time, so the
-    wrapped span's closing backtick reads as an opening one and the rest of the line is taken
-    for code.
-  - `vc-config-model.md` is generated, so until the fix its wrap is the generator's to avoid.
+- The live case at 0.87.1-5: `notes/design-cli/por-dual-parity-audit.md:489`, a duplicate
+  `#summary` that no link names, the first issue below.
 - **validate-anchors warns on a duplicate anchor only when a link names it.** (wink + agent,
   2026-10-11) Two headings that slug alike are reported as a duplicate anchor whether or not
   anything links to either, and a duplicate is a fault only for a link, which reaches the first
@@ -4531,40 +4443,6 @@ so the reshape is built in-process.
   and gains the open/close rename step beside the version bump (custom.md on `main` is the bare
   skeleton, so neither has a home until that merge).
 
-### The validate family: umbrella, runner, and `validate-work`
-
-(wink + agent, 2026-08-21) The 0.80.0 cycle shipped bare `vc-x1 validate` running the `[validate]`
-table, beside `validate-agent`, `validate-desc`, and `validate-todo`, which are at-rest checks of
-repo state. Read as a family the bare name looks like their parent and is not: it runs cargo while
-its siblings check bookmarks and records. Supersedes "A committed cycle-check runner" (resolved by
-`vc-x1 validate`, whose "not a vc-x1 subcommand" line was decided the other way at that cycle: the
-commands live in config, so the tool assumes nothing about the medium) and absorbs the backlog's
-"Add `validate-repo` subcommand", retired into this entry 2026-08-28, whose "runs all" is this
-umbrella under a name that no longer fits the family.
-- rename the runner to `validate-artifact` (`--fast` kept), `validate` rejecting the old meaning the
-  way `bot-session` does, and the per-rung flow saying `validate-artifact` per rung and plain
-  `validate` at close-out
-- with the rename, tighten jj.md's Land step 4: it names the act ("promote the artifact from
-  `main`") but no command, so a raw `cargo install` was improvised there (2026-08-31). The step
-  should name the runner, whose full table ends in the install, so the config stays the single
-  source of the commands and the landed tree is re-proved at the commit being promoted. A
-  set-level edit, so it rides the next agent-files proposal
-- add `validate-work`: the work side at rest, the cycle bookmark tracked and at origin,
-  `validate-config` clean, mostly the push preflight exposed read-only
-- landed early, 2026-08-28: `validate-config` is out of `config --validate` and into this family,
-  with the old flag rejected by name. What is left here is the runner rename and the umbrella
-- bare `validate` runs everything that applies to the workspace (artifact, work, agent, desc, todo),
-  each reported by name, exit status the worst of them, a side the workspace lacks skipped by name
-- the `[validate]` config key stays as it is: it is the artifact's validation, and the umbrella
-  reads it
-- implementation, carried from the retired entry: promote `verify_state_sanity` /
-  `verify_completion_sanity` from `push.rs` to `common.rs`, which is the surface `validate-work`
-  reads the push preflight through, and the sketch is [the validate-repo
-  design](notes/chores/chores-06.md#vc-x1-validate-repo-command-design)
-- two of that entry's items did not survive it: the chores-to-commit consistency check, whose
-  `Commits:` lines retired with the chores record form, and the exit code as a count of failed
-  checks, which the umbrella's "the worst of them" above replaces
-
 ### `squash-push --title` / `--body`
 
 `squash-push` amends content only: it folds the working copy into the last commit and force-updates
@@ -4590,28 +4468,6 @@ it one.
 - Amending a just-pushed commit is a real workflow, not a rare one: the cycle-record cites no SHA by
   design, so a rewrite costs nothing. Message fixes naturally cluster there, which is exactly where
   the two-step shape bites.
-
-### sync follow-up: extract `move-bookmark` command
-
-The "put the bookmark / `@` where it belongs" step at the end of sync (reposition logic) is useful
-standalone (e.g. the t1B scenario where `main` is right but `@` isn't on it) and deserves an
-honestly-named command instead of a mode.
-- `vc-x1 move-bookmark` (name open): no fetch, and move `@` (and optionally the bookmark) onto a
-  target under the same safety rules as sync's reposition step.
-- Sync's final step becomes a call to the same logic.
-- Follow-up to the 0.67.0 single-mode sync cycle.
-
-### sync follow-up: retire `--check`, revisit push's auto-rollback
-
-The first half of this entry (push shelling out to `vc-x1 sync --check`, which was racy and not
-actually read-only) is done: 0.77.0-3 deleted preflight outright, taking the shell-out and its PATH
-dependency with it. What survives:
-- Remove sync's deprecated hidden `--check` alias. Nothing invokes it now except
-  `tests/cli_sync.rs`'s alias test, so this became actionable the moment preflight went.
-- Push's commit-stage rollback auto-runs `jj op restore`, which hides the evidence of what failed.
-  This cycle deliberately kept it, since an in-process snapshot taken moments earlier is knowledge,
-  not a guess, and both index-lock failures during 0.77.0 cost nothing because of it. Revisit only
-  with a concrete case where the hidden evidence mattered.
 
 ### vc-x1 push: record uncovered work commits (N:1 work<->agent)
 
@@ -4677,12 +4533,6 @@ the candidates). Separately, any `revert` reintroduction first needs the op-log-
 identifiable sync operations, target the parent of the run's earliest op, preview and confirm,
 refuse on intervening non-sync operations. Background in
 [chores-16](notes/chores/chores-16.md#refactor-drop-sync-state-and-remove-revert).
-
-### `vc-x1 validate --full`: accept the default by name
-
-(wink, 2026-08-21) `full` is the `[validate]` table `vc-x1 validate` runs and `--fast` names the
-other, so `--full` should be accepted too, unnecessary but allowed, so a reader of a command sees
-which table ran.
 
 ### `vc-x1 closed "<title>"`: print a landed cycle's block
 
@@ -4971,18 +4821,33 @@ completions` prints a bash function, clap's registration script calling `cargo x
 one binary. clap's engine already answers zsh, fish, elvish, and PowerShell, so each shell wants its
 own registration script and a test, and `completions` a `--shell` choosing one.
 
-### check anchors passes on vc-x1's own tree
+### check markdown passes on vc-x1's own tree
 
 (wink + agent, 2026-11-18, from **feat: the project's tasks move to cargo xtask**) `vc-x1 check
-anchors` fails on this workspace with 4 problems, none from that cycle, and no validation runs it,
-so nothing noticed.
+markdown`, `check anchors` until 0.87.1, fails on this workspace with 4 problems, none from that
+cycle, and no validation runs it, so nothing noticed. It passes since **docs: a code span stays on
+one line** (2026-12-11), what is left being that no validation runs it.
 
-- `.fixtures/dr-1/TODO.md:7`, a duplicate `#todo` heading. `.fixtures/` is gitignored, a test's
-  leftover, so the fix is likely that `check anchors` skips what the repo ignores, not an edit.
-- `notes/design-cli/por-dual-parity-audit.md`: a duplicate `#summary` at 489, first at 295, and
-  `[1]` at 1194 defined but never cited.
-- `vc-config-model.md:194`: `[30]` defined but never cited.
-- Once it passes, whether `[workspace.metadata.xtask] validate` runs it, so it stays passing.
+- `.fixtures/dr-1/TODO.md:7`, a duplicate `#todo` heading, gone since **fix: check markdown reads
+  the tracked files**, the default set being the tracked `.md`.
+- `notes/design-cli/por-dual-parity-audit.md`: a duplicate `#summary` at 489, first at 295, the
+  second renamed **Commonality summary**, and `[1]` at 1194, cited since.
+- `vc-config-model.md:194`: `[30]`, gone with the model's regeneration.
+- Open: whether the validation in `./Cargo.toml` runs it, so it stays passing.
+
+### feat: validation defaults of your own, for every project
+
+(wink + agent, 2026-12-11, from **chore: retirements, help, and code spans**.) A developer may want
+validation lists of their own across their projects, set once. A user-level file, `xtask`'s own,
+say `~/.config/xtask/config.toml` or under `$XDG_CONFIG_HOME`, holds `validate-smoke`,
+`validate-fast`, and `validate-full` in the defaults file's syntax, between xtask's built-in
+defaults and the project's `Cargo.toml`, the project winning, since its lists are its gate.
+
+- `cargo xtask validate list` names each level's source: built-in, the personal file, or
+  `Cargo.toml`, so a run that differs between two people says why.
+- The cost: a project that sets no list validates differently for each person, so one whose
+  validation gates its Land pins its lists in `Cargo.toml`.
+- It is xtask's file, not vc-x1's config, since xtask runs where vc-x1 is not.
 
 ## Ideas
 
@@ -5099,182 +4964,449 @@ own directory) are separate traversals over the same three values today, and fou
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### feat: repo delete by force, and the remotes alone
+### chore: retirements, help, and code spans
 
 #### Problem
 
-(wink + agent, 2026-12-09, from a hand test in `tv0`.) `vc-x1 repo delete` refuses when a repo
-holds uncommitted work or commits no remote bookmark reaches, and the one way past is
-`--local-remotes`, which also removes the bare repos the origins are. One flag does two jobs,
-choosing what is removed and accepting the loss, so a workspace whose unpushed work is not wanted,
-its remotes kept, cannot be deleted, and nothing in the flag's name says it is the way past.
-`--yes` was tried for it and changes nothing, since it answers the prompt and no refusal.
+(wink + agent, 2026-12-10.) Cleanup has piled up in `## Todo`, each entry small and none worth a
+cycle alone:
 
-- The default stays: work that is nowhere else, uncommitted or unpushed, refuses the delete.
-- `--force` accepts the loss and deletes anyway, the one way past the refusal.
-- `--local-remotes` chooses and no more: the bare remotes are removed too. It accepts no loss, and
-  removing a remote removes the pushed commits' other copy, so it is refused always without
-  `--force`, a clean workspace included, and removing everything is `repo delete <PATH> --force
-  --local-remotes` (wink, 2026-12-09).
-- `--yes` keeps its one meaning, the answer to the question the command asks after its plan, for a
-  run with no terminal. A script or an agent passes it by reflex, so it overrides no refusal, here
-  or in any command.
-- The refusal ends with the command to run again, `--force` added, so the way past is read where
-  it is needed.
-- The remotes cannot be removed on their own: `repo delete` finds them by the workspace's
-  `origin`s, so once the workspace is deleted nothing names them, and "the workspace now, its
-  remotes later" has no second step (wink, 2026-12-09, at the opening).
+- Retired arguments are kept hidden so each is refused naming its replacement, and clap's
+  completion offers a hidden one, **Drop the retired flags, subcommands, and positionals**.
+  `vc-x1 config` still tells the reader to run the retired `config --validate`, **feat: `vc-x1
+  config` says run the retired `--validate`**, and `family.messages` is a key nothing reads,
+  **chore: family.messages is retired**.
+- `vc-x1 --help` lists the commands in the order they were added and each command its options in
+  field order, and the `--scope` help is said twice, **feat: the help lists in alphabetical order
+  and names each command's scopes**. A repeatable option says so at the end of its help, in three
+  wordings, **docs: a repeatable option's help opens by saying so**.
+- A code span wrapped onto a second line broke `TODO.md`'s `## Closed` in Zed and on GitHub: its
+  second line began `<DIR>`, and `<dir` opens an HTML block, which ends the paragraph mid-span.
+  `check anchors` pairs backticks a line at a time, so a wrapped span reads inverted, its code as
+  prose and the prose after it as code, **validate-anchors misses a citation after a wrapped code
+  span** and a bullet of **validate-anchors has four known issues**.
+- Two refusals read wrong: `cycle ladder`'s "match no rung", **fix: cycle ladder's refusal says
+  "matches"**, and `install --dir`'s, which names no way on, **fix: install --dir's refusal says
+  to make the directory**. `agent-files size` counts `custom.md`, one workspace's file, **feat:
+  agent-files-size should exclude custom.md**.
+- Entries whose subject is gone: **sync follow-up: extract `move-bookmark` command**, `bookmark
+  move` being it, **sync follow-up: retire `--check`, revisit push's auto-rollback**, the alias
+  gone, **`vc-x1 validate --full`: accept the default by name** and **The validate family:
+  umbrella, runner, and `validate-work`**, `validate` now an xtask.
 
 #### Solution
 
-What is removed and whether a loss is accepted are separate flags, and the remotes have a form of
-their own, so each of the three deletes is one command:
+A ladder of twelve work rungs, one per group, each deleting the `## Todo` entries it finished, four
+of them grown in flight (wink, 2026-12-10 and 11):
 
-- `repo delete <PATH>` removes the workspace, the two repos and the symlink, and keeps the
-  remotes. It is refused when work is nowhere else, and `--force` deletes anyway.
-- `repo delete <PATH> --only-local-remotes --force` removes the local remotes and keeps the
-  workspace, whose `origin`s then name nothing, which the plan says.
-- `repo delete <PATH> --local-remotes --force` removes both.
-- A delete that removes a remote is refused always without `--force`, since the remote is the
-  pushed commits' other copy.
-- Either remotes flag takes the remotes' directory, `--local-remotes [DIR]`, the user config's
-  `[default] local-remotes` without one, and an `origin` that is not in it is refused, `--force`
-  lifting nothing.
-- With the workspace gone already, PATH is where it was, and under either remotes flag the
-  remotes are found by its name in that directory, both or neither, each listed in the plan
-  before the question.
-- `--yes` answers the question after the plan and no refusal, in each form.
-- A refusal `--force` lifts ends with the command to run again, `--force` added.
-- A remote reached by a URL is never touched, as before, and `--dry-run` prints the plan alone.
-
-Each command names a set, the workspace, its remotes, or both, and removes all of it or none, all
-being what remains when the workspace is there with a part already gone.
+- Retired arguments dropped, and the help sorted by name with each command's scopes named.
+- `cargo xtask validate smoke`, the quickest level, and `cargo xtask install --dst-name`, the
+  install's copy named, its help saying what it installs and where.
+- `check anchors` is `check markdown`: code spans paired as CommonMark pairs them, a cut span a
+  finding, fences closed by CommonMark's rule in it and the config reader both, the default set the
+  tracked `.md` less `[check.markdown] skip`, positional paths, and 0 issues over the work-repo.
+- The per-rung flow installs the dev build before a diff is read, `install review`, a rule in
+  `AGENTS.md`.
+- xtask's default validation lists are `xtask/defaults.toml`, a base a workspace may change.
+- A code span stays on one line, `prose.md`'s rule, and the four cut spans are fixed.
+- Two refusals read right, `agent-files size` leaves `custom.md` out and updates a version's
+  column in place, and the log's wrap keeps a line that fits as written.
+- Four stale Todo entries are closed.
+- The agent-files version is `v0.3.2`, the set having changed outside a proposal cycle.
 
 #### Acceptance check
 
-In a throwaway workspace made by `vc-x1-dev init <DIR>/ws --local-remotes <DIR>/remotes`, with a
-commit left unpushed, each run with `--yes`, and each remotes flag naming its directory,
-`<DIR>/remotes`:
-
-- The workspace alone: `repo delete` is refused, naming `--force`, and removes nothing. With
-  `--force` the workspace and its symlink are gone and both remotes remain.
-- The remotes alone, the workspace gone: `repo delete <DIR>/ws --only-local-remotes` is refused,
-  naming `--force`, and with it both remotes are gone.
-- The remotes alone, the workspace present, in a second workspace: `--only-local-remotes --force`
-  removes both remotes and leaves the workspace, and `repo delete --force` then removes it.
-- Both at once, in a third: `--local-remotes` is refused, naming `--force`, and `--local-remotes
-  --force` leaves nothing.
-- `--yes` with no `--force` gets past no refusal above, and `--dry-run` removes nothing in each.
-- A remotes flag naming another directory, or none, is refused with the workspace there, with
-  `--force` too, naming `<DIR>/remotes`.
-- Last, by wink: `tv0` is deleted with the dev build.
-
-Result, 2026-12-09, at the closing, with `vc-x1-dev 0.87.0-2+4bd73698fea7`: pass, each item above
-but the last, 37 checks in four throwaway workspaces, run by a script. By hand, wink deleted
-`tv1` and then its remotes found by name, with the second rung's build before its last fix.
-`tv0` is wink's to delete.
+- `vc-x1 --help` lists the commands alphabetically, and a test over `Cli::command()` keeps the
+  order, the options' order, and the repeatable phrase.
+- Each retired spelling typed gets clap's "unrecognized subcommand" or "unexpected argument", and
+  `rg` for the retired names over `src/`, `README.md`, and `CONTRIBUTING.md` finds only what the
+  rung keeps on purpose.
+- `vc-x1 check markdown`, `check anchors` until this cycle, over the work-repo fails on a code
+  span whose continuation line opens a block, and finds a citation after a wrapped span, each with
+  a test, and once the found spans are fixed it finds nothing.
+- `cargo xtask validate full --release` and `cargo xtask rehearse` pass.
 
 #### Deliberation
 
-- `--force`, not a flag naming the loss: `--discard-unpushed` was the first thought, and `--force`
-  is the name a person tries, the plan above the question listing what is lost.
-- `--local-remotes` accepted the loss by itself until now. It chooses and no more, so removing
-  everything takes both flags, wink's call, and a clean workspace's remotes are refused too,
-  the rule being "what removes the last copy takes `--force`".
-- The remotes of a workspace already gone are found by name: `init --local-remotes` names them
-  `<name>.git` and `<name>.agent-session.git`, confirmed in `src/init.rs`, in the directory the
-  user config's `[default] local-remotes` names. A remote put elsewhere by `init --local-remotes
-  <DIR>` is found with the same words, `repo delete <PATH> --local-remotes <DIR>`.
-- The sweep of every command's refusals is not this cycle's, and is the Todo **Each refusal has a
-  named way past, or is meant to have none**.
-- The titles hold no `--`: the cycle opened as "feat: repo delete --force deletes a workspace
-  holding unpushed work", and the ladder's links to it missed in Zed, which makes a heading's
-  anchor with one hyphen where GitHub's has three, `delete-force` against `delete---force`, so no
-  link fits both. A title with no `--` has one anchor in both, and the cycle and its
-  rungs were retitled before the plan's commit, the new title naming the remotes too. The tool's
-  side is the Todo **A title's anchor is the same in Zed and on GitHub**.
+- **The task-command refusals**: the Drop entry runs "once the members have adopted v0.3.1", the
+  Waiting entry **The plain `vc-x1` is installed at 0.85.48 or later** its condition, and the
+  condition is not met (2026-12-10): iiac-perf and zc-ring-x1 hold `[validate]` and name `vc-x1
+  validate`, io-uring-x1 holds `[build]`, `[install]`, and `[profile.*]` and names `vc-x1
+  install`. Their refusals of `validate`, `build`, `install`, and `run` are what a member reads
+  while it migrates. They stay, wink's call (2026-12-10): the members adopt after this cycle, and
+  the four refusals are dropped after that, the Drop entry kept for them alone.
+- **The code-span rule is an agent-file change**: `agent-data/prose.md` gains it beside the link
+  rule, a local experiment until it is proposed. So is `agent-data/code.md`'s new section
+  **vc-x1's command shape**, vc-x1's alone. The version was bumped at the closing anyway, to
+  `v0.3.2`, so one label names one set, and the dev build installed before a review and the rename
+  to `check markdown` changed it too (wink, 2026-12-11).
+- **The help's order is one setting over the tree**: clap sorts by a display order, then by name,
+  and the derive numbers each in declaration order. Building the tree first and ranking each
+  command's options broke `--help` two levels down, clap's flag index left stale by a `mut_arg`
+  after the build, so every option and subcommand gets the same order, 0, and the name decides,
+  the `-h` and `help` clap adds keeping its default, last.
+- **A wrapped span is legal CommonMark**: hundreds render, the newline read as a space. Only a
+  continuation line that opens a block breaks one, a type-6 HTML tag name (`<dir`, `<div`, `<p`,
+  `<table`, `<ul`, `<li`, ...), `#`, `>`, a list marker, or a fence. So the rule is one line, a style
+  like the link rule's, the check counting the spans that wrap, and it fails only on a break. The
+  existing wraps re-wrap when touched, no mass sweep.
 
 #### Rungs
 
 The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
 
-##### feat: repo delete by force, and the remotes alone opening
+##### chore: retirements, help, and code spans opening
 
 The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
 Todo entry moved into this block.
 
-##### feat: repo delete's force flag accepts the loss
+##### refactor: the retired arguments are dropped
 
-Deleting a workspace is refused when it would destroy the only copy of some work. Until now the
-only way past was `--local-remotes`, which also deletes the remotes. Now `--force` is the way
-past, and `--local-remotes` only says to delete the remotes too.
+Every retired subcommand, flag, positional, and `--scope bot` goes with its refusal, its tests, and
+what the help, the README, and `CONTRIBUTING.md` say of it, by the Drop entry's searches, except the
+refusals of `validate`, `build`, `install`, and `run`, kept until the members adopt. `config`'s
+header names `check config`, and `family.messages` leaves the schema, the docs, and `.vc-config.md`.
 
-- A refusal that `--force` would get past ends with the exact command to run.
-- `--force` lists what will be lost before it asks.
-- `--yes` only answers the question. It gets past no refusal.
-- A remote reached by a URL is never deleted, with or without `--force`.
+What it changed, a typed retired spelling now getting clap's own error:
 
-What works, `ws` a workspace with local remotes:
+- Subcommands: `bot-session`, the six `validate-<what>` names, `move-bookmark`, `delete-bookmark`,
+  `open`, and `land`, with `check::retired_name`.
+- Flags: `init --por` and `--target`, `config --validate`, `merge --target` and `--from`, `clone
+  --from`, `lookup --line`, `agent-session --file`, `cycle plan start --title`, `commit --opening`,
+  `--closing`, and `--land`, and `bookmark delete --skip`, with `options_flags/retired_flag.rs`.
+- Positionals: every hidden `RETIRED` one, the rev and count pair of `list`, `desc`, `chid`, and
+  `show` among them, with `options_flags/retired_positional.rs`. `trailers` takes a required
+  subcommand, its swallowed tail gone, and `init`'s TARGET is a plain required positional.
+- `--scope bot`, `bot` now an unrecognized form like any other.
+- The task commands and their `-dev` forms stay, refused naming `cargo xtask`, and the Todo entry
+  is cut to them, **Drop the retired task commands**.
+- `family.messages` goes from `vc-config.md`, its model regenerated, the README, and
+  `.vc-config.md`. A config still holding it gets `check config`'s unknown-key finding.
+- Every help text and README sentence describing a refusal goes, and the README's `-s work,bot`
+  examples, already refused, read `work,agent`. `config`'s header and four comments name `check
+  config`.
+- The entries **feat: `vc-x1 config` says run the retired `--validate`** and **chore:
+  family.messages is retired** are deleted, done.
 
-| Command | Clean workspace | Unpushed or uncommitted work |
-|---|---|---|
-| `repo delete ws` | deletes the workspace, keeps the remotes | refused, names `--force` |
-| `repo delete ws --force` | the same | deletes the workspace, keeps the remotes |
-| `repo delete ws --local-remotes` | refused, names `--force` | refused, names `--force` |
-| `repo delete ws --local-remotes --force` | deletes both | deletes both |
-| any of them with `--yes` | the same, not asked | the same, not asked |
+##### feat: the help is sorted and names its scopes
 
-##### feat: repo delete removes the local remotes alone
+The commands and each command's options are listed alphabetically, the `--scope` help is the one
+list of the scopes a command takes, and every repeatable option opens its help with "Repeatable:",
+each kept by a test over `Cli::command()`. `agent-data/code.md` says so. The README's command
+sections follow the help's order: `### check config` moves up into the `### check` group, first as
+its intro lists it, `### config` is cut to printing with one pointer to it, and `### Retired: the
+task commands` moves after the commands (wink, 2026-12-10).
 
-The remotes could only be deleted together with their workspace, and once the workspace was gone
-nothing said where they were. Now `--only-local-remotes` deletes the remotes and nothing else, and
-when the workspace is gone already either remotes flag finds them by name. Deleting a remote
-always needs `--force`, since a remote may be the only other copy of the work.
+What it changed:
 
-- With the workspace there, the remotes are the ones its `origin`s name. The workspace is left
-  with `origin`s that name nothing, which the plan says, and its unpushed work is no refusal,
-  since the workspace keeps it.
-- With the workspace gone, PATH is where it was. The remotes are looked for as `<name>.git` and
-  `<name>.agent-session.git`, the names `init --local-remotes` gives them, in the directory the
-  user config's `[default] local-remotes` names, or the one the flag names, `--local-remotes
-  <DIR>`.
-- The names are those two exactly, never a pattern, so `ws.old.git` is not taken for a remote of
-  `ws`. A path that is no bare repo is kept, and finding none removes nothing.
-- The two are deleted both or neither, wink's call: finding one alone removes nothing, and what
-  is there is removed by hand. A hand test showed why, `repo delete tx.agent-session
-  --local-remotes --force` fitting `tx`'s agent remote and nothing else.
-- `--local-remotes` with the workspace gone does the same as `--only-local-remotes`, wink's
-  expectation from a hand test: it finishes a delete whose first run kept the remotes.
-- Both flags take the directory as `init` does, `--local-remotes [DIR]`, wink's call over a
-  `--remotes-dir` flag of its own, which the rung first had.
-- With the workspace there, each `origin` must be in that directory, the flag's or the
-  configured one, or the delete is refused, naming the directory it is in. `--force` does not
-  get past it, and neither does naming no directory with none configured. So a remote somewhere
-  unexpected is never deleted, and a flag written before PATH, which takes PATH for its
-  directory, is refused in place of deleting the workspace the shell is in.
-- The location of a remote is its repo's `origin`, read from the repo. `.vc-config.md` holds no
-  remote's path.
-- Two `origin`s in two directories fit no one directory, so their remotes are not deleted by
-  this command, and are removed by hand.
+- `help_order` in `src/main.rs` sets every option and subcommand of the tree to one display order,
+  so clap's name sort decides, `help`, `-h`, and `-V` last, and hides each `--scope`'s possible
+  values, which an invalid value's error still lists.
+- `chid`, `desc`, `list`, and `show` name their scopes, and `check desc`'s `-h` names the three it
+  takes, its `--help` why `p` is refused.
+- The eleven repeatable options open with "Repeatable:", "Repeatable, each a paragraph:" for each
+  `--body`, and "Repeatable, or a comma-separated list" for `push -b` and `cycle close --join`.
+- `-V` and `-VV` answer under a command group, `repo -VV` among them, which clap refused for its
+  missing subcommand before our counted flag was read, since 0.87.0 at least (found by wink,
+  2026-12-10): the refusal is read again with clap's errors ignored and the version printed.
+- `-VV` and `version` no longer print the `jj-data` lines, which named backend types that are the
+  same for every repo vc-x1 can open, jj-lib exposing no format version (wink, 2026-12-10). A
+  mismatch still says why the gate refuses, `jj gate refuses: ...`, where `jj-data withheld` was,
+  and the retired `bot` wording goes with the lines.
+- Four tests over the tree keep the order, the scopes' help, the repeatable phrase, and `-V` under
+  every command group.
+- `agent-data/code.md` starts **vc-x1's command shape**, and the README's `check config` joins the
+  `check` group, `config` points at it, the task commands' section follows the commands, and an
+  example still passing `check anchors` a positional takes `--file`.
+- The entries **feat: the help lists in alphabetical order and names each command's scopes** and
+  **docs: a repeatable option's help opens by saying so** are deleted, done, the one question left
+  open, the bookmark and push scope defaults, its own entry, **Do bookmark's and push's scope
+  defaults agree**.
 
-What works, `ws` a workspace with local remotes in the configured directory:
+##### feat: a smoke validation, the quickest
 
-| Command | Workspace there | Workspace gone |
-|---|---|---|
-| `repo delete ws --only-local-remotes` | refused, names `--force` | refused, names `--force` |
-| `repo delete ws --only-local-remotes --force` | deletes the remotes, keeps the workspace | deletes the remotes found by name |
-| `repo delete ws --local-remotes --force` | deletes both | deletes the remotes found by name |
-| `repo delete ws --only-local-remotes --local-remotes` | refused, the two do not go together | the same |
-| either flag with `<DIR>`, the remotes in it | as the rows above | looks in DIR |
-| either flag, a remote not in the directory | refused, names the directory it is in | no remote found, nothing removed |
-| either flag, no directory named or configured | refused, names the directory to give | refused, asks for one |
+xtask's validation becomes three levels, each a subcommand, one always named, and each in a
+profile the command names, `dev` by default, as `build` and `install` take one: `cargo xtask
+validate smoke`, the few tests that start the binary, in under a second, at the end of a run of
+edits, `fast`, which runs the smoke first, and `full`, a closing running `full` then `full
+--release`, with `validate list` printing every command each runs. xtask's defaults become vc-x1's
+lists, so a workspace using xtask needs no validation settings of its own, and vc-x1's `Cargo.toml`
+sets none (wink, 2026-12-10).
 
-##### feat: repo delete by force, and the remotes alone closing
+What it changed:
 
-Closes the cycle: the acceptance check run and recorded, pass, and the solution rewritten as what
-was done. Two things the plan did not hold came from wink's hand tests and are in the second
-rung: the remotes' directory given to the flag and checked against each `origin`, and the
-remotes of a workspace gone removed both or neither.
+- `cargo xtask validate` takes a level, `smoke`, `fast`, or `full`, or `list`, bare printing its
+  help, and `--release` or `--profile NAME`, options of `validate` listed in its help, before the
+  level or after it, `list` showing the commands in the profile named, in place of `--smoke`,
+  `--fast`, none, and `--closing`, each named for what it checks. `--closing`'s dev and release
+  passes are `full` then `full --release`, and `install --release`'s refusal names the second. The
+  full level checks xtask's own version, and each level keeps the binary of its profile.
+- Each level's list is `validate-<level>`. The keys read before, `validate` and the `profiles`
+  table, are refused naming what replaced them, so a workspace that set one is not silently given
+  the default.
+- The defaults are vc-x1's lists: the smoke runs the test target `smoke`, `tests/smoke.rs`, when a
+  member has one, else nothing but the build, fast runs the smoke's list then `cargo test --bins`,
+  and full runs `cargo test -- --include-ignored`, an ignored test left out of the full validation
+  being a gap in it. A list set replaces its default whole.
+- `validate list` enumerates each level's commands as they will run in dev, the profile in each
+  and the build that keeps the binary last, under a line naming the lists the manifest sets and
+  one saying `--release` or `--profile NAME` runs the same commands in that profile, in place of
+  each list's source in parentheses.
+- vc-x1's `[workspace.metadata.xtask]` drops `validate`, `validate-fast`, and the profiles, keeping
+  `version-check` and its tasks, and holds the three lists' defaults commented out, with how to
+  change one, where they are changed (wink, 2026-12-10), and `tests/cli_smoke.rs` is
+  `tests/smoke.rs`.
+- `cargo xtask validate-fast`, a list's name typed as a task, is answered "did you mean `cargo
+  xtask validate fast`?", as is each level's key.
+- xtask's own code is optimized in dev, `[profile.dev.package.xtask] opt-level = 3`, since the hash
+  of the 338 MB debug binary validate keeps took about 1.2 seconds unoptimized: a smoke went from
+  1.8 seconds to 0.7, and `install`'s check of the hash gains the same (wink, 2026-12-10). A copy
+  of `xtask/` does not carry the root's profile, so xtask's README recommends it.
+- xtask is 0.4.0, a feature raising the minor, its README giving the levels, the defaults, the
+  smoke's use, and a section on a workspace's own lists, which `validate -h`'s opening names, "Your
+  own lists go in ./Cargo.toml: see xtask/README.md, Validation.", in place of a trailing paragraph,
+  its `--profile` defaulting to `dev` and `--release` its shorthand. vc-x1's README has the how-to,
+  **Your own validation lists** under its xtask section, beside the `Cargo.toml` that holds them,
+  citing xtask's README and code for the rest (wink, 2026-12-10). `CONTRIBUTING.md`'s tasks keep
+  their names, which `AGENTS.md` cites, each running its level, validate closing two commands, the
+  smoke's when the end of a run of edits, and its Agents section has the agent run the smoke then,
+  in the project's layer, so the agent-files and the family are unchanged. vc-x1's messages naming a
+  validation, the retired `vc-x1 validate`'s refusal among them, name the level, and the Rust
+  starter's tasks gain the smoke and the closing.
+- `install -h`, `build -h`, and `run -h` read as `validate -h` does, `--release` the shorthand and
+  `--profile <PROFILE>` defaulting to `dev`, `--bin` a binary target as cargo's `--bin` names it,
+  which picks what is copied, not its name. install's opening names the copy with the options'
+  placeholders, "As <NAME>-<PROFILE>, or <NAME> for release, into <DIR>, ~/.cargo/bin by default.",
+  and `--help` keeps it above the long text (wink, 2026-12-10).
+
+##### feat: install names its copy
+
+`cargo xtask install` takes a name for the copy, for this run alone, so a release build is
+installed beside the stable binary without replacing it or changing `install-names`.
+
+What it changed:
+
+- `--dst-name DST_NAME` names the copy, `cargo xtask install --release --dst-name vc-x1-rel`
+  placing the release build the latest validation kept as `~/.cargo/bin/vc-x1-rel`. The name was
+  chosen over `--name`, which reads as `--bin`'s `NAME`, and `--dst`, which reads as a path beside
+  `--dir` (wink, 2026-12-10).
+- It is a file name, the platform's executable suffix added when absent, and a path, an empty name,
+  `.`, or `..` is refused naming `--dir`, which keeps the directory.
+- install's opening names it first, "As <DST_NAME>, else <NAME>-<PROFILE>, <NAME> for release, into
+  <DIR>, ~/.cargo/bin by default.", and xtask's README gives it a bullet. xtask stays 0.4.0, the
+  cycle's raise, since no copy of 0.4.0 is published yet.
+- `README.md`'s Install vc-x1 gives the tasks' route beside `cargo install`, a tested release build,
+  one beside the installed binary by `--dst-name`, and the dev build, and Updating points at it, so
+  a user who clones vc-x1 to run it finds them, not a contributor alone (wink, 2026-12-10).
+- Whether each rung validates and installs a release build is a cycle of its own, the per-rung
+  flow's, this rung giving it the name to install under.
+
+##### fix: check anchors pairs a wrapped code span
+
+The code spans are paired across a paragraph's lines, so a wrapped span hides no citation and
+invents none, and a heading's code span keeps its text in the slug.
+
+What it changed:
+
+- Backticks pair as CommonMark pairs them: a run of N opens a span closed by the next run of
+  exactly N, on the same line or a later one of the paragraph, a run with no closer is text, and
+  `` \` `` outside a span is text. A paragraph ends at a blank line, a fence, or a line that starts
+  a block: a heading, a list item, a quote, a break, a table row, or an HTML block that interrupts
+  a paragraph, `<dir` among them.
+- A span still open where a block starts is cut, markdown rendering its backtick as text, and is
+  a finding naming both lines, "keep the span on one line". It was the next rung's, and came here
+  since the pairing finds it.
+- A heading is slugged from its own text, a code span's text kept and its backticks dropped, as
+  GitHub's anchor has it, so a link to such a heading resolves.
+- Over the work-repo, the two false "defined but never cited", `por-dual-parity-audit.md:1194` and
+  `vc-config-model.md:147`, are gone, and four cut spans are found, each real: the opening's
+  `` `TODO.md > `` before a `## In Progress` line in `agent-data/cycle-model.md` and
+  `notes/messages/agent-files-proposal-0827.md`, a missing backtick in `por-dual-parity-audit.md`,
+  and bug 15's escaped backticks in a span in `notes/bugs.md`, which a span does not honor. The
+  next rung fixes them.
+- **validate-anchors misses a citation after a wrapped code span** is deleted, **validate-anchors
+  has four known issues** keeps its other two as **check anchors has two known issues**, and bugs
+  15 and 19 are marked fixed.
+
+##### refactor: check anchors is check markdown
+
+The command checks a markdown record's links, citations, duplicate anchors, and code spans, more
+than anchors, so it is `vc-x1 check markdown`, and its config table, new in the next rung, is
+`[check.markdown]`, a table following its command's name. `check anchors` is dropped with no
+refusal, nothing typing it: across the family's workspaces it is named only in the agent-files' own
+sentences, `agent-data/prose.md` and `agent-data/rationale.md`, which this rung updates and an
+adopter takes with its next `agent-files copy` (wink, 2026-12-11). The README, CONTRIBUTING, and the
+Todo entries naming it follow. Its last line, `error: N anchor problem(s) found`, becomes the
+summary's opening, `check markdown: N issue(s) found, ...`, plain output: each finding is a `warn:`,
+and an `error:` is for the command failing, not for what it found, the exit status still 1 (wink,
+2026-12-11).
+
+What it changed:
+
+- `vc-x1 check markdown` is the command, its module `check::markdown`, and `check anchors` is gone,
+  clap's unrecognized subcommand answering, a test keeping it so.
+- The help, the module doc, and README's section, retitled **check markdown**, name the four checks,
+  the code spans among them, and the README's sample output is a run of today's.
+- The summary opens with the count, `check markdown: N issue(s) found, 73 files, ...`, its `N
+  failed` dropped, plain output, and the exit status 1, the `error:` line gone (wink, 2026-12-11). A
+  subcommand returns `Reported`, a marker meaning its findings and summary are already printed,
+  and the dispatcher exits non-zero logging nothing more, where any other error is still `error:`.
+- `agent-data/prose.md` and `agent-data/rationale.md`, the Rust-less starter's tasks, and the open
+  Todo entries name `check markdown`, the two entries about it retitled, **check markdown has two
+  known issues** and **check markdown passes on vc-x1's own tree**. `--file` stays until the next
+  rung.
+
+##### docs: the dev build is installed before the review
+
+The per-rung flow's step 4 says to install the working copy's build, `install --build`, before
+"please review the diff", so the reviewer's `vc-x1-dev` runs the diff's code. It is stated only in
+`agent-data/rationale.md`, which the agent reads when changing a rule, not when following one, so
+rungs 4 to 6 of this cycle were reviewed on the previous rung's build. A rule lives in the rules,
+`AGENTS.md`, and its why in the rationale (wink, 2026-12-11).
+
+What it changed:
+
+- `CONTRIBUTING.md`'s tasks gain **install review**, `cargo xtask install --build`, the working
+  copy's build installed as `vc-x1-dev`, untested, before a diff is read, and the Rust starter's
+  tasks gain it too, so an adopter's `CONTRIBUTING.md` names it.
+- `AGENTS.md`'s step 4 runs it after the format task and validate fast when the rung changes the
+  artifact, and again after a change the read asks for, step 6 gives it to a fix waiting in `@`,
+  and the multi-step recipe lists it, the agent-files citing the task by name as they cite the
+  others.
+- The rationale keeps the why, unchanged.
+- `rung commit`'s one line, `-h`'s and `rung -h`'s, is "Commit the current rung: its heading is
+  the commit's title", the `(current)` marker left to `--help` (wink, 2026-12-11).
+- Its `--title` says what it does, "With no cycle in progress, commit the work @ under this title,
+  onto the bookmark on @- or the one --bookmark names", where it said a bookmark was made for it,
+  which only `--bookmark` does, and `--body` says it is required, the opening's aside (wink,
+  2026-12-11).
+
+##### refactor: xtask's defaults are a TOML file
+
+xtask's built-in validation lists move from Rust constants in `xtask/src/workspace.rs` to
+`xtask/defaults.toml`, compiled in, written as a project's `Cargo.toml` writes them under
+`[workspace.metadata.xtask]`, so the defaults have one source a reader takes in without the code
+and a project copies a level from to change it. The project's lists stay in its `Cargo.toml`, a
+list given replacing the default whole. vc-x1's commented copy of the defaults in `Cargo.toml`, a
+second copy nothing keeps in step, becomes a pointer to the file, and the README and `validate -h`
+name it (wink, 2026-12-11). A personal layer between them is a Todo, **feat: validation defaults
+of your own, for every project**.
+
+What it changed:
+
+- `xtask/defaults.toml` holds the three lists under `[workspace.metadata.xtask]`, each level with
+  a comment saying when it runs, and xtask reads it by `include_str!`, parsed once, through the
+  same check a workspace's list gets, the constants `FULL` and `FAST` gone. `SMOKE_TEST` stays,
+  the test target whose presence uses the smoke's default.
+- Tests parse the compiled-in file, each level's list as it was, and refuse a file missing a level
+  or giving a bad list, so a malformed `defaults.toml` fails the validation, not a run.
+- `validate -h` opens "Defaults: xtask/defaults.toml. Your own: ./Cargo.toml, see
+  xtask/README.md.", and `validate list`'s first line names the file for the levels not set.
+- vc-x1's `Cargo.toml` drops its commented copy of the lists, saying where they are and how a
+  level is changed, and both READMEs point at the file, a change starting by copying a level from
+  it. xtask stays 0.4.0, the cycle's raise.
+- The file is the workspace's, not xtask's alone: `xtask copy` brings it as a base, and a workspace
+  may change it, as it may any of `xtask/`, one holding C code building and testing that too (wink,
+  2026-12-11).
+
+##### fix: check markdown reads the tracked files
+
+The default set is the work-repo's tracked `.md` files, not a walk of the directory, so an ignored
+file, `.fixtures/` and `tmp-durable/`, and the agent repo wherever `.vc-config.md` puts it, are
+out, as the help says. The files skipped are the workspace's to name, `[check.markdown] skip` in
+`.vc-config.md`, paths from the workspace root, a trailing `/` a directory, in place of the names
+compiled in, `chores` and `done.md` matched at any depth. vc-x1's config sets `notes/chores/` and
+`notes/done.md`, its frozen history, and with no table nothing is skipped (wink, 2026-12-11).
+The files are named by positional paths in place of `--file`, so a shell's glob works,
+`notes/chores/*`, and a directory is walked for its `.md`, `notes/chores`. A path named is checked
+whatever is ignored or skipped, which is how frozen history is read, and only the default set
+filters (wink, 2026-12-11).
+A fence closes as CommonMark closes it, on a line of its opening character, at least as long, with
+nothing after it, `~~~` a fence too, in both readers: `check markdown`, which toggled at any three
+backticks, so a `toml` example inside a ````` ````markdown ````` fence read its lines as prose, and
+`src/md_fence.rs`, the config reader, which closed the outer fence at the example's end, so the
+`toml` fence after it was swallowed and its settings silently dropped. `check markdown` uses
+`md_fence.rs`'s rule, one copy, each reader with a test of a nested example (wink, 2026-12-11).
+
+- The default set is `jj`'s file list of the work `@`, its `.md`, less `check.markdown.skip`, a new
+  `str-list` key in `vc-config.md`, the model regenerated, and vc-x1's `.vc-config.md` sets
+  `notes/chores/` and `notes/done.md`. The names compiled in are gone.
+- `check markdown [PATH]...` takes files and directories, a directory walked for its `.md`, `.jj`
+  and `.git` aside, nothing skipped for a path named, and `--file` is gone. The help and README's
+  section say so, README showing the table.
+- `md_fence.rs` gives `fence_open` and `fence_closes`, CommonMark's rule, backticks or tildes, a
+  closing at least as long with nothing after it, and both readers use them, each with a test of a
+  `toml` example inside a longer fence.
+- Over the work-repo the check finds 5 issues, the cut spans and duplicate `#summary` the next rung
+  fixes, `.fixtures/`'s duplicate `#todo` gone with the untracked files.
+
+##### docs: a code span stays on one line
+
+`agent-data/prose.md` states it beside the link rule, `check markdown` counts the spans that wrap,
+a style count as for links, and the four cut spans found by **fix: check anchors pairs a wrapped
+code span** are fixed, and one of `por-dual-parity-audit.md`'s two `## Summary` headings is
+renamed, so `check markdown` over the work-repo finds nothing (wink, 2026-12-11).
+
+- `agent-data/prose.md`'s Line widths states it, a code span on one line, a cut span a failure and
+  a wrapped one a style count, its why in `rationale.md`.
+- `check markdown` counts a span whose backticks are on two lines, on its closing line, `-v`
+  naming each, and the summary reads `54 link(s) and 192 code span(s) span a line`.
+- The four cut spans are fixed, two of them having rendered a phantom `## In Progress` heading,
+  and `por-dual-parity-audit.md`'s second `### Summary` is **Commonality summary**, so the check
+  over the work-repo finds 0 issues.
+
+##### fix: two refusals read right, size skips custom.md
+
+`cycle ladder`'s refusal says "matches", `install --dir`'s names `mkdir -p <DIR>`, and
+`agent-files size` and `notes/agent-files-size.md` leave `custom.md` out.
+
+- `cycle ladder` refuses a stray commit with its verb agreeing, "a commit's title ... matches no
+  rung", "2 commits' titles ... match", with a test.
+- `cargo xtask install --dir` refuses a missing directory naming the way on, "make it with
+  `mkdir -p <DIR>`, or name another --dir", still making nothing.
+- `agent-files size` counts `AGENTS.md` and `agent-data/*.md`, `custom.md` left out as one
+  workspace's file, its older numbers kept in the table until they slide out, and
+  `notes/agent-files-size.md` says so, rows before it having counted it. The three Todo entries
+  are closed.
+- `agent-files size` with the leftmost column's label, the same version counted again, takes that
+  column anew in place rather than warning and sliding in a second, a column being a version, and
+  says "column v0.3.1 matches the current count, nothing to change" when it holds the count already.
+  The listing shows each file's number in the table's leftmost column beside its current count, so
+  what a write changes reads from the two, the table itself no longer printed, and the hint says
+  "update column v0.3.1", a new version's "add column v0.3.2" (wink, 2026-12-11).
+- The log's wrap to the terminal's width keeps a line that fits as written: it rejoined every
+  line's words with single spaces, so a listing's aligned columns collapsed on a terminal and only
+  there, piped output being unwrapped. A line too wide is still broken between words.
+
+##### docs: the stale Todo entries are closed
+
+The four entries whose subject is gone are deleted, each named in this subsection with why.
+
+- **The validate family: umbrella, runner, and `validate-work`**: the runner is
+  `cargo xtask validate`, its levels by name, the install the release task the Land's step names,
+  and the at-rest checks are the `vc-x1 check` family. What the entry left open, a bare `check`
+  running every check and a `check work` of the work side at rest, has no Todo of its own, filed
+  again when wanted.
+- **sync follow-up: extract `move-bookmark` command**: `vc-x1 bookmark move` is it.
+- **sync follow-up: retire `--check`, revisit push's auto-rollback**: `sync --check` is refused as
+  an unexpected argument. Push's rollback by `jj op restore` stays, the entry's own word being to
+  revisit it only on a case where the hidden evidence mattered, and none came.
+- **`vc-x1 validate --full`: accept the default by name**: `vc-x1 validate` is retired to
+  `cargo xtask validate full`, every level named.
+
+##### chore: retirements, help, and code spans closing
+
+Closing out the cycle.
+
+- Acceptance check: passed. `vc-x1 --help` is sorted, its test over `Cli::command()` in validate
+  full. `check anchors`, `validate`, and `agent-files-size` are refused. `check markdown` over the
+  work-repo finds 0 issues, its tests covering a cut span and a citation after a wrapped one.
+  `cargo xtask validate full --release` and `cargo xtask rehearse` pass.
+- The agent-files version is `v0.3.2`, the marker renamed, wink's call: the set changed in
+  `AGENTS.md`, `code.md`, `prose.md`, and `rationale.md` outside a proposal cycle, and one label
+  names one set. `AGENTS.md`'s "until v0.3.2 retires it" reads "until the cycle that retires it",
+  and `CONTRIBUTING.md` names `v0.3.2` and what it changes.
+- `notes/agent-files-size.md` gains the cycle's row and the table's `v0.3.2` column.
 
 # References
 

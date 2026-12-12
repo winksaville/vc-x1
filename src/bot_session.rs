@@ -41,10 +41,6 @@ pub struct BotSessionArgs {
     #[arg(value_name = "FILE")]
     pub file: PathBuf,
 
-    /// Retired: the file, now the positional FILE, refused naming it.
-    #[arg(long = "file", value_name = "RETIRED", hide = true)]
-    pub retired_file: Option<PathBuf>,
-
     /// List the trailing summary line [default: on]
     #[arg(
         long,
@@ -387,14 +383,8 @@ impl TryFrom<&BotSessionArgs> for BotSessionParams {
     type Error = String;
 
     /// Convert clap-derived `BotSessionArgs` into the flat
-    /// `BotSessionParams`, and fails on the retired `--file` or a
-    /// malformed `--lines` spec.
+    /// `BotSessionParams`, and fails on a malformed `--lines` spec.
     fn try_from(a: &BotSessionArgs) -> Result<Self, String> {
-        crate::options_flags::retired_flag::refuse_any(
-            "agent-session",
-            &[("--file", a.retired_file.is_some())],
-            "FILE",
-        )?;
         let file = &a.file;
         let lines = match &a.lines {
             Some(s) => Some(parse_lines_spec(s)?),

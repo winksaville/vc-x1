@@ -13,14 +13,48 @@
 //! intra-doc links, which would not resolve on the build-script
 //! side.
 
-/// What the filter is inside of, line by line.
-enum Fence {
+/// A fence's opening line: its character, backtick or tilde, the run's
+/// length, and the info string after it, `toml` for a config fence.
+pub struct Opener<'a> {
+    pub ch: char,
+    pub len: usize,
+    pub info: &'a str,
+}
+
+/// The fence a line opens, if any, as CommonMark reads it: a run of at
+/// least three backticks or three tildes, a backtick fence's info
+/// string holding no backtick. The line's indent is ignored, so a
+/// fence in a list item opens as well.
+pub fn fence_open(line: &str) -> Option<Opener<'_>> {
+    let t = line.trim_start();
+    let ch = t.chars().next().filter(|c| *c == '`' || *c == '~')?;
+    let len = t.chars().take_while(|c| *c == ch).count();
+    let info = &t[len..];
+    (len >= 3 && !(ch == '`' && info.contains('`'))).then_some(Opener {
+        ch,
+        len,
+        info: info.trim(),
+    })
+}
+
+/// Whether `line` closes the fence `open` opened: a run of its
+/// character at least as long, with nothing after it but whitespace,
+/// so a shorter fence inside, an example's, is the fence's content.
+pub fn fence_closes(line: &str, open: &Opener<'_>) -> bool {
+    let t = line.trim_start();
+    let len = t.chars().take_while(|c| *c == open.ch).count();
+    len >= open.len && t[len..].trim().is_empty()
+}
+
+/// What the filter is inside of, line by line, a fence remembering its
+/// opening so only a matching line closes it.
+enum Fence<'a> {
     /// Outside any fence: prose, blanked.
     None,
     /// Inside a ```toml fence: lines pass through.
-    Toml,
+    Toml(Opener<'a>),
     /// Inside any other fence (illustration idiom): blanked.
-    Other,
+    Other(Opener<'a>),
 }
 
 /// Extract the TOML a config markdown document carries.
@@ -38,27 +72,26 @@ pub fn md_to_toml(content: &str) -> Result<String, String> {
     let mut opened_at = 0usize;
     let mut out = String::with_capacity(content.len());
     for (idx, line) in content.lines().enumerate() {
-        let trimmed = line.trim_start();
-        match state {
+        match &state {
             Fence::None => {
-                if let Some(info) = trimmed.strip_prefix("```") {
-                    state = if info.trim() == "toml" {
-                        Fence::Toml
+                if let Some(open) = fence_open(line) {
+                    state = if open.info == "toml" {
+                        Fence::Toml(open)
                     } else {
-                        Fence::Other
+                        Fence::Other(open)
                     };
                     opened_at = idx + 1;
                 }
             }
-            Fence::Toml => {
-                if is_fence_close(trimmed) {
+            Fence::Toml(open) => {
+                if fence_closes(line, open) {
                     state = Fence::None;
                 } else {
                     out.push_str(line);
                 }
             }
-            Fence::Other => {
-                if is_fence_close(trimmed) {
+            Fence::Other(open) => {
+                if fence_closes(line, open) {
                     state = Fence::None;
                 }
             }
@@ -70,12 +103,4 @@ pub fn md_to_toml(content: &str) -> Result<String, String> {
     } else {
         Err(format!("unclosed fence opened at line {opened_at}"))
     }
-}
-
-/// True when a (trim_start'ed) line closes a fence: backticks with
-/// nothing but whitespace after them.
-fn is_fence_close(trimmed: &str) -> bool {
-    trimmed
-        .strip_prefix("```")
-        .is_some_and(|rest| rest.trim().is_empty())
 }
