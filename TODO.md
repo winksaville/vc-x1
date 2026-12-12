@@ -25,7 +25,107 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### feat: init writes the config a table at a time
+
+#### Problem
+
+`vc-x1 init` writes `.vc-config.md` as one large `toml` fence, `[repos]` active and every other key
+commented inside it, so a reader scrolls a block of TOML comments to find a setting, and a key's
+documentation is a URL to copy out of a comment, since a link inside a fence is text.
+
+#### Solution
+
+A generated `.vc-config.md` is an entry per table, the table's heading, each key's doc with its
+default and a clickable reference under it, then a `toml` fence of the table's own. Each side's
+file offers the keys that side may hold and no other. An entry reads:
+
+    ## [squash-push]
+
+    yes: Default for squash-push: act without asking once the precheck found work
+      - default: true
+      - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
+
+    ```toml
+    [squash-push]
+    # yes = true
+    ```
+
+#### Acceptance check
+
+- `vc-x1-dev init` makes a dual workspace and a plain repo in a scratch directory, and each of the
+  three `.vc-config.md` files holds one entry per table of the shape above, with no TOML comment
+  but the commented keys.
+- `vc-x1-dev check config` in each reports no finding, every reference in the files among the links
+  it checks, and reports none again with every commented key uncommented.
+- A key uncommented in place, `col-width` in the work side's, is the value `agent-session` uses.
+- wink reads a generated file rendered in Zed, the doc, the default, and the reference on lines of
+  their own and the reference a link that opens the key's section.
+
+#### Deliberation
+
+- An entry per table, not per key: TOML refuses a table declared twice, so two fences each opening
+  `[agent-files.copy]`, its `dir` and its `custom`, would not parse.
+  - Each fence opens with its table's header, so a key uncommented captures nothing of another
+    table, and no fence is empty, which was the reason for one fence in the comment on
+    `render_vc_config`.
+- Doc line, then a list: the doc is a line of its own, the default and the reference a list under
+  it, indented at most three spaces, so it starts a list rather than continuing the paragraph,
+  which would run the lines together when rendered (wink, 2026-12-11).
+  - A table's second key is parted from the first by a blank line, or its doc would continue the
+    first's last list item.
+- A reference is a link: rendered and clickable, in the prose, to the key's entry in
+  `vc-config.md`, never a URL to copy (wink, 2026-12-11). The URL is the schema's `reference`,
+  which `build.rs` derives, and a test checks each anchor is a heading of `vc-config.md`.
+- No "used by" line: the doc says it, "Default for squash-push: ...".
+  - The Todo's reason, that the schema does not record what reads a key, is wrong: it does, as
+    `used_by`, which the TOML comments print today and `vc-x1 config` keeps printing. Leaving it
+    out is a choice, and one line to reverse.
+- `[repos]` and `[remote]` take the same shape: active tables, their values filled in by `init`, so
+  their entries carry the doc and the reference and no default, having none. The header comments
+  that explained them go, the docs saying the same.
+- Tables with no default stay out: `[family]`, `[version]`, and the others have no value to offer,
+  as now, and the intro points to `vc-config-model.md`, which shows every table.
+- The model keeps its shape: `vc-config-model.md` lists a bullet per key, its links numbered under
+  `# References`, the compact form a hand-written config uses. `init` shares the grouping of keys
+  into tables, now a test-only function in `src/config_md.rs`, and not the bullets. The
+  alternative is one renderer and the model in the new shape too, longer by two lines a key.
+- The side's own keys, a rung of its own: `init` renders a key for both sides when either may hold
+  it, so the agent-repo's file offers `[agent-session]` and `[agent-files.*]`, the work side's
+  alone, and a key uncommented there is what `check config` reports as a finding. Found while
+  planning, and first, so the new entries are made from the right keys.
+- Delegated: the cycle runs on the agent's own (wink, 2026-12-11, "permission to complete the cycle
+  on your own"), and **feat: install places a validated dirty dev build** after it.
+  - Covered: each rung's reviews and approvals, the draft pushes, the closing, and the Land on
+    `main` with its publish, a run of delegated cycles landing each before the next opens.
+  - Not covered: install release, a forced push, and a deviation from the plan, each wink's.
+  - The acceptance check's read in Zed is wink's and cannot be delegated, so the agent renders the
+    file as HTML and checks that, and the closing says the read in Zed is not made.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: init writes the config a table at a time opening
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### fix: init offers each side its own keys
+
+`init` writes the agent-repo's config with keys only the work side may hold. Filter the optional
+keys by the side the file is for, with the tests `check config` uses, `in_work_side` and
+`in_bot_side`, and test that every key a role's file offers is one that side accepts.
+
+##### feat: init's config is an entry per table
+
+Replace the one fence with the entries, the intro saying the fences, plural, are the configuration.
+Tests parse each role's file through the carrier, as written and with every key uncommented, and
+check each reference is a heading of `vc-config.md`. The README's account of what `init` writes
+follows.
+
+##### feat: init writes the config a table at a time closing
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -94,45 +194,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### feat: init writes the config a table at a time
-
-(wink + agent, 2026-12-11, from **chore: retirements, help, and code spans**.) `vc-x1 init` writes
-`.vc-config.md` as one large `toml` fence, `[repos]` and every other key commented inside it, so a
-reader scrolls a block of TOML comments to find a setting and its documentation is a link away.
-The reader already joins every `toml` fence in document order (`src/config_md.rs`), so the file
-can be an entry per table, each its prose and then its own fence.
-
-- An entry per table, not per key: TOML refuses a table declared twice, so two fences each
-  opening `[agent-files.copy]`, its `dir` and its `custom`, would not parse, commented keys or not.
-  Each fence opens with its table's header, so a key uncommented captures nothing of another table.
-- Each entry: the table as a heading, then per key its one-line doc, a line of its own, and under
-  it a list, its default and its reference, then the fence, the header and the keys commented. The
-  list is indented at most three spaces past the doc line, so it starts a list rather than
-  continuing the paragraph, which would run the lines together when rendered (wink, 2026-12-11):
-
-  ## [squash-push]
-
-  yes: Default for squash-push: act without asking once the precheck found work
-    - default: true
-    - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
-
-  ```toml
-  [squash-push]
-  # yes = true
-  ```
-
-- Each reference is a clickable markdown link, rendered, that takes the reader to the key's entry
-  in `vc-config.md`, never a URL to copy and paste, so it sits in the prose, since a link inside a
-  fence is text. Its target is `blob/HEAD/vc-config.md#<anchor>`, the base `VC_X1_REFERENCE_BASE`
-  the help's links use, and a test checks each anchor is a heading of `vc-config.md`, as
-  `check config` resolves a config's `vc-config.md#<anchor>` links (wink, 2026-12-11).
-- The layout is `vc-config-model.md`'s, a fence per table, so `init` reuses its renderer, and the
-  intro says the fences, plural, are the configuration. The comment on `render_vc_config` that
-  chose one fence, "a document of empty fences", goes: no fence is empty, each holding its header.
-- A "used by" line is left out: the schema records each key's doc and reference, not the commands
-  reading it, and the doc says it, "Default for squash-push: ...".
-- A test parses a generated file of each role, the carrier reading it as the one-fence file was.
-
 ### feat: install places a validated dirty dev build
 
 (wink + agent, 2026-12-10, from the rehearsal of **refactor: the retired arguments are dropped**,
@@ -184,6 +245,18 @@ from 0.48 jj does not: `jj bookmark set` and `move` make the move with a warning
   two a change to the agent-files.
 - The tests and `scripts/cycle-rehearsal.sh` pass `--allow-backwards` to `jj` in eight places,
   each dropped before jj removes the flag.
+
+### fix: the record reads a fence by its length
+
+(agent, 2026-12-11, from planning **feat: init writes the config a table at a time**.) `prose_lines`
+in `src/cycle/record.rs` flips in or out of a fence at any line starting with three backticks, so a
+four-backtick fence showing a `toml` one is read as closed at the inner fence, and a `# key = value`
+in it as a heading ending the section: `cycle ladder` refused a record whose `#### Rungs` was there,
+"has no `#### Rungs` heading to read its rungs from".
+
+- `src/md_fence.rs` has `fence_open` and `fence_closes`, which read a fence by its character and its
+  length, and `check markdown` uses them. The record does too, and its test holds a nested fence.
+- The way past until then is an indented code block.
 
 ### fix: check desc refuses every commit made before a remote moved
 
@@ -4963,450 +5036,6 @@ own directory) are separate traversals over the same three values today, and fou
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### chore: retirements, help, and code spans
-
-#### Problem
-
-(wink + agent, 2026-12-10.) Cleanup has piled up in `## Todo`, each entry small and none worth a
-cycle alone:
-
-- Retired arguments are kept hidden so each is refused naming its replacement, and clap's
-  completion offers a hidden one, **Drop the retired flags, subcommands, and positionals**.
-  `vc-x1 config` still tells the reader to run the retired `config --validate`, **feat: `vc-x1
-  config` says run the retired `--validate`**, and `family.messages` is a key nothing reads,
-  **chore: family.messages is retired**.
-- `vc-x1 --help` lists the commands in the order they were added and each command its options in
-  field order, and the `--scope` help is said twice, **feat: the help lists in alphabetical order
-  and names each command's scopes**. A repeatable option says so at the end of its help, in three
-  wordings, **docs: a repeatable option's help opens by saying so**.
-- A code span wrapped onto a second line broke `TODO.md`'s `## Closed` in Zed and on GitHub: its
-  second line began `<DIR>`, and `<dir` opens an HTML block, which ends the paragraph mid-span.
-  `check anchors` pairs backticks a line at a time, so a wrapped span reads inverted, its code as
-  prose and the prose after it as code, **validate-anchors misses a citation after a wrapped code
-  span** and a bullet of **validate-anchors has four known issues**.
-- Two refusals read wrong: `cycle ladder`'s "match no rung", **fix: cycle ladder's refusal says
-  "matches"**, and `install --dir`'s, which names no way on, **fix: install --dir's refusal says
-  to make the directory**. `agent-files size` counts `custom.md`, one workspace's file, **feat:
-  agent-files-size should exclude custom.md**.
-- Entries whose subject is gone: **sync follow-up: extract `move-bookmark` command**, `bookmark
-  move` being it, **sync follow-up: retire `--check`, revisit push's auto-rollback**, the alias
-  gone, **`vc-x1 validate --full`: accept the default by name** and **The validate family:
-  umbrella, runner, and `validate-work`**, `validate` now an xtask.
-
-#### Solution
-
-A ladder of twelve work rungs, one per group, each deleting the `## Todo` entries it finished, four
-of them grown in flight (wink, 2026-12-10 and 11):
-
-- Retired arguments dropped, and the help sorted by name with each command's scopes named.
-- `cargo xtask validate smoke`, the quickest level, and `cargo xtask install --dst-name`, the
-  install's copy named, its help saying what it installs and where.
-- `check anchors` is `check markdown`: code spans paired as CommonMark pairs them, a cut span a
-  finding, fences closed by CommonMark's rule in it and the config reader both, the default set the
-  tracked `.md` less `[check.markdown] skip`, positional paths, and 0 issues over the work-repo.
-- The per-rung flow installs the dev build before a diff is read, `install review`, a rule in
-  `AGENTS.md`.
-- xtask's default validation lists are `xtask/defaults.toml`, a base a workspace may change.
-- A code span stays on one line, `prose.md`'s rule, and the four cut spans are fixed.
-- Two refusals read right, `agent-files size` leaves `custom.md` out and updates a version's
-  column in place, and the log's wrap keeps a line that fits as written.
-- Four stale Todo entries are closed.
-- The agent-files version is `v0.3.2`, the set having changed outside a proposal cycle.
-
-#### Acceptance check
-
-- `vc-x1 --help` lists the commands alphabetically, and a test over `Cli::command()` keeps the
-  order, the options' order, and the repeatable phrase.
-- Each retired spelling typed gets clap's "unrecognized subcommand" or "unexpected argument", and
-  `rg` for the retired names over `src/`, `README.md`, and `CONTRIBUTING.md` finds only what the
-  rung keeps on purpose.
-- `vc-x1 check markdown`, `check anchors` until this cycle, over the work-repo fails on a code
-  span whose continuation line opens a block, and finds a citation after a wrapped span, each with
-  a test, and once the found spans are fixed it finds nothing.
-- `cargo xtask validate full --release` and `cargo xtask rehearse` pass.
-
-#### Deliberation
-
-- **The task-command refusals**: the Drop entry runs "once the members have adopted v0.3.1", the
-  Waiting entry **The plain `vc-x1` is installed at 0.85.48 or later** its condition, and the
-  condition is not met (2026-12-10): iiac-perf and zc-ring-x1 hold `[validate]` and name `vc-x1
-  validate`, io-uring-x1 holds `[build]`, `[install]`, and `[profile.*]` and names `vc-x1
-  install`. Their refusals of `validate`, `build`, `install`, and `run` are what a member reads
-  while it migrates. They stay, wink's call (2026-12-10): the members adopt after this cycle, and
-  the four refusals are dropped after that, the Drop entry kept for them alone.
-- **The code-span rule is an agent-file change**: `agent-data/prose.md` gains it beside the link
-  rule, a local experiment until it is proposed. So is `agent-data/code.md`'s new section
-  **vc-x1's command shape**, vc-x1's alone. The version was bumped at the closing anyway, to
-  `v0.3.2`, so one label names one set, and the dev build installed before a review and the rename
-  to `check markdown` changed it too (wink, 2026-12-11).
-- **The help's order is one setting over the tree**: clap sorts by a display order, then by name,
-  and the derive numbers each in declaration order. Building the tree first and ranking each
-  command's options broke `--help` two levels down, clap's flag index left stale by a `mut_arg`
-  after the build, so every option and subcommand gets the same order, 0, and the name decides,
-  the `-h` and `help` clap adds keeping its default, last.
-- **A wrapped span is legal CommonMark**: hundreds render, the newline read as a space. Only a
-  continuation line that opens a block breaks one, a type-6 HTML tag name (`<dir`, `<div`, `<p`,
-  `<table`, `<ul`, `<li`, ...), `#`, `>`, a list marker, or a fence. So the rule is one line, a style
-  like the link rule's, the check counting the spans that wrap, and it fails only on a break. The
-  existing wraps re-wrap when touched, no mass sweep.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### chore: retirements, help, and code spans opening
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### refactor: the retired arguments are dropped
-
-Every retired subcommand, flag, positional, and `--scope bot` goes with its refusal, its tests, and
-what the help, the README, and `CONTRIBUTING.md` say of it, by the Drop entry's searches, except the
-refusals of `validate`, `build`, `install`, and `run`, kept until the members adopt. `config`'s
-header names `check config`, and `family.messages` leaves the schema, the docs, and `.vc-config.md`.
-
-What it changed, a typed retired spelling now getting clap's own error:
-
-- Subcommands: `bot-session`, the six `validate-<what>` names, `move-bookmark`, `delete-bookmark`,
-  `open`, and `land`, with `check::retired_name`.
-- Flags: `init --por` and `--target`, `config --validate`, `merge --target` and `--from`, `clone
-  --from`, `lookup --line`, `agent-session --file`, `cycle plan start --title`, `commit --opening`,
-  `--closing`, and `--land`, and `bookmark delete --skip`, with `options_flags/retired_flag.rs`.
-- Positionals: every hidden `RETIRED` one, the rev and count pair of `list`, `desc`, `chid`, and
-  `show` among them, with `options_flags/retired_positional.rs`. `trailers` takes a required
-  subcommand, its swallowed tail gone, and `init`'s TARGET is a plain required positional.
-- `--scope bot`, `bot` now an unrecognized form like any other.
-- The task commands and their `-dev` forms stay, refused naming `cargo xtask`, and the Todo entry
-  is cut to them, **Drop the retired task commands**.
-- `family.messages` goes from `vc-config.md`, its model regenerated, the README, and
-  `.vc-config.md`. A config still holding it gets `check config`'s unknown-key finding.
-- Every help text and README sentence describing a refusal goes, and the README's `-s work,bot`
-  examples, already refused, read `work,agent`. `config`'s header and four comments name `check
-  config`.
-- The entries **feat: `vc-x1 config` says run the retired `--validate`** and **chore:
-  family.messages is retired** are deleted, done.
-
-##### feat: the help is sorted and names its scopes
-
-The commands and each command's options are listed alphabetically, the `--scope` help is the one
-list of the scopes a command takes, and every repeatable option opens its help with "Repeatable:",
-each kept by a test over `Cli::command()`. `agent-data/code.md` says so. The README's command
-sections follow the help's order: `### check config` moves up into the `### check` group, first as
-its intro lists it, `### config` is cut to printing with one pointer to it, and `### Retired: the
-task commands` moves after the commands (wink, 2026-12-10).
-
-What it changed:
-
-- `help_order` in `src/main.rs` sets every option and subcommand of the tree to one display order,
-  so clap's name sort decides, `help`, `-h`, and `-V` last, and hides each `--scope`'s possible
-  values, which an invalid value's error still lists.
-- `chid`, `desc`, `list`, and `show` name their scopes, and `check desc`'s `-h` names the three it
-  takes, its `--help` why `p` is refused.
-- The eleven repeatable options open with "Repeatable:", "Repeatable, each a paragraph:" for each
-  `--body`, and "Repeatable, or a comma-separated list" for `push -b` and `cycle close --join`.
-- `-V` and `-VV` answer under a command group, `repo -VV` among them, which clap refused for its
-  missing subcommand before our counted flag was read, since 0.87.0 at least (found by wink,
-  2026-12-10): the refusal is read again with clap's errors ignored and the version printed.
-- `-VV` and `version` no longer print the `jj-data` lines, which named backend types that are the
-  same for every repo vc-x1 can open, jj-lib exposing no format version (wink, 2026-12-10). A
-  mismatch still says why the gate refuses, `jj gate refuses: ...`, where `jj-data withheld` was,
-  and the retired `bot` wording goes with the lines.
-- Four tests over the tree keep the order, the scopes' help, the repeatable phrase, and `-V` under
-  every command group.
-- `agent-data/code.md` starts **vc-x1's command shape**, and the README's `check config` joins the
-  `check` group, `config` points at it, the task commands' section follows the commands, and an
-  example still passing `check anchors` a positional takes `--file`.
-- The entries **feat: the help lists in alphabetical order and names each command's scopes** and
-  **docs: a repeatable option's help opens by saying so** are deleted, done, the one question left
-  open, the bookmark and push scope defaults, its own entry, **Do bookmark's and push's scope
-  defaults agree**.
-
-##### feat: a smoke validation, the quickest
-
-xtask's validation becomes three levels, each a subcommand, one always named, and each in a
-profile the command names, `dev` by default, as `build` and `install` take one: `cargo xtask
-validate smoke`, the few tests that start the binary, in under a second, at the end of a run of
-edits, `fast`, which runs the smoke first, and `full`, a closing running `full` then `full
---release`, with `validate list` printing every command each runs. xtask's defaults become vc-x1's
-lists, so a workspace using xtask needs no validation settings of its own, and vc-x1's `Cargo.toml`
-sets none (wink, 2026-12-10).
-
-What it changed:
-
-- `cargo xtask validate` takes a level, `smoke`, `fast`, or `full`, or `list`, bare printing its
-  help, and `--release` or `--profile NAME`, options of `validate` listed in its help, before the
-  level or after it, `list` showing the commands in the profile named, in place of `--smoke`,
-  `--fast`, none, and `--closing`, each named for what it checks. `--closing`'s dev and release
-  passes are `full` then `full --release`, and `install --release`'s refusal names the second. The
-  full level checks xtask's own version, and each level keeps the binary of its profile.
-- Each level's list is `validate-<level>`. The keys read before, `validate` and the `profiles`
-  table, are refused naming what replaced them, so a workspace that set one is not silently given
-  the default.
-- The defaults are vc-x1's lists: the smoke runs the test target `smoke`, `tests/smoke.rs`, when a
-  member has one, else nothing but the build, fast runs the smoke's list then `cargo test --bins`,
-  and full runs `cargo test -- --include-ignored`, an ignored test left out of the full validation
-  being a gap in it. A list set replaces its default whole.
-- `validate list` enumerates each level's commands as they will run in dev, the profile in each
-  and the build that keeps the binary last, under a line naming the lists the manifest sets and
-  one saying `--release` or `--profile NAME` runs the same commands in that profile, in place of
-  each list's source in parentheses.
-- vc-x1's `[workspace.metadata.xtask]` drops `validate`, `validate-fast`, and the profiles, keeping
-  `version-check` and its tasks, and holds the three lists' defaults commented out, with how to
-  change one, where they are changed (wink, 2026-12-10), and `tests/cli_smoke.rs` is
-  `tests/smoke.rs`.
-- `cargo xtask validate-fast`, a list's name typed as a task, is answered "did you mean `cargo
-  xtask validate fast`?", as is each level's key.
-- xtask's own code is optimized in dev, `[profile.dev.package.xtask] opt-level = 3`, since the hash
-  of the 338 MB debug binary validate keeps took about 1.2 seconds unoptimized: a smoke went from
-  1.8 seconds to 0.7, and `install`'s check of the hash gains the same (wink, 2026-12-10). A copy
-  of `xtask/` does not carry the root's profile, so xtask's README recommends it.
-- xtask is 0.4.0, a feature raising the minor, its README giving the levels, the defaults, the
-  smoke's use, and a section on a workspace's own lists, which `validate -h`'s opening names, "Your
-  own lists go in ./Cargo.toml: see xtask/README.md, Validation.", in place of a trailing paragraph,
-  its `--profile` defaulting to `dev` and `--release` its shorthand. vc-x1's README has the how-to,
-  **Your own validation lists** under its xtask section, beside the `Cargo.toml` that holds them,
-  citing xtask's README and code for the rest (wink, 2026-12-10). `CONTRIBUTING.md`'s tasks keep
-  their names, which `AGENTS.md` cites, each running its level, validate closing two commands, the
-  smoke's when the end of a run of edits, and its Agents section has the agent run the smoke then,
-  in the project's layer, so the agent-files and the family are unchanged. vc-x1's messages naming a
-  validation, the retired `vc-x1 validate`'s refusal among them, name the level, and the Rust
-  starter's tasks gain the smoke and the closing.
-- `install -h`, `build -h`, and `run -h` read as `validate -h` does, `--release` the shorthand and
-  `--profile <PROFILE>` defaulting to `dev`, `--bin` a binary target as cargo's `--bin` names it,
-  which picks what is copied, not its name. install's opening names the copy with the options'
-  placeholders, "As <NAME>-<PROFILE>, or <NAME> for release, into <DIR>, ~/.cargo/bin by default.",
-  and `--help` keeps it above the long text (wink, 2026-12-10).
-
-##### feat: install names its copy
-
-`cargo xtask install` takes a name for the copy, for this run alone, so a release build is
-installed beside the stable binary without replacing it or changing `install-names`.
-
-What it changed:
-
-- `--dst-name DST_NAME` names the copy, `cargo xtask install --release --dst-name vc-x1-rel`
-  placing the release build the latest validation kept as `~/.cargo/bin/vc-x1-rel`. The name was
-  chosen over `--name`, which reads as `--bin`'s `NAME`, and `--dst`, which reads as a path beside
-  `--dir` (wink, 2026-12-10).
-- It is a file name, the platform's executable suffix added when absent, and a path, an empty name,
-  `.`, or `..` is refused naming `--dir`, which keeps the directory.
-- install's opening names it first, "As <DST_NAME>, else <NAME>-<PROFILE>, <NAME> for release, into
-  <DIR>, ~/.cargo/bin by default.", and xtask's README gives it a bullet. xtask stays 0.4.0, the
-  cycle's raise, since no copy of 0.4.0 is published yet.
-- `README.md`'s Install vc-x1 gives the tasks' route beside `cargo install`, a tested release build,
-  one beside the installed binary by `--dst-name`, and the dev build, and Updating points at it, so
-  a user who clones vc-x1 to run it finds them, not a contributor alone (wink, 2026-12-10).
-- Whether each rung validates and installs a release build is a cycle of its own, the per-rung
-  flow's, this rung giving it the name to install under.
-
-##### fix: check anchors pairs a wrapped code span
-
-The code spans are paired across a paragraph's lines, so a wrapped span hides no citation and
-invents none, and a heading's code span keeps its text in the slug.
-
-What it changed:
-
-- Backticks pair as CommonMark pairs them: a run of N opens a span closed by the next run of
-  exactly N, on the same line or a later one of the paragraph, a run with no closer is text, and
-  `` \` `` outside a span is text. A paragraph ends at a blank line, a fence, or a line that starts
-  a block: a heading, a list item, a quote, a break, a table row, or an HTML block that interrupts
-  a paragraph, `<dir` among them.
-- A span still open where a block starts is cut, markdown rendering its backtick as text, and is
-  a finding naming both lines, "keep the span on one line". It was the next rung's, and came here
-  since the pairing finds it.
-- A heading is slugged from its own text, a code span's text kept and its backticks dropped, as
-  GitHub's anchor has it, so a link to such a heading resolves.
-- Over the work-repo, the two false "defined but never cited", `por-dual-parity-audit.md:1194` and
-  `vc-config-model.md:147`, are gone, and four cut spans are found, each real: the opening's
-  `` `TODO.md > `` before a `## In Progress` line in `agent-data/cycle-model.md` and
-  `notes/messages/agent-files-proposal-0827.md`, a missing backtick in `por-dual-parity-audit.md`,
-  and bug 15's escaped backticks in a span in `notes/bugs.md`, which a span does not honor. The
-  next rung fixes them.
-- **validate-anchors misses a citation after a wrapped code span** is deleted, **validate-anchors
-  has four known issues** keeps its other two as **check anchors has two known issues**, and bugs
-  15 and 19 are marked fixed.
-
-##### refactor: check anchors is check markdown
-
-The command checks a markdown record's links, citations, duplicate anchors, and code spans, more
-than anchors, so it is `vc-x1 check markdown`, and its config table, new in the next rung, is
-`[check.markdown]`, a table following its command's name. `check anchors` is dropped with no
-refusal, nothing typing it: across the family's workspaces it is named only in the agent-files' own
-sentences, `agent-data/prose.md` and `agent-data/rationale.md`, which this rung updates and an
-adopter takes with its next `agent-files copy` (wink, 2026-12-11). The README, CONTRIBUTING, and the
-Todo entries naming it follow. Its last line, `error: N anchor problem(s) found`, becomes the
-summary's opening, `check markdown: N issue(s) found, ...`, plain output: each finding is a `warn:`,
-and an `error:` is for the command failing, not for what it found, the exit status still 1 (wink,
-2026-12-11).
-
-What it changed:
-
-- `vc-x1 check markdown` is the command, its module `check::markdown`, and `check anchors` is gone,
-  clap's unrecognized subcommand answering, a test keeping it so.
-- The help, the module doc, and README's section, retitled **check markdown**, name the four checks,
-  the code spans among them, and the README's sample output is a run of today's.
-- The summary opens with the count, `check markdown: N issue(s) found, 73 files, ...`, its `N
-  failed` dropped, plain output, and the exit status 1, the `error:` line gone (wink, 2026-12-11). A
-  subcommand returns `Reported`, a marker meaning its findings and summary are already printed,
-  and the dispatcher exits non-zero logging nothing more, where any other error is still `error:`.
-- `agent-data/prose.md` and `agent-data/rationale.md`, the Rust-less starter's tasks, and the open
-  Todo entries name `check markdown`, the two entries about it retitled, **check markdown has two
-  known issues** and **check markdown passes on vc-x1's own tree**. `--file` stays until the next
-  rung.
-
-##### docs: the dev build is installed before the review
-
-The per-rung flow's step 4 says to install the working copy's build, `install --build`, before
-"please review the diff", so the reviewer's `vc-x1-dev` runs the diff's code. It is stated only in
-`agent-data/rationale.md`, which the agent reads when changing a rule, not when following one, so
-rungs 4 to 6 of this cycle were reviewed on the previous rung's build. A rule lives in the rules,
-`AGENTS.md`, and its why in the rationale (wink, 2026-12-11).
-
-What it changed:
-
-- `CONTRIBUTING.md`'s tasks gain **install review**, `cargo xtask install --build`, the working
-  copy's build installed as `vc-x1-dev`, untested, before a diff is read, and the Rust starter's
-  tasks gain it too, so an adopter's `CONTRIBUTING.md` names it.
-- `AGENTS.md`'s step 4 runs it after the format task and validate fast when the rung changes the
-  artifact, and again after a change the read asks for, step 6 gives it to a fix waiting in `@`,
-  and the multi-step recipe lists it, the agent-files citing the task by name as they cite the
-  others.
-- The rationale keeps the why, unchanged.
-- `rung commit`'s one line, `-h`'s and `rung -h`'s, is "Commit the current rung: its heading is
-  the commit's title", the `(current)` marker left to `--help` (wink, 2026-12-11).
-- Its `--title` says what it does, "With no cycle in progress, commit the work @ under this title,
-  onto the bookmark on @- or the one --bookmark names", where it said a bookmark was made for it,
-  which only `--bookmark` does, and `--body` says it is required, the opening's aside (wink,
-  2026-12-11).
-
-##### refactor: xtask's defaults are a TOML file
-
-xtask's built-in validation lists move from Rust constants in `xtask/src/workspace.rs` to
-`xtask/defaults.toml`, compiled in, written as a project's `Cargo.toml` writes them under
-`[workspace.metadata.xtask]`, so the defaults have one source a reader takes in without the code
-and a project copies a level from to change it. The project's lists stay in its `Cargo.toml`, a
-list given replacing the default whole. vc-x1's commented copy of the defaults in `Cargo.toml`, a
-second copy nothing keeps in step, becomes a pointer to the file, and the README and `validate -h`
-name it (wink, 2026-12-11). A personal layer between them is a Todo, **feat: validation defaults
-of your own, for every project**.
-
-What it changed:
-
-- `xtask/defaults.toml` holds the three lists under `[workspace.metadata.xtask]`, each level with
-  a comment saying when it runs, and xtask reads it by `include_str!`, parsed once, through the
-  same check a workspace's list gets, the constants `FULL` and `FAST` gone. `SMOKE_TEST` stays,
-  the test target whose presence uses the smoke's default.
-- Tests parse the compiled-in file, each level's list as it was, and refuse a file missing a level
-  or giving a bad list, so a malformed `defaults.toml` fails the validation, not a run.
-- `validate -h` opens "Defaults: xtask/defaults.toml. Your own: ./Cargo.toml, see
-  xtask/README.md.", and `validate list`'s first line names the file for the levels not set.
-- vc-x1's `Cargo.toml` drops its commented copy of the lists, saying where they are and how a
-  level is changed, and both READMEs point at the file, a change starting by copying a level from
-  it. xtask stays 0.4.0, the cycle's raise.
-- The file is the workspace's, not xtask's alone: `xtask copy` brings it as a base, and a workspace
-  may change it, as it may any of `xtask/`, one holding C code building and testing that too (wink,
-  2026-12-11).
-
-##### fix: check markdown reads the tracked files
-
-The default set is the work-repo's tracked `.md` files, not a walk of the directory, so an ignored
-file, `.fixtures/` and `tmp-durable/`, and the agent repo wherever `.vc-config.md` puts it, are
-out, as the help says. The files skipped are the workspace's to name, `[check.markdown] skip` in
-`.vc-config.md`, paths from the workspace root, a trailing `/` a directory, in place of the names
-compiled in, `chores` and `done.md` matched at any depth. vc-x1's config sets `notes/chores/` and
-`notes/done.md`, its frozen history, and with no table nothing is skipped (wink, 2026-12-11).
-The files are named by positional paths in place of `--file`, so a shell's glob works,
-`notes/chores/*`, and a directory is walked for its `.md`, `notes/chores`. A path named is checked
-whatever is ignored or skipped, which is how frozen history is read, and only the default set
-filters (wink, 2026-12-11).
-A fence closes as CommonMark closes it, on a line of its opening character, at least as long, with
-nothing after it, `~~~` a fence too, in both readers: `check markdown`, which toggled at any three
-backticks, so a `toml` example inside a ````` ````markdown ````` fence read its lines as prose, and
-`src/md_fence.rs`, the config reader, which closed the outer fence at the example's end, so the
-`toml` fence after it was swallowed and its settings silently dropped. `check markdown` uses
-`md_fence.rs`'s rule, one copy, each reader with a test of a nested example (wink, 2026-12-11).
-
-- The default set is `jj`'s file list of the work `@`, its `.md`, less `check.markdown.skip`, a new
-  `str-list` key in `vc-config.md`, the model regenerated, and vc-x1's `.vc-config.md` sets
-  `notes/chores/` and `notes/done.md`. The names compiled in are gone.
-- `check markdown [PATH]...` takes files and directories, a directory walked for its `.md`, `.jj`
-  and `.git` aside, nothing skipped for a path named, and `--file` is gone. The help and README's
-  section say so, README showing the table.
-- `md_fence.rs` gives `fence_open` and `fence_closes`, CommonMark's rule, backticks or tildes, a
-  closing at least as long with nothing after it, and both readers use them, each with a test of a
-  `toml` example inside a longer fence.
-- Over the work-repo the check finds 5 issues, the cut spans and duplicate `#summary` the next rung
-  fixes, `.fixtures/`'s duplicate `#todo` gone with the untracked files.
-
-##### docs: a code span stays on one line
-
-`agent-data/prose.md` states it beside the link rule, `check markdown` counts the spans that wrap,
-a style count as for links, and the four cut spans found by **fix: check anchors pairs a wrapped
-code span** are fixed, and one of `por-dual-parity-audit.md`'s two `## Summary` headings is
-renamed, so `check markdown` over the work-repo finds nothing (wink, 2026-12-11).
-
-- `agent-data/prose.md`'s Line widths states it, a code span on one line, a cut span a failure and
-  a wrapped one a style count, its why in `rationale.md`.
-- `check markdown` counts a span whose backticks are on two lines, on its closing line, `-v`
-  naming each, and the summary reads `54 link(s) and 192 code span(s) span a line`.
-- The four cut spans are fixed, two of them having rendered a phantom `## In Progress` heading,
-  and `por-dual-parity-audit.md`'s second `### Summary` is **Commonality summary**, so the check
-  over the work-repo finds 0 issues.
-
-##### fix: two refusals read right, size skips custom.md
-
-`cycle ladder`'s refusal says "matches", `install --dir`'s names `mkdir -p <DIR>`, and
-`agent-files size` and `notes/agent-files-size.md` leave `custom.md` out.
-
-- `cycle ladder` refuses a stray commit with its verb agreeing, "a commit's title ... matches no
-  rung", "2 commits' titles ... match", with a test.
-- `cargo xtask install --dir` refuses a missing directory naming the way on, "make it with
-  `mkdir -p <DIR>`, or name another --dir", still making nothing.
-- `agent-files size` counts `AGENTS.md` and `agent-data/*.md`, `custom.md` left out as one
-  workspace's file, its older numbers kept in the table until they slide out, and
-  `notes/agent-files-size.md` says so, rows before it having counted it. The three Todo entries
-  are closed.
-- `agent-files size` with the leftmost column's label, the same version counted again, takes that
-  column anew in place rather than warning and sliding in a second, a column being a version, and
-  says "column v0.3.1 matches the current count, nothing to change" when it holds the count already.
-  The listing shows each file's number in the table's leftmost column beside its current count, so
-  what a write changes reads from the two, the table itself no longer printed, and the hint says
-  "update column v0.3.1", a new version's "add column v0.3.2" (wink, 2026-12-11).
-- The log's wrap to the terminal's width keeps a line that fits as written: it rejoined every
-  line's words with single spaces, so a listing's aligned columns collapsed on a terminal and only
-  there, piped output being unwrapped. A line too wide is still broken between words.
-
-##### docs: the stale Todo entries are closed
-
-The four entries whose subject is gone are deleted, each named in this subsection with why.
-
-- **The validate family: umbrella, runner, and `validate-work`**: the runner is
-  `cargo xtask validate`, its levels by name, the install the release task the Land's step names,
-  and the at-rest checks are the `vc-x1 check` family. What the entry left open, a bare `check`
-  running every check and a `check work` of the work side at rest, has no Todo of its own, filed
-  again when wanted.
-- **sync follow-up: extract `move-bookmark` command**: `vc-x1 bookmark move` is it.
-- **sync follow-up: retire `--check`, revisit push's auto-rollback**: `sync --check` is refused as
-  an unexpected argument. Push's rollback by `jj op restore` stays, the entry's own word being to
-  revisit it only on a case where the hidden evidence mattered, and none came.
-- **`vc-x1 validate --full`: accept the default by name**: `vc-x1 validate` is retired to
-  `cargo xtask validate full`, every level named.
-
-##### chore: retirements, help, and code spans closing
-
-Closing out the cycle.
-
-- Acceptance check: passed. `vc-x1 --help` is sorted, its test over `Cli::command()` in validate
-  full. `check anchors`, `validate`, and `agent-files-size` are refused. `check markdown` over the
-  work-repo finds 0 issues, its tests covering a cut span and a citation after a wrapped one.
-  `cargo xtask validate full --release` and `cargo xtask rehearse` pass.
-- The agent-files version is `v0.3.2`, the marker renamed, wink's call: the set changed in
-  `AGENTS.md`, `code.md`, `prose.md`, and `rationale.md` outside a proposal cycle, and one label
-  names one set. `AGENTS.md`'s "until v0.3.2 retires it" reads "until the cycle that retires it",
-  and `CONTRIBUTING.md` names `v0.3.2` and what it changes.
-- `notes/agent-files-size.md` gains the cycle's row and the table's `v0.3.2` column.
 
 # References
 
