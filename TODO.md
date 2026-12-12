@@ -116,6 +116,15 @@ Todo entry moved into this block.
 keys by the side the file is for, with the tests `check config` uses, `in_work_side` and
 `in_bot_side`, and test that every key a role's file offers is one that side accepts.
 
+* A config's role says which keys it may hold, `ConfigRole::holds`, by the two tests `check config`
+  judges a side's file with, so what `init` offers and what the check accepts cannot differ.
+  - A plain repo's config is the work side's, as the check reads it.
+  - The agent-repo's file now offers `[squash-push]` alone, the one table with a default its side
+    may hold.
+* The test uncomments every key of each role's file and reads it back through the carrier, so it
+  holds for the one fence and for the next rung's entries alike.
+  - It also finds a key with a default that a side may hold and its file does not offer.
+
 ##### feat: init's config is an entry per table
 
 Replace the one fence with the entries, the intro saying the fences, plural, are the configuration.

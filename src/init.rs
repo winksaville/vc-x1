@@ -308,6 +308,21 @@ pub(crate) enum ConfigRole<'a> {
     WorkOnly,
 }
 
+impl ConfigRole<'_> {
+    /// True when this side's config may hold a key of `homes`, by the
+    /// tests `check config` judges a side's file with.
+    ///
+    /// A plain repo's config is the work side's.
+    pub(crate) fn holds(self, homes: &[crate::config_schema::Home]) -> bool {
+        match self {
+            ConfigRole::DualWork { .. } | ConfigRole::WorkOnly => {
+                crate::config_cmd::in_work_side(homes)
+            }
+            ConfigRole::DualBot => crate::config_cmd::in_bot_side(homes),
+        }
+    }
+}
+
 /// Renders the header comment + active `[repos]` registry for a
 /// generated config file, role-specific. The text is TOML, and
 /// `render_vc_config` fences it.
@@ -371,9 +386,9 @@ work = "."
     }
 }
 
-/// Renders a commented block documenting every settable workspace
-/// config key not already covered by the active `[repos]` block
-/// above, sourced from `config_schema::schema()` (itself generated
+/// Renders a commented block documenting every settable config key
+/// `role`'s side may hold, less the ones the active `[repos]` block
+/// above covers, sourced from `config_schema::schema()` (itself generated
 /// from the `vc-config.md` prototype) so this list cannot drift
 /// from the schema.
 ///
@@ -384,8 +399,8 @@ work = "."
 /// key here is non-`required` by construction, see the
 /// `workspace.*` skip below), so the whole block parses as
 /// comments only.
-fn render_optional_keys_block() -> String {
-    use crate::config_schema::{Home, render_key_block, schema, section_and_leaf};
+fn render_optional_keys_block(role: ConfigRole) -> String {
+    use crate::config_schema::{render_key_block, schema, section_and_leaf};
 
     let mut out = String::new();
     out.push_str(
@@ -400,11 +415,7 @@ fn render_optional_keys_block() -> String {
         if key.path.starts_with("repos.") || key.path.starts_with("remote.") {
             continue;
         }
-        if !key
-            .homes
-            .iter()
-            .any(|h| matches!(h, Home::WorkspaceCode | Home::WorkspaceBot))
-        {
+        if !role.holds(key.homes) {
             continue;
         }
         // A key with no default has nothing to offer a generated
@@ -463,7 +474,7 @@ the binary you are running.
 /// free to split the file up, which the carrier reads the same way.
 pub(crate) fn render_vc_config(role: ConfigRole) -> String {
     let mut toml = render_workspace_header(role);
-    toml.push_str(&render_optional_keys_block());
+    toml.push_str(&render_optional_keys_block(role));
     format!("{CONFIG_MD_INTRO}```toml\n{toml}```\n")
 }
 

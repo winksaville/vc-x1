@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [feat: init writes the config a table at a time opening](TODO.md#feat-init-writes-the-config-a-table-at-a-time-opening)
-- [fix: init offers each side its own keys](TODO.md#fix-init-offers-each-side-its-own-keys)
+- 0 (done) [feat: init writes the config a table at a time opening](TODO.md#feat-init-writes-the-config-a-table-at-a-time-opening)
+- 1 (current) [fix: init offers each side its own keys](TODO.md#fix-init-offers-each-side-its-own-keys)
 - [feat: init's config is an entry per table](TODO.md#feat-inits-config-is-an-entry-per-table)
 - [feat: init writes the config a table at a time closing](TODO.md#feat-init-writes-the-config-a-table-at-a-time-closing)
 

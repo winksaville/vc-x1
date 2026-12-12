@@ -139,6 +139,63 @@ fn config_optional_keys_are_commented_only() {
     );
 }
 
+/// Every role `init` writes a config for.
+const ROLES: [ConfigRole<'static>; 3] = [
+    ConfigRole::DualWork {
+        agent_dir: ".agent-session",
+        agent_repo: Some("proj.claude"),
+    },
+    ConfigRole::DualBot,
+    ConfigRole::WorkOnly,
+];
+
+/// `rendered`'s keys as the carrier reads them once every commented
+/// assignment is uncommented, which is what a user editing the file
+/// does one key at a time.
+fn keys_uncommented(rendered: &str) -> std::collections::HashMap<String, String> {
+    let is_assignment = |l: &str| {
+        l.split_once(" = ").is_some_and(|(k, _)| {
+            !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
+    };
+    let text: String = rendered
+        .lines()
+        .map(|l| match l.strip_prefix("# ") {
+            Some(rest) if is_assignment(rest) => format!("{rest}\n"),
+            _ => format!("{l}\n"),
+        })
+        .collect();
+    let toml = crate::md_fence::md_to_toml(&text).expect("the config's fences");
+    crate::toml_simple::toml_parse(&toml)
+}
+
+/// Every key a side's file offers is one that side may hold, so
+/// uncommenting one is never a `check config` finding, and every key
+/// the side may hold with a default to show is offered.
+#[test]
+fn config_offers_each_side_its_own_keys() {
+    use crate::config_schema::schema;
+    for role in ROLES {
+        let offered = keys_uncommented(&render_vc_config(role));
+        for path in offered.keys() {
+            let key = schema()
+                .iter()
+                .find(|k| k.path == path)
+                .unwrap_or_else(|| panic!("an unknown key {path}"));
+            assert!(role.holds(key.homes), "{path} is not this side's");
+        }
+        for key in schema()
+            .iter()
+            .filter(|k| k.default.is_some() && role.holds(k.homes))
+        {
+            assert!(offered.contains_key(key.path), "{} is missing", key.path);
+        }
+    }
+    let agent = keys_uncommented(&render_vc_config(ConfigRole::DualBot));
+    assert!(!agent.contains_key("agent-session.col-width"));
+    assert!(agent.contains_key("squash-push.yes"));
+}
+
 #[test]
 fn config_generated_toml_parses_to_active_keys_only() {
     let dir = std::env::temp_dir().join(format!(
