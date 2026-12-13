@@ -90,9 +90,11 @@ What an agent working here reads beyond the agent-files, read at acquaint after 
 ([Acquaint](AGENTS.md#acquaint)). It is the project's layer over the agent-files, committed, so
 every clone has it, and a workspace's `custom.md`, local and gitignored, overrides it.
 
-- Agent-files: vc-x1's are `v0.3.2`, bumped by **chore: retirements, help, and code spans**
-  (2026-12-11), whose closing record lists what it changes from `v0.3.1`: the dev build installed
-  before a review, a code span kept on one line, and `check markdown` named for `check anchors`.
+- Agent-files: vc-x1's are `v0.3.3`, the set proposed by **agent-files(proposal): v0.3.3**
+  (2026-12-13), a cycle's bookend suffixes in parentheses. `v0.3.2` was bumped by
+  **chore: retirements, help, and code spans** (2026-12-11), whose closing record lists what it
+  changes from `v0.3.1`: the dev build installed before a review, a code span kept on one line, and
+  `check markdown` named for `check anchors`.
   `v0.3.1` is the set proposed by **agent-files(proposal): v0.3.1** (2026-12-09), its drafts
   `v0.3.1-0` to `-34` adopted here as they were made, from 2026-11-03.
 - Messaging: the projects of the family message each other through

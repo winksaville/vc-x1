@@ -57,7 +57,7 @@ and `vc-x1 check config` reports the same findings as before the move.
 
 The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
 
-##### refactor: extract config loader opening
+##### refactor: extract config loader (opening)
 
 The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
 Todo entry moved into this block.
@@ -67,7 +67,7 @@ Todo entry moved into this block.
 Loading and parsing are one function, so the CLI cannot load without parsing and a test cannot parse
 without a file on disk.
 
-##### refactor: extract config loader closing
+##### refactor: extract config loader (closing)
 
 Closing out the cycle.
 ```
@@ -100,9 +100,9 @@ subsections, the work rung started by `rung next` and not yet committed:
 ```
 ## Ladder
 
-- 0 (done) [refactor: extract config loader opening](TODO.md#refactor-extract-config-loader-opening)
+- 0 (done) [refactor: extract config loader (opening)](TODO.md#refactor-extract-config-loader-opening)
 - 1 (current) [refactor: split loader from parser](TODO.md#refactor-split-loader-from-parser)
-- [refactor: extract config loader closing](TODO.md#refactor-extract-config-loader-closing)
+- [refactor: extract config loader (closing)](TODO.md#refactor-extract-config-loader-closing)
 ```
 
 Its closing, `cycle close main`, a trapezoid, makes the closing commit, every marker

@@ -94,22 +94,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### feat: a cycle's bookends are named in parentheses
-
-(wink + agent, 2026-12-12) A cycle's first and last commits are its title plus " opening" and
-" closing", so a title's last words run into the suffix: **feat: every config listing shares one
-renderer opening** reads as a "renderer opening". The suffix becomes " (opening)", " (closing)", and
-" (dead-end closing)".
-
-- Parentheses, over "- opening" and "[opening]" (wink, 2026-12-12). The heading's anchor is the same
-  as today's, a dash adds to it, and a square bracket sits inside the ladder link's own.
-- The tool writes the suffix and knows a cycle's bookends by it, in `src/commit.rs`, `src/cycle.rs`,
-  `src/cycle/record.rs`, and `src/cycle/retitle.rs`. The suffixes become constants in one place.
-- It writes the new form alone and recognizes both, so a cycle open under the old one closes.
-- `git log --grep "<cycle title>"` finds the commits as before.
-- `AGENTS.md`, `agent-data/prose.md`, and the specimens in `agent-data/` name the suffix, so it is
-  an agent-files change, proposed to the family.
-
 ### feat: check config compares agent-repo with its origin
 
 (wink, 2026-12-12) `[remote] agent-repo` is what `clone` finds the agent-repo by, and nothing checks
@@ -5081,161 +5065,71 @@ own directory) are separate traversals over the same three values today, and fou
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### feat: every config listing shares one renderer
+### agent-files(proposal): v0.3.3
 
 #### Problem
 
-(wink + agent, 2026-12-12, from reading the configs of `t1` and `t2` beside `vc-config-model.md`.)
-One schema is written out in three shapes, so the files that should read alike do not:
+(wink + agent, 2026-12-12) A cycle's first and last commits are its title plus " opening" and
+" closing", so a title's last words run into the suffix: **feat: every config listing shares one
+renderer opening** reads as a "renderer opening". The suffix becomes " (opening)", " (closing)", and
+" (dead-end closing)".
 
-- `init` writes an entry per table, the model a bullet per key with its links numbered at the foot,
-  and `vc-x1 config` a block of `#` lines per key.
-- `init` leaves out every key with no default, so a new workspace shows nothing of `[version]`,
-  `[family]`, `[xtask]`, `[check.markdown]`, `[opening]`, `[closing]`, or `[test]`, nor of some keys
-  of the tables it does show.
-- The model's numbered links are nothing a terminal can open, where the whole url in `vc-x1 config`
-  is.
+- Parentheses, over "- opening" and "[opening]" (wink, 2026-12-12). The heading's anchor is the same
+  as today's, a dash adds to it, and a square bracket sits inside the ladder link's own.
+- The tool writes the suffix and knows a cycle's bookends by it, in `src/commit.rs`, `src/cycle.rs`,
+  `src/cycle/record.rs`, and `src/cycle/retitle.rs`. The suffixes become constants in one place.
+- It writes the new form alone and recognizes both, so a cycle open under the old one closes.
+- `git log --grep "<cycle title>"` finds the commits as before.
+- `AGENTS.md`, `agent-data/prose.md`, and the specimens in `agent-data/` name the suffix, so it is
+  an agent-files change, proposed to the family.
 
 #### Solution
 
-One renderer, the entry per table `init` writes today, makes all three, every key in it.
+The suffixes are constants in `src/cycle/record.rs`, a form each for the parentheses and the bare
+words, and every place that writes or reads a bookend's name goes through them.
 
-- A key `init` sets is active. Every other is commented, at its default, or at its example under an
-  `example:` line when it has no default.
-- The model is the file `init` writes for the work-repo, at sample values, so a new config and the
-  model differ only in the line naming the file and the values `init` set.
-- `vc-x1 config` prints the same entries for a markdown config, and keeps its `#` lines for a TOML
-  one.
-- This repo's own two configs are made from what `vc-x1 config` prints, the keys they set
-  uncommented.
+- `cycle plan start` writes the parentheses, the one place a cycle's bookends are first named.
+- Either form is recognized, and what is derived from a heading, the dead-end closing's title and a
+  `retitle --force`'s bookends, keeps the form that heading has.
+- `cycle status` reads the closing from the headings, so a retitled cycle's is known.
+- The agent-files and the commands' help name the new form, which is all `v0.3.3` changes from
+  `v0.3.2`.
 
 #### Acceptance check
 
-With the cycle's build, in scratch workspaces:
+With the cycle's build:
 
-- A dual `init`'s work config and `vc-config-model.md` differ only in the line naming the file and the
-  `agent-repo` value.
-- `vc-x1 config -s work` and `-s agent`, run in that workspace, print its two files but for the line
-  naming the file, and `config --file` on a `.toml` path prints what it does at 0.87.3, its version
-  line and `remote.agent-repo`'s corrected text aside.
-- `check config` finds nothing in the work, agent, and plain-repo files as written, nor with every
-  key uncommented, the plain repo's `agent` aside, which then names an agent-repo that is not there
-  and is reported.
-- No `[[N]]` is left in the model, a generated file, or this repo's two configs, and
-  `vc-x1 check config` and `check markdown` pass here.
-- wink opens a reference link from `cat .vc-config.md` in a terminal.
+- `cargo xtask rehearse` passes, its cycles opened, retitled, and closed under the new form, with a
+  ladder's landed titles ending " (opening)" and " (closing)".
+- Tests pass for a cycle whose headings are in the bare form: its plan is committed,
+  `retitle --force` keeps its form, and it closes, as a plain closing and as a dead end.
+- A test passes for `cycle status` naming a retitled cycle's closing.
+- A title ending in either form is refused by `cycle plan start`.
+- This cycle's own opening is committed under the new form, by its own build.
+- `vc-x1 check markdown` passes, so every ladder link resolves.
 
-Passed 2026-12-13 at 0.87.4, in a dual and a plain scratch workspace made by `init`, and here. The
-links are the ones wink opened from `../t2` and `../t5`, whose form is unchanged.
+Passed 2026-12-13 at 0.87.5-0, the rehearsal's 147 checks among them.
 
 #### Deliberation
 
-- The model shows its optional keys commented, where every key is active today.
-  - It is what makes the model and a new config compare line by line, and a table copied from it
-    sets nothing until a key is uncommented.
-  - The cost: a key copied from the model is uncommented by hand.
-- `used by`, a line of the `#` form, is not in the entry, so `vc-x1 config` stops printing it for a
-  markdown config.
-  - Most docs name the command, and the reference opens the section that does. Adding it would cost
-    every generated file a line per key.
-  - The `#` form keeps it.
-- `vc-x1 config` chooses the form by the file it is about, `.md` the entries and `.toml` the `#`
-  lines, a repo's own as well as `--file`'s, since each is for pasting into that file.
-  - A repo with no config file is shown in markdown, the form `init` writes.
-  - `--file` keeps printing the whole schema, a path naming no repo.
-- `vc-x1 config` still prints the schema, and not the values in effect, which stays the rest of
-  [vc-x1 config and init write a simple config](#vc-x1-config-and-init-write-a-simple-config), an
-  entry revised here to say so.
-- A plain repo's config shows `# agent = ".agent-session"` under `[repos]` and the `[remote]` keys,
-  since a work-repo may hold them.
-  - Uncommenting `agent` declares an agent-repo that is not there, so `check config` says so. The
-    entry's doc says the key signals a dual repo.
-- The renderer lives in `src/config_md.rs`, the markdown carrier's module, and takes the values a
-  file sets as an argument, so it knows nothing of `init`'s roles.
-- This repo's own configs hold every key, the unset ones commented, as a new repo's do, made from
-  what `vc-x1 config` prints (wink, 2026-12-13). They were to hold only the tables they set, the
-  rest left to
-  [feat: config update brings a config up to date](#feat-config-update-brings-a-config-up-to-date).
-  - A `diff` against `vc-x1 config` then shows what this repo set, and a key added to the
-    schema later shows in it too.
-- A work-repo's file goes from about 90 lines to about 200 (wink, 2026-12-12, every key and not only
-  those with a default).
-- The url is written inside the link's parentheses, which a terminal may take as part of the url.
-  wink opened links from `cat` of `../t2` and `../t5`'s `.vc-config.md` and they are fine
-  (2026-12-13), so the form stays.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: every config listing shares one renderer opening
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### feat: init and the model share one renderer
-
-The model and `init` write one schema in two shapes, and `init` leaves out the keys with no default.
-The entry renderer moves to `src/config_md.rs` and writes every key a repo's config may hold,
-and the model is made by it, with its tests, its committed file, and the README's section.
-
-* The model and a new config could not be compared, two renderers writing one schema.
-  - `config_md::render_entries` takes which keys the file may hold and the value it sets for each, so
-    it knows no role, and `init` and the model each call it. The model is the work config `init`
-    writes at sample values, which a test holds it to.
-  - The two share their intro, how the file is read and where its documentation is, and differ in the
-    one line naming the file.
-  - `[repos]` and `[remote]` come first by name rather than by being set, so a plain repo's file and
-    a dual one's are in one order.
-* A key with no default was shown nowhere in a new workspace.
-  - Each repo's config shows every key it may hold, one with no default at its example and under an
-    `example:` line. A key the file sets shows no example, its own value being one.
-  - The intro says such a key is unset while commented, where one with a default takes it.
-* A plain repo's file now has `[repos] agent` and `[remote]` commented, which `init --adopt` edits.
-  - It sets each key in the place of its commented line, where it used to add a line and would have
-    left the two side by side. A comment in the user's own words is left, and the line is added.
-* `remote.agent-repo`'s section did not give its main reason, and named `sync` as a reader of it.
-  - It says the agent-repo's name on its remote may differ from its local directory's, as the
-    work-repo's may, that `clone` reads it before there is an agent-repo to ask, and why the
-    work-repo's config has no `remote.work-repo`.
-
-##### feat: vc-x1 config prints the entries
-
-`vc-x1 config` prints `#` lines a markdown config cannot take. It prints the entries for a markdown
-config and the `#` lines for a TOML one, and the README and the October entry on it say so.
-
-* What it printed for a `.vc-config.md` could not be pasted there without a fence around it.
-  - Each repo's keys are in the form of its own file, the entries from `config_md::render_entries`,
-    and a path's extension says its form. A repo with no config file is shown the entries.
-  - A markdown listing is the whole file `init` writes, its header included, and differs from a new
-    one in the line naming the file alone, as the model does.
-  - It is printed as it is, where the logger wraps a line to the terminal and respells `vc-x1` in a
-    command as the name it was run by.
-* The entries are the ones the file was written with, so a config and the listing compare.
-  - The keys `init` sets, `[repos]` and `remote.agent-repo`, are active at the file's own values, or
-    at the model's samples where there is no file. Any other key is commented, even one the file
-    sets, the values in effect being the October entry's.
-  - The values are read from the file, so a config that does not read, or a repo holding both a
-    `.md` and a `.toml`, is now an error, where `config` printed the schema regardless.
-
-##### docs: this repo's configs are in the entry form
-
-This repo's two `.vc-config.md` files cite their keys by number, with a `# References` list at the
-foot, and show only the tables they set. Each is made again from what `vc-x1 config` prints for it.
-
-* A key's documentation was a trip to the foot of the file, and a key this repo does not set was
-  shown nowhere.
-  - Each file is the listing, every key with its description and link, the unset ones commented.
-  - The keys this repo sets are uncommented, and nothing else in an entry differs, its `example:`
-    lines kept. No value changed.
-* The files' own prose said again what the descriptions and `vc-config.md` say, and in one place
-  wrongly, `sync` needing `agent-repo`, which only `clone` reads.
-  - It goes, and the files hold the listing's words alone.
-
-##### feat: every config listing shares one renderer closing
-
-Closing out the cycle: the acceptance check run and its result recorded, its line on uncommented keys
-corrected for a plain repo, and the version bare.
+- A derived title keeps its heading's form, where the entry had the tool write the new form alone.
+  - `retitle --force` renames the opening commit by its title's stem, so a heading changed to the
+    other form would no longer match its commit, and the ladder would lose the rung.
+  - A closed cycle's landmark is found by the dead-end title its heading gives, which for a cycle
+    closed earlier is the bare one.
+- `cycle status` reads the closing from the headings, where it built the name from the cycle title.
+  A retitled cycle keeps its bookends' names, so it took that cycle's closing for a work rung.
+- What is already written stays as it is: the `dr-1` fixture's commits, which are published, the
+  README's `lookup` output, which shows them, and the records and notes of closed cycles.
+- The opening carries the code, with no work rung, so the cycle runs under its own names from its
+  first commit and a fault is found and fixed as it goes (wink, 2026-12-13).
+  - 0.87.4 refuses a heading ending " (opening)", so the code has to be there before the plan is
+    committed. The plan and the code are then read as one diff, the bend this takes.
+  - The cycle is made one commit at the close, and a fault found later is a rung of its own or a
+    fix folded in.
+- The cycle is the set's proposal, titled so at its close (wink, 2026-12-13), from
+  "feat: a cycle's bookends are named in parentheses", the name its bookmark keeps.
+- The proposal to the family is a message, the user's to send or not after the Land.
 
 # References
 

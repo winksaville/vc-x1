@@ -878,6 +878,11 @@ title, a plain greppable mention, so the ladder rung, the details heading, and t
 must be verbatim identical for one mention to find all three, and no other identifier is kept
 ([Steps are named, not numbered](prose.md#steps-are-named-not-numbered)).
 
+A bookend's suffix is in parentheses (wink, 2026-12-12): as bare words a title's last words ran into
+it, "every config listing shares one renderer opening" reading as a "renderer opening". Over
+"- opening", which changes the heading's anchor, and "[opening]", a bracket inside the ladder link's
+own.
+
 ### Commit titles and descriptions
 
 Split from [Conventional-commit shape](#conventional-commit-shape-ladder--commit) (wink,

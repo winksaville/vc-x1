@@ -51,7 +51,7 @@ its fate decided at agent-files v0.3.1.
 
 ## A bookend
 
-Title: `refactor: extract config loader opening`
+Title: `refactor: extract config loader (opening)`
 
 ```
 Opens the cycle "refactor: extract config loader".

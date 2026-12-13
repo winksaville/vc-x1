@@ -171,7 +171,7 @@ mod tests {
             "feat-no-trunk-every-target-is-named"
         );
         assert_eq!(bookmark_name(Some("mine"), None).unwrap(), "mine");
-        let err = bookmark_name(None, Some("feat: x opening")).unwrap_err();
+        let err = bookmark_name(None, Some("feat: x (opening)")).unwrap_err();
         assert!(err.contains("opening"), "{err}");
         let err = bookmark_name(None, Some(": ,")).unwrap_err();
         assert!(err.contains("no letters or digits"), "{err}");
@@ -211,7 +211,7 @@ mod tests {
             "the agent repo gets none"
         );
 
-        jj_ok(&fx.work, &["commit", "-m", "feat: a cycle opening"]);
+        jj_ok(&fx.work, &["commit", "-m", "feat: a cycle (opening)"]);
         assert_eq!(
             bookmark_at(&fx.work, "feat-a-cycle"),
             at,

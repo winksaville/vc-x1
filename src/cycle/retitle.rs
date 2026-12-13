@@ -245,10 +245,7 @@ fn plan_force(
     let work = r.work.as_path();
     let label = "cycle retitle --force";
     let ends = record::bookends(todo).map_err(|e| format!("{label}: {e}"))?;
-    let new_ends = record::Bookends {
-        opening: format!("{new} opening"),
-        closing: format!("{new} closing"),
-    };
+    let new_ends = ends.retitled(new);
     let bookmark = super::cycle_bookmark(r, label)?;
     let branch = super::branch_revset(&bookmark);
     let cids = crate::jj::cids_of(work, &format!("({branch}) ~ @"))?;
@@ -265,10 +262,7 @@ fn plan_force(
                 .into());
             }
             super::squash::refuse_published(work, &branch, &bookmark, label)?;
-            let made = ends
-                .opening
-                .strip_suffix(" opening")
-                .unwrap_or(&ends.opening); // OK: `bookends` made it end " opening"
+            let (made, _) = ends.opening_parts();
             Some((cid.clone(), redescribed(&desc, made, new)))
         }
     };

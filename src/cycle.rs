@@ -71,8 +71,9 @@ pub enum CycleCommand {
         which is kept, its review commit made or not. Every other rung is its\n\
         link alone. No marker is made here. Refused, with nothing edited: a\n\
         commit on the branch that is no rung's, a rung written twice, a\n\
-        ladder whose first heading is no opening, one ending \" opening\", or\n\
-        whose last is no closing, one ending \" closing\", and a line of the\n\
+        ladder whose first heading is no opening, one ending \" (opening)\", or\n\
+        whose last is no closing, one ending \" (closing)\", each also without\n\
+        its parentheses, the form through 0.87.4, and a line of the\n\
         ladder there that is no rung by its grammar. The branch is the\n\
         commits the cycle's bookmark reaches that no other local bookmark\n\
         does, the bookmark --bookmark's, else the slug of the title or of\n\
@@ -112,12 +113,12 @@ pub enum CycleCommand {
         \x20   at the record, and an agent commit `main@origin` reaches is\n\
         \x20   rewritten only with --yes.\n\n\
         A trapezoid's or a linear closing is titled the last heading under\n\
-        `#### Rungs`, the cycle title plus \" closing\" unless the cycle was\n\
+        `#### Rungs`, the cycle title plus \" (closing)\" unless the cycle was\n\
         retitled, with `[closing] body`, unless --title or --body is given,\n\
         and refused with no opening committed. --join REV,... joins other\n\
         heads, each a parent after @'s, and --dead-end makes the heading's\n\
-        \"closing\" \"dead-end closing\". The ladder is rewritten, every rung done, and the\n\
-        record moved to `## Closed`, both in the commit. The acceptance check\n\
+        \"(closing)\" \"(dead-end closing)\". The ladder is rewritten, every\n\
+        rung done, and the record moved to `## Closed`, both in the commit. The acceptance check\n\
         comes first, by hand, and again after. Refused, nothing rewritten, by\n\
         --squash: a work commit of the branch a remote bookmark other than\n\
         the cycle's reaches.\n\n\
@@ -216,8 +217,8 @@ pub enum CycleCommand {
         follow it with no flag, and the bookmark too when it is the old\n\
         title's slug. The agent commits keep\n\
         their titles, the agent main being published. Refused: no\n\
-        cycle in progress, the same title, a title ending \" opening\" or\n\
-        \" closing\", and one whose anchor another heading has.")]
+        cycle in progress, the same title, a title ending as a bookend's\n\
+        does, \" (opening)\" for one, and one whose anchor another heading has.")]
     Retitle(RetitleArgs),
 }
 
@@ -320,8 +321,8 @@ pub enum PlanCommand {
         commit, the opening `(current)` while it is reviewed, and the\n\
         working copies committed by\n\
         the code `vc-x1 commit` runs, the title the first heading under\n\
-        `#### Rungs`, the cycle title plus \" opening\", and the body `[opening] body`, a --body given taking its\n\
-        place. Refused when the plan is committed already. -s is\n\
+        `#### Rungs`, the cycle title plus \" (opening)\", and the body\n\
+        `[opening] body`, a --body given taking its place. Refused when the plan is committed already. -s is\n\
         required: `b` the pair, `w` the work half alone, `p` a plain repo's\n\
         commit. --push publishes the cycle's bookmark, a draft.")]
     Commit(PlanCommitArgs),
@@ -407,7 +408,7 @@ pub struct CloseArgs {
     pub scope: Scope,
 
     /// The closing's title [default: the last heading under `#### Rungs`
-    /// on a ladder, the cycle title plus " closing"]
+    /// on a ladder, the cycle title plus " (closing)"]
     #[arg(long, value_name = "STR")]
     pub title: Option<String>,
 
@@ -430,7 +431,7 @@ pub struct CloseArgs {
     pub yes: bool,
 
     /// Close the cycle as a dead end: its closing's title ending
-    /// " dead-end closing"
+    /// " (dead-end closing)"
     #[arg(long)]
     pub dead_end: bool,
 
@@ -2650,7 +2651,9 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
             record::LADDER_FILE
         ));
     }
-    let closing = format!("{cycle} closing");
+    // Read from the headings, as every stage reads it, so a retitled
+    // cycle's closing is known by the name its heading keeps.
+    let closing = record::Bookends::of(&rungs).ok().map(|b| b.closing);
     // A committed rung still marked is under review until `rung next`,
     // the ladder having dropped a marker a later commit makes stale.
     if let Some(c) = current.as_ref().filter(|c| {
@@ -2674,7 +2677,7 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let started = current.filter(|c| rungs.contains(c) && !commits.contains(c));
     let next = rungs.iter().find(|r| !commits.contains(r));
     out.push(match (&started, commits.len(), next) {
-        (Some(c), ..) if *c == closing => format!(
+        (Some(c), ..) if Some(c) == closing.as_ref() => format!(
             "next: '{c}' is started: `cycle close <TARGET> -s <SCOPE>` makes it a trapezoid, \
              `--linear` a plain closing, or `cycle close --squash -s <SCOPE> --body ...` makes \
              the cycle one commit"
@@ -2689,7 +2692,7 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
                          `cycle close --squash -s <SCOPE> --body ...` commits the work @ as the \
                          cycle's one commit"
             .to_string(),
-        (None, _, Some(c)) if *c == closing => format!(
+        (None, _, Some(c)) if Some(c) == closing.as_ref() => format!(
             "next: `rung next` starts '{c}', or `cycle close --squash -s <SCOPE> --body ...` \
              makes the cycle one commit"
         ),
@@ -2828,7 +2831,7 @@ mod tests {
         let fx = Fixture::new("cycle-stage");
         let err = params(&fx.work, &["plan", "start"]).unwrap_err();
         assert!(err.contains("TITLE") && err.contains("--bookmark"), "{err}");
-        let err = params(&fx.work, &["plan", "start", "feat: x opening"]).unwrap_err();
+        let err = params(&fx.work, &["plan", "start", "feat: x (opening)"]).unwrap_err();
         assert!(
             err.contains("opening") && err.contains("cycle plan"),
             "{err}"
@@ -2854,8 +2857,8 @@ mod tests {
         let ztoc = fs::read_to_string(fx.work.join("zTOC.md")).unwrap();
         assert!(
             ztoc.contains(
-                "- [feat: a cycle opening](TODO.md#feat-a-cycle-opening)\n\
-                 - [feat: a cycle closing](TODO.md#feat-a-cycle-closing)\n"
+                "- [feat: a cycle (opening)](TODO.md#feat-a-cycle-opening)\n\
+                 - [feat: a cycle (closing)](TODO.md#feat-a-cycle-closing)\n"
             ),
             "{ztoc}"
         );
@@ -2912,15 +2915,15 @@ mod tests {
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         assert!(
             todo.contains("## In Progress\n\n### feat: a cycle\n")
-                && todo.contains("##### feat: a cycle opening")
+                && todo.contains("##### feat: a cycle (opening)")
                 && todo.contains("## Todo\n\n## Closed\n"),
             "{todo}"
         );
         let ztoc = fs::read_to_string(fx.work.join("zTOC.md")).unwrap();
         assert!(
             ztoc.contains(
-                "## Ladder\n\n- [feat: a cycle opening](TODO.md#feat-a-cycle-opening)\n\
-                 - [feat: a cycle closing](TODO.md#feat-a-cycle-closing)\n"
+                "## Ladder\n\n- [feat: a cycle (opening)](TODO.md#feat-a-cycle-opening)\n\
+                 - [feat: a cycle (closing)](TODO.md#feat-a-cycle-closing)\n"
             ),
             "{ztoc}"
         );
@@ -2951,7 +2954,7 @@ mod tests {
         assert!(
             fs::read_to_string(fx.work.join("zTOC.md"))
                 .unwrap()
-                .contains("- [feat: a cycle opening]"),
+                .contains("- [feat: a cycle (opening)]"),
             "the missing one is made"
         );
 
@@ -2978,8 +2981,8 @@ mod tests {
         run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         let planned = todo.replace(
-            "##### feat: a cycle closing",
-            "##### feat: one rung\n\nIts intent.\n\n##### feat: a cycle closing",
+            "##### feat: a cycle (closing)",
+            "##### feat: one rung\n\nIts intent.\n\n##### feat: a cycle (closing)",
         );
         fs::write(fx.work.join("TODO.md"), planned).expect("write");
         let ladder = || fs::read_to_string(fx.work.join("zTOC.md")).unwrap();
@@ -2992,19 +2995,19 @@ mod tests {
         run(&fx.work, &["ladder"]).expect("made");
         assert!(
             ladder().contains(
-                "- [feat: a cycle opening](TODO.md#feat-a-cycle-opening)\n\
+                "- [feat: a cycle (opening)](TODO.md#feat-a-cycle-opening)\n\
                  - [feat: one rung](TODO.md#feat-one-rung)\n\
-                 - [feat: a cycle closing](TODO.md#feat-a-cycle-closing)\n"
+                 - [feat: a cycle (closing)](TODO.md#feat-a-cycle-closing)\n"
             ),
             "{}",
             ladder()
         );
 
-        jj_ok(&fx.work, &["commit", "-m", "feat: a cycle opening"]);
+        jj_ok(&fx.work, &["commit", "-m", "feat: a cycle (opening)"]);
         run(&fx.work, &["ladder"]).expect("made");
         assert!(
             ladder().contains(
-                "- 0 (done) [feat: a cycle opening](TODO.md#feat-a-cycle-opening)\n\
+                "- 0 (done) [feat: a cycle (opening)](TODO.md#feat-a-cycle-opening)\n\
                  - [feat: one rung](TODO.md#feat-one-rung)\n"
             ),
             "{}",
@@ -3059,8 +3062,8 @@ mod tests {
         run(&fx.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         let planned = todo.replace(
-            "##### feat: a cycle closing",
-            "##### feat: one rung\n\nIts intent.\n\n##### feat: a cycle closing",
+            "##### feat: a cycle (closing)",
+            "##### feat: one rung\n\nIts intent.\n\n##### feat: a cycle (closing)",
         );
         fs::write(fx.work.join("TODO.md"), planned).expect("write");
         fx
@@ -3077,7 +3080,7 @@ mod tests {
         assert!(
             !fs::read_to_string(fx.work.join("zTOC.md"))
                 .unwrap()
-                .contains("(done) [feat: a cycle opening]"),
+                .contains("(done) [feat: a cycle (opening)]"),
             "a dry run writes no ladder"
         );
 
@@ -3085,7 +3088,7 @@ mod tests {
         let desc = description(&fx.work, "@-");
         assert!(
             desc.starts_with(
-                "feat: a cycle opening\n\nOpens the cycle \"feat: a cycle\".\n\nSee details in \
+                "feat: a cycle (opening)\n\nOpens the cycle \"feat: a cycle\".\n\nSee details in \
                  TODO.md:\n### feat: a cycle\n"
             ),
             "{desc}"
@@ -3100,14 +3103,14 @@ mod tests {
         );
         assert!(
             file_at(&fx.work, "@-", "zTOC.md").contains(
-                "- 0 (current) [feat: a cycle opening](TODO.md#feat-a-cycle-opening)\n\
+                "- 0 (current) [feat: a cycle (opening)](TODO.md#feat-a-cycle-opening)\n\
                  - [feat: one rung](TODO.md#feat-one-rung)\n\
-                 - [feat: a cycle closing](TODO.md#feat-a-cycle-closing)\n"
+                 - [feat: a cycle (closing)](TODO.md#feat-a-cycle-closing)\n"
             ),
             "the commit carries the ladder, the opening current while it is reviewed"
         );
         assert!(
-            description(&fx.bot, "@-").starts_with("feat: a cycle opening\n"),
+            description(&fx.bot, "@-").starts_with("feat: a cycle (opening)\n"),
             "the agent half is made too"
         );
     }
@@ -3153,9 +3156,9 @@ mod tests {
         );
         assert!(
             file_at(&fx.work, "@-", "zTOC.md").contains(
-                "- 0 (done) [feat: a cycle opening](TODO.md#feat-a-cycle-opening)\n\
+                "- 0 (done) [feat: a cycle (opening)](TODO.md#feat-a-cycle-opening)\n\
                  - 1 (current) [feat: one rung](TODO.md#feat-one-rung)\n\
-                 - [feat: a cycle closing](TODO.md#feat-a-cycle-closing)\n"
+                 - [feat: a cycle (closing)](TODO.md#feat-a-cycle-closing)\n"
             ),
             "the commit carries the ladder, the rung current while it is reviewed"
         );
@@ -3211,20 +3214,20 @@ mod tests {
         assert!(err.contains("no rung of the cycle"), "{err}");
         let err = commit(
             &fx.work,
-            &["--title", "feat: a cycle closing", "--body", "b"],
+            &["--title", "feat: a cycle (closing)", "--body", "b"],
         )
         .unwrap_err();
         assert!(err.contains("cycle close"), "{err}");
         let err = commit(
             &fx.work,
-            &["--title", "feat: a cycle opening", "--body", "b"],
+            &["--title", "feat: a cycle (opening)", "--body", "b"],
         )
         .unwrap_err();
         assert!(err.contains("committed already"), "{err}");
         assert_eq!(fs::read_to_string(fx.work.join("zTOC.md")).unwrap(), ladder);
         assert_eq!(
             description(&fx.work, "@-").lines().next(),
-            Some("feat: a cycle opening")
+            Some("feat: a cycle (opening)")
         );
     }
 
@@ -3273,7 +3276,7 @@ mod tests {
         run(&por.work, &["plan", "start", "feat: a cycle"]).expect("opened");
         commit(&por.work, &["-s", "p"]).expect("the opening");
         let desc = description(&por.work, "@-");
-        assert!(desc.starts_with("feat: a cycle opening\n"), "{desc}");
+        assert!(desc.starts_with("feat: a cycle (opening)\n"), "{desc}");
         assert!(!desc.contains("ochid:"), "{desc}");
     }
 
@@ -3461,9 +3464,9 @@ mod tests {
         assert_eq!(
             above_main(&fx.work),
             [
-                "feat: a cycle opening",
+                "feat: a cycle (opening)",
                 "feat: one rung",
-                "feat: a cycle closing"
+                "feat: a cycle (closing)"
             ]
         );
         assert_eq!(
@@ -3487,7 +3490,7 @@ mod tests {
         assert!(
             file_at(&fx.work, "@-", "zTOC.md").contains(
                 "- 1 (done) [feat: one rung](TODO.md#feat-one-rung)\n\
-                 - 2 (done) [feat: a cycle closing](TODO.md#feat-a-cycle-closing)\n"
+                 - 2 (done) [feat: a cycle (closing)](TODO.md#feat-a-cycle-closing)\n"
             ),
             "every rung is done"
         );
@@ -3531,7 +3534,7 @@ mod tests {
         );
 
         run(&fx.work, &["close", "main", "--join", &side]).expect("closed");
-        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle closing");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (closing)");
         assert_eq!(parents(&fx.work, "@-"), [main, tip, side]);
         assert_eq!(
             file_at(&fx.work, "@-", "side.txt"),
@@ -3553,8 +3556,63 @@ mod tests {
         run(&fx.work, &["close", "--linear", "--dead-end"]).expect("closed");
         assert_eq!(
             above_main(&fx.work),
-            ["feat: a cycle opening", "feat: a cycle dead-end closing"]
+            [
+                "feat: a cycle (opening)",
+                "feat: a cycle (dead-end closing)"
+            ]
         );
+    }
+
+    /// A retitled cycle's closing keeps its heading's name, and
+    /// `cycle status` knows it for the closing and not a work rung.
+    #[test]
+    fn status_knows_a_retitled_cycles_closing() {
+        let fx = laddered("cycle-status-retitled");
+        run(&fx.work, &["retitle", "feat: renamed"]).expect("retitled");
+        let CycleParams::Status(r) = params(&fx.work, &["status"]).expect("params") else {
+            panic!("expected Status");
+        };
+        let s = super::status(&r).expect("status").join("\n");
+        assert!(
+            s.contains("`rung next` starts 'feat: a cycle (closing)', or `cycle close --squash"),
+            "{s}"
+        );
+    }
+
+    /// A cycle opened under the bare form, its headings ending
+    /// " opening" and " closing", is committed, its status names its
+    /// closing, retitled by `--force` in its own form, and closed, as a
+    /// ladder and as a dead end.
+    #[test]
+    fn a_cycle_in_the_bare_form_runs_to_its_close() {
+        for (tag, dead_end, closing) in [
+            ("cycle-bare-ladder", false, "feat: renamed closing"),
+            (
+                "cycle-bare-dead-end",
+                true,
+                "feat: renamed dead-end closing",
+            ),
+        ] {
+            let fx = planned(tag);
+            let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+            fs::write(
+                fx.work.join("TODO.md"),
+                todo.replace(" (opening)", " opening")
+                    .replace(" (closing)", " closing"),
+            )
+            .expect("write");
+            commit(&fx.work, &[]).expect("the opening");
+            assert_eq!(above_main(&fx.work), ["feat: a cycle opening"]);
+            run(&fx.work, &["retitle", "feat: renamed", "--force"]).expect("retitled");
+            assert_eq!(above_main(&fx.work), ["feat: renamed opening"]);
+            fs::write(fx.work.join("work.txt"), "kept\n").expect("write");
+            let mut args = vec!["close", "--linear"];
+            if dead_end {
+                args.push("--dead-end");
+            }
+            run(&fx.work, &args).expect("closed");
+            assert_eq!(title_of(&fx.work, "@-"), closing);
+        }
     }
 
     /// A cycle retitled after its opening is committed closes and
@@ -3577,9 +3635,9 @@ mod tests {
         assert_eq!(
             above_main(&fx.work),
             [
-                "feat: a cycle opening",
+                "feat: a cycle (opening)",
                 "feat: one rung",
-                "feat: a cycle closing"
+                "feat: a cycle (closing)"
             ]
         );
         let todo = file_at(&fx.work, "@-", "TODO.md");
@@ -3588,8 +3646,8 @@ mod tests {
             record::landmarks(&todo),
             [
                 "feat: a renamed cycle",
-                "feat: a cycle dead-end closing",
-                "feat: a cycle closing"
+                "feat: a cycle (dead-end closing)",
+                "feat: a cycle (closing)"
             ]
         );
         let closing = cid(&fx.work, "@-");
@@ -3620,7 +3678,9 @@ mod tests {
         let before = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         for (title, says) in [
             ("feat: a cycle", "titled 'feat: a cycle' already"),
-            ("feat: x opening", "ends \" opening\""),
+            ("feat: x (opening)", "ends \" (opening)\""),
+            ("feat: x closing", "ends \" closing\""),
+            ("feat: x (dead-end closing)", "ends \" (dead-end closing)\""),
             ("feat: one rung", "whose anchor is the new title's"),
         ] {
             let err = run(&fx.work, &["retitle", title]).unwrap_err();
@@ -3640,14 +3700,14 @@ mod tests {
             todo.contains("Its intent, for **feat: renamed**, [here](TODO.md#feat-renamed)."),
             "{todo}"
         );
-        assert!(todo.contains("##### feat: a cycle opening\n"), "{todo}");
+        assert!(todo.contains("##### feat: a cycle (opening)\n"), "{todo}");
         let bookmarks = jj_ok(&fx.work, &["bookmark", "list"]);
         assert!(
             bookmarks.contains("feat-renamed") && !bookmarks.contains("feat-a-cycle:"),
             "{bookmarks}"
         );
         run(&fx.work, &["close", "--linear"]).expect("closed");
-        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle closing");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (closing)");
         run(&fx.work, &["land", "main"]).expect("landed");
     }
 
@@ -3663,8 +3723,8 @@ mod tests {
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         assert!(
             todo.contains("### feat: renamed\n")
-                && todo.contains("##### feat: renamed opening\n")
-                && todo.contains("##### feat: renamed closing\n")
+                && todo.contains("##### feat: renamed (opening)\n")
+                && todo.contains("##### feat: renamed (closing)\n")
                 && !todo.contains("feat: a cycle"),
             "{todo}"
         );
@@ -3675,7 +3735,7 @@ mod tests {
         );
         run(&fx.work, &["ladder"]).expect("the ladder fits");
         commit(&fx.work, &[]).expect("the opening");
-        assert_eq!(above_main(&fx.work), ["feat: renamed opening"]);
+        assert_eq!(above_main(&fx.work), ["feat: renamed (opening)"]);
         assert_eq!(
             jj_ok(
                 &fx.work,
@@ -3697,7 +3757,7 @@ mod tests {
         )
         .expect("retitled, its bookmark named as every stage names it");
         let todo = fs::read_to_string(named.work.join("TODO.md")).unwrap();
-        assert!(todo.contains("##### feat: renamed opening\n"), "{todo}");
+        assert!(todo.contains("##### feat: renamed (opening)\n"), "{todo}");
         let bookmarks = jj_ok(&named.work, &["bookmark", "list"]);
         assert!(
             bookmarks.contains("topic") && !bookmarks.contains("feat-renamed"),
@@ -3739,13 +3799,13 @@ mod tests {
             fs::read_to_string(fx.work.join("TODO.md")).unwrap(),
             todo_before
         );
-        assert_eq!(title_of(&fx.work, "@--"), "feat: a cycle opening");
+        assert_eq!(title_of(&fx.work, "@--"), "feat: a cycle (opening)");
         jj_ok(&fx.work, &["git", "push", "--deleted"]);
 
         run(&fx.work, &["retitle", "feat: renamed", "--force"]).expect("retitled");
         assert_eq!(
             above_main(&fx.work),
-            ["feat: renamed opening", "feat: one rung"],
+            ["feat: renamed (opening)", "feat: one rung"],
             "the opening re-described, the rung rebased onto it"
         );
         let desc = description(&fx.work, "@--");
@@ -3757,13 +3817,13 @@ mod tests {
         assert_eq!(trailers("@--"), before, "the trailers kept");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         assert!(
-            todo.contains("##### feat: renamed opening\n")
-                && todo.contains("##### feat: renamed closing\n"),
+            todo.contains("##### feat: renamed (opening)\n")
+                && todo.contains("##### feat: renamed (closing)\n"),
             "{todo}"
         );
         assert_eq!(
             ladder_lines(&fx.work)[0],
-            "- 0 (done) [feat: renamed opening](TODO.md#feat-renamed-opening)"
+            "- 0 (done) [feat: renamed (opening)](TODO.md#feat-renamed-opening)"
         );
         let err = run(&fx.work, &["push", "-s", "b"]).unwrap_err();
         assert!(err.contains("would be forced"), "{err}");
@@ -3774,7 +3834,7 @@ mod tests {
         );
 
         run(&fx.work, &["close", "--linear"]).expect("closed, the bookmark found");
-        assert_eq!(title_of(&fx.work, "@-"), "feat: renamed closing");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: renamed (closing)");
     }
 
     /// A cycle whose bookmark is named at `plan start`, no title's slug,
@@ -3792,7 +3852,7 @@ mod tests {
         run(&fx.work, &["ladder"]).expect("the bookmark is found");
         let ladder = fs::read_to_string(fx.work.join("zTOC.md")).unwrap();
         assert!(
-            ladder.contains("- 0 (current) [feat: a cycle opening]"),
+            ladder.contains("- 0 (current) [feat: a cycle (opening)]"),
             "the opening is committed and under review: {ladder}"
         );
     }
@@ -3830,7 +3890,7 @@ mod tests {
         );
 
         run(&fx.work, &["close", "--linear", "--land", "main"]).expect("closed and landed");
-        assert_eq!(title_of(&fx.work, "main"), "feat: a cycle closing");
+        assert_eq!(title_of(&fx.work, "main"), "feat: a cycle (closing)");
         assert_eq!(cid(&fx.work, "main"), cid(&fx.work, "@-"));
         assert_eq!(
             jj_ok(
@@ -3900,7 +3960,7 @@ mod tests {
         let err = run(&fx.work, &["land", "trunk"]).unwrap_err();
         assert!(err.contains("not a local bookmark"), "{err}");
         run(&fx.work, &["land", "main"]).expect("landed");
-        assert_eq!(title_of(&fx.work, "main"), "feat: a cycle closing");
+        assert_eq!(title_of(&fx.work, "main"), "feat: a cycle (closing)");
     }
 
     /// A destination that moved is refused naming the ways on, and
@@ -3958,10 +4018,10 @@ mod tests {
             "the opening is the plan's: {err}"
         );
         run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the plan committed");
-        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle opening");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (opening)");
         let committed = file_at(&fx.work, "@-", "zTOC.md");
         assert!(
-            committed.contains("- 0 (current) [feat: a cycle opening]"),
+            committed.contains("- 0 (current) [feat: a cycle (opening)]"),
             "the opening is current while it is reviewed: {committed}"
         );
         let err = run(&fx.work, &["plan", "commit", "-s", "b"]).unwrap_err();
@@ -4001,7 +4061,7 @@ mod tests {
         let err = rung(&fx.work, &["commit", "-s", "b"]).unwrap_err();
         assert!(err.contains("cycle close"), "{err}");
         run(&fx.work, &["close", "--linear"]).expect("closed");
-        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle closing");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (closing)");
         let closed = file_at(&fx.work, "@-", "zTOC.md");
         assert!(!closed.contains("(current)"), "{closed}");
     }
@@ -4062,15 +4122,15 @@ mod tests {
         assert_eq!(
             ladder_lines(&fx.work),
             [
-                "- [feat: a cycle opening](TODO.md#feat-a-cycle-opening)",
+                "- [feat: a cycle (opening)](TODO.md#feat-a-cycle-opening)",
                 "- [feat: one rung](TODO.md#feat-one-rung)",
-                "- [feat: a cycle closing](TODO.md#feat-a-cycle-closing)",
+                "- [feat: a cycle (closing)](TODO.md#feat-a-cycle-closing)",
             ]
         );
         let ztoc = fx.work.join("zTOC.md");
         let done = fs::read_to_string(&ztoc).expect("read").replace(
-            "- [feat: a cycle opening]",
-            "- 0 (done) [feat: a cycle opening]",
+            "- [feat: a cycle (opening)]",
+            "- 0 (done) [feat: a cycle (opening)]",
         );
         fs::write(&ztoc, &done).expect("write");
         let err = run(&fx.work, &["ladder"]).unwrap_err();
@@ -4308,7 +4368,7 @@ mod tests {
             "version = \"1.0.0-0\"\n"
         );
         run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the plan committed");
-        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle opening");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (opening)");
     }
 
     /// `cycle plan start --ver` is all or nothing: with no `[version]
@@ -4394,9 +4454,12 @@ mod tests {
         let s = status(&fx);
         assert!(s.contains("commits: 1 on the branch, 1 not pushed"), "{s}");
         assert!(s.contains("  - feat: one rung\n"), "{s}");
-        assert!(s.contains("  - 0 (current) feat: a cycle opening\n"), "{s}");
         assert!(
-            s.contains("review: 'feat: a cycle opening' is under review"),
+            s.contains("  - 0 (current) feat: a cycle (opening)\n"),
+            "{s}"
+        );
+        assert!(
+            s.contains("review: 'feat: a cycle (opening)' is under review"),
             "{s}"
         );
         assert!(s.contains("work @: empty"), "{s}");
@@ -4410,7 +4473,7 @@ mod tests {
         commit(&fx.work, &["--title", "feat: one rung", "--body", "b"]).expect("the rung");
         let s = status(&fx);
         assert!(
-            s.contains("next: `rung next` starts 'feat: a cycle closing'"),
+            s.contains("next: `rung next` starts 'feat: a cycle (closing)'"),
             "{s}"
         );
         assert!(
@@ -4498,7 +4561,7 @@ mod tests {
         assert!(err.contains("--same-version"), "{err}");
         assert_eq!(title_of(&fx.work, "@-"), "feat: one rung", "nothing closed");
         run(&fx.work, &["close", "--linear", "--same-version"]).expect("closed as it is");
-        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle closing");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (closing)");
         assert_eq!(
             file_at(&fx.work, "@-", "VERSION.md"),
             "name = \"y\"\nversion = \"1.0.0-1\"",
@@ -4657,7 +4720,7 @@ mod tests {
         run(&fx.work, &["close", "--linear", "--dry-run"]).expect("a dry run");
         assert_eq!(
             title_of(&fx.work, "@-"),
-            "feat: a cycle opening",
+            "feat: a cycle (opening)",
             "nothing made"
         );
         // The ladder check refuses a closing over an unmade work rung, so
@@ -4668,7 +4731,7 @@ mod tests {
         run(&fx.work, &["close", "--linear"]).expect("closed");
         assert_eq!(
             above_main(&fx.work),
-            ["feat: a cycle opening", "feat: a cycle closing"],
+            ["feat: a cycle (opening)", "feat: a cycle (closing)"],
             "the opening kept, the closing its own commit"
         );
         assert_eq!(parents(&fx.work, "@-"), [opening]);
@@ -4762,7 +4825,7 @@ mod tests {
         fs::write(fx.work.join("work.txt"), "work\n").expect("write");
         commit(&fx.work, &["--title", "feat: one rung", "--body", "b"]).expect("the rung");
         run(&fx.work, &["close", "main"]).expect("closed as a trapezoid");
-        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle closing");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (closing)");
         let opening = jj_ok(
             &fx.work,
             &[
@@ -4801,7 +4864,7 @@ mod tests {
         .expect("a dry run");
         assert_eq!(
             title_of(&fx.work, "@-"),
-            "feat: a cycle closing",
+            "feat: a cycle (closing)",
             "nothing made"
         );
 
@@ -5226,7 +5289,7 @@ mod tests {
         fs::write(fx.work.join("work.txt"), "work\n").expect("write");
         rung(&fx.work, &["commit", "-s", "b", "--body", "b"]).expect("the rung");
         run(&fx.work, &["close", "main"]).expect("closed as a trapezoid");
-        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle closing");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (closing)");
         let (work_at, agent_at) = (
             crate::test_helpers::chid(&fx.work, "@-"),
             crate::test_helpers::chid(&fx.bot, "@-"),
@@ -5255,7 +5318,7 @@ mod tests {
             (work_at, agent_at),
             "both change ids kept, so the trailers hold"
         );
-        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle closing");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (closing)");
         assert_eq!(parents(&fx.work, "@-").len(), 2, "still a trapezoid");
 
         jj_ok(&fx.work, &["commit", "-m", "wip: by hand"]);
@@ -5352,9 +5415,9 @@ mod tests {
         fs::write(
             fx.work.join("TODO.md"),
             todo.replace(
-                "##### feat: a cycle closing",
+                "##### feat: a cycle (closing)",
                 "##### feat: two\n\nIts intent.\n\n##### feat: three\n\nIts intent.\n\n\
-                 ##### feat: a cycle closing",
+                 ##### feat: a cycle (closing)",
             ),
         )
         .expect("write");

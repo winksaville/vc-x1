@@ -252,14 +252,14 @@ guessed at ([why](agent-data/rationale.md#cycle-shape)).
 - A closed draft converts: `close --squash` on a cycle closed and not landed, from an empty `@` on
   its closing, squashes the closing in with the rungs and makes the closed record a single-step's,
   refused when the trapezoid's target moved since.
-- The titles and bodies default. The opening's is the cycle title plus " opening" and `[opening]
-  body`, a ladder's closing the title plus " closing" and `[closing] body`, and the one commit of
-  `--squash` gives its `--body`, since it holds the work. A work rung gives its body, its title the
+- The titles and bodies default. The opening's is the cycle title plus " (opening)" and
+  `[opening] body`, a ladder's closing the title plus " (closing)" and `[closing] body`, and the one
+  commit of `--squash` gives its `--body`, since it holds the work. A work rung gives its body, its title the
   ladder's.
 - A dead end still closes and lands: a cycle abandoned after its opening keeps what is worth
   keeping, reverts the rest, and records what was tried, why it stopped, and what replaces it. Its
-  closing is `cycle close <target> --dead-end`, titled with the cycle title plus " dead-end
-  closing".
+  closing is `cycle close <target> --dead-end`, titled with the cycle title plus
+  " (dead-end closing)".
 
 ### Recipes
 
@@ -370,7 +370,7 @@ commit ([why](agent-data/rationale.md#opening)):
    by the per-rung flow, its commit `vc-x1 cycle plan commit -s b`.
 
 Rungs are named, not numbered ([Steps are named, not numbered][snn]), and a multi-step cycle's
-bookends are the cycle title plus " opening" and " closing" ([Cycle bookend titles][cbt]).
+bookends are the cycle title plus " (opening)" and " (closing)" ([Cycle bookend titles][cbt]).
 
 ### The per-rung flow
 

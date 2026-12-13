@@ -284,10 +284,10 @@ the *cycle title*, the bare name no multi-step commit carries (see the bookends 
 cycle's commits collectable with one `git log --grep`, give the step titles a common greppable stem
 (e.g. `config loader`).
 
-**Cycle bookend titles**: a multi-step cycle's bookend commits are the cycle title plus a suffix, "
-opening" and " closing", or " dead-end closing" for a dead end, whose suffix the title cap does not
-bind, same type (`feat: dynamic warmup opening` / `feat: dynamic warmup closing`), so one
-`git log --grep "<cycle title>"` returns the pair that brackets the ladder. The bare cycle title is
+**Cycle bookend titles**: a multi-step cycle's bookend commits are the cycle title plus a suffix,
+" (opening)" and " (closing)", or " (dead-end closing)" for a dead end, whose suffix the title cap
+does not bind, same type (`feat: dynamic warmup (opening)` / `feat: dynamic warmup (closing)`), so
+one `git log --grep "<cycle title>"` returns the pair that brackets the ladder. The bare cycle title is
 the cycle's *name*: the block's title heading carries it, and no multi-step commit does, which is
 also what keeps the closing rung's subsection anchor clear of the title heading's. A single-step
 cycle's one commit is the cycle and keeps the bare title, in both repos and in its one ladder rung
