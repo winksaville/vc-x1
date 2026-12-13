@@ -58,8 +58,9 @@ With the cycle's build, in scratch workspaces:
 
 - A dual `init`'s work config and `vc-config-model.md` differ only in the line naming the file and the
   `agent-repo` value.
-- `vc-x1 config -s work` and `-s agent`, run in that workspace, print the entries its two files
-  hold, and `config --file` on a `.toml` path prints what it does at 0.87.3, its version line aside.
+- `vc-x1 config -s work` and `-s agent`, run in that workspace, print its two files but for the line
+  naming the file, and `config --file` on a `.toml` path prints what it does at 0.87.3, its version
+  line and `remote.agent-repo`'s corrected text aside.
 - `check config` finds nothing in the work, agent, and plain-repo files as written, nor with every
   key uncommented.
 - No `[[N]]` is left in the model, a generated file, or this repo's two configs, and
@@ -140,6 +141,20 @@ and the model is made by it, with its tests, its committed file, and the README'
 
 `vc-x1 config` prints `#` lines a markdown config cannot take. It prints the entries for a markdown
 config and the `#` lines for a TOML one, and the README and the October entry on it say so.
+
+* What it printed for a `.vc-config.md` could not be pasted there without a fence around it.
+  - Each repo's keys are in the form of its own file, the entries from `config_md::render_entries`,
+    and a path's extension says its form. A repo with no config file is shown the entries.
+  - A markdown listing is the whole file `init` writes, its header included, and differs from a new
+    one in the line naming the file alone, as the model does.
+  - It is printed as it is, where the logger wraps a line to the terminal and respells `vc-x1` in a
+    command as the name it was run by.
+* The entries are the ones the file was written with, so a config and the listing compare.
+  - The keys `init` sets, `[repos]` and `remote.agent-repo`, are active at the file's own values, or
+    at the model's samples where there is no file. Any other key is commented, even one the file
+    sets, the values in effect being the October entry's.
+  - The values are read from the file, so a config that does not read, or a repo holding both a
+    `.md` and a `.toml`, is now an error, where `config` printed the schema regardless.
 
 ##### docs: this repo's configs are in the entry form
 
@@ -4862,7 +4877,12 @@ unwritten.
 
 ### vc-x1 config and init write a simple config
 
-(wink + agent, 2026-10-22) `vc-x1 config work` names the workspace's file and then prints the
+(wink + agent, 2026-10-22) What is left of it is showing the values in effect, `--toml`, and whether
+the simple form is still wanted. The cycle **feat: every config listing shares one renderer** gave
+`init`, the model, and `vc-x1 config` one form, an entry per table, every key in it, and ships the
+renderer in the binary (2026-12-13). The rest is as written at 0.85.7-6:
+
+`vc-x1 config work` names the workspace's file and then prints the
 schema, every key commented at its default or example, so it never shows what the file says, and
 its form is the old TOML carrier's, `#` lines under bare `[table]` headers, which a `.vc-config.md`
 cannot take without a fence around it. Each key is six lines, its doc, `used by`, `default`, its

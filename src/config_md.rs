@@ -128,7 +128,8 @@ const FIRST_TABLES: [&str; 2] = ["repos", "remote"];
 
 /// Render the schema's keys as a markdown config file's entries, one
 /// per table, the one shape every markdown listing of the schema has:
-/// the config `init` writes and the committed model.
+/// the config `init` writes, the committed model, and `vc-x1 config`'s
+/// output for a markdown config.
 ///
 /// - `holds` picks the keys by their homes, the ones the file may
 ///   hold, and every key it picks is shown.

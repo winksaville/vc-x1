@@ -331,7 +331,7 @@ impl ConfigRole<'_> {
     ///   clone reads it there, since at the moment it needs it there is
     ///   no agent-repo to ask. One not recorded is derived from
     ///   the agent dir (see `crate::url::derive_agent_repo`).
-    fn active_value(&self, path: &str) -> Option<&str> {
+    pub(crate) fn active_value(&self, path: &str) -> Option<&str> {
         match (self, path) {
             (ConfigRole::DualBot, "repos.work") => Some(".."),
             (_, "repos.work") => Some("."),

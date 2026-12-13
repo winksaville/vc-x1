@@ -1,39 +1,41 @@
-//! CLI subprocess tests for `config`: pin the annotated-schema
-//! print, the positional target (side keywords / explicit path),
-//! and `check config`'s unknown-key check.
+//! CLI subprocess tests for `config`: pin the schema it prints, its
+//! target (`-s` / `--file`), and `check config`'s unknown-key check.
 
 mod common;
 
 use common::{CliFixture, run_err, run_ok};
 
-/// `vc-x1 config` (default target `work,bot`) prints both side
-/// groups of workspace keys: agent-session keys (settable on both
-/// sides) and `[repos]`, and no longer prints the user-only
-/// `[default]` / `[repo]` sections (the user config is reached
-/// only by path).
+/// `vc-x1 config` (default target `work,agent`) prints what each
+/// repo's config may hold, with no workspace as the `.md` entries
+/// `init` writes, at sample values. The user-only `[default]` and
+/// `[repo]` tables are not among them (the user config is reached only
+/// by path).
 #[test]
 fn cli_config_default() {
     let fx = CliFixture::new("config-default");
     let out = run_ok(fx.cmd().current_dir(&fx.base).arg("config"));
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("# -- work: "), "got: {stdout}");
-    assert!(stdout.contains("# -- agent: "), "got: {stdout}");
-    assert!(stdout.contains("col-width"), "got: {stdout}");
-    assert!(
-        stdout.contains("used by: agent-session --col-width"),
-        "got: {stdout}"
-    );
-    assert!(stdout.contains("[repos]"), "got: {stdout}");
+    for named in [
+        "\nThe work repo's `<root>/.vc-config.md`, ",
+        "\nThe agent repo's `<root>/<agent-dir>/.vc-config.md`, ",
+    ] {
+        assert!(stdout.contains(named), "no {named}: {stdout}");
+    }
+    for line in [
+        "## [repos]",
+        "agent = \".agent-session\"",
+        "agent = \".\"",
+        "  - default: 68",
+        "# col-width = 68",
+    ] {
+        assert!(stdout.lines().any(|l| l == line), "no {line}: {stdout}");
+    }
     assert!(!stdout.contains("[default]"), "got: {stdout}");
     assert!(!stdout.contains("[repo]"), "got: {stdout}");
-    assert!(
-        stdout.contains("# col-width = 68") && !stdout.contains("68   # example"),
-        "got: {stdout}"
-    );
 }
 
-/// `config -s work` prints only the Work group: `[repos]` shows up
-/// once. No Bot group, no user-only `[default]` section.
+/// `config -s work` prints what the work repo's config may hold alone:
+/// nothing of the agent repo's, and no user-only `[default]` table.
 #[test]
 fn cli_config_work_target() {
     let fx = CliFixture::new("config-work-target");
@@ -44,19 +46,16 @@ fn cli_config_work_target() {
             .args(["-s", "work"]),
     );
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains("# -- work: "), "got: {stdout}");
-    assert!(!stdout.contains("# -- agent: "), "got: {stdout}");
-    assert!(stdout.contains("[repos]"), "got: {stdout}");
-    assert!(
-        stdout.contains("used by: agent-session --col-width"),
-        "got: {stdout}"
-    );
+    assert!(stdout.contains("\nThe work repo's `"), "got: {stdout}");
+    assert!(!stdout.contains("\nThe agent repo's `"), "got: {stdout}");
+    assert_eq!(stdout.matches("\n## [repos]\n").count(), 1);
+    assert!(stdout.contains("\n# col-width = 68\n"), "got: {stdout}");
     assert!(!stdout.contains("[default]"), "got: {stdout}");
 }
 
-/// `config --file <path>` prints the whole schema: a path carries no
-/// side information, so every home's keys show under a divider
-/// that is just the path: the user-only `[default]` section and
+/// `config --file <path>` prints the whole schema, a `.toml` path's as
+/// `#` lines: a path does not say which repo's config it is, so every
+/// home's keys show under a divider that is just the path: the user-only `[default]` section and
 /// the workspace `[repos]` section all appear.
 /// The user config has no keyword: the path is the way in.
 #[test]
