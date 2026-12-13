@@ -50,7 +50,8 @@ One renderer, the entry per table `init` writes today, makes all three, every ke
   model differ only in the line naming the file and the values `init` set.
 - `vc-x1 config` prints the same entries for a markdown config, and keeps its `#` lines for a TOML
   one.
-- This repo's own two configs are put in the form by hand, their prose kept.
+- This repo's own two configs are made from what `vc-x1 config` prints, the keys they set
+  uncommented.
 
 #### Acceptance check
 
@@ -92,10 +93,12 @@ With the cycle's build, in scratch workspaces:
     entry's doc says the key signals a dual repo.
 - The renderer lives in `src/config_md.rs`, the markdown carrier's module, and takes the values a
   file sets as an argument, so it knows nothing of `init`'s roles.
-- This repo's own configs hold the tables they set and no commented rest. Adding what a file lacks
-  is the job of
-  [feat: config update brings a config up to date](#feat-config-update-brings-a-config-up-to-date),
-  and these are its first use.
+- This repo's own configs hold every key, the unset ones commented, as a new repo's do, made from
+  what `vc-x1 config` prints (wink, 2026-12-13). They were to hold only the tables they set, the
+  rest left to
+  [feat: config update brings a config up to date](#feat-config-update-brings-a-config-up-to-date).
+  - A `diff` against `vc-x1 config` then shows what this repo set, and a key added to the
+    schema later shows in it too.
 - A work-repo's file goes from about 90 lines to about 200 (wink, 2026-12-12, every key and not only
   those with a default).
 - The url is written inside the link's parentheses, which a terminal may take as part of the url.
@@ -159,7 +162,16 @@ config and the `#` lines for a TOML one, and the README and the October entry on
 ##### docs: this repo's configs are in the entry form
 
 This repo's two `.vc-config.md` files cite their keys by number, with a `# References` list at the
-foot. Each table becomes an entry, its prose kept and its reference links inline.
+foot, and show only the tables they set. Each is made again from what `vc-x1 config` prints for it.
+
+* A key's documentation was a trip to the foot of the file, and a key this repo does not set was
+  shown nowhere.
+  - Each file is the listing, every key with its description and link, the unset ones commented.
+  - The keys this repo sets are uncommented, and nothing else in an entry differs, its `example:`
+    lines kept. No value changed.
+* The files' own prose said again what the descriptions and `vc-config.md` say, and in one place
+  wrongly, `sync` needing `agent-repo`, which only `clone` reads.
+  - It goes, and the files hold the listing's words alone.
 
 ##### feat: every config listing shares one renderer closing
 
