@@ -1175,52 +1175,50 @@ push publishes it anyway.
 
 ### config
 
-Print the settable config keys for a target config file as an annotated, commented schema: for each
-key its description, the command/context it's `used by`, its default (or a value marked `# example`
-when there is no default), a `reference` url pointing at that key's documentation, and a commented
-assignment line ready to paste in. The schema is generated at build time from the `vc-config.md`
-prototype at the repo root (see
+Print the settable config keys for a target config file, in the form that file takes, so a key is
+ready to paste into it: the file `init` writes for a `.md` config, and `#` lines for a TOML one.
+It prints the keys there are, not what the file sets, the schema generated at build time from the
+`vc-config.md` prototype at the repo root (see
 [vc-config.md (the schema prototype)](#vc-configmd-the-schema-prototype)), so it can't drift
 from what the code actually reads.
 
 The target is `-s` or `--file`, the two exclusive:
 
-- `-s work`, `-s agent`, or `-s work,agent`, the default, resolves against the surrounding
-  workspace's config files and filters to that side's keys: `agent` prints the `[agent-session]`
-  and `[repos]` keys the agent repo's config may hold, `work` adds `[family]` and `[xtask]`, and
-  `work,agent` prints both sides, one block each, under a header naming the file it resolved to
-- `--file <PATH>` names a config file by path. A path carries no side information, so it gets the
-  whole schema for every home, the user-tier keys included, with the path as a label, and the file
-  is not opened. The user config (`~/.config/vc-x1/config.toml`) has no side and is reached only
-  this way
+- `-s work`, `-s agent`, or `-s work,agent`, the default, prints the keys the work repo's config may
+  hold, the agent repo's, or both, each naming its file in the surrounding workspace. A repo with no
+  config file is shown the `.md` form, as is each when there is no workspace
+- `--file <PATH>` names a config file by path, its extension saying the form. A path does not say
+  which repo's config it is, so it gets the whole schema, the user config's keys included, with the
+  path as a label, and the file is not opened. The user config (`~/.config/vc-x1/config.toml`) is
+  reached only this way
 
 Checking a config file against the schema is [`check config`](#check-config), and the two take
 the same `-s` and `--file`.
 
-A short sample of the printed schema (workspace home):
+For a `.md` config it is [the config init writes](#the-config-init-writes), the two differing only
+in the third line, which says which file it is, so a `diff` shows what a config has changed. The keys
+`init` sets, `[repos]` and `[remote] agent-repo`, are active at the file's own values, or at samples
+where there is no file. Every other key is commented at its default, or at an example when it has
+none, even one the file sets. An entry:
 
+````markdown
+## [squash-push]
+
+yes: Default for squash-push: act without asking once the precheck found work
+  - default: true
+  - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
+
+```toml
+[squash-push]
+# yes = true
 ```
-[agent-session]
-# agent-session.col-width: Default --col-width: first-column width in the --fields / --unknown /
-#   --per-line views
-#   used by: agent-session --col-width
-#   default: 68
-#   reference: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-sessioncol-width
-# col-width = 68
+````
 
-[repos]
-# repos.work: The work repo's path, relative to this config file's directory ("." in the work repo,
-#   ".." in the bot repo); the entry resolving to the config's own directory names the side
-#   used by: find_workspace_root, side detection (structural; written by init)
-#   default: (required; role-specific, see init)
-#   reference: https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#reposwork
-work = "."   # example
-```
+For a TOML config each key is a block of `#` lines, with the command that reads it, `used by`, which
+the entries leave out, and a key with no default marked `# example`:
 
-A key with no default (`default.account`, in the user home) instead renders a commented example
-value:
-
-```
+```toml
+[default]
 # default.account: Account profile (an [account.<name>] section) to use when --account is absent
 #   used by: --account (init and account-aware commands)
 #   default: (none)
@@ -1229,10 +1227,10 @@ value:
 ```
 
 ```
-# Print the workspace-settable keys, both sides
+# Print the keys both repos' configs may hold
 vc-x1 config
 
-# Print only the work side's keys
+# Print only the work repo's
 vc-x1 config -s work
 
 # Print the whole schema for one file (the user config has no
@@ -1242,7 +1240,7 @@ vc-x1 config --file ~/.config/vc-x1/config.toml
 
 | Flag | Description |
 |------|-------------|
-| `-s, --scope <SCOPE>` | The side whose config: `work`, `agent`, or `work,agent` [default: work,agent] |
+| `-s, --scope <SCOPE>` | Whose config: the work repo's, `work`, the agent repo's, `agent`, or both, `work,agent` [default: work,agent] |
 | `--file <PATH>` | A config file by path, the user config's one spelling, exclusive with `-s` |
 
 ### vc-config.md (the schema prototype)
@@ -1261,9 +1259,9 @@ built-in default constants the binary compiles against. One file drives every su
 - each key's `reference:` url, so a reader of any generated config can click through to that
   key's own section
 - [vc-config-model.md](vc-config-model.md), a model config file carrying every table a workspace
-  may hold with each key's default or a typical value. Generated rather than maintained, so
-  "carries every key" holds by construction, and a test fails when the committed copy falls
-  behind the schema
+  may hold, in the entries `init` writes, each key's default or an example shown. Generated rather
+  than maintained, so "carries every key" holds by construction, and a test fails when the committed
+  copy falls behind the schema
 
 The file is read in the same format as an instance config: the `toml` fences, concatenated in
 document order, form the TOML, and build.rs shares the filter (`src/md_fence.rs`) with the
@@ -1371,8 +1369,8 @@ vc-x1 check config                              # both sides
 vc-x1 check config -s work                      # the work side only
 vc-x1 check config -s agent                     # the agent side only
 vc-x1 check config --file .claude/.vc-config.md # a specific file, checked against every home
-vc-x1 config -s work                    # the work side's schema, [family], [agent-files.*], [xtask]
-vc-x1 config -s agent                   # the agent side's schema
+vc-x1 config -s work                    # the keys the work repo's config may hold
+vc-x1 config -s agent                   # the keys the agent repo's may hold
 vc-x1 config --file .claude/.vc-config.md # the whole schema, labelled with the path
 ```
 
@@ -1506,11 +1504,11 @@ in, is gone.
 #### The config init writes
 
 Each repo's `.vc-config.md` is an entry per table: the table's name, each key's doc over its default
-and a link to its documentation, and a `toml` fence of the table's own. The keys `init` sets,
-`[repos]` and the work side's `[remote]`, are active, and every other is commented out, showing its
-default, so setting one is uncommenting it in place. A file offers only the keys its side may hold,
-and leaves out a table whose keys have no default, which
-[vc-config-model.md](vc-config-model.md) shows. An entry:
+and a link to its documentation, and a `toml` fence of the table's own. Each file shows every key
+that repo's config may hold. The keys `init` sets, `[repos]` and the work-repo's `[remote] agent-repo`,
+are active, and every other is commented out at its default, or at an `example` when it has none, so
+setting one is uncommenting it in place. [vc-config-model.md](vc-config-model.md) is the work-repo's
+file at sample values, so the two compare line by line. An entry:
 
 ````markdown
 ## [squash-push]
@@ -1613,8 +1611,8 @@ grows the target into a dual workspace:
   a NAME the repo has already being refused.
 - A single-repo workspace, one whose config declares `repos.work` alone, such as `init -s por`
   makes: adopted as the repo above, except that its config is edited in place. `agent =` goes into
-  `[repos]` and `agent-repo =` under `[remote]`, and every other line, prose and comments
-  included, stays as it was.
+  `[repos]` and `agent-repo =` under `[remote]`, each in place of the line showing it commented out
+  when there is one, and every other line, prose and comments included, stays as it was.
 - A dual-repo workspace is refused, having nothing to grow.
 
 `--adopt` is refused with `-s por`, and on a target that does not exist.

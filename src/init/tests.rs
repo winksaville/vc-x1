@@ -3,6 +3,7 @@
 use super::*;
 use crate::config::RepoSelector;
 use crate::options_flags::dry_run::DryRunFlag;
+use crate::test_helpers::config_keys_uncommented;
 use crate::{Cli, Commands};
 use clap::Parser;
 
@@ -99,9 +100,8 @@ fn config_content_dual() {
     assert!(!bot.lines().any(|l| l.trim_start() == "[remote]"));
 }
 
-/// No name renders no `agent-repo` line, which is the shape of every
-/// workspace created before the key and reads as the work repo's name
-/// plus `.claude`.
+/// No name leaves `agent-repo` commented at its example, which is read
+/// as no key, the shape of every workspace created before it.
 #[test]
 fn config_content_dual_without_an_agent_repo_name() {
     let work = render_vc_config(ConfigRole::DualWork {
@@ -109,10 +109,7 @@ fn config_content_dual_without_an_agent_repo_name() {
         agent_repo: None,
     });
     assert!(work.contains("agent = \".agent-session\""));
-    assert!(
-        !work.lines().any(|l| l.trim_start() == "[remote]"),
-        "no active [remote] table"
-    );
+    assert!(work.contains("\n[remote]\n# agent-repo = \"myproject.agent-session\"\n"));
 }
 
 #[test]
@@ -137,49 +134,26 @@ const ROLES: [ConfigRole<'static>; 3] = [
     ConfigRole::WorkOnly,
 ];
 
-/// `rendered`'s keys as the carrier reads them once every commented
-/// assignment is uncommented, which is what a user editing the file
-/// does one key at a time.
-fn keys_uncommented(rendered: &str) -> std::collections::HashMap<String, String> {
-    let is_assignment = |l: &str| {
-        l.split_once(" = ").is_some_and(|(k, _)| {
-            !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-        })
-    };
-    let text: String = rendered
-        .lines()
-        .map(|l| match l.strip_prefix("# ") {
-            Some(rest) if is_assignment(rest) => format!("{rest}\n"),
-            _ => format!("{l}\n"),
-        })
-        .collect();
-    let toml = crate::md_fence::md_to_toml(&text).expect("the config's fences");
-    crate::toml_simple::toml_parse(&toml)
-}
-
-/// Every key a side's file offers is one that side may hold, so
+/// Every key a repo's config offers is one it may hold, so
 /// uncommenting one is never a `check config` finding, and every key
-/// the side may hold with a default to show is offered.
+/// it may hold is offered.
 #[test]
 fn config_offers_each_side_its_own_keys() {
     use crate::config_schema::schema;
     for role in ROLES {
-        let offered = keys_uncommented(&render_vc_config(role));
+        let offered = config_keys_uncommented(&render_vc_config(role));
         for path in offered.keys() {
             let key = schema()
                 .iter()
                 .find(|k| k.path == path)
                 .unwrap_or_else(|| panic!("an unknown key {path}"));
-            assert!(role.holds(key.homes), "{path} is not this side's");
+            assert!(role.holds(key.homes), "{path} is not this repo's");
         }
-        for key in schema()
-            .iter()
-            .filter(|k| k.default.is_some() && role.holds(k.homes))
-        {
+        for key in schema().iter().filter(|k| role.holds(k.homes)) {
             assert!(offered.contains_key(key.path), "{} is missing", key.path);
         }
     }
-    let agent = keys_uncommented(&render_vc_config(ConfigRole::DualBot));
+    let agent = config_keys_uncommented(&render_vc_config(ConfigRole::DualBot));
     assert!(!agent.contains_key("agent-session.col-width"));
     assert!(agent.contains_key("squash-push.yes"));
 }
@@ -202,11 +176,36 @@ yes: Default for squash-push: act without asking once the precheck found work
 ```
 ";
     assert!(agent.ends_with(entry), "{agent}");
-    // An active key has no default to show, and its value is this side's.
+    // An active key with no default shows no example beside its own value.
+    assert!(
+        agent.contains("\n  - reference: [repos.work](") && !agent.contains("- example:"),
+        "{agent}"
+    );
     assert!(
         agent.contains("\n```toml\n[repos]\nwork = \"..\"\nagent = \".\"\n```\n"),
         "{agent}"
     );
+}
+
+/// A key with no default is shown at its example, so called, and the
+/// tables that say which repos there are come first in every file.
+#[test]
+fn config_shows_an_example_where_there_is_no_default() {
+    let entry = "
+bump: The command that sets the version, `{ver}` the version given
+  - example: \"cargo xtask bump {ver}\"
+  - reference: [version.bump](";
+    for role in [ROLES[0], ROLES[2]] {
+        let rendered = render_vc_config(role);
+        assert!(rendered.contains(entry), "{rendered}");
+        assert!(rendered.contains("\n# bump = \"cargo xtask bump {ver}\"\n"));
+        let tables: Vec<&str> = rendered
+            .lines()
+            .filter(|l| l.starts_with("## ["))
+            .take(2)
+            .collect();
+        assert_eq!(tables, ["## [repos]", "## [remote]"]);
+    }
 }
 
 /// Every role's file is an entry per table, its fence opening with the
@@ -252,7 +251,7 @@ fn config_references_are_links_into_vc_config_md() {
             .lines()
             .filter_map(|l| l.strip_prefix("  - reference: "))
             .collect();
-        assert_eq!(references.len(), keys_uncommented(&rendered).len());
+        assert_eq!(references.len(), config_keys_uncommented(&rendered).len());
         for link in references {
             let (text, url) = link
                 .strip_prefix('[')
@@ -306,10 +305,8 @@ fn config_generated_toml_parses_to_active_keys_only() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// No table header is emitted without a key under it.
-///
-/// A table whose keys all lack defaults (`[family]`, `[version]`) has
-/// nothing to show, so it has no entry.
+/// No table header is emitted without a key under it, a table of
+/// commented keys (`[family]`, `[version]`) included.
 #[test]
 fn config_generated_has_no_empty_table() {
     let rendered = render_vc_config(ConfigRole::DualWork {
@@ -1652,18 +1649,19 @@ fn upstream_needs_a_test_repo_and_adopt() {
 
 // ---------- adopting a single-repo workspace ----------
 
-/// The config `init -s por` writes gains the two keys, and every line
-/// it had stays, in order.
+/// The config `init -s por` writes has the two keys commented out, and
+/// each is set in that line's place, every other line as it was.
 #[test]
 fn add_agent_keys_edits_the_por_config_in_place() {
     use super::adopt::add_agent_keys;
     let before = render_vc_config(ConfigRole::WorkOnly);
     let after = add_agent_keys(&before, true, ".agent-session", "proj.agent-session").unwrap();
 
-    let mut kept = after.lines();
-    for line in before.lines() {
-        assert!(kept.any(|l| l == line), "kept in order: {line}");
-    }
+    let expected = before.replace("\n# agent = \"", "\nagent = \"").replace(
+        "\n# agent-repo = \"myproject.agent-session\"",
+        "\nagent-repo = \"proj.agent-session\"",
+    );
+    assert_eq!(after, expected);
     let path = std::env::temp_dir().join(format!("vcx1-add-agent-keys-{}.md", std::process::id()));
     std::fs::write(&path, &after).unwrap();
     let map = crate::config_md::load_file(&path).unwrap();
@@ -1688,6 +1686,20 @@ fn add_agent_keys_shapes() {
     assert_eq!(
         add_agent_keys(toml, false, ".s", "p.s").unwrap(),
         "[remote]\nagent-repo = \"p.s\"\n\n[repos]\nwork = \".\"\nagent = \".s\"\n"
+    );
+    // A `[remote]` added goes after the `agent` line set in place.
+    let toml = "[repos]\nwork = \".\"\n# agent = \"a\"\n";
+    assert_eq!(
+        add_agent_keys(toml, false, ".s", "p.s").unwrap(),
+        "[repos]\nwork = \".\"\nagent = \".s\"\n\n[remote]\nagent-repo = \"p.s\"\n"
+    );
+    // A key commented out elsewhere, or in the user's words, is no
+    // line to set.
+    let toml = "[repos]\nwork = \".\"\n# agent = \"a\" was tried\n\n[family]\n# agent = \"f\"\n";
+    assert_eq!(
+        add_agent_keys(toml, false, ".s", "p.s").unwrap(),
+        "[repos]\nwork = \".\"\nagent = \".s\"\n\n[remote]\nagent-repo = \"p.s\"\n\
+         # agent = \"a\" was tried\n\n[family]\n# agent = \"f\"\n"
     );
     let err = add_agent_keys("[family]\nmember = \"x\"\n", false, ".s", "p.s").unwrap_err();
     assert!(err.contains("[repos]"), "{err}");
@@ -1719,10 +1731,17 @@ fn adopt_single_repo_workspace() {
     adopt_repo(&fx.work, None).expect("adopt a single-repo workspace");
 
     let after = std::fs::read_to_string(fx.work.join(".vc-config.md")).unwrap();
-    let mut kept = after.lines();
-    for line in before.lines() {
-        assert!(kept.any(|l| l == line), "config line kept: {line}");
-    }
+    let set = |l: &&str| l.starts_with("agent = ") || l.starts_with("agent-repo = ");
+    let shown = |l: &&str| l.starts_with("# agent = ") || l.starts_with("# agent-repo = ");
+    assert_eq!(after.lines().filter(set).count(), 2);
+    assert_eq!(after.lines().filter(shown).count(), 0);
+    assert!(
+        after
+            .lines()
+            .filter(|l| !set(l))
+            .eq(before.lines().filter(|l| !shown(l))),
+        "every other line is kept"
+    );
     assert_eq!(
         crate::common::configured_bot_dir(&fx.work).unwrap(),
         Some(fx.work.join(".agent-session"))

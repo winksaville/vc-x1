@@ -7,8 +7,9 @@
 //! - `crate::config_cmd` prints this registry as an annotated
 //!   schema, and (with `--validate`) checks a config file's keys
 //!   against it (dynamic-segment aware).
-//! - `crate::init` derives init's commented defaults from
-//!   `schema()`, so these surfaces cannot drift from this list.
+//! - `crate::config_md` renders it as a markdown config's entries,
+//!   the config `crate::init` writes and the committed model, so
+//!   these surfaces cannot drift from this list.
 //! - Behavioral defaults (e.g. `agent-session --col-width`) consume
 //!   the generated constants rather than hand-kept copies.
 

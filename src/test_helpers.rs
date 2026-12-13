@@ -26,6 +26,26 @@ use crate::options_flags::provision_bundle::ProvisionOptionFlagBundle;
 use crate::options_flags::repo::RepoOption;
 use crate::test_tmp_root::{resolve_tmp_root, should_keep_tempdir};
 
+/// A markdown config's keys as the carrier reads them once every
+/// commented assignment is uncommented, which is what a user editing
+/// the file does one key at a time.
+pub fn config_keys_uncommented(rendered: &str) -> std::collections::HashMap<String, String> {
+    let is_assignment = |l: &str| {
+        l.split_once(" = ").is_some_and(|(k, _)| {
+            !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
+    };
+    let text: String = rendered
+        .lines()
+        .map(|l| match l.strip_prefix("# ") {
+            Some(rest) if is_assignment(rest) => format!("{rest}\n"),
+            _ => format!("{l}\n"),
+        })
+        .collect();
+    let toml = crate::md_fence::md_to_toml(&text).expect("the config's fences");
+    crate::toml_simple::toml_parse(&toml)
+}
+
 /// A named acceptance fixture under the workspace's `[test]
 /// fixtures` directory. An absent fixture panics, naming the path it
 /// looked at and where the fixture comes from, so a test that needs

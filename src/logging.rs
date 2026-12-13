@@ -3,9 +3,15 @@ use std::sync::Mutex;
 
 use log::{Level, LevelFilter, Log, Metadata, Record};
 
+/// The target of an info message that is a file's text, such as a
+/// config to paste: printed as it is, neither wrapped nor with the
+/// commands it names respelled to the invoked name.
+pub(crate) const VERBATIM: &str = "vc_x1::verbatim";
+
 /// Simple logger that routes by level:
 /// - info and above -> stdout (user-facing progress), wrapped as below
-///   when stdout is a terminal, each line on its own
+///   when stdout is a terminal, each line on its own, or as it is
+///   under the [`VERBATIM`] target
 /// - debug/trace -> stderr (only when verbose at that level)
 /// - warn/error -> stderr (always), wrapped to the terminal when stderr
 ///   is one, so a long message breaks between words with its later
@@ -76,7 +82,11 @@ impl Log for CliLogger {
             return;
         }
 
-        let msg = named(&format!("{}", record.args()));
+        let verbatim = record.target() == VERBATIM;
+        let msg = match verbatim {
+            true => record.args().to_string(),
+            false => named(&record.args().to_string()),
+        };
 
         // Write to log file if configured: captures all levels
         if let Some(ref file) = self.log_file
@@ -89,6 +99,9 @@ impl Log for CliLogger {
             // User-facing progress -> stdout
             // Written, not `println!`, so a reader that closes early, a
             // `| head`, ends the output quietly rather than panicking.
+            Level::Info if verbatim => {
+                let _ = writeln!(std::io::stdout(), "{msg}");
+            }
             Level::Info => {
                 let _ = writeln!(std::io::stdout(), "{}", for_stdout(&msg));
             }
