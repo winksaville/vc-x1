@@ -52,15 +52,31 @@ pub fn vc_config_path(dir: &Path) -> Result<Option<PathBuf>, String> {
 /// Load one config file, whatever its carrier: a `.md` path runs
 /// through [`md_to_toml`] first, anything else parses as plain
 /// TOML.
+///
+/// A key set more than once is an error, one line for each such key.
 pub fn load_file(path: &Path) -> Result<HashMap<String, String>, Box<dyn std::error::Error>> {
-    if path.extension().is_some_and(|e| e == "md") {
-        let content = std::fs::read_to_string(path)
-            .map_err(|e| format!("cannot read '{}': {e}", path.display()))?;
-        let toml = md_to_toml(&content).map_err(|e| format!("{}: {e}", path.display()))?;
-        Ok(toml_simple::toml_parse(&toml))
+    let (map, repeated) = load_file_all(path)?;
+    if repeated.is_empty() {
+        Ok(map)
     } else {
-        toml_simple::toml_load(path)
+        Err(toml_simple::at_path(path, &repeated).into())
     }
+}
+
+/// A config file's keys, and a message for each one set more than once.
+pub type KeysAndRepeats = (HashMap<String, String>, Vec<String>);
+
+/// [`load_file`] for `check config`, which reports the keys set more
+/// than once and goes on to its other checks.
+pub fn load_file_all(path: &Path) -> Result<KeysAndRepeats, Box<dyn std::error::Error>> {
+    let content = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read '{}': {e}", path.display()))?;
+    let toml = if path.extension().is_some_and(|e| e == "md") {
+        md_to_toml(&content).map_err(|e| format!("{}: {e}", path.display()))?
+    } else {
+        content
+    };
+    Ok(toml_simple::toml_parse_all(&toml))
 }
 
 /// A loaded instance config: the file it came from (for messages)
@@ -397,7 +413,7 @@ col-width = 68
     #[test]
     fn compact_shape_parses() {
         let toml = md_to_toml(COMPACT).unwrap();
-        let map = toml_simple::toml_parse(&toml);
+        let map = toml_simple::toml_parse(&toml).unwrap();
         assert_eq!(map.get("repos.work").map(String::as_str), Some("."));
         assert_eq!(map.get("repos.agent").map(String::as_str), Some(".claude"));
         assert_eq!(
@@ -413,7 +429,7 @@ col-width = 68
     #[test]
     fn separated_shape_parses_like_compact() {
         let toml = md_to_toml(SEPARATED).unwrap();
-        let map = toml_simple::toml_parse(&toml);
+        let map = toml_simple::toml_parse(&toml).unwrap();
         assert_eq!(
             map.get("agent-session.items").map(String::as_str),
             Some("headers,user")
@@ -422,6 +438,23 @@ col-width = 68
             map.get("agent-session.col-width").map(String::as_str),
             Some("68")
         );
+    }
+
+    /// A key set twice in two fences of one table is refused through
+    /// the file's loader, naming the file and the document's own lines.
+    #[test]
+    fn a_key_set_twice_across_fences_is_refused() {
+        let dir = crate::test_tmp_root::resolve_tmp_root().join("vc_x1_config_md_twice");
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(VC_CONFIG_MD);
+        let doc = "One\n```toml\n[a]\nk = 68\n```\n\nTwo\n```toml\nk = 50\n```\n";
+        std::fs::write(&path, doc).unwrap();
+
+        let err = load_file(&path).unwrap_err().to_string();
+        assert!(err.starts_with(&path.display().to_string()), "{err}");
+        assert!(err.contains("a.k is set twice, at lines 4 and 9"), "{err}");
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
@@ -435,7 +468,7 @@ col-width = 68
         // A prose line containing `=` or `[..]` outside a fence
         // must not become a key or a section.
         let doc = "prose with spurious = sign\n[not-a-section] in prose\n```toml\nk = \"v\"\n```\n";
-        let map = toml_simple::toml_parse(&md_to_toml(doc).unwrap());
+        let map = toml_simple::toml_parse(&md_to_toml(doc).unwrap()).unwrap();
         assert_eq!(map.len(), 1);
         assert_eq!(map.get("k").map(String::as_str), Some("v"));
     }
@@ -446,7 +479,7 @@ col-width = 68
         // real fence after it is read, not swallowed by a phantom fence.
         let doc = "````markdown\n```toml\nexample = \"no\"\n```\n````\n\
                    ```toml\nk = \"v\"\n```\n~~~toml\nt = \"w\"\n~~~\n";
-        let map = toml_simple::toml_parse(&md_to_toml(doc).unwrap());
+        let map = toml_simple::toml_parse(&md_to_toml(doc).unwrap()).unwrap();
         assert!(!map.contains_key("example"), "{map:?}");
         assert!(map.contains_key("k"), "{map:?}");
         assert!(map.contains_key("t"), "a tilde fence is a fence: {map:?}");
@@ -455,7 +488,7 @@ col-width = 68
     #[test]
     fn non_toml_fences_are_illustration() {
         let doc = "```\nignored = \"yes\"\n```\n```sh\nexport X=1\n```\n```toml\nk = \"v\"\n```\n";
-        let map = toml_simple::toml_parse(&md_to_toml(doc).unwrap());
+        let map = toml_simple::toml_parse(&md_to_toml(doc).unwrap()).unwrap();
         assert_eq!(map.len(), 1);
         assert!(map.contains_key("k"));
     }

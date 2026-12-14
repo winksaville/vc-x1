@@ -98,6 +98,18 @@ and `check config` finds 0 problems. `toml_parse` in `src/toml_simple.rs` insert
 map and returns no error. It returns one, naming the key and both lines, for a key twice in one
 fence or in two fences of one table, and every reader of a config reports it.
 
+- The lines are the document's own, since the fences are extracted with the line count kept, and the
+  message starts with the file's path, as an unclosed fence's does.
+- The search for the workspace root already stops at a config that does not load and leaves the
+  error to the command, so a repeated key cannot turn a dual workspace into a plain repo.
+- `init --adopt` edits a config and reads it back, restoring one that reads wrong. An edit that sets
+  a key twice now fails to load, and that is restored too rather than left on disk.
+- Every repeated key is reported, not the first alone, and one set three times is one message.
+  `check config` goes on past them to its other checks and to the agent-repo's config, where a first
+  form stopped at the work-repo's, found when wink ran it on t1. The agreement of the two configs is
+  the one check that waits for both to load.
+- The user's `~/.config/vc-x1/config.toml` goes through the same parser, so it is refused alike.
+
 ##### fix: the title check admits a hyphenated type
 
 (t1) `title_problems` in `src/cycle.rs` takes lowercase letters alone in a type, so the hyphen of
@@ -133,6 +145,8 @@ refusing a ladder in the new one, and only the proposal's message says so. Acqua
 names the lowest `vc-x1` the set works with, and the agent reports an older one. `rationale.md` says
 why, with when the number rises, `CONTRIBUTING.md > ## Agents` names v0.3.4, and the README's
 Updating other repos says where the number is.
+`agent-data/code.md` names the Todo **A command is a noun and its verbs** by the title it had until
+this cycle, and follows it.
 
 ##### docs: cycle.rs's comments drop their semicolons
 
@@ -632,29 +646,42 @@ after its Land, a fix being a cycle on top.
   started in. The preflight refuses first, naming `~/.claude/projects/<mangled-path>`, and with
   that directory moved aside init needs no `--adopt` and commits nothing of `.claude/`.
 
-### A hyphenated subcommand becomes a command and a flag
+### A command is a noun and its verbs
 
-Every hyphenated subcommand becomes `<cmd> --<option>`, so `validate-config` is `validate --config`,
-and the `validate-*` commands are one `validate`. 0.80.6 went the other way, `config --validate` to
-`validate-config`, a mistake.
+(wink, 2026-12-14, and the entry it replaces, which made `fix-desc` a command and a flag) Most
+groups are a noun and its verbs, `agent-files`, `bookmark`, `cycle`, `rung`, `repo`, `xtask`, and
+`trailers`, and `check` is a verb and its nouns, so what is done to one thing is spread over
+commands: `desc`, `check desc`, and `fix-desc`.
 
-- Today's: `agent-files`, `agent-session`, `fix-desc`, `fix-todo`, and `squash-push`. The
-  `validate-*` checks became `check`, and `move-bookmark` and `delete-bookmark` became `bookmark
-  move` and `bookmark delete`.
-- `squash-push` and the two nouns, `agent-files` and `agent-session`, are asked about first.
+- **Solution**, provisional: a command on the workspace as a whole is a plain verb, and any other
+  is a noun and its verbs:
+  - `desc show|check|fix`, from `desc`, `check desc`, and `fix-desc`
+  - `todo check|fix`, from `check todo` and `fix-todo`
+  - `config show|check`, from `config` and `check config`
+  - `markdown check`, from `check markdown`
+  - `agent-repo check`, from `check agent`, which checks that the agent-repo is published
+- **Unchanged**: the plain verbs, `commit`, `push`, `sync`, `status`, `list`, `show`, `init`, and
+  `clone` among them, which `git` and `jj` users know, and `agent-files` and `agent-session`, whose
+  hyphen is the noun's own.
+- **Open**:
+  - Whether a bare `vc-x1 check` runs every check, since `check --help` is the one list of them
+    today.
+  - What `squash-push` becomes, its name two verbs.
+  - What a bare `desc` and `config` do, each a command with no verb today.
+  - `commit --title --body`, kept two flags, looked at again, positionals if practical, and an
+    optional value's form, `check todo` taking its file as `--file` and `check markdown` its paths
+    as positionals since **fix: check markdown reads the tracked files**.
 - An old name goes outright, a typed one getting clap's error, the rule since **chore:
   retirements, help, and code spans**.
-- Every doc naming one changes with it, among them `agent-data/cycle-model.md` and `vc-config.md`,
-  which still name `config --validate`, and the `wt5` agent took it from there.
+- Every doc naming one changes with it, among them `agent-data/cycle-model.md`, `agent-data/jj.md`,
+  and `vc-config.md`, which still names `config --validate`, so the agent-files change too.
 - **code.md** (from **docs: code.md states vc-x1's command shape**, its docs written by
   the cycles it cited): the cycle adds to `agent-data/code.md`'s **vc-x1's command shape**,
   started by **chore: retirements, help, and code spans**: a command is a noun and its verbs, no
   hyphenated name, and a required value is a positional when practical, from **feat: every
-  required argument is a positional**. A command that departs from it is named there with why.
-- **Open**, from the same entry: `commit --title --body`, kept two flags, looked at again,
-  positionals if practical, and an optional value's form, `check todo` taking its file as
-  `--file` and `check markdown` its paths as positionals since **fix: check markdown reads the
-  tracked files**, so the section says when an optional value is a flag and when a positional.
+  required argument is a positional**. A command that departs from it is named there with why, and
+  the section says when an optional value is a flag and when a positional.
+- **When**: before many more projects adopt the set, since each one learns the names again.
 
 ### Do bookmark's and push's scope defaults agree
 
@@ -2375,7 +2402,7 @@ land = [
   **close, land, and push compose with testing, to re-deliberate**, **feat: land takes @- and the
   work scope by default**, **feat: a push to a release bookmark seals the cycle**, and **fix:
   testing leaves a cycle able to continue**, and the one-command half of **The Land is one command,
-  agent-files v0.3.1-3**, and **A hyphenated subcommand becomes a command and a flag** names its
+  agent-files v0.3.1-3**, and **A command is a noun and its verbs** names its
   verbs, `close` for `commit --closing`.
 
 ### commit works at every scope, and --local keeps it on the machine

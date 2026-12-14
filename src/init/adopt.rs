@@ -182,9 +182,13 @@ pub(crate) fn add_agent_to_config(
         .map_err(|e| format!("{}: {e}", path.display()))?;
     crate::common::write_file(&path, &edited)?;
 
-    let map = crate::config_md::load_file(&path)?;
-    let reads = |key: &str| toml_simple::toml_get(&map, key).map(String::as_str);
-    if reads("repos.agent") != Some(agent_dir) || reads("remote.agent-repo") != Some(agent_repo) {
+    // An edit that does not load, a key it set twice, is restored as one
+    // that loads without the keys is.
+    let reads_back = crate::config_md::load_file(&path).is_ok_and(|map| {
+        let reads = |key: &str| toml_simple::toml_get(&map, key).map(String::as_str);
+        reads("repos.agent") == Some(agent_dir) && reads("remote.agent-repo") == Some(agent_repo)
+    });
+    if !reads_back {
         crate::common::write_file(&path, &original)?;
         return Err(format!(
             "{}: the edited config did not read back with repos.agent and remote.agent-repo, so \

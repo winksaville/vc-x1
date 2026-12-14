@@ -973,8 +973,9 @@ lints, and tests, is the project's own task ([Build and install](CONTRIBUTING.md
 ### check config
 
 Check the workspace's config files. `config` prints the schema, and this checks a file against it,
-which is why the two are separate subcommands. Four checks:
+which is why the two are separate subcommands. Five checks:
 
+- no key is set more than once, each one that is a finding naming its lines
 - every key is one `vc-config.md` declares for that side, so a typo, a key in the wrong section,
   or an unknown key is a finding, and a `str-list` key holding a plain string is one too
 - the legacy `[workspace]` schema is rejected with a fix-it, and a dual workspace's two `[repos]`
@@ -1352,6 +1353,16 @@ A work-side `.vc-config.md` holds these tables, each optional but `[repos]`:
 
 All but `[repos]` are work side only: `check config` reports them unknown in the agent repo's
 config.
+
+A key is set once. One set twice, in one fence or in two fences of its table, is refused by every
+command that reads the config, where the last one won before 0.87.6:
+
+```
+error: ./.vc-config.md: agent-session.col-width is set twice, at lines 41 and 57: keep one
+```
+
+Each such key is named, a line each, and `check config` makes each a finding and goes on to its
+other checks and the other repo's config.
 
 ````markdown
 ```toml
