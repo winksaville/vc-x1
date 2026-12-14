@@ -10,6 +10,7 @@
   - [Starting a new dual-repo project](#starting-a-new-dual-repo-project)
   - [A first cycle](#a-first-cycle)
   - [Updating](#updating)
+  - [Updating other repos](#updating-other-repos)
 - [Usage](#usage)
   - [status](#status)
   - [agent-files](#agent-files)
@@ -272,8 +273,8 @@ install the jj it names, as above.
 ### Updating other repos
 
 Each dual-repo project carries its own copy of the agent-files, and a Rust one its own `xtask/`.
-Update vc-x1 first, since a newer set may need a newer vc-x1, then in each project, its working copy
-clean and `vX.Y.Z` the version `ls ~/src/vc-x1/agent-data/agent-files-v*` names:
+[Update vc-x1](#updating) first, since a newer set may need a newer vc-x1, then in each project, its
+working copy clean and `vX.Y.Z` the version `ls ~/src/vc-x1/agent-data/agent-files-v*` names:
 
 ```bash
 cd ~/src/myproject
