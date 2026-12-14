@@ -34,7 +34,9 @@ block](agent-data/notes.md#the-in-progress-block).
 none of which stopped an adoption:
 
 - A config key set twice is taken in silence, the last one winning.
-- The title check warns on `agent-files(adoption): v0.3.3`, a type the agent-files declare.
+- The agent-files tell an adopter to title the cycle `agent-files(adoption): v0.3.3`, which is no
+  Conventional Commit, its type hyphenated and its scope no part of the project, so the title check
+  warns on it.
 - A push the remote refuses ends in Rust's debug form, naming neither the remote nor the cause.
 - `validate fast` passes without running a library's unit tests.
 - `agent-files size` drops the only earlier count when its table has one column.
@@ -43,7 +45,8 @@ none of which stopped an adoption:
 #### Solution
 
 Each fault is fixed where it is, a rung each, the code first and the agent-files last. The set
-becomes v0.3.4, whose one change from v0.3.3 is that it names the `vc-x1` it needs.
+becomes v0.3.4, which names the `vc-x1` it needs and titles its own cycles `adoption(agent-files)`
+and `proposal(agent-files)`.
 
 #### Acceptance check
 
@@ -51,8 +54,8 @@ With the cycle's dev build, and workspaces made under `tmp/` where one is needed
 
 - A `.vc-config.md` holding a key twice, in one fence and in two fences of one table, is refused by
   `check config` and by `status`, the key and both lines named. This repo's two configs still load.
-- `cycle plan start "agent-files(adoption): v0.3.4"` gives no warning, and one titled
-  `agent-: x` does.
+- `cycle plan start "adoption(agent-files): v0.3.4"`, the title the README's adoption steps give,
+  gives no warning, and the old `agent-files(adoption): v0.3.4` still does.
 - A push to a local bare repo made read-only names the bookmark, the remote, its path, and the
   likely cause, with no `GitRefNameBuf` in it.
 - `cargo xtask validate list` shows `--lib` in the fast level in a workspace with a library, and
@@ -79,6 +82,10 @@ With the cycle's dev build, and workspaces made under `tmp/` where one is needed
   release. Nothing in this cycle raises it, so it stays 0.87.5.
 - The set's version is bumped by the rung that changes it, and is bare at the closing. The opening
   leaves it at v0.3.3, whose text it still is.
+- The title check stays as it is. A rung, **fix: the title check admits a hyphenated type**, let a
+  type hold a hyphen and was dropped uncommitted (wink, 2026-12-14): the check was right and the
+  title wrong, so the fix is the title's, in the agent-files rung. With it went the rung owed for
+  touching `src/cycle.rs`, its comments' semicolons, which the next cycle to touch that file owes.
 - The fast level's default holds `--lib`, and xtask drops it where no package has a library, since
   Cargo refuses the flag there. So `defaults.toml` shows the whole list to whoever copies it.
 
@@ -110,19 +117,22 @@ fence or in two fences of one table, and every reader of a config reports it.
   the one check that waits for both to load.
 - The user's `~/.config/vc-x1/config.toml` goes through the same parser, so it is refused alike.
 
-##### fix: the title check admits a hyphenated type
-
-(t1) `title_problems` in `src/cycle.rs` takes lowercase letters alone in a type, so the hyphen of
-`agent-files` fails it. A type may hold a hyphen between letters, so a type a project declares in
-that form is admitted, and the check needs no list of them.
-
 ##### fix: a refused push says what was refused
 
 (t1, and `wt5`, 2026-11-03) The message prints the push's two lists of refused refs as Rust has
-them, in two places in `src/jj/session.rs`, a push and a bookmark's deletion. One function words
-both: the bookmark, the remote and its URL, and the reason the remote gave. For "unpacker error" it
-says that the remote could not write the objects, permissions or a sandbox the likely cause when the
-remote is a path, as it was in `wt5`. A ref refused because the remote moved says that instead.
+them, in two places in `src/jj/session.rs`, where a bookmark is pushed and where one is deleted on
+the remote. One function now writes the error message for both. The message names the bookmark, the
+remote with its URL, and the reason the remote gave. For "unpacker error" it adds that the remote
+could not write the objects, and, when the remote is a path as it was in `wt5`, that permissions or a
+sandbox is the likely cause. When the remote's bookmark has moved since the last fetch, the message
+says that and to run `vc-x1 sync` first.
+
+- What the remote itself says follows the reason, a `remote:` line each, since a hook's or a host's
+  own words are the real reason, and until now they showed only at `-v`.
+- A hosted remote is named by its canonical URL, so a token in the URL is never printed, and the
+  likely cause is given for a remote on this machine alone.
+- A read-only remote says "unpacker error" and nothing more, git's fuller words on it not reaching
+  `jj-lib`'s callback, so the cause is our guess and the message says "likely".
 
 ##### fix: validate fast runs a library's tests
 
@@ -145,12 +155,19 @@ refusing a ladder in the new one, and only the proposal's message says so. Acqua
 names the lowest `vc-x1` the set works with, and the agent reports an older one. `rationale.md` says
 why, with when the number rises, `CONTRIBUTING.md > ## Agents` names v0.3.4, and the README's
 Updating other repos says where the number is.
-`agent-data/code.md` names the Todo **A command is a noun and its verbs** by the title it had until
-this cycle, and follows it.
 
-##### docs: cycle.rs's comments drop their semicolons
-
-What touching `src/cycle.rs` makes owed, its comments and help using six.
+- `agent-data/code.md` names the Todo **A command is a noun and its verbs** by the title it had
+  until this cycle, and follows it.
+- The set's own titles become `adoption(agent-files): vX.Y.Z` and `proposal(agent-files): vX.Y.Z`
+  (wink, 2026-12-14). A Conventional Commit's type is the kind of change and its scope the part of
+  the project changed, which is what adoption and agent-files are, where `agent-files(adoption)`
+  needed a declared type's scope to mean something else.
+  - `prose.md` declares the two types, says a declared type is one lowercase word with no hyphen,
+    drops that exception, and gives the search,
+    `(agent-files): v`. The README's adoption steps use the new title.
+  - Published titles keep their form, so `prose.md` gives the old search for those.
+  - The Todo **Commit titles carry no scope, the declared types aside** rests on the old form, and
+    is reworded with it.
 
 ##### fix: what adopting v0.3.3 found (closing)
 
