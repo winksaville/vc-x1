@@ -724,21 +724,24 @@ refuses a `DST` whose jj working copy already changes a set file, so the copy's 
 only ones there, and leaves the result uncommitted: `jj diff` there is the review, and the
 commit is yours to make. A `DST` outside any jj repo gets no guard, and the run says so.
 
-`agent-files size [--dir DIR]` counts the set's markdown, `AGENTS.md`, `custom.md`, and
-`agent-data/*.md`, one line per file and a total. The version marker has no `.md` extension, so it
-takes no row and no place in the file count, and being empty it would add nothing to the total
-either. `agent-data/rationale.md` is counted: its number is shown in angle brackets and left out
-of the total, being the rules' why rather than a rule, so a rule gaining a why does not read as
-the set growing.
+`agent-files size [--dir DIR]` counts the set's markdown, `AGENTS.md` and `agent-data/*.md`, one
+line per file and a total. `custom.md` is left out, being one workspace's own. The version marker
+has no `.md` extension, so it takes no row and no place in the file count, and being empty it would
+add nothing to the total either. `agent-data/rationale.md` is counted: its number is shown in angle
+brackets and left out of the total, being the rules' why rather than a rule, so a rule gaining a why
+does not read as the set growing.
 
 It then slides the per-file table in `notes/agent-files-size.md`, the one headed `| File |`: a new
 leftmost column labelled by the set's version file goes in, the rightmost column goes out, and the
-window keeps the width it had. A file new to the set takes its sorted slot with empty cells behind
-it, one gone from the set keeps its remaining numbers until the window passes them, and the `total`
-row stays last. It is dry-run by default, printing the table it would write, and `--no-dry-run`
-applies it. `DIR` is `--dir`, else this workspace, `--file` names another notes file, and
-`--label` names a column the version file cannot: write `--label=- v0.1.0` for a label opening on
-a `-`. The `## Counts` table above is left alone, since its note is prose.
+table keeps the width it had. A table of fewer than three columns keeps them all and grows by one,
+so a new project's table fills to three. A file new to the set takes its sorted slot with empty
+cells behind it, one gone from the set keeps its remaining numbers until their columns go out, and
+the `total` row stays last. It is dry-run by default, printing the latest column beside the current
+count, and `--no-dry-run` applies it. `DIR` is `--dir`, else this workspace, `--file` names another
+notes file, and `--label` names a column the version file cannot: write `--label=- v0.1.0` for a
+label opening on a `-`. With no notes file it creates one holding a one-column table, and a file
+with no table gets one at its end. The `## Counts` table above is left alone, since its note is
+prose.
 
 ```
 vc-x1 agent-files diff                             # the payload against this workspace
@@ -762,18 +765,15 @@ delete agent-data/agent-files-v0.1.0
 
 ```
 agent-files size: /home/me/proj (this workspace)
-AGENTS.md                     384
-custom.md                      12
-agent-data/code.md             94
-agent-data/rationale.md     <543>
-agent-data/versioning.md      204
-9 files, 1774 lines
+                          v0.2.5  current
+AGENTS.md                    384      390
+agent-data/code.md            94       94
+agent-data/rationale.md    <543>    <543>
+agent-data/versioning.md     204      204
+total                        682      688
+3 files, 688 lines
 notes/agent-files-size.md: column v0.2.6 in, column v0.2.3 out
-| File | v0.2.6 | v0.2.5 | v0.2.4 |
-|---|---:|---:|---:|
-| AGENTS.md | 384 | 384 | 384 |
-| total | 1774 | 1774 | 2315 |
-re-run with --no-dry-run to apply
+re-run with --no-dry-run to add column v0.2.6
 ```
 
 ```

@@ -18,12 +18,14 @@
 //! - `report`: the per-file listing, an uncounted file's number in
 //!   angle brackets so it is shown without being summed, and
 //!   `compare` the same beside the table's leftmost column.
-//! - `find_table` / `slide` / `render`: the per-file table in the
-//!   notes file, parsed, given a new leftmost column and shortened by
-//!   its rightmost one, and written back. The window keeps the width
-//!   it had, so widening it is an edit to the file rather than a flag
-//!   here. `refresh` takes the leftmost column again when its label is
-//!   the one counted, so a version counted twice is one column.
+//! - `find_table` / `slide` / `render`: the per-file table in the notes
+//!   file, parsed, given a new leftmost column and shortened by its
+//!   rightmost one, and written back. A table narrower than [`COLUMNS`]
+//!   grows by one instead, and a wider one keeps the width it had, so
+//!   widening it is an edit to the file rather than a flag here.
+//!   `refresh` takes the leftmost column again when its label is the
+//!   one counted, so a version counted twice is one column. No notes
+//!   file, or one with no table, starts the table with one column.
 //! - `SizeArgs`: the clap surface. Dry-run by default and
 //!   `--no-dry-run` applies, the spelling `fix-desc` and `fix-todo`
 //!   already carry.
@@ -48,6 +50,12 @@ pub const SIZE_NOTE: &str = "notes/agent-files-size.md";
 /// The per-file table's first header cell, which is what tells it
 /// from the `## Counts` table above it.
 pub const FILE_HEADER: &str = "File";
+
+/// A notes file the command creates: its heading, then the table.
+pub const NEW_NOTE: &str = "# Agent-files size\n\n";
+
+/// The columns a table grows to before the slide drops its oldest.
+pub const COLUMNS: usize = 3;
 
 /// The row whose cells are the totals rather than a file's lines.
 pub const TOTAL_ROW: &str = "total";
@@ -269,14 +277,22 @@ pub fn find_table(text: &str) -> Option<TableSpan> {
 }
 
 /// The table with `label`'s column inserted at the left and the
-/// rightmost column dropped, so the window keeps its width.
+/// rightmost column dropped, so the table keeps its width. A table
+/// narrower than [`COLUMNS`] keeps every column and grows by one.
+pub fn slide(table: &Table, label: &str, counts: &[FileCount]) -> Table {
+    let width = table.labels.len();
+    let keep = if width >= COLUMNS { width - 1 } else { width };
+    with_column(table, label, counts, keep)
+}
+
+/// The table with `label`'s column inserted at the left of its first
+/// `keep` columns, the rest dropped.
 ///
 /// A file in the set gets its cell, one only in the kept columns gets
 /// an empty one, and a row left with nothing but empties goes with the
 /// column that carried its last number. `total` stays last whatever
 /// the file order does.
-pub fn slide(table: &Table, label: &str, counts: &[FileCount]) -> Table {
-    let keep = table.labels.len().saturating_sub(1);
+fn with_column(table: &Table, label: &str, counts: &[FileCount], keep: usize) -> Table {
     let old_cell = |name: &str, i: usize| -> String {
         table
             .rows
@@ -324,21 +340,17 @@ pub fn slide(table: &Table, label: &str, counts: &[FileCount]) -> Table {
 /// other columns as they were: the same version counted a second time,
 /// a cycle's agent-files changed after its first count.
 pub fn refresh(table: &Table, counts: &[FileCount]) -> Table {
-    // Drop the leftmost column and pad the right with an empty one, so
-    // the slide, which drops the rightmost, keeps every other column.
     let Some(label) = table.labels.first() else {
         return table.clone();
     };
     let mut rest = table.clone();
     rest.labels.remove(0);
-    rest.labels.push(String::new());
     for (_, cells) in &mut rest.rows {
         if !cells.is_empty() {
             cells.remove(0);
         }
-        cells.push(String::new());
     }
-    slide(&rest, label, counts)
+    with_column(&rest, label, counts, rest.labels.len())
 }
 
 /// The table's reading order: the two root files first, then
@@ -375,8 +387,8 @@ pub struct SizeArgs {
     #[arg(long = "dir", value_name = "DIR")]
     pub dir: Option<PathBuf>,
 
-    /// The notes file whose per-file table slides [default:
-    /// DIR/notes/agent-files-size.md]
+    /// The notes file whose per-file table slides, created when
+    /// absent [default: DIR/notes/agent-files-size.md]
     #[arg(long = "file", value_name = "PATH")]
     pub file: Option<PathBuf>,
 
@@ -392,7 +404,7 @@ pub struct SizeArgs {
 
 impl SizeArgs {
     /// Count the set, then slide its table. Non-zero on an error
-    /// alone: a count with no table to slide is a complete answer.
+    /// alone.
     pub fn run(&self) -> ExitCode {
         match self.size() {
             Ok(()) => ExitCode::SUCCESS,
@@ -403,8 +415,8 @@ impl SizeArgs {
         }
     }
 
-    /// Report the count, and slide the per-file table when the notes
-    /// file has one.
+    /// Report the count and slide the per-file table, starting the
+    /// table, and the notes file, when there is none.
     fn size(&self) -> Result<(), Box<dyn std::error::Error>> {
         let root = common::find_workspace_root();
         let dir = diff::resolve_here(root.as_deref(), self.dir.as_deref())?;
@@ -415,33 +427,47 @@ impl SizeArgs {
             .file
             .clone()
             .unwrap_or_else(|| dir.path.join(SIZE_NOTE));
-        if !file.is_file() {
-            info!("{}", report(&counts).trim_end());
-            info!("{}: no such file, so no table to slide", file.display());
-            return Ok(());
-        }
-        let text = std::fs::read_to_string(&file)
-            .map_err(|e| format!("cannot read {}: {e}", file.display()))?;
-        let Some(span) = find_table(&text) else {
-            info!("{}", report(&counts).trim_end());
-            info!(
-                "{}: no table headed `| {FILE_HEADER} |`, so nothing to slide",
-                file.display()
-            );
-            return Ok(());
+        // No file, or a file with no table, starts the table: an empty
+        // one, which the slide gives its first column.
+        let exists = file.is_file();
+        let text = if exists {
+            std::fs::read_to_string(&file)
+                .map_err(|e| format!("cannot read {}: {e}", file.display()))?
+        } else {
+            String::new()
         };
-        info!("{}", compare(&counts, &span.table).trim_end());
+        let span = find_table(&text);
+        let table = span.as_ref().map_or_else(
+            || Table {
+                labels: Vec::new(),
+                rows: Vec::new(),
+            },
+            |s| s.table.clone(),
+        );
+        if span.is_some() {
+            info!("{}", compare(&counts, &table).trim_end());
+        } else {
+            info!("{}", report(&counts).trim_end());
+            if exists {
+                info!(
+                    "{}: no table headed `| {FILE_HEADER} |`, so one is added at its end",
+                    file.display()
+                );
+            } else {
+                info!("{}: no such file, so it is created", file.display());
+            }
+        }
 
         let label = self.label(&dir.path)?;
         // A label already leftmost is this version counted again, so
         // its column is taken anew in place rather than slid in twice.
-        let again = span.table.labels.first() == Some(&label);
+        let again = table.labels.first() == Some(&label);
         let slid = if again {
-            refresh(&span.table, &counts)
+            refresh(&table, &counts)
         } else {
-            slide(&span.table, &label, &counts)
+            slide(&table, &label, &counts)
         };
-        if again && slid == span.table {
+        if again && slid == table {
             info!(
                 "{}: column {label} matches the current count, nothing to change",
                 file.display()
@@ -454,16 +480,13 @@ impl SizeArgs {
                 file.display()
             );
         } else {
-            let dropped = span
-                .table
-                .labels
-                .last()
-                .cloned()
-                .unwrap_or_else(|| "none".to_string());
-            info!(
-                "{}: column {label} in, column {dropped} out",
-                file.display()
-            );
+            let out = match table.labels.as_slice() {
+                [.., oldest] if slid.labels.len() == table.labels.len() => {
+                    format!("column {oldest} out")
+                }
+                _ => "none out".to_string(),
+            };
+            info!("{}: column {label} in, {out}", file.display());
         }
 
         let rendered = render(&slid);
@@ -472,17 +495,35 @@ impl SizeArgs {
             info!("re-run with --no-dry-run to {act} column {label}");
             return Ok(());
         }
-        let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
-        lines.splice(
-            span.start..span.end,
-            rendered.lines().map(str::to_string).collect::<Vec<_>>(),
-        );
-        let mut out = lines.join("\n");
-        if text.ends_with('\n') {
-            out.push('\n');
+        let out = match &span {
+            Some(span) => {
+                let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+                lines.splice(
+                    span.start..span.end,
+                    rendered.lines().map(str::to_string).collect::<Vec<_>>(),
+                );
+                let mut out = lines.join("\n");
+                if text.ends_with('\n') {
+                    out.push('\n');
+                }
+                out
+            }
+            None if text.is_empty() => format!("{NEW_NOTE}{rendered}"),
+            None => {
+                let sep = if text.ends_with('\n') { "\n" } else { "\n\n" };
+                format!("{text}{sep}{rendered}")
+            }
+        };
+        if let Some(parent) = file.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
         }
         std::fs::write(&file, out).map_err(|e| format!("cannot write {}: {e}", file.display()))?;
-        let done = if again { "updated" } else { "added" };
+        let done = match (again, exists) {
+            (true, _) => "updated",
+            (false, true) => "added",
+            (false, false) => "added, the file created",
+        };
         info!("{}: column {label} {done}", file.display());
         Ok(())
     }
@@ -741,6 +782,34 @@ mod tests {
         );
     }
 
+    /// A table of one column grows to two and then three, and one of
+    /// three stays at three. The same version counted again in a table
+    /// of one column takes it in place, none added.
+    #[test]
+    fn a_lone_column_is_kept() {
+        let table = |labels: &[&str], row: &[&str]| Table {
+            labels: vec_s(labels),
+            rows: vec![
+                ("AGENTS.md".to_string(), vec_s(row)),
+                (TOTAL_ROW.to_string(), vec_s(row)),
+            ],
+        };
+        let counts = vec![FileCount {
+            path: "AGENTS.md".to_string(),
+            lines: 12,
+            counted: true,
+        }];
+        let one = table(&["v1"], &["10"]);
+        let two = slide(&one, "v2", &counts);
+        assert_eq!(two, table(&["v2", "v1"], &["12", "10"]));
+        let three = slide(&two, "v3", &counts);
+        assert_eq!(three, table(&["v3", "v2", "v1"], &["12", "12", "10"]));
+        let still_three = slide(&three, "v4", &counts);
+        assert_eq!(still_three, table(&["v4", "v3", "v2"], &["12", "12", "12"]));
+        assert_eq!(slide(&table(&[], &[]), "v1", &counts).labels, ["v1"]);
+        assert_eq!(refresh(&one, &counts), table(&["v1"], &["12"]));
+    }
+
     /// `String` rows, so the assertions above read as literals.
     fn vec_s(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| (*s).to_string()).collect()
@@ -865,21 +934,48 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&note).expect("read"), once);
     }
 
-    /// No version file and no `--label` is an error naming both, and
-    /// a notes file without the table is a complete run that says so.
+    /// No notes file is created with a one-column table, a notes file
+    /// with no table gets one at its end, and a dry run writes neither.
     #[test]
-    fn label_and_missing_table() {
-        let dir = set_dir("nolabel", &[("AGENTS.md", "a\n"), (SIZE_NOTE, "# Size\n")]);
+    fn a_missing_table_is_started() {
+        let dir = set_dir(
+            "start",
+            &[
+                ("AGENTS.md", "a\nb\n"),
+                ("agent-data/agent-files-v0.4.0", ""),
+            ],
+        );
+        let note = dir.join(SIZE_NOTE);
+        std::fs::remove_dir_all(dir.join("notes")).expect("rm notes");
         let args = SizeArgs {
             dir: Some(dir.clone()),
             file: None,
             label: None,
             no_dry_run: false,
         };
-        // No table, so the label is never asked for and the run ends
-        // on the count.
-        args.size().expect("no table is fine");
+        args.size().expect("dry run");
+        assert!(!note.exists(), "a dry run creates nothing");
+        let args = SizeArgs {
+            no_dry_run: true,
+            ..args
+        };
+        args.size().expect("created");
+        assert_eq!(
+            std::fs::read_to_string(&note).expect("read"),
+            "# Agent-files size\n\n| File | v0.4.0 |\n|---|---:|\n| AGENTS.md | 2 |\n| total | 2 |\n"
+        );
 
+        std::fs::write(&note, "# Size\n\nprose\n").expect("write");
+        args.size().expect("appended");
+        assert_eq!(
+            std::fs::read_to_string(&note).expect("read"),
+            "# Size\n\nprose\n\n| File | v0.4.0 |\n|---|---:|\n| AGENTS.md | 2 |\n| total | 2 |\n"
+        );
+    }
+
+    /// No version file and no `--label` is an error naming both.
+    #[test]
+    fn label_and_missing_table() {
         let with_table = set_dir(
             "nolabel2",
             &[

@@ -123,9 +123,9 @@ fence or in two fences of one table, and every reader of a config reports it.
 them, in two places in `src/jj/session.rs`, where a bookmark is pushed and where one is deleted on
 the remote. One function now writes the error message for both. The message names the bookmark, the
 remote with its URL, and the reason the remote gave. For "unpacker error" it adds that the remote
-could not write the objects, and, when the remote is a path as it was in `wt5`, that permissions or a
-sandbox is the likely cause. When the remote's bookmark has moved since the last fetch, the message
-says that and to run `vc-x1 sync` first.
+could not write the objects, and, when the remote is a path as it was in `wt5`, that permissions or
+a sandbox is the likely cause. When the remote's bookmark has moved since the last fetch, the
+message says that and to run `vc-x1 sync` first.
 
 - What the remote itself says follows the reason, a `remote:` line each, since a hook's or a host's
   own words are the real reason, and until now they showed only at `-v`.
@@ -151,8 +151,18 @@ follow.
 ##### fix: agent-files size keeps the last count
 
 (io-uring-x1) `slide` in `src/agent_files/size.rs` drops a column for each it adds, so a table that
-starts with one never holds two and has nothing to compare with. It drops one only when two or more
-are there, and the report says when none was dropped.
+starts with one never holds two and has nothing to compare with. It drops one only when three or
+more are there, and the report says when none was dropped.
+
+- A table now grows to three columns, the width this project's has, and then slides. A wider one
+  is still an edit to the file by hand, and keeps its width.
+- With no notes file, `--no-dry-run` creates one, a heading and a one-column table, and a notes
+  file with no table gets one at its end, so a new project's table starts by itself. The
+  `## Counts` table stays a hand's work. A run with no table now needs the label too.
+- `refresh`, the same version counted again, used `slide`'s drop to remove an empty column it added.
+  Both now say how many old columns they keep, so a lone column counted again stays one.
+- The README said `custom.md` is counted, untrue since **fix: two refusals read right, size skips
+  custom.md**, and its sample output was of an older form. Both are corrected.
 
 ##### docs: the agent-files name the vc-x1 they need
 
@@ -656,6 +666,44 @@ for more were asked for.
   which loses cargo's progress and its colours unless a terminal is faked or the colour forced.
 - **Open**: whether a long quiet build shows any progress, and whether an agent's validation,
   which keeps the output in a file, runs with `-v`.
+
+### test: xtask's validate fast is run in a real project of each kind
+
+(wink + agent, 2026-12-14, from **fix: validate fast runs a library's tests**) The fast level's
+default holds `--lib` only where there is a library, and the test of that reads made-up
+`cargo metadata` output. The real thing, a project with a library and one with a binary alone, each
+given a copy of `xtask/` and run, was done once by hand.
+
+- **Solution**: a test makes the two projects, copies `xtask/` into each by `vc-x1 xtask copy`, and
+  runs `cargo xtask validate fast` there, checking which tests ran.
+- It builds `xtask` in each, so it is slow and belongs in the full level alone.
+
+### refactor: vc-x1 is built of library packages, md_fence first
+
+(wink, 2026-12-14) The workspace gains a few library packages and `vc-x1` is the binary that uses
+them, config and markdown parsing, the `jj` layer, and the commands on top for example, so what may
+call what is stated rather than open.
+
+- **Solution**, provisional: start with `src/md_fence.rs` alone, as a cycle of its own, to see what
+  a split costs. `build.rs` and the binary share that file's source by `#[path]` today, and each
+  would depend on the package instead.
+- For it: the boundaries, `validate fast` testing `--lib` here every day, and We think faster
+  rebuilds, to be measured.
+- Against it: the compiler warns of no unused public code in a library, so each keeps its public
+  part small.
+- `xtask` uses none of them, since it is copied into other projects on its own.
+- With a library here, the case without one is no longer run here, so **test: xtask's validate fast
+  is run in a real project of each kind** comes first or with it.
+- The direction (wink, 2026-12-14): each command is its own library package, its arguments and its
+  work together, and the one `vc-x1` binary links them all, so a command is added as a package
+  and one command calls another as a function, with no process spawned.
+  - Not a binary per command, as `git-foo` and `cargo-foo` are: commands call each other,
+    `cycle close` committing and `cycle land` syncing and pushing, and separate binaries would
+    spawn for each, could stand at different versions, and would each load the repo again.
+  - Under the commands, the packages that could leave the project some day know nothing of cycles
+    or the config: the `jj` layer the likeliest, then the config and its markdown carrier.
+  - After `md_fence`, one self-contained command, `agent-files` for one, shows what a command
+    package looks like.
 
 ### Review the init closing and hand-test init
 
