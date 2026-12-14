@@ -45,8 +45,8 @@ none of which stopped an adoption:
 #### Solution
 
 Each fault is fixed where it is, a rung each, the code first and the agent-files last. The set
-becomes v0.3.4, which names the `vc-x1` it needs and titles its own cycles `adoption(agent-files)`
-and `proposal(agent-files)`.
+becomes v0.3.4, which names the `vc-x1` it needs and titles its own cycles
+`chore(agent-files): adopt vX.Y.Z` and `chore(agent-files): propose vX.Y.Z`.
 
 #### Acceptance check
 
@@ -54,7 +54,7 @@ With the cycle's dev build, and workspaces made under `tmp/` where one is needed
 
 - A `.vc-config.md` holding a key twice, in one fence and in two fences of one table, is refused by
   `check config` and by `status`, the key and both lines named. This repo's two configs still load.
-- `cycle plan start "adoption(agent-files): v0.3.4"`, the title the README's adoption steps give,
+- `cycle plan start "chore(agent-files): adopt v0.3.4"`, the title the README's adoption steps give,
   gives no warning, and the old `agent-files(adoption): v0.3.4` still does.
 - A push to a local bare repo made read-only names the bookmark, the remote, its path, and the
   likely cause, with no `GitRefNameBuf` in it.
@@ -142,6 +142,12 @@ left out when no package of the workspace has a library, read from `cargo metada
 test's target is. xtask's version is raised, and its README and the two files naming the default
 follow.
 
+- The library must be a default member's, the packages a plain `cargo test` selects. Cargo refuses
+  `--lib` when none of those has one, whatever the other members have, and accepts it when any does.
+- `--lib` is left out of the default alone. A list a workspace gives runs as it is written.
+- xtask is 0.4.2. Here nothing changes, neither package having a library. io-uring-x1 sets this same
+  list by hand, so it can delete its setting once it copies 0.4.2.
+
 ##### fix: agent-files size keeps the last count
 
 (io-uring-x1) `slide` in `src/agent_files/size.rs` drops a column for each it adds, so a table that
@@ -158,13 +164,14 @@ Updating other repos says where the number is.
 
 - `agent-data/code.md` names the Todo **A command is a noun and its verbs** by the title it had
   until this cycle, and follows it.
-- The set's own titles become `adoption(agent-files): vX.Y.Z` and `proposal(agent-files): vX.Y.Z`
-  (wink, 2026-12-14). A Conventional Commit's type is the kind of change and its scope the part of
-  the project changed, which is what adoption and agent-files are, where `agent-files(adoption)`
-  needed a declared type's scope to mean something else.
-  - `prose.md` declares the two types, says a declared type is one lowercase word with no hyphen,
-    drops that exception, and gives the search,
-    `(agent-files): v`. The README's adoption steps use the new title.
+- The set's own titles become `chore(agent-files): adopt vX.Y.Z` and
+  `chore(agent-files): propose vX.Y.Z` (wink, 2026-12-14). The type is a standard one, the scope the
+  part of the project changed, and the description says what was done, so nothing is declared. Types
+  of our own, `adoption` and `proposal` or `adopt` and `propose`, were weighed and left.
+  - `prose.md` drops the `agent-files` type with its two scopes, and gives the search,
+    `chore(agent-files): `. Whether **Project-declared types** stays for a project's own use, with
+    nothing in the set declaring one, is settled in the rung. The README's adoption steps use the
+    new title.
   - Published titles keep their form, so `prose.md` gives the old search for those.
   - The Todo **Commit titles carry no scope, the declared types aside** rests on the old form, and
     is reworded with it.

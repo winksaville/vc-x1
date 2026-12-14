@@ -131,6 +131,7 @@ mod tests {
             target_dir: PathBuf::from("/w/target"),
             bins: Vec::new(),
             smoke_test: false,
+            library: false,
             default_bin: None,
             default_run: None,
             validate_full: None,
