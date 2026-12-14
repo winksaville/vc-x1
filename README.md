@@ -263,24 +263,55 @@ cargo install --path . --locked
 vc-x1 version
 ```
 
-Or, tested first, `cargo xtask validate full --release` then `cargo xtask install --release`, as in
-[Install vc-x1](#install-vc-x1).
+Or, to test first, run `cargo xtask validate full --release` and then
+`cargo xtask install --release`, as in [Install vc-x1](#install-vc-x1).
 
 A new vc-x1 may link a newer jj-lib, and `vc-x1 version` then says the installed `jj` disagrees:
 install the jj it names, as above.
 
-A project's agent-files, from a workspace carrying the newer set, as a cycle of the project's own
-so the change is reviewed and landed like any other:
+### Updating other repos
+
+Each dual-repo project carries its own copy of the agent-files, and a Rust one its own `xtask/`.
+Update vc-x1 first, since a newer set may need a newer vc-x1, then in each project, its working copy
+clean and `vX.Y.Z` the version `ls ~/src/vc-x1/agent-data/agent-files-v*` names:
 
 ```bash
-vc-x1 agent-files diff --from ~/src/vc-x1     # what differs, file by file
-vc-x1 agent-files copy --from ~/src/vc-x1     # take the set
-vc-x1 agent-files diff --from ~/src/vc-x1     # zero when the copies are the same
+cd ~/src/myproject
+vc-x1 sync -s b
+vc-x1 cycle plan start "agent-files(adoption): vX.Y.Z"
+vc-x1 agent-files copy --from ~/src/vc-x1     # take the agent-files
+vc-x1 xtask copy --from ~/src/vc-x1           # a Rust project: take xtask/
+vc-x1 check config                            # what .vc-config.md must change
 ```
 
-The copy replaces the agent-files and leaves the project's own files, `TODO.md`,
-`CONTRIBUTING.md`, and the rest, as they are. `ls agent-data/agent-files-v*` names the set's
-version ([agent-files](#agent-files)).
+1. Fix by hand what `check config` reports, in both repos' `.vc-config.md`. `vc-x1 config -s work`
+   and `-s agent` print what `init` writes today, to take an entry from.
+2. Compare `CONTRIBUTING.md > ## Tasks` with `cargo xtask -h`, and write the file when the project
+   has none, vc-x1's being a model.
+3. Write the cycle's record in `TODO.md > ## In Progress`, its problem, solution, and acceptance
+   check, and set the project's version when its config has a `[version]` table.
+4. Check, and read the diff:
+
+   ```bash
+   vc-x1 agent-files diff --from ~/src/vc-x1     # exits zero when the copies are the same
+   vc-x1 xtask diff --from ~/src/vc-x1           # the same, for xtask/
+   cargo xtask validate full
+   jj diff
+   ```
+
+5. Commit it as one, land it, and restart the agent, which read the old rules at its start:
+
+   ```bash
+   vc-x1 cycle close --squash -s b --body "Takes agent-files vX.Y.Z from vc-x1."
+   vc-x1 sync -s b
+   vc-x1 cycle land main -s b --push
+   ```
+
+Neither copy touches the project's own files, `TODO.md` and `CONTRIBUTING.md` among them, except
+that `xtask copy` adds `xtask` to the root `Cargo.toml` and to `.cargo/config.toml`. It refuses an
+`xtask/` with changes of its own, which belong in `Cargo.toml` ([xtask](#xtask)). An update that
+changes more than the copies, a first `CONTRIBUTING.md` or a replaced `xtask/`, is better run as a
+ladder, a rung for each ([agent-files](#agent-files)).
 
 ## Usage
 

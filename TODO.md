@@ -94,6 +94,58 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
+### fix: what adopting v0.3.3 found
+
+(t1, 2026-12-13, `m-17-1` and `m-17-2`, io-uring-x1, 2026-12-14, `m-17-4`) Five small faults found
+while agent-files v0.3.3 and `vc-x1` 0.87.5 were adopted, each with a known place in the code, so
+one cycle fixes them, a rung each.
+
+- **A config key set twice is refused** (t1). A `.vc-config.md` with `col-width = 68` and then
+  `col-width = 50` under `[agent-session]` is taken in silence, the last one winning, so a setting
+  is ignored with nothing said. TOML refuses a key set twice. Confirmed 2026-12-13 at 0.87.5,
+  `check config` finding 0 problems in such a file.
+  - `toml_parse` in `src/toml_simple.rs` inserts each key into a map, and returns no error.
+  - **Solution**, open: `check config` reports the key and both lines, and whether every command
+    that reads the config refuses it too is to decide. A key in two fences of one table is the same
+    case.
+- **The title check admits the agent-files type** (t1). `cycle plan start` warns that
+  `agent-files(adoption): v0.3.3` "is no Conventional Commit", though
+  [prose.md](agent-data/prose.md#project-declared-types) declares the type. `title_problems` in
+  `src/cycle.rs` takes lowercase letters alone in a type, and the hyphen fails it.
+  - **Solution**: a type may hold a hyphen between letters, so any type a project declares in that
+    form is admitted, and the check needs no list of them.
+- **A refused push says what was refused** (t1, and `~/tmp/wt5`, 2026-11-03). A push the remote
+  refuses ends in Rust's debug form, "remote rejected" and then
+  `[(GitRefNameBuf("refs/heads/<bookmark>"), Some("unpacker error"))]`, which names neither the
+  remote nor what to look at. In `wt5` the cause was the Claude Code sandbox, which did not let the
+  session write to the bare repo on disk, and nothing said so.
+  - It is written twice in `src/jj/session.rs`, for a push and for a bookmark's deletion.
+  - **Solution**: one function words both, naming the bookmark, the remote and its URL, and the
+    reason the remote gave, and for "unpacker error" that the remote could not write the objects,
+    permissions or a sandbox the likely cause when the remote is a path.
+- **validate fast runs a library's unit tests** (io-uring-x1). xtask's default for the level is
+  `cargo test --bins`, so a workspace whose code is in its library passes with its tests not run,
+  one of nine in io-uring-x1, which sets `validate-fast` to `cargo test --lib --bins` itself. Cargo
+  refuses `--lib` where there is no library, so the default cannot simply add it.
+  - **Solution**: the default has `--lib` when a package of the workspace has a library, read from
+    `cargo metadata` as `smoke_test` in `xtask/src/workspace.rs` is. Whether `--bins` alone in a
+    workspace with no binary needs the same is checked with it. xtask's version is raised.
+- **agent-files size keeps the count before** (io-uring-x1). The per-file table keeps the width it
+  has, so one that starts with a single column never holds more, and each new count drops the only
+  one to compare with.
+  - **Solution**: `slide` in `src/agent_files/size.rs` drops a column only when two or more are
+    there, so a table grows to two and a wider one keeps its width.
+
+### feat: the agent-files name the vc-x1 they need
+
+(wink + agent, 2026-12-13) Agent-files v0.3.3 need `vc-x1` 0.87.5 or later: an older one writes a
+cycle's bookends in the bare form and refuses a ladder in the new one. Only the proposal's message
+says so, and an adopter that reads the files alone does not learn it.
+
+- **Solution**, open: the set names the lowest `vc-x1` it works with, and acquaint's Tools step
+  compares it with `vc-x1 -V`, or `vc-x1` compares the two itself, since its banner already prints
+  both versions.
+
 ### feat: check config compares agent-repo with its origin
 
 (wink, 2026-12-12) `[remote] agent-repo` is what `clone` finds the agent-repo by, and nothing checks
@@ -303,6 +355,11 @@ another workspace.
   - It refuses unless started by `cargo xtask`, saying why. How it tells is to decide: `CARGO`,
     which cargo sets for what it runs, or the current directory being inside its workspace.
   - xtask's version is raised with it.
+- `cargo init` appends to `.gitignore` a block holding only a commented-out `#/target`, since `init`
+  ignores `/target` already (t1, 2026-12-13, `m-17-1`). The README says it may be deleted, or the
+  steps avoid it.
+- The example's `init` line takes `--custom`, so the new project has a `custom.md` with the
+  messaging entry and can message from its start (t1, 2026-12-13, `m-17-1`).
 
 ### docs: install review places the validated build
 
@@ -357,27 +414,6 @@ in it as a heading ending the section: `cycle ladder` refused a record whose `##
 - `src/md_fence.rs` has `fence_open` and `fence_closes`, which read a fence by its character and its
   length, and `check markdown` uses them. The record does too, and its test holds a nested fence.
 - The way past until then is an indented code block.
-
-### fix: check desc refuses every commit made before a remote moved
-
-(wink + agent, 2026-12-09, from a hand test in `tv0`.) `vc-x1 check desc` compares a commit's
-`orepo:` trailer with the other repo's `origin` as it is now. `tv0`'s local remotes moved twice,
-from `~/tmp/remotes` to `test-repos/remotes` to `~/.local-remotes`, so each commit made before a
-move is an `err`, "orepo: names file:///... not file:///...", 13 of the 20 checked, and the
-command exits nonzero. The commits are published, so their trailers are never rewritten and the
-errors are permanent, though each `ochid:` still resolves in the other repo.
-
-- The same holds for any remote that moves, a GitHub repo renamed or transferred, so it is no
-  fault of local remotes alone.
-- Decide the fix, one or both:
-  - the config records a remote's former URLs, written by `repo move` and by hand, and `check
-    desc` accepts each
-  - an `orepo:` that names another URL while its `ochid:` resolves in the other repo is a `note`,
-    since the link holds
-- What reads `orepo:` besides `check desc` is looked at with it, `fix-desc` and `lookup` among
-  them.
-- Not what stopped the Land there: `cycle land --push` refused, rightly, on a work commit whose
-  `ochid:` named an agent change the agent-repo did not hold, since marked `/.claude/lost`.
 
 ### Each refusal has a named way past, or is meant to have none
 
@@ -1232,8 +1268,9 @@ every workspace naming them keeps the old path, and its fetches and pushes fail.
   and leaves the rest, or refuses and names the other workspaces, to be decided.
 - **Trailers**: each commit's `orepo:` is stamped from the `origin` url, so a local remote's is
   its absolute path, and the commits made before the move name a path that no longer exists.
-  Whether any lookup reads `orepo:` to find the partner is to be checked before the move is
-  written.
+  `repo rename` records the URL it leaves in `[remote] work-former` or `agent-former`, and
+  `check desc` then gives a former name a note and not an error. A move of the remotes records it
+  the same way. Remotes already moved by hand, `tv0`'s twice, need their old URLs added by hand.
 - **A found dead origin**: an `origin` url naming a path that does not exist, the remotes moved by
   `mv`, may be a case of **feat: vc-x1 doctor finds and converts outdated forms**.
 
@@ -1414,21 +1451,6 @@ reaches.
   `cargo build`, its message giving the tee-and-tail form, and denies or warns on a `cat` of a file
   over a size threshold, its message naming the Read tool's slice or `sed -n` of a range. We think a
   warning is enough for the reads, since a whole small file is often what is wanted.
-
-### fix: a review validates the format and the lints once
-
-(From **fix: install refuses a binary of an unknown commit**, wink, 2026-12-07.) The per-rung flow
-runs `validate --fast` at every review, `cargo test --bins` here, and the full `validate`, with
-`cargo fmt` and clippy, at no step a rung must reach, so a rung was approved and draft-pushed
-having never been formatted or linted. It passed both when checked after the push. The rule's "the
-full run may rewrite files, a formatter's, so use validate fast while a review iterates" leaves
-when the full run is due unsaid, and a file rewritten after the review commit, by the full run or
-an editor, is a working-copy change on a commit already under review.
-
-- **Solution**, open: the full `validate` once before "please review", its rewrites folded by
-  `rung squash`, and `--fast` for each fix after, or `validate-fast` gaining `cargo fmt --check`,
-  which reads and rewrites nothing, and clippy, so every review is formatted and linted. The rule
-  says which, in the per-rung flow's step 5.
 
 ### feat: a cycle continues on the branch of a closed draft
 
@@ -2483,27 +2505,6 @@ such a commit.
 - `Partner::Landed` becomes a name for what it is, `Linked` perhaps, and the message says "whose SHA
   the work commit links, leaving the journal in @".
 - `Partner::Committed`'s doc says what reaches it now, a pair made with `--no-url-trailer` alone.
-
-### push names a local remote it cannot write
-
-(wink + agent, 2026-11-03) Found by `~/tmp/wt5` with the Claude Code sandbox on: the agent half's push
-to the bare repo `~/tmp/remotes/wt5.agent-session.git` was refused with git's "unpacker error", the
-sandbox not letting the session write there. Nothing was published, the agent half failing first, but
-the message does not say why. Push, on a refused push to a path remote, names the path and says the
-write was refused, permissions or a sandbox the likely cause.
-
-### The skeleton's first Todo makes validation run
-
-(wink + agent, 2026-11-03) Found by `~/tmp/wt5`: its first push came before **Configure this
-workspace** added `[validate]`, so validation could not run, and the agent said so and pushed on
-wink's go, a bend of [Before any push](AGENTS.md#before-any-push) that went unrecorded. The skeleton in
-`scripts/vc-dr-apply-base/work/TODO.md` gives a `[validate]` that runs, `full = ["true"]` and `fast =
-["true"]` until the project has checks, or `vc-dr-apply.sh` appends it, so a new workspace validates
-from its first commit.
-
-- `vc-dr-apply.sh --lang NAME` appends one since **feat: the cycle record returns to TODO.md,
-  indexed by zTOC.md, v0.3.1-2 draft** (2026-11-04), `--lang none` the doc checks alone, so what is
-  left is an apply with no `--lang`.
 
 ### status and validate-desc count the working copies as findings
 
@@ -3724,7 +3725,7 @@ trailers, and the two checkers read the last one alone, read from the code on th
 - It overlaps [vc-x1 push: record uncovered work commits (N:1
   work<->agent)](#vc-x1-push-record-uncovered-work-commits-n1-work-agent).
 
-### check markdown has two known issues
+### check markdown has two known issues, and no validation runs it
 
 (wink + agent, 2026-10-13) `vc-x1 check markdown`, `check anchors` until 0.87.1, over the whole
 work-repo reports a duplicate anchor no link names, and it skips every cross-file link, so it is in
@@ -3732,8 +3733,12 @@ no validation and a rung's broken link fails nothing. The issues are one entry, 
 more, a heading's code span slugged without its text and a citation hidden after a wrapped code
 span, were fixed by **fix: check anchors pairs a wrapped code span** (2026-12-10).
 
-- The live case at 0.87.1-5: `notes/design-cli/por-dual-parity-audit.md:489`, a duplicate
-  `#summary` that no link names, the first issue below.
+- **No validation runs it** (wink + agent, 2026-11-18, from **feat: the project's tasks move to
+  cargo xtask**). It failed here with 4 problems and nothing noticed. It passes since **docs: a code
+  span stays on one line** (2026-12-11). Open: whether the validation in `./Cargo.toml` runs it, so
+  it stays passing.
+- A duplicate `#summary` that no link names, in `notes/design-cli/por-dual-parity-audit.md`, the
+  first issue below, was the live case at 0.87.1-5, and passes since the second was renamed.
 - **validate-anchors warns on a duplicate anchor only when a link names it.** (wink + agent,
   2026-10-11) Two headings that slug alike are reported as a duplicate anchor whether or not
   anything links to either, and a duplicate is a fault only for a link, which reaches the first
@@ -4320,48 +4325,11 @@ fails. First set:
 
 ### The vc-config program: finish the surface, then shrink it
 
-The markdown carrier landed and the rest of the config subcommand's work was spread across six
+The markdown carrier landed and the rest of the config subcommand's work was spread across several
 entries. They share one surface, one schema and one set of tests, so they run as one program rather
-than six rankings. Sub-entries keep their bold titles, so a citation by title still resolves.
-- **Fix `vc-x1 config`'s rendering: print once, and write with `--output`.** (wink, 2026-08-21) Bare
-  `vc-x1 config` prints the schema once per side of the default `work,agent` target, and since every
-  remaining key has both workspace homes the two blocks are identical apart from the header, so the
-  reader sees the same ~40 lines twice. In a workspace with no agent side the second block is still
-  printed, under the `<root>/<agent-dir>/...` fallback hint, for a side that does not exist.
-  - print the schema once by default, grouped per side only when the sides' key sets differ (they
-    will again once `[family]` and `[validate]` land as `workspace-code`-only)
-  - add `--output <scope>:<path>[,<scope>:<path>]` or some such, writing each side's rendering to a
-    file instead of stdout, so a side's config can be (re)generated in place. This overlaps `config
-    --refresh` in "Finish the vc-config surface" and should be designed with it, one verb or two
-  - skip a side the workspace does not have, rather than rendering its fallback hint
-  - accept a directory as a path target (wink, 2026-08-21): `config --validate .claude` or
-    `../iiac-perf` resolves through the carrier lookup (`config_md::vc_config_path`) to that side's
-    config file, the both-carriers error included, and the report labels the side by the directory.
-    Today a path target must name the file itself
-  - an explicit path must exist (wink, 2026-08-21). Today `config xyz` prints the whole schema for
-    "any home" with the path as a label and never opens it, and `config --validate xyz` reports the
-    file "not found, skipping" and passes with zero problems, so a typo'd path validates clean. The
-    skip is right for a keyword side the workspace lacks, wrong for a path the user typed: error by
-    name, and say which file was read
-  - the rendered hints still say `.vc-config.toml` (the `VC_CONFIG_FILE` constant), and the md
-    carrier rename is the "regenerate configs in md format" rung's
-
-- **`config --toml`: print the TOML a markdown carrier yields** (iiac-perf + bot, 2026-08-12). The
-  md carrier costs a config file the toml-aware editors and formatters a `.toml` gets, and nothing
-  answers "what do these fences actually concatenate to?", which is also the question a parse
-  diagnostic raises. Outside the "docs: freshen vc-config and config subcmd" ladder, whose
-  acceptance items do not need it, but ranked here because a format's debugger is worth most while
-  the format is new.
-  - run the `md_fence` filter over the target file and print the result verbatim, blanks included,
-    so the printed line numbers are the source's and a diagnostic's line lands
-  - **not `--resolved`**, iiac-perf's word: this subcommand already spends "resolved" on
-    effective-after-layering (the `[repos]` resolved-agreement invariant, `resolved_hint`'s
-    which-carrier-exists answer), and this is the far end of that, one file's raw extraction before
-    any parse or layering
-  - it has no existing surface to join: `config` with no flag prints the *schema*, not a workspace's
-    values, so nothing today shows a config file's own contents at all
-  - decide there: the name (`--toml`, `--as-toml`, `--fences`), and whether it composes with
-    `--validate` or excludes it
+than several rankings. Sub-entries keep their bold titles, so a citation by title still resolves.
+What `vc-x1 config` prints is an entry of its own, [vc-x1 config and init write a simple
+config](#vc-x1-config-and-init-write-a-simple-config).
 
 - **Drop the global config and the account notion.** vc-x1 loads a user-level
   `~/.config/vc-x1/config.toml` whose whole remaining job, once the unread keys go, is expanding an
@@ -4753,7 +4721,29 @@ the cycle **feat: vc-x1 install stages, deploys, and runs builds**.
   and the tables it cannot fill, `[validate]`, `[build]`, and `[install]` among them, shown with
   their examples to edit. Whether those are commented or left out with a pointer to `config
   --model` is a decision, since a commented table in a fence reads as configuration.
-- The current output, the six lines per key, goes. `config --validate` is unchanged.
+- The current output, the six lines per key, goes. `check config` is unchanged.
+- **One side's file at a time, and one that can be kept** (io-uring-x1, 2026-12-14, `m-17-4`, and
+  wink, 2026-08-21). Bare `vc-x1 config` prints both repos' files in one output, which saved as one
+  file defines `[repos]` twice, with two values. Each also opens by naming this machine's path and
+  saying that settings made since are not shown, a line to edit out of a file that is kept.
+  `-s work` and `-s agent` print one each, the way until then.
+  - **Solution**, open: the default is one side, or both are written by an `--output` to a file
+    each, and the opening line goes to stderr or is left out of what is written. Designed with
+    [feat: config update brings a config up to
+    date](#feat-config-update-brings-a-config-up-to-date), which also writes a side's file in place.
+- **A path given must exist** (wink, 2026-08-21, confirmed 2026-12-14 at 0.87.5).
+  `check config --file nosuch.md` says "not found, skipping" and passes with 0 problems, and
+  `config --file nosuch.md` prints the whole schema under that name, so a mistyped path checks
+  clean. The skip is right for a side the workspace lacks and wrong for a path the user typed,
+  which is an error.
+  - `--file` takes a directory too, `.agent-session` or `../iiac-perf`, resolved to that side's
+    config file by `config_md::vc_config_path`. Today it fails with "Is a directory".
+- **`--toml` of a file prints what its fences hold** (iiac-perf + agent, 2026-08-12). Nothing
+  answers "what do these fences concatenate to?", the question a parse error raises. The `md_fence`
+  filter runs over the file and its result is printed verbatim, blanks included, so a line number in
+  an error is the source's. It is one file's text before any parse, where `--toml` above is the
+  config in effect, so the two need two names, and neither is "resolved", which this command already
+  uses for the layered values.
 
 ### Cycles in a shared repo, by fork and pull request
 
@@ -4921,20 +4911,6 @@ install while the old binary runs fails there.
 completions` prints a bash function, clap's registration script calling `cargo xtask` in place of
 one binary. clap's engine already answers zsh, fish, elvish, and PowerShell, so each shell wants its
 own registration script and a test, and `completions` a `--shell` choosing one.
-
-### check markdown passes on vc-x1's own tree
-
-(wink + agent, 2026-11-18, from **feat: the project's tasks move to cargo xtask**) `vc-x1 check
-markdown`, `check anchors` until 0.87.1, fails on this workspace with 4 problems, none from that
-cycle, and no validation runs it, so nothing noticed. It passes since **docs: a code span stays on
-one line** (2026-12-11), what is left being that no validation runs it.
-
-- `.fixtures/dr-1/TODO.md:7`, a duplicate `#todo` heading, gone since **fix: check markdown reads
-  the tracked files**, the default set being the tracked `.md`.
-- `notes/design-cli/por-dual-parity-audit.md`: a duplicate `#summary` at 489, first at 295, the
-  second renamed **Commonality summary**, and `[1]` at 1194, cited since.
-- `vc-config-model.md:194`: `[30]`, gone with the model's regeneration.
-- Open: whether the validation in `./Cargo.toml` runs it, so it stays passing.
 
 ### feat: validation defaults of your own, for every project
 
