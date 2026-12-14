@@ -25,7 +25,122 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### fix: what adopting v0.3.3 found
+
+#### Problem
+
+(t1, 2026-12-13, `m-17-1` and `m-17-2`, io-uring-x1, 2026-12-14, `m-17-4`, and wink + agent,
+2026-12-13) Adopting agent-files v0.3.3 and `vc-x1` 0.87.5 in two projects showed six small faults,
+none of which stopped an adoption:
+
+- A config key set twice is taken in silence, the last one winning.
+- The title check warns on `agent-files(adoption): v0.3.3`, a type the agent-files declare.
+- A push the remote refuses ends in Rust's debug form, naming neither the remote nor the cause.
+- `validate fast` passes without running a library's unit tests.
+- `agent-files size` drops the only earlier count when its table has one column.
+- The agent-files need a `vc-x1` new enough, 0.87.5 for v0.3.3, and do not say so.
+
+#### Solution
+
+Each fault is fixed where it is, a rung each, the code first and the agent-files last. The set
+becomes v0.3.4, whose one change from v0.3.3 is that it names the `vc-x1` it needs.
+
+#### Acceptance check
+
+With the cycle's dev build, and workspaces made under `tmp/` where one is needed:
+
+- A `.vc-config.md` holding a key twice, in one fence and in two fences of one table, is refused by
+  `check config` and by `status`, the key and both lines named. This repo's two configs still load.
+- `cycle plan start "agent-files(adoption): v0.3.4"` gives no warning, and one titled
+  `agent-: x` does.
+- A push to a local bare repo made read-only names the bookmark, the remote, its path, and the
+  likely cause, with no `GitRefNameBuf` in it.
+- `cargo xtask validate list` shows `--lib` in the fast level in a workspace with a library, and
+  shows the level unchanged here, where there is none.
+- `agent-files size --no-dry-run` on a one-column table leaves two columns, and a three-column one
+  keeps three.
+- `AGENTS.md > Acquaint` names the `vc-x1` the set needs, and the set is v0.3.4.
+- `cargo xtask validate full` passes, in dev and in release.
+
+#### Deliberation
+
+- The sixth fault is in the cycle: it was its own Todo, **feat: the agent-files name the vc-x1 they
+  need**. The fast level's fix changes `xtask/`, which each project copies again, so a set that
+  changes with it is one update for them and not two. iiac-perf and zc-ring-x1 have not adopted
+  v0.3.3 and may go straight to v0.3.4.
+- A key set twice is refused by every command, not by `check config` alone, wink's choice at the
+  plan's review, as the more consistent. TOML refuses it, every read goes through one parser, and a
+  warning would be on every command's output. The cost: a config that works today with a key twice
+  stops every command until a line is deleted, the message saying which.
+- The agent compares the versions, not `vc-x1`. A check in the tool cannot reach someone running a
+  `vc-x1` from before the check, who is the one to tell, and acquaint already runs `vc-x1 -V`. A
+  check in the tool is a later Todo if the words turn out not to be enough.
+- The version the set needs rises only when a rule comes to need something newer, and not with each
+  release. Nothing in this cycle raises it, so it stays 0.87.5.
+- The set's version is bumped by the rung that changes it, and is bare at the closing. The opening
+  leaves it at v0.3.3, whose text it still is.
+- The fast level's default holds `--lib`, and xtask drops it where no package has a library, since
+  Cargo refuses the flag there. So `defaults.toml` shows the whole list to whoever copies it.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### fix: what adopting v0.3.3 found (opening)
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and two
+Todo entries moved into this block.
+
+##### fix: a config key set twice is refused
+
+(t1) `col-width = 68` and then `col-width = 50` under `[agent-session]` gives 50 with nothing said,
+and `check config` finds 0 problems. `toml_parse` in `src/toml_simple.rs` inserts each key into a
+map and returns no error. It returns one, naming the key and both lines, for a key twice in one
+fence or in two fences of one table, and every reader of a config reports it.
+
+##### fix: the title check admits a hyphenated type
+
+(t1) `title_problems` in `src/cycle.rs` takes lowercase letters alone in a type, so the hyphen of
+`agent-files` fails it. A type may hold a hyphen between letters, so a type a project declares in
+that form is admitted, and the check needs no list of them.
+
+##### fix: a refused push says what was refused
+
+(t1, and `wt5`, 2026-11-03) The message prints the push's two lists of refused refs as Rust has
+them, in two places in `src/jj/session.rs`, a push and a bookmark's deletion. One function words
+both: the bookmark, the remote and its URL, and the reason the remote gave. For "unpacker error" it
+says that the remote could not write the objects, permissions or a sandbox the likely cause when the
+remote is a path, as it was in `wt5`. A ref refused because the remote moved says that instead.
+
+##### fix: validate fast runs a library's tests
+
+(io-uring-x1) The level's default is `cargo test --bins`, so a workspace whose code is in its
+library passes with one test of nine run. The default becomes `cargo test --lib --bins`, `--lib`
+left out when no package of the workspace has a library, read from `cargo metadata` as the smoke
+test's target is. xtask's version is raised, and its README and the two files naming the default
+follow.
+
+##### fix: agent-files size keeps the last count
+
+(io-uring-x1) `slide` in `src/agent_files/size.rs` drops a column for each it adds, so a table that
+starts with one never holds two and has nothing to compare with. It drops one only when two or more
+are there, and the report says when none was dropped.
+
+##### docs: the agent-files name the vc-x1 they need
+
+v0.3.3 needs `vc-x1` 0.87.5 or later, an older one writing a cycle's bookends in the bare form and
+refusing a ladder in the new one, and only the proposal's message says so. Acquaint's Tools step
+names the lowest `vc-x1` the set works with, and the agent reports an older one. `rationale.md` says
+why, with when the number rises, `CONTRIBUTING.md > ## Agents` names v0.3.4, and the README's
+Updating other repos says where the number is.
+
+##### docs: cycle.rs's comments drop their semicolons
+
+What touching `src/cycle.rs` makes owed, its comments and help using six.
+
+##### fix: what adopting v0.3.3 found (closing)
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -70,22 +185,16 @@ and promotes what is met ([Opening](AGENTS.md#opening)).
     arises there.
   - Place when unblocked: directly after it.
 
-- **The plain `vc-x1` is installed at 0.85.48 or later.** (wink + agent, 2026-12-07, from **chore:
-  the deprecated commands are deleted**) From 0.85.48 `vc-x1 validate`, `build`, `run`, `install`,
-  and the `validate-<what>` names are refused, and every member still runs `vc-x1 validate` or
-  `install`: iiac-perf, zc-ring-x1, and the template have no `xtask/`, and io-uring-x1 names `vc-x1
-  install`, the findings in that cycle's Deliberation. So `cargo xtask install --release` keeps the
-  plain `vc-x1` at 0.85.47 or earlier until they migrate, the adoption of v0.3.1 being the
-  migration. A draft for the thread that announced the move, wink's to send or not: "vc-x1 0.85.48
-  retires `validate`, `build`, `run`, `install`, and the `validate-<what>` names, each refused
-  naming its replacement, and `check config` makes `[validate]`, `[build]`, `[install]`, and
-  `[profile.*]` findings. iiac-perf, zc-ring-x1, and the template have no `xtask/` yet, and
-  io-uring-x1 still names `vc-x1 install`, so the adoption of v0.3.1 is the migration, and the
-  plain `vc-x1` stays at 0.85.47 or earlier until it is."
-  - Waits on: each member's `.vc-config.md` holding none of `[validate]`, `[build]`, `[install]`,
-    and `[profile.*]`, and its agent-files naming no `vc-x1 validate` or `install`, as `grep` finds
+- **iiac-perf and zc-ring-x1 adopt v0.3.4 and `xtask/`.** (wink + agent, 2026-12-14, replacing the
+  entry that held the installed `vc-x1` at 0.85.47, overtaken when a later one was installed) Each
+  one's `AGENTS.md` tells its agent to run `vc-x1 validate`, which the installed `vc-x1` refuses,
+  naming `cargo xtask validate full`, and neither has an `xtask/`, so that task is not there either.
+  Until each adopts, its agent runs the `cargo` commands its `.vc-config.md > [validate]` lists. The
+  steps are the README's **Updating other repos**, and each is that repo's agent's to run.
+  - Waits on: each one's `.vc-config.md` holding none of `[validate]`, `[build]`, `[install]`, and
+    `[profile.*]`, and its agent-files naming no `vc-x1 validate` or `install`, as `grep` finds
     them.
-  - Place when unblocked: first, being one install.
+  - Place when unblocked: none of its own, it unblocks **Drop the retired task commands**.
 
 ## Todo
 
@@ -93,58 +202,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### fix: what adopting v0.3.3 found
-
-(t1, 2026-12-13, `m-17-1` and `m-17-2`, io-uring-x1, 2026-12-14, `m-17-4`) Five small faults found
-while agent-files v0.3.3 and `vc-x1` 0.87.5 were adopted, each with a known place in the code, so
-one cycle fixes them, a rung each.
-
-- **A config key set twice is refused** (t1). A `.vc-config.md` with `col-width = 68` and then
-  `col-width = 50` under `[agent-session]` is taken in silence, the last one winning, so a setting
-  is ignored with nothing said. TOML refuses a key set twice. Confirmed 2026-12-13 at 0.87.5,
-  `check config` finding 0 problems in such a file.
-  - `toml_parse` in `src/toml_simple.rs` inserts each key into a map, and returns no error.
-  - **Solution**, open: `check config` reports the key and both lines, and whether every command
-    that reads the config refuses it too is to decide. A key in two fences of one table is the same
-    case.
-- **The title check admits the agent-files type** (t1). `cycle plan start` warns that
-  `agent-files(adoption): v0.3.3` "is no Conventional Commit", though
-  [prose.md](agent-data/prose.md#project-declared-types) declares the type. `title_problems` in
-  `src/cycle.rs` takes lowercase letters alone in a type, and the hyphen fails it.
-  - **Solution**: a type may hold a hyphen between letters, so any type a project declares in that
-    form is admitted, and the check needs no list of them.
-- **A refused push says what was refused** (t1, and `~/tmp/wt5`, 2026-11-03). A push the remote
-  refuses ends in Rust's debug form, "remote rejected" and then
-  `[(GitRefNameBuf("refs/heads/<bookmark>"), Some("unpacker error"))]`, which names neither the
-  remote nor what to look at. In `wt5` the cause was the Claude Code sandbox, which did not let the
-  session write to the bare repo on disk, and nothing said so.
-  - It is written twice in `src/jj/session.rs`, for a push and for a bookmark's deletion.
-  - **Solution**: one function words both, naming the bookmark, the remote and its URL, and the
-    reason the remote gave, and for "unpacker error" that the remote could not write the objects,
-    permissions or a sandbox the likely cause when the remote is a path.
-- **validate fast runs a library's unit tests** (io-uring-x1). xtask's default for the level is
-  `cargo test --bins`, so a workspace whose code is in its library passes with its tests not run,
-  one of nine in io-uring-x1, which sets `validate-fast` to `cargo test --lib --bins` itself. Cargo
-  refuses `--lib` where there is no library, so the default cannot simply add it.
-  - **Solution**: the default has `--lib` when a package of the workspace has a library, read from
-    `cargo metadata` as `smoke_test` in `xtask/src/workspace.rs` is. Whether `--bins` alone in a
-    workspace with no binary needs the same is checked with it. xtask's version is raised.
-- **agent-files size keeps the count before** (io-uring-x1). The per-file table keeps the width it
-  has, so one that starts with a single column never holds more, and each new count drops the only
-  one to compare with.
-  - **Solution**: `slide` in `src/agent_files/size.rs` drops a column only when two or more are
-    there, so a table grows to two and a wider one keeps its width.
-
-### feat: the agent-files name the vc-x1 they need
-
-(wink + agent, 2026-12-13) Agent-files v0.3.3 need `vc-x1` 0.87.5 or later: an older one writes a
-cycle's bookends in the bare form and refuses a ladder in the new one. Only the proposal's message
-says so, and an adopter that reads the files alone does not learn it.
-
-- **Solution**, open: the set names the lowest `vc-x1` it works with, and acquaint's Tools step
-  compares it with `vc-x1 -V`, or `vc-x1` compares the two itself, since its banner already prints
-  both versions.
 
 ### feat: check config compares agent-repo with its origin
 
@@ -380,8 +437,8 @@ edits. `install --dirty` places that very build.
 code spans**, which dropped every other retired argument.) `validate`, `build`, `install`, `run`,
 and their `-dev` forms, retired at 0.85.48, are kept as hidden subcommands so each is refused
 naming its `cargo xtask` task, which is what a member that types `vc-x1 validate` reads while it
-migrates. They go once the members have adopted v0.3.1, wink having them adopt after that cycle,
-the Waiting entry **The plain `vc-x1` is installed at 0.85.48 or later** its condition.
+migrates. They go once the last members have migrated, the Waiting entry **iiac-perf and zc-ring-x1
+adopt v0.3.4 and `xtask/`** its condition.
 
 - `rg -n 'RetiredArgs|retired_task' src`: the seven variants in `src/main.rs`, `retired`,
   `retired_task`, `check::RetiredArgs`, and their test.
@@ -5040,72 +5097,6 @@ own directory) are separate traversals over the same three values today, and fou
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### agent-files(proposal): v0.3.3
-
-#### Problem
-
-(wink + agent, 2026-12-12) A cycle's first and last commits are its title plus " opening" and
-" closing", so a title's last words run into the suffix: **feat: every config listing shares one
-renderer opening** reads as a "renderer opening". The suffix becomes " (opening)", " (closing)", and
-" (dead-end closing)".
-
-- Parentheses, over "- opening" and "[opening]" (wink, 2026-12-12). The heading's anchor is the same
-  as today's, a dash adds to it, and a square bracket sits inside the ladder link's own.
-- The tool writes the suffix and knows a cycle's bookends by it, in `src/commit.rs`, `src/cycle.rs`,
-  `src/cycle/record.rs`, and `src/cycle/retitle.rs`. The suffixes become constants in one place.
-- It writes the new form alone and recognizes both, so a cycle open under the old one closes.
-- `git log --grep "<cycle title>"` finds the commits as before.
-- `AGENTS.md`, `agent-data/prose.md`, and the specimens in `agent-data/` name the suffix, so it is
-  an agent-files change, proposed to the family.
-
-#### Solution
-
-The suffixes are constants in `src/cycle/record.rs`, a form each for the parentheses and the bare
-words, and every place that writes or reads a bookend's name goes through them.
-
-- `cycle plan start` writes the parentheses, the one place a cycle's bookends are first named.
-- Either form is recognized, and what is derived from a heading, the dead-end closing's title and a
-  `retitle --force`'s bookends, keeps the form that heading has.
-- `cycle status` reads the closing from the headings, so a retitled cycle's is known.
-- The agent-files and the commands' help name the new form, which is all `v0.3.3` changes from
-  `v0.3.2`.
-
-#### Acceptance check
-
-With the cycle's build:
-
-- `cargo xtask rehearse` passes, its cycles opened, retitled, and closed under the new form, with a
-  ladder's landed titles ending " (opening)" and " (closing)".
-- Tests pass for a cycle whose headings are in the bare form: its plan is committed,
-  `retitle --force` keeps its form, and it closes, as a plain closing and as a dead end.
-- A test passes for `cycle status` naming a retitled cycle's closing.
-- A title ending in either form is refused by `cycle plan start`.
-- This cycle's own opening is committed under the new form, by its own build.
-- `vc-x1 check markdown` passes, so every ladder link resolves.
-
-Passed 2026-12-13 at 0.87.5-0, the rehearsal's 147 checks among them.
-
-#### Deliberation
-
-- A derived title keeps its heading's form, where the entry had the tool write the new form alone.
-  - `retitle --force` renames the opening commit by its title's stem, so a heading changed to the
-    other form would no longer match its commit, and the ladder would lose the rung.
-  - A closed cycle's landmark is found by the dead-end title its heading gives, which for a cycle
-    closed earlier is the bare one.
-- `cycle status` reads the closing from the headings, where it built the name from the cycle title.
-  A retitled cycle keeps its bookends' names, so it took that cycle's closing for a work rung.
-- What is already written stays as it is: the `dr-1` fixture's commits, which are published, the
-  README's `lookup` output, which shows them, and the records and notes of closed cycles.
-- The opening carries the code, with no work rung, so the cycle runs under its own names from its
-  first commit and a fault is found and fixed as it goes (wink, 2026-12-13).
-  - 0.87.4 refuses a heading ending " (opening)", so the code has to be there before the plan is
-    committed. The plan and the code are then read as one diff, the bend this takes.
-  - The cycle is made one commit at the close, and a fault found later is a rung of its own or a
-    fix folded in.
-- The cycle is the set's proposal, titled so at its close (wink, 2026-12-13), from
-  "feat: a cycle's bookends are named in parentheses", the name its bookmark keeps.
-- The proposal to the family is a message, the user's to send or not after the Land.
 
 # References
 

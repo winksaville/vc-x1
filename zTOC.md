@@ -4,7 +4,15 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) agent-files(proposal): v0.3.3
+- 0 (current) [fix: what adopting v0.3.3 found (opening)](TODO.md#fix-what-adopting-v033-found-opening)
+- [fix: a config key set twice is refused](TODO.md#fix-a-config-key-set-twice-is-refused)
+- [fix: the title check admits a hyphenated type](TODO.md#fix-the-title-check-admits-a-hyphenated-type)
+- [fix: a refused push says what was refused](TODO.md#fix-a-refused-push-says-what-was-refused)
+- [fix: validate fast runs a library's tests](TODO.md#fix-validate-fast-runs-a-librarys-tests)
+- [fix: agent-files size keeps the last count](TODO.md#fix-agent-files-size-keeps-the-last-count)
+- [docs: the agent-files name the vc-x1 they need](TODO.md#docs-the-agent-files-name-the-vc-x1-they-need)
+- [docs: cycle.rs's comments drop their semicolons](TODO.md#docs-cyclerss-comments-drop-their-semicolons)
+- [fix: what adopting v0.3.3 found (closing)](TODO.md#fix-what-adopting-v033-found-closing)
 
 ## The TOC
 
