@@ -186,6 +186,21 @@ Updating other repos says where the number is.
   - The Todo **Commit titles carry no scope, the declared types aside** rests on the old form, and
     is reworded with it.
 
+What was done:
+
+- Acquaint's Tools step says the set needs `vc-x1` 0.87.5 or later and has an older one reported,
+  and `rationale.md > Acquaint` says why and when the number rises. A `vc-x1` version there is a
+  requirement, not a record, so the rule on versions in prose does not bar it.
+- `prose.md`'s **Project-declared types** is gone, not kept for a project's own use: the set
+  declared the only one, and vc-x1's title check checks the shape alone, so it promised a check
+  the tool did not make. The six common types are suggested, the text now says the check takes any
+  lowercase type, and **The set's own titles** takes the section's place, with the new search and
+  the old one for published titles. `versioning.md` links there.
+- The set's version is `v0.3.4-5`, bare at the closing, and `CONTRIBUTING.md > ## Agents` names
+  `v0.3.4` and what it changes.
+- The Todo is now **Commit titles carry no scope, the set's own aside**, since the set's titles
+  keep a scope to collect their thread.
+
 ##### fix: what adopting v0.3.3 found (closing)
 
 Closing out the cycle.
@@ -4130,17 +4145,18 @@ either way.
   `trunk()` when others remain reads as "the trunk sitting coincidentally at your commit is not
   your line", and leaves a genuine tie of two topic bookmarks still refused.
 
-### Commit titles carry no scope, the declared types aside
+### Commit titles carry no scope, the set's own aside
 
-(wink, 2026-09-17) [Conventional commit scopes](agent-data/prose.md#conventional-commit-scopes)
-asks a title's scope for a component name, and [Conventional-commit
-shape](agent-data/prose.md#conventional-commit-shape-ladder--commit) offers `feat(push): ...` as
-its example. A scope on a plain type repeats what the description already says, and a cycle is
+(wink, 2026-09-17, reworded 2026-12-14)
+[Conventional commit scopes](agent-data/prose.md#conventional-commit-scopes) asks a title's scope
+for a component name, and
+[Conventional-commit shape](agent-data/prose.md#conventional-commit-shape-ladder--commit) offers
+`feat(push): ...` as its example. A scope repeats what the description already says, and a cycle is
 collected by the greppable stem its titles share rather than by the scope. The slot earns its place
-only in a declared type, where it carries the declaration's own vocabulary, today
-`agent-files(proposal)` and `agent-files(adoption)`. The change: a plain type carries no scope, a
-declared type keeps its, and the shape section's example loses one. `prose.md` is a universal file,
-so this runs as an `agent-files(proposal)` cycle that bumps the set version.
+only where it collects a recurring thread, today the set's own titles,
+`chore(agent-files): adopt vX.Y.Z` and `chore(agent-files): propose vX.Y.Z`. The change: other
+titles carry no scope, and the shape section's example loses one. `prose.md` is a universal file,
+so this runs as a `chore(agent-files): propose vX.Y.Z` cycle that bumps the set version.
 
 ### lookup marks a write's own lines, labels each line number, and flags a renamed partner
 

@@ -273,13 +273,15 @@ install the jj it names, as above.
 ### Updating other repos
 
 Each dual-repo project carries its own copy of the agent-files, and a Rust one its own `xtask/`.
-[Update vc-x1](#updating) first, since a newer set may need a newer vc-x1, then in each project, its
-working copy clean and `vX.Y.Z` the version `ls ~/src/vc-x1/agent-data/agent-files-v*` names:
+[Update vc-x1](#updating) first, since a newer set may need a newer vc-x1, the lowest it works with
+defined in `AGENTS.md > Acquaint`, Tools step. Then run the steps below in each project, starting
+from a clean working copy. `vX.Y.Z` is the set's version, which
+`ls ~/src/vc-x1/agent-data/agent-files-v*` shows:
 
 ```bash
 cd ~/src/myproject
 vc-x1 sync -s b
-vc-x1 cycle plan start "agent-files(adoption): vX.Y.Z"
+vc-x1 cycle plan start "chore(agent-files): adopt vX.Y.Z"
 vc-x1 agent-files copy --from ~/src/vc-x1     # take the agent-files
 vc-x1 xtask copy --from ~/src/vc-x1           # a Rust project: take xtask/
 vc-x1 check config                            # what .vc-config.md must change

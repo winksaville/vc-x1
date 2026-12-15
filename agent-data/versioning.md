@@ -181,8 +181,8 @@ leaves the version's line unchanged, and `--same-version` commits it as it is.
 ## Agent-files version
 
 The agent-files set has a version of its own, apart from the artifact's, so which set an adopter
-carries is read from a listing rather than a diff, and an `agent-files` title has a token that is
-unique by construction ([Project-declared types](prose.md#project-declared-types),
+carries is read from a listing rather than a diff, and an agent-files title has a token that is
+unique by construction ([The set's own titles](prose.md#the-sets-own-titles),
 [why](rationale.md#agent-files-version)).
 
 - **Record**: an empty file, `agent-data/agent-files-vX.Y.Z{-suffix}`, the version its name. `ls
@@ -190,7 +190,7 @@ unique by construction ([Project-declared types](prose.md#project-declared-types
   `git log --diff-filter=A -- 'agent-data/agent-files-v*'` lists every version beside the commit
   that introduced it.
 - **Spelling**: `vX.Y.Z` everywhere the agent-files version is written, the file name, an
-  `agent-files` title, and vc-x1's output, so `agent-files v0.1.0` reads the same in all three. The
+  agent-files title, and vc-x1's output, so `agent-files v0.1.0` reads the same in all three. The
   `v` is the name-plus-version pair as cargo prints it (`bar v1.0.0`), and a tool's own banner stays
   bare (`vc-x1 0.82.0`), so a `v` number is the set's and a bare one the artifact's.
 - **Proposals bump, adoptions copy**: a proposal cycle bumps it at the opening, advancing per

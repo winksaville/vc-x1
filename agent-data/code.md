@@ -93,8 +93,7 @@ Tests (`#[cfg(test)]`) are exempt, since panicking on setup failure is the corre
 
 How vc-x1's own commands read in their help, kept by the tests over the command tree in
 `src/main.rs`. Started by **chore: retirements, help, and code spans**, the rest of the shape, a
-command as a noun and its verbs, is the Todo **A hyphenated subcommand becomes a command and a
-flag**'s to add.
+command as a noun and its verbs, is the Todo **A command is a noun and its verbs**'s to add.
 
 - The help lists each command's subcommands and options alphabetically, `help`, `-h`, and `-V`
   last, set once over the whole tree, so a new option takes its place with nothing to declare.
