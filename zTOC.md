@@ -4,13 +4,14 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [fix: what adopting v0.3.3 found (opening)](TODO.md#fix-what-adopting-v033-found-opening)
-- 1 (done) [fix: a config key set twice is refused](TODO.md#fix-a-config-key-set-twice-is-refused)
-- 2 (done) [fix: a refused push says what was refused](TODO.md#fix-a-refused-push-says-what-was-refused)
-- 3 (done) [fix: validate fast runs a library's tests](TODO.md#fix-validate-fast-runs-a-librarys-tests)
-- 4 (done) [fix: agent-files size keeps the last count](TODO.md#fix-agent-files-size-keeps-the-last-count)
-- 5 (done) [docs: the agent-files name the vc-x1 they need](TODO.md#docs-the-agent-files-name-the-vc-x1-they-need)
-- 6 (done) [fix: what adopting v0.3.3 found (closing)](TODO.md#fix-what-adopting-v033-found-closing)
+- 0 (current) [feat: breaking config changes (opening)](TODO.md#feat-breaking-config-changes-opening)
+- [refactor: config show and config check](TODO.md#refactor-config-show-and-config-check)
+- [feat: config check checks the agent-repo remote](TODO.md#feat-config-check-checks-the-agent-repo-remote)
+- [feat: the family leaves the committed config](TODO.md#feat-the-family-leaves-the-committed-config)
+- [fix: agent-files diff and copy take positionals](TODO.md#fix-agent-files-diff-and-copy-take-positionals)
+- [feat: config update brings a config up to date](TODO.md#feat-config-update-brings-a-config-up-to-date)
+- [feat: the repos keys are work-dir and agent-dir](TODO.md#feat-the-repos-keys-are-work-dir-and-agent-dir)
+- [feat: breaking config changes (closing)](TODO.md#feat-breaking-config-changes-closing)
 
 ## The TOC
 
