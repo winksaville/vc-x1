@@ -1713,6 +1713,22 @@ fn add_agent_keys_shapes() {
     );
 }
 
+/// An edit that would set a key twice does not load, so the config is
+/// restored as it was and the adoption refused.
+#[test]
+fn add_agent_to_config_restores_an_edit_that_does_not_load() {
+    let dir = std::env::temp_dir().join(format!("vcx1-add-agent-twice-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(".vc-config.md");
+    let before = "```toml\n[repos]\nwork = \".\"\nagent = \"\"\n```\n";
+    std::fs::write(&path, before).unwrap();
+    let err = super::adopt::add_agent_to_config(&dir, ".s", "p.s").unwrap_err();
+    let after = std::fs::read_to_string(&path).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(err.to_string().contains("restored"), "{err}");
+    assert_eq!(after, before);
+}
+
 /// The single-repo workspace `init -s por` makes is adopted: its config
 /// is edited in place, its history stays, and nothing is pushed on
 /// the work side.

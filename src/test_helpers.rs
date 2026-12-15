@@ -43,7 +43,7 @@ pub fn config_keys_uncommented(rendered: &str) -> std::collections::HashMap<Stri
         })
         .collect();
     let toml = crate::md_fence::md_to_toml(&text).expect("the config's fences");
-    crate::toml_simple::toml_parse(&toml)
+    crate::toml_simple::toml_parse(&toml).expect("each key set once")
 }
 
 /// A named acceptance fixture under the workspace's `[test]

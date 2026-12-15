@@ -48,6 +48,10 @@ pub const DEFAULTS: &str = include_str!("../defaults.toml");
 /// pass's build alone.
 pub const SMOKE_TEST: &str = "smoke";
 
+/// The target kinds `cargo metadata` gives a library, whatever it is
+/// built as.
+const LIBRARY_KINDS: [&str; 6] = ["lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"];
+
 /// The level's list in [`DEFAULTS`], parsed once.
 pub fn default_validation(level: Level) -> Vec<Vec<String>> {
     static PARSED: OnceLock<BTreeMap<String, Vec<Vec<String>>>> = OnceLock::new();
@@ -173,6 +177,9 @@ pub struct Workspace {
     pub bins: Vec<Bin>,
     /// Whether a member has the test target [`SMOKE_TEST`].
     pub smoke_test: bool,
+    /// Whether a default member has a library, which `cargo test --lib`
+    /// needs, refusing to run when no package it selects has one.
+    pub library: bool,
     /// `[workspace.metadata.xtask] default-bin`.
     pub default_bin: Option<String>,
     /// The root package's `default-run`, when the root is a package.
@@ -235,6 +242,7 @@ impl Workspace {
         };
         let mut bins = Vec::new();
         let mut smoke_test = false;
+        let mut library = false;
         let mut default_run = None;
         let mut versions = BTreeMap::new();
         for package in meta["packages"].as_array().into_iter().flatten() {
@@ -259,6 +267,7 @@ impl Workspace {
                         .is_some_and(|kinds| kinds.iter().any(|k| k == kind))
                 };
                 smoke_test |= is("test") && target["name"] == SMOKE_TEST;
+                library |= default_member && LIBRARY_KINDS.into_iter().any(is);
                 let is_bin = is("bin");
                 if let (true, Some(name)) = (is_bin, text(&target["name"])) {
                     bins.push(Bin {
@@ -282,6 +291,7 @@ impl Workspace {
             target_dir,
             bins,
             smoke_test,
+            library,
             default_bin: text(&settings["default-bin"]),
             default_run,
             validate_full: commands(&settings["validate-full"], "validate-full")?,
@@ -364,7 +374,8 @@ impl Workspace {
 
     /// The level's own list, the workspace's when it gives one, else
     /// [`DEFAULTS`]', the smoke's only when there is a test target
-    /// [`SMOKE_TEST`].
+    /// [`SMOKE_TEST`], and the fast's without `--lib` when there is no
+    /// library to test.
     pub fn own_validation(&self, level: Level) -> Vec<Vec<String>> {
         let given = match level {
             Level::Smoke => &self.validate_smoke,
@@ -374,6 +385,10 @@ impl Workspace {
         match (given, level) {
             (Some(lists), _) => lists.clone(),
             (None, Level::Smoke) if !self.smoke_test => Vec::new(),
+            (None, Level::Fast) if !self.library => default_validation(level)
+                .into_iter()
+                .map(|words| words.into_iter().filter(|w| w != "--lib").collect())
+                .collect(),
             (None, level) => default_validation(level),
         }
     }
@@ -614,7 +629,7 @@ mod tests {
         );
         assert_eq!(
             default_validation(Level::Fast),
-            [["cargo", "test", "--bins"]]
+            [["cargo", "test", "--lib", "--bins"]]
         );
         assert_eq!(
             default_validation(Level::Full),
@@ -655,10 +670,16 @@ mod tests {
             plain.validation(Level::Full)[2],
             ["cargo", "test", "--", "--include-ignored"]
         );
-        assert_eq!(plain.validation(Level::Fast), [["cargo", "test", "--bins"]]);
+        assert_eq!(
+            plain.validation(Level::Fast),
+            [["cargo", "test", "--lib", "--bins"]]
+        );
         let given = ws(json!({"validate-full": [["cargo", "test"]]})).unwrap();
         assert_eq!(given.validation(Level::Full), [["cargo", "test"]]);
-        assert_eq!(given.validation(Level::Fast), [["cargo", "test", "--bins"]]);
+        assert_eq!(
+            given.validation(Level::Fast),
+            [["cargo", "test", "--lib", "--bins"]]
+        );
         assert_eq!(given.validation_set(), ["validate-full"]);
         let smoke = ws(json!({"validate-smoke": [["cargo", "test", "--test", "smoke"]]})).unwrap();
         assert_eq!(
@@ -669,7 +690,7 @@ mod tests {
             smoke.validation(Level::Fast),
             [
                 vec!["cargo", "test", "--test", "smoke"],
-                vec!["cargo", "test", "--bins"]
+                vec!["cargo", "test", "--lib", "--bins"]
             ],
             "the fast level runs the smoke's list first"
         );
@@ -700,6 +721,36 @@ mod tests {
             e.contains("profiles is retired: the profile is the command's"),
             "{e}"
         );
+    }
+
+    /// The default fast level tests a library when a default member has
+    /// one, whatever it is built as, and leaves `--lib` out when none
+    /// does, since cargo refuses it there. A list the workspace gives
+    /// runs as written.
+    #[test]
+    fn the_default_fast_tests_a_library_where_there_is_one() {
+        let fast = |kind: &str, default: bool, xtask: serde_json::Value| {
+            let mut meta = meta(&[("app", &["app"], None, true)], xtask);
+            meta["packages"][0]["targets"][1]["kind"] = json!([kind]);
+            if !default {
+                meta["workspace_default_members"] = json!([]);
+            }
+            Workspace::from_metadata(&meta, "xtask")
+                .unwrap()
+                .validation(Level::Fast)
+        };
+        for kind in LIBRARY_KINDS {
+            assert_eq!(
+                fast(kind, true, json!(null)),
+                [["cargo", "test", "--lib", "--bins"]],
+                "{kind}"
+            );
+        }
+        let without = [["cargo", "test", "--bins"]];
+        assert_eq!(fast("example", true, json!(null)), without, "no library");
+        assert_eq!(fast("lib", false, json!(null)), without, "not a default");
+        let given = json!({"validate-fast": [["cargo", "test", "--lib"]]});
+        assert_eq!(fast("example", true, given), [["cargo", "test", "--lib"]]);
     }
 
     /// With no list given, the smoke runs the test target `smoke` when a

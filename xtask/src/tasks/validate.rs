@@ -6,8 +6,8 @@
 //!
 //! - A level runs the workspace's `validate-<level>` list, else the
 //!   defaults in [`crate::workspace`]: the test target `smoke` for the
-//!   smoke, `cargo test --bins` for the fast level, which runs the
-//!   smoke's list first, and `cargo fmt`, `cargo clippy --all-targets --
+//!   smoke, `cargo test --lib --bins` for the fast level, `--lib` left
+//!   out when there is no library, which runs the smoke's list first, and `cargo fmt`, `cargo clippy --all-targets --
 //!   -D warnings`, and `cargo test -- --include-ignored` for the full
 //!   level. A closing runs `full`, then `full --release`.
 //! - A cargo command that builds is given the profile, and a command

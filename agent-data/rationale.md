@@ -99,6 +99,14 @@ to place. Work off `main` gets a suggestion and not a rebase because rebasing a 
 is a remote rewrite at its next push, which takes approval like any push. Conflicts stop the
 acquaint because every later step reads files a conflict may have left holding both sides.
 
+The lowest `vc-x1` is named in the Tools step (wink + agent, 2026-12-14) because the set's rules
+run on vc-x1's commands, and v0.3.3's bookend titles were refused by an older vc-x1 with only the
+proposal's message saying why. The number rises in the proposal whose rules first need a newer
+command or behaviour, and never only because a newer vc-x1 exists. It is a requirement, not a
+record, so
+[Versions live in the version-of-record only](prose.md#versions-live-in-the-version-of-record-only)
+does not bar it.
+
 The hooks check (wink, 2026-10-27) comes before the repo check because its guard is on the
 commands the repo check runs. A machine that lacks the hooks, a second one or a fresh clone, is
 found the first time a session starts there, and the install is the user's because it writes their
@@ -890,12 +898,16 @@ Split from [Conventional-commit shape](#conventional-commit-shape-ladder--commit
 gave the types and scopes no anchors to cite, so the vocabulary became its own section with a
 subsection per slot.
 
-- **Project-declared types** because a recurring kind of work deserves one searchable token, and a
-  declaration naming the type, its scope vocabulary, and its description grammar is what lets a
-  reader parse the formulaic titles and a title check admit them by name.
-- **The declaration owns its scope slot**: the deviation from the typical conventional commit,
-  where a scope names a component, is real, and stating that the declaration's vocabulary wins
-  confines the deviation to declared types.
+- **The set's own titles** are `chore(agent-files): adopt vX.Y.Z` and
+  `chore(agent-files): propose vX.Y.Z` (wink, 2026-12-14). The set's lifecycle had a type of its
+  own, `agent-files(adoption)` and `agent-files(proposal)`, and the title check warned on it, a
+  hyphenated type with a scope that was no part of the project. A standard type, the set as the
+  scope, and the act in the description is a Conventional Commit with nothing declared, and
+  `chore(agent-files): ` is as searchable a token as the old one. Types of the set's own,
+  `adoption` and `proposal` or `adopt` and `propose`, were weighed and left.
+- **No project-declared types**: the set declared the only one, and vc-x1's title check checks a
+  title's shape and no list of types, so the mechanism promised a check the tool did not make. The
+  types are suggested, and a project uses another by writing it.
 
 ### Versions live in the version-of-record only
 

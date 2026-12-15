@@ -1073,6 +1073,23 @@ impl RepoSession {
         self.finish_tx(tx, &format!("delete bookmark {name}"))
     }
 
+    /// `origin` as a refused push's message names it, by the URL pushes
+    /// go to.
+    fn push_origin(&self) -> PushOrigin {
+        let url = gix::open(self.workspace.workspace_root())
+            .ok()
+            .and_then(|git| {
+                let remote = git.find_remote("origin").ok()?;
+                Some(
+                    remote
+                        .url(gix::remote::Direction::Push)?
+                        .to_bstring()
+                        .to_string(),
+                )
+            });
+        PushOrigin::of(url.as_deref())
+    }
+
     /// Snapshot, then delete bookmark `name` on `origin`, a push of
     /// its absence with a lease against the last-seen remote position
     /// (`jj git push --bookmark <name>` after a local delete). A
@@ -1083,12 +1100,12 @@ impl RepoSession {
         use jj_lib::ref_name::{RefNameBuf, RemoteName};
 
         self.snapshot()?;
-        let remote = RemoteName::new("origin");
+        let remote_name = RemoteName::new("origin");
         let ref_name: RefNameBuf = name.into();
         let before = self
             .repo
             .view()
-            .get_remote_bookmark(ref_name.to_remote_symbol(remote))
+            .get_remote_bookmark(ref_name.to_remote_symbol(remote_name))
             .target
             .as_normal()
             .cloned();
@@ -1106,21 +1123,20 @@ impl RepoSession {
             tags: vec![],
         };
         let git_settings = GitSettings::from_settings(&self.settings)?;
+        let mut remote = RemoteSays::default();
         let mut tx = self.start_tx();
         let stats = git::push_refs(
             tx.repo_mut(),
             git_settings.to_subprocess_options(),
-            remote,
+            remote_name,
             &ref_updates,
-            &mut DebugCallback,
+            &mut remote,
             &GitPushOptions::default(),
         )?;
         if !stats.all_ok() {
-            return Err(format!(
-                "git push deleting bookmark '{name}' failed: rejected {:?}, remote rejected {:?}",
-                stats.rejected, stats.remote_rejected
-            )
-            .into());
+            return Err(
+                push_refusal("delete", name, &self.push_origin(), &stats, &remote.0).into(),
+            );
         }
         self.finish_tx(tx, &format!("delete bookmark {name} on git remote origin"))
     }
@@ -1145,7 +1161,7 @@ impl RepoSession {
         use jj_lib::ref_name::{RefNameBuf, RemoteName};
 
         self.snapshot()?;
-        let remote = RemoteName::new("origin");
+        let remote_name = RemoteName::new("origin");
         let ref_name: RefNameBuf = name.into();
         let local = self
             .repo
@@ -1157,7 +1173,7 @@ impl RepoSession {
         let remote_ref = self
             .repo
             .view()
-            .get_remote_bookmark(ref_name.to_remote_symbol(remote));
+            .get_remote_bookmark(ref_name.to_remote_symbol(remote_name));
         let before = remote_ref.target.as_normal().cloned();
         if before.as_ref() == Some(&local) {
             return Ok(()); // Already in sync, matching `jj git push` "Nothing changed".
@@ -1187,21 +1203,18 @@ impl RepoSession {
             tags: vec![],
         };
         let git_settings = GitSettings::from_settings(&self.settings)?;
+        let mut remote = RemoteSays::default();
         let mut tx = self.start_tx();
         let stats = git::push_refs(
             tx.repo_mut(),
             git_settings.to_subprocess_options(),
-            remote,
+            remote_name,
             &ref_updates,
-            &mut DebugCallback,
+            &mut remote,
             &GitPushOptions::default(),
         )?;
         if !stats.all_ok() {
-            return Err(format!(
-                "git push of bookmark '{name}' failed: rejected {:?}, remote rejected {:?}",
-                stats.rejected, stats.remote_rejected
-            )
-            .into());
+            return Err(push_refusal("push", name, &self.push_origin(), &stats, &remote.0).into());
         }
         self.finish_tx(tx, &format!("push bookmark {name} to git remote origin"))
     }
@@ -1618,6 +1631,119 @@ impl git::GitSubprocessCallback for DebugCallback {
     }
 }
 
+/// A push's callback: [`DebugCallback`], keeping what the remote says,
+/// since a hook's or a host's own words are the reason it refused.
+#[derive(Default)]
+struct RemoteSays(Vec<String>);
+
+impl git::GitSubprocessCallback for RemoteSays {
+    /// Progress reporting is not requested.
+    fn needs_progress(&self) -> bool {
+        false
+    }
+
+    /// Ignore progress events (never requested).
+    fn progress(&mut self, _progress: &git::GitProgress) -> std::io::Result<()> {
+        Ok(())
+    }
+
+    /// Log local git messages at debug.
+    fn local_sideband(
+        &mut self,
+        message: &[u8],
+        term: Option<git::GitSidebandLineTerminator>,
+    ) -> std::io::Result<()> {
+        DebugCallback.local_sideband(message, term)
+    }
+
+    /// Log remote sideband messages at debug, and keep each that is not
+    /// blank.
+    fn remote_sideband(
+        &mut self,
+        message: &[u8],
+        term: Option<git::GitSidebandLineTerminator>,
+    ) -> std::io::Result<()> {
+        let line = String::from_utf8_lossy(message).trim().to_string();
+        if !line.is_empty() {
+            self.0.push(line);
+        }
+        DebugCallback.remote_sideband(message, term)
+    }
+}
+
+/// `origin` as a message names it.
+struct PushOrigin {
+    /// `origin (<url>)`, a hosted one without its credentials, and bare
+    /// when the URL is neither hosted nor a path.
+    shown: String,
+    /// True when it is a directory on this machine.
+    local: bool,
+}
+
+impl PushOrigin {
+    /// The origin at `url`. A path is local, and so is `file://`, where
+    /// a `:` before the first `/` is git's `host:path`.
+    fn of(url: Option<&str>) -> Self {
+        let url = url.unwrap_or_default(); // OK: no URL is shown as a bare origin
+        let first = url.split('/').next().unwrap_or_default(); // OK: split always yields one
+        let local = url.starts_with("file://") || (!url.is_empty() && !first.contains(':'));
+        let at = if local {
+            Some(url.to_string())
+        } else {
+            crate::url::canonical_repo_url(url)
+        };
+        Self {
+            shown: at.map_or_else(|| "origin".to_string(), |at| format!("origin ({at})")),
+            local,
+        }
+    }
+}
+
+/// The message for a push of one bookmark that did not go through:
+/// what was asked, `push` or `delete` of `name`, where, the reason git
+/// gives, what the remote `said`, and what to do where that is known.
+///
+/// - A ref in `rejected` failed its lease: the remote's bookmark is not
+///   where the last fetch saw it.
+/// - "unpacker error" is git's word for a remote that could not write
+///   the objects.
+fn push_refusal(
+    verb: &str,
+    name: &str,
+    origin: &PushOrigin,
+    stats: &git::GitPushStats,
+    said: &[String],
+) -> String {
+    let at = &origin.shown;
+    let reason = |refs: &[(jj_lib::ref_name::GitRefNameBuf, Option<String>)]| {
+        refs.first()
+            .and_then(|(_, reason)| reason.clone())
+            .unwrap_or_else(|| "no reason given".to_string()) // OK: git may give none
+    };
+    if stats.remote_rejected.is_empty() {
+        return format!(
+            "the {verb} of '{name}' was not made, since '{name}' on {at} is not where the \
+             last fetch saw it ({}): run `vc-x1 sync`, then look again before another {verb}",
+            reason(&stats.rejected)
+        );
+    }
+    let why = reason(&stats.remote_rejected);
+    let mut message = format!("{at} refused the {verb} of '{name}': {why}");
+    if why.contains("unpacker error") {
+        message.push_str(", the remote could not write the objects");
+        if origin.local {
+            message.push_str(
+                ", likely its directory's permissions, or a sandbox that keeps this command \
+                 from writing there",
+            );
+        }
+    }
+    for line in said {
+        message.push_str(&format!("\n  remote: {line}"));
+    }
+    message
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1660,6 +1786,87 @@ mod tests {
         fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
             Some(&self.0)
         }
+    }
+
+    /// One refused ref, as a push's stats hold it.
+    fn refused(reason: Option<&str>) -> Vec<(jj_lib::ref_name::GitRefNameBuf, Option<String>)> {
+        vec![("refs/heads/main".into(), reason.map(str::to_string))]
+    }
+
+    /// `origin` is named by its URL, a hosted one canonical and so
+    /// without credentials, and only a path is local.
+    #[test]
+    fn a_push_origin_is_named_by_its_url() {
+        for (url, shown, local) in [
+            (Some("/r/p.git"), "origin (/r/p.git)", true),
+            (Some("remotes/p.git"), "origin (remotes/p.git)", true),
+            (Some("file:///r/p.git"), "origin (file:///r/p.git)", true),
+            (
+                Some("https://me:secret@host.com/o/p.git"),
+                "origin (https://host.com/o/p)",
+                false,
+            ),
+            (
+                Some("git@host.com:o/p.git"),
+                "origin (https://host.com/o/p)",
+                false,
+            ),
+            (Some("host.com:o/p.git"), "origin", false),
+            (None, "origin", false),
+        ] {
+            let origin = PushOrigin::of(url);
+            assert_eq!(
+                (origin.shown.as_str(), origin.local),
+                (shown, local),
+                "{url:?}"
+            );
+        }
+    }
+
+    /// The error message for a refused push: a failed lease says to run
+    /// sync, an unpacker error gives the likely cause for a local remote
+    /// alone, and what the remote said follows the reason.
+    #[test]
+    fn a_refused_push_has_a_plain_message() {
+        let local = PushOrigin::of(Some("/r/p.git"));
+        let hosted = PushOrigin::of(Some("https://host.com/o/p"));
+        let remote = |reason| git::GitPushStats {
+            remote_rejected: refused(reason),
+            ..Default::default()
+        };
+
+        let unpack = remote(Some("unpacker error"));
+        let m = push_refusal("push", "main", &local, &unpack, &[]);
+        assert!(
+            m.starts_with("origin (/r/p.git) refused the push of 'main': unpacker error, "),
+            "{m}"
+        );
+        assert!(m.contains("permissions") && m.contains("sandbox"), "{m}");
+        let m = push_refusal("push", "main", &hosted, &unpack, &[]);
+        assert!(
+            m.contains("could not write") && !m.contains("sandbox"),
+            "{m}"
+        );
+
+        let hook = remote(Some("pre-receive hook declined"));
+        let m = push_refusal("delete", "main", &hosted, &hook, &["not today".to_string()]);
+        assert_eq!(
+            m,
+            "origin (https://host.com/o/p) refused the delete of 'main': pre-receive hook \
+             declined\n  remote: not today"
+        );
+        let m = push_refusal("push", "main", &hosted, &remote(None), &[]);
+        assert!(m.ends_with("no reason given"), "{m}");
+
+        let moved = git::GitPushStats {
+            rejected: refused(Some("stale info")),
+            ..Default::default()
+        };
+        let m = push_refusal("push", "main", &local, &moved, &[]);
+        assert!(
+            m.contains("(stale info)") && m.contains("vc-x1 sync"),
+            "{m}"
+        );
     }
 
     /// The lock error classifies as contention directly and from

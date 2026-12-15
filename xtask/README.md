@@ -38,7 +38,7 @@ prints every command each level runs, in order, running nothing:
 | Level | Runs | List key, else the default |
 |---|---|---|
 | `smoke` | at the end of a run of edits | `validate-smoke`, else `cargo test --test smoke` when there is a `tests/smoke.rs`, else nothing but the build |
-| `fast` | before a diff is read | the smoke's list, then `validate-fast`, else `cargo test --bins` |
+| `fast` | before a diff is read | the smoke's list, then `validate-fast`, else `cargo test --lib --bins`, without `--lib` when there is no library |
 | `full` | after a commit | `validate-full`, else fmt, clippy, and `cargo test -- --include-ignored` |
 
 - The defaults are [defaults.toml](defaults.toml), compiled into xtask, in the syntax a workspace's
@@ -139,7 +139,7 @@ validate-smoke = [               # the smoke's list, run first by fast too
   ["cargo", "test", "--test", "smoke"],
 ]
 validate-fast = [
-  ["cargo", "test", "--bins"],
+  ["cargo", "test", "--lib", "--bins"],  # `--lib` left out when there is no library
 ]
 validate-full = [
   ["cargo", "fmt"],

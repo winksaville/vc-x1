@@ -11,7 +11,7 @@
 use super::*;
 use crate::commit::{CommitParams, Target, commit};
 use crate::options_flags::scope::Side;
-use crate::test_helpers::{Fixture, FixturePor, chid, cid, jj_ok, test_ctx};
+use crate::test_helpers::{Fixture, FixturePor, chid, cid, git_ok, jj_ok, test_ctx};
 use std::fs;
 
 /// First line of a revision's description.
@@ -606,6 +606,56 @@ fn push_sends_the_work_repo_first() {
     push_in(&mut test_ctx(), &pair(&fx), &both(), &test_params()).expect("rerun");
     assert_eq!(chid(&fx.work, "main@origin"), work_at);
     assert_eq!(chid(&fx.bot, "main@origin"), agent_at);
+}
+
+/// The error from a push that a remote's hook refuses names the
+/// bookmark and the remote and repeats what the hook said, the error from
+/// a refused delete names them too, and the error from a push after the
+/// remote's bookmark moved says that it moved.
+#[cfg(unix)]
+#[test]
+fn a_refused_push_names_the_remote_and_its_reason() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fx = Fixture::new("push-refused");
+    make_pair(&fx, "feat: refused", true);
+    let remote = jj_ok(&fx.work, &["git", "remote", "list"])
+        .split_whitespace()
+        .nth(1)
+        .expect("origin url") // OK: the fixture's work repo has an origin
+        .to_string();
+    let bare = PathBuf::from(&remote);
+    let hook = bare.join("hooks").join("pre-receive");
+    fs::create_dir_all(bare.join("hooks")).expect("hooks dir");
+    fs::write(&hook, "#!/bin/sh\necho not today >&2\nexit 1\n").expect("hook");
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).expect("chmod");
+
+    let push = || {
+        jj::git_push_bookmark(&fx.work, "main", jj::Force::Refuse)
+            .expect_err("refused")
+            .to_string()
+    };
+    let err = push();
+    assert!(
+        err.contains(&format!("origin ({remote}) refused the push of 'main'")),
+        "{err}"
+    );
+    assert!(err.contains("remote: not today"), "{err}");
+    assert!(!err.contains("GitRefNameBuf"), "{err}");
+    let err = jj::session::RepoSession::open(&fx.work)
+        .expect("open")
+        .git_push_delete_bookmark("main")
+        .expect_err("refused")
+        .to_string();
+    assert!(err.contains("refused the delete of 'main'"), "{err}");
+
+    fs::remove_file(&hook).expect("rm hook");
+    let published = cid(&fx.work, "main@origin");
+    let tree = format!("{published}^{{tree}}");
+    let other = git_ok(&bare, &["commit-tree", "-m", "other", &tree]);
+    git_ok(&bare, &["update-ref", "refs/heads/main", other.trim()]);
+    let err = push();
+    assert!(err.contains("is not where the last fetch saw it"), "{err}");
 }
 
 /// A push that would be forced, a published commit rewritten, is asked

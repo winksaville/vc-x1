@@ -273,13 +273,15 @@ install the jj it names, as above.
 ### Updating other repos
 
 Each dual-repo project carries its own copy of the agent-files, and a Rust one its own `xtask/`.
-[Update vc-x1](#updating) first, since a newer set may need a newer vc-x1, then in each project, its
-working copy clean and `vX.Y.Z` the version `ls ~/src/vc-x1/agent-data/agent-files-v*` names:
+[Update vc-x1](#updating) first, since a newer set may need a newer vc-x1, the lowest it works with
+defined in `AGENTS.md > Acquaint`, Tools step. Then run the steps below in each project, starting
+from a clean working copy. `vX.Y.Z` is the set's version, which
+`ls ~/src/vc-x1/agent-data/agent-files-v*` shows:
 
 ```bash
 cd ~/src/myproject
 vc-x1 sync -s b
-vc-x1 cycle plan start "agent-files(adoption): vX.Y.Z"
+vc-x1 cycle plan start "chore(agent-files): adopt vX.Y.Z"
 vc-x1 agent-files copy --from ~/src/vc-x1     # take the agent-files
 vc-x1 xtask copy --from ~/src/vc-x1           # a Rust project: take xtask/
 vc-x1 check config                            # what .vc-config.md must change
@@ -724,21 +726,24 @@ refuses a `DST` whose jj working copy already changes a set file, so the copy's 
 only ones there, and leaves the result uncommitted: `jj diff` there is the review, and the
 commit is yours to make. A `DST` outside any jj repo gets no guard, and the run says so.
 
-`agent-files size [--dir DIR]` counts the set's markdown, `AGENTS.md`, `custom.md`, and
-`agent-data/*.md`, one line per file and a total. The version marker has no `.md` extension, so it
-takes no row and no place in the file count, and being empty it would add nothing to the total
-either. `agent-data/rationale.md` is counted: its number is shown in angle brackets and left out
-of the total, being the rules' why rather than a rule, so a rule gaining a why does not read as
-the set growing.
+`agent-files size [--dir DIR]` counts the set's markdown, `AGENTS.md` and `agent-data/*.md`, one
+line per file and a total. `custom.md` is left out, being one workspace's own. The version marker
+has no `.md` extension, so it takes no row and no place in the file count, and being empty it would
+add nothing to the total either. `agent-data/rationale.md` is counted: its number is shown in angle
+brackets and left out of the total, being the rules' why rather than a rule, so a rule gaining a why
+does not read as the set growing.
 
 It then slides the per-file table in `notes/agent-files-size.md`, the one headed `| File |`: a new
 leftmost column labelled by the set's version file goes in, the rightmost column goes out, and the
-window keeps the width it had. A file new to the set takes its sorted slot with empty cells behind
-it, one gone from the set keeps its remaining numbers until the window passes them, and the `total`
-row stays last. It is dry-run by default, printing the table it would write, and `--no-dry-run`
-applies it. `DIR` is `--dir`, else this workspace, `--file` names another notes file, and
-`--label` names a column the version file cannot: write `--label=- v0.1.0` for a label opening on
-a `-`. The `## Counts` table above is left alone, since its note is prose.
+table keeps the width it had. A table of fewer than three columns keeps them all and grows by one,
+so a new project's table fills to three. A file new to the set takes its sorted slot with empty
+cells behind it, one gone from the set keeps its remaining numbers until their columns go out, and
+the `total` row stays last. It is dry-run by default, printing the latest column beside the current
+count, and `--no-dry-run` applies it. `DIR` is `--dir`, else this workspace, `--file` names another
+notes file, and `--label` names a column the version file cannot: write `--label=- v0.1.0` for a
+label opening on a `-`. With no notes file it creates one holding a one-column table, and a file
+with no table gets one at its end. The `## Counts` table above is left alone, since its note is
+prose.
 
 ```
 vc-x1 agent-files diff                             # the payload against this workspace
@@ -762,18 +767,15 @@ delete agent-data/agent-files-v0.1.0
 
 ```
 agent-files size: /home/me/proj (this workspace)
-AGENTS.md                     384
-custom.md                      12
-agent-data/code.md             94
-agent-data/rationale.md     <543>
-agent-data/versioning.md      204
-9 files, 1774 lines
+                          v0.2.5  current
+AGENTS.md                    384      390
+agent-data/code.md            94       94
+agent-data/rationale.md    <543>    <543>
+agent-data/versioning.md     204      204
+total                        682      688
+3 files, 688 lines
 notes/agent-files-size.md: column v0.2.6 in, column v0.2.3 out
-| File | v0.2.6 | v0.2.5 | v0.2.4 |
-|---|---:|---:|---:|
-| AGENTS.md | 384 | 384 | 384 |
-| total | 1774 | 1774 | 2315 |
-re-run with --no-dry-run to apply
+re-run with --no-dry-run to add column v0.2.6
 ```
 
 ```
@@ -823,7 +825,7 @@ vc-x1 xtask copy --from ../vc-x1           # copy, wire, and leave it uncommitte
 | Level | When | Its default list, from [xtask/defaults.toml](xtask/defaults.toml) |
 |---|---|---|
 | `smoke` | at the end of a run of edits | `cargo test --test smoke`, when there is a `tests/smoke.rs` |
-| `fast` | before a diff is read | the smoke's list, then `cargo test --bins` |
+| `fast` | before a diff is read | the smoke's list, then `cargo test --lib --bins`, without `--lib` when there is no library |
 | `full` | after a commit, and with `--release` before a release | `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, `cargo test -- --include-ignored` |
 
 A project changes a level by giving its list in the root `Cargo.toml`, `validate-smoke`,
@@ -973,8 +975,9 @@ lints, and tests, is the project's own task ([Build and install](CONTRIBUTING.md
 ### check config
 
 Check the workspace's config files. `config` prints the schema, and this checks a file against it,
-which is why the two are separate subcommands. Four checks:
+which is why the two are separate subcommands. Five checks:
 
+- no key is set more than once, each one that is a finding naming its lines
 - every key is one `vc-config.md` declares for that side, so a typo, a key in the wrong section,
   or an unknown key is a finding, and a `str-list` key holding a plain string is one too
 - the legacy `[workspace]` schema is rejected with a fix-it, and a dual workspace's two `[repos]`
@@ -1352,6 +1355,16 @@ A work-side `.vc-config.md` holds these tables, each optional but `[repos]`:
 
 All but `[repos]` are work side only: `check config` reports them unknown in the agent repo's
 config.
+
+A key is set once. One set twice, in one fence or in two fences of its table, is refused by every
+command that reads the config, where the last one won before 0.87.6:
+
+```
+error: ./.vc-config.md: agent-session.col-width is set twice, at lines 41 and 57: keep one
+```
+
+Each such key is named, a line each, and `check config` makes each a finding and goes on to its
+other checks and the other repo's config.
 
 ````markdown
 ```toml

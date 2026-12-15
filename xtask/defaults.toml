@@ -22,10 +22,12 @@ validate-smoke = [
   ["cargo", "test", "--test", "smoke"],
 ]
 
-# `cargo xtask validate fast`, before a diff is read: the binaries'
-# unit tests, run after the smoke's list.
+# `cargo xtask validate fast`, before a diff is read: the library's and
+# the binaries' unit tests, run after the smoke's list. xtask leaves
+# `--lib` out of this default when no default member has a library, since
+# cargo refuses it there. A list in the root Cargo.toml runs as written.
 validate-fast = [
-  ["cargo", "test", "--bins"],
+  ["cargo", "test", "--lib", "--bins"],
 ]
 
 # `cargo xtask validate full`, after a commit, and with --release before

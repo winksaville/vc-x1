@@ -73,6 +73,7 @@ since its note is prose.
 | 2026-12-09 | agent-files(proposal): v0.3.1 | 10 | 2238 | the bare `v0.3.1`, the drafts `v0.3.1-27` to `-34` in one column: the rules not yet written, the continuation notes empty at a closing, `custom.md` committed or ignored, `cycle retitle`, the Set by `init --from`, and vc-x1, then jj, never git, and a rung's diff read before its commit, `AGENTS.md` 7 more, `prose.md` 9 for a term defined once, `jj.md` 7, `notes.md` 1; the whys 33 lines in `rationale.md`, out of the total |
 | 2026-12-11 | chore: retirements, help, and code spans | 9 | 2246 | the bare `v0.3.2`, bumped at the closing outside a proposal cycle: `custom.md` no longer counted, one workspace's file, so the files are 9 and the set less its 17 lines 2221 at `v0.3.1`, then `code.md` 17 more for vc-x1's command shape, `prose.md` 6 for a code span on one line, and `AGENTS.md` 2 for the dev build installed before a review, 25 in all; the why 6 lines in `rationale.md`, out of the total |
 | 2026-12-13 | agent-files(proposal): v0.3.3 | 9 | 2246 | the bare `v0.3.3`: a cycle's bookend suffixes in parentheses, reworded in place, so no line moves, and its why 5 lines in `rationale.md`, out of the total |
+| 2026-12-14 | fix: what adopting v0.3.3 found | 9 | 2238 | the bare `v0.3.4`: acquaint names the `vc-x1` the set needs, the set's titles are `chore(agent-files): adopt` and `propose`, and project-declared types are gone, prose.md 9 lines shorter |
 
 Per file for the three most recent rows, newest on the left, the window sliding at each close-out
 so the earlier history is in the commits. A column is labeled by the set version it carries, the
@@ -81,17 +82,16 @@ landings before the set was versioned relative to the first version (`- v0.1.0` 
 its own row above. A cell in angle brackets, `<543>`, is a file the total leaves out, shown so a
 reader sees what it costs, and an empty cell is a file that was not in the set that landing.
 
-| File | v0.3.3 | v0.3.2 | v0.3.1 |
+| File | v0.3.4 | v0.3.3 | v0.3.2 |
 |---|---:|---:|---:|
-| AGENTS.md | 701 | 701 | 699 |
-| custom.md |  |  | 17 |
-| agent-data/code.md | 107 | 107 | 90 |
+| AGENTS.md | 703 | 701 | 701 |
+| agent-data/code.md | 106 | 107 | 107 |
 | agent-data/commit-model.md | 64 | 64 | 64 |
 | agent-data/cycle-model.md | 146 | 146 | 146 |
 | agent-data/jj.md | 368 | 368 | 368 |
 | agent-data/notes.md | 194 | 194 | 194 |
-| agent-data/prose.md | 415 | 415 | 409 |
-| agent-data/rationale.md | <1015> | <1010> | <1004> |
+| agent-data/prose.md | 406 | 415 | 415 |
+| agent-data/rationale.md | <1027> | <1015> | <1010> |
 | agent-data/session-lock.md | 43 | 43 | 43 |
 | agent-data/versioning.md | 208 | 208 | 208 |
-| total | 2246 | 2246 | 2238 |
+| total | 2238 | 2246 | 2246 |

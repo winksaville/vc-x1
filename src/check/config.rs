@@ -2,8 +2,10 @@
 //! files against the schema, their own links, and the structural
 //! key every instance config carries.
 //!
-//! Four checks:
+//! Five checks:
 //!
+//! - no key is set more than once, each one that is a finding naming
+//!   its lines, and the other checks run on
 //! - every key is one `vc-config.md` declares for that side, and a
 //!   `str-list` key holds an array rather than a scalar. A key the
 //!   profile form retired is named so, with its replacement
@@ -23,12 +25,12 @@
 
 use std::collections::HashMap;
 use std::error::Error;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use clap::Args;
 use log::{debug, info, trace, warn};
 
-use crate::common::{bot_repo_path, find_workspace_root, reject_legacy_config};
+use crate::common::{bot_repo_path, find_workspace_root, reject_legacy_config, resolve_repo_path};
 use crate::config_cmd::{ConfigTarget, ConfigTargetArgs, in_any, in_bot_side, in_work_side};
 use crate::config_schema::{Home, schema};
 use crate::context::Context;
@@ -221,7 +223,7 @@ fn validate_file(
         info!("{label}: {} not found, skipping", path.display());
         return Ok(Counts::default());
     }
-    let map = crate::config_md::load_file(path)?;
+    let (map, repeated) = crate::config_md::load_file_all(path)?;
     let mut keys: Vec<&String> = map.keys().collect();
     keys.sort();
 
@@ -229,6 +231,10 @@ fn validate_file(
         files: 1,
         ..Counts::default()
     };
+    for message in &repeated {
+        warn!("{label} ({}): {message}", path.display());
+        counts.findings += 1;
+    }
     let mut retired: Vec<&str> = Vec::new();
     for key in keys {
         counts.keys += 1;
@@ -415,6 +421,67 @@ fn is_bool(path: &str) -> bool {
         .any(|k| k.path == path && k.kind == crate::config_schema::ValueKind::Bool)
 }
 
+/// The instance config in `dir`, its keys and its repeats, or `None`
+/// when there is none or it does not load, which is the caller's other
+/// checks to report.
+fn config_in(dir: &Path) -> Option<(PathBuf, crate::config_md::KeysAndRepeats)> {
+    let path = crate::config_md::vc_config_path(dir).ok()??;
+    let loaded = crate::config_md::load_file_all(&path).ok()?;
+    Some((path, loaded))
+}
+
+/// Check a workspace whose configs set a key more than once, or `None`
+/// when neither does.
+///
+/// Every loader refuses such a config, so the coherence check, which
+/// loads both, would stop at the first and leave the other unread. Each
+/// file is checked alone here instead, so one run reports every
+/// finding but the two sides' agreement, which waits for both to load.
+///
+/// - The walk to the root stops at a config that does not load, so
+///   `root` may be the agent side, whose `repos.work` names the work
+///   side.
+/// - The work side's repeats are reported whatever the scope, since
+///   every command reads that file.
+fn validate_repeated(root: &Path, sides: &[Side]) -> Result<Option<Counts>, Box<dyn Error>> {
+    let Some((mut dir, mut work)) = config_in(root).map(|c| (root.to_path_buf(), c)) else {
+        return Ok(None);
+    };
+    if let Some(named) = work.1.0.get("repos.work") {
+        let named = resolve_repo_path(root, named);
+        let elsewhere = match (named.canonicalize(), root.canonicalize()) {
+            (Ok(named), Ok(root)) => named != root,
+            _ => false,
+        };
+        if elsewhere && let Some(config) = config_in(&named) {
+            (dir, work) = (named, config);
+        }
+    }
+    let (work_path, (work_keys, work_repeats)) = work;
+    let agent = work_keys
+        .get("repos.agent")
+        .filter(|v| !v.is_empty() && sides.contains(&Side::Bot))
+        .and_then(|v| config_in(&resolve_repo_path(&dir, v)));
+    let agent_repeats = agent.as_ref().is_some_and(|(_, (_, r))| !r.is_empty());
+    if work_repeats.is_empty() && !agent_repeats {
+        return Ok(None);
+    }
+
+    let mut counts = Counts::default();
+    if sides.contains(&Side::Work) || !work_repeats.is_empty() {
+        counts.add(&validate_file(
+            &work_path,
+            "work config",
+            in_work_side,
+            true,
+        )?);
+    }
+    if let Some((path, _)) = agent {
+        counts.add(&validate_file(&path, "bot config", in_bot_side, true)?);
+    }
+    Ok(Some(counts))
+}
+
 /// Validate the target's config file(s), returning the total count
 /// of problems found (unknown keys, legacy/grammar rejections,
 /// workspace-coherence failures).
@@ -426,6 +493,8 @@ fn is_bool(path: &str) -> bool {
 ///   load, resolved `[repos]` agreement), its failure is
 ///   reported as a finding, not a hard error, so the work-side
 ///   report still lands.
+/// - A key set more than once stops neither side's check
+///   ([`validate_repeated`]).
 /// - A path target carries no side information, so it validates
 ///   against the whole schema (any home's keys accepted).
 fn validate(params: &CheckConfigParams, root: Option<&Path>) -> Result<Counts, Box<dyn Error>> {
@@ -436,6 +505,9 @@ fn validate(params: &CheckConfigParams, root: Option<&Path>) -> Result<Counts, B
                 info!("not inside a workspace: nothing to validate");
                 return Ok(counts);
             };
+            if let Some(counts) = validate_repeated(root, &scope.0)? {
+                return Ok(counts);
+            }
             if let Err(e) = reject_legacy_config(root) {
                 // One finding, reported once: a legacy schema makes
                 // the remaining checks redundant: the unknown-key
@@ -513,7 +585,6 @@ mod tests {
     use crate::config_md::VC_CONFIG_MD;
     use crate::options_flags::scope::Scope;
     use crate::test_helpers::{Fixture, FixturePor};
-    use std::path::PathBuf;
 
     /// Append TOML to a markdown config file, as its own fence.
     ///
@@ -660,6 +731,46 @@ member = \"x\"
             .expect("validate")
             .findings;
         assert_eq!(findings, 0);
+    }
+
+    /// Keys set more than once on both sides, two in the work config,
+    /// are each a finding in one run, both files read and the other
+    /// checks still made, from either side's directory.
+    #[test]
+    fn validate_reports_every_repeated_key_on_both_sides() {
+        let fx = Fixture::new("config-validate-repeated");
+        append(
+            &fx.work.join(VC_CONFIG_MD),
+            "\n[agent-session]\ncol-width = 68\ncol-width = 50\nresult-lines = 1\n\
+             result-lines = 2\n[bogus]\nk = 1\n",
+        );
+        append(
+            &fx.bot.join(VC_CONFIG_MD),
+            "\n[repos]\nwork = \"..\"\nagent = \".\"\n",
+        );
+        let check = |sides: Vec<Side>, root: &Path| {
+            let target = ConfigTarget::Scope(Scope(sides));
+            let c = validate(&CheckConfigParams { target }, Some(root)).expect("validate");
+            (c.files, c.findings)
+        };
+        let both = vec![Side::Work, Side::Bot];
+        assert_eq!(check(both.clone(), &fx.work), (2, 5));
+        assert_eq!(check(both, &fx.bot), (2, 5), "from the agent side");
+        assert_eq!(check(vec![Side::Work], &fx.work), (1, 3));
+        assert_eq!(check(vec![Side::Bot], &fx.work), (2, 5));
+    }
+
+    /// The agent side's repeats alone are its own finding, not a
+    /// workspace called incoherent, and the work side is still checked.
+    #[test]
+    fn validate_reports_the_agent_sides_repeated_key() {
+        let fx = Fixture::new("config-validate-repeated-agent");
+        append(&fx.bot.join(VC_CONFIG_MD), "\n[repos]\nwork = \"..\"\n");
+        let params = CheckConfigParams {
+            target: ConfigTarget::Scope(Scope(vec![Side::Work, Side::Bot])),
+        };
+        let c = validate(&params, Some(&fx.work)).expect("validate");
+        assert_eq!((c.files, c.findings), (2, 1));
     }
 
     #[test]

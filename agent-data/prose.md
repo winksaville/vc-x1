@@ -311,38 +311,29 @@ trailer key.
 
 #### Conventional commit types
 
-The common types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`. A type beyond the common set
-is a declared one ([Project-declared types](#project-declared-types)), and a title check admits
-exactly the two vocabularies.
+The suggested types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`. vc-x1's title check
+checks the shape alone, so any type of lowercase letters passes it.
 
 #### Conventional commit scopes
 
 A scope names a component as its user would name it (a subcommand, a repo), never a file or
-directory, and is omitted when there is none. A declared type's scope slot carries its
-declaration's vocabulary instead ([Project-declared types](#project-declared-types)).
+directory, and is omitted when there is none.
 
-#### Project-declared types
+#### The set's own titles
 
-Beyond the common types, a project may declare its own when a recurring kind of work deserves one
-searchable token. The declaration names the type, its scope vocabulary, and its description
-grammar, so a reader can parse the titles and a title check can admit them by name, and the scope
-slot then carries what the declaration says rather than a component. A project declares its own
-here, in its own copy of this file, and the set declares for itself:
+A cycle that changes the set is titled by what it does with it, the agent-files version in its `v`
+spelling ([Agent-files version](versioning.md#agent-files-version)) the one version a title may
+carry ([Versions live in the version-of-record only](#versions-live-in-the-version-of-record-only)):
 
-- `agent-files`, the set's own lifecycle: `agent-files(<scope>): vX.Y.Z`, the description being the
-  agent-files version in its `v` spelling
-  ([Agent-files version](versioning.md#agent-files-version)), which keeps the formulaic titles
-  unique and is the one version a title may carry
-  ([Versions live in the version-of-record only](#versions-live-in-the-version-of-record-only)).
-  - The two scopes:
-    - `proposal`, outbound work for others to adopt. The cycle bumps the agent-files version, and
-      the title names the new one.
-    - `adoption`, inbound. The cycle copies the source's version file, and the title names what it
-      took.
-  - Who proposed to whom, or adopted from whom, is the message record's `from:` and `to:`, never
-    the title's.
-  - `git log --grep 'agent-files('` finds every agent-files title, the recurring type being the
-    token that collects the thread.
+- `chore(agent-files): propose vX.Y.Z`, outbound work for others to adopt. The cycle bumps the
+  agent-files version, and the title names the new one.
+- `chore(agent-files): adopt vX.Y.Z`, inbound. The cycle copies the source's version file, and the
+  title names what it took.
+- Who proposed to whom, or adopted from whom, is the message record's `from:` and `to:`, never
+  the title's.
+- `git log --grep 'chore(agent-files): '` finds them. Titles published before v0.3.4 keep their
+  form, `agent-files(proposal): vX.Y.Z` and `agent-files(adoption): vX.Y.Z`, and
+  `git log --grep 'agent-files('` finds those.
 
 ### Steps are named, not numbered
 
@@ -369,8 +360,8 @@ No version appears in durable prose: not in a ladder rung, a commit title, or a 
 manifest is the version's only written home (see [versioning.md](versioning.md)), and a commit's
 version is read from that file at that commit
 ([why](rationale.md#versions-live-in-the-version-of-record-only)). The one exception is the set's
-own version in an `agent-files` title, wherever that title appears
-([Project-declared types](#project-declared-types)): it names an agreed text, not a build, and
+own version in an agent-files title, wherever that title appears
+([The set's own titles](#the-sets-own-titles)): it names an agreed text, not a build, and
 naming which is the title's job.
 
 **No surface records a version.** Which commit a version names is read from the manifest at that
