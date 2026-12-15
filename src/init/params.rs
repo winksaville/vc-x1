@@ -60,6 +60,7 @@ pub struct InitParams {
     pub agent_suffix: Option<String>,
     pub set: crate::init::set::SetOptions,
     pub create_symlink: bool,
+    pub defaults: Option<crate::config_cmd::Defaults>,
 }
 
 impl From<&InitArgs> for InitParams {
@@ -88,6 +89,7 @@ impl From<&InitArgs> for InitParams {
             agent_suffix: a.agent_suffix.clone(),
             set: a.set.clone(),
             create_symlink: true,
+            defaults: a.defaults.defaults,
         }
     }
 }

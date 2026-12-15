@@ -66,7 +66,7 @@ pub fn load_file(path: &Path) -> Result<HashMap<String, String>, Box<dyn std::er
 /// A config file's keys, and a message for each one set more than once.
 pub type KeysAndRepeats = (HashMap<String, String>, Vec<String>);
 
-/// [`load_file`] for `check config`, which reports the keys set more
+/// [`load_file`] for `config check`, which reports the keys set more
 /// than once and goes on to its other checks.
 pub fn load_file_all(path: &Path) -> Result<KeysAndRepeats, Box<dyn std::error::Error>> {
     let content = std::fs::read_to_string(path)
@@ -108,8 +108,11 @@ const FILE_INTRO: &str = concat!(
     "\
 The `toml` fences, joined in the order they appear, are the configuration itself, and the prose
 around them is documentation, yours to edit: only a fence tagged exactly `toml` is read. Each entry
-is one table, its keys described above its fence, and a key commented out takes its default, or is
-unset when it shows an example instead, so uncomment one and edit it to set it.
+is one table, its keys described above its fence. A key set is this file's own value, and a key
+commented out takes vc-x1's default, or is unset when it shows an example instead, so uncomment one
+and edit it to set it. `config.defaults` says how vc-x1 writes a key this file does not set:
+`active`, set to its default, so a later vc-x1's changed default reaches this file only when taken,
+or `passive`, commented, following vc-x1's.
 
 Every settable key is documented in
 [vc-config.md](",
@@ -118,8 +121,9 @@ Every settable key is documented in
 [vc-config-model.md](",
     env!("VC_X1_REFERENCE_BASE"),
     "/blob/HEAD/vc-config-model.md)
-is a work-repo's file at sample values, every table and key in it. `vc-x1 config` prints the same
-schema from the binary you are running.
+is a work-repo's config at its defaults, every table and key in it, what `vc-x1 config default`
+prints from the binary you are running, and `vc-x1 config merge` prints this file's values over
+them.
 "
 );
 
@@ -141,6 +145,19 @@ pub(crate) fn render_file<'v>(
 /// The tables every listing puts first, the ones that say which repos
 /// the workspace has. The rest follow in schema order.
 const FIRST_TABLES: [&str; 2] = ["repos", "remote"];
+
+/// Every schema key in the order a listing shows it, [`FIRST_TABLES`]
+/// first.
+pub(crate) fn ordered_keys() -> Vec<&'static ConfigKey> {
+    let (first, rest): (Vec<_>, Vec<_>) = by_table(schema().iter())
+        .into_iter()
+        .partition(|(table, _)| FIRST_TABLES.contains(table));
+    first
+        .into_iter()
+        .chain(rest)
+        .flat_map(|(_, keys)| keys)
+        .collect()
+}
 
 /// Render the schema's keys as a markdown config file's entries, one
 /// per table, the one shape every markdown listing of the schema has:
@@ -175,8 +192,8 @@ pub(crate) fn render_entries<'v>(
 /// - The fence opens with the table's header, so a key uncommented
 ///   captures nothing of another table. A key `value` sets is active
 ///   and every other is commented, showing its default.
-/// - A key with no default shows its example, under that name, unless
-///   it is set, its own value then being the example.
+/// - A key with no default shows its example, under that name, set or
+///   not, so a file the key is set in keeps it.
 /// - The list is indented two spaces, at most three starting a list
 ///   under a paragraph, and a blank line parts one key from the next,
 ///   or its doc would continue the last list item.
@@ -205,7 +222,7 @@ fn render_table_entry<'v>(
         };
         if key.default.is_some() {
             out.push_str(&format!("  - default: {shown}\n"));
-        } else if set.is_none() {
+        } else {
             out.push_str(&format!("  - example: {shown}\n"));
         }
         out.push_str(&format!(
@@ -229,7 +246,7 @@ fn render_table_entry<'v>(
 /// the binary's own, [`render_file`](super::render_file).
 #[cfg(test)]
 mod model {
-    use crate::config_schema::{ConfigKey, Home, schema};
+    use crate::config_schema::{ConfigKey, Home};
 
     /// The model config file's name, at the repo root.
     ///
@@ -239,11 +256,7 @@ mod model {
     pub const VC_CONFIG_MODEL: &str = "vc-config-model.md";
 
     /// The line that says the file is the model.
-    const MODEL_LEAD: &str = "The model, generated from the schema: what `vc-x1 init` writes for a work-repo, at sample values.";
-
-    /// The keys the model shows active, the ones `init` sets in a dual
-    /// workspace's work config, each at its example.
-    const ACTIVE: [&str; 3] = ["repos.work", "repos.agent", "remote.agent-repo"];
+    const MODEL_LEAD: &str = "The model, generated from the schema: what `vc-x1 config default -s work` prints, every key with a default set to it.";
 
     /// True when a key of `homes` belongs in a workspace config file at
     /// all.
@@ -262,20 +275,20 @@ mod model {
         workspace_home(key.homes)
     }
 
-    /// Render the model config file: every workspace-side key, in the
-    /// entries `init` writes.
+    /// Render the model config file: `config default -s work`'s file,
+    /// every key with a default set to it, with no version in its lead,
+    /// so the committed file changes with the schema alone.
     ///
     /// A key's url is its `reference`, which build.rs derives from
     /// `[vc-config] reference-base`, so a fork's model points at the
     /// fork's own copy of the documentation.
     pub fn render_model() -> String {
-        let value = |path: &str| {
-            schema()
-                .iter()
-                .find(|k| k.path == path && ACTIVE.contains(&path))
-                .and_then(|k| k.example)
-        };
-        super::render_file(MODEL_LEAD, workspace_home, value)
+        crate::config_cmd::render_merged(
+            Home::WorkspaceCode,
+            None,
+            MODEL_LEAD,
+            crate::config_cmd::Defaults::Active,
+        )
     }
 }
 
@@ -334,7 +347,7 @@ mod tests {
     }
 
     /// No key the model shows is one a workspace config may not
-    /// hold, which is the other half of `check config`'s question.
+    /// hold, which is the other half of `config check`'s question.
     #[test]
     fn model_shows_no_user_only_key() {
         for path in model_keys().keys() {
@@ -346,21 +359,38 @@ mod tests {
         }
     }
 
-    /// The model is the work config `init` writes at the model's sample
-    /// values, so a new workspace's config and the model compare line by
-    /// line.
+    /// The model is the work config `init` writes with defaults active,
+    /// but for the lead and the keys `init` sets, which the model, at
+    /// no value, leaves commented.
     #[test]
     fn model_is_the_work_config_init_writes() {
-        // All but the third line, the one that says which file it is.
-        let rest = |text: &str| -> Vec<String> {
-            let lines = text.lines().enumerate().filter(|(i, _)| *i != 2);
-            lines.map(|(_, l)| l.to_string()).collect()
-        };
-        let work = crate::init::render_vc_config(crate::init::ConfigRole::DualWork {
-            agent_dir: ".agent-session",
-            agent_repo: Some("myproject.agent-session"),
-        });
-        assert_eq!(rest(&render_model()), rest(&work));
+        let work = crate::init::render_vc_config(
+            crate::init::ConfigRole::DualWork {
+                agent_dir: ".agent-session",
+                agent_repo: Some("myproject.agent-session"),
+            },
+            crate::config_cmd::Defaults::Active,
+        );
+        let model = render_model();
+        assert_eq!(model.lines().count(), work.lines().count());
+        let differ: Vec<(&str, &str)> = model
+            .lines()
+            .zip(work.lines())
+            .enumerate()
+            .filter(|(i, (m, w))| *i != 2 && m != w)
+            .map(|(_, pair)| pair)
+            .collect();
+        assert_eq!(
+            differ,
+            [
+                ("# work = \".\"", "work = \".\""),
+                ("# agent = \".agent-session\"", "agent = \".agent-session\""),
+                (
+                    "# agent-repo = \"myproject.agent-session\"",
+                    "agent-repo = \"myproject.agent-session\""
+                ),
+            ]
+        );
     }
 
     /// The compact shape a hand-written config file uses: one fence

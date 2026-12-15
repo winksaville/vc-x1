@@ -47,8 +47,9 @@ fn path_arguments_complete() {
         (&["lookup", "-s", "work", "no"], "notes.md"),
         (&["init", "x", "--config", "no"], "notes.md"),
         (&["init", "x", "--local-remotes", "sr"], "src/"),
-        (&["config", "--file", "no"], "notes.md"),
-        (&["check", "config", "--file", "no"], "notes.md"),
+        (&["config", "current", "no"], "notes.md"),
+        (&["config", "merge", "no"], "notes.md"),
+        (&["config", "check", "no"], "notes.md"),
         // Already a `PathBuf`, so it completed before the hints.
         (&["check", "markdown", "no"], "notes.md"),
     ];

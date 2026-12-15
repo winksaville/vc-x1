@@ -1,4 +1,4 @@
-//! The `check config` subcommand: check a workspace's config
+//! The `config check` subcommand: check a workspace's config
 //! files against the schema, their own links, and the structural
 //! key every instance config carries.
 //!
@@ -18,10 +18,10 @@
 //!   build.rs derives those anchors from key paths
 //! - a side's config carries `repos.work`, the one `required` key
 //!
-//! Read-only, and exits non-zero when anything is found. `config`
-//! prints the schema, and checking a file against it is this verb,
-//! beside `check desc`, `check todo`, `check agent`, and
-//! `check markdown`.
+//! Read-only, and exits non-zero when anything is found. `config
+//! default` prints a config at the schema's defaults, and checking a
+//! file against the schema is this verb, `config check`, the config
+//! being a noun and its verbs.
 
 use std::collections::HashMap;
 use std::error::Error;
@@ -31,24 +31,37 @@ use clap::Args;
 use log::{debug, info, trace, warn};
 
 use crate::common::{bot_repo_path, find_workspace_root, reject_legacy_config, resolve_repo_path};
-use crate::config_cmd::{ConfigTarget, ConfigTargetArgs, in_any, in_bot_side, in_work_side};
+use crate::config_cmd::{ConfigTarget, Target, in_any, in_bot_side, in_user, in_work_side};
 use crate::config_schema::{Home, schema};
 use crate::context::Context;
 use crate::desc_helpers::VC_CONFIG_FILE;
 use crate::options_flags::scope::Side;
 use crate::subcommand::SubcommandRunner;
 
-/// Clap-derived args for `check config`.
+/// Clap-derived args for `config check`.
 #[derive(Args, Debug)]
 pub struct CheckConfigArgs {
-    /// What to check: a side's config, both by default, or a file
-    #[command(flatten)]
-    pub target: ConfigTargetArgs,
+    /// Which configs: `work`, `agent`, `both`, `user`, or `all`, or
+    /// `w`, `a`, `b`, or `u` [default: config.check.scope, else work]
+    #[arg(
+        short = 's',
+        long,
+        value_name = "SCOPE",
+        value_parser = crate::config_cmd::parse_config_scope,
+        conflicts_with = "paths"
+    )]
+    pub scope: Option<crate::config_cmd::ConfigScope>,
+
+    /// Config files by path, each checked against every home
+    #[arg(value_name = "PATH", value_hint = clap::ValueHint::FilePath)]
+    pub paths: Vec<std::path::PathBuf>,
 }
 
-/// Inputs to the check config op, flat, owned, clap-free.
+/// Inputs to the config check op, flat, owned, clap-free: the repos'
+/// configs or paths, and whether the user config is checked beside them.
 pub struct CheckConfigParams {
     pub target: ConfigTarget,
+    pub user: bool,
 }
 
 impl SubcommandRunner for CheckConfigArgs {
@@ -56,8 +69,10 @@ impl SubcommandRunner for CheckConfigArgs {
 
     /// Resolve the target.
     fn to_params(&self) -> Result<Self::Params, String> {
+        let target = Target::of(&self.scope, &self.paths);
         Ok(CheckConfigParams {
-            target: self.target.target(),
+            target: target.configs,
+            user: target.user,
         })
     }
 
@@ -67,30 +82,43 @@ impl SubcommandRunner for CheckConfigArgs {
     }
 }
 
-/// Run the `check config` subcommand.
+/// Run the `config check` subcommand.
 ///
-/// `ctx` is unused: the check reads config files and neither the
-/// user config nor the `--log` path applies. It is present for the
-/// uniform subcommand-layer signature.
+/// `ctx` carries the user config, whose `config.check.scope` is the
+/// default scope when the workspace's config sets none
+/// ([`crate::config_cmd::configured_scope`]).
 pub fn check_config(
-    _ctx: &Context,
+    ctx: &Context,
     params: &CheckConfigParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    debug!("check config: enter");
+    debug!("config check: enter");
     let root = find_workspace_root();
-    let c = validate(params, root.as_deref())?;
+    let target = Target {
+        configs: params.target.clone(),
+        user: params.user,
+    }
+    .resolve(crate::config_cmd::Verb::Check, ctx, root.as_deref())?;
+    let c = validate(
+        &CheckConfigParams {
+            target: target.configs,
+            user: target.user,
+        },
+        root.as_deref(),
+    )?;
     // The counts are the summary's point: they separate a pass that
     // checked something from one that had nothing to check.
     info!(
-        "check config: {} file(s), {} key(s) and {} link(s) checked, {} required key(s), \
-         {} problem(s) found",
-        c.files, c.keys, c.links, c.required, c.findings
+        "config check summary: {} problem(s) found, {} file(s), {} key(s) and {} link(s) \
+         checked, {} required key(s)",
+        c.findings, c.files, c.keys, c.links, c.required
     );
     if c.findings > 0 {
-        debug!("check config: exit with findings");
-        Err(format!("check config: {} problem(s) found", c.findings).into())
+        // The summary said it, so the exit is non-zero with no
+        // `error:` line repeating the count.
+        debug!("config check: exit with findings");
+        Err(crate::subcommand::Reported.into())
     } else {
-        debug!("check config: exit");
+        debug!("config check: exit");
         Ok(())
     }
 }
@@ -211,6 +239,8 @@ fn retired_finding(label: &str) -> String {
 ///   strings is reported the same way, with the parse message.
 /// - `require_structural` adds the `required` keys, which a side
 ///   target owes and a path target does not.
+/// - Logs the file's heading, `config check: <label> <path>`, then its
+///   findings and its counts, each indented under it.
 /// - Returns what was checked and what was found. A load error
 ///   (malformed TOML) propagates as `Err`.
 fn validate_file(
@@ -223,6 +253,9 @@ fn validate_file(
         info!("{label}: {} not found, skipping", path.display());
         return Ok(Counts::default());
     }
+    // The file's heading, its findings under it and its counts last,
+    // so a run over both sides says which file holds what.
+    info!("config check: {label} {}", path.display());
     let (map, repeated) = crate::config_md::load_file_all(path)?;
     let mut keys: Vec<&String> = map.keys().collect();
     keys.sort();
@@ -232,7 +265,7 @@ fn validate_file(
         ..Counts::default()
     };
     for message in &repeated {
-        warn!("{label} ({}): {message}", path.display());
+        warn!("  {label} ({}): {message}", path.display());
         counts.findings += 1;
     }
     let mut retired: Vec<&str> = Vec::new();
@@ -245,14 +278,14 @@ fn validate_file(
             continue;
         }
         if !key_known(key, home_pred) {
-            warn!("{label} ({}): unknown key {key:?}", path.display());
+            warn!("  {label} ({}): unknown key {key:?}", path.display());
             counts.findings += 1;
             continue;
         }
         if is_str_list(key)
             && let Err(e) = crate::toml_simple::toml_get_list(&map, key)
         {
-            warn!("{label} ({}): {e}", path.display());
+            warn!("  {label} ({}): {e}", path.display());
             counts.findings += 1;
             continue;
         }
@@ -261,7 +294,7 @@ fn validate_file(
             && !matches!(v.as_str(), "true" | "false")
         {
             warn!(
-                "{label} ({}): {key} = {v:?} is not a bool (true or false, unquoted)",
+                "  {label} ({}): {key} = {v:?} is not a bool (true or false, unquoted)",
                 path.display()
             );
             counts.findings += 1;
@@ -271,7 +304,7 @@ fn validate_file(
     }
 
     for table in &retired {
-        warn!("{label} ({}): {}", path.display(), retired_finding(table));
+        warn!("  {label} ({}): {}", path.display(), retired_finding(table));
         counts.findings += 1;
     }
 
@@ -283,7 +316,7 @@ fn validate_file(
                 continue;
             }
             warn!(
-                "{label} ({}): missing {:?}, which every instance config carries",
+                "  {label} ({}): missing {:?}, which every instance config carries",
                 path.display(),
                 key.path
             );
@@ -292,20 +325,16 @@ fn validate_file(
     }
 
     if let Some(msg) = agent_repo_suggestion(&map) {
-        info!("{label} ({}): {msg}", path.display());
+        info!("  {label} ({}): {msg}", path.display());
     }
 
     let links = validate_links(path, label)?;
     counts.links += links.links;
     counts.findings += links.findings;
 
-    debug!(
-        "{label} ({}): {} key(s), {} link(s), {} required key(s), {} problem(s)",
-        path.display(),
-        counts.keys,
-        counts.links,
-        counts.required,
-        counts.findings
+    info!(
+        "  {} problem(s) found, {} key(s) and {} link(s) checked, {} required key(s)",
+        counts.findings, counts.keys, counts.links, counts.required
     );
     Ok(counts)
 }
@@ -365,7 +394,7 @@ fn validate_links(path: &Path, label: &str) -> Result<Counts, Box<dyn Error>> {
     }
     for finding in &report.findings {
         warn!(
-            "{label} ({}):{}: {}",
+            "  {label} ({}):{}: {}",
             path.display(),
             finding.line,
             finding.message
@@ -397,7 +426,7 @@ fn validate_links(path: &Path, label: &str) -> Result<Counts, Box<dyn Error>> {
             continue;
         }
         warn!(
-            "{label} ({}):{line}: '#{slug}' is not a key's section in vc-config.md",
+            "  {label} ({}):{line}: '#{slug}' is not a key's section in vc-config.md",
             path.display()
         );
         counts.findings += 1;
@@ -477,7 +506,7 @@ fn validate_repeated(root: &Path, sides: &[Side]) -> Result<Option<Counts>, Box<
         )?);
     }
     if let Some((path, _)) = agent {
-        counts.add(&validate_file(&path, "bot config", in_bot_side, true)?);
+        counts.add(&validate_file(&path, "agent config", in_bot_side, true)?);
     }
     Ok(Some(counts))
 }
@@ -498,8 +527,22 @@ fn validate_repeated(root: &Path, sides: &[Side]) -> Result<Option<Counts>, Box<
 /// - A path target carries no side information, so it validates
 ///   against the whole schema (any home's keys accepted).
 fn validate(params: &CheckConfigParams, root: Option<&Path>) -> Result<Counts, Box<dyn Error>> {
+    let mut counts = validate_configs(&params.target, root)?;
+    if params.user {
+        // The user config holds no `[repos]`, so nothing is required,
+        // and its keys are the user home's alone.
+        let path = crate::config::config_path()?;
+        counts.add(&validate_file(&path, "user config", in_user, false)?);
+    }
+    Ok(counts)
+}
+
+/// Validate the repos' configs or the paths `target` names, as
+/// [`validate`] describes, the user config aside.
+fn validate_configs(target: &ConfigTarget, root: Option<&Path>) -> Result<Counts, Box<dyn Error>> {
     let mut counts = Counts::default();
-    match &params.target {
+    match target {
+        ConfigTarget::Scope(scope) if scope.0.is_empty() => {}
         ConfigTarget::Scope(scope) => {
             let Some(root) = root else {
                 info!("not inside a workspace: nothing to validate");
@@ -540,12 +583,17 @@ fn validate(params: &CheckConfigParams, root: Option<&Path>) -> Result<Counts, B
                     Side::Bot => match bot_repo_path(root) {
                         Ok(Some(bot)) => match crate::config_md::vc_config_path(&bot) {
                             Ok(Some(path)) => {
-                                counts.add(&validate_file(&path, "bot config", in_bot_side, true)?);
+                                counts.add(&validate_file(
+                                    &path,
+                                    "agent config",
+                                    in_bot_side,
+                                    true,
+                                )?);
                             }
                             Ok(None) => {
                                 counts.add(&validate_file(
                                     &bot.join(VC_CONFIG_FILE),
-                                    "bot config",
+                                    "agent config",
                                     in_bot_side,
                                     true,
                                 )?);
@@ -555,7 +603,7 @@ fn validate(params: &CheckConfigParams, root: Option<&Path>) -> Result<Counts, B
                                 counts.finding();
                             }
                         },
-                        Ok(None) => info!("bot config: no bot repo configured, skipping"),
+                        Ok(None) => info!("agent config: no agent repo configured, skipping"),
                         Err(e) => {
                             warn!("{e}");
                             counts.finding();
@@ -564,16 +612,31 @@ fn validate(params: &CheckConfigParams, root: Option<&Path>) -> Result<Counts, B
                 }
             }
         }
-        ConfigTarget::Path(path) => {
+        ConfigTarget::Default => {
+            return Err("config check: the default scope is not resolved".into());
+        }
+        ConfigTarget::Paths(paths) => {
             // No structural requirement: a path target carries no
             // side information and may be the user config, which
             // has no `[repos]` to be missing.
-            counts.add(&validate_file(
-                path.as_path(),
-                "config file",
-                in_any,
-                false,
-            )?);
+            for path in paths {
+                // A path typed is one meant: missing, it is a finding,
+                // where a side's absent file is a skip.
+                if !path.exists() {
+                    warn!(
+                        "config file {}: not found, `-s` names a side",
+                        path.display()
+                    );
+                    counts.finding();
+                    continue;
+                }
+                counts.add(&validate_file(
+                    path.as_path(),
+                    "config file",
+                    in_any,
+                    false,
+                )?);
+            }
         }
     }
     Ok(counts)
@@ -726,6 +789,7 @@ member = \"x\"
         let fx = Fixture::new("config-validate-clean");
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work, Side::Bot])),
+            user: false,
         };
         let findings = validate(&params, Some(&fx.work))
             .expect("validate")
@@ -750,7 +814,14 @@ member = \"x\"
         );
         let check = |sides: Vec<Side>, root: &Path| {
             let target = ConfigTarget::Scope(Scope(sides));
-            let c = validate(&CheckConfigParams { target }, Some(root)).expect("validate");
+            let c = validate(
+                &CheckConfigParams {
+                    target,
+                    user: false,
+                },
+                Some(root),
+            )
+            .expect("validate");
             (c.files, c.findings)
         };
         let both = vec![Side::Work, Side::Bot];
@@ -768,6 +839,7 @@ member = \"x\"
         append(&fx.bot.join(VC_CONFIG_MD), "\n[repos]\nwork = \"..\"\n");
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work, Side::Bot])),
+            user: false,
         };
         let c = validate(&params, Some(&fx.work)).expect("validate");
         assert_eq!((c.files, c.findings), (2, 1));
@@ -782,6 +854,7 @@ member = \"x\"
         );
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work, Side::Bot])),
+            user: false,
         };
         let findings = validate(&params, Some(&fx.work))
             .expect("validate")
@@ -802,6 +875,7 @@ member = \"x\"
         append(&fx.bot.join(VC_CONFIG_MD), "\n[family]\nmember = \"x\"\n");
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work, Side::Bot])),
+            user: false,
         };
         let findings = validate(&params, Some(&fx.work))
             .expect("validate")
@@ -822,6 +896,7 @@ member = \"x\"
         );
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work])),
+            user: false,
         };
         let findings = validate(&params, Some(&fx.work))
             .expect("validate")
@@ -845,6 +920,7 @@ member = \"x\"
         .expect("rewrite bot config");
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work, Side::Bot])),
+            user: false,
         };
         let findings = validate(&params, Some(&fx.work))
             .expect("validate")
@@ -870,6 +946,7 @@ member = \"x\"
         .expect("write legacy config");
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work, Side::Bot])),
+            user: false,
         };
         let findings = validate(&params, Some(&root)).expect("validate").findings;
         assert_eq!(findings, 1);
@@ -881,6 +958,7 @@ member = \"x\"
         let fx = FixturePor::new("config-validate-por");
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work, Side::Bot])),
+            user: false,
         };
         let findings = validate(&params, Some(&fx.work))
             .expect("validate")
@@ -892,9 +970,24 @@ member = \"x\"
     fn validate_outside_workspace_is_clean() {
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work, Side::Bot])),
+            user: false,
         };
         let findings = validate(&params, None).expect("validate").findings;
         assert_eq!(findings, 0);
+    }
+
+    /// A path that is not there is a finding, never a skip, and the
+    /// paths after it are checked.
+    #[test]
+    fn a_missing_path_is_a_finding() {
+        let fx = Fixture::new("config-validate-missing");
+        let path = fx.work.join(VC_CONFIG_MD);
+        let params = CheckConfigParams {
+            target: ConfigTarget::Paths(vec![fx.work.join("nosuch.md"), path]),
+            user: false,
+        };
+        let c = validate(&params, Some(&fx.work)).expect("validate");
+        assert_eq!((c.findings, c.files), (1, 1));
     }
 
     #[test]
@@ -903,7 +996,8 @@ member = \"x\"
         let path = fx.work.join(VC_CONFIG_MD);
         append(&path, "\n[bogus-section]\nkey = \"v\"\n");
         let params = CheckConfigParams {
-            target: ConfigTarget::Path(path),
+            target: ConfigTarget::Paths(vec![path]),
+            user: false,
         };
         let findings = validate(&params, Some(&fx.work))
             .expect("validate")

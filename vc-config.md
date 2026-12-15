@@ -56,7 +56,7 @@ reference-base = "https://github.com/winksaville/vc-x1"
 
 ## How the keys resolve
 
-The `agent-session.*` keys resolve git-style, most specific wins: CLI flag, then the workspace
+The `agent-session.*` and `config.*` keys resolve git-style, most specific wins: CLI flag, then the workspace
 instance config, then the user config (`~/.config/vc-x1/config.toml`), then the built-in default.
 The other keys live in a single home each: `default.*`, `repo.*`, and `account.*` in the user
 config, `repos.*` in the workspace configs, and `family.*` and `validate.*` in the work side's
@@ -413,6 +413,102 @@ kind = "str-list"
 doc = "Paths check markdown leaves out of its default set, a trailing / a directory"
 used-by = "check markdown"
 example = ["notes/chores/", "notes/done.md"]
+```
+
+## config.current.scope
+
+The scope `vc-x1 config current` takes when it names neither `-s` nor a path, the configs whose text
+it prints, a config scope: `work`, `agent`, `both`, `user`, or `all`, or `w`, `a`, `b`, or `u`,
+`all` being both repos' configs and the user config. It resolves as the `agent-session.*` keys do,
+the work config's value, then the user config's, then the built-in `work`. Each `config` verb has
+its own key, [config.default.scope](#configdefaultscope), [config.merge.scope](#configmergescope),
+[config.show.scope](#configshowscope), and [config.check.scope](#configcheckscope) beside this one,
+so the verbs may default differently.
+
+```toml
+[config.current.scope]
+homes = ["user", "workspace-code"]
+kind = "str"
+doc = "Default -s for config current, the configs it prints: work, agent, both, user, or all"
+used-by = "config current -s"
+default = "work"
+```
+
+## config.default.scope
+
+The scope `vc-x1 config default` takes when it names no `-s`, the config it prints at its defaults,
+resolved as [config.current.scope](#configcurrentscope) is. It names one config, `work`, `agent`, or
+`user`, or `w`, `a`, or `u`, since `default` prints one file.
+
+```toml
+[config.default.scope]
+homes = ["user", "workspace-code"]
+kind = "str"
+doc = "Default -s for config default, the one config it prints: work, agent, or user"
+used-by = "config default -s"
+default = "work"
+```
+
+## config.merge.scope
+
+The scope `vc-x1 config merge` takes when it names no `-s`, the config it merges over the defaults,
+resolved as [config.current.scope](#configcurrentscope) is. It names one config, `work`, `agent`,
+or `user`, or `w`, `a`, or `u`, since `merge` prints one file.
+
+```toml
+[config.merge.scope]
+homes = ["user", "workspace-code"]
+kind = "str"
+doc = "Default -s for config merge, the one config it merges: work, agent, or user"
+used-by = "config merge -s"
+default = "work"
+```
+
+## config.show.scope
+
+The scope `vc-x1 config show` takes when it names no `-s`, the configs it shows as they are, merged,
+and at their defaults, any config scope, resolved as [config.current.scope](#configcurrentscope) is.
+
+```toml
+[config.show.scope]
+homes = ["user", "workspace-code"]
+kind = "str"
+doc = "Default -s for config show, the configs it shows three ways: work, agent, both, user, or all"
+used-by = "config show -s"
+default = "work"
+```
+
+## config.check.scope
+
+The scope `vc-x1 config check` takes when it names neither `-s` nor a path, a config scope as
+[config.current.scope](#configcurrentscope) takes, and resolved as it is: `all` in a config makes a
+bare `config check` read every config.
+
+```toml
+[config.check.scope]
+homes = ["user", "workspace-code"]
+kind = "str"
+doc = "Default -s for config check: work, agent, both, user, or all"
+used-by = "config check -s"
+default = "work"
+```
+
+## config.defaults
+
+How a config `vc-x1` writes shows a key it does not set, `active` or `passive`. `active` sets each
+such key to its default, so the file holds every value and a later vc-x1's changed default reaches
+it only when taken, by `vc-x1 config show`'s three-way diff. `passive` leaves each commented at its
+default, so the file follows vc-x1's. A key the config sets is set in either. Read by `vc-x1 init`
+and by `config default`, `merge`, and `show`, whose `--defaults` overrides it for one run, and
+resolved as [config.current.scope](#configcurrentscope) is.
+
+```toml
+[config.defaults]
+homes = ["user", "workspace-code"]
+kind = "str"
+doc = "How a written config shows a key it does not set: active, set to its default, or passive, commented"
+used-by = "init, config default, merge, and show --defaults"
+default = "active"
 ```
 
 ## squash-push.yes

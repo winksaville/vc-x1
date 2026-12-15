@@ -91,6 +91,22 @@ pub struct UserConfig {
     /// none, `~` and `$VAR` expanded as a path given there is.
     pub default_local_remotes: Option<String>,
 
+    /// `[config.current].scope`, `[config.default].scope`,
+    /// `[config.merge].scope`, `[config.show].scope`, and
+    /// `[config.check].scope`: the scope
+    /// each verb takes without `-s` or a path, a config scope, the
+    /// workspace's own key winning
+    /// ([`crate::config_cmd::configured_scope`]).
+    pub config_current_scope: Option<String>,
+    pub config_default_scope: Option<String>,
+    pub config_merge_scope: Option<String>,
+    pub config_show_scope: Option<String>,
+    /// `[config].defaults`: `active` or `passive`, how a written
+    /// config shows a key it does not set
+    /// ([`crate::config_cmd::resolve_defaults`]).
+    pub config_defaults: Option<String>,
+    pub config_check_scope: Option<String>,
+
     /// Top-level `[repo]`: single-account shorthand. `Some`
     /// only when the file has top-level `repo.*` keys and no
     /// `[account.*]` sections.
@@ -201,6 +217,12 @@ pub fn load_from(path: &Path) -> Result<UserConfig, Box<dyn std::error::Error>> 
         default_account: map.get("default.account").cloned(),
         default_debug: map.get("default.debug").cloned(),
         default_local_remotes: map.get("default.local-remotes").cloned(),
+        config_current_scope: map.get("config.current.scope").cloned(),
+        config_default_scope: map.get("config.default.scope").cloned(),
+        config_merge_scope: map.get("config.merge.scope").cloned(),
+        config_show_scope: map.get("config.show.scope").cloned(),
+        config_defaults: map.get("config.defaults").cloned(),
+        config_check_scope: map.get("config.check.scope").cloned(),
         top_level_repo: None,
         accounts: HashMap::new(),
         bot_session_items: map.get("agent-session.items").cloned(),
@@ -701,6 +723,12 @@ some-key = "ignored"
             default_account: Some("home".into()),
             default_debug: None,
             default_local_remotes: None,
+            config_current_scope: None,
+            config_default_scope: None,
+            config_merge_scope: None,
+            config_show_scope: None,
+            config_defaults: None,
+            config_check_scope: None,
             top_level_repo: None,
             accounts: HashMap::from([("home".into(), home), ("work".into(), work)]),
             bot_session_items: None,
@@ -844,6 +872,12 @@ some-key = "ignored"
             default_account: None,
             default_debug: None,
             default_local_remotes: None,
+            config_current_scope: None,
+            config_default_scope: None,
+            config_merge_scope: None,
+            config_show_scope: None,
+            config_defaults: None,
+            config_check_scope: None,
             top_level_repo: Some(tl),
             accounts: HashMap::new(),
             bot_session_items: None,

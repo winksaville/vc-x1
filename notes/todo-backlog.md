@@ -350,9 +350,9 @@ The CLI still converts house-convention revsets before issuing jj commands. It s
 to jj verbatim, so one dialect exists and `jj help -k revsets` is the single authority (decided
 2026-08-03). The docs side landed with the agent-files adoption, and this is the CLI side.
 
-### OSC 8 hyperlinks in `config` TTY output
+### OSC 8 hyperlinks in `config default` TTY output
 
-(wink, 2026-08-09). When stdout is a TTY, `vc-x1 config` renders each key's name as an OSC 8
+(wink, 2026-08-09). When stdout is a TTY, `vc-x1 config default` renders each key's name as an OSC 8
 hyperlink to its reference url, so the printed schema is clickable in supporting terminals, and
 suppressed when piped, with an `ls`-style `--hyperlink=auto|always|never` override.
 - the stored files keep plain urls: TOML forbids control characters in comments, and editors plus

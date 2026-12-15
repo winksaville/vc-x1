@@ -204,25 +204,25 @@ pub(crate) fn wrap_prefixed(
     out
 }
 
-/// Render one key as a thorough, self-documenting doc-block:
+/// Render one key as a thorough, self-documenting doc-block, a TOML
+/// file's entry for it:
 /// - `# <path>: <doc>` (word-wrapped onto `#   ...`
 ///   continuations past ~100 cols, the project's prose width),
 /// - `#   used by: <used_by>`,
 /// - `#   default: <rendered default, or a "(none)"/"(required...)"
 ///   note>`,
 /// - `#   reference: <docs url>`,
-/// - the assignment line itself: uncommented for a `required` key
-///   (init fills in the role-specific value), commented (`# `)
-///   otherwise, with the rendered default, a `key.example` value
-///   marked with a trailing `# example` when there is no default,
-///   or (absent both) a kind placeholder (`<str>` etc.),
+/// - the assignment line itself: active at `set`'s value when the file
+///   sets it, otherwise commented (`# `), with a `key.example` value
+///   marked with a trailing `# example`, or (absent one) the default
+///   or a kind placeholder (`<str>` etc.),
 /// - a trailing blank line, so consecutive blocks read as
 ///   paragraph-separated entries.
 ///
-/// This is `crate::config_cmd`'s printed schema, a TOML file's shape
-/// for the user config too. `crate::init`'s generated `.vc-config.md`
-/// says the same in markdown, each key's text from the schema.
-pub fn render_key_block(key: &ConfigKey) -> String {
+/// This is `crate::config_cmd`'s user config. `crate::init`'s
+/// generated `.vc-config.md` says the same in markdown, each key's text
+/// from the schema.
+pub fn render_key_block(key: &ConfigKey, set: Option<&str>) -> String {
     let mut out = String::new();
     let header_text = format!("{}: {}", key.path, key.doc);
     out.push_str(&wrap_prefixed(&header_text, "# ", "#   ", 100));
@@ -230,15 +230,18 @@ pub fn render_key_block(key: &ConfigKey) -> String {
     out.push_str(&format!("#   default: {}\n", render_default_note(key)));
     out.push_str(&format!("#   reference: {}\n", key.reference));
     let (_section, leaf) = section_and_leaf(key.path);
-    let prefix = if key.required { "" } else { "# " };
-    match key.example {
-        Some(ex) => {
-            let value = format_value(key.kind, ex);
-            out.push_str(&format!("{prefix}{leaf} = {value}   # example\n"));
+    match (set, key.example) {
+        (Some(value), _) => {
+            let value = format_value(key.kind, value);
+            out.push_str(&format!("{leaf} = {value}\n"));
         }
-        None => {
+        (None, Some(ex)) => {
+            let value = format_value(key.kind, ex);
+            out.push_str(&format!("# {leaf} = {value}   # example\n"));
+        }
+        (None, None) => {
             let value = render_value(key);
-            out.push_str(&format!("{prefix}{leaf} = {value}\n"));
+            out.push_str(&format!("# {leaf} = {value}\n"));
         }
     }
     out.push('\n');
@@ -379,7 +382,7 @@ mod tests {
 
     /// The task tables vc-x1 handed to the project, `[validate]`,
     /// `[build]`, `[install]`, and `[profile.*]`, are no key's home:
-    /// check config names each one a config still holds.
+    /// config check names each one a config still holds.
     #[test]
     fn the_task_tables_are_gone() {
         for prefix in ["validate.", "build.", "install.", "profile."] {

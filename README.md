@@ -22,10 +22,13 @@
   - [check todo](#check-todo)
   - [fix-todo](#fix-todo)
   - [check markdown](#check-markdown)
-  - [check config](#check-config)
   - [check agent](#check-agent)
   - [Retired: the task commands](#retired-the-task-commands)
-  - [config](#config)
+  - [config current](#config-current)
+  - [config default](#config-default)
+  - [config merge](#config-merge)
+  - [config show](#config-show)
+  - [config check](#config-check)
   - [clone](#clone)
   - [init](#init)
   - [symlink](#symlink)
@@ -284,11 +287,11 @@ vc-x1 sync -s b
 vc-x1 cycle plan start "chore(agent-files): adopt vX.Y.Z"
 vc-x1 agent-files copy --from ~/src/vc-x1     # take the agent-files
 vc-x1 xtask copy --from ~/src/vc-x1           # a Rust project: take xtask/
-vc-x1 check config                            # what .vc-config.md must change
+vc-x1 config check                            # what .vc-config.md must change
 ```
 
-1. Fix by hand what `check config` reports, in both repos' `.vc-config.md`. `vc-x1 config -s work`
-   and `-s agent` print what `init` writes today, to take an entry from.
+1. Fix by hand what `config check` reports, in both repos' `.vc-config.md`. `vc-x1 config merge -s
+   work` and `-s agent` print each config's values over today's defaults, to take an entry from.
 2. Compare `CONTRIBUTING.md > ## Tasks` with `cargo xtask -h`, and write the file when the project
    has none, vc-x1's being a model.
 3. Write the cycle's record in `TODO.md > ## In Progress`, its problem, solution, and acceptance
@@ -330,10 +333,13 @@ vc-x1 check desc [OPTS]                   # Check commit descriptions' trailers
 vc-x1 fix-desc [OPTS]                     # Fix commit descriptions (dry-run default)
 vc-x1 check todo [--file F]               # Check todo-file entry numbering
 vc-x1 fix-todo [--file F]                 # Renumber todo file (dry-run default)
-vc-x1 check config [OPTS]                 # Check the config files against the schema
 vc-x1 check markdown [PATH]...            # Check a markdown file's links and code spans
 vc-x1 check agent [OPTS]                  # Check the agent repo is published
-vc-x1 config [OPTS]                       # Print the settable config keys
+vc-x1 config current [OPTS]               # Print config files as they are written
+vc-x1 config default [OPTS]               # Print a config with every key at its default
+vc-x1 config merge [OPTS] [PATH]          # Print a config's values over the defaults
+vc-x1 config show [OPTS]                  # Show a config as it is, merged, and at its defaults
+vc-x1 config check [OPTS]                 # Check the config files against the schema
 vc-x1 clone FROM [--name N] [OPTS]       # Clone a project, dual or with -s por plain
 vc-x1 init T [OPTS]                        # Create a project, dual or with -s por plain
 vc-x1 symlink [--target P] [OPTS]         # Create Claude Code project symlink
@@ -972,47 +978,6 @@ trailers, a markdown file's own links, and the agent repo's at-rest state. `vc-x
 them, and each has its own help. The work's validation, its formatter,
 lints, and tests, is the project's own task ([Build and install](CONTRIBUTING.md#build-and-install)).
 
-### check config
-
-Check the workspace's config files. `config` prints the schema, and this checks a file against it,
-which is why the two are separate subcommands. Five checks:
-
-- no key is set more than once, each one that is a finding naming its lines
-- every key is one `vc-config.md` declares for that side, so a typo, a key in the wrong section,
-  or an unknown key is a finding, and a `str-list` key holding a plain string is one too
-- the legacy `[workspace]` schema is rejected with a fix-it, and a dual workspace's two `[repos]`
-  registries must resolve to the same pair
-- the file's own `[[N]]` references and `#anchor` links resolve, and a `vc-config.md#<anchor>` link
-  names a real key section. That last one is a schema lookup rather than a crawl of the other file,
-  since build.rs derives those anchors from the key paths
-- a side's config carries `repos.work`, the one key every instance config has. Not required of a
-  path target, which carries no side information and may name the user config
-
-```
-# Both sides of the surrounding workspace
-vc-x1 check config
-
-# One side, or one explicit file
-vc-x1 check config -s work
-vc-x1 check config --file ../other/.vc-config.md
-
-# -v adds per-file counts, -vv a line per site (every key, every
-# link, every required key, with how each resolved)
-vc-x1 -vv check config
-```
-
-The summary counts what was checked, so a pass says how much it covered rather than only that it
-passed:
-
-```
-check config: 2 file(s), 9 key(s) and 18 link(s) checked, 2 required key(s), 0 problem(s) found
-```
-
-This is an opt-in strict check, since a normal config load ignores unknown keys for
-forward-compatibility. A missing file is reported and skipped rather than failed, for a keyword
-side the workspace lacks and, today, for a path as well, so a mistyped path checks clean (a Todo
-tightens this).
-
 ### check desc
 
 Read-only scan of commit descriptions against the other repo. `-s`, `b` by default in a dual
@@ -1208,33 +1173,70 @@ vc-x1 check agent -R path/to/.claude
 longer checks it: a bot repo that hasn't been squash-pushed yet isn't a broken state, and the next
 push publishes it anyway.
 
-### config
+### config current
 
-Print the settable config keys for a target config file, in the form that file takes, so a key is
-ready to paste into it: the file `init` writes for a `.md` config, and `#` lines for a TOML one.
-It prints the keys there are, not what the file sets, the schema generated at build time from the
-`vc-config.md` prototype at the repo root (see
-[vc-config.md (the schema prototype)](#vc-configmd-the-schema-prototype)), so it can't drift
-from what the code actually reads.
+Print config files as they are written: the file asked for, and nothing else. `-s` says which, the
+same on every `config` verb:
 
-The target is `-s` or `--file`, the two exclusive:
+| `-s` | Reads |
+|------|-------|
+| (none) | the work repo's config, or what [`config.current.scope`](vc-config.md#configcurrentscope) says |
+| `work`, `w` | the work repo's `.vc-config.md` |
+| `agent`, `a` | the agent repo's `.vc-config.md` |
+| `both`, `b` | both repos' |
+| `user`, `u` | the user config, `~/.config/vc-x1/config.toml` |
+| `all` | all three |
 
-- `-s work`, `-s agent`, or `-s work,agent`, the default, prints the keys the work repo's config may
-  hold, the agent repo's, or both, each naming its file in the surrounding workspace. A repo with no
-  config file is shown the `.md` form, as is each when there is no workspace
-- `--file <PATH>` names a config file by path, its extension saying the form. A path does not say
-  which repo's config it is, so it gets the whole schema, the user config's keys included, with the
-  path as a label, and the file is not opened. The user config (`~/.config/vc-x1/config.toml`) is
-  reached only this way
+`user` and `all` are the `config` verbs' alone, since the user config is in no repo and every other
+command's `-s` names repos. Paths name files instead, any number, `-s` not beside them.
 
-Checking a config file against the schema is [`check config`](#check-config), and the two take
-the same `-s` and `--file`.
+One file prints as it is, so the output is the file, and several each print under a heading naming
+its label and path, a blank line between. A repo with no config file, or a missing user config, is a
+note and skipped, and a path that cannot be read is an error.
 
-For a `.md` config it is [the config init writes](#the-config-init-writes), the two differing only
-in the third line, which says which file it is, so a `diff` shows what a config has changed. The keys
-`init` sets, `[repos]` and `[remote] agent-repo`, are active at the file's own values, or at samples
-where there is no file. Every other key is commented at its default, or at an example when it has
-none, even one the file sets. An entry:
+`-k` says the form: `md`, the default, prints each file as written, and `toml` prints what a `.md`
+config's `toml` fences hold, the TOML vc-x1 parses, with every other line blank, so a line number in
+a parse error is the file's line. A TOML config prints as it is in either.
+
+```
+# The work repo's config, as written
+vc-x1 config current
+
+# Every config, each under its heading
+vc-x1 config current -s all
+
+# The user config
+vc-x1 config current -s user
+
+# The TOML the work config holds, line numbers kept
+vc-x1 config current -k toml
+
+# Every config into a directory, a file each
+vc-x1 config current -s all -o tmp/current/
+```
+
+| Argument | Description |
+|------|-------------|
+| `-s, --scope <SCOPE>` | Which configs: `work`, `agent`, `both`, `user`, or `all`, or `w`, `a`, `b`, or `u` [default: `config.current.scope`, else work] |
+| `-k, --kind <FORM>` | The form: `md`, each file as written, or `toml`, a `.md` config's fences' TOML [default: md] |
+| `[PATH]...` | Config files by path, exclusive with `-s` |
+| `-o, --output <PATH>` | Write to PATH in place of stdout, see [-o](#-o-writing-the-files) |
+| `--force` | Replace a file `-o` names that exists |
+
+### config default
+
+Print a config with every key at its default: each key the config may hold, a key with a default set
+to it, and one with none showing an example, commented. It reads no file, and is what
+[`config merge`](#config-merge) prints when the config does not exist. The keys are the schema
+generated at build time from the `vc-config.md` prototype at the repo root (see
+[vc-config.md (the schema prototype)](#vc-configmd-the-schema-prototype)), so it can't drift from
+what the code actually reads.
+
+`-s` says which config, one, since stdout holds one file: `work`, `agent`, or `user`, or `w`, `a`,
+or `u`, the work repo's by default or what [`config.default.scope`](vc-config.md#configdefaultscope)
+says. `both` and `all` need [-o](#-o-writing-the-files), a file each. A repo's config prints in
+markdown, in the entries
+[the config init writes](#the-config-init-writes) has, and the user config in TOML. An entry:
 
 ````markdown
 ## [squash-push]
@@ -1245,12 +1247,12 @@ yes: Default for squash-push: act without asking once the precheck found work
 
 ```toml
 [squash-push]
-# yes = true
+yes = true
 ```
 ````
 
-For a TOML config each key is a block of `#` lines, with the command that reads it, `used by`, which
-the entries leave out, and a key with no default marked `# example`:
+In TOML each key is a block of `#` lines, with the command that reads it, `used by`, which the
+entries leave out, and a key with no default marked `# example`:
 
 ```toml
 [default]
@@ -1262,21 +1264,190 @@ the entries leave out, and a key with no default marked `# example`:
 ```
 
 ```
-# Print the keys both repos' configs may hold
-vc-x1 config
+# The work repo's config at its defaults
+vc-x1 config default
 
-# Print only the work repo's
-vc-x1 config -s work
+# An agent repo's, and the user config's
+vc-x1 config default -s agent
+vc-x1 config default -s user
 
-# Print the whole schema for one file (the user config has no
-# keyword, reach it by path)
-vc-x1 config --file ~/.config/vc-x1/config.toml
+# All three, a file each
+vc-x1 config default -s all -o tmp/default/
 ```
 
-| Flag | Description |
+| Argument | Description |
 |------|-------------|
-| `-s, --scope <SCOPE>` | Whose config: the work repo's, `work`, the agent repo's, `agent`, or both, `work,agent` [default: work,agent] |
-| `--file <PATH>` | A config file by path, the user config's one spelling, exclusive with `-s` |
+| `-s, --scope <SCOPE>` | Which config: `work`, `agent`, or `user`, or `w`, `a`, or `u`, and with `-o` `both` or `all` [default: `config.default.scope`, else work] |
+| `--defaults <MODE>` | How a key the config does not set is written: `active`, set to its default, or `passive`, commented [default: `config.defaults`, else active] |
+| `-o, --output <PATH>` | Write to PATH in place of stdout, see [-o](#-o-writing-the-files) |
+| `--force` | Replace a file `-o` names that exists |
+
+### config merge
+
+Print a config's values over the defaults: [`config default`](#config-default)'s file, each key the
+config sets at its value. A key the config sets that it may not hold is kept, under `# not one of
+this config's keys`, in its table, or in a table of its own after the rest, so nothing the config
+holds is lost, and a dynamic key's instance, `[repo.category] rust`, is kept as it is. A config that
+does not exist merges to the defaults.
+
+Each of the three prints a whole file, so any diff tool compares them: `current` against `merge`
+shows what the config leaves at its default and what it sets, and the merged file is a config to
+take entries from.
+
+`-s` says which config, as `config default` takes it, the work repo's by default or what
+[`config.merge.scope`](vc-config.md#configmergescope) says. A path names the file to merge in place
+of the config's own, `-s` saying which one config it is.
+
+```
+# The work config over the defaults, and against the file as written
+vc-x1 config merge
+meld <(vc-x1 config current) <(vc-x1 config merge)
+
+# The user config over its defaults
+vc-x1 config merge -s user
+
+# Another work config's file over the defaults
+vc-x1 config merge -s work ../other/.vc-config.md
+
+# Every config, against the files as written, all at once
+vc-x1 config current -s all -o tmp/current/
+vc-x1 config merge -s all -o tmp/merge/
+meld tmp/current tmp/merge
+```
+
+| Argument | Description |
+|------|-------------|
+| `-s, --scope <SCOPE>` | Which config: `work`, `agent`, or `user`, or `w`, `a`, or `u`, and with `-o` `both` or `all` [default: `config.merge.scope`, else work] |
+| `[PATH]` | The config file to merge, in place of the scope's own |
+| `--defaults <MODE>` | How a key the config does not set is written: `active`, set to its default, or `passive`, commented [default: `config.defaults`, else active] |
+| `-o, --output <PATH>` | Write to PATH in place of stdout, see [-o](#-o-writing-the-files) |
+| `--force` | Replace a file `-o` names that exists |
+
+#### Active or passive defaults
+
+How a config vc-x1 writes, by `init`, `config default`, `config merge`, or `config show`, shows a
+key it does not set, the choice of whoever keeps the config:
+
+- `active`, the default: set to its default, so the file holds every value. A later vc-x1's
+  changed default reaches it only when taken: `config show`'s three-way diff shows the default
+  beside the file, and the merge keeps the file's value.
+- `passive`: commented at its default, the value shown, so the file follows vc-x1's defaults and
+  a merge differs from it only where the schema does.
+
+A key the config sets is set in either, so a passive file's value chosen by hand stays. The mode is
+`--defaults <MODE>` for one run, else [`config.defaults`](vc-config.md#configdefaults) in the work
+config, else in the user config, else `active`.
+
+```
+vc-x1 config merge --defaults passive
+vc-x1 init my-project --defaults passive
+```
+
+#### -o, writing the files
+
+`current`, `default`, `merge`, and [`show`](#config-show) take `-o PATH`, writing in place of stdout, each file written said
+on stdout:
+
+- One config: PATH is the file, or, when PATH is a directory or ends in `/`, the config's own name
+  in it.
+- Several configs: PATH is a directory, made when missing, each config under its own name,
+  `work.md`, `agent.md`, and `user.toml`, a path `current` reads under its own name, and `.toml` for
+  what `-k toml` made of a `.md`. Two runs into two directories then compare whole, `meld tmp/current
+  tmp/merge`.
+- A file that exists is refused unless `--force`, and a config's own file always, `--force` or not,
+  since rewriting a live config is `config update`'s. Nothing is written until every file is
+  checked.
+
+### config show
+
+Show a config three ways, the files [`config current`](#config-current),
+[`config merge`](#config-merge), and [`config default`](#config-default) print, in that order, the
+merge between the two it is made of. Alone each prints under a heading, `config show: work current`,
+`work merge`, and `work default`. With [-o](#-o-writing-the-files) `DIR` each is a file,
+`work.current.md`, `work.merge.md`, and `work.default.md`, for a three-way diff whose middle is the
+file to edit into the new config, copied into place by hand, since `-o` never writes a config's own
+file. A config with no file has no current, and its merge is its default, so it shows the default
+alone.
+
+`-s` says which configs, any config scope, as [`config current`](#config-current) takes it, the work
+repo's by default or what [`config.show.scope`](vc-config.md#configshowscope) says.
+
+```
+# The work config three ways
+vc-x1 config show
+
+# As files, then edit the middle one
+vc-x1 config show -o tmp/work/
+meld tmp/work/work.current.md tmp/work/work.merge.md tmp/work/work.default.md
+
+# Every config, three files each
+vc-x1 config show -s all -o tmp/all/
+```
+
+| Argument | Description |
+|------|-------------|
+| `-s, --scope <SCOPE>` | Which configs: `work`, `agent`, `both`, `user`, or `all`, or `w`, `a`, `b`, or `u` [default: `config.show.scope`, else work] |
+| `--defaults <MODE>` | How a key the config does not set is written: `active`, set to its default, or `passive`, commented [default: `config.defaults`, else active] |
+| `-o, --output <PATH>` | Write a directory of files in place of stdout, see [-o](#-o-writing-the-files) |
+| `--force` | Replace a file `-o` names that exists |
+
+### config check
+
+Check the workspace's config files against the schema [`config default`](#config-default) prints.
+It reads the files [`config current`](#config-current) does, by the same `-s`,
+the work repo's config by default or what [`config.check.scope`](vc-config.md#configcheckscope)
+says, `all` making every config the default, the user config checked against the user config's keys,
+or any number of paths. Five checks:
+
+- no key is set more than once, each one that is a finding naming its lines
+- every key is one `vc-config.md` declares for that side, so a typo, a key in the wrong section,
+  or an unknown key is a finding, and a `str-list` key holding a plain string is one too
+- the legacy `[workspace]` schema is rejected with a fix-it, and a dual workspace's two `[repos]`
+  registries must resolve to the same pair
+- the file's own `[[N]]` references and `#anchor` links resolve, and a `vc-config.md#<anchor>` link
+  names a real key section. That last one is a schema lookup rather than a crawl of the other file,
+  since build.rs derives those anchors from the key paths
+- a side's config carries `repos.work`, the one key every instance config has. Not required of a
+  path target, which carries no side information and may name the user config
+
+```
+# The work side of the surrounding workspace, or what config.check.scope says
+vc-x1 config check
+
+# Both sides, one side, or one explicit file
+vc-x1 config check -s b
+vc-x1 config check -s agent
+vc-x1 config check ../other/.vc-config.md
+
+# The user config, or every config
+vc-x1 config check -s user
+vc-x1 config check -s all
+
+# Several files, each under its own heading
+vc-x1 config check .vc-config.md ../other/.vc-config.md
+
+# -v adds per-file counts, -vv a line per site (every key, every
+# link, every required key, with how each resolved)
+vc-x1 -vv config check
+```
+
+Each file gets a heading, its label and path, and under it, indented, its findings and its counts,
+the problems first. The summary is the last line, and a run with problems exits non-zero with
+nothing after it. The counts say what was checked, so a pass says how much it covered rather than
+only that it passed:
+
+```
+config check: work config /home/me/proj/.vc-config.md
+  0 problem(s) found, 10 key(s) and 23 link(s) checked, 1 required key(s)
+config check: user config /home/me/.config/vc-x1/config.toml
+  warn: user config (/home/me/.config/vc-x1/config.toml): unknown key "default.typo"
+  1 problem(s) found, 3 key(s) and 0 link(s) checked, 0 required key(s)
+config check summary: 1 problem(s) found, 2 file(s), 13 key(s) and 23 link(s) checked, 1 required key(s)
+```
+
+This is an opt-in strict check, since a normal config load ignores unknown keys for
+forward-compatibility. A side the workspace lacks is reported and skipped, and a path that is not
+there is a finding, so a mistyped path, or a side's name without its `-s`, never checks clean.
 
 ### vc-config.md (the schema prototype)
 
@@ -1286,7 +1457,7 @@ config file: one `##` section per settable key holds that key's prose and, in a 
 that key's metadata, and build.rs parses the file and generates the schema table plus the
 built-in default constants the binary compiles against. One file drives every surface:
 
-- the `config` subcommand's printed schema (above)
+- `config default`'s and `config merge`'s files (above)
 - the entries `init` writes into a new workspace's instance config
   ([The config init writes](#the-config-init-writes))
 - the built-in defaults themselves (e.g. `agent-session --col-width`'s 68), consumed from the
@@ -1347,13 +1518,13 @@ A work-side `.vc-config.md` holds these tables, each optional but `[repos]`:
 - `[validate]` (0.80.0), `[build]` and `[install]` (0.85.7), and `[profile.<name>]` (0.85.15): the
   work's validation, build, and install, which vc-x1's `validate`, `build`, `run`, and `install`
   ran. Deprecated at 0.85.25, the tasks being the project's own `cargo xtask`, and retired at
-  0.85.48: `check config` makes each table a config holds one finding
+  0.85.48: `config check` makes each table a config holds one finding
   ([Retired: the task commands](#retired-the-task-commands)).
 - `[agent-files.diff]` and `[agent-files.copy]` (0.83.0): the defaults for the `agent-files`
   commands' `DIR` operand and `--custom` choice.
 - `[xtask]` (0.85.25): `dir`, the default `--from` for `xtask copy` and `diff` ([xtask](#xtask)).
 
-All but `[repos]` are work side only: `check config` reports them unknown in the agent repo's
+All but `[repos]` are work side only: `config check` reports them unknown in the agent repo's
 config.
 
 A key is set once. One set twice, in one fence or in two fences of its table, is refused by every
@@ -1363,7 +1534,7 @@ command that reads the config, where the last one won before 0.87.6:
 error: ./.vc-config.md: agent-session.col-width is set twice, at lines 41 and 57: keep one
 ```
 
-Each such key is named, a line each, and `check config` makes each a finding and goes on to its
+Each such key is named, a line each, and `config check` makes each a finding and goes on to its
 other checks and the other repo's config.
 
 ````markdown
@@ -1400,23 +1571,23 @@ dir = "../vc-x1"                  # default --from for xtask copy and diff
 ```
 ````
 
-The `custom` keys are `bool` keys, a bare `true` or `false`: `check config` reports a quoted
+The `custom` keys are `bool` keys, a bare `true` or `false`: `config check` reports a quoted
 or other value as a finding by shape, and the commands refuse a config that holds one. A `dir`
 is relative to the config file's directory, and absent, the command falls back to
 `family.template`. The flags win over the table for one run: `-c`/`--custom` turns custom.md
 on, `--no-custom` turns it off, and a `DIR` operand replaces `dir`.
 
-`check config` checks the tables' keys and shapes, and `config -s work` prints the schema with
-every key's example:
+`config check` checks the tables' keys and shapes, and `config default -s work` prints a work config
+with every key at its default:
 
 ```
-vc-x1 check config                              # both sides
-vc-x1 check config -s work                      # the work side only
-vc-x1 check config -s agent                     # the agent side only
-vc-x1 check config --file .claude/.vc-config.md # a specific file, checked against every home
-vc-x1 config -s work                    # the keys the work repo's config may hold
-vc-x1 config -s agent                   # the keys the agent repo's may hold
-vc-x1 config --file .claude/.vc-config.md # the whole schema, labelled with the path
+vc-x1 config check                              # the work side, unless config.check.scope says
+vc-x1 config check -s b                         # both sides
+vc-x1 config check -s agent                     # the agent side only
+vc-x1 config check .claude/.vc-config.md        # a specific file, checked against every home
+vc-x1 config default -s work                    # a work repo's config at its defaults
+vc-x1 config default -s agent                   # an agent repo's
+vc-x1 config merge -s work                      # the work config over the defaults
 ```
 
 ### clone
@@ -1530,6 +1701,7 @@ vc-x1 init my-project --agent-repo my-project.claude
 | `--agent-dir <DIR>` | The agent repo's directory, one name [default: .agent-session] |
 | `--agent-repo <NAME>` | The agent repo's whole remote name |
 | `--agent-suffix <SUFFIX>` | The work repo's name plus this names the agent repo [default: .agent-session] |
+| `--defaults <MODE>` | How the configs show a key they do not set: `active`, set to its default, or `passive`, commented [default: `config.defaults`, else active] |
 | `--private` | Create private GitHub repos [default: public] |
 | `--dry-run` | Show what would be done without executing |
 | `--push-retries <N>` | Max push retries after repo creation [default: 5] |
@@ -1548,12 +1720,16 @@ in, is gone.
 
 #### The config init writes
 
-Each repo's `.vc-config.md` is an entry per table: the table's name, each key's doc over its default
-and a link to its documentation, and a `toml` fence of the table's own. Each file shows every key
-that repo's config may hold. The keys `init` sets, `[repos]` and the work-repo's `[remote] agent-repo`,
-are active, and every other is commented out at its default, or at an `example` when it has none, so
-setting one is uncommenting it in place. [vc-config-model.md](vc-config-model.md) is the work-repo's
-file at sample values, so the two compare line by line. An entry:
+Each repo's `.vc-config.md` is an entry per table: the table's name, each key's doc over its default,
+or its example, set or not, when it has none, and a link to its documentation, and a `toml` fence of
+the table's own. Each file shows every key that repo's config may hold. The keys `init` sets,
+`[repos]` and the work-repo's `[remote] agent-repo`, are active, and every other key with a default
+is set to it, the file owning every value, or with `--defaults passive`, or `passive` in the user
+config's [`config.defaults`](vc-config.md#configdefaults), commented at it, following vc-x1's
+([Active or passive defaults](#active-or-passive-defaults)). A key with none is commented at its
+`example`, so setting one is uncommenting it in place. [vc-config-model.md](vc-config-model.md) is
+what [`config default -s work`](#config-default) prints, so it and a new work-repo's file differ in
+the keys `init` sets alone. An entry:
 
 ````markdown
 ## [squash-push]
@@ -1564,7 +1740,7 @@ yes: Default for squash-push: act without asking once the precheck found work
 
 ```toml
 [squash-push]
-# yes = true
+yes = true
 ```
 ````
 
@@ -2519,7 +2695,7 @@ its record in `TODO.md`'s `## Closed` once it lands.
 error: Retired `vc-x1 build`: use `cargo xtask build` or `cx build` instead
 ```
 
-`vc-x1 check config` makes each of the four tables a config still holds one finding, naming its
+`vc-x1 config check` makes each of the four tables a config still holds one finding, naming its
 replacement, and every other command reads such a config as before
 ([Workspace config tables](#workspace-config-tables)).
 

@@ -4,8 +4,9 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [feat: breaking config changes (opening)](TODO.md#feat-breaking-config-changes-opening)
-- [refactor: config show and config check](TODO.md#refactor-config-show-and-config-check)
+- 0 (done) [feat: breaking config changes (opening)](TODO.md#feat-breaking-config-changes-opening)
+- 1 (current) [feat: the config verbs](TODO.md#feat-the-config-verbs)
+- [fix: the schema declares default.local-remotes](TODO.md#fix-the-schema-declares-defaultlocal-remotes)
 - [feat: config check checks the agent-repo remote](TODO.md#feat-config-check-checks-the-agent-repo-remote)
 - [feat: the family leaves the committed config](TODO.md#feat-the-family-leaves-the-committed-config)
 - [fix: agent-files diff and copy take positionals](TODO.md#fix-agent-files-diff-and-copy-take-positionals)

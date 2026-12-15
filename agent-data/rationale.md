@@ -207,7 +207,7 @@ that was a merge or a rewrite in place, moved the record, landed, pushed, and de
 commit, and most of the flow's surprises were in how those flags combined. `cycle --open`,
 `--commit`, `--close`, and `--land` take the cycle's acts out of it, flags and not subcommands
 because they chain in one invocation, `cycle --close --land main` for one, where a group of
-separate acts, each with its own flags, is a command with subcommands, `check config` and `check
+separate acts, each with its own flags, is a command with subcommands, `config check` and `check
 desc` for two (wink, 2026-11-17). The opening is the first commit, seen and not flagged, since `--open` and `--opening` differed by three letters and meant two things.
 
 **Every cycle has an opening and a closing** (wink, 2026-11-11), and in a single-step cycle the

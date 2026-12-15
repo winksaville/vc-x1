@@ -1,6 +1,8 @@
 //! The `check` subcommand: vc-x1's own checks of a workspace, its
-//! config, its records, its commit descriptions, and its agent repo,
-//! each read-only and exiting non-zero on a finding.
+//! records, its commit descriptions, and its agent repo, each
+//! read-only and exiting non-zero on a finding. The config's check is
+//! `config check` ([`crate::config_cmd`]), its code here in
+//! [`config`].
 //!
 //! - They are the domain's checks, apart from the work's validation,
 //!   which is the project's own (`cargo xtask validate full` here).
@@ -52,15 +54,6 @@ pub enum CheckCommand {
           miss : no ochid trailer; shows match from other repo if found")]
     Desc(desc::CheckDescArgs),
 
-    /// Check the workspace's config files
-    #[command(long_about = "Check a workspace's config files.\n\n\
-        Verifies every key is one the schema declares for that side,\n\
-        the legacy schema is rejected, a dual workspace's two [repos]\n\
-        registries agree, the file's own links resolve, and a side's\n\
-        config carries `repos.work`. Read-only; exits non-zero when\n\
-        anything is found.")]
-    Config(config::CheckConfigArgs),
-
     /// Check a markdown record's links, citations, and code spans
     #[command(
         long_about = "Check that a markdown record renders and links as written.\n\n\
@@ -95,7 +88,6 @@ impl CheckArgs {
         match &self.what {
             CheckCommand::Agent(args) => args.dispatch(ctx),
             CheckCommand::Desc(args) => args.dispatch(ctx),
-            CheckCommand::Config(args) => args.dispatch(ctx),
             CheckCommand::Markdown(args) => args.dispatch(ctx),
             CheckCommand::Todo(args) => args.dispatch(ctx),
         }
@@ -123,7 +115,6 @@ mod tests {
         for (new, flags, expect) in [
             ("agent", &[][..], "Agent"),
             ("desc", &["-s", "b"][..], "Desc"),
-            ("config", &[][..], "Config"),
             ("markdown", &[][..], "Markdown"),
             ("todo", &[][..], "Todo"),
         ] {
@@ -132,6 +123,16 @@ mod tests {
             let parsed = format!("{:?}", parse(&args));
             assert!(parsed.contains(&format!("{expect}(")), "{new}: {parsed}");
         }
+    }
+
+    /// `check config`, `config check` since 0.87.7, is gone, clap's
+    /// unrecognized subcommand answering.
+    #[test]
+    fn check_config_is_gone() {
+        use crate::Cli;
+        use clap::Parser;
+        let e = Cli::try_parse_from(["vc-x1", "check", "config"]).unwrap_err();
+        assert_eq!(e.kind(), clap::error::ErrorKind::InvalidSubcommand, "{e}");
     }
 
     /// `check anchors`, `check markdown` since 0.87.1, is gone with no

@@ -42,8 +42,9 @@ operand.
 One cycle carries the breaking changes and the command that applies them, so each member updates
 once, by `vc-x1 config update`, against one version.
 
-- `config` is a noun and its verbs, `config show` and `config check` from `config` and `check
-  config`, the old names gone, so `config update` joins them.
+- `config` is a noun and its verbs, `config current` printing the files, `config default` a config
+  at its defaults, `config merge` a config over them, `config show` all three, and `config check`
+  from `check config`, the old names gone, so `config update` joins them.
 - `config check` compares the agent-repo's URL, as `clone` makes it, with the agent-repo's
   `origin`.
 - `[family]` leaves the config, the schema, and the code that reads it, and `agent-files diff` and
@@ -62,8 +63,8 @@ once, by `vc-x1 config update`, against one version.
   fix-it naming it.
 - `vc-x1 agent-files diff ../<adopter>` and `copy ../<adopter>` run as their help shows, and
   `--from` is clap's error.
-- `config show` and `config check` run, and `vc-x1 check config` and a bare `vc-x1 config` are
-  clap's error.
+- `config current`, `config default`, `config merge`, and `config check` run, and `vc-x1 check
+  config` and a bare `vc-x1 config` are clap's error.
 - `config check` in a scratch workspace whose agent-repo `origin` differs from the URL `clone`
   would make reports it, and the vc-x1 workspace reports nothing.
 
@@ -79,8 +80,8 @@ once, by `vc-x1 config update`, against one version.
     **feat: a workspace is restored from its agent-repo**, which are commands' behaviour, not the
     config's shape.
   - Cost: a long ladder. The split, if it grows, is after the positionals rung, landing the first
-    four rungs alone.
-- **The config rename**: `config show` and `config check` are a rung of this cycle, taken from **A
+    five rungs alone.
+- **The config rename**: `config current`, `default`, `merge`, and `check` are a rung of this cycle, taken from **A
   command is a noun and its verbs**, the rest of which stays in `## Todo` (wink, 2026-12-15).
   - `config update` makes `config` a noun with verbs, so what a bare `config` does is answered
     here anyway, and the fix-its and docs this cycle writes name the new names from the start.
@@ -101,13 +102,115 @@ The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > 
 The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
 five Todo entries moved into this block.
 
-##### refactor: config show and config check
+##### feat: the config verbs
 
-`config` becomes a noun and its verbs: `vc-x1 config` is `config show`, and `check config` is
-`config check`, each old name clap's error, the rule since **chore: retirements, help, and code
-spans**. Every doc naming them changes with them, `vc-config.md` among them, which still names
-`config --validate`, and `check --help` stops listing `config`. From **A command is a noun and its
-verbs**, its `config show|check` bullet.
+`config` becomes a noun and its verbs: `config current` prints the config files, `config default` a
+config at its defaults, `config merge` a config's values over them, and `config check` is `check
+config`, each old name clap's error, `vc-x1 config` among them, the rule since **chore: retirements,
+help, and code spans**. Every doc naming them changes with them, `vc-config.md` among them, which
+still names `config --validate`, and `check --help` stops listing `config`. From **A command is a
+noun and its verbs**, its `config show|check` bullet.
+
+- `config` is a group, `ConfigGroupArgs` in `src/config_cmd.rs`, `current` in
+  `src/config_cmd/current.rs`, and `check`'s code stays in `src/check/config.rs`, only its variant
+  moving out of `check`.
+- `current`, `default`, and `merge` each print a whole file, so any diff tool compares two of them,
+  wink's call (2026-12-16): `meld <(vc-x1 config current) <(vc-x1 config merge)` shows what a config
+  leaves at its default, and the merged file is one to take entries from. `default` is `merge` with
+  the config absent, one function, `render_merged`, so the two cannot drift, and a config that does
+  not exist merges to the defaults.
+  - `default` sets each key that has a default to it and shows one with none at its example,
+    commented, so a required key with no default, `repos.work`, is commented: a merge never invents
+    a value. A repo's config is in markdown, the entries `init` writes, and the user config in TOML,
+    a `<placeholder>` table's header commented, since it is no TOML key.
+  - `merge` keeps every key the config sets: one it may not hold under `# not one of this config's
+    keys`, in its table, or in a table of its own after the rest, a key in no table before every
+    table, and a dynamic key's instance, `[repo.category] rust`, as it is. A path merges that file,
+    `-s` saying which config it is. A key with no default lists its example whether it is set or
+    not, so a merge keeps the `- example:` line a set key's entry has, wink's call (2026-12-16), in
+    every entry, `init`'s config and the model among them.
+  - Tried and replaced within the rung, a first `show`, printing the files, now `current`, and
+    `schema`, which listed a config's keys at sample values, `-k md|toml|schema` its form, `schema`
+    being `vc-config.md`'s definitions rebuilt, `--list` numbering the keys and `[KEY]...` picking
+    them. Too many forms for what one file and a diff tool show, wink's call (2026-12-16). Before
+    that, `-k work|agent|user|all`, which read "kind" as which config where wink meant the form, and
+    `--user` and `--all` flags beside `-s`, two flags answering the one question `-s` does.
+- `config show` shows a config three ways, `current`, `merge`, and `default`, in that order, wink's
+  call (2026-12-16): alone under a heading each, with `-o DIR` a file each, `work.current.md`,
+  `work.merge.md`, and `work.default.md`, for `meld`'s three-way view, whose middle is the file to
+  edit into the new config. A config with no file has no current and no merge, its default alone.
+  Named `show`, which no release carried, rather than `export`, since it prints too, or
+  `show-all`, whose `all` is `-s all`'s, and settable by `config.show.scope`.
+- `init` writes the merge of its own keys over the defaults, and `vc-config-model.md` is `config
+  default -s work`'s file, one renderer for `init`, the model, `default`, and `merge`, wink's call
+  (2026-12-16): every key with a default set, so the user, not vc-x1's maintainer, owns the
+  defaults, a changed default reaching a config by `config show`'s three-way diff, not silently.
+  Weighed: defaults commented, as `init` wrote them, which follows vc-x1 but loses that control.
+- `config.defaults = "active" | "passive"`, and `--defaults` on `init`, `default`, `merge`, and
+  `show`, choose how a key the config does not set is written, set to its default or commented at
+  it, wink's call (2026-12-16). A key the config sets stays set in either, so passive keeps a value
+  chosen by hand, and `merge --keep-unset`, considered for passive users, is not needed. The flag
+  wins, then the work config, then the user config, then `active`. The test fixtures write passive,
+  a minimal config the tests add keys to.
+- Each generated config's intro says a set key is the file's own value, a commented one vc-x1's
+  default, and what `config.defaults` chooses, and the model's lead names `config default`.
+- `-o PATH` writes in place of stdout on `current`, `default`, `merge`, and `show`, wink's call
+  (2026-12-16): one config to PATH, or to its own name when PATH is a directory or ends in `/`, and
+  several to a directory, made when missing, a file each, `work.md`, `agent.md`, and `user.toml`, so
+  `meld tmp/current tmp/merge` compares every config at once. With `-o` `default` and `merge` take
+  `both` and `all`. A file that exists takes `--force`, a config's own file is never written, and
+  nothing is written until every target is checked. A flag, not a positional, since `merge`'s
+  positional is its input, and a directory of fixed names, not a base name, since two base names'
+  files are no pair to a directory compare.
+- `current` prints the file asked for and nothing else, wink's call (2026-12-15): a `show` that was
+  given a file printed the schema for one, never the file. One file prints bare, so the output is
+  the file, and several each under a heading. `-k toml` prints what a `.md` config's `toml` fences
+  hold, every other line blank, so a parse error's line number is the file's, from **vc-x1 config
+  and init write a simple config**, its `--toml` of a file bullet, and `-k md`, the default, the
+  file as written.
+- A bare `config` prints the group's help and exits non-zero, and `check config` is clap's
+  unrecognized subcommand, each pinned by a test.
+- `config check` reports each file under a heading, its label and path, its findings and its counts
+  indented under it, the problems first, and ends with `config check summary:`, the problems first
+  there too, a run with problems exiting non-zero with no `error:` line after it. A `warn:` whose
+  message leads with spaces is indented with them, a rule of the logger's. From wink's hand test
+  (2026-12-15): a run over both sides said "2 file(s)" and named neither. The agent side's label is
+  `agent config`, not `bot config`.
+- `--file` is gone, clap's error, the path a positional, wink's call (2026-12-15): `config current
+  [PATH]...` and `config check [PATH]...`, any number, and `config merge [PATH]`. A path given that
+  is not there is an error or a finding, where a side's absent file stays a skip, since `config
+  check agent` now reads `agent` as a path.
+- `-s` says where, on every `config` verb, wink's call (2026-12-15): `work`, `agent`, `both`,
+  `user`, or `all`, or `w`, `a`, `b`, or `u`, `all` being all three, so the user config is reached by no
+  path, which a user had to know. `user` and `all` are the `config` verbs' alone, every other
+  command's `-s` naming repos. `default` and `merge` print one file to stdout, so without `-o` their
+  scope names one config, `both` and `all` an error.
+- `config check -s user` holds the user config to the user home's keys, and a missing user config is
+  a note, as a repo's absent file is.
+- Each verb defaults to the work config, settable by its own key, `config.current.scope`,
+  `config.default.scope`, `config.merge.scope`, `config.show.scope`, and `config.check.scope`, any
+  config scope, in the work config or the user config, the work config's winning, wink's call
+  (2026-12-15). Weighed and set aside: built-in defaults that differ by verb, an exception with no
+  rule behind it, a plural `configs` noun meaning both sides, a second spelling of `-s b` one typo
+  from checking less, and one `config.scope` for every verb, which could not let them differ. A bare
+  `config check` now covers the work config alone, the per-file report naming what it read, and `b`
+  or `all` in `config.check.scope` widens it.
+- The README's sections are `config current`, `config default`, `config merge`, `config show`, and
+  `config check`, and every current mention is renamed: the code's messages and comments, the tests,
+  the config intro `init` renders and the three configs holding it, `vc-config.md`'s stale `config
+  --validate`, the `none` starter's `tasks.md`, the backlog, and the agent-files' `cycle-model.md`,
+  `rationale.md`, and `hooks.sh`. Frozen history, the design notes, and the record text moved into
+  this block keep the old names.
+- Retitled from `refactor:`, its behaviour changed, and then from `feat: config show and config
+  check`, once the verbs became `current`, `default`, `merge`, `show`, and `check`.
+
+##### fix: the schema declares default.local-remotes
+
+`init --local-remotes` and `repo delete` read the user config's `[default] local-remotes`
+(`src/config.rs`), and `vc-config.md` has no section for it, so `config check --file
+~/.config/vc-x1/config.toml` reports it unknown, from wink's hand test (2026-12-15). Its section is
+written, home `user`, no default, and a test holds every key the loader reads to a section, so a key
+cannot be read without being declared.
 
 ##### feat: config check checks the agent-repo remote
 
@@ -193,6 +296,9 @@ Measured 2026-12-12, `check config` finds 2 problems in iiac-perf, 9 in zc-ring-
 io-uring-x1, and 6 in the template.
 
 - `vc-x1 config update`: one command, driven by the schema, as `check config` and `init` are.
+- We think `config merge`, from **feat: the config verbs**, is what `update` writes,
+  the renames applied first, so its dry run is `merge`'s file and `config diff` is not needed, a
+  diff tool comparing `current` and `merge` (wink + agent, 2026-12-16).
 - The schema records history: in `vc-config.md` a key lists its former names, and a retired key
   or table stays listed with what replaced it. A rename is then one edit to the schema, which
   `check config` reports and `config update` applies, each finding naming the command. The table in
@@ -721,7 +827,9 @@ commands: `desc`, `check desc`, and `fix-desc`.
   required argument is a positional**. A command that departs from it is named there with why, and
   the section says when an optional value is a flag and when a positional.
 - **`config`** is done by **feat: breaking config changes**, as `config
-  show`, `config check`, and `config update`, a bare `config` refused.
+  show`, `config check`, and `config update`, a bare `config` refused, their paths positionals.
+- **`--file` elsewhere** (wink, 2026-12-15): `check todo`, `fix-todo`, and `agent-files size` take a
+  file as `--file`, each a positional where practical when its command is renamed.
 - **When**: before many more projects adopt the set, since each one learns the names again.
 
 ### Do bookmark's and push's scope defaults agree
@@ -4857,14 +4965,13 @@ the cycle **feat: vc-x1 install stages, deploys, and runs builds**.
     each, and the opening line goes to stderr or is left out of what is written. Designed with
     [feat: config update brings a config up to
     date](#feat-config-update-brings-a-config-up-to-date), which also writes a side's file in place.
-- **A path given must exist** (wink, 2026-08-21, confirmed 2026-12-14 at 0.87.5).
-  `check config --file nosuch.md` says "not found, skipping" and passes with 0 problems, and
-  `config --file nosuch.md` prints the whole schema under that name, so a mistyped path checks
-  clean. The skip is right for a side the workspace lacks and wrong for a path the user typed,
-  which is an error.
-  - `--file` takes a directory too, `.agent-session` or `../iiac-perf`, resolved to that side's
-    config file by `config_md::vc_config_path`. Today it fails with "Is a directory".
-- **`--toml` of a file prints what its fences hold** (iiac-perf + agent, 2026-08-12). Nothing
+- **A path given must exist** (wink, 2026-08-21, confirmed 2026-12-14 at 0.87.5). Done for `config
+  check`, `config current`, and `config merge` by **feat: breaking config changes**, a missing path a
+  finding or an error.
+  - A path that is a directory, `.agent-session` or `../iiac-perf`, resolved to that side's config
+    file by `config_md::vc_config_path`. Today it fails with "Is a directory".
+- **`--toml` of a file prints what its fences hold** (iiac-perf + agent, 2026-08-12). Done as
+  `config current -k toml` by **feat: breaking config changes**. Nothing
   answers "what do these fences concatenate to?", the question a parse error raises. The `md_fence`
   filter runs over the file and its result is printed verbatim, blanks included, so a line number in
   an error is the source's. It is one file's text before any parse, where `--toml` above is the
@@ -5051,6 +5158,22 @@ defaults and the project's `Cargo.toml`, the project winning, since its lists ar
 - The cost: a project that sets no list validates differently for each person, so one whose
   validation gates its Land pins its lists in `Cargo.toml`.
 - It is xtask's file, not vc-x1's config, since xtask runs where vc-x1 is not.
+
+### feat: a passive merge can comment out keys set to their default
+
+(wink + agent, 2026-12-16) A config written with active defaults sets nearly every key, so after
+`config.defaults` is made `passive` a `config merge` keeps every one set, since it keeps all a file
+sets, and the file follows vc-x1's defaults again only when each line is commented by hand, from
+`config show`'s default file in the three-way view. Found trying **feat: breaking config changes**'s
+passive mode on this workspace.
+
+- An option on `merge` and `show`, its name open (wink proposed `--override default|master`, and
+  `--unpin-defaults` or a third mode, `--defaults passive-strict`, were weighed), under which a
+  passive merge writes a key the file sets to exactly its current default commented, as if unset.
+- A key set to any other value stays set, a choice. The cost: a key set to its default on purpose is
+  commented too, which the option says it accepts.
+- Beside [feat: config update brings a config up to
+  date](#feat-config-update-brings-a-config-up-to-date), which writes what `merge` makes.
 
 ## Ideas
 

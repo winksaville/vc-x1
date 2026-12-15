@@ -10,6 +10,8 @@ use clap::{Args, ValueHint};
 use log::{debug, info, warn};
 
 use crate::config::{self, UserConfig};
+use crate::config_cmd::Defaults;
+use crate::config_schema::schema;
 use crate::context::Context;
 use crate::jj;
 use crate::options_flags::account::AccountOption;
@@ -173,6 +175,11 @@ pub struct InitArgs {
     /// [`set::SetOptions`], the file set the work repo starts from.
     #[command(flatten)]
     pub set: set::SetOptions,
+
+    /// `--defaults`: how the configs written show a key they do not
+    /// set, `active` or `passive` ([`crate::config_cmd::Defaults`]).
+    #[command(flatten)]
+    pub defaults: crate::config_cmd::DefaultsArg,
 }
 
 /// Parse `--agent-dir`: one name inside the project directory.
@@ -310,7 +317,7 @@ pub(crate) enum ConfigRole<'a> {
 
 impl ConfigRole<'_> {
     /// True when this repo's config may hold a key of `homes`, by the
-    /// tests `check config` judges a config file with.
+    /// tests `config check` judges a config file with.
     ///
     /// A plain repo's config may hold what a work-repo's may.
     pub(crate) fn holds(self, homes: &[crate::config_schema::Home]) -> bool {
@@ -346,13 +353,19 @@ impl ConfigRole<'_> {
 /// Renders the complete generated `.vc-config.md` content for
 /// `role`: the intro, then every key that repo's config may hold, an
 /// entry per table ([`crate::config_md::render_file`]), the ones the
-/// role sets active, so the file cannot drift from the keys the binary
-/// knows.
-pub(crate) fn render_vc_config(role: ConfigRole) -> String {
+/// role sets active, and every other key with a default set to it when
+/// `defaults` is `Active`, commented at it when `Passive`, so the file
+/// cannot drift from the keys the binary knows.
+pub(crate) fn render_vc_config(role: ConfigRole, defaults: Defaults) -> String {
     crate::config_md::render_file(
         "This workspace's configuration.",
         |homes| role.holds(homes),
-        |path| role.active_value(path),
+        |path| {
+            role.active_value(path).or_else(|| match defaults {
+                Defaults::Active => schema().iter().find(|k| k.path == path)?.default,
+                Defaults::Passive => None,
+            })
+        },
     )
 }
 
@@ -391,10 +404,10 @@ pub(crate) const GITIGNORE_APP_ONLY: &str = "/target
 /// Split from the legacy `write_por_config` so the config write is
 /// gateable by `--config` while the `.gitignore` write stays
 /// unconditional.
-fn write_por_vc_config(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+fn write_por_vc_config(dir: &Path, defaults: Defaults) -> Result<(), Box<dyn std::error::Error>> {
     write_file(
         &dir.join(crate::config_md::VC_CONFIG_MD),
-        &render_vc_config(ConfigRole::WorkOnly),
+        &render_vc_config(ConfigRole::WorkOnly, defaults),
     )
 }
 
@@ -456,13 +469,17 @@ fn write_work_config(
     dir: &Path,
     agent_dir: &str,
     agent_repo: &str,
+    defaults: Defaults,
 ) -> Result<(), Box<dyn std::error::Error>> {
     write_file(
         &dir.join(crate::config_md::VC_CONFIG_MD),
-        &render_vc_config(ConfigRole::DualWork {
-            agent_dir,
-            agent_repo: Some(agent_repo),
-        }),
+        &render_vc_config(
+            ConfigRole::DualWork {
+                agent_dir,
+                agent_repo: Some(agent_repo),
+            },
+            defaults,
+        ),
     )?;
     write_work_gitignore(dir, agent_dir)
 }
@@ -485,10 +502,10 @@ fn write_work_gitignore(dir: &Path, agent_dir: &str) -> Result<(), Box<dyn std::
 
 /// Write the dual-mode agent-side `.vc-config.md` and
 /// `.gitignore` into `dir`. Used by `create_dual` for the agent repo.
-fn write_bot_config(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+fn write_bot_config(dir: &Path, defaults: Defaults) -> Result<(), Box<dyn std::error::Error>> {
     write_file(
         &dir.join(crate::config_md::VC_CONFIG_MD),
-        &render_vc_config(ConfigRole::DualBot),
+        &render_vc_config(ConfigRole::DualBot, defaults),
     )?;
     write_file(&dir.join(".gitignore"), GITIGNORE_SESSION)?;
     Ok(())
@@ -685,6 +702,9 @@ pub(crate) struct InitPlan {
     /// `.claude/` alone, which is taken as empty. Set once the target
     /// is read.
     pub adopting: bool,
+    /// How the configs written show a key they do not set, resolved
+    /// by [`init`] from `--defaults` and `config.defaults`.
+    pub defaults: Defaults,
 }
 
 /// What the work side of a plan starts from.
@@ -1074,6 +1094,7 @@ fn plan_local(
         replaced_origin: None,
         session_dir: false,
         adopting: false,
+        defaults: Defaults::Active,
     })
 }
 
@@ -1103,6 +1124,7 @@ fn build_plan(
         replaced_origin: None,
         session_dir: false,
         adopting: false,
+        defaults: Defaults::Active,
     })
 }
 
@@ -1279,6 +1301,7 @@ pub fn init(ctx: &Context, params: &InitParams) -> Result<(), Box<dyn std::error
     let create_symlink = params.create_symlink;
     let cfg = &ctx.user_config;
     let mut plan = plan_init(params, cfg)?;
+    plan.defaults = crate::config_cmd::resolve_defaults(params.defaults, ctx, None)?;
     let state = adopt::detect_target_state(&plan.project_dir)?;
     debug!("init: target is {state:?}");
 
@@ -1522,7 +1545,7 @@ fn create_por(
     prepare_local_repo(&plan.project_dir, "work")?;
     steps.begin(Step::ConfigWork);
     match &params.config {
-        None => write_por_vc_config(&plan.project_dir)?,
+        None => write_por_vc_config(&plan.project_dir, plan.defaults)?,
         Some(ConfigKind::None) => {} // skip, user asked not to write
         Some(ConfigKind::Path(p)) => copy_user_config(p, &plan.project_dir)?,
     }
@@ -1612,7 +1635,7 @@ fn create_dual(
         adopt::add_agent_to_config(&plan.project_dir, &agent.dir, &agent_repo)?;
         write_work_gitignore(&plan.project_dir, &agent.dir)?;
     } else {
-        write_work_config(&plan.project_dir, &agent.dir, &agent_repo)?;
+        write_work_config(&plan.project_dir, &agent.dir, &agent_repo, plan.defaults)?;
     }
     if plan.session_dir {
         let line = [format!("/{}", adopt::CLAUDE_DIR)];
@@ -1634,7 +1657,7 @@ fn create_dual(
     steps.begin(Step::PrepareAgent);
     prepare_local_repo(&agent.path, "agent")?;
     steps.begin(Step::ConfigAgent);
-    write_bot_config(&agent.path)?;
+    write_bot_config(&agent.path, plan.defaults)?;
     steps.begin(Step::CommitAgent);
     let agent_chid = commit_initial(
         &agent.path,

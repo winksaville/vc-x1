@@ -82,10 +82,13 @@ fn target_required_at_parse_time() {
 fn config_content_dual() {
     // Per-side variants: [repos] values are file-relative, so
     // the sides differ. The "." entry names the side.
-    let work = render_vc_config(ConfigRole::DualWork {
-        agent_dir: ".agent-session",
-        agent_repo: Some("proj.claude"),
-    });
+    let work = render_vc_config(
+        ConfigRole::DualWork {
+            agent_dir: ".agent-session",
+            agent_repo: Some("proj.claude"),
+        },
+        crate::config_cmd::Defaults::Passive,
+    );
     assert!(work.contains("work = \".\""));
     assert!(work.contains("agent = \".agent-session\""));
     // The work side records the agent-repo's remote name, since it is
@@ -94,7 +97,7 @@ fn config_content_dual() {
     // table.
     assert!(work.lines().any(|l| l.trim_start() == "[remote]"));
     assert!(work.contains("agent-repo = \"proj.claude\""));
-    let bot = render_vc_config(ConfigRole::DualBot);
+    let bot = render_vc_config(ConfigRole::DualBot, crate::config_cmd::Defaults::Passive);
     assert!(bot.contains("work = \"..\""));
     assert!(bot.contains("agent = \".\""));
     assert!(!bot.lines().any(|l| l.trim_start() == "[remote]"));
@@ -104,20 +107,26 @@ fn config_content_dual() {
 /// as no key, the shape of every workspace created before it.
 #[test]
 fn config_content_dual_without_an_agent_repo_name() {
-    let work = render_vc_config(ConfigRole::DualWork {
-        agent_dir: ".agent-session",
-        agent_repo: None,
-    });
+    let work = render_vc_config(
+        ConfigRole::DualWork {
+            agent_dir: ".agent-session",
+            agent_repo: None,
+        },
+        crate::config_cmd::Defaults::Passive,
+    );
     assert!(work.contains("agent = \".agent-session\""));
     assert!(work.contains("\n[remote]\n# agent-repo = \"myproject.agent-session\"\n"));
 }
 
 #[test]
 fn config_optional_keys_are_commented_only() {
-    let work = render_vc_config(ConfigRole::DualWork {
-        agent_dir: ".agent-session",
-        agent_repo: None,
-    });
+    let work = render_vc_config(
+        ConfigRole::DualWork {
+            agent_dir: ".agent-session",
+            agent_repo: None,
+        },
+        crate::config_cmd::Defaults::Passive,
+    );
     assert!(work.contains("# col-width = 68"));
     assert!(work.contains("# result-lines = 10"));
     assert!(!work.lines().any(|l| l.starts_with("col-width =")));
@@ -135,13 +144,16 @@ const ROLES: [ConfigRole<'static>; 3] = [
 ];
 
 /// Every key a repo's config offers is one it may hold, so
-/// uncommenting one is never a `check config` finding, and every key
+/// uncommenting one is never a `config check` finding, and every key
 /// it may hold is offered.
 #[test]
 fn config_offers_each_side_its_own_keys() {
     use crate::config_schema::schema;
     for role in ROLES {
-        let offered = config_keys_uncommented(&render_vc_config(role));
+        let offered = config_keys_uncommented(&render_vc_config(
+            role,
+            crate::config_cmd::Defaults::Passive,
+        ));
         for path in offered.keys() {
             let key = schema()
                 .iter()
@@ -153,7 +165,10 @@ fn config_offers_each_side_its_own_keys() {
             assert!(offered.contains_key(key.path), "{} is missing", key.path);
         }
     }
-    let agent = config_keys_uncommented(&render_vc_config(ConfigRole::DualBot));
+    let agent = config_keys_uncommented(&render_vc_config(
+        ConfigRole::DualBot,
+        crate::config_cmd::Defaults::Passive,
+    ));
     assert!(!agent.contains_key("agent-session.col-width"));
     assert!(agent.contains_key("squash-push.yes"));
 }
@@ -162,7 +177,7 @@ fn config_offers_each_side_its_own_keys() {
 /// and its reference, then the table's own fence, its key commented.
 #[test]
 fn config_entry_shape() {
-    let agent = render_vc_config(ConfigRole::DualBot);
+    let agent = render_vc_config(ConfigRole::DualBot, crate::config_cmd::Defaults::Passive);
     let entry = "
 ## [squash-push]
 
@@ -176,11 +191,12 @@ yes: Default for squash-push: act without asking once the precheck found work
 ```
 ";
     assert!(agent.ends_with(entry), "{agent}");
-    // An active key with no default shows no example beside its own value.
-    assert!(
-        agent.contains("\n  - reference: [repos.work](") && !agent.contains("- example:"),
-        "{agent}"
-    );
+    // An active key with no default keeps its example beside its own
+    // value, so a merge of a file that sets it keeps the line.
+    let work_key = agent.find("\nwork: ").expect("repos.work's doc");
+    let example = agent[work_key..].find("\n  - example: ");
+    let reference = agent[work_key..].find("\n  - reference: [repos.work](");
+    assert!(example.is_some() && example < reference, "{agent}");
     assert!(
         agent.contains("\n```toml\n[repos]\nwork = \"..\"\nagent = \".\"\n```\n"),
         "{agent}"
@@ -196,7 +212,7 @@ bump: The command that sets the version, `{ver}` the version given
   - example: \"cargo xtask bump {ver}\"
   - reference: [version.bump](";
     for role in [ROLES[0], ROLES[2]] {
-        let rendered = render_vc_config(role);
+        let rendered = render_vc_config(role, crate::config_cmd::Defaults::Passive);
         assert!(rendered.contains(entry), "{rendered}");
         assert!(rendered.contains("\n# bump = \"cargo xtask bump {ver}\"\n"));
         let tables: Vec<&str> = rendered
@@ -214,7 +230,7 @@ bump: The command that sets the version, `{ver}` the version given
 #[test]
 fn config_is_an_entry_per_table() {
     for role in ROLES {
-        let rendered = render_vc_config(role);
+        let rendered = render_vc_config(role, crate::config_cmd::Defaults::Passive);
         let mut headings = Vec::new();
         let mut tables = Vec::new();
         let mut lines = rendered.lines();
@@ -246,7 +262,7 @@ fn config_is_an_entry_per_table() {
 fn config_references_are_links_into_vc_config_md() {
     let doc = include_str!("../../vc-config.md");
     for role in ROLES {
-        let rendered = render_vc_config(role);
+        let rendered = render_vc_config(role, crate::config_cmd::Defaults::Passive);
         let references: Vec<&str> = rendered
             .lines()
             .filter_map(|l| l.strip_prefix("  - reference: "))
@@ -282,10 +298,13 @@ fn config_generated_toml_parses_to_active_keys_only() {
     let path = dir.join(crate::config_md::VC_CONFIG_MD);
     std::fs::write(
         &path,
-        render_vc_config(ConfigRole::DualWork {
-            agent_dir: ".agent-session",
-            agent_repo: Some("proj.claude"),
-        }),
+        render_vc_config(
+            ConfigRole::DualWork {
+                agent_dir: ".agent-session",
+                agent_repo: Some("proj.claude"),
+            },
+            crate::config_cmd::Defaults::Passive,
+        ),
     )
     .expect("write config");
 
@@ -309,10 +328,13 @@ fn config_generated_toml_parses_to_active_keys_only() {
 /// commented keys (`[family]`, `[version]`) included.
 #[test]
 fn config_generated_has_no_empty_table() {
-    let rendered = render_vc_config(ConfigRole::DualWork {
-        agent_dir: ".agent-session",
-        agent_repo: Some("proj.claude"),
-    });
+    let rendered = render_vc_config(
+        ConfigRole::DualWork {
+            agent_dir: ".agent-session",
+            agent_repo: Some("proj.claude"),
+        },
+        crate::config_cmd::Defaults::Passive,
+    );
     let is_header = |l: &str| l.starts_with('[') && l.ends_with(']');
     let mut lines = rendered.lines().filter(|l| !l.trim().is_empty()).peekable();
     while let Some(line) = lines.next() {
@@ -573,6 +595,7 @@ fn args_for(target: &str) -> InitArgs {
         agent_repo: None,
         agent_suffix: None,
         set: super::set::SetOptions::default(),
+        defaults: crate::config_cmd::DefaultsArg::default(),
     }
 }
 
@@ -589,6 +612,12 @@ fn cfg_top_level_remote(prefix: &str) -> UserConfig {
         default_account: None,
         default_debug: None,
         default_local_remotes: None,
+        config_current_scope: None,
+        config_default_scope: None,
+        config_merge_scope: None,
+        config_show_scope: None,
+        config_defaults: None,
+        config_check_scope: None,
         top_level_repo: Some(tl),
         accounts: HashMap::new(),
         bot_session_items: None,
@@ -606,6 +635,12 @@ fn cfg_top_level_local(parent: &str) -> UserConfig {
         default_account: None,
         default_debug: None,
         default_local_remotes: None,
+        config_current_scope: None,
+        config_default_scope: None,
+        config_merge_scope: None,
+        config_show_scope: None,
+        config_defaults: None,
+        config_check_scope: None,
         top_level_repo: Some(tl),
         accounts: HashMap::new(),
         bot_session_items: None,
@@ -633,6 +668,12 @@ fn cfg_two_accounts() -> UserConfig {
         default_account: Some("home".into()),
         default_debug: None,
         default_local_remotes: None,
+        config_current_scope: None,
+        config_default_scope: None,
+        config_merge_scope: None,
+        config_show_scope: None,
+        config_defaults: None,
+        config_check_scope: None,
         top_level_repo: None,
         accounts: HashMap::from([("home".into(), home), ("work".into(), work)]),
         bot_session_items: None,
@@ -1654,7 +1695,7 @@ fn upstream_needs_a_test_repo_and_adopt() {
 #[test]
 fn add_agent_keys_edits_the_por_config_in_place() {
     use super::adopt::add_agent_keys;
-    let before = render_vc_config(ConfigRole::WorkOnly);
+    let before = render_vc_config(ConfigRole::WorkOnly, crate::config_cmd::Defaults::Passive);
     let after = add_agent_keys(&before, true, ".agent-session", "proj.agent-session").unwrap();
 
     let expected = before.replace("\n# agent = \"", "\nagent = \"").replace(
@@ -2244,7 +2285,8 @@ fn error_unknown_category() {
 
 #[test]
 fn config_content_work_only() {
-    let work_only_repo = render_vc_config(ConfigRole::WorkOnly);
+    let work_only_repo =
+        render_vc_config(ConfigRole::WorkOnly, crate::config_cmd::Defaults::Passive);
     assert!(work_only_repo.contains("work = \".\""));
     assert!(!work_only_repo.contains("bot ="));
 }
@@ -2756,4 +2798,27 @@ fn init_records_the_agent_repos_remote_name() {
         crate::url::agent_url(&work_url, &recorded),
         format!("{}/remote-work.agent-session.git", fx.base.display())
     );
+}
+
+/// With defaults active `init` sets every key with a default, and the
+/// keys it sets for the role, and passive leaves the defaults
+/// commented, the two differing in those lines alone.
+#[test]
+fn init_writes_defaults_active_or_passive() {
+    use crate::config_cmd::Defaults;
+    for role in [ConfigRole::WorkOnly, ConfigRole::DualBot] {
+        let active = render_vc_config(role, Defaults::Active);
+        let passive = render_vc_config(role, Defaults::Passive);
+        let set = config_keys_uncommented(&active);
+        let active_keys =
+            crate::toml_simple::toml_parse(&crate::md_fence::md_to_toml(&active).unwrap())
+                .expect("one value per key");
+        for key in schema().iter().filter(|k| role.holds(k.homes)) {
+            if key.default.is_some() {
+                assert!(active_keys.contains_key(key.path), "{} unset", key.path);
+            }
+        }
+        assert_eq!(set, config_keys_uncommented(&passive));
+        assert_eq!(active.lines().count(), passive.lines().count());
+    }
 }
