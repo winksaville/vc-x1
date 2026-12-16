@@ -1397,7 +1397,7 @@ Check the workspace's config files against the schema [`config default`](#config
 It reads the files [`config current`](#config-current) does, by the same `-s`,
 the work repo's config by default or what [`config.check.scope`](vc-config.md#configcheckscope)
 says, `all` making every config the default, the user config checked against the user config's keys,
-or any number of paths. Five checks:
+or any number of paths. Six checks:
 
 - no key is set more than once, each one that is a finding naming its lines
 - every key is one `vc-config.md` declares for that side, so a typo, a key in the wrong section,
@@ -1409,6 +1409,11 @@ or any number of paths. Five checks:
   since build.rs derives those anchors from the key paths
 - a side's config carries `repos.work`, the one key every instance config has. Not required of a
   path target, which carries no side information and may name the user config
+- `clone` would find the agent-repo: the work side of a dual workspace makes the URL `clone`
+  fetches, the work-repo's `origin` with its last segment the key `[remote] agent-repo`, or the
+  name derived from `repos.agent` without one, and compares it with the agent-repo's `origin`, the
+  https and ssh forms of one repo equal. Nothing is compared when the agent-repo is absent or
+  either repo has no `origin`
 
 ```
 # The work side of the surrounding workspace, or what config.check.scope says

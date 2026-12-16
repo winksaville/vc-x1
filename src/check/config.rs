@@ -1,8 +1,8 @@
 //! The `config check` subcommand: check a workspace's config
-//! files against the schema, their own links, and the structural
-//! key every instance config carries.
+//! files against the schema, their own links, the structural key
+//! every instance config carries, and the agent-repo's remote.
 //!
-//! Five checks:
+//! Six checks:
 //!
 //! - no key is set more than once, each one that is a finding naming
 //!   its lines, and the other checks run on
@@ -17,6 +17,9 @@
 //!   link names a real key section, which is a schema lookup since
 //!   build.rs derives those anchors from key paths
 //! - a side's config carries `repos.work`, the one `required` key
+//! - the agent-repo's `origin` is the URL `clone` makes from the
+//!   work-repo's `origin` and `[remote] agent-repo`, or the name
+//!   derived from `repos.agent` ([`agent_remote_finding`])
 //!
 //! Read-only, and exits non-zero when anything is found. `config
 //! default` prints a config at the schema's defaults, and checking a
@@ -327,6 +330,10 @@ fn validate_file(
     if let Some(msg) = agent_repo_suggestion(&map) {
         info!("  {label} ({}): {msg}", path.display());
     }
+    if let Some(msg) = agent_remote_finding(path, &map) {
+        warn!("  {label} ({}): {msg}", path.display());
+        counts.findings += 1;
+    }
 
     let links = validate_links(path, label)?;
     counts.links += links.links;
@@ -367,6 +374,87 @@ fn agent_repo_suggestion(map: &HashMap<String, String>) -> Option<String> {
          Add the key to pin it."
             .to_string(),
     )
+}
+
+/// Whether `clone` would find this workspace's agent-repo: the
+/// finding when it would not, `None` when it would or nothing can be
+/// compared.
+///
+/// - Only the work side of a dual workspace is asked, as
+///   [`agent_repo_suggestion`] asks it, the workspace being the
+///   config's directory.
+/// - Nothing is compared when the agent-repo is absent or either repo
+///   has no `origin`, read from git, a read that fails included.
+fn agent_remote_finding(path: &Path, map: &HashMap<String, String>) -> Option<String> {
+    let is_dual_work_side =
+        map.get("repos.work").is_some_and(|v| v == ".") && map.contains_key("repos.agent");
+    if !is_dual_work_side {
+        return None;
+    }
+    let root = path.parent()?;
+    let agent_dir = PathBuf::from(map.get("repos.agent")?);
+    let agent_root = root.join(&agent_dir);
+    if !agent_root.is_dir() {
+        debug!(
+            "config check: no agent-repo at {}, no remote compared",
+            agent_root.display()
+        );
+        return None;
+    }
+    let origin = |repo: &Path| match crate::jj::remote_url(repo, "origin") {
+        Ok(url) => url,
+        Err(e) => {
+            debug!("config check: no origin read at {}: {e}", repo.display());
+            None
+        }
+    };
+    let work_origin = origin(root)?;
+    let agent_origin = origin(&agent_root)?;
+    let finding = agent_remote_mismatch(
+        &work_origin,
+        &agent_origin,
+        map.get("remote.agent-repo").map(String::as_str),
+        &agent_dir,
+    );
+    if finding.is_none() {
+        debug!("config check: clone would find the agent-repo, its origin {agent_origin}");
+    }
+    finding
+}
+
+/// The comparison [`agent_remote_finding`] makes, apart from the
+/// reads: the agent-repo URL `clone` makes from the work `origin` and
+/// `agent_repo`, or the name derived from `agent_dir` without one,
+/// against the agent-repo's `origin`.
+///
+/// - Hosted URLs are compared by [`crate::url::canonical_repo_url`],
+///   so the https and ssh forms of one repo are equal, and others,
+///   local paths, as written, a trailing `/` aside.
+/// - A name that cannot be derived is the finding.
+fn agent_remote_mismatch(
+    work_origin: &str,
+    agent_origin: &str,
+    agent_repo: Option<&str>,
+    agent_dir: &Path,
+) -> Option<String> {
+    let (name, from) = match agent_repo {
+        Some(name) => (name.to_string(), "[remote] agent-repo"),
+        None => match crate::url::derive_agent_repo(work_origin, agent_dir) {
+            Ok(name) => (name, "the name derived from repos.agent"),
+            Err(e) => return Some(format!("clone cannot name the agent-repo: {e}")),
+        },
+    };
+    let expected = crate::url::agent_url(work_origin, &name);
+    let same = |url: &str| {
+        crate::url::canonical_repo_url(url).unwrap_or_else(|| url.trim_end_matches('/').to_string())
+    };
+    if same(&expected) == same(agent_origin) {
+        return None;
+    }
+    Some(format!(
+        "clone would fetch the agent-repo from {expected}, by {from} `{name}`, and its origin is \
+         {agent_origin}"
+    ))
 }
 
 /// Check a config file's prose links: its own anchors and
@@ -1033,5 +1121,85 @@ member = \"x\"
 
         let single_repo = map(&[("repos.work", ".")]);
         assert!(agent_repo_suggestion(&single_repo).is_none());
+    }
+
+    /// The URL `clone` makes against the agent-repo's `origin`: equal,
+    /// https and ssh forms of one repo included, local paths as
+    /// written, and the name `[remote] agent-repo` gives or the one
+    /// derived from `repos.agent`.
+    #[test]
+    fn agent_remote_mismatch_compares_what_clone_would_fetch() {
+        let dot = Path::new(".agent-session");
+        let gh = "https://github.com/o/ws";
+        assert_eq!(
+            agent_remote_mismatch(gh, "https://github.com/o/ws.agent-session", None, dot),
+            None
+        );
+        assert_eq!(
+            agent_remote_mismatch(gh, "git@github.com:o/ws.agent-session.git", None, dot),
+            None,
+            "the ssh form of one repo is equal"
+        );
+        assert_eq!(
+            agent_remote_mismatch(gh, "https://github.com/o/ws.claude", Some("ws.claude"), dot),
+            None,
+            "the key wins over the derived name"
+        );
+        assert_eq!(
+            agent_remote_mismatch("/r/ws.git", "/r/ws.agent-session.git/", None, dot),
+            None,
+            "local paths, a trailing / aside"
+        );
+        let other_owner =
+            agent_remote_mismatch(gh, "https://github.com/x/ws.agent-session", None, dot)
+                .expect("another owner is a finding");
+        assert!(
+            other_owner.contains("https://github.com/o/ws.agent-session")
+                && other_owner.contains("the name derived from repos.agent"),
+            "{other_owner}"
+        );
+        let wrong_key = agent_remote_mismatch(
+            gh,
+            "https://github.com/o/ws.agent-session",
+            Some("ws.c"),
+            dot,
+        )
+        .expect("a wrong key is a finding");
+        assert!(
+            wrong_key.contains("[remote] agent-repo `ws.c`"),
+            "{wrong_key}"
+        );
+        assert!(
+            agent_remote_mismatch(gh, "https://github.com/o/x", None, Path::new(".."))
+                .expect("no name is a finding")
+                .contains("cannot name the agent-repo")
+        );
+    }
+
+    /// A dual workspace is compared by its repos' own `origin`s: the
+    /// fixture's agree, an agent `origin` moved is a finding, and an
+    /// agent-repo with no `origin` is not compared.
+    #[test]
+    fn validate_compares_the_agent_repo_remote() {
+        let fx = Fixture::new("config-validate-agent-remote");
+        let params = CheckConfigParams {
+            target: ConfigTarget::Scope(Scope(vec![Side::Work])),
+            user: false,
+        };
+        let findings = |fx: &Fixture| {
+            validate(&params, Some(&fx.work))
+                .expect("validate")
+                .findings
+        };
+        assert_eq!(findings(&fx), 0);
+        crate::jj::git_remote_set_url(
+            &fx.bot,
+            "origin",
+            &fx.base.join("elsewhere.git").to_string_lossy(),
+        )
+        .expect("set the agent origin");
+        assert_eq!(findings(&fx), 1);
+        crate::jj::git_remote_remove(&fx.bot, "origin").expect("remove the agent origin");
+        assert_eq!(findings(&fx), 0);
     }
 }

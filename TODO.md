@@ -235,6 +235,16 @@ it, so a wrong one is found on another machine, when a clone fails. `check confi
 - The eleven workspaces on wink's machine were compared by hand on 2026-12-12. All agree but the
   template, whose agent-repo is absent.
 
+- `config check`'s work-side file check makes the URL by `clone`'s own `url::agent_url` and
+  `url::derive_agent_repo`, and compares it with the agent-repo's `origin`, read by
+  `jj::remote_url`. A mismatch is a finding naming the URL `clone` would fetch, the name and where
+  it came from, and the `origin`. A name that cannot be derived is a finding too.
+- Hosted URLs are compared by `canonical_repo_url`, and local paths, the fixtures' and
+  `init --local-remotes`', as written, a trailing `/` aside.
+- `agent_remote_mismatch` is the comparison apart from the reads, tested case by case, and a dual
+  fixture checks the reads: its origins agree, a moved agent `origin` is one finding, and a removed
+  one is not compared.
+
 ##### feat: the family leaves the committed config
 
 `[family]` leaves the committed config, and nothing in vc-x1 reads a family. From the Todo **The
