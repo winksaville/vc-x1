@@ -540,6 +540,39 @@ mod tests {
         assert_eq!(cfg, UserConfig::default());
     }
 
+    /// Every key `load_from` reads by name is declared in the schema
+    /// with the user config among its homes, so a key cannot be read
+    /// without a `vc-config.md` section, which `config check` and
+    /// `config default -s user` take as the list of keys.
+    #[test]
+    fn every_key_the_loader_reads_is_declared() {
+        let src = include_str!("config.rs");
+        let start = src
+            .find("pub fn load_from(")
+            .expect("load_from is in config.rs"); // OK: a test
+        let body = &src[start..];
+        let body = &body[..body.find("\n}\n").expect("load_from ends")]; // OK: a test
+        let mut read = Vec::new();
+        for opener in ["map.get(\"", "parse_usize_key(&map, \""] {
+            for (at, _) in body.match_indices(opener) {
+                let rest = &body[at + opener.len()..];
+                read.push(&rest[..rest.find('"').expect("a closing quote")]); // OK: a test
+            }
+        }
+        assert!(
+            read.len() >= 12,
+            "the scan found the loader's keys: {read:?}"
+        );
+        for key in read {
+            assert!(
+                crate::config_schema::schema()
+                    .iter()
+                    .any(|k| k.path == key && k.homes.contains(&crate::config_schema::Home::User)),
+                "`{key}` is read by load_from and has no user-home section in vc-config.md"
+            );
+        }
+    }
+
     #[test]
     fn full_schema_parses() {
         let (_cfg, path) = write_cfg(

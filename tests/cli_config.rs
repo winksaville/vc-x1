@@ -98,13 +98,13 @@ fn cli_config_merge() {
     std::fs::create_dir_all(&user_dir).expect("mkdir user config dir");
     std::fs::write(
         user_dir.join("config.toml"),
-        "[default]\naccount = \"me\"\nlocal-remotes = true\n",
+        "[default]\naccount = \"me\"\nzzz = true\n",
     )
     .expect("write user config");
     let merged = run(&["config", "merge", "-s", "user"]);
     assert!(merged.lines().any(|l| l == "account = \"me\""), "{merged}");
     assert!(
-        merged.contains("\n# not one of this config's keys\nlocal-remotes = true\n"),
+        merged.contains("\n# not one of this config's keys\nzzz = true\n"),
         "{merged}"
     );
 

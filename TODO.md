@@ -212,6 +212,12 @@ noun and its verbs**, its `config show|check` bullet.
 written, home `user`, no default, and a test holds every key the loader reads to a section, so a key
 cannot be read without being declared.
 
+- `default.local-remotes` has its section in `vc-config.md`, home `user`, no default, its example
+  `~/local-remotes`, read by `init --local-remotes` and `repo delete`.
+- `every_key_the_loader_reads_is_declared` reads `load_from`'s own source for each key it reads by
+  name and holds it to a section whose homes include the user config. Without the section it fails,
+  naming the key. The `repo.*` and `account.*` keys, read by prefix, are dynamic sections already.
+
 ##### feat: config check checks the agent-repo remote
 
 `config check` answers whether `clone` would find this workspace's agent-repo. From the Todo

@@ -90,6 +90,21 @@ used-by = "--debug (reserved, not yet consumed)"
 example = "true"
 ```
 
+## default.local-remotes
+
+The directory `init --local-remotes` puts its bare remotes in when the flag names none, and where
+`repo delete` looks for a workspace's local remotes. With neither the flag's directory nor this key,
+`init --local-remotes` stops and says to give one.
+
+```toml
+[default.local-remotes]
+homes = ["user"]
+kind = "str"
+doc = "Directory init --local-remotes puts bare remotes in when the flag names none, and repo delete reads"
+used-by = "init --local-remotes, repo delete"
+example = "~/local-remotes"
+```
+
 ## repo.default
 
 The repo category `--repo` assumes when given bare (no `<cat>` argument): the name of a

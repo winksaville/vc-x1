@@ -1198,7 +1198,7 @@ mod tests {
 
         let current = map(&[
             ("repo.category.rust", "rust-stuff"),
-            ("default.local-remotes", "true"),
+            ("default.zzz", "true"),
             ("top", "1"),
         ]);
         let user = render_merged(Home::User, Some(&current), "x", Defaults::Active);
