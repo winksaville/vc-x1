@@ -44,6 +44,36 @@ pub fn toml_parse(content: &str) -> Result<HashMap<String, String>, Vec<String>>
 /// stored as-is. An array value (`key = [ ... ]`, on one line or spread
 /// over several up to the closing `]`) is stored as its TOML text with
 /// the brackets, and [`toml_get_list`] splits it into elements.
+/// The table headers `content` opens, `[name]` as `name`, in order and
+/// each once, read as [`toml_parse_all`] reads them: a commented header
+/// is no header, and a line inside a multi-line array is no header.
+pub fn toml_tables(content: &str) -> Vec<String> {
+    let mut tables: Vec<String> = Vec::new();
+    let mut in_array = false;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if in_array {
+            in_array = !trimmed.ends_with(']');
+            continue;
+        }
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if let Some(inner) = trimmed.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+            let name = inner.trim().to_string();
+            if !tables.contains(&name) {
+                tables.push(name);
+            }
+            continue;
+        }
+        if let Some((_, value)) = trimmed.split_once('=') {
+            let value = value.trim();
+            in_array = value.starts_with('[') && !value.ends_with(']');
+        }
+    }
+    tables
+}
+
 pub fn toml_parse_all(content: &str) -> (HashMap<String, String>, Vec<String>) {
     let mut map = HashMap::new();
     let mut set_at: Vec<(String, Vec<usize>)> = Vec::new();
@@ -202,6 +232,15 @@ pub fn toml_get<'a>(map: &'a HashMap<String, String>, key: &str) -> Option<&'a S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each header once, in order, a commented one and a `[` inside a
+    /// multi-line array no header.
+    #[test]
+    fn toml_tables_lists_the_headers() {
+        let toml = "top = 1\n[a]\nx = 1\n# [commented]\n[b.c]\nlist = [\n  \"[not]\",\n]\n\
+                    [a]\n[ d ]\n";
+        assert_eq!(toml_tables(toml), ["a", "b.c", "d"]);
+    }
 
     #[test]
     fn parse_section_and_key() {

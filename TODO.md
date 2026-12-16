@@ -303,6 +303,15 @@ uncommented (wink, 2026-12-16).
   segment, `[account.<name>.repo]` for one.
 - A table whose keys are already unknown is not reported twice.
 
+- `toml_simple::toml_tables` lists a file's table headers as `toml_parse_all` reads them, a
+  commented header and a `[` inside a multi-line array being none, and `config_md::load_file_tables`
+  reads them from a config's fences.
+- `config check` reports a header as `unknown table [name]` when no key the file sets is under it
+  and no schema key for that side is, a `<placeholder>` segment matching any one, so an empty known
+  table, `[xtask]` with its keys commented, is fine, and a work-side table on the agent side is
+  unknown there.
+- Every config the tests and this workspace hold passes as before, the user config included.
+
 ##### feat: vc-x1-template is removed
 
 `vc-x1-template` is no template the tool knows, only a copy of the set wink kept, and vc-x1 still

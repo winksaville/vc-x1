@@ -7,7 +7,8 @@
 //! - no key is set more than once, each one that is a finding naming
 //!   its lines, and the other checks run on
 //! - every key is one `vc-config.md` declares for that side, and a
-//!   `str-list` key holds an array rather than a scalar. A key the
+//!   `str-list` key holds an array rather than a scalar. A table
+//!   header with no key under it is checked too, as `unknown table`. A key the
 //!   profile form retired is named so, with its replacement
 //! - the legacy `[workspace]` schema is rejected with a fix-it, and
 //!   a dual workspace's two `[repos]` registries must resolve to the
@@ -227,11 +228,35 @@ fn retired_finding(label: &str) -> String {
     format!("retired `{label}`, remove it: {instead}")
 }
 
+/// Whether the table header `table` needs no finding of its own:
+/// a key the file sets is under it, so the key checks speak for it, or
+/// a schema key for this side is, a `<placeholder>` segment matching
+/// any one.
+fn table_known(table: &str, map: &HashMap<String, String>, home_pred: fn(&[Home]) -> bool) -> bool {
+    let prefix = format!("{table}.");
+    if map.keys().any(|k| k.starts_with(&prefix)) {
+        return true;
+    }
+    let segs: Vec<&str> = table.split('.').collect();
+    schema().iter().filter(|k| home_pred(k.homes)).any(|k| {
+        let key_segs: Vec<&str> = k.path.split('.').collect();
+        key_segs.len() > segs.len()
+            && segs
+                .iter()
+                .zip(&key_segs)
+                .all(|(s, e)| s == e || (e.starts_with('<') && e.ends_with('>')))
+    })
+}
+
 /// Validate one config file against the schema, filtered to the
 /// homes accepted at that file by `home_pred`.
 ///
 /// - A missing file is not an error: `info!`s that it's absent and
 ///   returns an empty [`Counts`].
+/// - A table header with no key of the file under it and no schema
+///   key for this side is one finding, `unknown table [name]`, so a
+///   table whose keys are all commented is checked too
+///   ([`table_known`]).
 /// - A table vc-x1 retired ([`RETIRED_TABLES`]), `[validate]`,
 ///   `[build]`, `[install]`, or `[profile.*]`, is one finding naming
 ///   what replaced it, its keys not checked one by one.
@@ -308,6 +333,15 @@ fn validate_file(
 
     for table in &retired {
         warn!("  {label} ({}): {}", path.display(), retired_finding(table));
+        counts.findings += 1;
+    }
+
+    for table in crate::config_md::load_file_tables(path)? {
+        if table_known(&table, &map, home_pred) {
+            trace!("{label} ({}): [{table}] is known", path.display());
+            continue;
+        }
+        warn!("  {label} ({}): unknown table [{table}]", path.display());
         counts.findings += 1;
     }
 
@@ -948,6 +982,36 @@ items = \"user\"
             .expect("validate")
             .findings;
         assert_eq!(findings, 1);
+    }
+
+    /// A table header no schema key is under is one finding, its keys
+    /// commented or none, and a table already reported by its keys, a
+    /// known one, an empty known one, and a placeholder's are not.
+    #[test]
+    fn validate_reports_unknown_tables() {
+        let body = "# c\n\n```toml\n[repos]\nwork = \".\"\n\
+                    [agent-sesion]\n# items = \"user\"\n\
+                    [xyz]\n\
+                    [bogus]\nname = 1\n\
+                    [xtask]\n\
+                    [config.show]\n# scope = \"work\"\n```\n";
+        let path = config_file("config-unknown-tables", body);
+        let counts = validate_file(&path, "work config", in_work_side, true).expect("validate");
+        assert_eq!(
+            counts.findings, 3,
+            "[agent-sesion] and [xyz], and bogus.name as an unknown key alone"
+        );
+        let _ = std::fs::remove_dir_all(path.parent().expect("temp dir"));
+
+        let map = HashMap::new();
+        assert!(table_known("account.home.repo", &map, in_user));
+        assert!(table_known("account.home", &map, in_user));
+        assert!(!table_known("account.home.other", &map, in_user));
+        assert!(table_known("xtask", &map, in_work_side));
+        assert!(
+            !table_known("xtask", &map, in_bot_side),
+            "a work-side table on the agent side"
+        );
     }
 
     /// The removed `[family]` is unknown keys, one finding each, as any

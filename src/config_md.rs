@@ -79,6 +79,19 @@ pub fn load_file_all(path: &Path) -> Result<KeysAndRepeats, Box<dyn std::error::
     Ok(toml_simple::toml_parse_all(&toml))
 }
 
+/// The table headers of the config at `path`, its fences' when it is
+/// a `.md`, for `config check`'s unknown tables.
+pub fn load_file_tables(path: &Path) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let content = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read '{}': {e}", path.display()))?;
+    let toml = if path.extension().is_some_and(|e| e == "md") {
+        md_to_toml(&content).map_err(|e| format!("{}: {e}", path.display()))?
+    } else {
+        content
+    };
+    Ok(toml_simple::toml_tables(&toml))
+}
+
 /// A loaded instance config: the file it came from (for messages)
 /// and its flat key map.
 pub struct VcConfig {

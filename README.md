@@ -1400,7 +1400,8 @@ or any number of paths. Six checks:
 
 - no key is set more than once, each one that is a finding naming its lines
 - every key is one `vc-config.md` declares for that side, so a typo, a key in the wrong section,
-  or an unknown key is a finding, and a `str-list` key holding a plain string is one too
+  or an unknown key is a finding, and a `str-list` key holding a plain string is one too. A table
+  header is checked as well, so `[agent-sesion]` with its keys commented is `unknown table`
 - the legacy `[workspace]` schema is rejected with a fix-it, and a dual workspace's two `[repos]`
   registries must resolve to the same pair
 - the file's own `[[N]]` references and `#anchor` links resolve, and a `vc-config.md#<anchor>` link
