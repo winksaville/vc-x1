@@ -149,8 +149,9 @@ silently.
   ([ochid trailers](agent-data/jj.md#cross-repo-linking-ochid-trailers)).
 - No re-describe without coordinating: never `jj describe` a published or trailer-carrying
   commit ([Re-describing](agent-data/jj.md#re-describing-coordinate-first-and-keep-the-trailer)).
-- Prose style: durable text is in the prose form, typeable punctuation included
-  ([Prose form](agent-data/prose.md#prose-form)).
+- Prose style: durable text is in the prose form, typeable punctuation included, and file and doc
+  comments in plain English, an experiment ([Prose form](agent-data/prose.md#prose-form),
+  [Plain English](agent-data/prose.md#plain-english)).
 - One title per step: the ladder rung and the commit title are verbatim identical
   ([Conventional-commit shape](agent-data/prose.md#conventional-commit-shape-ladder--commit)).
 - Alert on unwrap: say so when introducing an `unwrap` / `expect` / `unwrap_or*` site, with its

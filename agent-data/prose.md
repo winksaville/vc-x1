@@ -47,6 +47,41 @@ Bullet *content* differs by surface:
   thinking, and none restates another.
 - **Doc comments**: bullets are whatever structure fits (fields, cases, invariants).
 
+### Plain English
+
+An experiment, local to this workspace and not yet proposed
+([why](rationale.md#plain-english)). File and doc comments are written in plain English. The shape
+above says how text is laid out, and plain English says how each sentence reads:
+
+- Short sentences, one idea each, subject then verb then object.
+- No implied verbs: "the schema has a key in it", not "a schema key is".
+- Everyday words before coined ones: "is reported", not "needs a finding of its own".
+- A list for alternatives or conditions, not a chain of commas.
+- An example when a rule is abstract.
+- The test: someone new to the code understands it on the first read.
+
+Before, packed with commas and missing its verbs:
+
+```rust
+/// Whether the table header `table` needs no finding of its own:
+/// a key the file sets is under it, so the key checks speak for it, or
+/// a schema key for this side is, a `<placeholder>` segment matching
+/// any one.
+```
+
+After:
+
+```rust
+/// Returns true if `table` is known.
+///
+/// A table is known if:
+/// - the file sets at least one key in it (any problem with those keys
+///   is reported by the key checks), or
+/// - the schema has at least one key in it for this side of the
+///   workspace. A `<placeholder>` segment in a schema key, such as
+///   `<name>` in `account.<name>.repo.default`, matches any name.
+```
+
 ### Leads are labels, unmarked
 
 In a list item or a numbered step, a lead is a short label ending in a colon, with no markup, and

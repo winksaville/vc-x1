@@ -725,11 +725,12 @@ set.
 what differs or exists only in `SRC`, deletes what exists only in `DST` under `agent-data/`,
 never touches `TODO.md`, and copies `custom.md` only with `-c`/`--custom`. The operands resolve
 as `diff`'s do: `SRC` is `--from`, else `agent-files.copy.dir`, and `DST` is `--to`, else this
-workspace. So a bare `copy` re-syncs this workspace from the key's copy, and both copy between any two directories, which is how a maintainer folds an
-adopter's set into the payload. It prints its source and destination and each step first,
-refuses a `DST` whose jj working copy already changes a set file, so the copy's changes are the
-only ones there, and leaves the result uncommitted: `jj diff` there is the review, and the
-commit is yours to make. A `DST` outside any jj repo gets no guard, and the run says so.
+workspace. So a bare `copy` re-syncs this workspace from the key's copy, and both copy between any
+two directories, `--from .` sending this workspace's set to another adopter. It prints its source
+and destination and each step first, refuses a `DST` whose jj working copy already changes a set
+file, so the copy's changes are the only ones there, and leaves the result uncommitted: `jj diff`
+there is the review, and the commit is yours to make. A `DST` outside any jj repo gets no guard, and
+the run says so.
 
 `agent-files size [--dir DIR]` counts the set's markdown, `AGENTS.md` and `agent-data/*.md`, one
 line per file and a total. `custom.md` is left out, being one workspace's own. The version marker
@@ -751,19 +752,19 @@ with no table gets one at its end. The `## Counts` table above is left alone, si
 prose.
 
 ```
-vc-x1 agent-files diff                             # the payload against this workspace
+vc-x1 agent-files diff                             # agent-files.diff.dir's copy against this workspace
 vc-x1 agent-files diff --from ../iiac-perf         # a peer's copy against this workspace
 vc-x1 agent-files diff --from ../iiac-perf -c      # custom.md too
 vc-x1 agent-files diff --from ../iiac-perf --to ../zc-ring-x1  # two peers, from anywhere
-vc-x1 agent-files copy                             # re-sync this workspace from the payload
+vc-x1 agent-files copy                             # re-sync this workspace from agent-files.copy.dir
 vc-x1 agent-files copy --from ../iiac-perf -c      # take a peer's set, custom.md included
-vc-x1 agent-files copy --from ../iiac-perf --to ../vc-x1-template/work  # fold a peer's set into the payload
+vc-x1 agent-files copy --from . --to ../iiac-perf  # send this workspace's set to a peer
 vc-x1 agent-files size                             # the count, and the slide it would make
 vc-x1 agent-files size --no-dry-run                # slide the table
 ```
 
 ```
-agent-files copy: from ../vc-x1-template/work (agent-files.copy.dir) into /home/me/proj (this workspace)
+agent-files copy: from ../iiac-perf (agent-files.copy.dir) into /home/me/proj (this workspace)
 copy   AGENTS.md
 copy   agent-data/notes.md
 delete agent-data/agent-files-v0.1.0
@@ -784,7 +785,7 @@ re-run with --no-dry-run to add column v0.2.6
 ```
 
 ```
-agent-files diff: ../vc-x1-template/work (agent-files.diff.dir) against /home/me/proj (this workspace)
+agent-files diff: ../iiac-perf (agent-files.diff.dir) against /home/me/proj (this workspace)
 AGENTS.md                       differs
 agent-data/agent-files-v0.1.0   only in /home/me/proj
 agent-data/code.md              same
@@ -1558,7 +1559,7 @@ dir = "../iiac-perf"              # default DIR for agent-files diff
 custom = true                     # compare custom.md too, as -c/--custom would
 
 [agent-files.copy]
-dir = "../vc-x1-template/work"    # default DIR for agent-files copy
+dir = "../iiac-perf"              # default DIR for agent-files copy
 custom = false                    # never copy custom.md unless -c/--custom
 ```
 
@@ -2754,12 +2755,10 @@ repeats:
 - The [jj docs](https://docs.jj-vcs.dev/latest/) and
   [Steve Klabnik's Jujutsu tutorial](https://steveklabnik.github.io/jujutsu-tutorial/): the
   maintained tutorials, and generic jj pedagogy lives upstream, not in this repo.
-- `jj-tips.md` in the template repository (path recorded in custom.md): a worked tutorial with
-  terminal transcripts, e.g. why `jj log` shows fewer commits than `gitk --all` and how
-  force-pushes look in jj.
 - [Read a change in gitk at full context](agent-data/jj.md#read-a-change-in-gitk-at-full-context):
-  what gitk's New version, Old version and Diff views each show once the context is raised past
-  the longest file, and how to read a whole range that way.
+  why `gitk --all` shows more commits than `jj log`, what gitk's New version, Old version and Diff
+  views each show once the context is raised past the longest file, and how to read a whole range
+  that way.
 
 ## The session lock
 

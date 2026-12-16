@@ -50,9 +50,7 @@ diffedit` opens the same view and writes the edits back, so it is never the revi
 ## Revsets
 
 How commits are addressed in `-r` arguments, condensed. jj's own semantics are the one dialect
-([why](rationale.md#revsets)). The full language is `jj help -k revsets`, the single authority, and
-the worked tutorial with terminal transcripts is `jj-tips.md`, hosted once in the template
-repository.
+([why](rationale.md#revsets)). The full language is `jj help -k revsets`, the single authority.
 
 - A revision is `@` (the working copy), a chid prefix, or a commit id. Unambiguous prefixes are
   accepted, and ambiguous ones are rejected, never guessed.
@@ -270,6 +268,11 @@ described in
 [Read a change in gitk at full context](#read-a-change-in-gitk-at-full-context).
 
 ## Read a change in gitk at full context
+
+`gitk --all` shows more commits than `jj log`. jj tracks changes, each by its change id, and a
+rewrite, `describe`, `rebase`, or `squash`, makes a new git commit for the change and keeps the old
+one under `refs/jj/keep/*` as undo history. gitk sees every one of those, and `jj log` shows only
+each change's current commit.
 
 gitk renders a change three ways, and at full context each answers a different question. Raise
 "Lines of context" to the longest file's length, or to a large number such as 1000 (`--context 1000`

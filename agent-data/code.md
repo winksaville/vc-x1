@@ -70,8 +70,7 @@ When one is used, three obligations attach:
   Every panicking site is then opt-in and visible in the diff, and clippy (in the per-commit flow)
   catches any that slip through. A crate without the lints owes the comment and the alert alone,
   and the `#[allow]` returns with the lints. The `_or*` siblings have no clippy lint. They are
-  covered by the comment convention and the conversational alert. (The template repository's
-  `CargoRust.toml` seeds a base `Cargo.toml` with this section already in place.)
+  covered by the comment convention and the conversational alert.
 
 ```rust
 let max = stderr_level.unwrap_or(LevelFilter::Info); // OK: default verbosity when -v/-vv absent

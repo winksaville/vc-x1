@@ -228,10 +228,14 @@ fn retired_finding(label: &str) -> String {
     format!("retired `{label}`, remove it: {instead}")
 }
 
-/// Whether the table header `table` needs no finding of its own:
-/// a key the file sets is under it, so the key checks speak for it, or
-/// a schema key for this side is, a `<placeholder>` segment matching
-/// any one.
+/// Returns true if `table` is known.
+///
+/// A table is known if:
+/// - the file sets at least one key in it (any problem with those keys
+///   is reported by the key checks), or
+/// - the schema has at least one key in it for this side of the
+///   workspace. A `<placeholder>` segment in a schema key, such as
+///   `<name>` in `account.<name>.repo.default`, matches any name.
 fn table_known(table: &str, map: &HashMap<String, String>, home_pred: fn(&[Home]) -> bool) -> bool {
     let prefix = format!("{table}.");
     if map.keys().any(|k| k.starts_with(&prefix)) {
@@ -253,10 +257,9 @@ fn table_known(table: &str, map: &HashMap<String, String>, home_pred: fn(&[Home]
 ///
 /// - A missing file is not an error: `info!`s that it's absent and
 ///   returns an empty [`Counts`].
-/// - A table header with no key of the file under it and no schema
-///   key for this side is one finding, `unknown table [name]`, so a
-///   table whose keys are all commented is checked too
-///   ([`table_known`]).
+/// - A table that has no keys set and that the schema doesn't know
+///   is reported as `unknown table [name]`. This catches a misspelled
+///   table whose keys are all commented out ([`table_known`]).
 /// - A table vc-x1 retired ([`RETIRED_TABLES`]), `[validate]`,
 ///   `[build]`, `[install]`, or `[profile.*]`, is one finding naming
 ///   what replaced it, its keys not checked one by one.
@@ -984,9 +987,10 @@ items = \"user\"
         assert_eq!(findings, 1);
     }
 
-    /// A table header no schema key is under is one finding, its keys
-    /// commented or none, and a table already reported by its keys, a
-    /// known one, an empty known one, and a placeholder's are not.
+    /// An unknown table is reported once, whether it has commented-out
+    /// keys or none. These are not reported as tables: a table with an
+    /// unknown key (the key is reported instead), a known table, a known
+    /// table that is empty, and a table matching a placeholder.
     #[test]
     fn validate_reports_unknown_tables() {
         let body = "# c\n\n```toml\n[repos]\nwork = \".\"\n\

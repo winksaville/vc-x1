@@ -350,7 +350,7 @@ homes = ["workspace-code"]
 kind = "str"
 doc = "Default DIR for agent-files copy: a directory holding a copy of the set"
 used-by = "agent-files copy [DIR]"
-example = "../vc-x1-template/work"
+example = "../iiac-perf"
 ```
 
 ## agent-files.copy.custom

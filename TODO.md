@@ -326,6 +326,30 @@ in `vc-config.md` and so the model, and the `jj-tips.md` pointer under the READM
   bullet is updated, its `[family] template` already gone.
 - Removing the repo itself, `../vc-x1-template` and its remote, is wink's, outside this repo.
 
+- The README's `agent-files` examples and config example, and `agent-files.copy.dir`'s example in
+  `vc-config.md` and so the model, name `../iiac-perf`, a peer's copy, and "the payload" is gone,
+  `copy --from . --to ../iiac-perf` sending this workspace's set to a peer.
+- `jj-tips.md` stays with the template and goes with it (wink, 2026-12-16): `agent-data/jj.md`
+  already holds its commands, its revset rules, and its trailers, and the jj docs and Steve
+  Klabnik's tutorial its walkthroughs. The one fact `jj.md` lacked, why `gitk --all` shows more
+  commits than `jj log`, `refs/jj/keep/*` holding each rewrite's old commit, opens its **Read a
+  change in gitk at full context** section.
+- The pointers go: `jj.md`'s **Revsets** named `jj-tips.md` "hosted once in the template
+  repository", against `AGENTS.md`'s "no template repository", and `code.md` named the template's
+  `CargoRust.toml`, and the README's further reading named it too.
+- `jj.md` and `code.md` change, a pointer each and one paragraph, kept local with no agent-files
+  version bump, a proposal not being needed for it.
+- The Plain English experiment is added (wink, 2026-12-16): a [Plain
+  English](agent-data/prose.md#plain-english) subsection under Prose form in `prose.md`, scoped to
+  file and doc comments, with six checks and the `table_known` comment as its before and after, its
+  why in `rationale.md`, and a clause on `AGENTS.md`'s Prose style line in the Rules index. An
+  experiment is local by **Changing the agent-files**, so no version bump, and **docs: plain
+  English becomes a rule** proposes it once it has been tried.
+- Three doc comments in `src/check/config.rs` from **feat: report unknown tables**, `table_known`,
+  the unknown-table bullet of `validate_file`, and `validate_reports_unknown_tables`, are rewritten
+  in plain English, the first trial of **docs: plain English becomes a rule**, filed
+  with **docs: convert the doc comments to plain English** (wink, 2026-12-16).
+
 ##### fix: agent-files diff and copy take positionals
 
 `agent-files diff [A] [B]` and `copy [SRC] [DST]`, as their help already says, with
@@ -502,6 +526,53 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
+
+### agent-files(proposal): v0.3.5, adopted by the other adopters
+
+(wink, 2026-12-16) The next cycle, right after **feat: breaking config changes** lands, proposes the
+agent-files changes this cycle made, and each adopter takes them.
+
+- What it carries: `jj.md` and `code.md` without the template pointers, and `jj.md`'s `gitk`
+  paragraph. Whether the Plain English experiment goes too, or waits for **docs: plain English
+  becomes a rule**, is decided at its opening.
+- It may come after **docs: plain English becomes a rule**, depending on how the testing of the
+  experiment goes, so that the proposal carries the rule and not the experiment.
+- Each adopter also runs `config update`, once it has landed here, so its config drops `[family]`
+  and takes the `repos.work-dir` and `repos.agent-dir` keys in the same visit.
+- Starts when **feat: breaking config changes** has landed on `main`.
+
+### docs: plain English becomes a rule
+
+(wink + agent, 2026-12-16) Prose form in `agent-data/prose.md` sets the shape of long-lived text,
+an intro and then bullets, one fact per bullet, no semicolons. It says nothing about tone. Following
+the shape, the agent packs clauses together with commas and leaves verbs out, so a doc comment like
+`table_known`'s read "a key the file sets is under it, so the key checks speak for it, or a schema
+key for this side is". The rule applies the shape and is still hard to read.
+
+- The rule is in place as an experiment since **feat: vc-x1-template is removed**: [Plain
+  English](agent-data/prose.md#plain-english) under Prose form, so the two do not pull against each
+  other, scoped to file and doc comments, the text read by people new to the code, and named in the
+  `AGENTS.md` Rules index beside Prose style.
+- It is tried through **docs: convert the doc comments to plain English**, its definition adjusted
+  by what that finds, and then proposed with an agent-files version bump.
+- The Plain synopsis rule stays for conversation.
+- Later cycles may widen the rule to the README, the agent-files, `TODO.md`, and commit bodies,
+  each after a look at the rules that already shape it.
+- First trial: the three doc comments rewritten at **feat: vc-x1-template is removed**, `table_known`,
+  the unknown-table bullet of `validate_file`, and `validate_reports_unknown_tables`.
+
+### docs: convert the doc comments to plain English
+
+(wink + agent, 2026-12-16) Existing file and doc comments are in the packed style that **docs: plain
+English becomes a rule** replaces. New text follows the rule from the day it lands, and the old text
+is converted here.
+
+- One cycle per area, so each diff stays small enough to read: `src/check/` and `src/config_*`
+  first, where the most recent text is, then the rest of `src/`, `xtask/`, and `build.rs`.
+- Doc-only, so a rung is reviewed by reading its diff, with no behaviour to test.
+- The rewriting is mechanical enough for a subagent given the rule's definition, with wink
+  reviewing each rung's diff.
+- Waits for the rule's cycle, so the conversions follow the definition that landed.
 
 ### Every command finds the repos from the configs, and none assumes nesting
 
@@ -3245,8 +3316,9 @@ io_uring interface.
   project name one key rather than a `sed`.
 - What it retires: the template repos beside vc-x1, `vc-x1-template`, `vc-x1-template-2`,
   `vc-x1-work-repo-template`, `vc-x1-bot-repo-template`, and `vc-x1-codex-template`, each on wink's
-  go after checking which siblings name it, and `[family] template`, today the default source of
-  `agent-files copy` and `diff`, which needs another default.
+  go after checking which siblings name it. vc-x1 names none of them since **feat: vc-x1-template
+  is removed**, and `[family] template` left at **feat: the family leaves the committed config**,
+  `agent-files copy` and `diff` taking a DIR or `[agent-files.*] dir`.
 
 ### validate takes any profile
 

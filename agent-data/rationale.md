@@ -936,6 +936,13 @@ records, while the rule outlives it.
 can pick it up as a known fact when it is not. Measured versus inferred is a distinction worth
 keeping visible in the written record.
 
+### Plain English
+
+**The shape rules say nothing about how a sentence reads** (wink, 2026-12-16), and followed alone
+they pack clauses together with commas and drop verbs, which keeps one fact per line and loses the
+reader. A doc comment is read by someone new to the code, so it is where plain English pays first,
+and it is tried here before it is proposed.
+
 ### Plain synopsis after technical explanations
 
 **The technical form is precise but easy to misread**, and the plain form catches misunderstandings

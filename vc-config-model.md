@@ -101,7 +101,7 @@ custom = false
 ## [agent-files.copy]
 
 dir: Default DIR for agent-files copy: a directory holding a copy of the set
-  - example: "../vc-x1-template/work"
+  - example: "../iiac-perf"
   - reference: [agent-files.copy.dir](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filescopydir)
 
 custom: Default for agent-files copy --custom: copy custom.md with the rest of the set
@@ -110,7 +110,7 @@ custom: Default for agent-files copy --custom: copy custom.md with the rest of t
 
 ```toml
 [agent-files.copy]
-# dir = "../vc-x1-template/work"
+# dir = "../iiac-perf"
 custom = false
 ```
 
