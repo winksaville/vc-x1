@@ -776,11 +776,11 @@ work = \".\"
 agent = \".claude\"
 ```
 
-The family
-- member [[3]]
+The session
+- items [[3]]
 ```toml
-[family]
-member = \"x\"
+[agent-session]
+items = \"user\"
 ```
 
 # References
@@ -811,7 +811,7 @@ member = \"x\"
     fn validate_resolves_key_sections_against_the_schema() {
         let good = INHERITED
             .replace("#reposbot", "#reposagent")
-            .replace("- member [[3]]\n", "- member\n");
+            .replace("- items [[3]]\n", "- items\n");
         let path = config_file("config-links-good", &good);
         let findings = validate_file(&path, "config", in_any, false)
             .expect("validate")
@@ -950,17 +950,15 @@ member = \"x\"
         assert_eq!(findings, 1);
     }
 
-    /// A `[family]` key on the agent side is unknown there (work-side
-    /// only), and a `str-list` key holding a scalar is a finding by
-    /// shape, not just by name.
+    /// The removed `[family]` is unknown keys, one finding each, as any
+    /// key the schema does not hold is.
     #[test]
-    fn validate_flags_family_on_agent_side_and_bad_list() {
+    fn validate_flags_family_as_unknown_keys() {
         let fx = Fixture::new("config-validate-family");
         append(
             &fx.work.join(VC_CONFIG_MD),
-            "\n[family]\nmember = \"x\"\n\n[validate]\nfast = \"cargo test\"\n",
+            "\n[family]\nmember = \"x\"\ntemplate = \"../t\"\n",
         );
-        append(&fx.bot.join(VC_CONFIG_MD), "\n[family]\nmember = \"x\"\n");
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work, Side::Bot])),
             user: false,
@@ -968,7 +966,7 @@ member = \"x\"
         let findings = validate(&params, Some(&fx.work))
             .expect("validate")
             .findings;
-        assert_eq!(findings, 2, "the bad list on work, the family key on agent");
+        assert_eq!(findings, 2, "family.member and family.template");
     }
 
     /// The agent-files tables validate as work-side keys, and a

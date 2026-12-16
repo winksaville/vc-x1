@@ -325,7 +325,7 @@ fn config_generated_toml_parses_to_active_keys_only() {
 }
 
 /// No table header is emitted without a key under it, a table of
-/// commented keys (`[family]`, `[version]`) included.
+/// commented keys (`[xtask]`, `[version]`) included.
 #[test]
 fn config_generated_has_no_empty_table() {
     let rendered = render_vc_config(
@@ -757,7 +757,7 @@ fn state_refuses_what_no_state_describes() {
 
     // A repo whose config has no work side.
     std::fs::create_dir(d.0.join(".jj")).unwrap();
-    d.config("[family]\nmember = \"x\"\n");
+    d.config("[xtask]\ndir = \"x\"\n");
     let err = detect_target_state(&d.0).unwrap_err().to_string();
     assert!(err.contains("repos.work"), "{err}");
 }
@@ -1736,13 +1736,13 @@ fn add_agent_keys_shapes() {
     );
     // A key commented out elsewhere, or in the user's words, is no
     // line to set.
-    let toml = "[repos]\nwork = \".\"\n# agent = \"a\" was tried\n\n[family]\n# agent = \"f\"\n";
+    let toml = "[repos]\nwork = \".\"\n# agent = \"a\" was tried\n\n[xtask]\n# agent = \"f\"\n";
     assert_eq!(
         add_agent_keys(toml, false, ".s", "p.s").unwrap(),
         "[repos]\nwork = \".\"\nagent = \".s\"\n\n[remote]\nagent-repo = \"p.s\"\n\
-         # agent = \"a\" was tried\n\n[family]\n# agent = \"f\"\n"
+         # agent = \"a\" was tried\n\n[xtask]\n# agent = \"f\"\n"
     );
-    let err = add_agent_keys("[family]\nmember = \"x\"\n", false, ".s", "p.s").unwrap_err();
+    let err = add_agent_keys("[xtask]\ndir = \"x\"\n", false, ".s", "p.s").unwrap_err();
     assert!(err.contains("[repos]"), "{err}");
     // A fence's TOML is read, and prose that looks like a table is not.
     let md = "Prose [repos] here.\n\n```toml\n[repos]\nwork = \".\"\n```\n";

@@ -17,8 +17,8 @@
 //!   work directory's name: the work remote, the agent remote, and an
 //!   agent directory outside the work-repo, each the base or the base
 //!   plus a suffix, become NEW plus the same suffix. A name that is
-//!   neither is its own, kept and listed, as are the family's names for
-//!   the workspace. The symlink is made for the new root.
+//!   neither is its own, kept and listed. The symlink is made for the
+//!   new root.
 //! - Everything that would stop it is found before anything changes,
 //!   and the plan is printed first, `--dry-run` stopping there.
 
@@ -744,15 +744,6 @@ fn plan_whole(
     } else {
         None
     };
-
-    if let Some(cfg) = crate::config_md::load(&root)?
-        && let Some(member) = crate::toml_simple::toml_get(&cfg.map, "family.member")
-    {
-        kept.push(format!(
-            "[family] member '{member}', the family's name for it, and the other members' \
-             configs naming it"
-        ));
-    }
 
     Ok(Plan {
         agent: false,

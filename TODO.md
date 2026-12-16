@@ -275,6 +275,48 @@ no family at all.
   `agent-files diff` and `copy` for `template`, and a "kept" note of `repo rename` for `member`,
   whose section names an `agent-data/messaging.md` that is gone. `messages` is in no schema.
 
+- `family.member` and `family.template` leave `vc-config.md`, so the schema and the model hold no
+  `[family]`, and the work config's table goes.
+- `agent-files diff` and `copy` take their directory from the operand or `[agent-files.*] dir`, the
+  `family.template` fallback gone, and with neither the error names the key.
+- A config still holding `[family]` gets an unknown-key finding for each key, as any key the schema
+  does not hold does, and no retired-table entry, the schema's history in **feat: config update
+  brings a config up to date** being where a removal is recorded (wink, 2026-12-16). No template is
+  built in, a copy of the set being any adopter's, so the README's config tables keep no `[family]`
+  bullet.
+- `repo rename` no longer lists the family's name for the workspace as kept.
+- `custom.md` is already outside the set, as the second bullet asks, since v0.3.0: `size` leaves it
+  out, and `diff` and `copy` take it under `-c` and `agent-files.*.custom`. We think `size`
+  counting it, the bullet's "a local file in the set's total", is not wanted, and it is left as is.
+- The family's move to `../vc-x1-family` is done outside this repo, and the two entries naming
+  `[family] messages` now say where the messages repo is found instead.
+- Refusing a config that still holds `[family]` waits for `config update`, which the fix-it names.
+
+##### feat: report unknown tables
+
+`config check` reads a config as a flat list of keys, so a table header with no key under it, all
+its keys commented, is never seen, and a typo such as `[agent-sesion]` passes until a key is
+uncommented (wink, 2026-12-16).
+
+- The reader keeps each fence's table headers, and `config check` reports a header no schema key
+  is under as `unknown table [name]`, one finding, a dynamic table's placeholder matching any
+  segment, `[account.<name>.repo]` for one.
+- A table whose keys are already unknown is not reported twice.
+
+##### feat: vc-x1-template is removed
+
+`vc-x1-template` is no template the tool knows, only a copy of the set wink kept, and vc-x1 still
+names it: the README's `agent-files` examples and config example, `agent-files.copy.dir`'s example
+in `vc-config.md` and so the model, and the `jj-tips.md` pointer under the README's further reading
+(wink, 2026-12-16).
+
+- The examples name an adopter's copy, `../iiac-perf`, and "the payload" goes from the
+  `agent-files` text.
+- `jj-tips.md`, the one thing the README reads from it, moves or its pointer goes.
+- The Todo entry **vc-dr-apply.sh applies vc-x1's rules to a dual workspace**'s "What it retires"
+  bullet is updated, its `[family] template` already gone.
+- Removing the repo itself, `../vc-x1-template` and its remote, is wink's, outside this repo.
+
 ##### fix: agent-files diff and copy take positionals
 
 `agent-files diff [A] [B]` and `copy [SRC] [DST]`, as their help already says, with
@@ -319,6 +361,11 @@ io-uring-x1, and 6 in the template.
   or table stays listed with what replaced it. A rename is then one edit to the schema, which
   `check config` reports and `config update` applies, each finding naming the command. The table in
   `src/check/config.rs` and the renames in `src/legacy_vc_config.rs` move there.
+  - `[family]`, removed at **feat: the family leaves the committed config**, is recorded there too.
+    Until then a config holding it gets one unknown-key finding per key, with no word of what
+    replaced it, and the retired tables, `[validate]`, `[build]`, `[install]`, and `[profile.*]`,
+    leave the hard-coded list for the same history, so `config check` names any removed key's
+    version and `config update` from the schema alone (wink, 2026-12-16).
 - Retired items and references are kept until the next major version, and then may be removed (wink,
   2026-12-12). A config's links open the latest `vc-config.md`, which may be newer than the `vc-x1`
   that wrote them, so until then a link still opens its section.
@@ -4071,6 +4118,10 @@ config names the repo, `[family] messages`, so `sync` could fetch it beside the 
 - `custom.md`'s Fetch sub-bullet shrinks to reading what is pending, the fetch being `sync`'s, a
   change to the project layer in the same cycle.
 - The README's guards stay the session's: `sync` only fetches, and a fetch takes no ownership.
+- (2026-12-16) `[family]` left the config at **feat: the family leaves the committed config**, and
+  `[family] messages` with it, so the repo is found as [Durable messaging between
+  projects](#durable-messaging-between-projects) has it, its URL in `CONTRIBUTING.md > ## Agents`
+  and its clone in `tmp-durable/`.
 
 ### sync --undo takes back the last sync
 
@@ -4307,6 +4358,11 @@ take wrote and a batch never crosses threads. Found at **chore: update vc-x1-mes
 v0.3.2**, asking what a batch across threads is titled, and **chore: update vc-x1-messages to
 v0.3.3** answered it, the ids of the threads the commit touches, so the tool titles by that rule
 and its own question is whether it commits at each release. Its own cycle, multi-step, and next.
+
+- (2026-12-16) `[family]` left the config at **feat: the family leaves the committed config**, and
+  `[family] messages` with it, so the repo is found as [Durable messaging between
+  projects](#durable-messaging-between-projects) has it, its URL in `CONTRIBUTING.md > ## Agents`
+  and its clone in `tmp-durable/`.
 
 ### sync clones a declared but absent agent-repo
 

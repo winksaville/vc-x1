@@ -12,8 +12,8 @@
 //! The filter itself is [`crate::md_fence`], which build.rs shares
 //! to parse the `vc-config.md` schema prototype in the same format.
 //!
-//! `.vc-config.toml` remains a valid carrier through the family's
-//! migration window, and a side holding both carriers is an error.
+//! `.vc-config.toml` remains a valid carrier through the migration
+//! window, and a side holding both carriers is an error.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

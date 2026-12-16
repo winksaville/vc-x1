@@ -27,7 +27,7 @@ use crate::file_set;
 #[derive(Args, Debug)]
 pub struct CopyArgs {
     /// The directory to copy the set from [default:
-    /// agent-files.copy.dir, else family.template, else an error]
+    /// agent-files.copy.dir, else an error]
     #[arg(long = "from", value_name = "DIR")]
     pub src: Option<PathBuf>,
 
@@ -154,16 +154,11 @@ impl CopyArgs {
             Some(r) => super::config_at(r)?,
             None => super::WorkspaceAgentFiles::default(),
         };
-        let template = match &root {
-            Some(r) => diff::family_template(r)?,
-            None => None,
-        };
         let src = diff::resolve_set_dir(
             root.as_deref(),
             self.src.as_deref(),
             "agent-files.copy.dir",
             cfg.copy.dir.as_deref(),
-            template.as_deref(),
         )?;
         let dst = diff::resolve_here(root.as_deref(), self.dst.as_deref())?;
         let custom = diff::resolve_custom(

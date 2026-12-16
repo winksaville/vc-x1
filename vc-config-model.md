@@ -82,22 +82,6 @@ result-lines = 10
 col-width = 68
 ```
 
-## [family]
-
-member: This repo's member name in its agent-file family
-  - example: "vc-x1"
-  - reference: [family.member](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#familymember)
-
-template: Path to the family's template payload, the directory holding the pinned agent-files
-  - example: "../vc-x1-template/work"
-  - reference: [family.template](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#familytemplate)
-
-```toml
-[family]
-# member = "vc-x1"
-# template = "../vc-x1-template/work"
-```
-
 ## [agent-files.diff]
 
 dir: Default DIR for agent-files diff: a directory holding a copy of the set

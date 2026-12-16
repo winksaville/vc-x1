@@ -4,8 +4,7 @@
 //! - `DiffArgs`: clap surface, the `A` and `B` operands and the
 //!   `-c`/`--custom` / `--no-custom` pair.
 //! - `resolve_set_dir`: `A` as given, else the command's `dir`
-//!   key, else `family.template`, relative paths against the
-//!   config file's directory. `B` as given, else the workspace
+//!   key, relative to the config file's directory. `B` as given, else the workspace
 //!   around the current directory. Shared with `copy`, where the
 //!   same pair is its source and destination.
 //! - `resolve_custom`: the flag, else the command's `custom` key,
@@ -37,7 +36,7 @@ pub const AGENT_DATA: &str = "agent-data";
 #[derive(Args, Debug)]
 pub struct DiffArgs {
     /// A directory holding a copy of the set [default:
-    /// agent-files.diff.dir, else family.template, else an error]
+    /// agent-files.diff.dir, else an error]
     #[arg(long = "from", value_name = "DIR")]
     pub a: Option<PathBuf>,
 
@@ -87,7 +86,6 @@ impl State {
 pub enum DirSource {
     Operand,
     ConfigKey(&'static str),
-    FamilyTemplate,
     Workspace,
 }
 
@@ -96,7 +94,6 @@ impl std::fmt::Display for DirSource {
         match self {
             DirSource::Operand => write!(f, "the operand"),
             DirSource::ConfigKey(k) => write!(f, "{k}"),
-            DirSource::FamilyTemplate => write!(f, "family.template"),
             DirSource::Workspace => write!(f, "this workspace"),
         }
     }
@@ -129,17 +126,15 @@ impl SetDir {
 }
 
 /// The first set directory, `A` for diff and the source for copy:
-/// the operand as given, else the command's `dir` key, else
-/// `family.template`, the config values relative to `root`, the
-/// config file's directory, which is only needed when the operand
-/// is absent. An error names the three when none is set, and the
-/// path when the directory is missing.
+/// the operand as given, else the command's `dir` key, relative to
+/// `root`, the config file's directory, which is only needed when
+/// the operand is absent. An error names the key when neither is
+/// set, and the path when the directory is missing.
 pub fn resolve_set_dir(
     root: Option<&Path>,
     operand: Option<&Path>,
     key: &'static str,
     key_value: Option<&str>,
-    template: Option<&str>,
 ) -> Result<SetDir, Box<dyn std::error::Error>> {
     if let Some(p) = operand {
         return SetDir::new(p.to_path_buf(), p.display().to_string(), DirSource::Operand);
@@ -151,17 +146,8 @@ pub fn resolve_set_dir(
             v.to_string(),
             DirSource::ConfigKey(key),
         )
-    } else if let Some(t) = template {
-        SetDir::new(
-            common::resolve_repo_path(root, t),
-            t.to_string(),
-            DirSource::FamilyTemplate,
-        )
     } else {
-        Err(
-            format!("no set directory: give one, or set {key} or family.template in the config")
-                .into(),
-        )
+        Err(format!("no set directory: give one, or set {key} in the config").into())
     }
 }
 
@@ -180,12 +166,6 @@ pub fn resolve_here(
         root.display().to_string(),
         DirSource::Workspace,
     )
-}
-
-/// The `family.template` value of the config at `root`, if any.
-pub fn family_template(root: &Path) -> Result<Option<String>, Box<dyn std::error::Error>> {
-    Ok(crate::config_md::load(root)?
-        .and_then(|c| crate::toml_simple::toml_get(&c.map, "family.template").cloned()))
 }
 
 /// The custom.md choice: the flags, else the config key, else the
@@ -269,16 +249,11 @@ impl DiffArgs {
             Some(r) => super::config_at(r)?,
             None => super::WorkspaceAgentFiles::default(),
         };
-        let template = match &root {
-            Some(r) => family_template(r)?,
-            None => None,
-        };
         let a = resolve_set_dir(
             root.as_deref(),
             self.a.as_deref(),
             "agent-files.diff.dir",
             cfg.diff.dir.as_deref(),
-            template.as_deref(),
         )?;
         let b = resolve_here(root.as_deref(), self.b.as_deref())?;
         let custom = resolve_custom(
@@ -355,8 +330,8 @@ mod tests {
         assert!(resolve_custom(false, false, None, true));
     }
 
-    /// A: operand, then the key, then family.template, each
-    /// relative to the config's directory, needing no workspace
+    /// A: operand, then the key, relative to the config's
+    /// directory, needing no workspace
     /// when given. B: operand, else the workspace. Clear errors with
     /// none, with no workspace, and with a path that is not a
     /// directory.
@@ -364,30 +339,24 @@ mod tests {
     fn set_dir_resolution_order() {
         let root = set_dir("root", &[]);
         let peer = set_dir("peer", &[]);
-        let tpl = set_dir("tpl", &[]);
         let key = "agent-files.diff.dir";
-        let d = resolve_set_dir(None, Some(&peer), key, Some("../nope"), None).unwrap();
+        let d = resolve_set_dir(None, Some(&peer), key, Some("../nope")).unwrap();
         assert_eq!(d.path, peer);
         assert_eq!(d.shown, peer.display().to_string());
         assert_eq!(d.source, DirSource::Operand);
         let rel = format!("../{}", peer.file_name().unwrap().to_str().unwrap());
-        let d = resolve_set_dir(Some(&root), None, key, Some(&rel), Some("../x")).unwrap();
+        let d = resolve_set_dir(Some(&root), None, key, Some(&rel)).unwrap();
         assert_eq!(d.path.canonicalize().unwrap(), peer.canonicalize().unwrap());
         assert_eq!(d.shown, rel);
         assert_eq!(d.source, DirSource::ConfigKey(key));
-        let rel = format!("../{}", tpl.file_name().unwrap().to_str().unwrap());
-        let d = resolve_set_dir(Some(&root), None, key, None, Some(&rel)).unwrap();
-        assert_eq!(d.path.canonicalize().unwrap(), tpl.canonicalize().unwrap());
-        assert_eq!(d.source, DirSource::FamilyTemplate);
-        let err = resolve_set_dir(Some(&root), None, key, None, None).unwrap_err();
-        assert!(err.to_string().contains("family.template"), "{err}");
-        let err = resolve_set_dir(None, None, key, Some(&rel), None).unwrap_err();
+        let err = resolve_set_dir(Some(&root), None, key, None).unwrap_err();
+        assert!(err.to_string().contains(key), "{err}");
+        let err = resolve_set_dir(None, None, key, Some(&rel)).unwrap_err();
         assert!(
             err.to_string().contains("not in a vc-x1 workspace"),
             "{err}"
         );
-        let err =
-            resolve_set_dir(Some(&root), None, key, Some("../missing-dir"), None).unwrap_err();
+        let err = resolve_set_dir(Some(&root), None, key, Some("../missing-dir")).unwrap_err();
         assert!(err.to_string().contains("not a directory"), "{err}");
         let h = resolve_here(Some(&root), None).unwrap();
         assert_eq!((h.path, h.source), (root.clone(), DirSource::Workspace));

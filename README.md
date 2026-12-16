@@ -711,12 +711,12 @@ workspace or in one without the file.
 `differs`, `only in A`, or `only in B`, then `N of M differ`. It answers whether a re-sync is a
 copy, and its exit status is non-zero when anything differs, as `diff`'s is. `custom.md` is
 reported as the project layer and not compared unless `-c`/`--custom` compares it like the rest,
-for a family whose project layers are meant to be identical, and `--no-custom` overrides a config
+for adopters whose project layers are meant to be identical, and `--no-custom` overrides a config
 that says so.
 
-`A` is `--from`, else the config's `agent-files.diff.dir`, else `family.template`, the config
-values relative to the config file's directory. `B` is `--to`, else this workspace. So a bare
-`diff` compares the payload against this workspace, `--from` alone compares that copy against
+`A` is `--from`, else the config's `agent-files.diff.dir`, relative to the config file's
+directory. `B` is `--to`, else this workspace. So a bare `diff` compares the key's copy against
+this workspace, `--from` alone compares that copy against
 this workspace, and both compare any two copies from anywhere, no workspace needed. The header
 line says where each came from, and a missing or non-directory operand is an error naming what to
 set.
@@ -724,9 +724,8 @@ set.
 `agent-files copy [--from SRC] [--to DST]` makes the set in `DST` a byte copy of the one in `SRC`: it copies
 what differs or exists only in `SRC`, deletes what exists only in `DST` under `agent-data/`,
 never touches `TODO.md`, and copies `custom.md` only with `-c`/`--custom`. The operands resolve
-as `diff`'s do: `SRC` is `--from`, else `agent-files.copy.dir`, else `family.template`, and
-`DST` is `--to`, else this workspace. So a bare `copy` re-syncs this workspace from the
-payload, and both copy between any two directories, which is how a maintainer folds an
+as `diff`'s do: `SRC` is `--from`, else `agent-files.copy.dir`, and `DST` is `--to`, else this
+workspace. So a bare `copy` re-syncs this workspace from the key's copy, and both copy between any two directories, which is how a maintainer folds an
 adopter's set into the payload. It prints its source and destination and each step first,
 refuses a `DST` whose jj working copy already changes a set file, so the copy's changes are the
 only ones there, and leaves the result uncommitted: `jj diff` there is the review, and the
@@ -764,7 +763,7 @@ vc-x1 agent-files size --no-dry-run                # slide the table
 ```
 
 ```
-agent-files copy: from ../vc-x1-template/work (family.template) into /home/me/proj (this workspace)
+agent-files copy: from ../vc-x1-template/work (agent-files.copy.dir) into /home/me/proj (this workspace)
 copy   AGENTS.md
 copy   agent-data/notes.md
 delete agent-data/agent-files-v0.1.0
@@ -785,7 +784,7 @@ re-run with --no-dry-run to add column v0.2.6
 ```
 
 ```
-agent-files diff: ../vc-x1-template/work (family.template) against /home/me/proj (this workspace)
+agent-files diff: ../vc-x1-template/work (agent-files.diff.dir) against /home/me/proj (this workspace)
 AGENTS.md                       differs
 agent-data/agent-files-v0.1.0   only in /home/me/proj
 agent-data/code.md              same
@@ -1518,8 +1517,6 @@ A work-side `.vc-config.md` holds these tables, each optional but `[repos]`:
     remote, so the two repos are siblings in one namespace.
   - An absent key means a name derived from `repos.agent`'s last component: a dot-led one is
     appended to the work repo's name (`.claude` gives `<name>.claude`), any other is used whole.
-- `[family]` (0.80.0): the agent-file family this repo belongs to, which was prose in the project
-  layer before.
 - `[validate]` (0.80.0), `[build]` and `[install]` (0.85.7), and `[profile.<name>]` (0.85.15): the
   work's validation, build, and install, which vc-x1's `validate`, `build`, `run`, and `install`
   ran. Deprecated at 0.85.25, the tasks being the project's own `cargo xtask`, and retired at
@@ -1555,18 +1552,12 @@ agent-repo = "vc-x1.claude"       # the agent repo's name on its remote
 ```
 
 ```toml
-[family]
-member = "vc-x1"                  # this repo's name in the family
-template = "../vc-x1-template/work"  # the payload directory holding the pinned agent-files
-```
-
-```toml
 [agent-files.diff]
-dir = "../iiac-perf"              # default DIR for agent-files diff, else family.template
+dir = "../iiac-perf"              # default DIR for agent-files diff
 custom = true                     # compare custom.md too, as -c/--custom would
 
 [agent-files.copy]
-dir = "../vc-x1-template/work"    # default DIR for agent-files copy, else family.template
+dir = "../vc-x1-template/work"    # default DIR for agent-files copy
 custom = false                    # never copy custom.md unless -c/--custom
 ```
 
@@ -1578,9 +1569,9 @@ dir = "../vc-x1"                  # default --from for xtask copy and diff
 
 The `custom` keys are `bool` keys, a bare `true` or `false`: `config check` reports a quoted
 or other value as a finding by shape, and the commands refuse a config that holds one. A `dir`
-is relative to the config file's directory, and absent, the command falls back to
-`family.template`. The flags win over the table for one run: `-c`/`--custom` turns custom.md
-on, `--no-custom` turns it off, and a `DIR` operand replaces `dir`.
+is relative to the config file's directory, and absent, the command asks for a `DIR`. The flags
+win over the table for one run: `-c`/`--custom` turns custom.md on, `--no-custom` turns it off, and
+a `DIR` operand replaces `dir`.
 
 `config check` checks the tables' keys and shapes, and `config default -s work` prints a work config
 with every key at its default:
@@ -2011,7 +2002,7 @@ vc-x1 repo rename ~/tmp/my-test --remote my-test.work
   `--local` commits and pushes nothing.
 - What stops it, before anything changes: uncommitted work or commits no remote bookmark reaches, a
   new directory, bare repo, GitHub name, or symlink already taken, a name GitHub would change, and
-  an `origin` it cannot rename. The family's names for the workspace are listed as kept.
+  an `origin` it cannot rename.
 - The order is the remotes first, so a refusal there leaves the machine as it was, then the URLs,
   the configs, the directories, and the symlink, then the commit. A run stopped after a GitHub
   rename is run again: the plan says which repo GitHub has under the new name already, and goes on.
@@ -2762,9 +2753,9 @@ repeats:
 - The [jj docs](https://docs.jj-vcs.dev/latest/) and
   [Steve Klabnik's Jujutsu tutorial](https://steveklabnik.github.io/jujutsu-tutorial/): the
   maintained tutorials, and generic jj pedagogy lives upstream, not in this repo.
-- `jj-tips.md` in the template repository (path recorded in custom.md): the family's worked
-  tutorial with terminal transcripts, e.g. why `jj log` shows fewer commits than `gitk --all`
-  and how force-pushes look in jj.
+- `jj-tips.md` in the template repository (path recorded in custom.md): a worked tutorial with
+  terminal transcripts, e.g. why `jj log` shows fewer commits than `gitk --all` and how
+  force-pushes look in jj.
 - [Read a change in gitk at full context](agent-data/jj.md#read-a-change-in-gitk-at-full-context):
   what gitk's New version, Old version and Diff views each show once the context is raised past
   the longest file, and how to read a whole range that way.

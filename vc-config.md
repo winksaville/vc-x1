@@ -59,7 +59,7 @@ reference-base = "https://github.com/winksaville/vc-x1"
 The `agent-session.*` and `config.*` keys resolve git-style, most specific wins: CLI flag, then the workspace
 instance config, then the user config (`~/.config/vc-x1/config.toml`), then the built-in default.
 The other keys live in a single home each: `default.*`, `repo.*`, and `account.*` in the user
-config, `repos.*` in the workspace configs, and `family.*` and `validate.*` in the work side's
+config, `repos.*` in the workspace configs, and `agent-files.*` and `version.*` in the work side's
 config alone.
 
 ## default.account
@@ -308,43 +308,11 @@ used-by = "repo rename, which appends the URL it leaves, and check desc, reading
 example = ["https://github.com/owner/myproject.claude"]
 ```
 
-## family.member
-
-This repo's name as a member of an agent-file family: the name its sibling repos know it by.
-Environment rather than instruction, which is why it lives here and not in the project layer. Work
-side only: the family is a property of the project, and the agent side carries no copy.
-
-```toml
-[family.member]
-homes = ["workspace-code"]
-kind = "str"
-doc = "This repo's member name in its agent-file family"
-used-by = "the acquaint check and replies (agent-data/messaging.md)"
-example = "vc-x1"
-```
-
-## family.template
-
-Path to the family's template payload, the directory holding the pinned agent-files, AGENTS.md
-and `agent-data/`, relative to the config file's directory. A template repository that keeps its
-payload in a subdirectory is named down to it, `../vc-x1-template/work`. A member's diff against
-it is that member's proposal set, and `agent-files diff` and `copy` use it when they are given no
-directory of their own.
-
-```toml
-[family.template]
-homes = ["workspace-code"]
-kind = "str"
-doc = "Path to the family's template payload, the directory holding the pinned agent-files"
-used-by = "agent-files diff and copy, their default DIR"
-example = "../vc-x1-template/work"
-```
-
 ## agent-files.diff.dir
 
 The directory `vc-x1 agent-files diff` compares against when no `DIR` operand is given: a
 directory holding a copy of the set, AGENTS.md and `agent-data/`, relative to the config file's
-directory. Absent, the command compares against `family.template`.
+directory. Absent, the command asks for one.
 
 ```toml
 [agent-files.diff.dir]
@@ -357,7 +325,7 @@ example = "../iiac-perf"
 
 ## agent-files.diff.custom
 
-Whether `vc-x1 agent-files diff` compares custom.md like the rest of the set, for a family whose
+Whether `vc-x1 agent-files diff` compares custom.md like the rest of the set, for adopters whose
 project layers are meant to be identical. The `-c`/`--custom` flag turns it on for one run and
 `--no-custom` turns it off.
 
@@ -373,8 +341,8 @@ default = false
 ## agent-files.copy.dir
 
 The directory `vc-x1 agent-files copy` copies from when no `DIR` operand is given: a directory
-holding a copy of the set, relative to the config file's directory. Absent, the command copies
-from `family.template`.
+holding a copy of the set, relative to the config file's directory. Absent, the command asks for
+one.
 
 ```toml
 [agent-files.copy.dir]

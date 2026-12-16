@@ -248,8 +248,8 @@ pub enum AgentFilesCommand {
         agent-data/, one line per file: same, differs, only in A, or\n\
         only in B. custom.md is reported as the project layer unless\n\
         -c/--custom compares it. A defaults to the config's\n\
-        agent-files.diff.dir, else family.template, relative to the\n\
-        config file's directory, and B to this workspace.\n\n\
+        agent-files.diff.dir, relative to the config file's directory,\n\
+        and B to this workspace.\n\n\
         With one operand it is A, and B is this workspace: `diff ../x`\n\
         compares ../x against here. Give both to compare the other way,\n\
         or two copies from anywhere. Exits non-zero when anything\n\
@@ -262,8 +262,7 @@ pub enum AgentFilesCommand {
         long_about = "Copy the set in SRC over the one in DST: AGENTS.md and\n\
         agent-data/, deletions included, never TODO.md, and custom.md\n\
         only with -c/--custom. SRC defaults to the config's\n\
-        agent-files.copy.dir, else family.template, and DST to this\n\
-        workspace.\n\n\
+        agent-files.copy.dir, and DST to this workspace.\n\n\
         With one operand it is SRC, and DST is this workspace: `copy\n\
         ../x` copies from ../x into here. Give both to send this\n\
         workspace's set somewhere, `copy . ../x`. Prints both ends and\n\
