@@ -46,8 +46,6 @@ use std::path::{Path, PathBuf};
 
 use log::debug;
 
-use crate::toml_simple;
-
 /// Per-account configuration.
 ///
 /// - `repo_default`: `[account.<name>.repo].default`, the
@@ -199,7 +197,7 @@ pub fn load() -> Result<UserConfig, Box<dyn std::error::Error>> {
 /// Load the user config from an explicit path.
 ///
 /// - Missing file -> empty `UserConfig`.
-/// - Malformed file -> fatal error (propagated from `toml_simple`).
+/// - Malformed file -> fatal error (propagated from the loader).
 /// - Unknown sections / keys are silently ignored
 ///   (forward-compatible with future schema additions).
 pub fn load_from(path: &Path) -> Result<UserConfig, Box<dyn std::error::Error>> {
@@ -211,7 +209,7 @@ pub fn load_from(path: &Path) -> Result<UserConfig, Box<dyn std::error::Error>> 
         return Ok(UserConfig::default());
     }
     debug!("config: loading from {}", path.display());
-    let map = toml_simple::toml_load(path)?;
+    let map = crate::config_md::load_file(path)?;
 
     let mut cfg = UserConfig {
         default_account: map.get("default.account").cloned(),

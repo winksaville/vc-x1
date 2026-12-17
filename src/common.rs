@@ -779,13 +779,9 @@ pub fn resolve_repo_path(cfg_dir: &Path, value: &str) -> PathBuf {
 /// True when `dir` is a workspace's bot repo.
 ///
 /// Side detection is by *self-resolution*: `dir` is the bot side
-/// iff its own instance config's `repos.agent` resolves
+/// iff its own instance config's `repos.agent-dir` resolves
 /// (file-relative) back to `dir` itself: the entry that names the
-/// config's own directory names the side. Falls back to the
-/// legacy location rule ([`legacy_is_bot_dir`]) so read-only
-/// surfaces that bypass the resolvers' legacy rejection (explicit
-/// `--other-repo` paths in check desc / fix-desc) still see a
-/// legacy bot dir as the bot side. Paths are canonicalized so
+/// config's own directory names the side. Paths are canonicalized so
 /// relative forms and symlinked tempdirs compare correctly, and
 /// anything unreadable is "not the bot side".
 pub fn is_bot_dir(dir: &Path) -> bool {
@@ -793,49 +789,39 @@ pub fn is_bot_dir(dir: &Path) -> bool {
         return false;
     };
     if let Ok(Some(cfg)) = crate::config_md::load(&dir)
-        && let Some(bot) = toml_simple::toml_get(&cfg.map, "repos.agent").filter(|v| !v.is_empty())
+        && let Some(bot) =
+            toml_simple::toml_get(&cfg.map, "repos.agent-dir").filter(|v| !v.is_empty())
     {
         return resolve_repo_path(&dir, bot)
             .canonicalize()
             .is_ok_and(|p| p == dir);
     }
-    crate::legacy_vc_config::is_bot_dir(&dir)
+    false
 }
 
 /// Walk up from `start` to find the workspace root (the work repo).
 ///
 /// The nearest ancestor with an instance config (either carrier,
-/// see [`crate::config_md`]) decides: its `repos.work`, resolved
+/// see [`crate::config_md`]) decides: its `repos.work-dir`, resolved
 /// file-relative, *is* the root: the walk finding the bot repo's
-/// config first still lands on the work repo (its `work` points
+/// config first still lands on the work repo (its `work-dir` points
 /// there), so the two sides need no nesting assumption. Returns
 /// `None` if no config is found up to the filesystem root: the
 /// caller is in a "plain old repo" (POR) with no vc-x1 workspace
 /// metadata.
 ///
-/// Legacy roots (the 0.75.x root-anchored `[workspace] work`
-/// schema and the pre-0.75.0 `path = "/"` schema) are still
-/// *found* (pointed at the work side via the legacy location
-/// rule), so the resolvers can reject them with a fix-it message
-/// via `reject_legacy_config` instead of silently degrading the
-/// workspace to POR.
+/// A config in an older form is found too, since the loader reads it
+/// in today's ([`crate::config_renames`]).
 pub fn find_workspace_root_from(start: &Path) -> Option<PathBuf> {
     let mut cur = start.to_path_buf();
     loop {
         match crate::config_md::load(&cur) {
             Ok(Some(cfg)) => {
-                if let Some(work) = toml_simple::toml_get(&cfg.map, "repos.work") {
+                if let Some(work) = toml_simple::toml_get(&cfg.map, "repos.work-dir") {
                     let resolved = resolve_repo_path(&cur, work);
                     // OK: a declared-but-missing work dir surfaces at
                     // the resolvers' coherence checks, not here.
                     return Some(resolved.canonicalize().unwrap_or(resolved));
-                }
-                if crate::legacy_vc_config::is_root_marker(&cfg.map) {
-                    return if crate::legacy_vc_config::is_bot_dir(&cur) {
-                        cur.parent().map(Path::to_path_buf)
-                    } else {
-                        Some(cur)
-                    };
                 }
             }
             // A present-but-unloadable config (both carriers on one
@@ -849,32 +835,21 @@ pub fn find_workspace_root_from(start: &Path) -> Option<PathBuf> {
     }
 }
 
-/// Error fast on a legacy instance-config schema, or on a config
-/// that fails to load at all (both carriers present, a bad fence).
+/// Error fast on a config that fails to load (both carriers present, a
+/// bad fence, a key set twice) or that has an empty `repos.work-dir`,
+/// which every reader would silently misresolve.
 ///
-/// The topology readers treat unknown keys as absent, which would
-/// silently degrade a dual workspace to single-repo, so every
-/// resolver calls this first and fails with the
-/// [`legacy_vc_config::reject`](crate::legacy_vc_config::reject)
-/// rewrite instead. A config with both a `[repos]` registry and
-/// stray legacy keys passes (the registry drives behavior, and
-/// `config check` flags the strays). Also rejects an empty
-/// `repos.work`: every reader would silently misresolve it.
+/// Every resolver calls this first, so a broken config is one clear
+/// error and not a workspace read wrong.
 pub fn reject_legacy_config(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let cfg = match crate::config_md::load(dir) {
         Ok(Some(cfg)) => cfg,
         Ok(None) => return Ok(()),
         Err(e) => return Err(e),
     };
-    if let Some(msg) = crate::legacy_vc_config::reject(dir, &cfg.map) {
-        return Err(msg.into());
-    }
-    if let Some(msg) = crate::legacy_vc_config::reject_old_agent_keys(&cfg.path, &cfg.map) {
-        return Err(msg.into());
-    }
-    if toml_simple::toml_get(&cfg.map, "repos.work").is_some_and(|w| w.is_empty()) {
+    if toml_simple::toml_get(&cfg.map, "repos.work-dir").is_some_and(|w| w.is_empty()) {
         return Err(format!(
-            "{}: repos.work is empty: it must be a path \
+            "{}: repos.work-dir is empty: it must be a path \
              (relative to the config file's directory, e.g. \".\" in the \
              work repo); nothing was changed",
             cfg.path.display()
@@ -892,10 +867,10 @@ pub fn find_workspace_root() -> Option<PathBuf> {
 
 /// Resolve the workspace's default `--scope`.
 ///
-/// Reads the workspace root's instance config's `repos.agent`:
+/// Reads the workspace root's instance config's `repos.agent-dir`:
 ///
-/// - dual workspace (non-empty `agent`) -> `Scope([Work, Bot])`
-/// - single-repo workspace (missing / empty `agent`) ->
+/// - dual workspace (non-empty `agent-dir`) -> `Scope([Work, Bot])`
+/// - single-repo workspace (missing / empty `agent-dir`) ->
 ///   `Scope([Work])`
 /// - POR (no `workspace_root`) -> `Scope([Work])`: `scope_to_repos`
 ///   resolves `Side::Work` to cwd's `.` when no root is given, so a
@@ -908,7 +883,7 @@ pub fn default_scope(workspace_root: Option<&Path>) -> Scope {
         Ok(Some(c)) => c,
         _ => return Scope(vec![Side::Work]),
     };
-    match toml_simple::toml_get(&cfg.map, "repos.agent") {
+    match toml_simple::toml_get(&cfg.map, "repos.agent-dir") {
         Some(v) if !v.is_empty() => Scope(vec![Side::Work, Side::Bot]),
         _ => Scope(vec![Side::Work]),
     }
@@ -918,7 +893,7 @@ pub fn default_scope(workspace_root: Option<&Path>) -> Scope {
 ///
 /// - `Side::Work` -> `workspace_root` (or cwd's `.` when
 ///   `workspace_root` is None).
-/// - `Side::Bot` -> the root config's `repos.agent`, resolved
+/// - `Side::Bot` -> the root config's `repos.agent-dir`, resolved
 ///   file-relative against the root.
 ///
 /// Errors when `Side::Bot` is requested but the workspace doesn't
@@ -952,10 +927,10 @@ pub fn scope_to_repos(
                         VC_CONFIG_FILE
                     )
                 })?;
-                let bot = toml_simple::toml_get(&cfg.map, "repos.agent")
+                let bot = toml_simple::toml_get(&cfg.map, "repos.agent-dir")
                     .filter(|v| !v.is_empty())
                     .ok_or(
-                        "--scope=agent: no bot repo configured. Add `bot = \"...\"` to the \
+                        "--scope=agent: no bot repo configured. Add `agent-dir = \"...\"` to the \
                          [repos] registry to enable dual-repo operations",
                     )?;
                 repos.push(resolve_repo_path(root, bot));
@@ -1092,7 +1067,7 @@ pub fn configured_formers(
 pub fn require_bot_dir(workspace_root: &Path) -> Result<PathBuf, Box<dyn std::error::Error>> {
     bot_repo_path(workspace_root)?.ok_or_else(|| {
         format!(
-            "{}'s config declares no bot repo (`repos.agent`): \
+            "{}'s config declares no bot repo (`repos.agent-dir`): \
              this operation requires a dual workspace",
             workspace_root.display()
         )
@@ -1114,7 +1089,7 @@ pub fn require_bot_dir(workspace_root: &Path) -> Result<PathBuf, Box<dyn std::er
 ///   asymmetric by design, so agreement is checked on resolved
 ///   reality, not spelling).
 /// - **self-identification**: each config's own directory sits at
-///   its side's key (root's `work`, bot's `agent`): agreement
+///   its side's key (root's `work-dir`, bot's `agent-dir`): agreement
 ///   alone can't catch both sides naming the same wrong pair.
 ///
 /// Mid-flight surprises stay per-operation concerns, while this
@@ -1123,7 +1098,7 @@ fn verify_workspace_coherence(root: &Path, bot: &Path) -> Result<(), Box<dyn std
     if !bot.is_dir() {
         return Err(format!(
             "workspace incoherent: {}/.vc-config.toml declares bot repo '{}', \
-             but that directory does not exist, fix the `agent` value or \
+             but that directory does not exist, fix the `agent-dir` value or \
              restore the directory; nothing was changed",
             root.display(),
             bot.display()
@@ -1185,7 +1160,7 @@ fn verify_workspace_coherence(root: &Path, bot: &Path) -> Result<(), Box<dyn std
     let canon_root = root.canonicalize()?;
     if root_pair.0 != canon_root {
         return Err(format!(
-            "workspace incoherent: {}'s `repos.work` resolves to \
+            "workspace incoherent: {}'s `repos.work-dir` resolves to \
              '{}', not to the workspace root itself: the work side's own entry \
              must name its own directory; nothing was changed",
             root_cfg.path.display(),
@@ -1196,7 +1171,7 @@ fn verify_workspace_coherence(root: &Path, bot: &Path) -> Result<(), Box<dyn std
     let canon_bot = bot.canonicalize()?;
     if bot_pair.1 != canon_bot {
         return Err(format!(
-            "workspace incoherent: {}'s `repos.agent` resolves to \
+            "workspace incoherent: {}'s `repos.agent-dir` resolves to \
              '{}', not to the bot repo itself: the bot side's own entry must \
              name its own directory; nothing was changed",
             bot_cfg.path.display(),
@@ -1210,7 +1185,7 @@ fn verify_workspace_coherence(root: &Path, bot: &Path) -> Result<(), Box<dyn std
 /// Resolve and canonicalize one side's declared `[repos]` pair.
 ///
 /// The per-side half of the resolved-agreement check: reads
-/// `repos.work` / `repos.agent` from `cfg` (the config loaded at
+/// `repos.work-dir` / `repos.agent-dir` from `cfg` (the config loaded at
 /// `cfg_dir`), resolves each file-relative, and canonicalizes:
 /// a missing key or unresolvable directory is its own coherence
 /// error.
@@ -1240,7 +1215,7 @@ fn resolved_repos_pair(
                 .into()
             })
     };
-    Ok((resolve("repos.work")?, resolve("repos.agent")?))
+    Ok((resolve("repos.work-dir")?, resolve("repos.agent-dir")?))
 }
 
 /// Resolve `CommonArgs.repo` + `CommonArgs.scope` into concrete repo paths.
@@ -1330,7 +1305,7 @@ pub fn resolve_scoped_repos(
                 reject_legacy_config(&root)?;
                 // A side only when the config declares an agent: a
                 // single-repo workspace, a work config with no
-                // `repos.agent`, is a plain repo for `p`.
+                // `repos.agent-dir`, is a plain repo for `p`.
                 let bot = configured_bot_dir(&root)?;
                 let is_bot = bot
                     .as_ref()

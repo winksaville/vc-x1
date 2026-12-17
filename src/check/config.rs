@@ -11,17 +11,16 @@
 //!   header with no key under it is checked too, as `unknown table`.
 //!   When anything is unknown, the run names `config merge`, which
 //!   prints the history of the keys
-//! - the legacy `[workspace]` schema is rejected with a fix-it, and
-//!   a dual workspace's two `[repos]` registries must resolve to the
+//! - a dual workspace's two `[repos]` registries must resolve to the
 //!   same pair
 //! - the file's own `[[N]]` references and `#anchor` links resolve
 //!   ([`crate::check::markdown`]), and a `vc-config.md#<anchor>`
 //!   link names a real key section, which is a schema lookup since
 //!   build.rs derives those anchors from key paths
-//! - a side's config carries `repos.work`, the one `required` key
+//! - a side's config carries `repos.work-dir`, the one `required` key
 //! - the agent-repo's `origin` is the URL `clone` makes from the
 //!   work-repo's `origin` and `[remote] agent-repo`, or the name
-//!   derived from `repos.agent` ([`agent_remote_finding`])
+//!   derived from `repos.agent-dir` ([`agent_remote_finding`])
 //!
 //! Read-only, and exits non-zero when anything is found. `config
 //! default` prints a config at the schema's defaults, and checking a
@@ -37,6 +36,7 @@ use log::{debug, info, trace, warn};
 
 use crate::common::{bot_repo_path, find_workspace_root, reject_legacy_config, resolve_repo_path};
 use crate::config_cmd::{ConfigTarget, Target, in_any, in_bot_side, in_user, in_work_side};
+use crate::config_md::LoadedFile;
 use crate::config_schema::{Home, schema};
 use crate::context::Context;
 use crate::desc_helpers::VC_CONFIG_FILE;
@@ -193,7 +193,7 @@ impl Counts {
         self.findings += other.findings;
     }
 
-    /// Count a finding that belongs to no file (a legacy schema, an
+    /// Count a finding that belongs to no file (a config that does not load, an
     /// unresolvable side).
     fn finding(&mut self) {
         self.findings += 1;
@@ -235,6 +235,8 @@ fn table_known(table: &str, map: &HashMap<String, String>, home_pred: fn(&[Home]
 /// - Each key not recognized by `key_known` is reported with
 ///   `warn!`, naming `label` and the key. Keys are checked in
 ///   sorted order for stable output.
+/// - Each key under an old name is reported with its new one, and then
+///   checked under it.
 /// - A known `str-list` key whose value is not an array of quoted
 ///   strings is reported the same way, with the parse message.
 /// - `require_structural` adds the `required` keys, which a side
@@ -256,7 +258,11 @@ fn validate_file(
     // The file's heading, its findings under it and its counts last,
     // so a run over both sides says which file holds what.
     info!("config check: {label} {}", path.display());
-    let (map, repeated) = crate::config_md::load_file_all(path)?;
+    let LoadedFile {
+        map,
+        repeated,
+        renamed,
+    } = crate::config_md::load_file_all(path)?;
     let mut keys: Vec<&String> = map.keys().collect();
     keys.sort();
 
@@ -268,6 +274,12 @@ fn validate_file(
         warn!("  {label} ({}): {message}", path.display());
         counts.findings += 1;
     }
+    for rename in &renamed {
+        let message = crate::config_renames::message(std::slice::from_ref(rename));
+        warn!("  {label} ({}): {message}", path.display());
+        counts.findings += 1;
+    }
+    crate::config_renames::said(path);
     for key in keys {
         counts.keys += 1;
         if !key_known(key, home_pred) {
@@ -298,6 +310,21 @@ fn validate_file(
     }
 
     for table in crate::config_md::load_file_tables(path)? {
+        if renamed.iter().any(|r| r.starts_with(&format!("[{table}]"))) {
+            continue;
+        }
+        if let Some(new) = crate::config_renames::renamed_table(&table) {
+            // Its keys, when set, were each reported with their new names.
+            let prefix = format!("{new}.");
+            if !map.keys().any(|k| k.starts_with(&prefix)) {
+                warn!(
+                    "  {label} ({}): [{table}] is now [{new}], change it in the file",
+                    path.display()
+                );
+                counts.findings += 1;
+            }
+            continue;
+        }
         if table_known(&table, &map, home_pred) {
             trace!("{label} ({}): [{table}] is known", path.display());
             continue;
@@ -347,7 +374,7 @@ fn validate_file(
 ///
 /// A suggestion rather than a finding, logged at `info!` and left
 /// out of the count: absence is legal and means a name derived from
-/// `repos.agent` (see [`crate::url::derive_agent_repo`]), so a workspace
+/// `repos.agent-dir` (see [`crate::url::derive_agent_repo`]), so a workspace
 /// created before the key still validates clean. The nag is what
 /// spreads the key, and once every workspace carries one the
 /// derivation's fallback can retire.
@@ -355,18 +382,18 @@ fn validate_file(
 /// Returns the message rather than logging it, so the gating is
 /// testable without capturing the log.
 ///
-/// - Only the work side of a dual workspace is asked: `repos.work`
-///   of `"."` beside a `repos.agent`. The agent side's config
-///   carries a `repos.agent` of its own (`"."`) and is not where the
+/// - Only the work side of a dual workspace is asked: `repos.work-dir`
+///   of `"."` beside a `repos.agent-dir`. The agent side's config
+///   carries a `repos.agent-dir` of its own (`"."`) and is not where the
 ///   name belongs.
 fn agent_repo_suggestion(map: &HashMap<String, String>) -> Option<String> {
     let is_dual_work_side =
-        map.get("repos.work").is_some_and(|v| v == ".") && map.contains_key("repos.agent");
+        map.get("repos.work-dir").is_some_and(|v| v == ".") && map.contains_key("repos.agent-dir");
     if !is_dual_work_side || map.contains_key("remote.agent-repo") {
         return None;
     }
     Some(
-        "no [remote] agent-repo, so the agent-repo's remote name is derived from repos.agent. \
+        "no [remote] agent-repo, so the agent-repo's remote name is derived from repos.agent-dir. \
          Add the key to pin it."
             .to_string(),
     )
@@ -383,12 +410,12 @@ fn agent_repo_suggestion(map: &HashMap<String, String>) -> Option<String> {
 ///   has no `origin`, read from git, a read that fails included.
 fn agent_remote_finding(path: &Path, map: &HashMap<String, String>) -> Option<String> {
     let is_dual_work_side =
-        map.get("repos.work").is_some_and(|v| v == ".") && map.contains_key("repos.agent");
+        map.get("repos.work-dir").is_some_and(|v| v == ".") && map.contains_key("repos.agent-dir");
     if !is_dual_work_side {
         return None;
     }
     let root = path.parent()?;
-    let agent_dir = PathBuf::from(map.get("repos.agent")?);
+    let agent_dir = PathBuf::from(map.get("repos.agent-dir")?);
     let agent_root = root.join(&agent_dir);
     if !agent_root.is_dir() {
         debug!(
@@ -436,7 +463,7 @@ fn agent_remote_mismatch(
     let (name, from) = match agent_repo {
         Some(name) => (name.to_string(), "[remote] agent-repo"),
         None => match crate::url::derive_agent_repo(work_origin, agent_dir) {
-            Ok(name) => (name, "the name derived from repos.agent"),
+            Ok(name) => (name, "the name derived from repos.agent-dir"),
             Err(e) => return Some(format!("clone cannot name the agent-repo: {e}")),
         },
     };
@@ -537,7 +564,7 @@ fn is_bool(path: &str) -> bool {
 /// The instance config in `dir`, its keys and its repeats, or `None`
 /// when there is none or it does not load, which is the caller's other
 /// checks to report.
-fn config_in(dir: &Path) -> Option<(PathBuf, crate::config_md::KeysAndRepeats)> {
+fn config_in(dir: &Path) -> Option<(PathBuf, LoadedFile)> {
     let path = crate::config_md::vc_config_path(dir).ok()??;
     let loaded = crate::config_md::load_file_all(&path).ok()?;
     Some((path, loaded))
@@ -552,7 +579,7 @@ fn config_in(dir: &Path) -> Option<(PathBuf, crate::config_md::KeysAndRepeats)> 
 /// finding but the two sides' agreement, which waits for both to load.
 ///
 /// - The walk to the root stops at a config that does not load, so
-///   `root` may be the agent side, whose `repos.work` names the work
+///   `root` may be the agent side, whose `repos.work-dir` names the work
 ///   side.
 /// - The work side's repeats are reported whatever the scope, since
 ///   every command reads that file.
@@ -560,7 +587,7 @@ fn validate_repeated(root: &Path, sides: &[Side]) -> Result<Option<Counts>, Box<
     let Some((mut dir, mut work)) = config_in(root).map(|c| (root.to_path_buf(), c)) else {
         return Ok(None);
     };
-    if let Some(named) = work.1.0.get("repos.work") {
+    if let Some(named) = work.1.map.get("repos.work-dir") {
         let named = resolve_repo_path(root, named);
         let elsewhere = match (named.canonicalize(), root.canonicalize()) {
             (Ok(named), Ok(root)) => named != root,
@@ -570,18 +597,21 @@ fn validate_repeated(root: &Path, sides: &[Side]) -> Result<Option<Counts>, Box<
             (dir, work) = (named, config);
         }
     }
-    let (work_path, (work_keys, work_repeats)) = work;
-    let agent = work_keys
-        .get("repos.agent")
+    let (work_path, work) = work;
+    let agent = work
+        .map
+        .get("repos.agent-dir")
         .filter(|v| !v.is_empty() && sides.contains(&Side::Bot))
         .and_then(|v| config_in(&resolve_repo_path(&dir, v)));
-    let agent_repeats = agent.as_ref().is_some_and(|(_, (_, r))| !r.is_empty());
-    if work_repeats.is_empty() && !agent_repeats {
+    let agent_repeats = agent
+        .as_ref()
+        .is_some_and(|(_, loaded)| !loaded.repeated.is_empty());
+    if work.repeated.is_empty() && !agent_repeats {
         return Ok(None);
     }
 
     let mut counts = Counts::default();
-    if sides.contains(&Side::Work) || !work_repeats.is_empty() {
+    if sides.contains(&Side::Work) || !work.repeated.is_empty() {
         counts.add(&validate_file(
             &work_path,
             "work config",
@@ -636,11 +666,8 @@ fn validate_configs(target: &ConfigTarget, root: Option<&Path>) -> Result<Counts
                 return Ok(counts);
             }
             if let Err(e) = reject_legacy_config(root) {
-                // One finding, reported once: a legacy schema makes
-                // the remaining checks redundant: the unknown-key
-                // scan would re-flag the legacy keys and the
-                // bot-side resolution would re-print this same
-                // rejection.
+                // One finding, reported once: the other checks would
+                // each stop at the same error.
                 warn!("{e}");
                 counts.finding();
                 return Ok(counts);
@@ -768,8 +795,8 @@ The two repos
 - bot [[2]]
 ```toml
 [repos]
-work = \".\"
-agent = \".claude\"
+work-dir = \".\"
+agent-dir = \".claude\"
 ```
 
 The session
@@ -781,7 +808,7 @@ items = \"user\"
 
 # References
 
-[1]: vc-config.md#reposwork
+[1]: vc-config.md#reposwork-dir
 [2]: vc-config.md#reposbot
 ";
 
@@ -806,7 +833,7 @@ items = \"user\"
     #[test]
     fn validate_resolves_key_sections_against_the_schema() {
         let good = INHERITED
-            .replace("#reposbot", "#reposagent")
+            .replace("#reposbot", "#reposagent-dir")
             .replace("- items [[3]]\n", "- items\n");
         let path = config_file("config-links-good", &good);
         let findings = validate_file(&path, "config", in_any, false)
@@ -821,7 +848,7 @@ items = \"user\"
     /// that prints the history. A file with none counts none.
     #[test]
     fn unknown_names_are_counted() {
-        let body = "# c\n\n```toml\n[repos]\nwork = \".\"\n\
+        let body = "# c\n\n```toml\n[repos]\nwork-dir = \".\"\n\
                     [validate]\nfull = [\"cargo test\"]\n[agent-files.diff]\n```\n";
         let path = config_file("config-unknown-counted", body);
         let counts = validate_file(&path, "work config", in_work_side, true).expect("validate");
@@ -829,23 +856,23 @@ items = \"user\"
         let _ = std::fs::remove_dir_all(path.parent().expect("temp dir"));
         let path = config_file(
             "config-none-unknown",
-            "# c\n\n```toml\n[repos]\nwork = \".\"\n```\n",
+            "# c\n\n```toml\n[repos]\nwork-dir = \".\"\n```\n",
         );
         let counts = validate_file(&path, "work config", in_work_side, true).expect("validate");
         assert_eq!((counts.findings, counts.unknown), (0, 0));
         let _ = std::fs::remove_dir_all(path.parent().expect("temp dir"));
     }
 
-    /// `repos.work` is the one key every instance config carries,
+    /// `repos.work-dir` is the one key every instance config carries,
     /// so its absence is a finding for a side target.
     #[test]
     fn validate_reports_a_missing_required_key() {
-        let body = "# c\n\n```toml\n[repos]\nagent = \".claude\"\n```\n";
+        let body = "# c\n\n```toml\n[repos]\nagent-dir = \".claude\"\n```\n";
         let path = config_file("config-required-missing", body);
         let findings = validate_file(&path, "work config", in_work_side, true)
             .expect("validate")
             .findings;
-        assert_eq!(findings, 1, "repos.work is missing");
+        assert_eq!(findings, 1, "repos.work-dir is missing");
         let _ = std::fs::remove_dir_all(path.parent().expect("temp dir"));
     }
 
@@ -889,7 +916,7 @@ items = \"user\"
         );
         append(
             &fx.bot.join(VC_CONFIG_MD),
-            "\n[repos]\nwork = \"..\"\nagent = \".\"\n",
+            "\n[repos]\nwork-dir = \"..\"\nagent-dir = \".\"\n",
         );
         let check = |sides: Vec<Side>, root: &Path| {
             let target = ConfigTarget::Scope(Scope(sides));
@@ -915,7 +942,7 @@ items = \"user\"
     #[test]
     fn validate_reports_the_agent_sides_repeated_key() {
         let fx = Fixture::new("config-validate-repeated-agent");
-        append(&fx.bot.join(VC_CONFIG_MD), "\n[repos]\nwork = \"..\"\n");
+        append(&fx.bot.join(VC_CONFIG_MD), "\n[repos]\nwork-dir = \"..\"\n");
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work, Side::Bot])),
             user: false,
@@ -947,7 +974,7 @@ items = \"user\"
     /// table that is empty, and a table matching a placeholder.
     #[test]
     fn validate_reports_unknown_tables() {
-        let body = "# c\n\n```toml\n[repos]\nwork = \".\"\n\
+        let body = "# c\n\n```toml\n[repos]\nwork-dir = \".\"\n\
                     [agent-sesion]\n# items = \"user\"\n\
                     [xyz]\n\
                     [bogus]\nname = 1\n\
@@ -1021,7 +1048,7 @@ items = \"user\"
         std::fs::create_dir_all(fx.work.join("other")).expect("mkdir other");
         std::fs::write(
             fx.bot.join(VC_CONFIG_FILE),
-            "[repos]\nwork = \"..\"\nagent = \"../other\"\n",
+            "[repos]\nwork-dir = \"..\"\nagent-dir = \"../other\"\n",
         )
         .expect("rewrite bot config");
         let params = CheckConfigParams {
@@ -1034,29 +1061,37 @@ items = \"user\"
         assert_eq!(findings, 1);
     }
 
+    /// A `[workspace]` config is read as `[repos]`, and that is its one
+    /// finding: its keys are not reported again as unknown.
     #[test]
-    fn validate_legacy_schema_is_one_finding() {
-        // A legacy schema short-circuits: one warn, one finding,
-        // no unknown-key re-flagging of the legacy keys, no
-        // repeated rejection via the bot-side resolution.
+    fn validate_reads_a_workspace_table() {
         let ts = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_nanos())
             .unwrap_or(0);
-        let root = std::env::temp_dir().join(format!("vc-x1-config-legacy-{ts}"));
+        let root = std::env::temp_dir().join(format!("vc-x1-config-workspace-{ts}"));
         std::fs::create_dir_all(&root).expect("mkdir");
-        std::fs::write(
-            root.join(VC_CONFIG_FILE),
-            "[workspace]\npath = \"/\"\nother-repo = \".claude\"\n",
-        )
-        .expect("write legacy config");
+        std::fs::write(root.join(VC_CONFIG_FILE), "[workspace]\npath = \"/\"\n")
+            .expect("write the config");
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work, Side::Bot])),
             user: false,
         };
-        let findings = validate(&params, Some(&root)).expect("validate").findings;
-        assert_eq!(findings, 1);
+        let counts = validate(&params, Some(&root)).expect("validate");
+        assert_eq!((counts.findings, counts.unknown), (1, 0));
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// A renamed table whose keys are all commented out is named with its
+    /// new name, not reported as unknown.
+    #[test]
+    fn validate_names_a_renamed_table() {
+        let body =
+            "# c\n\n```toml\n[repos]\nwork-dir = \".\"\n[bot-session]\n# items = \"x\"\n```\n";
+        let path = config_file("config-renamed-table", body);
+        let counts = validate_file(&path, "work config", in_work_side, true).expect("validate");
+        assert_eq!((counts.findings, counts.unknown), (1, 0));
+        let _ = std::fs::remove_dir_all(path.parent().expect("temp dir"));
     }
 
     #[test]
@@ -1122,29 +1157,29 @@ items = \"user\"
                 .collect()
         };
 
-        let work_side = map(&[("repos.work", "."), ("repos.agent", ".claude")]);
+        let work_side = map(&[("repos.work-dir", "."), ("repos.agent-dir", ".claude")]);
         assert!(agent_repo_suggestion(&work_side).is_some());
 
         let already_pinned = map(&[
-            ("repos.work", "."),
-            ("repos.agent", ".claude"),
+            ("repos.work-dir", "."),
+            ("repos.agent-dir", ".claude"),
             ("remote.agent-repo", "ws.claude"),
         ]);
         assert!(agent_repo_suggestion(&already_pinned).is_none());
 
-        // The agent side declares `agent = "."`, and the name is not
+        // The agent side declares `agent-dir = "."`, and the name is not
         // its to carry.
-        let agent_side = map(&[("repos.work", ".."), ("repos.agent", ".")]);
+        let agent_side = map(&[("repos.work-dir", ".."), ("repos.agent-dir", ".")]);
         assert!(agent_repo_suggestion(&agent_side).is_none());
 
-        let single_repo = map(&[("repos.work", ".")]);
+        let single_repo = map(&[("repos.work-dir", ".")]);
         assert!(agent_repo_suggestion(&single_repo).is_none());
     }
 
     /// The URL `clone` makes against the agent-repo's `origin`: equal,
     /// https and ssh forms of one repo included, local paths as
     /// written, and the name `[remote] agent-repo` gives or the one
-    /// derived from `repos.agent`.
+    /// derived from `repos.agent-dir`.
     #[test]
     fn agent_remote_mismatch_compares_what_clone_would_fetch() {
         let dot = Path::new(".agent-session");
@@ -1173,7 +1208,7 @@ items = \"user\"
                 .expect("another owner is a finding");
         assert!(
             other_owner.contains("https://github.com/o/ws.agent-session")
-                && other_owner.contains("the name derived from repos.agent"),
+                && other_owner.contains("the name derived from repos.agent-dir"),
             "{other_owner}"
         );
         let wrong_key = agent_remote_mismatch(

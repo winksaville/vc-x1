@@ -89,8 +89,8 @@ fn config_content_dual() {
         },
         crate::config_cmd::Defaults::Passive,
     );
-    assert!(work.contains("work = \".\""));
-    assert!(work.contains("agent = \".agent-session\""));
+    assert!(work.contains("work-dir = \".\""));
+    assert!(work.contains("agent-dir = \".agent-session\""));
     // The work side records the agent-repo's remote name, since it is
     // what clone and sync read before an agent-repo exists to ask.
     // An active line, not the header comment that also names the
@@ -98,8 +98,8 @@ fn config_content_dual() {
     assert!(work.lines().any(|l| l.trim_start() == "[remote]"));
     assert!(work.contains("agent-repo = \"proj.claude\""));
     let bot = render_vc_config(ConfigRole::DualBot, crate::config_cmd::Defaults::Passive);
-    assert!(bot.contains("work = \"..\""));
-    assert!(bot.contains("agent = \".\""));
+    assert!(bot.contains("work-dir = \"..\""));
+    assert!(bot.contains("agent-dir = \".\""));
     assert!(!bot.lines().any(|l| l.trim_start() == "[remote]"));
 }
 
@@ -114,7 +114,7 @@ fn config_content_dual_without_an_agent_repo_name() {
         },
         crate::config_cmd::Defaults::Passive,
     );
-    assert!(work.contains("agent = \".agent-session\""));
+    assert!(work.contains("agent-dir = \".agent-session\""));
     assert!(work.contains("\n[remote]\n# agent-repo = \"myproject.agent-session\"\n"));
 }
 
@@ -195,12 +195,12 @@ yes: Default for squash-push: act without asking once the precheck found work
     assert!(agent.ends_with(&end), "{agent}");
     // An active key with no default keeps its example beside its own
     // value, so a merge of a file that sets it keeps the line.
-    let work_key = agent.find("\nwork: ").expect("repos.work's doc");
+    let work_key = agent.find("\nwork-dir: ").expect("repos.work-dir's doc");
     let example = agent[work_key..].find("\n  - example: ");
-    let reference = agent[work_key..].find("\n  - reference: [repos.work](");
+    let reference = agent[work_key..].find("\n  - reference: [repos.work-dir](");
     assert!(example.is_some() && example < reference, "{agent}");
     assert!(
-        agent.contains("\n```toml\n[repos]\nwork = \"..\"\nagent = \".\"\n```\n"),
+        agent.contains("\n```toml\n[repos]\nwork-dir = \"..\"\nagent-dir = \".\"\n```\n"),
         "{agent}"
     );
 }
@@ -312,9 +312,9 @@ fn config_generated_toml_parses_to_active_keys_only() {
     .expect("write config");
 
     let map = crate::config_md::load_file(&path).expect("parse generated config");
-    assert_eq!(map.get("repos.work").map(String::as_str), Some("."));
+    assert_eq!(map.get("repos.work-dir").map(String::as_str), Some("."));
     assert_eq!(
-        map.get("repos.agent").map(String::as_str),
+        map.get("repos.agent-dir").map(String::as_str),
         Some(".agent-session")
     );
     assert_eq!(
@@ -731,15 +731,15 @@ fn state_reads_each_shape() {
     std::fs::create_dir(d.0.join(".git")).unwrap();
     assert_eq!(detect_target_state(&d.0).unwrap(), TargetState::Por);
 
-    d.config("[repos]\nwork = \".\"\n");
+    d.config("[repos]\nwork-dir = \".\"\n");
     assert_eq!(detect_target_state(&d.0).unwrap(), TargetState::SingleRepo);
 
-    d.config("[repos]\nwork = \".\"\nagent = \".agent-session\"\n");
+    d.config("[repos]\nwork-dir = \".\"\nagent-dir = \".agent-session\"\n");
     assert_eq!(detect_target_state(&d.0).unwrap(), TargetState::Dual);
 
     // A dual workspace's agent repo declares itself as `.`, and is
     // dual too.
-    d.config("[repos]\nwork = \"..\"\nagent = \".\"\n");
+    d.config("[repos]\nwork-dir = \"..\"\nagent-dir = \".\"\n");
     assert_eq!(detect_target_state(&d.0).unwrap(), TargetState::Dual);
 }
 
@@ -754,7 +754,7 @@ fn state_refuses_what_no_state_describes() {
     assert!(err.contains("not a directory"), "{err}");
 
     // A config with no repo beside it.
-    d.config("[repos]\nwork = \".\"\n");
+    d.config("[repos]\nwork-dir = \".\"\n");
     let err = detect_target_state(&d.0).unwrap_err().to_string();
     assert!(err.contains("no repo"), "{err}");
 
@@ -762,7 +762,7 @@ fn state_refuses_what_no_state_describes() {
     std::fs::create_dir(d.0.join(".jj")).unwrap();
     d.config("[xtask]\ndir = \"x\"\n");
     let err = detect_target_state(&d.0).unwrap_err().to_string();
-    assert!(err.contains("repos.work"), "{err}");
+    assert!(err.contains("repos.work-dir"), "{err}");
 }
 
 #[test]
@@ -1701,18 +1701,20 @@ fn add_agent_keys_edits_the_por_config_in_place() {
     let before = render_vc_config(ConfigRole::WorkOnly, crate::config_cmd::Defaults::Passive);
     let after = add_agent_keys(&before, true, ".agent-session", "proj.agent-session").unwrap();
 
-    let expected = before.replace("\n# agent = \"", "\nagent = \"").replace(
-        "\n# agent-repo = \"myproject.agent-session\"",
-        "\nagent-repo = \"proj.agent-session\"",
-    );
+    let expected = before
+        .replace("\n# agent-dir = \"", "\nagent-dir = \"")
+        .replace(
+            "\n# agent-repo = \"myproject.agent-session\"",
+            "\nagent-repo = \"proj.agent-session\"",
+        );
     assert_eq!(after, expected);
     let path = std::env::temp_dir().join(format!("vcx1-add-agent-keys-{}.md", std::process::id()));
     std::fs::write(&path, &after).unwrap();
     let map = crate::config_md::load_file(&path).unwrap();
     let _ = std::fs::remove_file(&path);
-    assert_eq!(map.get("repos.work").map(String::as_str), Some("."));
+    assert_eq!(map.get("repos.work-dir").map(String::as_str), Some("."));
     assert_eq!(
-        map.get("repos.agent").map(String::as_str),
+        map.get("repos.agent-dir").map(String::as_str),
         Some(".agent-session")
     );
     assert_eq!(
@@ -1726,33 +1728,33 @@ fn add_agent_keys_edits_the_por_config_in_place() {
 #[test]
 fn add_agent_keys_shapes() {
     use super::adopt::add_agent_keys;
-    let toml = "[remote]\n\n[repos]\nwork = \".\"\n";
+    let toml = "[remote]\n\n[repos]\nwork-dir = \".\"\n";
     assert_eq!(
         add_agent_keys(toml, false, ".s", "p.s").unwrap(),
-        "[remote]\nagent-repo = \"p.s\"\n\n[repos]\nwork = \".\"\nagent = \".s\"\n"
+        "[remote]\nagent-repo = \"p.s\"\n\n[repos]\nwork-dir = \".\"\nagent-dir = \".s\"\n"
     );
-    // A `[remote]` added goes after the `agent` line set in place.
-    let toml = "[repos]\nwork = \".\"\n# agent = \"a\"\n";
+    // A `[remote]` added goes after the `agent-dir` line set in place.
+    let toml = "[repos]\nwork-dir = \".\"\n# agent-dir = \"a\"\n";
     assert_eq!(
         add_agent_keys(toml, false, ".s", "p.s").unwrap(),
-        "[repos]\nwork = \".\"\nagent = \".s\"\n\n[remote]\nagent-repo = \"p.s\"\n"
+        "[repos]\nwork-dir = \".\"\nagent-dir = \".s\"\n\n[remote]\nagent-repo = \"p.s\"\n"
     );
     // A key commented out elsewhere, or in the user's words, is no
     // line to set.
-    let toml = "[repos]\nwork = \".\"\n# agent = \"a\" was tried\n\n[xtask]\n# agent = \"f\"\n";
+    let toml = "[repos]\nwork-dir = \".\"\n# agent-dir = \"a\" was tried\n\n[xtask]\n# agent-dir = \"f\"\n";
     assert_eq!(
         add_agent_keys(toml, false, ".s", "p.s").unwrap(),
-        "[repos]\nwork = \".\"\nagent = \".s\"\n\n[remote]\nagent-repo = \"p.s\"\n\
-         # agent = \"a\" was tried\n\n[xtask]\n# agent = \"f\"\n"
+        "[repos]\nwork-dir = \".\"\nagent-dir = \".s\"\n\n[remote]\nagent-repo = \"p.s\"\n\
+         # agent-dir = \"a\" was tried\n\n[xtask]\n# agent-dir = \"f\"\n"
     );
     let err = add_agent_keys("[xtask]\ndir = \"x\"\n", false, ".s", "p.s").unwrap_err();
     assert!(err.contains("[repos]"), "{err}");
     // A fence's TOML is read, and prose that looks like a table is not.
-    let md = "Prose [repos] here.\n\n```toml\n[repos]\nwork = \".\"\n```\n";
+    let md = "Prose [repos] here.\n\n```toml\n[repos]\nwork-dir = \".\"\n```\n";
     let out = add_agent_keys(md, true, ".s", "p.s").unwrap();
     assert!(out.starts_with("Prose [repos] here.\n"), "{out}");
     assert!(
-        out.contains("work = \".\"\nagent = \".s\"\n\n[remote]\nagent-repo = \"p.s\"\n```"),
+        out.contains("work-dir = \".\"\nagent-dir = \".s\"\n\n[remote]\nagent-repo = \"p.s\"\n```"),
         "{out}"
     );
 }
@@ -1764,7 +1766,7 @@ fn add_agent_to_config_restores_an_edit_that_does_not_load() {
     let dir = std::env::temp_dir().join(format!("vcx1-add-agent-twice-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(".vc-config.md");
-    let before = "```toml\n[repos]\nwork = \".\"\nagent = \"\"\n```\n";
+    let before = "```toml\n[repos]\nwork-dir = \".\"\nagent-dir = \"\"\n```\n";
     std::fs::write(&path, before).unwrap();
     let err = super::adopt::add_agent_to_config(&dir, ".s", "p.s").unwrap_err();
     let after = std::fs::read_to_string(&path).unwrap();
@@ -1791,8 +1793,8 @@ fn adopt_single_repo_workspace() {
     adopt_repo(&fx.work, None).expect("adopt a single-repo workspace");
 
     let after = std::fs::read_to_string(fx.work.join(".vc-config.md")).unwrap();
-    let set = |l: &&str| l.starts_with("agent = ") || l.starts_with("agent-repo = ");
-    let shown = |l: &&str| l.starts_with("# agent = ") || l.starts_with("# agent-repo = ");
+    let set = |l: &&str| l.starts_with("agent-dir = ") || l.starts_with("agent-repo = ");
+    let shown = |l: &&str| l.starts_with("# agent-dir = ") || l.starts_with("# agent-repo = ");
     assert_eq!(after.lines().filter(set).count(), 2);
     assert_eq!(after.lines().filter(shown).count(), 0);
     assert!(
@@ -2290,7 +2292,7 @@ fn error_unknown_category() {
 fn config_content_work_only() {
     let work_only_repo =
         render_vc_config(ConfigRole::WorkOnly, crate::config_cmd::Defaults::Passive);
-    assert!(work_only_repo.contains("work = \".\""));
+    assert!(work_only_repo.contains("work-dir = \".\""));
     assert!(!work_only_repo.contains("bot ="));
 }
 
@@ -2338,7 +2340,7 @@ fn por_fixture_creates_single_repo_layout() {
 }
 
 /// POR fixture writes the WorkOnly config + .gitignore variants:
-/// `work = "."` with no `agent` key, and `.gitignore` has no
+/// `work-dir = "."` with no `agent-dir` key, and `.gitignore` has no
 /// `/.agent-session` exclusion, and commits the record's skeletons.
 #[test]
 fn por_fixture_writes_work_only_config_files() {
@@ -2346,7 +2348,10 @@ fn por_fixture_writes_work_only_config_files() {
 
     let cfg = std::fs::read_to_string(fx.work.join(crate::config_md::VC_CONFIG_MD))
         .expect("read the config");
-    assert!(cfg.contains("work = \".\""), "expected POR work = \".\"");
+    assert!(
+        cfg.contains("work-dir = \".\""),
+        "expected POR work-dir = \".\""
+    );
     assert!(
         !cfg.contains("bot ="),
         "POR config must not declare a bot repo"
@@ -2705,8 +2710,8 @@ fn dual_fixture_creates_dual_repo_layout() {
 
 /// Dual fixture writes the WORK / BOT config + .gitignore
 /// variants: per-side `[repos]` registries:
-/// - work side `work = "."`, `bot = ".agent-session"`
-/// - bot side `work = ".."`, `bot = "."`
+/// - work side `work-dir = "."`, `agent-dir = ".agent-session"`
+/// - bot side `work-dir = ".."`, `agent-dir = "."`
 ///
 /// Side detection is by self-resolution.
 /// Work-side `.gitignore` excludes `/.agent-session` (bot subdir is
@@ -2717,16 +2722,25 @@ fn dual_fixture_writes_work_and_bot_config_files() {
 
     let work_cfg = std::fs::read_to_string(fx.work.join(crate::config_md::VC_CONFIG_MD))
         .expect("read the work config");
-    assert!(work_cfg.contains("work = \".\""), "work work = \".\"");
     assert!(
-        work_cfg.contains("agent = \".agent-session\""),
-        "work agent = \".agent-session\""
+        work_cfg.contains("work-dir = \".\""),
+        "work work-dir = \".\""
+    );
+    assert!(
+        work_cfg.contains("agent-dir = \".agent-session\""),
+        "work agent-dir = \".agent-session\""
     );
 
     let bot_cfg = std::fs::read_to_string(fx.bot.join(crate::config_md::VC_CONFIG_MD))
         .expect("read the agent config");
-    assert!(bot_cfg.contains("work = \"..\""), "bot work = \"..\"");
-    assert!(bot_cfg.contains("agent = \".\""), "bot agent = \".\"");
+    assert!(
+        bot_cfg.contains("work-dir = \"..\""),
+        "bot work-dir = \"..\""
+    );
+    assert!(
+        bot_cfg.contains("agent-dir = \".\""),
+        "bot agent-dir = \".\""
+    );
 
     let work_gi =
         std::fs::read_to_string(fx.work.join(".gitignore")).expect("read work .gitignore");

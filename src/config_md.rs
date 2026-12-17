@@ -53,22 +53,34 @@ pub fn vc_config_path(dir: &Path) -> Result<Option<PathBuf>, String> {
 /// through [`md_to_toml`] first, anything else parses as plain
 /// TOML.
 ///
-/// A key set more than once is an error, one line for each such key.
+/// - A key under an old name is given its new one, and a `[workspace]`
+///   table becomes `[repos]` ([`crate::config_renames`]). The file is
+///   remembered, for the warning at the end of the run.
+/// - A key set more than once is an error, one line for each such key.
 pub fn load_file(path: &Path) -> Result<HashMap<String, String>, Box<dyn std::error::Error>> {
-    let (map, repeated) = load_file_all(path)?;
-    if repeated.is_empty() {
-        Ok(map)
-    } else {
-        Err(toml_simple::at_path(path, &repeated).into())
+    let loaded = load_file_all(path)?;
+    if !loaded.repeated.is_empty() {
+        return Err(toml_simple::at_path(path, &loaded.repeated).into());
     }
+    crate::config_renames::found(path, &loaded.renamed);
+    Ok(loaded.map)
 }
 
-/// A config file's keys, and a message for each one set more than once.
-pub type KeysAndRepeats = (HashMap<String, String>, Vec<String>);
+/// What a config file holds, its problems beside its keys.
+pub struct LoadedFile {
+    /// The keys, each under the name it has now.
+    pub map: HashMap<String, String>,
+    /// A message for each key set more than once, or under both its old
+    /// and its new name.
+    pub repeated: Vec<String>,
+    /// What was read in an older form, a line each, such as
+    /// `repos.work is now repos.work-dir`.
+    pub renamed: Vec<String>,
+}
 
-/// [`load_file`] for `config check`, which reports the keys set more
-/// than once and goes on to its other checks.
-pub fn load_file_all(path: &Path) -> Result<KeysAndRepeats, Box<dyn std::error::Error>> {
+/// [`load_file`] for `config check`, which reports the problems and
+/// goes on to its other checks.
+pub fn load_file_all(path: &Path) -> Result<LoadedFile, Box<dyn std::error::Error>> {
     let content = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read '{}': {e}", path.display()))?;
     let toml = if path.extension().is_some_and(|e| e == "md") {
@@ -76,7 +88,15 @@ pub fn load_file_all(path: &Path) -> Result<KeysAndRepeats, Box<dyn std::error::
     } else {
         content
     };
-    Ok(toml_simple::toml_parse_all(&toml))
+    let (mut map, mut repeated) = toml_simple::toml_parse_all(&toml);
+    let dir = path.parent().unwrap_or(Path::new(".")); // OK: a bare file name is in the current directory
+    let (renamed, both) = crate::config_renames::upgrade(&mut map, dir);
+    repeated.extend(both);
+    Ok(LoadedFile {
+        map,
+        repeated,
+        renamed,
+    })
 }
 
 /// The table headers of the config at `path`, its fences' when it is
@@ -414,8 +434,11 @@ mod tests {
         assert_eq!(
             differ,
             [
-                ("# work = \".\"", "work = \".\""),
-                ("# agent = \".agent-session\"", "agent = \".agent-session\""),
+                ("# work-dir = \".\"", "work-dir = \".\""),
+                (
+                    "# agent-dir = \".agent-session\"",
+                    "agent-dir = \".agent-session\""
+                ),
                 (
                     "# agent-repo = \"myproject.agent-session\"",
                     "agent-repo = \"myproject.agent-session\""
@@ -436,8 +459,8 @@ The two repos
 - agent docs[[5]]
 ```toml
 [repos]
-work = \".\"
-agent = \".claude\"
+work-dir = \".\"
+agent-dir = \".claude\"
 ```
 
 The agent-session table
@@ -475,8 +498,11 @@ col-width = 68
     fn compact_shape_parses() {
         let toml = md_to_toml(COMPACT).unwrap();
         let map = toml_simple::toml_parse(&toml).unwrap();
-        assert_eq!(map.get("repos.work").map(String::as_str), Some("."));
-        assert_eq!(map.get("repos.agent").map(String::as_str), Some(".claude"));
+        assert_eq!(map.get("repos.work-dir").map(String::as_str), Some("."));
+        assert_eq!(
+            map.get("repos.agent-dir").map(String::as_str),
+            Some(".claude")
+        );
         assert_eq!(
             map.get("agent-session.items").map(String::as_str),
             Some("headers,user")
@@ -569,7 +595,7 @@ col-width = 68
 
         assert!(vc_config_path(&dir).unwrap().is_none());
 
-        std::fs::write(dir.join(VC_CONFIG_FILE), "[repos]\nwork = \".\"\n").unwrap();
+        std::fs::write(dir.join(VC_CONFIG_FILE), "[repos]\nwork-dir = \".\"\n").unwrap();
         assert_eq!(
             vc_config_path(&dir).unwrap(),
             Some(dir.join(VC_CONFIG_FILE))
@@ -577,7 +603,7 @@ col-width = 68
 
         std::fs::write(
             dir.join(VC_CONFIG_MD),
-            "```toml\n[repos]\nwork = \".\"\n```\n",
+            "```toml\n[repos]\nwork-dir = \".\"\n```\n",
         )
         .unwrap();
         let err = vc_config_path(&dir).unwrap_err();
@@ -588,7 +614,7 @@ col-width = 68
 
         let cfg = load(&dir).unwrap().unwrap();
         assert_eq!(cfg.path, dir.join(VC_CONFIG_MD));
-        assert_eq!(cfg.map.get("repos.work").map(String::as_str), Some("."));
+        assert_eq!(cfg.map.get("repos.work-dir").map(String::as_str), Some("."));
 
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -602,12 +628,12 @@ col-width = 68
 
         std::fs::write(
             root.join(VC_CONFIG_MD),
-            "The two repos\n```toml\n[repos]\nwork = \".\"\nagent = \".claude\"\n```\n",
+            "The two repos\n```toml\n[repos]\nwork-dir = \".\"\nagent-dir = \".claude\"\n```\n",
         )
         .unwrap();
         std::fs::write(
             bot.join(VC_CONFIG_MD),
-            "The two repos\n```toml\n[repos]\nwork = \"..\"\nagent = \".\"\n```\n",
+            "The two repos\n```toml\n[repos]\nwork-dir = \"..\"\nagent-dir = \".\"\n```\n",
         )
         .unwrap();
 
@@ -632,12 +658,12 @@ col-width = 68
 
         std::fs::write(
             root.join(VC_CONFIG_FILE),
-            "[repos]\nwork = \".\"\nagent = \".claude\"\n",
+            "[repos]\nwork-dir = \".\"\nagent-dir = \".claude\"\n",
         )
         .unwrap();
         std::fs::write(
             bot.join(VC_CONFIG_MD),
-            "The two repos\n```toml\n[repos]\nwork = \"..\"\nagent = \".\"\n```\n",
+            "The two repos\n```toml\n[repos]\nwork-dir = \"..\"\nagent-dir = \".\"\n```\n",
         )
         .unwrap();
 
@@ -652,13 +678,13 @@ col-width = 68
         let work_cfg = load(&root).unwrap().unwrap();
         assert_eq!(work_cfg.path, root.join(VC_CONFIG_FILE));
         assert_eq!(
-            work_cfg.map.get("repos.agent").map(String::as_str),
+            work_cfg.map.get("repos.agent-dir").map(String::as_str),
             Some(".claude")
         );
         let bot_cfg = load(&bot).unwrap().unwrap();
         assert_eq!(bot_cfg.path, bot.join(VC_CONFIG_MD));
         assert_eq!(
-            bot_cfg.map.get("repos.work").map(String::as_str),
+            bot_cfg.map.get("repos.work-dir").map(String::as_str),
             Some("..")
         );
 

@@ -2,9 +2,9 @@
 //!
 //! - Default (`-s both`): dual-repo layout: clones the work repo,
 //!   takes the agent-repo's name from the cloned config's
-//!   `[remote] agent-repo` (derived from its `repos.agent` when the
+//!   `[remote] agent-repo` (derived from its `repos.agent-dir` when the
 //!   key is absent, see [`derive_agent_repo`]),
-//!   clones the agent side into the dir the cloned `repos.agent`
+//!   clones the agent side into the dir the cloned `repos.agent-dir`
 //!   names, creates the Claude Code symlink. Both sides must
 //!   succeed.
 //! - `-s por`: single repo into `<target>`. No agent repo, no
@@ -22,7 +22,7 @@
 use std::path::Path;
 
 use clap::{Args, ValueHint};
-use log::{info, warn};
+use log::info;
 
 use crate::context::Context;
 use crate::jj;
@@ -151,10 +151,10 @@ pub fn clone_repo(_ctx: &Context, params: &CloneParams) -> Result<(), Box<dyn st
             info!("  1. clone --colocate {source} {name}");
         } else {
             info!("  1. clone --colocate {source} {name}");
-            info!("  2. clone --colocate <agent-repo URL> {name}/<repos.agent>");
+            info!("  2. clone --colocate <agent-repo URL> {name}/<repos.agent-dir>");
             info!(
                 "     (the URL's last segment is the cloned [remote] agent-repo, or, without \
-                 one, the last component of repos.agent, appended to the work name when \
+                 one, the last component of repos.agent-dir, appended to the work name when \
                  dot-led)"
             );
             info!("  3. Create Claude Code symlink");
@@ -203,12 +203,12 @@ pub(crate) fn clone_dual(
 ) -> Result<(), Box<dyn std::error::Error>> {
     clone_one(work_source, target_dir)?;
     // The local bot dir name comes from the *cloned* work repo's
-    // config (`repos.agent`), so a workspace that chose a
+    // config (`repos.agent-dir`), so a workspace that chose a
     // non-`.claude` dir round-trips through clone. A legacy-schema
     // config (which the resolvers reject) is honored here: clone
     // is where an old repo first arrives, so it completes with the
     // legacy-declared bot dir and a warning pointing at the
-    // [repos] rewrite. No accepted `repos.agent`, whether the key
+    // [repos] rewrite. No accepted `repos.agent-dir`, whether the key
     // is absent, misspelled, or the file does not parse, is one
     // error: a dual clone was asked for and the config does not
     // declare one, so the work clone stays as a POR and the error
@@ -216,9 +216,8 @@ pub(crate) fn clone_dual(
     // rejection.
     let no_agent = || -> Box<dyn std::error::Error> {
         format!(
-            "cloned the work-repo, but its {} [repos].agent is missing, so no agent-repo \
-             was cloned.\nAdd it, or rename repos.bot to repos.agent if the config is \
-             pre-0.80.0.",
+            "cloned the work-repo, but its {} [repos].agent-dir is missing, so no agent-repo \
+             was cloned.\nAdd it, naming the agent-repo's directory.",
             crate::config_md::VC_CONFIG_MD
         )
         .into()
@@ -233,19 +232,7 @@ pub(crate) fn clone_dual(
     let (bot_dir, agent_repo) = match crate::common::configured_bot_dir(target_dir) {
         Ok(Some(p)) => (p, crate::common::configured_agent_repo(target_dir)?),
         Ok(None) => return Err(no_agent()),
-        Err(_) => match crate::legacy_vc_config::configured_bot_dir(target_dir) {
-            Some(p) => {
-                warn!(
-                    "cloned work repo uses a legacy .vc-config.toml schema; \
-                     continuing with its declared bot dir '{}'. Update both \
-                     sides' configs to the [repos] registry: any vc-x1 \
-                     command in the workspace prints the exact rewrite",
-                    p.display()
-                );
-                (p, None)
-            }
-            None => return Err(no_agent()),
-        },
+        Err(_) => return Err(no_agent()),
     };
     let agent_repo = match agent_repo {
         Some(name) => name,

@@ -108,3 +108,27 @@ command as a noun and its verbs, is the Todo **A command is a noun and its verbs
   but the user still has to give it whenever the fallback is missing. A fallback is added only when
   it is needed, since one operand filling a side by guessing is hard to read: `agent-files diff A B`
   and `copy SRC DST` take both directories every time.
+
+## vc-x1's config compatibility
+
+([why](rationale.md#vc-x1s-config-compatibility))
+
+A new vc-x1 works with an old config. A breaking change to a config key ships with a path from the
+old form to the new that is easy and safe, and that needs the latest vc-x1 alone.
+
+- A renamed key is read under its old name, with a warning that gives the new one. The file is never
+  changed. A rename is a line in `RENAMED`, and a reshaped table a function beside it, in
+  `src/config_renames.rs`.
+- A change that can't be handled that way, a value that now means something else for one, has its
+  own path designed before it ships.
+- A removed key is reported by `config check` as unknown, and stops nothing.
+- How far back: version X.Y reads a config written by any version in the last 10 minors, or released
+  in the last year, whichever reaches further back.
+  - Patch releases don't count. A key renamed in 0.87.7 is read under its old name through 0.97.*,
+    and longer when the year has not passed.
+  - The first release of a major counts back through the last minors of the major before, and the
+    whole major reads what its first release did. When 0.98 is the last 0.x, every 1.* reads from
+    0.88 on.
+- After that the old name is refused, with a message that gives the new one, and never ignored.
+- It starts with 0.87.7, and reaches back to the `[workspace]` table that `[repos]` replaced at
+  0.76.0, read as `[repos]` from where its file is.

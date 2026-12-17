@@ -12,8 +12,9 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 5 (done) [feat: report unknown tables](TODO.md#feat-report-unknown-tables)
 - 6 (done) [feat: vc-x1-template is removed](TODO.md#feat-vc-x1-template-is-removed)
 - 7 (done) [fix: agent-files diff and copy take positionals](TODO.md#fix-agent-files-diff-and-copy-take-positionals)
-- 8 (current) [feat: a config carries its history](TODO.md#feat-a-config-carries-its-history)
-- [feat: the repos keys are work-dir and agent-dir](TODO.md#feat-the-repos-keys-are-work-dir-and-agent-dir)
+- 8 (done) [feat: a config carries its history](TODO.md#feat-a-config-carries-its-history)
+- 9 (current) [feat: the repos keys are work-dir and agent-dir](TODO.md#feat-the-repos-keys-are-work-dir-and-agent-dir)
+- [test: a script tries vc-x1 on the configs on this machine](TODO.md#test-a-script-tries-vc-x1-on-the-configs-on-this-machine)
 - [feat: breaking config changes (closing)](TODO.md#feat-breaking-config-changes-closing)
 
 ## The TOC

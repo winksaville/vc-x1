@@ -10,6 +10,7 @@ mod complete;
 mod config;
 mod config_cmd;
 mod config_md;
+mod config_renames;
 mod config_schema;
 mod context;
 mod cycle;
@@ -23,7 +24,6 @@ mod git_head;
 mod init;
 mod jj;
 mod land;
-mod legacy_vc_config;
 mod list;
 mod logging;
 mod lookup;
@@ -761,6 +761,13 @@ where
 }
 
 fn main() -> ExitCode {
+    let code = run();
+    config_renames::report();
+    code
+}
+
+/// Parses the command line and runs the command it names.
+fn run() -> ExitCode {
     CompleteEnv::with_factory(cli_with_banner)
         .shells(Shells(&[
             &complete::bash::Bash,

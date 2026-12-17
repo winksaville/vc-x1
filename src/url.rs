@@ -140,7 +140,7 @@ pub fn derive_name(url: &str) -> Result<String, Box<dyn std::error::Error>> {
 /// Derive the agent-repo's remote name from the agent dir, for a
 /// work-side config that records no `[remote] agent-repo`.
 ///
-/// The dir is the config's `repos.agent`, and its last component
+/// The dir is the config's `repos.agent-dir`, and its last component
 /// names the repo:
 ///
 /// - Dot-led (`.claude`, `.agent-session`): a suffix, appended to the

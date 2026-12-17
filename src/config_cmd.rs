@@ -399,7 +399,7 @@ pub enum ConfigCommand {
         give any number of paths. Verifies every key is one the schema\n\
         declares for that config, the legacy schema is rejected, a dual\n\
         workspace's two [repos] registries agree, the file's own links\n\
-        resolve, and a side's config carries `repos.work`. Read-only;\n\
+        resolve, and a side's config carries `repos.work-dir`. Read-only;\n\
         exits non-zero when anything is found.")]
     Check(crate::check::config::CheckConfigArgs),
 }
@@ -1156,10 +1156,11 @@ mod tests {
         }
         let user = render_merged(Home::User, None, "x", Defaults::Active);
         assert!(user.starts_with("# vc-x1 user config\n#\n# x\n"), "{user}");
-        assert!(!user.contains("[repos]"), "{user}");
+        // The history names `[repos]` in its prose, so the test is for a header.
+        assert!(!user.lines().any(|l| l == "[repos]"), "{user}");
         let work = render_merged(Home::WorkspaceCode, None, "x", Defaults::Active);
         assert!(work.starts_with("# vc-x1 config file\n\nx\n"), "{work}");
-        assert!(work.contains("\n# work = \".\"\n"), "{work}");
+        assert!(work.contains("\n# work-dir = \".\"\n"), "{work}");
     }
 
     /// The map `pairs` make.
@@ -1176,7 +1177,7 @@ mod tests {
     #[test]
     fn merge_keeps_every_value_the_config_sets() {
         let current = map(&[
-            ("repos.work", "."),
+            ("repos.work-dir", "."),
             ("agent-session.col-width", "50"),
             ("agent-session.zzz", "1"),
             ("bogus.name", "x"),

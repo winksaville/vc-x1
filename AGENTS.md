@@ -74,8 +74,8 @@ never by the current directory ([.vc-config.md](agent-data/jj.md#vc-configmd),
 [why](agent-data/rationale.md#the-dual-repo-model)):
 
 1. Work-repo: the project's work product. Its directory is the workspace root, the directory
-   holding the work-repo's `.vc-config.md`, whose `[repos] work` is `"."`.
-2. Agent-repo: the agent's session data, in the directory that file's `[repos] agent` names, a
+   holding the work-repo's `.vc-config.md`, whose `[repos] work-dir` is `"."`.
+2. Agent-repo: the agent's session data, in the directory that file's `[repos] agent-dir` names, a
    path relative to the workspace root or an absolute one, so it may sit anywhere. Written
    `<agent-dir>` wherever a command below needs it, and reached by Claude Code through a symlink
    at `~/.claude/projects/<mangled-project-path>`, which `vc-x1 init` creates for a dual

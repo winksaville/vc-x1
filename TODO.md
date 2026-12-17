@@ -51,15 +51,17 @@ from what `config check` reports and `config merge` prints.
   `copy` then take both directories as positionals every run, `--from` and `--to` gone.
 - Every config vc-x1 writes ends with a `## History` section, compiled into the binary, that says
   what each version added, renamed, or removed, and `config check` names the command that prints it.
-- `repos.work` and `repos.agent` become `repos.work-dir` and `repos.agent-dir`, the old keys
-  refused with a fix-it naming the new ones.
+- `repos.work` and `repos.agent` become `repos.work-dir` and `repos.agent-dir`, and the old names
+  are still read, with a warning, for 10 minor versions or a year, whichever is longer.
 
 #### Acceptance check
 
 - A copy of a family member's stale config, updated by hand from `config check` and `config merge`
   alone, with no other document read, leaves `config check` reporting no problem.
-- A config with `repos.work` is refused, with a fix-it naming `repos.work-dir`, and one with
-  `[family]` gets unknown-key findings and a line naming the command that prints the history.
+- A workspace whose two configs use `repos.work` and `repos.agent` runs every command, `clone` of it
+  included, with one warning a file naming the new keys, and `config check` reports each old name.
+- A config with `[family]` gets unknown-key findings and a line naming the command that prints the
+  history.
 - `vc-x1 agent-files diff ../<adopter> .` and `copy ../<adopter> .` run as their help shows, and
   one operand or `--from` is clap's error.
 - `config current`, `config default`, `config merge`, and `config check` run, and `vc-x1 check
@@ -93,6 +95,14 @@ from what `config check` reports and `config merge` prints.
   - The History is in the config itself and not only in `vc-config.md`, since a user may have the
     binary and no clone, or no network.
   - It may grow burdensome, at a few lines a version in every config, and can change then.
+- **An old config still works** (wink, 2026-12-17): the plan refused the old `repos` keys with a
+  fix-it, as `repos.bot` was at 0.80.0. Someone who installs only the latest vc-x1 would then have a
+  workspace where nothing runs, and a `clone` that stops halfway.
+  - A command that renames the keys in the file was weighed, and is `config update` again. Reading
+    the old names needs no command and changes no file.
+  - The loader gives an old name's value to the new one, so no other code knows the old names.
+  - How far back is wink's: 10 minors or a year, whichever reaches further. The rule is in
+    `agent-data/code.md`, **vc-x1's config compatibility**.
 - **The agent-files change**: `AGENTS.md`, `agent-data/jj.md`, `agent-data/versioning.md`, and
   `agent-data/code.md` name what changes, so the cycle edits them locally. We think the
   agent-files version is bumped by the proposal cycle that carries them to adopters, not here.
@@ -428,12 +438,61 @@ becomes `repos.agent-dir`, and `repos.work` becomes `repos.work-dir` with it.
 - Directly after [feat: a config carries its history](#feat-a-config-carries-its-history), with a line
   in the history, and landed before the family updates, so each member updates once and not twice
   (wink, 2026-12-12).
-- Breaking: the old keys are rejected with a fix-it naming the new ones, as `repos.bot` was at 0.80.0 (`reject_old_agent_keys` in `src/legacy_vc_config.rs`), never read as an alias.
-- Root discovery knows a workspace by `repos.work` (`src/common.rs`), so a config with the old key
-  would read as no workspace at all. It recognizes the old key, to say the fix-it.
+- Not breaking for a reader of an old config: the old names are read, with a warning. See **An old
+  config still works** in the [Deliberation](#deliberation).
 - One way: an older `vc-x1` reads no updated config, so each machine's is upgraded first.
 - `AGENTS.md` and `agent-data/jj.md` name `[repos] work` and `[repos] agent`, so the cycle changes
   the agent-files, and a member's copy names the old keys until it adopts them.
+
+What changed:
+
+- The two keys are `repos.work-dir` and `repos.agent-dir` in the schema, in what `init` writes, in
+  what `repo rename` and adoption edit, and in this workspace's own two configs.
+- `src/config_renames.rs` is the table of renamed keys, the `bot` names of 0.80.0 among them, and
+  `load_file` applies it to every config it loads, the user's included. `reject_old_agent_keys`, and
+  its refusal, are gone.
+- A run warns once for each file, as it ends, since one run reads a config many times.
+- `config check` reports each old name with its new one and goes on to its other checks, and
+  `config merge` prints the value under the new name.
+- A key set under both names is refused, since either value may be the one meant.
+- `clone` gets the agent-repo of a work-repo whose config has old names, and `repo rename` edits a
+  path under whichever name the file has. `scripts/vc-dr-apply.sh` reads either.
+- The rule, and how long an old name is read, is in `agent-data/code.md`.
+- A `[workspace]` config, the form before 0.76.0, is read as `[repos]` the same way, its side known
+  from its `path`, or in 0.75.x from where its file is. `src/legacy_vc_config.rs`, which refused it,
+  is gone, with the fallbacks in `clone`, `symlink`, and the root search that read it there.
+- A renamed table whose keys are commented out, `[bot-session]`, is reported with its new name, not
+  as unknown.
+- The history gains 0.76.0, `[workspace]` to `[repos]`, and 0.80.6, `[agent-session]` leaving the
+  agent-repo's config.
+- Tried on the 119 configs under `~/data/prgs`, March to December 2026, by a read-only script, kept
+  in `tmp/corpus/` for now.
+- `AGENTS.md`, `agent-data/jj.md`, and `agent-data/rationale.md` name the new keys.
+
+##### test: a script tries vc-x1 on the configs on this machine
+
+(wink + agent, 2026-12-17) The rung before this one ran `vc-x1-dev config merge` on each of the 119
+configs under `~/data/prgs`, and `config check -s b` in each of their workspaces, all read only, in a
+minute. It found what the made-up tests did not:
+
+- 62 configs were in the `[workspace]` form, which the compatibility rule would have refused.
+- A renamed table with every key commented out, `[bot-session]`, read as unknown.
+- The history had no line for two changes that real configs showed.
+- Four workspaces with problems of their own, deleted since by wink, here and on GitHub.
+
+That script, in `tmp/corpus/`, is tied to this machine: the folder is written into it, the file list
+was a separate `find`, the binary is `vc-x1-dev`, and a `[workspace]` file's side is guessed from
+directory names. This rung commits a general one:
+
+- `scripts/config-corpus.sh DIR` finds the configs under DIR itself, `target`, `.git`, and `.jj`
+  left out, the binary from `VC_X1`, `vc-x1` by default, and `--skip PATH` leaving a path out.
+- It reports each file's form, whether it loads, and the `[repos]` it gives, and `config check`'s
+  findings grouped by kind, never a project's own text.
+- It writes nothing in the projects it reads, and opens no jj repo, so no operation is recorded
+  there.
+- `CONTRIBUTING.md` names it in **Tasks**, and `agent-data/code.md`'s **vc-x1's config
+  compatibility** says to run it before a cycle that changes a config key or the loader closes.
+- The closing's acceptance check runs it.
 
 ##### feat: breaking config changes (closing)
 
@@ -500,14 +559,47 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
+### feat: config is a program of its own, and a config's version is in its name
+
+(wink + agent, 2026-12-18) **feat: breaking config changes** reads an old config in memory, with a
+warning, so every `vc-x1` carries each old form, `config_renames.rs`, and the config docs and history
+compiled in. An old `vc-x1` cannot read a workspace whose config a newer one changed, so two
+versions cannot share a workspace.
+
+- `vc-x1 config ...` runs `vc-x1-config`, the copy beside its own executable, never one from
+  `PATH`, so the two are always one version. Both are `[[bin]]` targets of one package, installed
+  together, `vc-x1-dev` running `vc-x1-config-dev`, and a missing one is refused, saying to
+  reinstall.
+- `vc-x1-config` holds the five verbs, the key docs and history from `vc-config.md`, and every old
+  form, converted by a chain of steps, one version to the next. The window of
+  **vc-x1's config compatibility**, in `agent-data/code.md`, applies to the chain alone.
+- `vc-x1` reads its own form and refuses any other, naming `vc-x1 config merge` as the fix. The
+  loader is a library both share, so the form is defined once, a part of
+  **refactor: vc-x1 is built of library packages, md_fence first**. `init` runs `vc-x1-config
+  default`.
+- A config's version is in its name, `.vc-config-v<version>.md`, the text between `.vc-config-` and
+  `.md`, so a prerelease, `0.87.7-9`, reads whole. The version is vc-x1's at the last change to the
+  form, so a new file is rare. A plain `.vc-config.md` is the oldest.
+- A `vc-x1` reads the newest file at or below its own version, so an old `vc-x1` and a new one share a
+  workspace, each reading its own file. A newer file is warned of, naming the update.
+- `config merge` writes the new file beside the old one, refusing one that exists, so nothing is
+  overwritten and going back is deleting it. `config check` names the files it passes over, so an
+  edit to the wrong one is seen, and which can go once no old `vc-x1` needs them.
+- `--config PATH`, and `VC_X1_CONFIG`, name the file, its directory the workspace root, for trying a
+  config before it replaces the old one, for scripts, and for tests.
+- To decide: whether the size saved is worth the second program, measured first, since the docs
+  and history compiled in are likely most of it. The root search, `vc-dr-apply.sh`, and the links to
+  `.vc-config.md` name the rule instead of one file.
+
 ### agent-files(proposal): v0.3.5, adopted by the other adopters
 
 (wink, 2026-12-16) The next cycle, right after **feat: breaking config changes** lands, proposes the
 agent-files changes this cycle made, and each adopter takes them.
 
-- What it carries: `jj.md` and `code.md` without the template pointers, and `jj.md`'s `gitk`
-  paragraph. Whether the Plain English experiment goes too, or waits for **docs: plain English
-  becomes a rule**, is decided at its opening.
+- What it carries: `jj.md` and `code.md` without the template pointers, `jj.md`'s `gitk` paragraph,
+  the `repos.work-dir` and `repos.agent-dir` names, and `code.md`'s config compatibility rule.
+  Whether the Plain English experiment goes too, or waits for **docs: plain English becomes a
+  rule**, is decided at its opening.
 - It may come after **docs: plain English becomes a rule**, depending on how the testing of the
   experiment goes, so that the proposal carries the rule and not the experiment.
 - Each adopter also updates its config by hand, from `config check` and `config merge`, so it drops
@@ -576,14 +668,15 @@ takes its agent-files from. `vc-x1 init --from` names it too.
 
 (wink + agent, 2026-10-09) The two roots are meant to be found from a `.vc-config.*` and the paths
 in it, the agent-repo sitting anywhere. The lookup already does that: the walk up takes the nearest
-config's `repos.work` as the work root, `repos.agent` may be relative or absolute, and a directory
-is the agent side when the config resolves to it. Run by hand on 2026-12-12 against a scratch
-workspace `p` with its agent-repo beside it, `../p-agent` and `../p` in the two configs: `check
-config`, `sync`, `rung commit`, `show`, and `cycle land --push` work, `sync` and `check config` from
-the agent-repo too, and `repo rename` and `repo delete` plan the right changes, dry runs alone. What still assumes nesting or a name:
+config's `repos.work-dir` as the work root, `repos.agent-dir` may be relative or absolute, and a
+directory is the agent side when the config resolves to it. Run by hand on 2026-12-12 against a
+scratch workspace `p` with its agent-repo beside it, `../p-agent` and `../p` in the two configs:
+`check config`, `sync`, `rung commit`, `show`, and `cycle land --push` work, `sync` and
+`check config` from the agent-repo too, and `repo rename` and `repo delete` plan the right changes,
+dry runs alone. What still assumes nesting or a name:
 
 - `symlink`, and `clone` through it, link to a directory that is not there:
-  `default_bot_target` in `src/symlink.rs` keeps the last component of `repos.agent`, so
+  `default_bot_target` in `src/symlink.rs` keeps the last component of `repos.agent-dir`, so
   `../p-agent` is linked as `p/p-agent`, and a session there would not reach the agent-repo. First.
 - `clone --name q` makes the work-repo `q` while the agent-repo's config says `../p`, so the
   agent-repo finds no work-repo. `check config` reports it from the work-repo, and from the
@@ -592,7 +685,7 @@ the agent-repo too, and `repo rename` and `repo delete` plan the right changes, 
   workspace is made by moving the agent-repo and editing both configs by hand.
 - `symlink` and `validate-bot` fall back to a literal `.claude` when no config resolves, and
   `validate-anchors` skips a fixed list of directories that holds `.claude` and not what
-  `repos.agent` names. These overlap [The docs and the code say .claude where they mean the
+  `repos.agent-dir` names. These overlap [The docs and the code say .claude where they mean the
   agent-repo
   directory](#the-docs-and-the-code-say-claude-where-they-mean-the-agent-repo-directory).
 - No test runs the commands against a non-nested workspace, so the cycle adds a fixture with the
@@ -616,9 +709,9 @@ problem. The work-repo is fetched and the two are put back as they were laid out
 - The work-repo is cloned into the directory the agent-repo is in, then the two are moved to where
   they belong (wink, 2026-12-12). The layout is the original one, nested or side by side, never a
   choice made here.
-- The two `[repos]` tables say the layout, and must agree: from the work-repo `repos.agent` leads to
-  the agent-repo, and from there `repos.work` leads back. When they do not, nothing is moved, and
-  both repos are left where they are with the two values reported.
+- The two `[repos]` tables say the layout, and must agree: from the work-repo `repos.agent-dir`
+  leads to the agent-repo, and from there `repos.work-dir` leads back. When they do not, nothing is
+  moved, and both repos are left where they are with the two values reported.
 - Side by side, `../p` and `../p-agent`: each config gives the other repo's directory name, so a
   directory cloned under another name is renamed.
 - Nested, `..` and `.agent-session`: the work-repo's place is the directory above the agent-repo,
@@ -1036,10 +1129,10 @@ confirms what the other shows. Likely a single-step cycle.
 ### feat: a plain repo is read, a workspace is dual
 
 (Found by `vc-x1-dev init por1 --scope por` at **feat: repo commands take the whole workspace**'s
-rung 2) The single-repo workspace `init --scope por` makes, a `.vc-config.md` with `[repos] work`
-alone, has no protocol behind it: the agent-files' core is the dual-repo model, and its config's
-optional block offers `[squash-push]` and other tables that do not apply. `-s p` reaches every
-writing command, which carries most of the 54 `RepoScope::Por` arms across 29 files.
+rung 2) The single-repo workspace `init --scope por` makes, a `.vc-config.md` with
+`[repos] work-dir` alone, has no protocol behind it: the agent-files' core is the dual-repo model,
+and its config's optional block offers `[squash-push]` and other tables that do not apply. `-s p`
+reaches every writing command, which carries most of the 54 `RepoScope::Por` arms across 29 files.
 
 - **Solution**:
   - A plain repo is a jj repo with no `.vc-config.md` up the tree, and the read-only commands,
@@ -1048,9 +1141,9 @@ writing command, which carries most of the 54 `RepoScope::Por` arms across 29 fi
     the config ignored. A writing command refuses `-s p` and refuses a plain repo, the `repo`
     commands already doing so from **feat: repo commands take the whole workspace**, whose
     refusal the rest reuse.
-  - A config with `[repos] work` alone is an error for every command but a read under `-s p`, its
-    message naming the ways out, the config deleted or an agent repo added. `init --scope por` is
-    retired.
+  - A config with `[repos] work-dir` alone is an error for every command but a read under `-s p`,
+    its message naming the ways out, the config deleted or an agent repo added. `init --scope por`
+    is retired.
   - The error is raised in one place, `default_repo_scope` and `configured_bot_dir`, where a config
     with no agent reads as `p` today.
 - **Also**: init's optional block comments its table headers, so a table of commented keys is not
@@ -4311,8 +4404,8 @@ changes nothing".
 
 ### The docs and the code say .claude where they mean the agent-repo directory
 
-(wink, 2026-10-09) The agent-repo's directory is whatever `repos.agent` names, `.agent-session` by
-default, and `.claude` is still written as if it were the name: 57 mentions in `README.md` and
+(wink, 2026-10-09) The agent-repo's directory is whatever `repos.agent-dir` names, `.agent-session`
+by default, and `.claude` is still written as if it were the name: 57 mentions in `README.md` and
 about 170 lines in `src/`, counted and not yet read one by one. Surfaced at the review of the cycle
 "fix: symlink names a project as Claude Code does", which fixed only the README's `symlink`
 paragraph. A multi-step cycle, one rung per group:
@@ -4448,7 +4541,7 @@ and its own question is whether it commits at each release. Its own cycle, multi
 (wink, 2026-09-06) A dual clone that stops because the cloned config declares no agent side
 leaves a POR, and today the recovery after fixing the field is a by-hand clone of the derived
 `.claude` remote into the directory the field names, then `vc-x1 symlink`. Sync already resolves
-its repo set from the config on disk, so a declared `repos.agent` whose directory does not exist
+its repo set from the config on disk, so a declared `repos.agent-dir` whose directory does not exist
 is a fourth state beside up-to-date, behind, ahead and diverged, "absent", whose act is the
 second half of `clone_dual`: a colocated clone from the work remote's derived URL, then the
 symlink. The config need not be committed, since sync reads the file, so the user fixes the
@@ -5413,19 +5506,20 @@ collapses to an index into the session.
 
 (wink, 2026-09-04) `[repos]` values resolve against the config file's own directory, which is why
 the two sides' blocks must differ in every entry, and why a `.vc-config.md` copied between repos
-carries values that are wrong in its new home. Define `workspace` as the offset from a config to
-the workspace root and anchor `[repos] work` and `[repos] agent` to that instead, so the table is
-shareable and only the one `workspace` line is per-clone. It also collapses two rules into one:
-root-finding (the nearest config's `[repos] work`) and side detection (the entry resolving to its
-own directory) are separate traversals over the same three values today, and four defects in
+carries values that are wrong in its new home. Define `workspace` as the offset from a config to the
+workspace root and anchor `[repos] work-dir` and `[repos] agent-dir` to that instead, so the table
+is shareable and only the one `workspace` line is per-clone. It also collapses two rules into one:
+root-finding (the nearest config's `[repos] work-dir`) and side detection (the entry resolving to
+its own directory) are separate traversals over the same three values today, and four defects in
 **agent-files(proposal): v0.2.2** came from prose describing that pair and confusing it.
 
 - `workspace` must be readable with no other knowledge, since it is what tells a reader which side
-  it is on, so it cannot depend on side detection. We think that means it replaces `[repos] work`
-  rather than sitting beside it, keeping both being a way to keep both rules under new names.
-- Ship it with a `[repos] work` fallback as a migration window, converting all three family repos
-  in the same cycle, and delete the fallback in a second one. A fallback left standing makes three
-  rules where there were two, which is the surface the change exists to shrink.
+  it is on, so it cannot depend on side detection. We think that means it replaces
+  `[repos] work-dir` rather than sitting beside it, keeping both being a way to keep both rules
+  under new names.
+- Ship it with a `[repos] work-dir` fallback as a migration window, converting all three family
+  repos in the same cycle, and delete the fallback in a second one. A fallback left standing makes
+  three rules where there were two, which is the surface the change exists to shrink.
 - The gain is not identical configs: a file has to know where it sits, so one line always differs.
   The gain is that it is one named line and the rest of the table is shared.
 - Related: `orepo:`, [Cross-repo linking](agent-data/jj.md#cross-repo-linking-ochid-trailers). An anchored `[repos]` would let a

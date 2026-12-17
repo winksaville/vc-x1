@@ -23,7 +23,9 @@ specimen config in a `text` fence without the specimen becoming configuration.
 The last section, [History](#history), is the one that is not a key's. build.rs compiles its text
 into the binary, and vc-x1 prints it at the end of every config it writes, so a reader with only
 the binary, or with no network, still has it. A cycle that adds, renames, or removes a key adds a
-line there. It is prose alone, with no fence and no relative link, since it is read in other files.
+line there, and a rename adds one to `RENAMED` in `src/config_renames.rs` too, which keeps the old
+name working. The section is prose alone, with no fence and no relative link, since it is read in
+other files.
 
 Shape: one TOML table per settable key, named by the key's path, dynamic segments quoted
 (`[repo.category."<cat>"]`). Key order here is rendering order everywhere downstream. The
@@ -213,7 +215,7 @@ used-by = "agent-session --col-width"
 default = 68
 ```
 
-## repos.work
+## repos.work-dir
 
 The work repo's path, relative to the config file's directory: `"."` in the work repo, `".."`
 in the agent repo. Structural: written by `init`, read by workspace-root discovery, and the entry
@@ -221,7 +223,7 @@ that resolves to the config's own directory names that file's side. Every instan
 carry it.
 
 ```toml
-[repos.work]
+[repos.work-dir]
 homes = ["workspace-code", "workspace-agent"]
 kind = "str"
 doc = "The work repo's path, relative to this config file's directory (\".\" in the work repo, \"..\" in the agent repo). The entry resolving to the config's own directory names the side"
@@ -230,14 +232,14 @@ required = true
 example = "."
 ```
 
-## repos.agent
+## repos.agent-dir
 
 The agent repo's path, relative to the config file's directory (e.g. `".agent-session"` in the work
 repo, `"."` in the agent repo). Its presence is what signals dual-repo mode, and a single-repo
 workspace simply omits it.
 
 ```toml
-[repos.agent]
+[repos.agent-dir]
 homes = ["workspace-code", "workspace-agent"]
 kind = "str"
 doc = "The agent repo's path, relative to this config file's directory (e.g. \".agent-session\" in the work repo, \".\" in the agent repo). Presence signals dual-repo mode"
@@ -247,12 +249,12 @@ example = ".agent-session"
 
 ## remote.agent-repo
 
-The agent-repo's name on its remote, which need not be its local directory's name, `repos.agent`,
-just as the work-repo's directory need not have its remote's name. `clone` reads it, since the
-agent-repo is not yet on the machine to be asked. Once cloned, the agent-repo's own `origin` is what
-is used. Its own table rather than a `[repos]` entry: `[repos]` registers local paths and this is a
-remote name, and two keys a letter apart, one a path and one a name, were misread the day the key
-was drafted.
+The agent-repo's name on its remote, which need not be its local directory's name,
+`repos.agent-dir`, just as the work-repo's directory need not have its remote's name. `clone` reads
+it, since the agent-repo is not yet on the machine to be asked. Once cloned, the agent-repo's own
+`origin` is what is used. Its own table rather than a `[repos]` entry: `[repos]` registers local
+paths and this is a remote name, and two keys a letter apart, one a path and one a name, were
+misread the day the key was drafted.
 
 Only the last URL segment is recorded. The owner and the host come from the work-repo's own remote,
 so the two repos are siblings in one namespace and a fork under a different owner resolves to that
@@ -260,7 +262,7 @@ owner's agent-repo. An agent-repo outside the work-repo's namespace cannot be re
 and is named by a flag instead, which is the [clone
 takes --agent](TODO.md#clone-takes---agent-for-the-agent-repos-source) entry's subject.
 
-An absent key means a name derived from `repos.agent`, the last component of the agent dir: a
+An absent key means a name derived from `repos.agent-dir`, the last component of the agent dir: a
 dot-led one is appended to the work repo's name (`.claude` gives `myproject.claude`), and any other
 is the whole name (`../myproject-agent` gives `myproject-agent`). init records the key, so the
 derivation serves a workspace created before it, whose agent dir and agent-repo name were made
@@ -275,7 +277,7 @@ agent-repo](TODO.md#feat-a-workspace-is-restored-from-its-agent-repo) entry.
 [remote.agent-repo]
 homes = ["workspace-code"]
 kind = "str"
-doc = "The agent-repo's name on its remote, which may differ from its local directory's, the last URL segment only, since the owner and host come from the work-repo's remote. Absent means a name derived from repos.agent: a dot-led last component appended to the work repo's name, any other used whole"
+doc = "The agent-repo's name on its remote, which may differ from its local directory's, the last URL segment only, since the owner and host come from the work-repo's remote. Absent means a name derived from repos.agent-dir: a dot-led last component appended to the work repo's name, any other used whole"
 used-by = "clone, deriving the agent-repo's URL, and repo rename, which keeps it current"
 example = "myproject.agent-session"
 ```
@@ -565,6 +567,8 @@ What changed in the config's keys, newest first, by the vc-x1 version that chang
 table that `vc-x1 config check` reports as unknown may be listed here, with what to use instead.
 
 - 0.87.7
+  - Renamed `repos.work` to `repos.work-dir`, and `repos.agent` to `repos.agent-dir`, in both repos'
+    configs. The values stay the same. The old names are still read, with a warning.
   - Removed `[family]`, its `member` and `template`. Nothing replaces it.
   - Removed `[agent-files.diff]` and `[agent-files.copy]`. Give both directories on the command
     line: `vc-x1 agent-files diff A B` and `vc-x1 agent-files copy SRC DST`.
@@ -591,5 +595,14 @@ table that `vc-x1 config check` reports as unknown may be listed here, with what
   - Removed `cycle.trunk`. Name the target on the command line: `vc-x1 cycle land main`.
 - 0.84 and 0.85.8
   - Added `test.fixtures`, `squash-push.yes`, `remote.agent-repo`, and `closing.body`.
+- 0.80.6
+  - Removed `[agent-session]` from the agent-repo's config. It is the work-repo's alone.
 - 0.80.0
-  - Renamed `repos.bot` to `repos.agent`, and `[bot-session]` to `[agent-session]`.
+  - Renamed `repos.bot` to `repos.agent`, and `[bot-session]` to `[agent-session]`. The old names
+    are read again from 0.87.7, with a warning.
+- 0.76.0
+  - Replaced `[workspace]` with `[repos]`. Its paths were from the workspace root, written `/`, where
+    `[repos]` gives them from the file's own directory: `path = "/"` and `other-repo = ".claude"`
+    in the work-repo became `work = "."` and `agent = ".claude"`, and `path = "/.claude"` in the
+    agent-repo became `work = ".."` and `agent = "."`. vc-x1 reads `[workspace]` again from 0.87.7,
+    as `[repos]`, with a warning.

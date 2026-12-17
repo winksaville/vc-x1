@@ -69,13 +69,13 @@ draft and the act that makes a cycle permanent, and only the second ends a cycle
 ## The dual-repo model
 
 Simplified (wink, 2026-09-07) because the earlier text defined the work-repo by a resolution the
-reader had to perform, a walk up to the nearest config and its `work` key resolved against that
-file's directory, and then spent a paragraph on why a walk that reached the agent-repo's copy
-first still landed on the work-repo. Fixing `[repos] work` at `"."` makes the workspace root the
-config file's own directory by definition, so the walk and the two-sided registry are the
-mechanism's business and stay in jj.md. `[repos] agent` is the one cell the project chooses, and
-saying it may be a path relative to the root or an absolute one states the freedom the registry
-exists to give, in place of a clause about nesting.
+reader had to perform, a walk up to the nearest config and its `repos` key for the work-repo
+resolved against that file's directory, and then spent a paragraph on why a walk that reached the
+agent-repo's copy first still landed on the work-repo. Fixing `[repos] work-dir` at `"."` makes the
+workspace root the config file's own directory by definition, so the walk and the two-sided registry
+are the mechanism's business and stay in jj.md. `[repos] agent-dir` is the one cell the project
+chooses, and saying it may be a path relative to the root or an absolute one states the freedom the
+registry exists to give, in place of a clause about nesting.
 
 ## Acquaint
 
@@ -764,6 +764,17 @@ The `#[allow]` obligation follows the lints (2026-09-05) because the rule assume
 project enables them and one did not, so the obligation there was either meaningless or a demand
 to enable lints as a side effect of adding a bench. The comment and the alert are what the
 convention is for, and they hold without the lints.
+
+### vc-x1's config compatibility
+
+**An old config is read, not refused** (wink, 2026-12-17). `repos.bot` was refused at 0.80.0, since
+an alias is temporary only if someone later removes it. The same refusal for `repos.work` showed
+what it costs: someone who installs only the latest vc-x1 has a workspace where no command runs
+until two files are edited by hand, and a `clone` that stops halfway. Renaming the keys in one
+table, as a config is loaded, means no other code knows an old name, so keeping one costs a line.
+
+**10 minors or a year** because minors alone are no measure of time: 0.66 to 0.76 took three weeks,
+and 0.77 to 0.87 four and a half months. Both numbers are a first choice, to change with use.
 
 ## jj.md
 

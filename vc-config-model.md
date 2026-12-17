@@ -20,28 +20,28 @@ them.
 
 ## [repos]
 
-work: The work repo's path, relative to this config file's directory ("." in the work repo, ".." in
-the agent repo). The entry resolving to the config's own directory names the side
+work-dir: The work repo's path, relative to this config file's directory ("." in the work repo, ".."
+in the agent repo). The entry resolving to the config's own directory names the side
   - example: "."
-  - reference: [repos.work](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#reposwork)
+  - reference: [repos.work-dir](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#reposwork-dir)
 
-agent: The agent repo's path, relative to this config file's directory (e.g. ".agent-session" in the
-work repo, "." in the agent repo). Presence signals dual-repo mode
+agent-dir: The agent repo's path, relative to this config file's directory (e.g. ".agent-session" in
+the work repo, "." in the agent repo). Presence signals dual-repo mode
   - example: ".agent-session"
-  - reference: [repos.agent](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#reposagent)
+  - reference: [repos.agent-dir](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#reposagent-dir)
 
 ```toml
 [repos]
-# work = "."
-# agent = ".agent-session"
+# work-dir = "."
+# agent-dir = ".agent-session"
 ```
 
 ## [remote]
 
 agent-repo: The agent-repo's name on its remote, which may differ from its local directory's, the
 last URL segment only, since the owner and host come from the work-repo's remote. Absent means a
-name derived from repos.agent: a dot-led last component appended to the work repo's name, any other
-used whole
+name derived from repos.agent-dir: a dot-led last component appended to the work repo's name, any
+other used whole
   - example: "myproject.agent-session"
   - reference: [remote.agent-repo](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#remoteagent-repo)
 
@@ -244,6 +244,8 @@ What changed in the config's keys, newest first, by the vc-x1 version that chang
 table that `vc-x1 config check` reports as unknown may be listed here, with what to use instead.
 
 - 0.87.7
+  - Renamed `repos.work` to `repos.work-dir`, and `repos.agent` to `repos.agent-dir`, in both repos'
+    configs. The values stay the same. The old names are still read, with a warning.
   - Removed `[family]`, its `member` and `template`. Nothing replaces it.
   - Removed `[agent-files.diff]` and `[agent-files.copy]`. Give both directories on the command
     line: `vc-x1 agent-files diff A B` and `vc-x1 agent-files copy SRC DST`.
@@ -270,5 +272,14 @@ table that `vc-x1 config check` reports as unknown may be listed here, with what
   - Removed `cycle.trunk`. Name the target on the command line: `vc-x1 cycle land main`.
 - 0.84 and 0.85.8
   - Added `test.fixtures`, `squash-push.yes`, `remote.agent-repo`, and `closing.body`.
+- 0.80.6
+  - Removed `[agent-session]` from the agent-repo's config. It is the work-repo's alone.
 - 0.80.0
-  - Renamed `repos.bot` to `repos.agent`, and `[bot-session]` to `[agent-session]`.
+  - Renamed `repos.bot` to `repos.agent`, and `[bot-session]` to `[agent-session]`. The old names
+    are read again from 0.87.7, with a warning.
+- 0.76.0
+  - Replaced `[workspace]` with `[repos]`. Its paths were from the workspace root, written `/`, where
+    `[repos]` gives them from the file's own directory: `path = "/"` and `other-repo = ".claude"`
+    in the work-repo became `work = "."` and `agent = ".claude"`, and `path = "/.claude"` in the
+    agent-repo became `work = ".."` and `agent = "."`. vc-x1 reads `[workspace]` again from 0.87.7,
+    as `[repos]`, with a warning.

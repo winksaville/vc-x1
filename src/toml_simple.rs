@@ -5,7 +5,9 @@ use std::path::Path;
 ///
 /// The file-reading front of [`toml_parse`]. See it for the
 /// dialect. This is intentionally minimal: just enough for the
-/// instance config.
+/// instance config. The configs are read by `config_md::load_file`, which
+/// also reads older forms, so this is kept for the tests.
+#[cfg(test)]
 pub fn toml_load(path: &Path) -> Result<HashMap<String, String>, Box<dyn std::error::Error>> {
     let content = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read '{}': {e}", path.display()))?;
@@ -23,7 +25,8 @@ pub fn at_path(path: &Path, problems: &[String]) -> String {
 
 /// Parse TOML text into a flat key-value map, a key set more than once
 /// an error as it is in TOML: one message for each such key
-/// ([`toml_parse_all`]).
+/// ([`toml_parse_all`]). For the tests, as [`toml_load`] is.
+#[cfg(test)]
 pub fn toml_parse(content: &str) -> Result<HashMap<String, String>, Vec<String>> {
     let (map, repeated) = toml_parse_all(content);
     if repeated.is_empty() {
@@ -224,7 +227,7 @@ pub fn parse_array(raw: &str, label: &str) -> Result<Vec<String>, String> {
     Ok(items)
 }
 
-/// Look up a `.`-joined config key (e.g. `"repos.work"`) in a loaded config map.
+/// Look up a `.`-joined config key (e.g. `"repos.work-dir"`) in a loaded config map.
 pub fn toml_get<'a>(map: &'a HashMap<String, String>, key: &str) -> Option<&'a String> {
     map.get(key)
 }
@@ -247,10 +250,10 @@ mod tests {
         let dir = std::env::temp_dir().join("toml_simple_test");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("test.toml");
-        std::fs::write(&path, "# comment\n\n[repos]\nwork = \".\"\n").unwrap();
+        std::fs::write(&path, "# comment\n\n[repos]\nwork-dir = \".\"\n").unwrap();
 
         let map = toml_load(&path).unwrap();
-        assert_eq!(toml_get(&map, "repos.work"), Some(&".".to_string()));
+        assert_eq!(toml_get(&map, "repos.work-dir"), Some(&".".to_string()));
         std::fs::remove_dir_all(&dir).ok();
     }
 

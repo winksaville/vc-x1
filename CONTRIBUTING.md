@@ -535,11 +535,11 @@ writes and push in one shot.
   remote-work.git/     bare git remote for the work repo
   remote-bot.git/   bare git remote for the .claude bot repo
   <NAME>/              work repo (jj colocated, main tracks origin)
-    .vc-config.md      work=".", agent=".claude"
+    .vc-config.md      work-dir=".", agent-dir=".claude"
     .gitignore         /target /.claude /.git /.jj /.claude/settings.local.json
     TODO.md zTOC.md    the cycle-record's skeletons
     .claude/           bot repo (jj colocated, main tracks origin)
-      .vc-config.md    work="..", agent="."
+      .vc-config.md    work-dir="..", agent-dir="."
       .gitignore       .git .jj /settings.local.json
 ```
 

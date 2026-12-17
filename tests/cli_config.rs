@@ -31,7 +31,7 @@ fn cli_config_default_by_scope() {
         work.contains("\nThe keys a work repo's `.vc-config.md` may hold, each at its default, "),
         "{work}"
     );
-    for line in ["## [repos]", "# work = \".\"", "col-width = 68"] {
+    for line in ["## [repos]", "# work-dir = \".\"", "col-width = 68"] {
         assert!(work.lines().any(|l| l == line), "no {line}: {work}");
     }
     assert!(!has_table(&work, "default"), "{work}");
@@ -73,7 +73,7 @@ fn cli_config_check_names_the_history() {
     let work = fx.base.join(".vc-config.toml");
     let hint = "config merge` prints the history";
 
-    std::fs::write(&work, "[repos]\nwork = \".\"\n").expect("write work config");
+    std::fs::write(&work, "[repos]\nwork-dir = \".\"\n").expect("write work config");
     let out = run_ok(
         fx.cmd()
             .current_dir(&fx.base)
@@ -82,8 +82,11 @@ fn cli_config_check_names_the_history() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(!stdout.contains(hint), "{stdout}");
 
-    std::fs::write(&work, "[repos]\nwork = \".\"\n\n[family]\nmember = \"x\"\n")
-        .expect("write work config");
+    std::fs::write(
+        &work,
+        "[repos]\nwork-dir = \".\"\n\n[family]\nmember = \"x\"\n",
+    )
+    .expect("write work config");
     let out = run_err(
         fx.cmd()
             .current_dir(&fx.base)
@@ -91,6 +94,48 @@ fn cli_config_check_names_the_history() {
     );
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(stdout.contains(hint), "{stdout}");
+}
+
+/// A config that uses a key's old name still works. The run warns of it
+/// once, `config check` makes it a problem, and `config merge` prints the
+/// value under the new name. The file is not changed.
+#[test]
+fn cli_config_reads_old_key_names() {
+    let fx = CliFixture::new("config-old-names");
+    let work = fx.base.join(".vc-config.toml");
+    let old = "[repos]\nwork = \".\"\n\n[bot-session]\ncol-width = 40\n";
+    std::fs::write(&work, old).expect("write work config");
+    let in_base = |args: &[&str]| {
+        let mut cmd = fx.cmd();
+        cmd.current_dir(&fx.base).args(args);
+        cmd
+    };
+
+    let out = run_ok(&mut in_base(&["config", "merge"]));
+    let merged = String::from_utf8_lossy(&out.stdout);
+    for line in ["work-dir = \".\"", "col-width = 40"] {
+        assert!(merged.lines().any(|l| l == line), "no {line}: {merged}");
+    }
+    assert!(
+        !merged.contains("# not one of this config's keys"),
+        "{merged}"
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let renamed = "repos.work is now repos.work-dir";
+    assert_eq!(stderr.matches(renamed).count(), 1, "{stderr}");
+    assert!(
+        stderr.contains("bot-session.col-width is now agent-session.col-width"),
+        "{stderr}"
+    );
+
+    let out = run_err(&mut in_base(&["config", "check", "-s", "work"]));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(stderr.matches(renamed).count(), 1, "{stderr}");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("summary: 2 problem(s)"), "{stdout}{stderr}");
+
+    let read = std::fs::read_to_string(&work).expect("read work config");
+    assert_eq!(read, old, "the file is left as it was");
 }
 
 /// `config merge` prints a config's values over the defaults, a key it
@@ -106,7 +151,7 @@ fn cli_config_merge() {
     let work = fx.base.join(".vc-config.toml");
     std::fs::write(
         &work,
-        "[repos]\nwork = \".\"\n\n[agent-session]\ncol-width = 40\nbogus = 1\n",
+        "[repos]\nwork-dir = \".\"\n\n[agent-session]\ncol-width = 40\nbogus = 1\n",
     )
     .expect("write work config");
 
@@ -115,7 +160,7 @@ fn cli_config_merge() {
         merged.contains(&format!("`{}`'s values over the defaults", work.display())),
         "{merged}"
     );
-    for line in ["work = \".\"", "col-width = 40", "result-lines = 10"] {
+    for line in ["work-dir = \".\"", "col-width = 40", "result-lines = 10"] {
         assert!(merged.lines().any(|l| l == line), "no {line}: {merged}");
     }
     assert!(
@@ -165,7 +210,7 @@ fn cli_config_validate_clean() {
     let fx = CliFixture::new("config-validate-clean");
     std::fs::write(
         fx.base.join(".vc-config.toml"),
-        "[repos]\nwork = \".\"\n\n[agent-session]\ncol-width = 40\n",
+        "[repos]\nwork-dir = \".\"\n\n[agent-session]\ncol-width = 40\n",
     )
     .expect("write vc-config");
     let out = run_ok(fx.cmd().current_dir(&fx.base).args(["config", "check"]));
@@ -214,7 +259,7 @@ fn cli_config_scope_is_configured() {
         String::from_utf8_lossy(&out.stdout).contains("no agent repo configured")
     };
 
-    std::fs::write(&work_cfg, "[repos]\nwork = \".\"\n").expect("write work config");
+    std::fs::write(&work_cfg, "[repos]\nwork-dir = \".\"\n").expect("write work config");
     assert!(!both(&fx), "no key: the work side alone");
 
     std::fs::write(&user_cfg, "[config.check]\nscope = \"b\"\n").expect("write user config");
@@ -222,14 +267,14 @@ fn cli_config_scope_is_configured() {
 
     std::fs::write(
         &work_cfg,
-        "[repos]\nwork = \".\"\n\n[config.check]\nscope = \"w\"\n",
+        "[repos]\nwork-dir = \".\"\n\n[config.check]\nscope = \"w\"\n",
     )
     .expect("write work config");
     assert!(!both(&fx), "the work config's w wins over the user's b");
 
     std::fs::write(
         &work_cfg,
-        "[repos]\nwork = \".\"\n\n[config.default]\nscope = \"x\"\n",
+        "[repos]\nwork-dir = \".\"\n\n[config.default]\nscope = \"x\"\n",
     )
     .expect("write work config");
     let out = run_err(fx.cmd().current_dir(&fx.base).args(["config", "default"]));
@@ -247,7 +292,7 @@ fn cli_config_validate_unknown() {
     let fx = CliFixture::new("config-validate-unknown");
     std::fs::write(
         fx.base.join(".vc-config.toml"),
-        "[repos]\nwork = \".\"\n\n[agent-session]\ncol-widht = \
+        "[repos]\nwork-dir = \".\"\n\n[agent-session]\ncol-widht = \
          40\n\n[agent-session]\nresult-line = 3\n",
     )
     .expect("write vc-config");
@@ -395,11 +440,11 @@ fn cli_config_current_prints_the_files() {
     }
 
     let work = fx.base.join(".vc-config.toml");
-    std::fs::write(&work, "[repos]\nwork = \".\"\n").expect("write work config");
+    std::fs::write(&work, "[repos]\nwork-dir = \".\"\n").expect("write work config");
     let out = run_ok(fx.cmd().current_dir(&fx.base).args(["config", "current"]));
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert_eq!(
-        stdout, "[repos]\nwork = \".\"\n",
+        stdout, "[repos]\nwork-dir = \".\"\n",
         "the work config, as written"
     );
 
@@ -418,7 +463,7 @@ fn cli_config_current_prints_the_files() {
 fn cli_config_user_and_all() {
     let fx = CliFixture::new("config-user-all");
     let work = fx.base.join(".vc-config.toml");
-    std::fs::write(&work, "[repos]\nwork = \".\"\n").expect("write work config");
+    std::fs::write(&work, "[repos]\nwork-dir = \".\"\n").expect("write work config");
     let user_dir = fx.home.join(".config").join("vc-x1");
     let user_cfg = user_dir.join("config.toml");
     let run = |args: &[&str]| {
@@ -456,7 +501,7 @@ fn cli_config_user_and_all() {
     );
 
     // A repo's key is no user config's.
-    std::fs::write(&user_cfg, "[repos]\nwork = \".\"\n").expect("write user config");
+    std::fs::write(&user_cfg, "[repos]\nwork-dir = \".\"\n").expect("write user config");
     let out = run_err(
         fx.cmd()
             .current_dir(&fx.base)
@@ -471,7 +516,7 @@ fn cli_config_user_and_all() {
     // `all` in a verb's key reaches the user config by default.
     std::fs::write(
         &work,
-        "[repos]\nwork = \".\"\n\n[config.current]\nscope = \"all\"\n",
+        "[repos]\nwork-dir = \".\"\n\n[config.current]\nscope = \"all\"\n",
     )
     .expect("write work config");
     let stdout = run(&["config", "current"]);
@@ -484,7 +529,8 @@ fn cli_config_user_and_all() {
 fn cli_config_current_toml() {
     let fx = CliFixture::new("config-current-toml");
     let md = fx.base.join("c.md");
-    let text = "# A config\n\nProse.\n\n```toml\n[repos]\nwork = \".\"\n```\n\n```text\nno\n```\n";
+    let text =
+        "# A config\n\nProse.\n\n```toml\n[repos]\nwork-dir = \".\"\n```\n\n```text\nno\n```\n";
     std::fs::write(&md, text).expect("write md config");
     let out = run_ok(
         fx.cmd()
@@ -493,7 +539,7 @@ fn cli_config_current_toml() {
             .arg(&md),
     );
     let stdout = String::from_utf8_lossy(&out.stdout);
-    assert_eq!(stdout, "\n\n\n\n\n[repos]\nwork = \".\"\n\n\n\n\n\n");
+    assert_eq!(stdout, "\n\n\n\n\n[repos]\nwork-dir = \".\"\n\n\n\n\n\n");
     assert_eq!(stdout.lines().count(), text.lines().count());
 }
 
@@ -505,7 +551,7 @@ fn cli_config_current_toml() {
 fn cli_config_output() {
     let fx = CliFixture::new("config-output");
     let work = fx.base.join(".vc-config.toml");
-    std::fs::write(&work, "[repos]\nwork = \".\"\n").expect("write work config");
+    std::fs::write(&work, "[repos]\nwork-dir = \".\"\n").expect("write work config");
     let user_dir = fx.home.join(".config").join("vc-x1");
     std::fs::create_dir_all(&user_dir).expect("mkdir user config dir");
     std::fs::write(
@@ -567,7 +613,7 @@ fn cli_config_output() {
     assert!(stderr.contains("a config's own file"), "{stderr}");
     assert_eq!(
         std::fs::read_to_string(&work).unwrap(),
-        "[repos]\nwork = \".\"\n"
+        "[repos]\nwork-dir = \".\"\n"
     );
 }
 
@@ -578,7 +624,7 @@ fn cli_config_output() {
 fn cli_config_show_three_ways() {
     let fx = CliFixture::new("config-show-three");
     let work = fx.base.join(".vc-config.toml");
-    std::fs::write(&work, "[repos]\nwork = \".\"\n").expect("write work config");
+    std::fs::write(&work, "[repos]\nwork-dir = \".\"\n").expect("write work config");
     let run = |args: &[&str]| {
         let out = run_ok(fx.cmd().current_dir(&fx.base).args(args));
         String::from_utf8_lossy(&out.stdout).into_owned()
@@ -592,7 +638,7 @@ fn cli_config_show_three_ways() {
     };
     assert!(at("work current") < at("work merge") && at("work merge") < at("work default"));
     assert!(
-        shown.contains("config show: work current\n[repos]\nwork = \".\"\n"),
+        shown.contains("config show: work current\n[repos]\nwork-dir = \".\"\n"),
         "{shown}"
     );
 

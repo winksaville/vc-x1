@@ -18,7 +18,7 @@ Reaching for `git` invites state that doesn't match the jj documentation here. T
 to move/rename a tracked file, just `mv` it on disk and jj detects the rename by content.
 
 Below, `<repo>` is either side's path and `<agent-dir>` the agent-repo's, which the work-repo's
-`.vc-config.md` names under `[repos] agent` ([.vc-config.md](#vc-configmd)) rather than any
+`.vc-config.md` names under `[repos] agent-dir` ([.vc-config.md](#vc-configmd)) rather than any
 fixed directory.
 
 - `jj st -R .` / `jj st -R <agent-dir>`: show working copy status
@@ -357,10 +357,10 @@ the entry that resolves to the config's own directory names its side, and the tw
 on the same resolved work/agent pair:
 
 ```toml
-# work side              # agent side
-[repos]                  [repos]
-work = "."               work = ".."
-agent = "<agent-dir>"    agent = "."
+# work side                  # agent side
+[repos]                      [repos]
+work-dir = "."               work-dir = ".."
+agent-dir = "<agent-dir>"    agent-dir = "."
 ```
 
 `<agent-dir>` is the only cell the project chooses, the other three being fixed by the layout.

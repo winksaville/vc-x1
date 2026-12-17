@@ -244,7 +244,7 @@ use crate::common::write_file;
 
 /// Default agent-repo directory a fresh init records and creates,
 /// `--agent-dir` its override. Every *reader* resolves the dir from
-/// `repos.agent`, so this is where a new workspace's default is
+/// `repos.agent-dir`, so this is where a new workspace's default is
 /// chosen. Not `.claude`, where the harness's bind mounts land.
 pub(crate) const DEFAULT_AGENT_DIR: &str = ".agent-session";
 
@@ -340,10 +340,10 @@ impl ConfigRole<'_> {
     ///   the agent dir (see `crate::url::derive_agent_repo`).
     pub(crate) fn active_value(&self, path: &str) -> Option<&str> {
         match (self, path) {
-            (ConfigRole::DualBot, "repos.work") => Some(".."),
-            (_, "repos.work") => Some("."),
-            (ConfigRole::DualBot, "repos.agent") => Some("."),
-            (ConfigRole::DualWork { agent_dir, .. }, "repos.agent") => Some(agent_dir),
+            (ConfigRole::DualBot, "repos.work-dir") => Some(".."),
+            (_, "repos.work-dir") => Some("."),
+            (ConfigRole::DualBot, "repos.agent-dir") => Some("."),
+            (ConfigRole::DualWork { agent_dir, .. }, "repos.agent-dir") => Some(agent_dir),
             (ConfigRole::DualWork { agent_repo, .. }, "remote.agent-repo") => *agent_repo,
             _ => None,
         }
@@ -465,7 +465,7 @@ fn write_record_files(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
 /// into `dir`. Used by `create_dual` for the work repo.
 ///
 /// `agent_dir` is the agent repo's directory, recorded as
-/// `repos.agent` and ignored, and `agent_repo` its name on the
+/// `repos.agent-dir` and ignored, and `agent_repo` its name on the
 /// remote, recorded as `[remote] agent-repo` so clone need not
 /// derive it.
 fn write_work_config(

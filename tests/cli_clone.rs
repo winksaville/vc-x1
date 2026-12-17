@@ -63,7 +63,7 @@ fn clone_into_dot_slash_name_links_the_normalized_path() {
 }
 
 /// A config with no `[remote] agent-repo` names its agent-repo from
-/// `repos.agent`: a `.claude` dir clones `remote-work.claude`, not the
+/// `repos.agent-dir`: a `.claude` dir clones `remote-work.claude`, not the
 /// `.agent-session` default, which here does not exist.
 #[test]
 fn clone_without_remote_agent_repo_names_it_from_the_agent_dir() {
@@ -110,4 +110,43 @@ fn clone_without_remote_agent_repo_names_it_from_the_agent_dir() {
     );
     assert!(text.contains("remote-work.claude.git"), "{text}");
     assert!(fx.path("cl/.claude/.jj").is_dir(), "{text}");
+}
+
+/// A work-repo whose config has the keys' old names is cloned with its
+/// agent-repo, as one with the new names is, and the warning says what to
+/// rename.
+#[test]
+fn clone_reads_old_key_names() {
+    let fx = CliFixture::new("clone-old-names");
+    run_ok(
+        fx.cmd()
+            .current_dir(&fx.base)
+            .args(["init", "./tr"])
+            .arg("--repo")
+            .arg(format!("local={}", fx.base.display())),
+    );
+    let tr = fx.path("tr");
+    let cfg = tr.join(".vc-config.md");
+    let text = std::fs::read_to_string(&cfg).expect("read config");
+    let old = text
+        .replace("\nwork-dir = ", "\nwork = ")
+        .replace("\nagent-dir = ", "\nagent = ");
+    assert_ne!(text, old, "init wrote the new names: {text}");
+    std::fs::write(&cfg, old).expect("write config");
+    jj(&fx.home, &tr, &["commit", "-m", "the old names"]);
+    jj(&fx.home, &tr, &["bookmark", "set", "main", "-r", "@-"]);
+    jj(&fx.home, &tr, &["git", "push", "--bookmark", "main"]);
+
+    let out = run_ok(fx.cmd().current_dir(&fx.base).args([
+        "clone",
+        "./remote-work.git",
+        "--name",
+        "./cl",
+    ]));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(fx.path("cl/.agent-session/.jj").is_dir(), "{stderr}");
+    assert!(
+        stderr.contains("repos.agent is now repos.agent-dir"),
+        "{stderr}"
+    );
 }

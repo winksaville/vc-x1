@@ -74,7 +74,7 @@ workspace's `.vc-config.md`:
 - **work-repo**: the repo at the project root, holding the work product itself (source code, docs,
   the repo you would have anyway).
 - **agent-repo**: the agent's session data (the conversation that produced the work), in the
-  directory `.vc-config.md`'s `[repos] agent` names, `.agent-session` inside the work-repo by
+  directory `.vc-config.md`'s `[repos] agent-dir` names, `.agent-session` inside the work-repo by
   default.
 - **work** / **agent**: the two sides as roles, used wherever a command or doc needs to say which
   repo it means (e.g. `-s w` and `-s a`).
@@ -1397,18 +1397,20 @@ or any number of paths. Six checks:
   header is checked as well, so `[agent-sesion]` with its keys commented is `unknown table`.
   When anything is unknown, the run names the command that prints
   [the history](#bringing-a-config-up-to-date), since the key may be one vc-x1 removed
-- the legacy `[workspace]` schema is rejected with a fix-it, and a dual workspace's two `[repos]`
+- a dual workspace's two `[repos]`
   registries must resolve to the same pair
+- no key or table is in an older form, `repos.work` or `[workspace]` for two. Each one that is gets a
+  finding with its current form, and a key set under both names is refused by every command
 - the file's own `[[N]]` references and `#anchor` links resolve, and a `vc-config.md#<anchor>` link
   names a real key section. That last one is a schema lookup rather than a crawl of the other file,
   since build.rs derives those anchors from the key paths
-- a side's config carries `repos.work`, the one key every instance config has. Not required of a
+- a side's config carries `repos.work-dir`, the one key every instance config has. Not required of a
   path target, which carries no side information and may name the user config
 - `clone` would find the agent-repo: the work side of a dual workspace makes the URL `clone`
-  fetches, the work-repo's `origin` with its last segment the key `[remote] agent-repo`, or the
-  name derived from `repos.agent` without one, and compares it with the agent-repo's `origin`, the
-  https and ssh forms of one repo equal. Nothing is compared when the agent-repo is absent or
-  either repo has no `origin`
+  fetches, the work-repo's `origin` with its last segment the key `[remote] agent-repo`, or the name
+  derived from `repos.agent-dir` without one, and compares it with the agent-repo's `origin`, the
+  https and ssh forms of one repo equal. Nothing is compared when the agent-repo is absent or either
+  repo has no `origin`
 
 ```
 # The work side of the surrounding workspace, or what config.check.scope says
@@ -1452,11 +1454,21 @@ there is a finding, so a mistyped path, or a side's name without its `-s`, never
 
 #### Bringing a config up to date
 
-A config written by an older vc-x1 is updated by hand, with three commands to say what to change:
+A config written by an older vc-x1 still works. A key that was renamed is read under its old name,
+and a `[workspace]` table, the form before 0.76.0, as `[repos]`. Each run ends with a warning that
+gives the current form:
 
-1. `vc-x1 config check -s all` names what is wrong, an unknown key or table among it.
-2. `vc-x1 config merge` prints the config as this vc-x1 would write it, your values kept. A key you
-   set that vc-x1 no longer has is kept too, under `# not one of this config's keys`.
+```
+warn: /home/me/proj/.vc-config.md: repos.work is now repos.work-dir, repos.agent is now repos.agent-dir, change them in the file
+```
+
+An old name is read for at least 10 minor versions and at least a year. vc-x1 never changes the
+file. You update it by hand, when it suits you, and three steps say what to change:
+
+1. `vc-x1 config check -s all` names what is wrong, an old name or an unknown key or table among it.
+2. `vc-x1 config merge` prints the config as this vc-x1 would write it, your values kept and each
+   under its key's new name. A key you set that vc-x1 no longer has is kept too, under
+   `# not one of this config's keys`.
 3. The last section of that output, `## History`, says what each version added, renamed, or removed,
    and what to use instead. It is part of the binary, so it needs no clone and no network.
 
@@ -1525,7 +1537,7 @@ A work-side `.vc-config.md` holds these tables, each optional but `[repos]`:
   agent-repo's name on its remote, which `clone` reads before there is an agent-repo to ask.
   - Only the last URL segment is recorded. The owner and the host come from the work repo's own
     remote, so the two repos are siblings in one namespace.
-  - An absent key means a name derived from `repos.agent`'s last component: a dot-led one is
+  - An absent key means a name derived from `repos.agent-dir`'s last component: a dot-led one is
     appended to the work repo's name (`.claude` gives `<name>.claude`), any other is used whole.
 - `[validate]` (0.80.0), `[build]` and `[install]` (0.85.7), and `[profile.<name>]` (0.85.15): the
   work's validation, build, and install, which vc-x1's `validate`, `build`, `run`, and `install`
@@ -1553,8 +1565,8 @@ other checks and the other repo's config.
 ````markdown
 ```toml
 [repos]
-work = "."
-agent = ".claude"                 # the agent repo's directory, relative to this file
+work-dir = "."
+agent-dir = ".claude"             # the agent repo's directory, relative to this file
 ```
 
 ```toml
@@ -1827,7 +1839,7 @@ grows the target into a dual workspace:
   an `origin` it has, on GitHub, another host, or a path, is replaced, its history pushed to
   `DIR/<name>.git`. The old `origin` is removed, or kept by `--upstream [NAME]` to fetch from,
   a NAME the repo has already being refused.
-- A single-repo workspace, one whose config declares `repos.work` alone, such as `init -s por`
+- A single-repo workspace, one whose config declares `repos.work-dir` alone, such as `init -s por`
   makes: adopted as the repo above, except that its config is edited in place. `agent =` goes into
   `[repos]` and `agent-repo =` under `[remote]`, each in place of the line showing it commented out
   when there is one, and every other line, prose and comments included, stays as it was.
@@ -1846,7 +1858,7 @@ character that is not an ASCII letter or digit replaced by `-`, so `/home/me/io_
 `-home-me-io-uring-x1`.
 
 ```
-# Create symlink for current project (default target: the directory repos.agent names)
+# Create symlink for current project (default target: the directory repos.agent-dir names)
 vc-x1 symlink
 
 # Specify a different target
