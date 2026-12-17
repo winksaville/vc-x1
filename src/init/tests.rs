@@ -175,6 +175,7 @@ fn config_offers_each_side_its_own_keys() {
 
 /// An entry is its table's heading, each key's doc over its default
 /// and its reference, then the table's own fence, its key commented.
+/// The history follows the last entry and ends the file.
 #[test]
 fn config_entry_shape() {
     let agent = render_vc_config(ConfigRole::DualBot, crate::config_cmd::Defaults::Passive);
@@ -190,7 +191,8 @@ yes: Default for squash-push: act without asking once the precheck found work
 # yes = true
 ```
 ";
-    assert!(agent.ends_with(entry), "{agent}");
+    let end = format!("{entry}{}", crate::config_md::history_md());
+    assert!(agent.ends_with(&end), "{agent}");
     // An active key with no default keeps its example beside its own
     // value, so a merge of a file that sets it keeps the line.
     let work_key = agent.find("\nwork: ").expect("repos.work's doc");
@@ -225,7 +227,7 @@ bump: The command that sets the version, `{ver}` the version given
 }
 
 /// Every role's file is an entry per table, its fence opening with the
-/// header its heading names, and the only TOML comments are the
+/// header its heading names, then the history, and the only TOML comments are the
 /// commented keys.
 #[test]
 fn config_is_an_entry_per_table() {
@@ -247,6 +249,7 @@ fn config_is_an_entry_per_table() {
                 assert!(body.contains(" = "), "not a key: {body}");
             }
         }
+        assert_eq!(headings.pop(), Some("History"));
         assert_eq!(headings, tables);
         let mut unique = tables.clone();
         unique.sort_unstable();

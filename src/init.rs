@@ -352,12 +352,13 @@ impl ConfigRole<'_> {
 
 /// Renders the complete generated `.vc-config.md` content for
 /// `role`: the intro, then every key that repo's config may hold, an
-/// entry per table ([`crate::config_md::render_file`]), the ones the
+/// entry per table ([`crate::config_md::render_file`]), and the history
+/// ([`crate::config_md::history_md`]). The keys set are the ones the
 /// role sets active, and every other key with a default set to it when
 /// `defaults` is `Active`, commented at it when `Passive`, so the file
 /// cannot drift from the keys the binary knows.
 pub(crate) fn render_vc_config(role: ConfigRole, defaults: Defaults) -> String {
-    crate::config_md::render_file(
+    let mut out = crate::config_md::render_file(
         "This workspace's configuration.",
         |homes| role.holds(homes),
         |path| {
@@ -366,7 +367,9 @@ pub(crate) fn render_vc_config(role: ConfigRole, defaults: Defaults) -> String {
                 Defaults::Passive => None,
             })
         },
-    )
+    );
+    out.push_str(&crate::config_md::history_md());
+    out
 }
 
 /// Claude Code's local project settings file, as a work repo's

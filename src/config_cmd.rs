@@ -32,7 +32,7 @@ use clap::{Args, Subcommand, ValueHint};
 use log::info;
 
 use crate::common::{bot_repo_path, find_workspace_root};
-use crate::config_md::{ordered_keys, render_file, vc_config_path};
+use crate::config_md::{history_md, history_toml, ordered_keys, render_file, vc_config_path};
 use crate::config_schema::{
     ConfigKey, Home, ValueKind, by_table, format_value, render_key_block, schema, section_and_leaf,
 };
@@ -691,7 +691,8 @@ fn instance_of(pattern: &str, path: &str) -> bool {
 /// A key `current` sets that is not one of the config's by path is
 /// kept in its table, after the schema's keys, a dynamic key's instance
 /// as it is and any other under [`NOT_HELD`], a table the schema has
-/// not added after the rest, so the file says it once.
+/// not added after the rest, so the file says it once. The history
+/// ends the file.
 pub fn render_merged<'c>(
     home: Home,
     current: Option<&'c HashMap<String, String>>,
@@ -789,6 +790,10 @@ pub fn render_merged<'c>(
             _ => out.push_str(&block),
         }
     }
+    out.push_str(&match home {
+        Home::User => history_toml(),
+        _ => history_md(),
+    });
     out
 }
 
@@ -1213,6 +1218,20 @@ mod tests {
             user.find("\ntop = 1\n") < user.find("\n[default]\n"),
             "a key in no table is before every table: {user}"
         );
+    }
+
+    /// Every config ends with the history, once, after a table the
+    /// schema does not have, and the history sets no key.
+    #[test]
+    fn the_history_ends_every_config() {
+        let last = crate::config_schema::HISTORY.lines().last().expect("text");
+        let current = map(&[("bogus.name", "x")]);
+        for home in HOMES {
+            let text = render_merged(home, Some(&current), "x", Defaults::Passive);
+            assert!(text.trim_end().ends_with(last), "{home:?}\n{text}");
+            assert_eq!(text.matches(last).count(), 1, "{home:?}\n{text}");
+            assert_eq!(keys_of(home, &text), current, "{home:?}\n{text}");
+        }
     }
 
     /// An extra's value is written by its kind, or as TOML would read

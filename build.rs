@@ -4,7 +4,8 @@
 //!   `$OUT_DIR/config_schema_gen.rs`, so the documented keys are the
 //!   schema (`generate_config_schema`), and export its
 //!   `reference-base` as `VC_X1_REFERENCE_BASE`, the help's links to
-//!   the documentation.
+//!   the documentation. The prototype's `## History` is compiled in
+//!   beside it (`history_section`).
 //! - Compile in the commit the build is made from, the banner's build
 //!   metadata (`emit_build_commit`).
 //! - Export the resolved `jj-lib` version as `JJ_LIB_VERSION`.
@@ -380,6 +381,30 @@ fn render_config_schema(keys: &[ProtoKey], base: &str) -> String {
     out
 }
 
+/// Returns the text of the prototype's `## History` section, without
+/// its heading: everything up to the next `## ` heading or the end of
+/// the file.
+///
+/// The build fails when the section is missing or empty, or holds a
+/// code fence. The text is copied into other config files, where a
+/// `toml` fence would be read as configuration.
+fn history_section(md: &str) -> String {
+    let body: Vec<&str> = md
+        .lines()
+        .skip_while(|l| *l != "## History")
+        .skip(1)
+        .take_while(|l| !l.starts_with("## "))
+        .collect();
+    let text = body.join("\n").trim().to_string();
+    if text.is_empty() {
+        panic!("vc-config.md: no `## History` section, or an empty one");
+    }
+    if text.contains("```") || text.contains("~~~") {
+        panic!("vc-config.md: `## History` holds a code fence");
+    }
+    text
+}
+
 /// Parse the prototype and write the generated schema module
 /// into `$OUT_DIR/config_schema_gen.rs`.
 fn generate_config_schema(manifest_dir: &str) {
@@ -409,7 +434,13 @@ fn generate_config_schema(manifest_dir: &str) {
         Err(e) => panic!("OUT_DIR unset: {e}"),
     };
     let gen_path = Path::new(&out_dir).join("config_schema_gen.rs");
-    if let Err(e) = std::fs::write(&gen_path, render_config_schema(&keys, &base)) {
+    let mut generated = render_config_schema(&keys, &base);
+    generated.push_str(&format!(
+        "/// The text of vc-config.md's `## History` section.\n\
+         pub const HISTORY: &str = {:?};\n",
+        history_section(&md)
+    ));
+    if let Err(e) = std::fs::write(&gen_path, generated) {
         panic!("cannot write {}: {e}", gen_path.display());
     }
 }

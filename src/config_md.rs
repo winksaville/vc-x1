@@ -19,8 +19,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::config_schema::{
-    ConfigKey, Home, PROSE_WIDTH, by_table, format_value, render_value, schema, section_and_leaf,
-    wrap_prefixed,
+    ConfigKey, HISTORY, Home, PROSE_WIDTH, by_table, format_value, render_value, schema,
+    section_and_leaf, wrap_prefixed,
 };
 use crate::desc_helpers::VC_CONFIG_FILE;
 use crate::md_fence::md_to_toml;
@@ -125,7 +125,8 @@ is one table, its keys described above its fence. A key set is this file's own v
 commented out takes vc-x1's default, or is unset when it shows an example instead, so uncomment one
 and edit it to set it. `config.defaults` says how vc-x1 writes a key this file does not set:
 `active`, set to its default, so a later vc-x1's changed default reaches this file only when taken,
-or `passive`, commented, following vc-x1's.
+or `passive`, commented, following vc-x1's. The last section, `## History`, says what each vc-x1
+version changed in the keys.
 
 Every settable key is documented in
 [vc-config.md](",
@@ -140,10 +141,27 @@ them.
 "
 );
 
-/// Render a whole markdown config file: its title, `lead`, the one line
-/// that says which file it is, [`FILE_INTRO`], and its entries
-/// ([`render_entries`]), so two files differ in `lead` and their values
-/// alone.
+/// Returns the `## History` section as it ends a markdown config file.
+pub(crate) fn history_md() -> String {
+    format!("\n## History\n\n{HISTORY}\n")
+}
+
+/// Returns the history as it ends the user config, each line a TOML
+/// comment.
+pub(crate) fn history_toml() -> String {
+    let mut out = String::from("# History\n#\n");
+    for line in HISTORY.lines() {
+        out.push_str(format!("# {line}").trim_end());
+        out.push('\n');
+    }
+    out
+}
+
+/// Render a markdown config file up to its history: its title, `lead`,
+/// the one line that says which file it is, [`FILE_INTRO`], and its
+/// entries ([`render_entries`]), so two files differ in `lead` and
+/// their values alone. The caller ends the file with [`history_md`],
+/// after any entries of its own.
 pub(crate) fn render_file<'v>(
     lead: &str,
     holds: impl Fn(&[Home]) -> bool,

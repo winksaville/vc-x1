@@ -22,6 +22,10 @@ fn cli_config_default_by_scope() {
         String::from_utf8_lossy(&out.stdout).into_owned()
     };
 
+    // A table the config may not hold has no header line. The history
+    // at the end may name it in prose.
+    let has_table = |text: &str, table: &str| text.lines().any(|l| l == format!("[{table}]"));
+
     let work = default(&[]);
     assert!(
         work.contains("\nThe keys a work repo's `.vc-config.md` may hold, each at its default, "),
@@ -30,15 +34,22 @@ fn cli_config_default_by_scope() {
     for line in ["## [repos]", "# work = \".\"", "col-width = 68"] {
         assert!(work.lines().any(|l| l == line), "no {line}: {work}");
     }
-    assert!(!work.contains("[default]"), "{work}");
+    assert!(!has_table(&work, "default"), "{work}");
 
     let agent = default(&["-s", "agent"]);
-    assert!(!agent.contains("[agent-session]"), "{agent}");
+    assert!(!has_table(&agent, "agent-session"), "{agent}");
 
     let user = default(&["-s", "user"]);
     assert!(user.starts_with("# vc-x1 user config\n"), "{user}");
     assert!(user.contains("\n[default]\n"), "{user}");
-    assert!(!user.contains("[repos]"), "{user}");
+    assert!(!has_table(&user, "repos"), "{user}");
+    for (text, heading) in [
+        (&work, "## History"),
+        (&agent, "## History"),
+        (&user, "# History"),
+    ] {
+        assert!(text.lines().any(|l| l == heading), "no {heading}: {text}");
+    }
 
     for many in ["b", "all"] {
         let out = run_err(
@@ -52,6 +63,34 @@ fn cli_config_default_by_scope() {
             "{stderr}"
         );
     }
+}
+
+/// `config check` names the command that prints the history when a key
+/// is unknown, and says nothing of it when none is.
+#[test]
+fn cli_config_check_names_the_history() {
+    let fx = CliFixture::new("config-check-history");
+    let work = fx.base.join(".vc-config.toml");
+    let hint = "config merge` prints the history";
+
+    std::fs::write(&work, "[repos]\nwork = \".\"\n").expect("write work config");
+    let out = run_ok(
+        fx.cmd()
+            .current_dir(&fx.base)
+            .args(["config", "check", "-s", "work"]),
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!stdout.contains(hint), "{stdout}");
+
+    std::fs::write(&work, "[repos]\nwork = \".\"\n\n[family]\nmember = \"x\"\n")
+        .expect("write work config");
+    let out = run_err(
+        fx.cmd()
+            .current_dir(&fx.base)
+            .args(["config", "check", "-s", "work"]),
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains(hint), "{stdout}");
 }
 
 /// `config merge` prints a config's values over the defaults, a key it

@@ -11,8 +11,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 4 (done) [feat: the family leaves the committed config](TODO.md#feat-the-family-leaves-the-committed-config)
 - 5 (done) [feat: report unknown tables](TODO.md#feat-report-unknown-tables)
 - 6 (done) [feat: vc-x1-template is removed](TODO.md#feat-vc-x1-template-is-removed)
-- 7 (current) [fix: agent-files diff and copy take positionals](TODO.md#fix-agent-files-diff-and-copy-take-positionals)
-- [feat: config update brings a config up to date](TODO.md#feat-config-update-brings-a-config-up-to-date)
+- 7 (done) [fix: agent-files diff and copy take positionals](TODO.md#fix-agent-files-diff-and-copy-take-positionals)
+- 8 (current) [feat: a config carries its history](TODO.md#feat-a-config-carries-its-history)
 - [feat: the repos keys are work-dir and agent-dir](TODO.md#feat-the-repos-keys-are-work-dir-and-agent-dir)
 - [feat: breaking config changes (closing)](TODO.md#feat-breaking-config-changes-closing)
 

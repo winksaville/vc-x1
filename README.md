@@ -1348,8 +1348,7 @@ on stdout:
   what `-k toml` made of a `.md`. Two runs into two directories then compare whole, `meld tmp/current
   tmp/merge`.
 - A file that exists is refused unless `--force`, and a config's own file always, `--force` or not,
-  since rewriting a live config is `config update`'s. Nothing is written until every file is
-  checked.
+  since a live config is edited by hand. Nothing is written until every file is checked.
 
 ### config show
 
@@ -1395,7 +1394,9 @@ or any number of paths. Six checks:
 - no key is set more than once, each one that is a finding naming its lines
 - every key is one `vc-config.md` declares for that side, so a typo, a key in the wrong section,
   or an unknown key is a finding, and a `str-list` key holding a plain string is one too. A table
-  header is checked as well, so `[agent-sesion]` with its keys commented is `unknown table`
+  header is checked as well, so `[agent-sesion]` with its keys commented is `unknown table`.
+  When anything is unknown, the run names the command that prints
+  [the history](#bringing-a-config-up-to-date), since the key may be one vc-x1 removed
 - the legacy `[workspace]` schema is rejected with a fix-it, and a dual workspace's two `[repos]`
   registries must resolve to the same pair
 - the file's own `[[N]]` references and `#anchor` links resolve, and a `vc-config.md#<anchor>` link
@@ -1441,12 +1442,26 @@ config check: work config /home/me/proj/.vc-config.md
 config check: user config /home/me/.config/vc-x1/config.toml
   warn: user config (/home/me/.config/vc-x1/config.toml): unknown key "default.typo"
   1 problem(s) found, 3 key(s) and 0 link(s) checked, 0 required key(s)
+config check: an unknown key or table may have been removed or renamed, `vc-x1 config merge` prints the history, last
 config check summary: 1 problem(s) found, 2 file(s), 13 key(s) and 23 link(s) checked, 1 required key(s)
 ```
 
 This is an opt-in strict check, since a normal config load ignores unknown keys for
 forward-compatibility. A side the workspace lacks is reported and skipped, and a path that is not
 there is a finding, so a mistyped path, or a side's name without its `-s`, never checks clean.
+
+#### Bringing a config up to date
+
+A config written by an older vc-x1 is updated by hand, with three commands to say what to change:
+
+1. `vc-x1 config check -s all` names what is wrong, an unknown key or table among it.
+2. `vc-x1 config merge` prints the config as this vc-x1 would write it, your values kept. A key you
+   set that vc-x1 no longer has is kept too, under `# not one of this config's keys`.
+3. The last section of that output, `## History`, says what each version added, renamed, or removed,
+   and what to use instead. It is part of the binary, so it needs no clone and no network.
+
+Edit the config, or save the merge with `-o` and copy it into place, which loses any prose you
+wrote in the old file. Then delete the keys vc-x1 no longer has, and check again.
 
 ### vc-config.md (the schema prototype)
 
@@ -1515,7 +1530,7 @@ A work-side `.vc-config.md` holds these tables, each optional but `[repos]`:
 - `[validate]` (0.80.0), `[build]` and `[install]` (0.85.7), and `[profile.<name>]` (0.85.15): the
   work's validation, build, and install, which vc-x1's `validate`, `build`, `run`, and `install`
   ran. Deprecated at 0.85.25, the tasks being the project's own `cargo xtask`, and retired at
-  0.85.48: `config check` makes each table a config holds one finding
+  0.85.48: `config check` reports their keys unknown
   ([Retired: the task commands](#retired-the-task-commands)).
 - `[agent-files.diff]` and `[agent-files.copy]` (0.83.0): the defaults for the `agent-files`
   commands' directory and `--custom` choice. Removed at 0.87.7, the commands taking both directories
@@ -2677,9 +2692,9 @@ its record in `TODO.md`'s `## Closed` once it lands.
 error: Retired `vc-x1 build`: use `cargo xtask build` or `cx build` instead
 ```
 
-`vc-x1 config check` makes each of the four tables a config still holds one finding, naming its
-replacement, and every other command reads such a config as before
-([Workspace config tables](#workspace-config-tables)).
+`vc-x1 config check` reports the keys of the four tables unknown, the history says what replaced
+them ([Bringing a config up to date](#bringing-a-config-up-to-date)), and every other command reads
+such a config as before ([Workspace config tables](#workspace-config-tables)).
 
 ## Cross-repo Linking with Git Trailers
 

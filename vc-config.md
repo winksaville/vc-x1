@@ -20,12 +20,17 @@ The tag must be exactly `toml`. A fence tagged anything else, or tagged not at a
 the text around it and never reaches the parser, which is what lets one of these files show a
 specimen config in a `text` fence without the specimen becoming configuration.
 
+The last section, [History](#history), is the one that is not a key's. build.rs compiles its text
+into the binary, and vc-x1 prints it at the end of every config it writes, so a reader with only
+the binary, or with no network, still has it. A cycle that adds, renames, or removes a key adds a
+line there. It is prose alone, with no fence and no relative link, since it is read in other files.
+
 Shape: one TOML table per settable key, named by the key's path, dynamic segments quoted
 (`[repo.category."<cat>"]`). Key order here is rendering order everywhere downstream. The
 entries a key's table may carry:
 
 - `homes`: which config file(s) may contain the key. vc-x1 writes it only into those files, and
-  `vc-x1 config --validate` reports it as unknown anywhere else. The values:
+  `vc-x1 config check` reports it as unknown anywhere else. The values:
   - `"user"`: the user-wide config, `~/.config/vc-x1/config.toml` (or
     `$XDG_CONFIG_HOME/vc-x1/config.toml`). One per user, still TOML rather than markdown
   - `"workspace-code"`, `"workspace-agent"`: the work side's and the agent side's instance config
@@ -59,8 +64,7 @@ reference-base = "https://github.com/winksaville/vc-x1"
 The `agent-session.*` and `config.*` keys resolve git-style, most specific wins: CLI flag, then the workspace
 instance config, then the user config (`~/.config/vc-x1/config.toml`), then the built-in default.
 The other keys live in a single home each: `default.*`, `repo.*`, and `account.*` in the user
-config, `repos.*` in the workspace configs, and `agent-files.*` and `version.*` in the work side's
-config alone.
+config, `repos.*` in the workspace configs, and `version.*` in the work side's config alone.
 
 ## default.account
 
@@ -554,3 +558,38 @@ doc = "Directory of the acceptance-test fixtures, one dual workspace per name, r
 used-by = "cargo test"
 example = ".fixtures"
 ```
+
+## History
+
+What changed in the config's keys, newest first, by the vc-x1 version that changed it. A key or
+table that `vc-x1 config check` reports as unknown may be listed here, with what to use instead.
+
+- 0.87.7
+  - Removed `[family]`, its `member` and `template`. Nothing replaces it.
+  - Removed `[agent-files.diff]` and `[agent-files.copy]`. Give both directories on the command
+    line: `vc-x1 agent-files diff A B` and `vc-x1 agent-files copy SRC DST`.
+  - Added `config.defaults`, and `scope` in `[config.current]`, `[config.default]`,
+    `[config.merge]`, `[config.show]`, and `[config.check]`.
+  - Added `default.local-remotes` to the documented keys. vc-x1 read it before.
+- 0.87.1
+  - Removed `family.messages`. Nothing replaces it.
+  - Added `check.markdown.skip`.
+- 0.85.48
+  - Removed `[validate]`, `[build]`, and `[install]`. Use the project's own tasks: in a Rust project
+    with xtask, `cargo xtask validate`, `build`, and `install`. Validation commands that differ
+    from xtask's go in `Cargo.toml`, under `[workspace.metadata.xtask]`.
+  - Removed `[profile.<name>]`. Use Cargo's own profiles, in `Cargo.toml`.
+- 0.85.33
+  - Added `remote.work-former` and `remote.agent-former`.
+- 0.85.25 and 0.85.26
+  - Added `xtask.dir` and `version.bump`.
+- 0.85.22
+  - Added `opening.body`, `version.file`, and `version.pattern`.
+- 0.85.18 to 0.85.21
+  - Removed `commit.push`. Give `--push` on the command line.
+  - Removed `[record]`. The cycle record is in `TODO.md`.
+  - Removed `cycle.trunk`. Name the target on the command line: `vc-x1 cycle land main`.
+- 0.84 and 0.85.8
+  - Added `test.fixtures`, `squash-push.yes`, `remote.agent-repo`, and `closing.body`.
+- 0.80.0
+  - Renamed `repos.bot` to `repos.agent`, and `[bot-session]` to `[agent-session]`.

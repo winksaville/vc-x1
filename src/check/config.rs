@@ -8,8 +8,9 @@
 //!   its lines, and the other checks run on
 //! - every key is one `vc-config.md` declares for that side, and a
 //!   `str-list` key holds an array rather than a scalar. A table
-//!   header with no key under it is checked too, as `unknown table`. A key the
-//!   profile form retired is named so, with its replacement
+//!   header with no key under it is checked too, as `unknown table`.
+//!   When anything is unknown, the run names `config merge`, which
+//!   prints the history of the keys
 //! - the legacy `[workspace]` schema is rejected with a fix-it, and
 //!   a dual workspace's two `[repos]` registries must resolve to the
 //!   same pair
@@ -109,6 +110,13 @@ pub fn check_config(
         },
         root.as_deref(),
     )?;
+    if c.unknown > 0 {
+        info!(
+            "config check: an unknown key or table may have been removed or renamed, \
+             `{} config merge` prints the history, last",
+            crate::logging::invoked_name()
+        );
+    }
     // The counts are the summary's point: they separate a pass that
     // checked something from one that had nothing to check.
     info!(
@@ -169,6 +177,8 @@ pub struct Counts {
     pub links: usize,
     /// Required keys confirmed present.
     pub required: usize,
+    /// The findings that are an unknown key or table.
+    pub unknown: usize,
     pub findings: usize,
 }
 
@@ -179,6 +189,7 @@ impl Counts {
         self.keys += other.keys;
         self.links += other.links;
         self.required += other.required;
+        self.unknown += other.unknown;
         self.findings += other.findings;
     }
 
@@ -187,45 +198,6 @@ impl Counts {
     fn finding(&mut self) {
         self.findings += 1;
     }
-}
-
-/// The tables vc-x1 handed to the project at 0.85.25 with `validate`,
-/// `build`, `run`, and `install`, retired with them: each by the prefix
-/// its keys carry, its label, and what replaced it.
-const RETIRED_TABLES: &[(&str, &str, &str)] = &[
-    (
-        "validate.",
-        "[validate]",
-        "use `cargo xtask validate <level>`, its lists in Cargo.toml's `[workspace.metadata.xtask]` \
-         where xtask's defaults do not fit",
-    ),
-    ("build.", "[build]", "use `cargo xtask build`"),
-    ("install.", "[install]", "use `cargo xtask install`"),
-    (
-        "profile.",
-        "[profile.*]",
-        "use Cargo's own `[profile.<name>]` in Cargo.toml, chosen by `cargo xtask build \
-         --profile NAME`",
-    ),
-];
-
-/// The label of the retired table `key` is in, `None` when it is in
-/// none.
-fn retired_table(key: &str) -> Option<&'static str> {
-    RETIRED_TABLES
-        .iter()
-        .find(|(prefix, _, _)| key.starts_with(prefix))
-        .map(|(_, label, _)| *label)
-}
-
-/// The finding for the retired table `label`, one of
-/// [`retired_table`]'s, naming what replaced it.
-fn retired_finding(label: &str) -> String {
-    let instead = RETIRED_TABLES
-        .iter()
-        .find(|(_, l, _)| *l == label)
-        .map_or("", |(_, _, r)| *r);
-    format!("retired `{label}`, remove it: {instead}")
 }
 
 /// Returns true if `table` is known.
@@ -260,10 +232,7 @@ fn table_known(table: &str, map: &HashMap<String, String>, home_pred: fn(&[Home]
 /// - A table that has no keys set and that the schema doesn't know
 ///   is reported as `unknown table [name]`. This catches a misspelled
 ///   table whose keys are all commented out ([`table_known`]).
-/// - A table vc-x1 retired ([`RETIRED_TABLES`]), `[validate]`,
-///   `[build]`, `[install]`, or `[profile.*]`, is one finding naming
-///   what replaced it, its keys not checked one by one.
-/// - Each other key not recognized by `key_known` is reported with
+/// - Each key not recognized by `key_known` is reported with
 ///   `warn!`, naming `label` and the key. Keys are checked in
 ///   sorted order for stable output.
 /// - A known `str-list` key whose value is not an array of quoted
@@ -299,18 +268,12 @@ fn validate_file(
         warn!("  {label} ({}): {message}", path.display());
         counts.findings += 1;
     }
-    let mut retired: Vec<&str> = Vec::new();
     for key in keys {
         counts.keys += 1;
-        if let Some(table) = retired_table(key) {
-            if !retired.contains(&table) {
-                retired.push(table);
-            }
-            continue;
-        }
         if !key_known(key, home_pred) {
             warn!("  {label} ({}): unknown key {key:?}", path.display());
             counts.findings += 1;
+            counts.unknown += 1;
             continue;
         }
         if is_str_list(key)
@@ -334,11 +297,6 @@ fn validate_file(
         trace!("{label} ({}): {key} is known", path.display());
     }
 
-    for table in &retired {
-        warn!("  {label} ({}): {}", path.display(), retired_finding(table));
-        counts.findings += 1;
-    }
-
     for table in crate::config_md::load_file_tables(path)? {
         if table_known(&table, &map, home_pred) {
             trace!("{label} ({}): [{table}] is known", path.display());
@@ -346,6 +304,7 @@ fn validate_file(
         }
         warn!("  {label} ({}): unknown table [{table}]", path.display());
         counts.findings += 1;
+        counts.unknown += 1;
     }
 
     if require_structural {
@@ -857,29 +816,24 @@ items = \"user\"
         let _ = std::fs::remove_dir_all(path.parent().expect("temp dir"));
     }
 
-    /// The four retired tables are one finding each, the two profiles
-    /// one `[profile.*]`, each naming what replaced it, the retired
-    /// keys among them, `build.release-bin` for one, no finding of
-    /// their own, and a key outside them still checked.
+    /// A removed key or table is reported as unknown, as any other is,
+    /// and each one is counted, which makes the run name the command
+    /// that prints the history. A file with none counts none.
     #[test]
-    fn retired_tables_are_one_finding_each() {
+    fn unknown_names_are_counted() {
         let body = "# c\n\n```toml\n[repos]\nwork = \".\"\n\
-                    [validate]\nfull = [\"cargo test\"]\nfast = [\"cargo test --bins\"]\n\
-                    [build]\ncommands = [\"cargo build\"]\nrelease-bin = \"target/release/app\"\n\
-                    [install]\ndir = \"~/.cargo/bin\"\n\
-                    [profile.dev]\ncargo = \"dev\"\nbin = \"target/debug/app\"\n\
-                    [profile.release]\ncargo = \"release\"\nbin = \"target/release/app\"\n```\n";
-        let path = config_file("config-retired-tables", body);
+                    [validate]\nfull = [\"cargo test\"]\n[agent-files.diff]\n```\n";
+        let path = config_file("config-unknown-counted", body);
         let counts = validate_file(&path, "work config", in_work_side, true).expect("validate");
-        assert_eq!(counts.findings, 4, "validate, build, install, profile.*");
+        assert_eq!((counts.findings, counts.unknown), (2, 2));
         let _ = std::fs::remove_dir_all(path.parent().expect("temp dir"));
-        assert_eq!(retired_table("profile.dev.bin"), Some("[profile.*]"));
-        assert_eq!(retired_table("version.file"), None);
-        assert_eq!(
-            retired_finding("[build]"),
-            "retired `[build]`, remove it: use `cargo xtask build`"
+        let path = config_file(
+            "config-none-unknown",
+            "# c\n\n```toml\n[repos]\nwork = \".\"\n```\n",
         );
-        assert!(retired_finding("[validate]").contains("`[workspace.metadata.xtask]`"));
+        let counts = validate_file(&path, "work config", in_work_side, true).expect("validate");
+        assert_eq!((counts.findings, counts.unknown), (0, 0));
+        let _ = std::fs::remove_dir_all(path.parent().expect("temp dir"));
     }
 
     /// `repos.work` is the one key every instance config carries,

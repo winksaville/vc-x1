@@ -8,7 +8,7 @@
 //!   `user.toml` ([`Doc::file_name`]), so two runs into two directories
 //!   compare whole, `meld tmp/current tmp/merge`.
 //! - A file that exists is refused unless `--force`, and a config's own
-//!   file always, since rewriting a live config is `config update`'s.
+//!   file always, since a live config is edited by hand.
 //!   Nothing is written until every target is checked.
 
 use std::path::{Path, PathBuf};
@@ -79,8 +79,8 @@ pub fn write_docs(
         let canon = t.canonicalize()?;
         if protected.contains(&canon) {
             return Err(format!(
-                "config {verb}: {} is a config's own file, which `-o` never writes: rewriting a \
-                 config is `config update`'s",
+                "config {verb}: {} is a config's own file, which `-o` never writes: write \
+                 another file and copy its entries by hand",
                 t.display()
             )
             .into());

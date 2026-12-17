@@ -8,7 +8,8 @@ is one table, its keys described above its fence. A key set is this file's own v
 commented out takes vc-x1's default, or is unset when it shows an example instead, so uncomment one
 and edit it to set it. `config.defaults` says how vc-x1 writes a key this file does not set:
 `active`, set to its default, so a later vc-x1's changed default reaches this file only when taken,
-or `passive`, commented, following vc-x1's.
+or `passive`, commented, following vc-x1's. The last section, `## History`, says what each vc-x1
+version changed in the keys.
 
 Every settable key is documented in
 [vc-config.md](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md), and
@@ -236,3 +237,38 @@ test`
 [test]
 # fixtures = ".fixtures"
 ```
+
+## History
+
+What changed in the config's keys, newest first, by the vc-x1 version that changed it. A key or
+table that `vc-x1 config check` reports as unknown may be listed here, with what to use instead.
+
+- 0.87.7
+  - Removed `[family]`, its `member` and `template`. Nothing replaces it.
+  - Removed `[agent-files.diff]` and `[agent-files.copy]`. Give both directories on the command
+    line: `vc-x1 agent-files diff A B` and `vc-x1 agent-files copy SRC DST`.
+  - Added `config.defaults`, and `scope` in `[config.current]`, `[config.default]`,
+    `[config.merge]`, `[config.show]`, and `[config.check]`.
+  - Added `default.local-remotes` to the documented keys. vc-x1 read it before.
+- 0.87.1
+  - Removed `family.messages`. Nothing replaces it.
+  - Added `check.markdown.skip`.
+- 0.85.48
+  - Removed `[validate]`, `[build]`, and `[install]`. Use the project's own tasks: in a Rust project
+    with xtask, `cargo xtask validate`, `build`, and `install`. Validation commands that differ
+    from xtask's go in `Cargo.toml`, under `[workspace.metadata.xtask]`.
+  - Removed `[profile.<name>]`. Use Cargo's own profiles, in `Cargo.toml`.
+- 0.85.33
+  - Added `remote.work-former` and `remote.agent-former`.
+- 0.85.25 and 0.85.26
+  - Added `xtask.dir` and `version.bump`.
+- 0.85.22
+  - Added `opening.body`, `version.file`, and `version.pattern`.
+- 0.85.18 to 0.85.21
+  - Removed `commit.push`. Give `--push` on the command line.
+  - Removed `[record]`. The cycle record is in `TODO.md`.
+  - Removed `cycle.trunk`. Name the target on the command line: `vc-x1 cycle land main`.
+- 0.84 and 0.85.8
+  - Added `test.fixtures`, `squash-push.yes`, `remote.agent-repo`, and `closing.body`.
+- 0.80.0
+  - Renamed `repos.bot` to `repos.agent`, and `[bot-session]` to `[agent-session]`.

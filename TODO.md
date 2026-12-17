@@ -39,30 +39,29 @@ operand.
 
 #### Solution
 
-One cycle carries the breaking changes and the command that applies them, so each member updates
-once, by `vc-x1 config update`, against one version.
+One cycle carries the breaking changes, so each member updates once, against one version, by hand,
+from what `config check` reports and `config merge` prints.
 
 - `config` is a noun and its verbs, `config current` printing the files, `config default` a config
   at its defaults, `config merge` a config over them, `config show` all three, and `config check`
-  from `check config`, the old names gone, so `config update` joins them.
+  from `check config`, the old names gone.
 - `config check` compares the agent-repo's URL, as `clone` makes it, with the agent-repo's
   `origin`.
 - `[family]` leaves the config, the schema, and the code that reads it, and `agent-files diff` and
-  `copy` then take their directories as optional positionals, `--from` and `--to` gone.
-- `vc-x1 config update`, driven by a schema that records each key's history, renames, removes, and
-  adds what a config needs, a dry run by default.
+  `copy` then take both directories as positionals every run, `--from` and `--to` gone.
+- Every config vc-x1 writes ends with a `## History` section, compiled into the binary, that says
+  what each version added, renamed, or removed, and `config check` names the command that prints it.
 - `repos.work` and `repos.agent` become `repos.work-dir` and `repos.agent-dir`, the old keys
-  refused with a fix-it naming `config update`, and its first rename.
+  refused with a fix-it naming the new ones.
 
 #### Acceptance check
 
-- `config update`, run on the saved config of each generation the tests hold and on a copy of each
-  family member's config, leaves `config check` reporting no problem, and a second run changes
-  nothing.
-- A config with `repos.work` or `[family]` is refused by every command but `config update`, with a
-  fix-it naming it.
-- `vc-x1 agent-files diff ../<adopter>` and `copy ../<adopter>` run as their help shows, and
-  `--from` is clap's error.
+- A copy of a family member's stale config, updated by hand from `config check` and `config merge`
+  alone, with no other document read, leaves `config check` reporting no problem.
+- A config with `repos.work` is refused, with a fix-it naming `repos.work-dir`, and one with
+  `[family]` gets unknown-key findings and a line naming the command that prints the history.
+- `vc-x1 agent-files diff ../<adopter> .` and `copy ../<adopter> .` run as their help shows, and
+  one operand or `--from` is clap's error.
 - `config current`, `config default`, `config merge`, and `config check` run, and `vc-x1 check
   config` and a bare `vc-x1 config` are clap's error.
 - `config check` in a scratch workspace whose agent-repo `origin` differs from the URL `clone`
@@ -71,9 +70,8 @@ once, by `vc-x1 config update`, against one version.
 #### Deliberation
 
 - **Bundled**: the five Todo entries are one cycle (wink, 2026-12-15).
-  - The breaking ones ask for it: `[family]` leaves before `config update`, so the command retires
-    the table from its first version, and the key rename lands directly after it, so a member
-    updates once and not twice.
+  - The breaking ones ask for it: `[family]` leaves and the keys are renamed in one version, so a
+    member updates once and not twice.
   - The check and the positionals touch the same code, `check config` and the `agent-files`
     directory fallback that `family.template` feeds, and ride along cheaply.
   - Left out: **Every command finds the repos from the configs, and none assumes nesting** and
@@ -83,12 +81,18 @@ once, by `vc-x1 config update`, against one version.
     five rungs alone.
 - **The config rename**: `config current`, `default`, `merge`, and `check` are a rung of this cycle, taken from **A
   command is a noun and its verbs**, the rest of which stays in `## Todo` (wink, 2026-12-15).
-  - `config update` makes `config` a noun with verbs, so what a bare `config` does is answered
-    here anyway, and the fix-its and docs this cycle writes name the new names from the start.
+  - The fix-its and docs this cycle writes name the new names from the start.
   - Cost: a breaking rename of two commands on top of the config's, so users relearn once.
 - **Version**: 0.87.7, a patch bump though the cycle breaks configs (wink, 2026-12-15).
-- **Title**: `feat: breaking config changes`, the breaking changes being what a member must act on,
-  `config update` the way it does (wink, 2026-12-15).
+- **Title**: `feat: breaking config changes`, the breaking changes being what a member must act on
+  (wink, 2026-12-15).
+- **No `config update`**: the plan had a command that applied each change, driven by a history in the
+  schema. It is dropped (wink, 2026-12-17), as too much for the few configs there are: `config
+  check` says what is unknown, `config merge` prints the updated file, and a History section says
+  why.
+  - The History is in the config itself and not only in `vc-config.md`, since a user may have the
+    binary and no clone, or no network.
+  - It may grow burdensome, at a few lines a version in every config, and can change then.
 - **The agent-files change**: `AGENTS.md`, `agent-data/jj.md`, `agent-data/versioning.md`, and
   `agent-data/code.md` name what changes, so the cycle edits them locally. We think the
   agent-files version is bumped by the proposal cycle that carries them to adopters, not here.
@@ -269,9 +273,8 @@ no family at all.
   the opposite direction, and its bookmark was abandoned unlanded (2026-10-17). Its two unrelated
   changes, the touched files' prose losing its semicolons and `[validate] fast` becoming
   `cargo test --bins`, are redone when wanted.
-- Before [feat: config update brings a config up to
-  date](#feat-config-update-brings-a-config-up-to-date), the rung below, so the command retires the table from its
-  first version and a member updates once (wink + agent, 2026-12-12). What reads the table today:
+- In the same version as the cycle's other breaking changes, so a member updates once (wink + agent,
+  2026-12-12). What reads the table today:
   `agent-files diff` and `copy` for `template`, and a "kept" note of `repo rename` for `member`,
   whose section names an `agent-data/messaging.md` that is gone. `messages` is in no schema.
 
@@ -280,8 +283,8 @@ no family at all.
 - `agent-files diff` and `copy` take their directory from the operand or `[agent-files.*] dir`, the
   `family.template` fallback gone, and with neither the error names the key.
 - A config still holding `[family]` gets an unknown-key finding for each key, as any key the schema
-  does not hold does, and no retired-table entry, the schema's history in **feat: config update
-  brings a config up to date** being where a removal is recorded (wink, 2026-12-16). No template is
+  does not hold does, and no retired-table entry, the history in **feat: a config carries its
+  history** being where a removal is recorded (wink, 2026-12-16). No template is
   built in, a copy of the set being any adopter's, so the README's config tables keep no `[family]`
   bullet.
 - `repo rename` no longer lists the family's name for the workspace as kept.
@@ -290,7 +293,7 @@ no family at all.
   counting it, the bullet's "a local file in the set's total", is not wanted, and it is left as is.
 - The family's move to `../vc-x1-family` is done outside this repo, and the two entries naming
   `[family] messages` now say where the messages repo is found instead.
-- Refusing a config that still holds `[family]` waits for `config update`, which the fix-it names.
+- A config that still holds `[family]` is read as before and not refused, its keys being unused.
 
 ##### feat: report unknown tables
 
@@ -391,71 +394,28 @@ describes operands, "With one operand it is SRC", `copy ../x` and `copy . ../x`,
   without is a positional, even when a config key or the workspace can supply it, and a fallback is
   added only when it is needed.
 
-##### feat: config update brings a config up to date
+##### feat: a config carries its history
 
-`vc-x1 config update` and the schema history it reads, perhaps more than one rung. From the Todo
-**feat: config update brings a config up to date**:
+Planned as **feat: config update brings a config up to date**, and made smaller: a config says what
+changed, and is updated by hand. See **No `config update`** in the [Deliberation](#deliberation).
 
-(wink, 2026-09-02, wink + agent, 2026-12-12) A workspace whose config predates a change learns of it
-from `vc-x1 check config`, or by reading the model, and edits by hand. The family's short-term need
-and the long-term one are the same: a straightforward way to carry a config along as vc-x1 evolves.
-Measured 2026-12-12, `check config` finds 2 problems in iiac-perf, 9 in zc-ring-x1, 3 in
-io-uring-x1, and 6 in the template.
-
-- `vc-x1 config update`: one command, driven by the schema, as `check config` and `init` are.
-- We think `config merge`, from **feat: the config verbs**, is what `update` writes,
-  the renames applied first, so its dry run is `merge`'s file and `config diff` is not needed, a
-  diff tool comparing `current` and `merge` (wink + agent, 2026-12-16).
-- The schema records history: in `vc-config.md` a key lists its former names, and a retired key
-  or table stays listed with what replaced it. A rename is then one edit to the schema, which
-  `check config` reports and `config update` applies, each finding naming the command. The table in
-  `src/check/config.rs` and the renames in `src/legacy_vc_config.rs` move there.
-  - `[family]`, removed at **feat: the family leaves the committed config**, is recorded there too.
-    Until then a config holding it gets one unknown-key finding per key, with no word of what
-    replaced it, and the retired tables, `[validate]`, `[build]`, `[install]`, and `[profile.*]`,
-    leave the hard-coded list for the same history, so `config check` names any removed key's
-    version and `config update` from the schema alone (wink, 2026-12-16).
-- Retired items and references are kept until the next major version, and then may be removed (wink,
-  2026-12-12). A config's links open the latest `vc-config.md`, which may be newer than the `vc-x1`
-  that wrote them, so until then a link still opens its section.
-  - A renamed or retired key's section stays, saying what replaced it and in which version, and a
-    section says since when a key is there, so a reader on an older `vc-x1` learns from it that there
-    is a newer one. A test fails when a section goes within a major version.
-  - The last release before a major is tagged, and the top of `vc-config.md` says that a key not
-    listed was removed before this major, linking to the docs at that tag. A link whose section is
-    gone opens the top of the page, so that line is what it shows.
-  - A config is updated one major at a time: an unknown key is reported as perhaps older than the
-    last major, to be updated by the last release before it first.
-  - We think an item retired shortly before a major is kept through it, a judgement and not a rule.
-  - 1.0 is the first removal: the `[workspace]` forms, `repos.bot`, and the retired tables may go
-    then, the family having updated.
-- No version in the config: it reads which keys are there, so a file many releases behind is
-  brought up in one run, and a second run changes nothing.
-- It changes what it must: an old key is renamed, a retired one removed, and a missing one added as
-  a commented entry, from the renderer of
-  **feat: every config listing shares one renderer**. Values and prose are kept, and prose
-  still naming an old key is reported rather than rewritten, the file's prose being the
-  workspace's own.
-- A `.vc-config.toml` is rewritten whole as `.vc-config.md`, its values carried, since a side holds
-  one carrier. The two `[workspace]` generations are read as `[repos]`.
-- A dry run by default, as `fix-desc` is, both sides at once, and the result is left uncommitted
-  for review.
-- Nothing is dropped in silence: an unknown key is reported and kept, and a removed value is
-  printed, iiac-perf's `[validate]` commands for one, which may belong in its `Cargo.toml`.
-- Tests update a saved config of each generation: the two `[workspace]` ones, the later
-  `.vc-config.toml`, and the family's stale `.vc-config.md`. From then on a change that breaks a
-  config adds its history and a saved config.
-- The family: each member's own agent runs it there, once
-  [feat: the repos keys are work-dir and agent-dir](#feat-the-repos-keys-are-work-dir-and-agent-dir)
-  has landed too, so a member updates once. It settles the config alone, and a member
-  naming `vc-x1 validate` or `install` needs `xtask/` and the newer agent-files as well. The
-  template's config names an `.agent-session` that is not there, which is fixed by hand.
-- iiac-perf's `update-config FILE` does this job by writing the file again from its template,
-  keeping the values and losing the prose, and fails on a key it does not know.
+- `vc-config.md` ends with `## History`, what each version added, renamed, or removed, from 0.80.0,
+  taken from the file's own commits. `build.rs` compiles its text in as `HISTORY`, and fails the
+  build when the section is missing, is empty, or holds a fence, which another config would read as
+  configuration.
+- Every config vc-x1 writes ends with it, `init`'s, `config default`'s, `config merge`'s, and
+  `config show`'s, in the user config as comments. This repo's `.vc-config.md` and the model have it.
+- `config check` counts the unknown keys and tables, and when there are any says that `config merge`
+  prints the history.
+- The retired tables, `[validate]`, `[build]`, `[install]`, and `[profile.*]`, are unknown keys like
+  any other, one finding per key where each table was one, and the history says what replaced them.
+- `README.md` gains **Bringing a config up to date**, the three commands in order.
+- The refusals in `src/legacy_vc_config.rs` stay, since a config they refuse names no repos and no
+  command can run on it.
 
 ##### feat: the repos keys are work-dir and agent-dir
 
-The `repos` keys renamed, `config update`'s first rename. From the Todo **feat: the repos keys are work-dir and agent-dir**:
+The `repos` keys renamed. From the Todo **feat: the repos keys are work-dir and agent-dir**:
 
 (wink, 2026-09-02, 2026-09-21, wink + agent, 2026-12-12) `repos.agent` holds the agent-repo's
 directory, while `[remote] agent-repo` holds its name on the remote, and the flag that sets the
@@ -465,15 +425,12 @@ becomes `repos.agent-dir`, and `repos.work` becomes `repos.work-dir` with it.
 - Both, though `repos.work` has no flag: each is a directory, and `work` beside `agent-dir` reads as
   two kinds of thing. Every config changes for the one, so the other costs little now and a second
   breaking change later.
-- Directly after
-  [feat: config update brings a config up to date](#feat-config-update-brings-a-config-up-to-date),
-  its first rename, and landed before the family runs the command, so each member updates once and
-  not twice (wink, 2026-12-12).
-- Breaking: the old keys are rejected with a fix-it naming `vc-x1 config update`, as `repos.bot` was
-  at 0.80.0 (`reject_old_agent_keys` in `src/legacy_vc_config.rs`), never read as an alias.
+- Directly after [feat: a config carries its history](#feat-a-config-carries-its-history), with a line
+  in the history, and landed before the family updates, so each member updates once and not twice
+  (wink, 2026-12-12).
+- Breaking: the old keys are rejected with a fix-it naming the new ones, as `repos.bot` was at 0.80.0 (`reject_old_agent_keys` in `src/legacy_vc_config.rs`), never read as an alias.
 - Root discovery knows a workspace by `repos.work` (`src/common.rs`), so a config with the old key
-  would read as no workspace at all. It recognizes the old key, to say the fix-it, and
-  `config update` finds and edits such a config where every other command refuses it.
+  would read as no workspace at all. It recognizes the old key, to say the fix-it.
 - One way: an older `vc-x1` reads no updated config, so each machine's is upgraded first.
 - `AGENTS.md` and `agent-data/jj.md` name `[repos] work` and `[repos] agent`, so the cycle changes
   the agent-files, and a member's copy names the old keys until it adopts them.
@@ -553,8 +510,8 @@ agent-files changes this cycle made, and each adopter takes them.
   becomes a rule**, is decided at its opening.
 - It may come after **docs: plain English becomes a rule**, depending on how the testing of the
   experiment goes, so that the proposal carries the rule and not the experiment.
-- Each adopter also runs `config update`, once it has landed here, so its config drops `[family]`
-  and takes the `repos.work-dir` and `repos.agent-dir` keys in the same visit.
+- Each adopter also updates its config by hand, from `config check` and `config merge`, so it drops
+  `[family]` and takes the `repos.work-dir` and `repos.agent-dir` keys in the same visit.
 - Starts when **feat: breaking config changes** has landed on `main`.
 
 ### docs: plain English becomes a rule
@@ -1011,7 +968,7 @@ commands: `desc`, `check desc`, and `fix-desc`.
   required argument is a positional**. A command that departs from it is named there with why, and
   the section says when an optional value is a flag and when a positional.
 - **`config`** is done by **feat: breaking config changes**, as `config
-  show`, `config check`, and `config update`, a bare `config` refused, their paths positionals.
+  current`, `default`, `merge`, `show`, and `check`, a bare `config` refused, their paths positionals.
 - **`--file` elsewhere** (wink, 2026-12-15): `check todo`, `fix-todo`, and `agent-files size` take a
   file as `--file`, each a positional where practical when its command is renamed.
 - **When**: before many more projects adopt the set, since each one learns the names again.
@@ -4646,8 +4603,7 @@ them by what they take:
   holds several repos. The fixtures and `tests/cli_sync.rs` are built on the fixed names.
 - The user config's account keys, `repo.default` and `repo.category.<cat>`, were shaped for one
   flag with categories (0.41.1-4). Two flags want a key each, named by their long names, and the
-  old keys rejected with a fix-it, which is work for
-  [feat: config update brings a config up to date](#feat-config-update-brings-a-config-up-to-date).
+  old keys rejected with a fix-it, with a line in `vc-config.md`'s `## History`.
 - `local=` and `remote=` as category values are rejected with a fix-it, not kept as aliases.
 
 ### The opening deletes the closed block's reference definitions with it
@@ -5156,9 +5112,7 @@ the cycle **feat: vc-x1 install stages, deploys, and runs builds**.
   saying that settings made since are not shown, a line to edit out of a file that is kept.
   `-s work` and `-s agent` print one each, the way until then.
   - **Solution**, open: the default is one side, or both are written by an `--output` to a file
-    each, and the opening line goes to stderr or is left out of what is written. Designed with
-    [feat: config update brings a config up to
-    date](#feat-config-update-brings-a-config-up-to-date), which also writes a side's file in place.
+    each, and the opening line goes to stderr or is left out of what is written.
 - **A path given must exist** (wink, 2026-08-21, confirmed 2026-12-14 at 0.87.5). Done for `config
   check`, `config current`, and `config merge` by **feat: breaking config changes**, a missing path a
   finding or an error.
@@ -5366,8 +5320,6 @@ passive mode on this workspace.
   passive merge writes a key the file sets to exactly its current default commented, as if unset.
 - A key set to any other value stays set, a choice. The cost: a key set to its default on purpose is
   commented too, which the option says it accepts.
-- Beside [feat: config update brings a config up to
-  date](#feat-config-update-brings-a-config-up-to-date), which writes what `merge` makes.
 
 ## Ideas
 
