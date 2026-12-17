@@ -285,7 +285,7 @@ from a clean working copy. `vX.Y.Z` is the set's version, which
 cd ~/src/myproject
 vc-x1 sync -s b
 vc-x1 cycle plan start "chore(agent-files): adopt vX.Y.Z"
-vc-x1 agent-files copy --from ~/src/vc-x1     # take the agent-files
+vc-x1 agent-files copy ~/src/vc-x1 .          # take the agent-files
 vc-x1 xtask copy --from ~/src/vc-x1           # a Rust project: take xtask/
 vc-x1 config check                            # what .vc-config.md must change
 ```
@@ -299,7 +299,7 @@ vc-x1 config check                            # what .vc-config.md must change
 4. Check, and read the diff:
 
    ```bash
-   vc-x1 agent-files diff --from ~/src/vc-x1     # exits zero when the copies are the same
+   vc-x1 agent-files diff ~/src/vc-x1 .          # exits zero when the copies are the same
    vc-x1 xtask diff --from ~/src/vc-x1           # the same, for xtask/
    cargo xtask validate full
    jj diff
@@ -356,8 +356,8 @@ vc-x1 bookmark create|move|rename|delete ...  # Make, move, rename, or delete a 
 vc-x1 push [BOOKMARK...] [-r REVSET]       # Send bookmarks to origin, or list what could be sent
 vc-x1 version                              # Report vc-x1, agent-files, jj-lib, and jj versions
 vc-x1 agent-files version                  # Print the workspace's agent-files set version, bare
-vc-x1 agent-files diff [--from A] [--to B]  # Name the set files that differ between two copies of the set
-vc-x1 agent-files copy [--from S] [--to D]  # Make DST's set a copy of SRC's, uncommitted
+vc-x1 agent-files diff A B                 # Name the set files that differ between two copies of the set
+vc-x1 agent-files copy SRC DST             # Make DST's set a copy of SRC's, uncommitted
 vc-x1 agent-files size [--dir DIR]         # Count the set's lines, and slide the table that records them
 vc-x1 xtask diff [--from S] [--to D]       # Name what a copy of xtask/ would change
 vc-x1 xtask copy [--from S] [--to D]       # Copy xtask/ into a Rust workspace, or bring it up to date
@@ -697,40 +697,34 @@ The agent-files set is `AGENTS.md`, the files under `agent-data/`, and the proje
 `custom.md`, as [AGENTS.md](AGENTS.md#terminology) defines it. The group runs before the
 workspace loads, so it answers in a plain repo too.
 
-`diff` and `copy` take the set from the manifest of their `--from` side, its `file-set.toml`
-([The file set](#the-file-set)): the verbatim entries, a directory's files at every depth, and
-the optional ones with `-c`, each read at its own path on both sides. A starter is the
-project's own and never compared or copied. A `--from` with no manifest is the built-in set
-above, and one whose manifest does not parse is an error. Each says which list it read.
+`diff` and `copy` take the set from the manifest of their first side, `A` or `SRC`, its
+`file-set.toml` ([The file set](#the-file-set)): the verbatim entries, a directory's files at every
+depth, and the optional ones with `-c`, each read at its own path on both sides. A starter is the
+project's own and never compared or copied. A first side with no manifest is the built-in set above,
+and one whose manifest does not parse is an error. Each says which list it read.
 
 `agent-files version` prints the set version, the name of the `agent-data/agent-files-vX.Y.Z`
 file with its prefix removed, bare, one per line when a bump left several, and fails outside a
 workspace or in one without the file.
 
-`agent-files diff [--from A] [--to B]` compares two copies of the set, one line per file, names only: `same`,
+`agent-files diff A B` compares two copies of the set, one line per file, names only: `same`,
 `differs`, `only in A`, or `only in B`, then `N of M differ`. It answers whether a re-sync is a
 copy, and its exit status is non-zero when anything differs, as `diff`'s is. `custom.md` is
 reported as the project layer and not compared unless `-c`/`--custom` compares it like the rest,
-for adopters whose project layers are meant to be identical, and `--no-custom` overrides a config
-that says so.
+for adopters whose project layers are meant to be identical.
 
-`A` is `--from`, else the config's `agent-files.diff.dir`, relative to the config file's
-directory. `B` is `--to`, else this workspace. So a bare `diff` compares the key's copy against
-this workspace, `--from` alone compares that copy against
-this workspace, and both compare any two copies from anywhere, no workspace needed. The header
-line says where each came from, and a missing or non-directory operand is an error naming what to
-set.
+Both directories are required, `.` naming the one you are in, so a run reads the same from
+anywhere. A missing or non-directory operand is an error. Until 0.87.7 each had a default, from the
+config's `agent-files.diff.dir` and this workspace, and one operand left the other to its default.
 
-`agent-files copy [--from SRC] [--to DST]` makes the set in `DST` a byte copy of the one in `SRC`: it copies
-what differs or exists only in `SRC`, deletes what exists only in `DST` under `agent-data/`,
-never touches `TODO.md`, and copies `custom.md` only with `-c`/`--custom`. The operands resolve
-as `diff`'s do: `SRC` is `--from`, else `agent-files.copy.dir`, and `DST` is `--to`, else this
-workspace. So a bare `copy` re-syncs this workspace from the key's copy, and both copy between any
-two directories, `--from .` sending this workspace's set to another adopter. It prints its source
-and destination and each step first, refuses a `DST` whose jj working copy already changes a set
-file, so the copy's changes are the only ones there, and leaves the result uncommitted: `jj diff`
-there is the review, and the commit is yours to make. A `DST` outside any jj repo gets no guard, and
-the run says so.
+`agent-files copy SRC DST` makes the set in `DST` a byte copy of the one in `SRC`: it copies what
+differs or exists only in `SRC`, deletes what exists only in `DST` under `agent-data/`, never
+touches `TODO.md`, and copies `custom.md` only with `-c`/`--custom`. Both directories are
+required, as `diff`'s are: `copy ../x .` takes another adopter's set, and `copy . ../x` sends this
+one's. It prints its source and destination and each step first, refuses a `DST` whose jj working copy already changes a
+set file, so the copy's changes are the only ones there, and leaves the result uncommitted: `jj
+diff` there is the review, and the commit is yours to make. A `DST` outside any jj repo gets no
+guard, and the run says so.
 
 `agent-files size [--dir DIR]` counts the set's markdown, `AGENTS.md` and `agent-data/*.md`, one
 line per file and a total. `custom.md` is left out, being one workspace's own. The version marker
@@ -752,19 +746,18 @@ with no table gets one at its end. The `## Counts` table above is left alone, si
 prose.
 
 ```
-vc-x1 agent-files diff                             # agent-files.diff.dir's copy against this workspace
-vc-x1 agent-files diff --from ../iiac-perf         # a peer's copy against this workspace
-vc-x1 agent-files diff --from ../iiac-perf -c      # custom.md too
-vc-x1 agent-files diff --from ../iiac-perf --to ../zc-ring-x1  # two peers, from anywhere
-vc-x1 agent-files copy                             # re-sync this workspace from agent-files.copy.dir
-vc-x1 agent-files copy --from ../iiac-perf -c      # take a peer's set, custom.md included
-vc-x1 agent-files copy --from . --to ../iiac-perf  # send this workspace's set to a peer
+vc-x1 agent-files diff ../iiac-perf .              # a peer's copy against this workspace
+vc-x1 agent-files diff ../iiac-perf . -c           # custom.md too
+vc-x1 agent-files diff ../iiac-perf ../zc-ring-x1  # two peers, from anywhere
+vc-x1 agent-files copy ../iiac-perf .              # re-sync this workspace from a peer
+vc-x1 agent-files copy ../iiac-perf . -c           # take a peer's set, custom.md included
+vc-x1 agent-files copy . ../iiac-perf              # send this workspace's set to a peer
 vc-x1 agent-files size                             # the count, and the slide it would make
 vc-x1 agent-files size --no-dry-run                # slide the table
 ```
 
 ```
-agent-files copy: from ../iiac-perf (agent-files.copy.dir) into /home/me/proj (this workspace)
+agent-files copy: from ../iiac-perf into .
 copy   AGENTS.md
 copy   agent-data/notes.md
 delete agent-data/agent-files-v0.1.0
@@ -785,9 +778,9 @@ re-run with --no-dry-run to add column v0.2.6
 ```
 
 ```
-agent-files diff: ../iiac-perf (agent-files.diff.dir) against /home/me/proj (this workspace)
+agent-files diff: ../iiac-perf against .
 AGENTS.md                       differs
-agent-data/agent-files-v0.1.0   only in /home/me/proj
+agent-data/agent-files-v0.1.0   only in .
 agent-data/code.md              same
 agent-data/notes.md             differs
 custom.md                       project layer, not compared (-c compares it)
@@ -1525,7 +1518,8 @@ A work-side `.vc-config.md` holds these tables, each optional but `[repos]`:
   0.85.48: `config check` makes each table a config holds one finding
   ([Retired: the task commands](#retired-the-task-commands)).
 - `[agent-files.diff]` and `[agent-files.copy]` (0.83.0): the defaults for the `agent-files`
-  commands' `DIR` operand and `--custom` choice.
+  commands' directory and `--custom` choice. Removed at 0.87.7, the commands taking both directories
+  every run, so `config check` reports their keys unknown.
 - `[xtask]` (0.85.25): `dir`, the default `--from` for `xtask copy` and `diff` ([xtask](#xtask)).
 
 All but `[repos]` are work side only: `config check` reports them unknown in the agent repo's
@@ -1551,16 +1545,6 @@ agent = ".claude"                 # the agent repo's directory, relative to this
 ```toml
 [remote]
 agent-repo = "vc-x1.claude"       # the agent repo's name on its remote
-```
-
-```toml
-[agent-files.diff]
-dir = "../iiac-perf"              # default DIR for agent-files diff
-custom = true                     # compare custom.md too, as -c/--custom would
-
-[agent-files.copy]
-dir = "../iiac-perf"              # default DIR for agent-files copy
-custom = false                    # never copy custom.md unless -c/--custom
 ```
 
 ```toml

@@ -384,32 +384,6 @@ mod tests {
         }
     }
 
-    /// The agent-files tables are work-side only: each command's
-    /// `dir` a `str` with an example, its `custom` a `bool`
-    /// defaulting to false, and the generated constants carry
-    /// those defaults typed.
-    #[test]
-    fn agent_files_tables() {
-        let find = |p: &str| schema().iter().find(|k| k.path == p).expect(p);
-        for cmd in ["diff", "copy"] {
-            let dir = find(&format!("agent-files.{cmd}.dir"));
-            assert_eq!(dir.homes, &[Home::WorkspaceCode]);
-            assert_eq!(dir.kind, ValueKind::Str);
-            assert!(dir.default.is_none() && dir.example.is_some());
-            let custom = find(&format!("agent-files.{cmd}.custom"));
-            assert_eq!(custom.homes, &[Home::WorkspaceCode]);
-            assert_eq!(custom.kind, ValueKind::Bool);
-            assert_eq!(custom.default, Some("false"));
-            assert_eq!(format_value(custom.kind, "false"), "false");
-            // The typed constant is the rendered default, read back.
-            let typed = match cmd {
-                "diff" => AGENT_FILES_DIFF_CUSTOM_DEFAULT,
-                _ => AGENT_FILES_COPY_CUSTOM_DEFAULT,
-            };
-            assert_eq!(custom.default.map(|d| d == "true"), Some(typed));
-        }
-    }
-
     #[test]
     fn dynamic_keys_have_placeholder() {
         for key in schema() {

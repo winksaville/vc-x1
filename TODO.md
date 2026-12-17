@@ -375,6 +375,22 @@ describes operands, "With one operand it is SRC", `copy ../x` and `copy . ../x`,
   [A command is a noun and its verbs](#a-command-is-a-noun-and-its-verbs)'s, so other commands with
   a config-backed required value are found by the same sweep.
 
+- `diff A B` and `copy SRC DST` take both directories every run, `.` naming this one. A test run
+  from the directory above two repos, `diff io-uring-x1` with `[agent-files.diff] dir` in the user
+  config, showed what a default costs: that config is never read, and which side one operand fills
+  depends on whether there is a workspace around it. So the defaults went rather than growing a
+  rule, and the source-key ideas are the Todo **feat: agent-files names the copy a project follows**.
+- `--from`, `--to`, and `--no-custom` are clap's error, `--no-custom` having had only the config's
+  `custom` to override. The parse tests check one operand, two, a third, and each retired flag.
+- The four `agent-files.{diff,copy}.{dir,custom}` keys are gone from the schema, `.vc-config.md`,
+  and the model, with `config_at` and the resolvers that read them, so a config still holding them
+  gets unknown-key findings, as `[family]` does. `squash-push.yes` is the bad-bool test's key now.
+- The long help, `README.md`, `CONTRIBUTING.md`, and `agent-data/versioning.md` show the two-operand
+  forms, an adoption's copy and check being `copy <src> .` and `diff <src> .`.
+- The rule is in `agent-data/code.md`'s **vc-x1's command shape**: a value the command cannot run
+  without is a positional, even when a config key or the workspace can supply it, and a fallback is
+  added only when it is needed.
+
 ##### feat: config update brings a config up to date
 
 `vc-x1 config update` and the schema history it reads, perhaps more than one rung. From the Todo
@@ -573,6 +589,31 @@ is converted here.
 - The rewriting is mechanical enough for a subagent given the rule's definition, with wink
   reviewing each rung's diff.
 - Waits for the rule's cycle, so the conversions follow the definition that landed.
+
+### feat: agent-files names the copy a project follows
+
+(wink + agent, 2026-12-17, from **fix: agent-files diff and copy take positionals**, which made
+`agent-files diff A B` and `copy SRC DST` take both directories every run.) A default for the
+directory, if one is wanted again, is better as one key than as the two the rung removed,
+`agent-files.diff.dir` and `.copy.dir`, which named the same thing: the copy of the set a project
+takes its agent-files from. `vc-x1 init --from` names it too.
+
+- One key, `agent-files.source`, read by `diff`, `copy`, and perhaps `init`, allowed in the user
+  config and in a workspace's, the workspace's winning. Not `template` or `master-copy`: there is
+  no template repository, only adopters, and the name says which one a project follows.
+- Named sources, as `repo.category.<cat>` names remotes: the user config maps a name to a path,
+  `agent-files.sources.rust = "~/data/prgs/rust/vc-x1"`, and a project commits the name,
+  `agent-files.source = "rust"`, so the committed value is the same on every machine and each
+  machine says where its copy is. A literal path still works. A leading `~` is expanded.
+- Per language: a C project and a Rust project follow different sources because parts of the set
+  are a language's, `code.md` and the hooks allowing `cargo`. A set split into a universal part and
+  a part per language would let one source serve them all, a larger change for its own entry.
+- With a source, one operand needs a rule for which side it fills. The one considered: the side
+  with no default, so `diff ../x` inside a workspace compares `../x` against it, and outside one
+  `diff io-uring-x1` compares the source against `io-uring-x1`.
+- Which other keys belong in the user config too, a preference rather than a fact about one repo,
+  is the same question: `opening.body` and `closing.body` likely, `squash-push.yes`, `version.*` as
+  a generic default, and `xtask.dir`, whose example `../vc-x1` is checked.
 
 ### Every command finds the repos from the configs, and none assumes nesting
 

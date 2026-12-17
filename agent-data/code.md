@@ -103,3 +103,8 @@ command as a noun and its verbs, is the Todo **A command is a noun and its verbs
   no `...` for it.
 - A retired spelling goes outright, a typed one getting clap's own error, the task commands' kept
   refusals aside until the members adopt.
+- A value the command cannot run without is a positional, even when a config key or the workspace
+  can supply it. clap sees an `Option` when a fallback exists, so it is easy to make it a `--flag`,
+  but the user still has to give it whenever the fallback is missing. A fallback is added only when
+  it is needed, since one operand filling a side by guessing is hard to read: `agent-files diff A B`
+  and `copy SRC DST` take both directories every time.

@@ -1,8 +1,8 @@
 //! `agent-files copy [SRC] [DST]`: make the set in DST a byte copy
 //! of the one in SRC, and leave it uncommitted.
 //!
-//! - `CopyArgs`: clap surface, the `SRC` and `DST` operands and the
-//!   `-c`/`--custom` / `--no-custom` pair, as `diff` has them.
+//! - `CopyArgs`: clap surface, the `SRC` and `DST` operands, both
+//!   required, and the `-c`/`--custom` flag, as `diff` has them.
 //! - `plan`: what a copy would do, from `diff::compare`'s rows:
 //!   copy what differs or is only in SRC, delete what is only in
 //!   DST, and never touch custom.md unless asked, or TODO.md at
@@ -20,29 +20,22 @@ use log::{error, info};
 
 use super::SetPaths;
 use super::diff::{self, State};
-use crate::common;
 use crate::file_set;
 
 /// CLI args for `agent-files copy`.
 #[derive(Args, Debug)]
 pub struct CopyArgs {
-    /// The directory to copy the set from [default:
-    /// agent-files.copy.dir, else an error]
-    #[arg(long = "from", value_name = "DIR")]
-    pub src: Option<PathBuf>,
+    /// The directory to copy the set from
+    #[arg(value_name = "SRC")]
+    pub src: PathBuf,
 
-    /// The directory whose set becomes the copy [default: this
-    /// workspace, so one side is --from]
-    #[arg(long = "to", value_name = "DIR")]
-    pub dst: Option<PathBuf>,
+    /// The directory whose set becomes the copy, `.` for this one
+    #[arg(value_name = "DST")]
+    pub dst: PathBuf,
 
     /// Copy custom.md with the rest of the set
-    #[arg(short = 'c', long = "custom", conflicts_with = "no_custom")]
+    #[arg(short = 'c', long = "custom")]
     pub custom: bool,
-
-    /// Leave custom.md alone, overriding agent-files.copy.custom
-    #[arg(long = "no-custom")]
-    pub no_custom: bool,
 }
 
 /// One step of a copy.
@@ -149,35 +142,18 @@ impl CopyArgs {
 
     /// Resolve, guard, print the plan, apply it.
     fn copy(&self) -> Result<(), Box<dyn std::error::Error>> {
-        let root = common::find_workspace_root();
-        let cfg = match &root {
-            Some(r) => super::config_at(r)?,
-            None => super::WorkspaceAgentFiles::default(),
-        };
-        let src = diff::resolve_set_dir(
-            root.as_deref(),
-            self.src.as_deref(),
-            "agent-files.copy.dir",
-            cfg.copy.dir.as_deref(),
-        )?;
-        let dst = diff::resolve_here(root.as_deref(), self.dst.as_deref())?;
-        let custom = diff::resolve_custom(
-            self.custom,
-            self.no_custom,
-            cfg.copy.custom,
-            crate::config_schema::AGENT_FILES_COPY_CUSTOM_DEFAULT,
-        );
+        let src = diff::operand(&self.src)?;
+        let dst = diff::operand(&self.dst)?;
+        let custom = self.custom;
         if src.path.canonicalize()? == dst.path.canonicalize()? {
             return Err(
                 format!("'{}' and '{}' are the same directory", src.shown, dst.shown).into(),
             );
         }
         info!(
-            "agent-files copy: from {} ({}) into {} ({}){}",
+            "agent-files copy: from {} into {}{}",
             src.shown,
-            src.source,
             dst.shown,
-            dst.source,
             if custom { ", custom.md included" } else { "" }
         );
         let paths = SetPaths::of(&src.path)?;
@@ -233,21 +209,23 @@ mod tests {
         }
     }
 
-    /// The operands and flags parse, and `-c` with `--no-custom` is
-    /// refused.
+    /// Both operands are required positionals. One operand, a third,
+    /// the retired `--from` and `--to`, and `--no-custom` are refused.
     #[test]
     fn flags_parse() {
-        let a = T::try_parse_from(["t", "--from", "../x", "--custom"])
-            .unwrap()
-            .a;
-        assert_eq!(a.src, Some(PathBuf::from("../x")));
-        assert!(a.dst.is_none() && a.custom);
-        let a = T::try_parse_from(["t", "--from", "../x", "--to", "../y"])
-            .unwrap()
-            .a;
-        assert_eq!(a.dst, Some(PathBuf::from("../y")));
-        assert!(T::try_parse_from(["t", "-c", "--no-custom"]).is_err());
-        assert!(T::try_parse_from(["t", "../x", "../y"]).is_err());
+        let a = T::try_parse_from(["t", "../x", ".", "--custom"]).unwrap().a;
+        assert_eq!(a.src, PathBuf::from("../x"));
+        assert_eq!(a.dst, PathBuf::from("."));
+        assert!(a.custom);
+        let a = T::try_parse_from(["t", ".", "../y"]).unwrap().a;
+        assert_eq!(a.src, PathBuf::from("."));
+        assert_eq!(a.dst, PathBuf::from("../y"));
+        assert!(T::try_parse_from(["t"]).is_err());
+        assert!(T::try_parse_from(["t", "../x"]).is_err());
+        assert!(T::try_parse_from(["t", "../x", ".", "--no-custom"]).is_err());
+        assert!(T::try_parse_from(["t", "../x", "../y", "../z"]).is_err());
+        assert!(T::try_parse_from(["t", "--from", "../x"]).is_err());
+        assert!(T::try_parse_from(["t", "--to", "../y"]).is_err());
     }
 
     /// A copy plan copies what differs or is only in the source,

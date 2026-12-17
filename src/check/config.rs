@@ -1037,16 +1037,14 @@ items = \"user\"
         assert_eq!(findings, 2, "family.member and family.template");
     }
 
-    /// The agent-files tables validate as work-side keys, and a
-    /// `bool` key holding anything but a bare true or false is a
+    /// A `bool` key holding anything but a bare true or false is a
     /// finding by shape.
     #[test]
-    fn validate_agent_files_tables_and_bad_bool() {
-        let fx = Fixture::new("config-validate-agent-files");
+    fn validate_bad_bool() {
+        let fx = Fixture::new("config-validate-bad-bool");
         append(
             &fx.work.join(VC_CONFIG_MD),
-            "\n[agent-files.diff]\ndir = \"../peer\"\ncustom = true\n\n\
-             [agent-files.copy]\ncustom = \"yes\"\n",
+            "\n[squash-push]\nyes = \"yes\"\n",
         );
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work])),

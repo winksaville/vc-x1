@@ -308,65 +308,6 @@ used-by = "repo rename, which appends the URL it leaves, and check desc, reading
 example = ["https://github.com/owner/myproject.claude"]
 ```
 
-## agent-files.diff.dir
-
-The directory `vc-x1 agent-files diff` compares against when no `DIR` operand is given: a
-directory holding a copy of the set, AGENTS.md and `agent-data/`, relative to the config file's
-directory. Absent, the command asks for one.
-
-```toml
-[agent-files.diff.dir]
-homes = ["workspace-code"]
-kind = "str"
-doc = "Default DIR for agent-files diff: a directory holding a copy of the set"
-used-by = "agent-files diff [DIR]"
-example = "../iiac-perf"
-```
-
-## agent-files.diff.custom
-
-Whether `vc-x1 agent-files diff` compares custom.md like the rest of the set, for adopters whose
-project layers are meant to be identical. The `-c`/`--custom` flag turns it on for one run and
-`--no-custom` turns it off.
-
-```toml
-[agent-files.diff.custom]
-homes = ["workspace-code"]
-kind = "bool"
-doc = "Default for agent-files diff --custom: compare custom.md like the rest of the set"
-used-by = "agent-files diff --custom"
-default = false
-```
-
-## agent-files.copy.dir
-
-The directory `vc-x1 agent-files copy` copies from when no `DIR` operand is given: a directory
-holding a copy of the set, relative to the config file's directory. Absent, the command asks for
-one.
-
-```toml
-[agent-files.copy.dir]
-homes = ["workspace-code"]
-kind = "str"
-doc = "Default DIR for agent-files copy: a directory holding a copy of the set"
-used-by = "agent-files copy [DIR]"
-example = "../iiac-perf"
-```
-
-## agent-files.copy.custom
-
-Whether `vc-x1 agent-files copy` copies custom.md with the rest of the set. The `-c`/`--custom`
-flag turns it on for one run and `--no-custom` turns it off.
-
-```toml
-[agent-files.copy.custom]
-homes = ["workspace-code"]
-kind = "bool"
-doc = "Default for agent-files copy --custom: copy custom.md with the rest of the set"
-used-by = "agent-files copy --custom"
-default = false
-```
-
 ## xtask.dir
 
 The directory `vc-x1 xtask copy` and `xtask diff` take `xtask/` from when no `--from` is given: a
