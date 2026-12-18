@@ -17,16 +17,7 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-- (2026-12-18) Work set aside in the work repo, with no bookmark on it, so nothing but this note
-  names it: the commit with change id `wxymzymrxwwtmtrqxrqpqqtwxqpnvrto`, commit id
-  `0cc043578c122a3462967b61d73e859e9f90bc44`, titled "wip: config corpus, set aside", local, never
-  pushed. Its bookmark was deleted so **feat: breaking config changes** could close.
-  - After that cycle's Land, make the bookmark again:
-    `vc-x1 bookmark create config-corpus wxymzymrxwwt`.
-  - If the change id no longer resolves, the commit id does, `jj log -r 0cc043578c12`, a hidden
-    commit included, and `jj op log` shows the operation that made it. Never `jj abandon` it, and
-    `jj util gc` is not run while it has no bookmark.
-  - What it holds is in its `notes/config-corpus.md`, under **Continuation notes**.
+_None._
 
 ## In Progress
 
@@ -97,51 +88,46 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### feat: config is a program of its own, and a config's version is in its name
+### The cycles before agent-files v0.3.4 is proposed
 
-(wink + agent, 2026-12-18) **feat: breaking config changes** reads an old config in memory, with a
-warning, so every `vc-x1` carries each old form, `config_renames.rs`, and the config docs and history
-compiled in. An old `vc-x1` cannot read a workspace whose config a newer one changed, so two
-versions cannot share a workspace.
+(wink + agent, 2026-12-18) The set here is `v0.3.4`, bumped by **fix: what adopting v0.3.3 found**
+and never proposed, so the next proposal is of `v0.3.4`, and the set keeps that number until then.
+It is proposed once the cycles below have landed, so an adopter takes the config change and the
+agent-files in one visit. Each cycle is the entry of its title, the entries following this one in
+the same order. The order and the cycles may change as the work goes.
 
-- `vc-x1 config ...` runs `vc-x1-config`, the copy beside its own executable, never one from
-  `PATH`, so the two are always one version. Both are `[[bin]]` targets of one package, installed
-  together, `vc-x1-dev` running `vc-x1-config-dev`, and a missing one is refused, saying to
-  reinstall.
-- `vc-x1-config` holds the five verbs, the key docs and history from `vc-config.md`, and every old
-  form, converted by a chain of steps, one version to the next. The window of
-  **vc-x1's config compatibility**, in `agent-data/code.md`, applies to the chain alone.
-- `vc-x1` reads its own form and refuses any other, naming `vc-x1 config merge` as the fix. The
-  loader is a library both share, so the form is defined once, a part of
-  **refactor: vc-x1 is built of library packages, md_fence first**. `init` runs `vc-x1-config
-  default`.
-- A config's version is in its name, `.vc-config-v<version>.md`, the text between `.vc-config-` and
-  `.md`, so a prerelease, `0.87.7-9`, reads whole. The version is vc-x1's at the last change to the
-  form, so a new file is rare. A plain `.vc-config.md` is the oldest.
-- A `vc-x1` reads the newest file at or below its own version, so an old `vc-x1` and a new one share a
-  workspace, each reading its own file. A newer file is warned of, naming the update.
-- `config merge` writes the new file beside the old one, refusing one that exists, so nothing is
-  overwritten and going back is deleting it. `config check` names the files it passes over, so an
-  edit to the wrong one is seen, and which can go once no old `vc-x1` needs them.
-- `--config PATH`, and `VC_X1_CONFIG`, name the file, its directory the workspace root, for trying a
-  config before it replaces the old one, for scripts, and for tests.
-- `scripts/config-corpus.sh` is replaced by `config survey DIR [--skip PATH]...`, in Rust, on the
-  shared loader: it calls the loader and `config check`'s checks, reading only, so a file's form,
-  side, and findings come from vc-x1's own code, not from its printed text, and a fixture directory
-  of every form tests it. It is a verb of `vc-x1-config`, not a program of its own, since a third
-  program is a third install for a command run a few times a year.
-- The script, which works, and the record of its first run are in the local commit
-  `wxymzymrxwwt`, `0cc043578c12`, a child of rung 9's commit, never pushed, set aside when **feat:
-  breaking config changes** closed without them. Its bookmark, `config-corpus`, is made again after
-  that cycle's Land, since it hides the cycle's commits before it. The continuation notes in its `notes/config-corpus.md` say what it holds and how to take it
-  up, its files copied, never the commit rebased.
-- The order: the library first, by **refactor: vc-x1 is built of library packages, md_fence
-  first**, the loader, the schema, the conversions, and the checks a crate, then `config survey` on
-  it, then `vc-x1-config` and the versioned files. Each is a cycle of its own, or this one a ladder
-  of them.
-- To decide: whether the size saved is worth the second program, measured first, since the docs
-  and history compiled in are likely most of it. The root search, `vc-dr-apply.sh`, and the links to
-  `.vc-config.md` name the rule instead of one file.
+- **fix: a cycle's commits are counted from its opening commit**: first, since the long ladders
+  ahead will set work aside again, and until it lands that work gets no bookmark.
+- **feat: vc-x1 new REV puts the working copy on a commit**: with `rung stop --set-aside NAME`, the
+  same need.
+- **Every command finds the repos from the configs, and none assumes nesting**: before the config
+  work, so its non-nested fixture is there when the root search changes to find a versioned
+  config. After **vc-x1-config** instead, the fixture is written once, against the final names,
+  and the root search changes with no non-nested test.
+- **test: xtask's validate fast is run in a real project of each kind**: before the first library,
+  as the refactor's entry asks.
+- **The loader library**: `md_fence`, then the config's loader, schema, conversions, and checks,
+  as library packages, the part of **refactor: vc-x1 is built of library packages, md_fence
+  first** this run needs and no more. No behaviour changes, so the tests as they are check it.
+- **config survey**: the second cycle of **feat: config is a program of its own, and a config's
+  version is in its name**, on the library, its files copied from the `config-corpus` commit. It
+  makes the fixture directory of every old form, which the next cycle uses.
+- **vc-x1-config**: the third, the second program and the versioned file names. The riskiest of the
+  run: two binaries are installed together, so `xtask install` and `xtask copy` change, and the
+  root search, `init`, and `vc-dr-apply.sh` name the rule and not one file. The second program is
+  decided (wink, 2026-12-18), so the size it saves is measured for the record and gates nothing.
+- **feat: agent-files names the copy a project follows**: after the config cycles, so
+  `agent-files.source` is added once, in the schema's new home. Earlier is possible, the key then
+  moved with the schema.
+- **docs: plain English becomes a rule** and **docs: convert the doc comments to plain English**:
+  after the code has moved into packages, so no comment is converted and then moved. One area is
+  converted as the trial, the rule is settled from it, and the other areas follow, before the
+  proposal or after it, since they change no agent-file.
+- **chore(agent-files): propose v0.3.4**: last.
+
+The loader library, `config survey`, and `vc-x1-config` are three cycles and not one ladder, so each
+lands and is used before the next begins. iiac-perf and zc-ring-x1 stay as the Waiting entry
+**iiac-perf and zc-ring-x1 adopt v0.3.4 and `xtask/`** has them until the proposal.
 
 ### fix: a cycle's commits are counted from its opening commit
 
@@ -181,79 +167,6 @@ cycle's tip, since vc-x1 has no verb for it, and the rule makes a raw jj write a
   bookmark, by a flag, or by `rung stop --set-aside NAME`, which commits the work `@`, bookmarks it,
   and puts an empty `@` on the cycle's tip in one step.
 
-### agent-files(proposal): v0.3.5, adopted by the other adopters
-
-(wink, 2026-12-16) The next cycle, right after **feat: breaking config changes** lands, proposes the
-agent-files changes this cycle made, and each adopter takes them.
-
-- What it carries: `jj.md` and `code.md` without the template pointers, `jj.md`'s `gitk` paragraph,
-  the `repos.work-dir` and `repos.agent-dir` names, and `code.md`'s config compatibility rule.
-  Whether the Plain English experiment goes too, or waits for **docs: plain English becomes a
-  rule**, is decided at its opening.
-- It may come after **docs: plain English becomes a rule**, depending on how the testing of the
-  experiment goes, so that the proposal carries the rule and not the experiment.
-- Each adopter also updates its config by hand, from `config check` and `config merge`, so it drops
-  `[family]` and takes the `repos.work-dir` and `repos.agent-dir` keys in the same visit.
-- Starts when **feat: breaking config changes** has landed on `main`.
-
-### docs: plain English becomes a rule
-
-(wink + agent, 2026-12-16) Prose form in `agent-data/prose.md` sets the shape of long-lived text,
-an intro and then bullets, one fact per bullet, no semicolons. It says nothing about tone. Following
-the shape, the agent packs clauses together with commas and leaves verbs out, so a doc comment like
-`table_known`'s read "a key the file sets is under it, so the key checks speak for it, or a schema
-key for this side is". The rule applies the shape and is still hard to read.
-
-- The rule is in place as an experiment since **feat: vc-x1-template is removed**: [Plain
-  English](agent-data/prose.md#plain-english) under Prose form, so the two do not pull against each
-  other, scoped to file and doc comments, the text read by people new to the code, and named in the
-  `AGENTS.md` Rules index beside Prose style.
-- It is tried through **docs: convert the doc comments to plain English**, its definition adjusted
-  by what that finds, and then proposed with an agent-files version bump.
-- The Plain synopsis rule stays for conversation.
-- Later cycles may widen the rule to the README, the agent-files, `TODO.md`, and commit bodies,
-  each after a look at the rules that already shape it.
-- First trial: the three doc comments rewritten at **feat: vc-x1-template is removed**, `table_known`,
-  the unknown-table bullet of `validate_file`, and `validate_reports_unknown_tables`.
-
-### docs: convert the doc comments to plain English
-
-(wink + agent, 2026-12-16) Existing file and doc comments are in the packed style that **docs: plain
-English becomes a rule** replaces. New text follows the rule from the day it lands, and the old text
-is converted here.
-
-- One cycle per area, so each diff stays small enough to read: `src/check/` and `src/config_*`
-  first, where the most recent text is, then the rest of `src/`, `xtask/`, and `build.rs`.
-- Doc-only, so a rung is reviewed by reading its diff, with no behaviour to test.
-- The rewriting is mechanical enough for a subagent given the rule's definition, with wink
-  reviewing each rung's diff.
-- Waits for the rule's cycle, so the conversions follow the definition that landed.
-
-### feat: agent-files names the copy a project follows
-
-(wink + agent, 2026-12-17, from **fix: agent-files diff and copy take positionals**, which made
-`agent-files diff A B` and `copy SRC DST` take both directories every run.) A default for the
-directory, if one is wanted again, is better as one key than as the two the rung removed,
-`agent-files.diff.dir` and `.copy.dir`, which named the same thing: the copy of the set a project
-takes its agent-files from. `vc-x1 init --from` names it too.
-
-- One key, `agent-files.source`, read by `diff`, `copy`, and perhaps `init`, allowed in the user
-  config and in a workspace's, the workspace's winning. Not `template` or `master-copy`: there is
-  no template repository, only adopters, and the name says which one a project follows.
-- Named sources, as `repo.category.<cat>` names remotes: the user config maps a name to a path,
-  `agent-files.sources.rust = "~/data/prgs/rust/vc-x1"`, and a project commits the name,
-  `agent-files.source = "rust"`, so the committed value is the same on every machine and each
-  machine says where its copy is. A literal path still works. A leading `~` is expanded.
-- Per language: a C project and a Rust project follow different sources because parts of the set
-  are a language's, `code.md` and the hooks allowing `cargo`. A set split into a universal part and
-  a part per language would let one source serve them all, a larger change for its own entry.
-- With a source, one operand needs a rule for which side it fills. The one considered: the side
-  with no default, so `diff ../x` inside a workspace compares `../x` against it, and outside one
-  `diff io-uring-x1` compares the source against `io-uring-x1`.
-- Which other keys belong in the user config too, a preference rather than a fact about one repo,
-  is the same question: `opening.body` and `closing.body` likely, `squash-push.yes`, `version.*` as
-  a generic default, and `xtask.dir`, whose example `../vc-x1` is checked.
-
 ### Every command finds the repos from the configs, and none assumes nesting
 
 (wink + agent, 2026-10-09) The two roots are meant to be found from a `.vc-config.*` and the paths
@@ -283,6 +196,170 @@ dry runs alone. What still assumes nesting or a name:
   missed.
 - The generated `.gitignore`, which names the agent directory inside the work-repo, is not yet read
   for the assumption.
+
+### test: xtask's validate fast is run in a real project of each kind
+
+(wink + agent, 2026-12-14, from **fix: validate fast runs a library's tests**) The fast level's
+default holds `--lib` only where there is a library, and the test of that reads made-up
+`cargo metadata` output. The real thing, a project with a library and one with a binary alone, each
+given a copy of `xtask/` and run, was done once by hand.
+
+- **Solution**: a test makes the two projects, copies `xtask/` into each by `vc-x1 xtask copy`, and
+  runs `cargo xtask validate fast` there, checking which tests ran.
+- It builds `xtask` in each, so it is slow and belongs in the full level alone.
+
+### refactor: vc-x1 is built of library packages, md_fence first
+
+(wink, 2026-12-14) The workspace gains a few library packages and `vc-x1` is the binary that uses
+them, config and markdown parsing, the `jj` layer, and the commands on top for example, so what may
+call what is stated rather than open.
+
+- **Solution**, provisional: start with `src/md_fence.rs` alone, as a cycle of its own, to see what
+  a split costs. `build.rs` and the binary share that file's source by `#[path]` today, and each
+  would depend on the package instead.
+- For it: the boundaries, `validate fast` testing `--lib` here every day, and We think faster
+  rebuilds, to be measured.
+- Against it: the compiler warns of no unused public code in a library, so each keeps its public
+  part small.
+- `xtask` uses none of them, since it is copied into other projects on its own.
+- With a library here, the case without one is no longer run here, so **test: xtask's validate fast
+  is run in a real project of each kind** comes first or with it.
+- The direction (wink, 2026-12-14): each command is its own library package, its arguments and its
+  work together, and the one `vc-x1` binary links them all, so a command is added as a package
+  and one command calls another as a function, with no process spawned.
+  - Not a binary per command, as `git-foo` and `cargo-foo` are: commands call each other,
+    `cycle close` committing and `cycle land` syncing and pushing, and separate binaries would
+    spawn for each, could stand at different versions, and would each load the repo again.
+  - Under the commands, the packages that could leave the project some day know nothing of cycles
+    or the config: the `jj` layer the likeliest, then the config and its markdown carrier.
+  - After `md_fence`, one self-contained command, `agent-files` for one, shows what a command
+    package looks like.
+
+### feat: config is a program of its own, and a config's version is in its name
+
+(wink + agent, 2026-12-18) **feat: breaking config changes** reads an old config in memory, with a
+warning, so every `vc-x1` carries each old form, `config_renames.rs`, and the config docs and history
+compiled in. An old `vc-x1` cannot read a workspace whose config a newer one changed, so two
+versions cannot share a workspace.
+
+- `vc-x1 config ...` runs `vc-x1-config`, the copy beside its own executable, never one from
+  `PATH`, so the two are always one version. Both are `[[bin]]` targets of one package, installed
+  together, `vc-x1-dev` running `vc-x1-config-dev`, and a missing one is refused, saying to
+  reinstall.
+- `vc-x1-config` holds the five verbs, the key docs and history from `vc-config.md`, and every old
+  form, converted by a chain of steps, one version to the next. The window of
+  **vc-x1's config compatibility**, in `agent-data/code.md`, applies to the chain alone.
+- `vc-x1` reads its own form and refuses any other, naming `vc-x1 config merge` as the fix. The
+  loader is a library both share, so the form is defined once, a part of
+  **refactor: vc-x1 is built of library packages, md_fence first**. `init` runs `vc-x1-config
+  default`.
+- A config's version is in its name, `.vc-config-v<version>.md`, the text between `.vc-config-` and
+  `.md`, so a prerelease, `0.87.7-9`, reads whole. The version is vc-x1's at the last change to the
+  form, so a new file is rare. A plain `.vc-config.md` is the oldest.
+- A `vc-x1` reads the newest file at or below its own version, so an old `vc-x1` and a new one share a
+  workspace, each reading its own file. A newer file is warned of, naming the update.
+- `config merge` writes the new file beside the old one, refusing one that exists, so nothing is
+  overwritten and going back is deleting it. `config check` names the files it passes over, so an
+  edit to the wrong one is seen, and which can go once no old `vc-x1` needs them.
+- `--config PATH`, and `VC_X1_CONFIG`, name the file, its directory the workspace root, for trying a
+  config before it replaces the old one, for scripts, and for tests.
+- `scripts/config-corpus.sh` is replaced by `config survey DIR [--skip PATH]...`, in Rust, on the
+  shared loader: it calls the loader and `config check`'s checks, reading only, so a file's form,
+  side, and findings come from vc-x1's own code, not from its printed text, and a fixture directory
+  of every form tests it. It is a verb of `vc-x1-config`, not a program of its own, since a third
+  program is a third install for a command run a few times a year.
+- The script, which works, and the record of its first run are in the local commit
+  `wxymzymrxwwt`, `0cc043578c12`, a child of rung 9's commit, never pushed, set aside when **feat:
+  breaking config changes** closed without them. Its bookmark, `config-corpus`, was deleted for
+  that closing, since it hid the cycle's commits, and made again after the Land. The continuation
+  notes in its `notes/config-corpus.md` say what it holds and how to take it up, its files copied,
+  never the commit rebased.
+- The order: the library first, by **refactor: vc-x1 is built of library packages, md_fence
+  first**, the loader, the schema, the conversions, and the checks a crate, then `config survey` on
+  it, then `vc-x1-config` and the versioned files. Each is a cycle of its own, as **The cycles
+  before agent-files v0.3.4 is proposed** orders them.
+- Decided (wink, 2026-12-18): the second program is made. The size it saves is measured for the
+  record, the docs and history compiled in likely most of it. The root search, `vc-dr-apply.sh`,
+  and the links to `.vc-config.md` name the rule instead of one file.
+
+### feat: agent-files names the copy a project follows
+
+(wink + agent, 2026-12-17, from **fix: agent-files diff and copy take positionals**, which made
+`agent-files diff A B` and `copy SRC DST` take both directories every run.) A default for the
+directory, if one is wanted again, is better as one key than as the two the rung removed,
+`agent-files.diff.dir` and `.copy.dir`, which named the same thing: the copy of the set a project
+takes its agent-files from. `vc-x1 init --from` names it too.
+
+- One key, `agent-files.source`, read by `diff`, `copy`, and perhaps `init`, allowed in the user
+  config and in a workspace's, the workspace's winning. Not `template` or `master-copy`: there is
+  no template repository, only adopters, and the name says which one a project follows.
+- Named sources, as `repo.category.<cat>` names remotes: the user config maps a name to a path,
+  `agent-files.sources.rust = "~/data/prgs/rust/vc-x1"`, and a project commits the name,
+  `agent-files.source = "rust"`, so the committed value is the same on every machine and each
+  machine says where its copy is. A literal path still works. A leading `~` is expanded.
+- Per language: a C project and a Rust project follow different sources because parts of the set
+  are a language's, `code.md` and the hooks allowing `cargo`. A set split into a universal part and
+  a part per language would let one source serve them all, a larger change for its own entry.
+- With a source, one operand needs a rule for which side it fills. The one considered: the side
+  with no default, so `diff ../x` inside a workspace compares `../x` against it, and outside one
+  `diff io-uring-x1` compares the source against `io-uring-x1`.
+- Which other keys belong in the user config too, a preference rather than a fact about one repo,
+  is the same question: `opening.body` and `closing.body` likely, `squash-push.yes`, `version.*` as
+  a generic default, and `xtask.dir`, whose example `../vc-x1` is checked.
+
+### docs: plain English becomes a rule
+
+(wink + agent, 2026-12-16) Prose form in `agent-data/prose.md` sets the shape of long-lived text,
+an intro and then bullets, one fact per bullet, no semicolons. It says nothing about tone. Following
+the shape, the agent packs clauses together with commas and leaves verbs out, so a doc comment like
+`table_known`'s read "a key the file sets is under it, so the key checks speak for it, or a schema
+key for this side is". The rule applies the shape and is still hard to read.
+
+- The rule is in place as an experiment since **feat: vc-x1-template is removed**: [Plain
+  English](agent-data/prose.md#plain-english) under Prose form, so the two do not pull against each
+  other, scoped to file and doc comments, the text read by people new to the code, and named in the
+  `AGENTS.md` Rules index beside Prose style.
+- It is tried through **docs: convert the doc comments to plain English**, its definition adjusted
+  by what its first area finds, and then proposed in **chore(agent-files): propose v0.3.4**.
+- The Plain synopsis rule stays for conversation.
+- Later cycles may widen the rule to the README, the agent-files, `TODO.md`, and commit bodies,
+  each after a look at the rules that already shape it.
+- First trial: the three doc comments rewritten at **feat: vc-x1-template is removed**, `table_known`,
+  the unknown-table bullet of `validate_file`, and `validate_reports_unknown_tables`.
+
+### docs: convert the doc comments to plain English
+
+(wink + agent, 2026-12-16) Existing file and doc comments are in the packed style that **docs: plain
+English becomes a rule** replaces. New text follows the rule from the day it lands, and the old text
+is converted here.
+
+- One cycle per area, so each diff stays small enough to read: `src/check/` and `src/config_*`
+  first, where the most recent text is, then the rest of `src/`, `xtask/`, and `build.rs`.
+- Doc-only, so a rung is reviewed by reading its diff, with no behaviour to test.
+- The rewriting is mechanical enough for a subagent given the rule's definition, with wink
+  reviewing each rung's diff.
+- The first area is the rule's trial and comes before the rule's cycle, which settles the
+  definition from it. The other areas wait for that cycle, so they follow the definition that
+  landed.
+
+### chore(agent-files): propose v0.3.4
+
+(wink, 2026-12-16, as **agent-files(proposal): v0.3.5, adopted by the other adopters**, renumbered
+and retitled 2026-12-18) The last cycle of **The cycles before agent-files v0.3.4 is proposed**: it
+proposes every agent-files change made since `v0.3.3`, and each adopter takes them, its own cycle
+**chore(agent-files): adopt v0.3.4**.
+
+- What it carries from **feat: breaking config changes**: `jj.md` and `code.md` without the
+  template pointers, `jj.md`'s `gitk` paragraph, the `repos.work-dir` and `repos.agent-dir` names,
+  and `code.md`'s config compatibility rule. The cycles of the run add theirs, the Plain English
+  rule and the versioned config's name among them.
+- The number is not bumped, since `v0.3.4` was never proposed. It named the set `main` held on
+  2026-12-14. We think no adopter took that one, to be checked at the opening.
+- The `vc-x1` the set needs rises from 0.87.5 to the release that holds the run, so install release
+  comes before the proposal is sent.
+- Each adopter also updates its config, by `config check` and `config merge`, in the same visit, and
+  the proposal's message carries the steps.
+- Starts when the run's other cycles have landed on `main`.
 
 ### feat: a workspace is restored from its agent-repo
 
@@ -564,44 +641,6 @@ from the title by dropping the parentheses of a scope, so `chore(agent-files): a
 
 - **Solution**: a scope's parentheses become dashes, `chore-agent-files-adopt-v034`.
 - A bookmark already made keeps its name, since only `plan start` makes one.
-
-### test: xtask's validate fast is run in a real project of each kind
-
-(wink + agent, 2026-12-14, from **fix: validate fast runs a library's tests**) The fast level's
-default holds `--lib` only where there is a library, and the test of that reads made-up
-`cargo metadata` output. The real thing, a project with a library and one with a binary alone, each
-given a copy of `xtask/` and run, was done once by hand.
-
-- **Solution**: a test makes the two projects, copies `xtask/` into each by `vc-x1 xtask copy`, and
-  runs `cargo xtask validate fast` there, checking which tests ran.
-- It builds `xtask` in each, so it is slow and belongs in the full level alone.
-
-### refactor: vc-x1 is built of library packages, md_fence first
-
-(wink, 2026-12-14) The workspace gains a few library packages and `vc-x1` is the binary that uses
-them, config and markdown parsing, the `jj` layer, and the commands on top for example, so what may
-call what is stated rather than open.
-
-- **Solution**, provisional: start with `src/md_fence.rs` alone, as a cycle of its own, to see what
-  a split costs. `build.rs` and the binary share that file's source by `#[path]` today, and each
-  would depend on the package instead.
-- For it: the boundaries, `validate fast` testing `--lib` here every day, and We think faster
-  rebuilds, to be measured.
-- Against it: the compiler warns of no unused public code in a library, so each keeps its public
-  part small.
-- `xtask` uses none of them, since it is copied into other projects on its own.
-- With a library here, the case without one is no longer run here, so **test: xtask's validate fast
-  is run in a real project of each kind** comes first or with it.
-- The direction (wink, 2026-12-14): each command is its own library package, its arguments and its
-  work together, and the one `vc-x1` binary links them all, so a command is added as a package
-  and one command calls another as a function, with no process spawned.
-  - Not a binary per command, as `git-foo` and `cargo-foo` are: commands call each other,
-    `cycle close` committing and `cycle land` syncing and pushing, and separate binaries would
-    spawn for each, could stand at different versions, and would each load the repo again.
-  - Under the commands, the packages that could leave the project some day know nothing of cycles
-    or the config: the `jj` layer the likeliest, then the config and its markdown carrier.
-  - After `md_fence`, one self-contained command, `agent-files` for one, shows what a command
-    package looks like.
 
 ### Review the init closing and hand-test init
 
