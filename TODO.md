@@ -100,6 +100,9 @@ the same order. The order and the cycles may change as the work goes.
   ahead will set work aside again, and until it lands that work gets no bookmark.
 - **feat: vc-x1 new REV puts the working copy on a commit**: with `rung stop --set-aside NAME`, the
   same need.
+- **feat: bookmark list says each bookmark's standing and role**: added by wink (2026-12-18),
+  `bookmark` having create, delete, move, and rename and no list. Small and independent, and the
+  proposal's acquaint repo check can then name it.
 - **Every command finds the repos from the configs, and none assumes nesting**: before the config
   work, so its non-nested fixture is there when the root search changes to find a versioned
   config. After **vc-x1-config** instead, the fixture is written once, against the final names,
@@ -166,6 +169,33 @@ cycle's tip, since vc-x1 has no verb for it, and the rule makes a raw jj write a
   `bookmark move --allow-backwards` took it back. A commit made to set work aside moves no cycle
   bookmark, by a flag, or by `rung stop --set-aside NAME`, which commits the work `@`, bookmarks it,
   and puts an empty `@` on the cycle's tip in one step.
+
+### feat: bookmark list says each bookmark's standing and role
+
+(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06.) `bookmark` makes,
+moves, renames, and deletes, and has no verb to read with, so a look is `jj bookmark list` in each
+repo, which says neither whether a push would add commits or be forced nor what a bookmark is to
+the cycle.
+
+- **Solution**, open: `vc-x1 bookmark list`, a line per bookmark, its name, short change id,
+  standing, and commit title, an optional name or glob positional, and `--all` taking in the
+  bookmarks on `origin` alone, as `bookmark delete --push` leaves to clean up.
+  - **Both repos**: `-s b` lists the work-repo's and the agent-repo's, grouped by repo.
+  - **Standing**: against `origin`, as `push.rs` computes it, New, UpToDate, Ahead, Behind(n), or
+    Diverged(n), so whether a push adds commits or is forced is seen before it is tried.
+  - **Role**: the open cycle's draft bookmark, a target holding landed work not yet published, the
+    `push -s w -r <target>` case, and one on `origin` alone.
+  - **The default scope**, open: most commands default to `-s b`, `SCOPE_DEFAULT`, and the
+    `bookmark` verbs and `status` to `-s w`, so whether a reading verb follows `bookmark`'s or
+    `b`'s is decided here, a built-in default, with the default's inconsistency in **feat: the help
+    lists in alphabetical order and names each command's scopes**. A default a repo or a user
+    configures is **feat: a command's defaults are configured per repo and per user**, after the
+    proposal, its prototype this command's `-s`.
+- **The proposal**: ranked above **agent-files(proposal): v0.3.1** at wink's word (2026-12-06), so
+  the proposal's acquaint repo check names `vc-x1 bookmark list -s b` for "not up to date" and "work
+  off `main`", a vc-x1 command in place of a look in each repo.
+- **doctor**: **feat: vc-x1 doctor finds and converts outdated forms** finds a bookmark under an old
+  slug by this list and a filter.
 
 ### Every command finds the repos from the configs, and none assumes nesting
 
@@ -1149,33 +1179,6 @@ private. `AGENTS.md > custom.md` calls it one machine's today, and vc-x1's own i
   what is one person's or one machine's.
 - **Acceptance check**: `AGENTS.md > custom.md` and its rationale say committed or ignored,
   vc-x1's `custom.md` is tracked, and `agent-files copy` copies it only with `-c`.
-
-### feat: bookmark list says each bookmark's standing and role
-
-(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06.) `bookmark` makes,
-moves, renames, and deletes, and has no verb to read with, so a look is `jj bookmark list` in each
-repo, which says neither whether a push would add commits or be forced nor what a bookmark is to
-the cycle.
-
-- **Solution**, open: `vc-x1 bookmark list`, a line per bookmark, its name, short change id,
-  standing, and commit title, an optional name or glob positional, and `--all` taking in the
-  bookmarks on `origin` alone, as `bookmark delete --push` leaves to clean up.
-  - **Both repos**: `-s b` lists the work-repo's and the agent-repo's, grouped by repo.
-  - **Standing**: against `origin`, as `push.rs` computes it, New, UpToDate, Ahead, Behind(n), or
-    Diverged(n), so whether a push adds commits or is forced is seen before it is tried.
-  - **Role**: the open cycle's draft bookmark, a target holding landed work not yet published, the
-    `push -s w -r <target>` case, and one on `origin` alone.
-  - **The default scope**, open: most commands default to `-s b`, `SCOPE_DEFAULT`, and the
-    `bookmark` verbs and `status` to `-s w`, so whether a reading verb follows `bookmark`'s or
-    `b`'s is decided here, a built-in default, with the default's inconsistency in **feat: the help
-    lists in alphabetical order and names each command's scopes**. A default a repo or a user
-    configures is **feat: a command's defaults are configured per repo and per user**, after the
-    proposal, its prototype this command's `-s`.
-- **The proposal**: ranked above **agent-files(proposal): v0.3.1** at wink's word (2026-12-06), so
-  the proposal's acquaint repo check names `vc-x1 bookmark list -s b` for "not up to date" and "work
-  off `main`", a vc-x1 command in place of a look in each repo.
-- **doctor**: **feat: vc-x1 doctor finds and converts outdated forms** finds a bookmark under an old
-  slug by this list and a filter.
 
 ### feat: a command's defaults are configured per repo and per user
 
