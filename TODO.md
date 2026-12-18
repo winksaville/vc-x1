@@ -17,7 +17,16 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-_None._
+- (2026-12-18) Work set aside in the work repo, with no bookmark on it, so nothing but this note
+  names it: the commit with change id `wxymzymrxwwtmtrqxrqpqqtwxqpnvrto`, commit id
+  `0cc043578c122a3462967b61d73e859e9f90bc44`, titled "wip: config corpus, set aside", local, never
+  pushed. Its bookmark was deleted so **feat: breaking config changes** could close.
+  - After that cycle's Land, make the bookmark again:
+    `vc-x1 bookmark create config-corpus wxymzymrxwwt`.
+  - If the change id no longer resolves, the commit id does, `jj log -r 0cc043578c12`, a hidden
+    commit included, and `jj op log` shows the operation that made it. Never `jj abandon` it, and
+    `jj util gc` is not run while it has no bookmark.
+  - What it holds is in its `notes/config-corpus.md`, under **Continuation notes**.
 
 ## In Progress
 
@@ -465,34 +474,67 @@ What changed:
   as unknown.
 - The history gains 0.76.0, `[workspace]` to `[repos]`, and 0.80.6, `[agent-session]` leaving the
   agent-repo's config.
-- Tried on the 119 configs under `~/data/prgs`, March to December 2026, by a read-only script, kept
-  in `tmp/corpus/` for now.
+- Tried on the 119 configs under `~/data/prgs`, March to December 2026, by a read-only script,
+  which found the `[workspace]` gap, the commented-out table, and the history's two missing lines. A
+  general script and the record of the run are set aside in a local commit, named in Todo 1.
 - `AGENTS.md`, `agent-data/jj.md`, and `agent-data/rationale.md` name the new keys.
 
-##### test: a script tries vc-x1 on the configs on this machine
+##### fix: a bookmark on a child commit leaves the cycle's commits counted
 
-(wink + agent, 2026-12-17) The rung before this one ran `vc-x1-dev config merge` on each of the 119
-configs under `~/data/prgs`, and `config check -s b` in each of their workspaces, all read only, in a
-minute. It found what the made-up tests did not:
+(wink + agent, 2026-12-18) The best finding of the config-corpus work at the end of **feat: breaking
+config changes**.
 
-- 62 configs were in the `[workspace]` form, which the compatibility rule would have refused.
-- A renamed table with every key commented out, `[bot-session]`, read as unknown.
-- The history had no line for two changes that real configs showed.
-- Four workspaces with problems of their own, deleted since by wink, here and on GitHub.
+What happened:
 
-That script, in `tmp/corpus/`, is tied to this machine: the folder is written into it, the file list
-was a separate `find`, the binary is `vc-x1-dev`, and a `[workspace]` file's side is guessed from
-directory names. This rung commits a general one:
+- The cycle's bookmark, `feat-breaking-config-changes`, was on rung 9's commit. The cycle had 10
+  commits, the opening and rungs 1 to 9.
+- We made one more commit, a child of rung 9's commit, and put a second local bookmark on it,
+  `config-corpus`. Nothing else changed.
+- `cycle status` then printed "commits: 0 on the branch". `cycle ladder` printed no rung as
+  `(done)`. `cycle close` counts the commits the same way, so the cycle could not be closed.
 
-- `scripts/config-corpus.sh DIR` finds the configs under DIR itself, `target`, `.git`, and `.jj`
-  left out, the binary from `VC_X1`, `vc-x1` by default, and `--skip PATH` leaving a path out.
-- It reports each file's form, whether it loads, and the `[repos]` it gives, and `config check`'s
-  findings grouped by kind, never a project's own text.
-- It writes nothing in the projects it reads, and opens no jj repo, so no operation is recorded
-  there.
-- `CONTRIBUTING.md` names it in **Tasks**, and `agent-data/code.md`'s **vc-x1's config
-  compatibility** says to run it before a cycle that changes a config key or the loader closes.
-- The closing's acceptance check runs it.
+Why:
+
+- vc-x1 has no list of a cycle's commits. It works them out each time, by this rule in
+  `branch_revset`, `src/cycle.rs`: take every ancestor of the cycle's bookmark, then remove every
+  ancestor of any other local bookmark.
+- The rule is written for one case: the other bookmark is `main`, on an ancestor of the cycle's
+  commits. Removing `main`'s ancestors leaves exactly the cycle's commits.
+- `config-corpus` is on a descendant of the cycle's commits. Every commit of the cycle is one of its
+  ancestors, so the rule removes them all, and the count is 0.
+- A rung is printed `(done)` when a commit in that count has its title. With a count of 0, no rung is
+  `(done)`. The markers are not stored, so writing them by hand fixes nothing.
+
+The fix:
+
+- Remove the ancestors of another bookmark only when that bookmark is not on a descendant of the
+  cycle's bookmark. In the rule, `bookmarks()` becomes `bookmarks() ~ <the cycle's bookmark>::`.
+- A test makes a cycle, puts a second bookmark on a child of its last commit, and checks the count.
+- Look for the same mistake in the other rules that work out a cycle's first commit, its last
+  commit, and its target. Each was written for the commits vc-x1 makes, and a commit or bookmark
+  made by hand may break it the same way.
+
+What changed:
+
+- The rule in `branch_revset` is the fix above, one revset changed.
+- `status_says_where_the_cycle_stands` sets work aside as we did, a second bookmark on a child of
+  the cycle's last commit, and checks the count, then closes and lands the cycle with that bookmark
+  still there. With the old rule it fails with the "0 on the branch" we saw.
+- The fix is partial. `rung next` refused to start this rung until the fixed build ran it. Then this
+  rung's own commit, a second child of rung 9's commit, left `config-corpus` on a sibling of the
+  cycle's last commit, not a descendant, and the count fell to 1, this commit alone.
+- The graph alone cannot tell a bookmark set aside from inside a cycle from a `main` that moved on
+  after the cycle began: each is on a commit that is no ancestor and no descendant of the cycle's
+  last. The whole fix is the `## Todo` entry
+  **fix: a cycle's commits are counted from its opening commit**.
+- So the cycle closes with the bookmark `config-corpus` deleted and its commit kept, the
+  continuation notes saying how to make it again.
+- The other rules were read, and none changed:
+  - `rung squash` and `cycle close --squash` take a closing with another bookmark on it or on a
+    descendant as landed, and refuse to rewrite it. Work set aside on a child of a closing would be
+    refused the same way, and the refusal says "landed", which would be wrong. No one has hit it.
+  - Finding a cycle's bookmark from its opening, used after a retitle, gives up when two bookmarks
+    are on the opening's descendants, and the refusal asks for `--bookmark`.
 
 ##### feat: breaking config changes (closing)
 
@@ -587,9 +629,61 @@ versions cannot share a workspace.
   edit to the wrong one is seen, and which can go once no old `vc-x1` needs them.
 - `--config PATH`, and `VC_X1_CONFIG`, name the file, its directory the workspace root, for trying a
   config before it replaces the old one, for scripts, and for tests.
+- `scripts/config-corpus.sh` is replaced by `config survey DIR [--skip PATH]...`, in Rust, on the
+  shared loader: it calls the loader and `config check`'s checks, reading only, so a file's form,
+  side, and findings come from vc-x1's own code, not from its printed text, and a fixture directory
+  of every form tests it. It is a verb of `vc-x1-config`, not a program of its own, since a third
+  program is a third install for a command run a few times a year.
+- The script, which works, and the record of its first run are in the local commit
+  `wxymzymrxwwt`, `0cc043578c12`, a child of rung 9's commit, never pushed, set aside when **feat:
+  breaking config changes** closed without them. Its bookmark, `config-corpus`, is made again after
+  that cycle's Land, since it hides the cycle's commits before it. The continuation notes in its `notes/config-corpus.md` say what it holds and how to take it
+  up, its files copied, never the commit rebased.
+- The order: the library first, by **refactor: vc-x1 is built of library packages, md_fence
+  first**, the loader, the schema, the conversions, and the checks a crate, then `config survey` on
+  it, then `vc-x1-config` and the versioned files. Each is a cycle of its own, or this one a ladder
+  of them.
 - To decide: whether the size saved is worth the second program, measured first, since the docs
   and history compiled in are likely most of it. The root search, `vc-dr-apply.sh`, and the links to
   `.vc-config.md` name the rule instead of one file.
+
+### fix: a cycle's commits are counted from its opening commit
+
+(wink + agent, 2026-12-18) vc-x1 works out a cycle's commits as every ancestor of the cycle's
+bookmark, less every ancestor of any other local bookmark. **feat: breaking config changes** fixed
+one case, in its rung **fix: a bookmark on a child commit leaves the cycle's commits counted**: a
+second bookmark on a descendant of the cycle's last commit. One case is left:
+
+- Work is set aside on a child of one of the cycle's commits, with a bookmark on it, and the cycle
+  then makes another commit. The set-aside commit is now no ancestor and no descendant of the
+  cycle's last commit, and every earlier commit of the cycle is its ancestor, so they are removed.
+  In that cycle the count fell from 11 to 1.
+- The graph cannot tell that bookmark from a `main` that moved on after the cycle began. Each is on
+  a commit that is no ancestor and no descendant of the cycle's last.
+
+The fix, to design:
+
+- Count from the cycle's opening commit, the one titled with the cycle's title and " (opening)",
+  which the record names: the commits that are descendants of the opening and ancestors of the
+  cycle's bookmark. No other bookmark is read.
+- The cases to settle: a cycle whose opening is not yet committed, a one-off with no opening, a
+  closed trapezoid, whose merge commit has the target's commits as ancestors, and a cycle retitled
+  after its opening was pushed.
+- Until then, work set aside during a cycle gets no bookmark before the Land, its ids in the
+  continuation notes.
+
+### feat: vc-x1 new REV puts the working copy on a commit
+
+(wink + agent, 2026-12-18) Setting a rung's work aside, at the end of **feat: breaking config
+changes**, took a raw `jj new feat-breaking-config-changes` to put an empty work `@` back on the
+cycle's tip, since vc-x1 has no verb for it, and the rule makes a raw jj write a vc-x1 gap.
+
+- `vc-x1 new REV` makes an empty working copy on REV, in the work repo, `-s` as elsewhere. The
+  agent `@` is the session's and stays where it is.
+- On the way: `commit -s w`, making the set-aside commit, advanced the cycle's bookmark onto it, so
+  `bookmark move --allow-backwards` took it back. A commit made to set work aside moves no cycle
+  bookmark, by a flag, or by `rung stop --set-aside NAME`, which commits the work `@`, bookmarks it,
+  and puts an empty `@` on the cycle's tip in one step.
 
 ### agent-files(proposal): v0.3.5, adopted by the other adopters
 

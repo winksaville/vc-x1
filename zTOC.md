@@ -13,8 +13,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 6 (done) [feat: vc-x1-template is removed](TODO.md#feat-vc-x1-template-is-removed)
 - 7 (done) [fix: agent-files diff and copy take positionals](TODO.md#fix-agent-files-diff-and-copy-take-positionals)
 - 8 (done) [feat: a config carries its history](TODO.md#feat-a-config-carries-its-history)
-- 9 (current) [feat: the repos keys are work-dir and agent-dir](TODO.md#feat-the-repos-keys-are-work-dir-and-agent-dir)
-- [test: a script tries vc-x1 on the configs on this machine](TODO.md#test-a-script-tries-vc-x1-on-the-configs-on-this-machine)
+- 9 (done) [feat: the repos keys are work-dir and agent-dir](TODO.md#feat-the-repos-keys-are-work-dir-and-agent-dir)
+- 10 (current) [fix: a bookmark on a child commit leaves the cycle's commits counted](TODO.md#fix-a-bookmark-on-a-child-commit-leaves-the-cycles-commits-counted)
 - [feat: breaking config changes (closing)](TODO.md#feat-breaking-config-changes-closing)
 
 ## The TOC
