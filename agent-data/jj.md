@@ -18,7 +18,7 @@ Reaching for `git` invites state that doesn't match the jj documentation here. T
 to move/rename a tracked file, just `mv` it on disk and jj detects the rename by content.
 
 Below, `<repo>` is either side's path and `<agent-dir>` the agent-repo's, which the work-repo's
-`.vc-config.md` names under `[repos] agent` ([.vc-config.md](#vc-configmd)) rather than any
+`.vc-config.md` names under `[repos] agent-dir` ([.vc-config.md](#vc-configmd)) rather than any
 fixed directory.
 
 - `jj st -R .` / `jj st -R <agent-dir>`: show working copy status
@@ -50,9 +50,7 @@ diffedit` opens the same view and writes the edits back, so it is never the revi
 ## Revsets
 
 How commits are addressed in `-r` arguments, condensed. jj's own semantics are the one dialect
-([why](rationale.md#revsets)). The full language is `jj help -k revsets`, the single authority, and
-the worked tutorial with terminal transcripts is `jj-tips.md`, hosted once in the template
-repository.
+([why](rationale.md#revsets)). The full language is `jj help -k revsets`, the single authority.
 
 - A revision is `@` (the working copy), a chid prefix, or a commit id. Unambiguous prefixes are
   accepted, and ambiguous ones are rejected, never guessed.
@@ -271,6 +269,11 @@ described in
 
 ## Read a change in gitk at full context
 
+`gitk --all` shows more commits than `jj log`. jj tracks changes, each by its change id, and a
+rewrite, `describe`, `rebase`, or `squash`, makes a new git commit for the change and keeps the old
+one under `refs/jj/keep/*` as undo history. gitk sees every one of those, and `jj log` shows only
+each change's current commit.
+
 gitk renders a change three ways, and at full context each answers a different question. Raise
 "Lines of context" to the longest file's length, or to a large number such as 1000 (`--context 1000`
 is the CLI equivalent), to see the entire file, then select:
@@ -354,10 +357,10 @@ the entry that resolves to the config's own directory names its side, and the tw
 on the same resolved work/agent pair:
 
 ```toml
-# work side              # agent side
-[repos]                  [repos]
-work = "."               work = ".."
-agent = "<agent-dir>"    agent = "."
+# work side                  # agent side
+[repos]                      [repos]
+work-dir = "."               work-dir = ".."
+agent-dir = "<agent-dir>"    agent-dir = "."
 ```
 
 `<agent-dir>` is the only cell the project chooses, the other three being fixed by the layout.

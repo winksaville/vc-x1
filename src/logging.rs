@@ -175,9 +175,12 @@ const HANG: &str = "  ";
 
 /// `prefix` and `msg` as stderr shows them: wrapped to the terminal's
 /// width when stderr is a terminal, else as one line per line of the
-/// message.
+/// message. A message's leading spaces go before the prefix, so a
+/// finding listed under a heading, `  warn: ...`, keeps its indent.
 fn for_stderr(prefix: &str, msg: &str) -> String {
-    let line = format!("{prefix}{msg}");
+    let body = msg.trim_start_matches(' ');
+    let indent = &msg[..msg.len() - body.len()];
+    let line = format!("{indent}{prefix}{body}");
     match width_of(std::io::stderr()) {
         Some(width) => wrap(&line, width, true),
         None => line,
@@ -286,6 +289,14 @@ pub(crate) fn wrap(text: &str, width: usize, indent_lines: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A message's leading spaces indent its prefix with it, and one
+    /// with none is as it was.
+    #[test]
+    fn a_leading_indent_goes_before_the_prefix() {
+        assert_eq!(for_stderr("warn: ", "  a finding"), "  warn: a finding");
+        assert_eq!(for_stderr("warn: ", "a finding"), "warn: a finding");
+    }
 
     /// A line that fits keeps its runs of spaces, so a listing's columns
     /// stay aligned on a terminal, and only a line too wide is rejoined.

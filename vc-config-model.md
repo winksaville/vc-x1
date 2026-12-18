@@ -1,40 +1,48 @@
 # vc-x1 config file
 
-The model, generated from the schema: what `vc-x1 init` writes for a work-repo, at sample values.
+The model, generated from the schema: what `vc-x1 config default -s work` prints, every key with a default set to it.
 
 The `toml` fences, joined in the order they appear, are the configuration itself, and the prose
 around them is documentation, yours to edit: only a fence tagged exactly `toml` is read. Each entry
-is one table, its keys described above its fence, and a key commented out takes its default, or is
-unset when it shows an example instead, so uncomment one and edit it to set it.
+is one table, its keys described above its fence. A key set is this file's own value, and a key
+commented out takes vc-x1's default, or is unset when it shows an example instead, so uncomment one
+and edit it to set it. `config.defaults` says how vc-x1 writes a key this file does not set:
+`active`, set to its default, so a later vc-x1's changed default reaches this file only when taken,
+or `passive`, commented, following vc-x1's. The last section, `## History`, says what each vc-x1
+version changed in the keys.
 
 Every settable key is documented in
 [vc-config.md](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md), and
 [vc-config-model.md](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config-model.md)
-is a work-repo's file at sample values, every table and key in it. `vc-x1 config` prints the same
-schema from the binary you are running.
+is a work-repo's config at its defaults, every table and key in it, what `vc-x1 config default`
+prints from the binary you are running, and `vc-x1 config merge` prints this file's values over
+them.
 
 ## [repos]
 
-work: The work repo's path, relative to this config file's directory ("." in the work repo, ".." in
-the agent repo). The entry resolving to the config's own directory names the side
-  - reference: [repos.work](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#reposwork)
+work-dir: The work repo's path, relative to this config file's directory ("." in the work repo, ".."
+in the agent repo). The entry resolving to the config's own directory names the side
+  - example: "."
+  - reference: [repos.work-dir](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#reposwork-dir)
 
-agent: The agent repo's path, relative to this config file's directory (e.g. ".agent-session" in the
-work repo, "." in the agent repo). Presence signals dual-repo mode
-  - reference: [repos.agent](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#reposagent)
+agent-dir: The agent repo's path, relative to this config file's directory (e.g. ".agent-session" in
+the work repo, "." in the agent repo). Presence signals dual-repo mode
+  - example: ".agent-session"
+  - reference: [repos.agent-dir](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#reposagent-dir)
 
 ```toml
 [repos]
-work = "."
-agent = ".agent-session"
+# work-dir = "."
+# agent-dir = ".agent-session"
 ```
 
 ## [remote]
 
 agent-repo: The agent-repo's name on its remote, which may differ from its local directory's, the
 last URL segment only, since the owner and host come from the work-repo's remote. Absent means a
-name derived from repos.agent: a dot-led last component appended to the work repo's name, any other
-used whole
+name derived from repos.agent-dir: a dot-led last component appended to the work repo's name, any
+other used whole
+  - example: "myproject.agent-session"
   - reference: [remote.agent-repo](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#remoteagent-repo)
 
 work-former: The work-repo's former remote URLs in the orepo: form, oldest first: an agent commit's
@@ -49,7 +57,7 @@ orepo: naming one is a former name, not a wrong link
 
 ```toml
 [remote]
-agent-repo = "myproject.agent-session"
+# agent-repo = "myproject.agent-session"
 # work-former = ["https://github.com/owner/myproject-old"]
 # agent-former = ["https://github.com/owner/myproject.claude"]
 ```
@@ -70,57 +78,9 @@ col-width: Default --col-width: first-column width in the --fields / --unknown /
 
 ```toml
 [agent-session]
-# items = "headers,user,assistant,tool,summary"
-# result-lines = 10
-# col-width = 68
-```
-
-## [family]
-
-member: This repo's member name in its agent-file family
-  - example: "vc-x1"
-  - reference: [family.member](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#familymember)
-
-template: Path to the family's template payload, the directory holding the pinned agent-files
-  - example: "../vc-x1-template/work"
-  - reference: [family.template](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#familytemplate)
-
-```toml
-[family]
-# member = "vc-x1"
-# template = "../vc-x1-template/work"
-```
-
-## [agent-files.diff]
-
-dir: Default DIR for agent-files diff: a directory holding a copy of the set
-  - example: "../iiac-perf"
-  - reference: [agent-files.diff.dir](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filesdiffdir)
-
-custom: Default for agent-files diff --custom: compare custom.md like the rest of the set
-  - default: false
-  - reference: [agent-files.diff.custom](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filesdiffcustom)
-
-```toml
-[agent-files.diff]
-# dir = "../iiac-perf"
-# custom = false
-```
-
-## [agent-files.copy]
-
-dir: Default DIR for agent-files copy: a directory holding a copy of the set
-  - example: "../vc-x1-template/work"
-  - reference: [agent-files.copy.dir](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filescopydir)
-
-custom: Default for agent-files copy --custom: copy custom.md with the rest of the set
-  - default: false
-  - reference: [agent-files.copy.custom](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#agent-filescopycustom)
-
-```toml
-[agent-files.copy]
-# dir = "../vc-x1-template/work"
-# custom = false
+items = "headers,user,assistant,tool,summary"
+result-lines = 10
+col-width = 68
 ```
 
 ## [xtask]
@@ -145,6 +105,73 @@ skip: Paths check markdown leaves out of its default set, a trailing / a directo
 # skip = ["notes/chores/", "notes/done.md"]
 ```
 
+## [config.current]
+
+scope: Default -s for config current, the configs it prints: work, agent, both, user, or all
+  - default: "work"
+  - reference: [config.current.scope](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#configcurrentscope)
+
+```toml
+[config.current]
+scope = "work"
+```
+
+## [config.default]
+
+scope: Default -s for config default, the one config it prints: work, agent, or user
+  - default: "work"
+  - reference: [config.default.scope](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#configdefaultscope)
+
+```toml
+[config.default]
+scope = "work"
+```
+
+## [config.merge]
+
+scope: Default -s for config merge, the one config it merges: work, agent, or user
+  - default: "work"
+  - reference: [config.merge.scope](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#configmergescope)
+
+```toml
+[config.merge]
+scope = "work"
+```
+
+## [config.show]
+
+scope: Default -s for config show, the configs it shows three ways: work, agent, both, user, or all
+  - default: "work"
+  - reference: [config.show.scope](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#configshowscope)
+
+```toml
+[config.show]
+scope = "work"
+```
+
+## [config.check]
+
+scope: Default -s for config check: work, agent, both, user, or all
+  - default: "work"
+  - reference: [config.check.scope](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#configcheckscope)
+
+```toml
+[config.check]
+scope = "work"
+```
+
+## [config]
+
+defaults: How a written config shows a key it does not set: active, set to its default, or passive,
+commented
+  - default: "active"
+  - reference: [config.defaults](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#configdefaults)
+
+```toml
+[config]
+defaults = "active"
+```
+
 ## [squash-push]
 
 yes: Default for squash-push: act without asking once the precheck found work
@@ -153,7 +180,7 @@ yes: Default for squash-push: act without asking once the precheck found work
 
 ```toml
 [squash-push]
-# yes = true
+yes = true
 ```
 
 ## [version]
@@ -210,3 +237,49 @@ test`
 [test]
 # fixtures = ".fixtures"
 ```
+
+## History
+
+What changed in the config's keys, newest first, by the vc-x1 version that changed it. A key or
+table that `vc-x1 config check` reports as unknown may be listed here, with what to use instead.
+
+- 0.87.7
+  - Renamed `repos.work` to `repos.work-dir`, and `repos.agent` to `repos.agent-dir`, in both repos'
+    configs. The values stay the same. The old names are still read, with a warning.
+  - Removed `[family]`, its `member` and `template`. Nothing replaces it.
+  - Removed `[agent-files.diff]` and `[agent-files.copy]`. Give both directories on the command
+    line: `vc-x1 agent-files diff A B` and `vc-x1 agent-files copy SRC DST`.
+  - Added `config.defaults`, and `scope` in `[config.current]`, `[config.default]`,
+    `[config.merge]`, `[config.show]`, and `[config.check]`.
+  - Added `default.local-remotes` to the documented keys. vc-x1 read it before.
+- 0.87.1
+  - Removed `family.messages`. Nothing replaces it.
+  - Added `check.markdown.skip`.
+- 0.85.48
+  - Removed `[validate]`, `[build]`, and `[install]`. Use the project's own tasks: in a Rust project
+    with xtask, `cargo xtask validate`, `build`, and `install`. Validation commands that differ
+    from xtask's go in `Cargo.toml`, under `[workspace.metadata.xtask]`.
+  - Removed `[profile.<name>]`. Use Cargo's own profiles, in `Cargo.toml`.
+- 0.85.33
+  - Added `remote.work-former` and `remote.agent-former`.
+- 0.85.25 and 0.85.26
+  - Added `xtask.dir` and `version.bump`.
+- 0.85.22
+  - Added `opening.body`, `version.file`, and `version.pattern`.
+- 0.85.18 to 0.85.21
+  - Removed `commit.push`. Give `--push` on the command line.
+  - Removed `[record]`. The cycle record is in `TODO.md`.
+  - Removed `cycle.trunk`. Name the target on the command line: `vc-x1 cycle land main`.
+- 0.84 and 0.85.8
+  - Added `test.fixtures`, `squash-push.yes`, `remote.agent-repo`, and `closing.body`.
+- 0.80.6
+  - Removed `[agent-session]` from the agent-repo's config. It is the work-repo's alone.
+- 0.80.0
+  - Renamed `repos.bot` to `repos.agent`, and `[bot-session]` to `[agent-session]`. The old names
+    are read again from 0.87.7, with a warning.
+- 0.76.0
+  - Replaced `[workspace]` with `[repos]`. Its paths were from the workspace root, written `/`, where
+    `[repos]` gives them from the file's own directory: `path = "/"` and `other-repo = ".claude"`
+    in the work-repo became `work = "."` and `agent = ".claude"`, and `path = "/.claude"` in the
+    agent-repo became `work = ".."` and `agent = "."`. vc-x1 reads `[workspace]` again from 0.87.7,
+    as `[repos]`, with a warning.

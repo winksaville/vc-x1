@@ -408,7 +408,7 @@ struct Target {
 /// Every anchor target naming another file, as `(file, slug, line)`.
 ///
 /// The check itself resolves none of these. A caller that knows the
-/// other file can: `check config` resolves a config's
+/// other file can: `config check` resolves a config's
 /// `vc-config.md#<anchor>` links against the schema, since build.rs
 /// derives those anchors from the key paths.
 pub fn cross_file_targets(content: &str) -> Vec<(String, String, usize)> {

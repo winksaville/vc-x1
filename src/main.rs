@@ -10,6 +10,7 @@ mod complete;
 mod config;
 mod config_cmd;
 mod config_md;
+mod config_renames;
 mod config_schema;
 mod context;
 mod cycle;
@@ -23,7 +24,6 @@ mod git_head;
 mod init;
 mod jj;
 mod land;
-mod legacy_vc_config;
 mod list;
 mod logging;
 mod lookup;
@@ -334,13 +334,13 @@ pub(crate) enum Commands {
     #[command(hide = true)]
     RunDev(check::RetiredArgs),
 
-    /// Check the workspace: its config, records, descriptions, and agent repo
+    /// Check the workspace: its records, descriptions, and agent repo
     #[command(
         long_about = "Check the workspace, read-only, exiting non-zero on a finding.\n\n\
-        `check config` its config files, `check markdown` a markdown file's\n\
-        links and code spans, `check todo` a todo file's numbering, `check desc` the\n\
-        commit descriptions' trailers, and `check agent` that the agent\n\
-        repo is published."
+        `check markdown` a markdown file's links and code spans, `check\n\
+        todo` a todo file's numbering, `check desc` the commit\n\
+        descriptions' trailers, and `check agent` that the agent repo is\n\
+        published. The config's check is `config check`."
     )]
     Check(check::CheckArgs),
 
@@ -475,8 +475,8 @@ pub(crate) enum Commands {
     )]
     SquashPush(squash_push::SquashPushArgs),
 
-    /// Print settable config keys and their defaults
-    Config(config_cmd::ConfigArgs),
+    /// The config: show its settable keys, or check its files
+    Config(config_cmd::ConfigGroupArgs),
 
     /// Send bookmarks to origin from the commits they are on
     #[command(
@@ -761,6 +761,13 @@ where
 }
 
 fn main() -> ExitCode {
+    let code = run();
+    config_renames::report();
+    code
+}
+
+/// Parses the command line and runs the command it names.
+fn run() -> ExitCode {
     CompleteEnv::with_factory(cli_with_banner)
         .shells(Shells(&[
             &complete::bash::Bash,

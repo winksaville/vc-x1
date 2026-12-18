@@ -510,9 +510,9 @@ place for them, and `--local-remotes <DIR>` names another.
 - Independent testing: a separate agent session is started in it. It acquaints from the
   workspace's own `AGENTS.md`, knowing nothing of how the change under test was built, and uses
   vc-x1 as a user would.
-- Keeping it current: after a rung changes the agent-files, `vc-x1-dev agent-files copy --from
-  <vc-x1>`, run in the test workspace, takes the newer set, and `agent-files diff --from <vc-x1>`
-  says when the two are the same.
+- Keeping it current: after a rung changes the agent-files, `vc-x1-dev agent-files copy <vc-x1> .`,
+  run in the test workspace, takes the newer set, and `agent-files diff <vc-x1> .` says when the two
+  are the same.
 
 Its name and place are the developer's own, written in their `custom.md` and nowhere in the code or
 the committed docs. A `TODO.md` entry that came from a test there cites the workspace by its name,
@@ -535,11 +535,11 @@ writes and push in one shot.
   remote-work.git/     bare git remote for the work repo
   remote-bot.git/   bare git remote for the .claude bot repo
   <NAME>/              work repo (jj colocated, main tracks origin)
-    .vc-config.md      work=".", agent=".claude"
+    .vc-config.md      work-dir=".", agent-dir=".claude"
     .gitignore         /target /.claude /.git /.jj /.claude/settings.local.json
     TODO.md zTOC.md    the cycle-record's skeletons
     .claude/           bot repo (jj colocated, main tracks origin)
-      .vc-config.md    work="..", agent="."
+      .vc-config.md    work-dir="..", agent-dir="."
       .gitignore       .git .jj /settings.local.json
 ```
 

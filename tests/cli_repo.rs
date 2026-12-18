@@ -584,8 +584,8 @@ fn an_agent_repo_outside_goes_and_a_foreign_symlink_stays() {
     let cfg = ws.root.join(".vc-config.md");
     let text_cfg = std::fs::read_to_string(&cfg).expect("read config");
     let moved = text_cfg.replace(
-        "agent = \".agent-session\"",
-        &format!("agent = \"{}\"", outside.display()),
+        "agent-dir = \".agent-session\"",
+        &format!("agent-dir = \"{}\"", outside.display()),
     );
     assert_ne!(text_cfg, moved, "the config names the agent repo");
     std::fs::write(&cfg, moved).expect("write config");
@@ -594,8 +594,8 @@ fn an_agent_repo_outside_goes_and_a_foreign_symlink_stays() {
     std::fs::write(
         &agent_cfg,
         a.replace(
-            "work = \"..\"",
-            &format!("work = \"{}\"", ws.root.display()),
+            "work-dir = \"..\"",
+            &format!("work-dir = \"{}\"", ws.root.display()),
         ),
     )
     .expect("write agent config");
@@ -916,7 +916,7 @@ fn b_is_the_one_scope_and_a_plain_workspace_is_refused() {
     all_there(&ws);
 }
 
-/// The agent directory as CURRENT renames it in place: the work config's `repos.agent` and
+/// The agent directory as CURRENT renames it in place: the work config's `repos.agent-dir` and
 /// `remote.agent-repo`, the work `.gitignore` line, the bare origin,
 /// its URL, and the symlink all follow, and the workspace syncs after.
 #[test]
@@ -953,7 +953,7 @@ fn a_rename_of_the_agent_side_alone() {
     );
     assert!(ws.remotes.join("ws.git").is_dir(), "work origin kept");
     let cfg = std::fs::read_to_string(ws.root.join(".vc-config.md")).expect("config");
-    assert!(cfg.contains("agent = \".agentsession\""), "{cfg}");
+    assert!(cfg.contains("agent-dir = \".agentsession\""), "{cfg}");
     assert!(cfg.contains("agent-repo = \"ws.agentsession\""), "{cfg}");
     let ignore = std::fs::read_to_string(ws.root.join(".gitignore")).expect("gitignore");
     assert!(ignore.lines().any(|l| l == "/.agentsession"), "{ignore}");
@@ -1124,7 +1124,7 @@ fn the_remote_is_renamed_alone_without_new() {
         shown.display()
     );
     assert!(out.contains(&head), "{out}");
-    for absent in ["set repos.agent", "set the line", "symlink", "move the"] {
+    for absent in ["set repos.agent-dir", "set the line", "symlink", "move the"] {
         assert!(!out.contains(absent), "{absent}: {out}");
     }
     all_there(&ws);
@@ -1140,7 +1140,7 @@ fn the_remote_is_renamed_alone_without_new() {
     assert_eq!(std::fs::read_link(&ws.link).expect("symlink"), agent);
     let cfg = std::fs::read_to_string(ws.root.join(".vc-config.md")).expect("config");
     assert!(cfg.contains("agent-repo = \"ws.x\""), "{cfg}");
-    assert!(cfg.contains("agent = \".agent-session\""), "{cfg}");
+    assert!(cfg.contains("agent-dir = \".agent-session\""), "{cfg}");
     let out = text(&run_ok(
         fx.cmd()
             .args(["sync", "-s", "b", "--dry-run"])

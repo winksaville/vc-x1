@@ -4,13 +4,18 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [fix: what adopting v0.3.3 found (opening)](TODO.md#fix-what-adopting-v033-found-opening)
-- 1 (done) [fix: a config key set twice is refused](TODO.md#fix-a-config-key-set-twice-is-refused)
-- 2 (done) [fix: a refused push says what was refused](TODO.md#fix-a-refused-push-says-what-was-refused)
-- 3 (done) [fix: validate fast runs a library's tests](TODO.md#fix-validate-fast-runs-a-librarys-tests)
-- 4 (done) [fix: agent-files size keeps the last count](TODO.md#fix-agent-files-size-keeps-the-last-count)
-- 5 (done) [docs: the agent-files name the vc-x1 they need](TODO.md#docs-the-agent-files-name-the-vc-x1-they-need)
-- 6 (done) [fix: what adopting v0.3.3 found (closing)](TODO.md#fix-what-adopting-v033-found-closing)
+- 0 (done) [feat: breaking config changes (opening)](TODO.md#feat-breaking-config-changes-opening)
+- 1 (done) [feat: the config verbs](TODO.md#feat-the-config-verbs)
+- 2 (done) [fix: the schema declares default.local-remotes](TODO.md#fix-the-schema-declares-defaultlocal-remotes)
+- 3 (done) [feat: config check checks the agent-repo remote](TODO.md#feat-config-check-checks-the-agent-repo-remote)
+- 4 (done) [feat: the family leaves the committed config](TODO.md#feat-the-family-leaves-the-committed-config)
+- 5 (done) [feat: report unknown tables](TODO.md#feat-report-unknown-tables)
+- 6 (done) [feat: vc-x1-template is removed](TODO.md#feat-vc-x1-template-is-removed)
+- 7 (done) [fix: agent-files diff and copy take positionals](TODO.md#fix-agent-files-diff-and-copy-take-positionals)
+- 8 (done) [feat: a config carries its history](TODO.md#feat-a-config-carries-its-history)
+- 9 (done) [feat: the repos keys are work-dir and agent-dir](TODO.md#feat-the-repos-keys-are-work-dir-and-agent-dir)
+- 10 (done) [fix: a bookmark on a child commit leaves the cycle's commits counted](TODO.md#fix-a-bookmark-on-a-child-commit-leaves-the-cycles-commits-counted)
+- 11 (done) [feat: breaking config changes (closing)](TODO.md#feat-breaking-config-changes-closing)
 
 ## The TOC
 

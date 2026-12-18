@@ -155,14 +155,14 @@ fn ws_tempdir(tag: &str) -> PathBuf {
 }
 
 /// Work-side dual `[repos]` registry with a `.claude` bot dir.
-const WORK_DUAL: &str = "[repos]\nwork = \".\"\nagent = \".claude\"\n";
+const WORK_DUAL: &str = "[repos]\nwork-dir = \".\"\nagent-dir = \".claude\"\n";
 /// Bot-side dual `[repos]` registry (nested directly under root).
-const BOT_DUAL: &str = "[repos]\nwork = \"..\"\nagent = \".\"\n";
+const BOT_DUAL: &str = "[repos]\nwork-dir = \"..\"\nagent-dir = \".\"\n";
 /// Single-repo (POR-workspace) `[repos]` registry.
-const WORK_ONLY: &str = "[repos]\nwork = \".\"\n";
+const WORK_ONLY: &str = "[repos]\nwork-dir = \".\"\n";
 
 /// Workspace root walk finds the dir whose `.vc-config.toml`
-/// has a `repos.work` key, even when starting from a deep subdir.
+/// has a `repos.work-dir` key, even when starting from a deep subdir.
 #[test]
 fn find_workspace_root_walks_up() {
     let base = ws_tempdir("walk-up");
@@ -188,7 +188,7 @@ fn find_workspace_root_none_outside() {
 }
 
 /// Starting inside the bot repo resolves to the *root*: its own
-/// config's `repos.work` points there (self-resolution needs no
+/// config's `repos.work-dir` points there (self-resolution needs no
 /// nesting assumption).
 #[test]
 fn find_workspace_root_from_bot_dir() {
@@ -198,12 +198,12 @@ fn find_workspace_root_from_bot_dir() {
     std::fs::create_dir_all(&bot).unwrap();
     std::fs::write(
         root.join(VC_CONFIG_FILE),
-        "[repos]\nwork = \".\"\nagent = \".bot\"\n",
+        "[repos]\nwork-dir = \".\"\nagent-dir = \".bot\"\n",
     )
     .unwrap();
     std::fs::write(bot.join(VC_CONFIG_FILE), BOT_DUAL).unwrap();
     // From inside .bot, the walk finds .bot's config first, and its
-    // work = ".." resolves to the work root.
+    // work-dir = ".." resolves to the work root.
     assert_eq!(
         find_workspace_root_from(&bot),
         Some(root.canonicalize().unwrap())
@@ -211,7 +211,7 @@ fn find_workspace_root_from_bot_dir() {
     std::fs::remove_dir_all(&base).ok();
 }
 
-/// Default scope: workspace with non-empty `agent` -> dual.
+/// Default scope: workspace with non-empty `agent-dir` -> dual.
 #[test]
 fn default_scope_dual_workspace() {
     let base = ws_tempdir("default-dual");
@@ -225,7 +225,7 @@ fn default_scope_dual_workspace() {
     std::fs::remove_dir_all(&base).ok();
 }
 
-/// Default scope: workspace with no `agent` -> work-only.
+/// Default scope: workspace with no `agent-dir` -> work-only.
 #[test]
 fn default_scope_single_repo_workspace() {
     let base = ws_tempdir("default-single");
@@ -236,7 +236,7 @@ fn default_scope_single_repo_workspace() {
     std::fs::remove_dir_all(&base).ok();
 }
 
-/// Default scope: empty `agent` value treated like missing.
+/// Default scope: empty `agent-dir` value treated like missing.
 #[test]
 fn default_scope_empty_other_repo() {
     let base = ws_tempdir("default-empty");
@@ -244,7 +244,7 @@ fn default_scope_empty_other_repo() {
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
         root.join(VC_CONFIG_FILE),
-        "[repos]\nwork = \".\"\nagent = \"\"\n",
+        "[repos]\nwork-dir = \".\"\nagent-dir = \"\"\n",
     )
     .unwrap();
     assert_eq!(default_scope(Some(&root)), Scope(vec![Side::Work]));
@@ -299,7 +299,7 @@ fn bot_repo_path_mismatched_blocks_error() {
     // The bot side claims a different bot dir than the root side.
     std::fs::write(
         bot.join(VC_CONFIG_FILE),
-        "[repos]\nwork = \"..\"\nagent = \"../other\"\n",
+        "[repos]\nwork-dir = \"..\"\nagent-dir = \"../other\"\n",
     )
     .unwrap();
     let err = bot_repo_path(&root).unwrap_err().to_string();
@@ -323,7 +323,7 @@ fn configured_bot_dir_no_existence_check() {
     std::fs::remove_dir_all(&base).ok();
 }
 
-/// `bot_repo_path`: single-repo workspace (no `agent`) ->
+/// `bot_repo_path`: single-repo workspace (no `agent-dir`) ->
 /// `None`: the caller's no-op case, not an error.
 #[test]
 fn bot_repo_path_single_repo_workspace() {
@@ -381,75 +381,56 @@ fn other_repo_path_por() {
     std::fs::remove_dir_all(&base).ok();
 }
 
-/// A pre-0.75.0 legacy config (`path`/`other-repo`, no `work`) is
-/// still *found* as a root, and the resolvers reject it with the
-/// rewrite instead of silently degrading to POR.
+/// A workspace whose configs are both in the `[workspace]` form, of
+/// either generation, resolves as one in the `[repos]` form does.
 #[test]
-fn legacy_config_found_and_rejected() {
-    let base = ws_tempdir("legacy-reject");
-    let root = base.join("ws");
-    std::fs::create_dir_all(&root).unwrap();
-    std::fs::write(
-        root.join(VC_CONFIG_FILE),
-        "[workspace]\npath = \"/\"\nother-repo = \".claude\"\n",
-    )
-    .unwrap();
-    // The walk still locates the legacy root...
-    assert_eq!(find_workspace_root_from(&root).as_deref(), Some(&*root));
-    // ...and every resolver errors with the fix-it message.
-    let err = scope_to_repos(&Scope(vec![Side::Work]), Some(&root))
-        .unwrap_err()
-        .to_string();
-    assert!(err.contains("legacy [workspace] schema"), "got: {err}");
-    assert!(err.contains("work = \".\""), "got: {err}");
-    let err = bot_repo_path(&root).unwrap_err().to_string();
-    assert!(err.contains("legacy [workspace] schema"), "got: {err}");
-    std::fs::remove_dir_all(&base).ok();
+fn workspace_tables_still_resolve() {
+    for (tag, work, agent) in [
+        (
+            "pre075",
+            "[workspace]\npath = \"/\"\nother-repo = \".claude\"\n",
+            "[workspace]\npath = \"/.claude\"\nother-repo = \"..\"\n",
+        ),
+        (
+            "075x",
+            "[workspace]\nwork = \"/\"\nbot = \"/.claude\"\n",
+            "[workspace]\nwork = \"/\"\nbot = \"/.claude\"\n",
+        ),
+    ] {
+        let base = ws_tempdir(&format!("workspace-{tag}"));
+        let root = base.join("ws");
+        let bot = root.join(".claude");
+        std::fs::create_dir_all(&bot).unwrap();
+        std::fs::write(root.join(VC_CONFIG_FILE), work).unwrap();
+        std::fs::write(bot.join(VC_CONFIG_FILE), agent).unwrap();
+        let canon = root.canonicalize().ok();
+        assert_eq!(find_workspace_root_from(&root), canon, "{tag}");
+        assert_eq!(find_workspace_root_from(&bot), canon, "{tag}");
+        assert_eq!(bot_repo_path(&root).unwrap(), Some(bot.clone()), "{tag}");
+        assert!(is_bot_dir(&bot), "{tag}");
+        assert!(!is_bot_dir(&root), "{tag}");
+        std::fs::remove_dir_all(&base).ok();
+    }
 }
 
-/// The 0.75.x root-anchored `[workspace] work`/`agent` schema is the
-/// second rejected legacy generation: still *found* as a root
-/// (via the legacy location rule), rejected with the rewrite.
-#[test]
-fn legacy_workspace_work_bot_rejected() {
-    let base = ws_tempdir("legacy-075x");
-    let root = base.join("ws");
-    let bot = root.join(".claude");
-    std::fs::create_dir_all(&bot).unwrap();
-    let block = "[workspace]\nwork = \"/\"\nbot = \"/.claude\"\n";
-    std::fs::write(root.join(VC_CONFIG_FILE), block).unwrap();
-    std::fs::write(bot.join(VC_CONFIG_FILE), block).unwrap();
-    // The walk still locates the legacy root, even from the bot
-    // side (legacy location rule)...
-    assert_eq!(find_workspace_root_from(&root).as_deref(), Some(&*root));
-    assert_eq!(find_workspace_root_from(&bot).as_deref(), Some(&*root));
-    // ...and every resolver errors with the fix-it message.
-    let err = scope_to_repos(&Scope(vec![Side::Work]), Some(&root))
-        .unwrap_err()
-        .to_string();
-    assert!(err.contains("legacy [workspace] schema"), "got: {err}");
-    assert!(err.contains("[repos]"), "got: {err}");
-    std::fs::remove_dir_all(&base).ok();
-}
-
-/// An empty `repos.work` errors: every reader would silently
+/// An empty `repos.work-dir` errors: every reader would silently
 /// misresolve it.
 #[test]
 fn empty_repos_work_rejected() {
     let base = ws_tempdir("empty-work");
     let root = base.join("ws");
     std::fs::create_dir_all(&root).unwrap();
-    std::fs::write(root.join(VC_CONFIG_FILE), "[repos]\nwork = \"\"\n").unwrap();
+    std::fs::write(root.join(VC_CONFIG_FILE), "[repos]\nwork-dir = \"\"\n").unwrap();
     let err = scope_to_repos(&Scope(vec![Side::Work]), Some(&root))
         .unwrap_err()
         .to_string();
-    assert!(err.contains("repos.work is empty"), "got: {err}");
+    assert!(err.contains("repos.work-dir is empty"), "got: {err}");
     std::fs::remove_dir_all(&base).ok();
 }
 
-/// A config carrying both a `[repos]` registry and stray legacy
-/// keys passes the legacy guard: the registry drives behavior,
-/// and `check config` flags the strays.
+/// A config carrying both a `[repos]` registry and stray
+/// `[workspace]` keys passes: the registry drives behavior, and
+/// `config check` flags the strays.
 #[test]
 fn legacy_guard_accepts_mixed_keys() {
     let base = ws_tempdir("legacy-mixed");
@@ -457,38 +438,57 @@ fn legacy_guard_accepts_mixed_keys() {
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
         root.join(VC_CONFIG_FILE),
-        "[repos]\nwork = \".\"\nagent = \".claude\"\n\n[workspace]\npath = \"/\"\n",
+        "[repos]\nwork-dir = \".\"\nagent-dir = \".claude\"\n\n[workspace]\npath = \"/\"\n",
     )
     .unwrap();
     assert!(reject_legacy_config(&root).is_ok());
     std::fs::remove_dir_all(&base).ok();
 }
 
-/// The pre-0.80.0 `bot` spellings on a `[repos]`-schema config are
-/// rejected with a fix-it naming every old key and its replacement,
-/// rather than aliased.
+/// A pair of configs resolves with either side's keys still under their
+/// old names, and with only one side updated.
 #[test]
-fn old_agent_spellings_rejected_with_fixit() {
-    let base = ws_tempdir("old-agent-keys");
+fn old_key_names_still_resolve() {
+    const OLD_WORK: &str = "[repos]\nwork = \".\"\nagent = \".claude\"\n";
+    const OLDER_WORK: &str = "[repos]\nwork = \".\"\nbot = \".claude\"\n";
+    const OLD_BOT: &str = "[repos]\nwork = \"..\"\nagent = \".\"\n";
+    for (tag, work, agent) in [
+        ("both", OLD_WORK, OLD_BOT),
+        ("work", OLD_WORK, BOT_DUAL),
+        ("agent", WORK_DUAL, OLD_BOT),
+        ("older", OLDER_WORK, OLD_BOT),
+    ] {
+        let base = ws_tempdir(&format!("old-names-{tag}"));
+        let root = base.join("ws");
+        let bot = root.join(".claude");
+        std::fs::create_dir_all(&bot).unwrap();
+        std::fs::write(root.join(VC_CONFIG_FILE), work).unwrap();
+        std::fs::write(bot.join(VC_CONFIG_FILE), agent).unwrap();
+        assert_eq!(find_workspace_root_from(&bot), root.canonicalize().ok());
+        assert_eq!(bot_repo_path(&root).unwrap(), Some(bot.clone()), "{tag}");
+        assert!(is_bot_dir(&bot), "{tag}");
+        std::fs::remove_dir_all(&base).ok();
+    }
+}
+
+/// A config that sets a key under both names is refused, the old name
+/// in the message.
+#[test]
+fn a_key_under_both_names_is_refused() {
+    let base = ws_tempdir("both-names");
     let root = base.join("ws");
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
         root.join(VC_CONFIG_FILE),
-        "[repos]\nwork = \".\"\nbot = \".claude\"\n\n[bot-session]\ncol-width = 40\n",
+        "[repos]\nwork = \"..\"\nwork-dir = \".\"\n",
     )
     .unwrap();
-    let msg = reject_legacy_config(&root).unwrap_err().to_string();
-    assert!(msg.contains("pre-0.80.0"), "got: {msg}");
-    assert!(msg.contains("repos.bot -> repos.agent"), "got: {msg}");
-    assert!(
-        msg.contains("bot-session.col-width -> agent-session.col-width"),
-        "got: {msg}"
-    );
-    assert!(msg.contains("--scope=agent"), "got: {msg}");
+    let err = reject_legacy_config(&root).unwrap_err().to_string();
+    assert!(err.contains("old name, repos.work:"), "got: {err}");
     std::fs::remove_dir_all(&base).ok();
 }
 
-/// Coherence: a bot-side registry missing `repos.agent` errors with
+/// Coherence: a bot-side registry missing `repos.agent-dir` errors with
 /// the missing-key detail, not a bare mismatch.
 #[test]
 fn coherence_missing_bot_key_errors() {
@@ -497,9 +497,9 @@ fn coherence_missing_bot_key_errors() {
     let bot = root.join(".claude");
     std::fs::create_dir_all(&bot).unwrap();
     std::fs::write(root.join(VC_CONFIG_FILE), WORK_DUAL).unwrap();
-    std::fs::write(bot.join(VC_CONFIG_FILE), "[repos]\nwork = \"..\"\n").unwrap();
+    std::fs::write(bot.join(VC_CONFIG_FILE), "[repos]\nwork-dir = \"..\"\n").unwrap();
     let err = bot_repo_path(&root).unwrap_err().to_string();
-    assert!(err.contains("no `repos.agent`"), "got: {err}");
+    assert!(err.contains("no `repos.agent-dir`"), "got: {err}");
     std::fs::remove_dir_all(&base).ok();
 }
 
@@ -514,18 +514,18 @@ fn coherence_unresolvable_dir_errors() {
     std::fs::write(root.join(VC_CONFIG_FILE), WORK_DUAL).unwrap();
     std::fs::write(
         bot.join(VC_CONFIG_FILE),
-        "[repos]\nwork = \"../missing\"\nagent = \".\"\n",
+        "[repos]\nwork-dir = \"../missing\"\nagent-dir = \".\"\n",
     )
     .unwrap();
     let err = bot_repo_path(&root).unwrap_err().to_string();
-    assert!(err.contains("repos.work"), "got: {err}");
+    assert!(err.contains("repos.work-dir"), "got: {err}");
     assert!(err.contains("../missing"), "got: {err}");
     assert!(err.contains("does not resolve"), "got: {err}");
     std::fs::remove_dir_all(&base).ok();
 }
 
 /// Coherence self-identification: both sides agreeing on the same
-/// *wrong* pair (root's `work` naming a third dir) is caught.
+/// *wrong* pair (root's `work-dir` naming a third dir) is caught.
 #[test]
 fn coherence_self_identification_errors() {
     let base = ws_tempdir("coh-selfid");
@@ -535,15 +535,15 @@ fn coherence_self_identification_errors() {
     std::fs::create_dir_all(&bot).unwrap();
     std::fs::create_dir_all(&other).unwrap();
     // Both sides name (other, .claude), perfectly agreeing, but
-    // the root's own dir is not at `work`.
+    // the root's own dir is not at `work-dir`.
     std::fs::write(
         root.join(VC_CONFIG_FILE),
-        "[repos]\nwork = \"other\"\nagent = \".claude\"\n",
+        "[repos]\nwork-dir = \"other\"\nagent-dir = \".claude\"\n",
     )
     .unwrap();
     std::fs::write(
         bot.join(VC_CONFIG_FILE),
-        "[repos]\nwork = \"../other\"\nagent = \".\"\n",
+        "[repos]\nwork-dir = \"../other\"\nagent-dir = \".\"\n",
     )
     .unwrap();
     let err = bot_repo_path(&root).unwrap_err().to_string();
@@ -567,7 +567,7 @@ fn coherence_absolute_values_agree() {
     std::fs::write(
         root.join(VC_CONFIG_FILE),
         format!(
-            "[repos]\nwork = \".\"\nagent = \"{}\"\n",
+            "[repos]\nwork-dir = \".\"\nagent-dir = \"{}\"\n",
             canon_bot.display()
         ),
     )
@@ -578,7 +578,7 @@ fn coherence_absolute_values_agree() {
 }
 
 /// Side detection by self-resolution: the bot side's own config
-/// (`bot = "."`) names it, and the work side is not the bot side.
+/// (`agent-dir = "."`) names it, and the work side is not the bot side.
 #[test]
 fn is_bot_dir_by_self_resolution() {
     let base = ws_tempdir("selfres");
@@ -590,33 +590,6 @@ fn is_bot_dir_by_self_resolution() {
     assert!(is_bot_dir(&bot));
     assert!(!is_bot_dir(&root));
     std::fs::remove_dir_all(&base).ok();
-}
-
-/// `is_bot_dir` legacy fallback: both rejected generations'
-/// parent configs still name the bot side (0.75.x
-/// `workspace.bot` and pre-0.75.0 `workspace.other-repo`) so
-/// read-only surfaces bypassing the resolvers stay correct.
-#[test]
-fn is_bot_dir_legacy_fallback() {
-    for (tag, block) in [
-        (
-            "legacy-075x",
-            "[workspace]\nwork = \"/\"\nbot = \"/.claude\"\n",
-        ),
-        (
-            "legacy-pre075",
-            "[workspace]\npath = \"/\"\nother-repo = \".claude\"\n",
-        ),
-    ] {
-        let base = ws_tempdir(tag);
-        let root = base.join("ws");
-        let bot = root.join(".claude");
-        std::fs::create_dir_all(&bot).unwrap();
-        std::fs::write(root.join(VC_CONFIG_FILE), block).unwrap();
-        assert!(is_bot_dir(&bot), "generation: {tag}");
-        assert!(!is_bot_dir(&root), "generation: {tag}");
-        std::fs::remove_dir_all(&base).ok();
-    }
 }
 
 /// `bot_repo_path`: no `.vc-config.toml` at all (POR) -> `None`.
@@ -665,7 +638,7 @@ fn resolve_scoped_repos_sides_from_either_repo() {
     std::fs::write(root.join(VC_CONFIG_FILE), WORK_DUAL).unwrap();
     std::fs::write(
         bot.join(VC_CONFIG_FILE),
-        "[repos]\nwork = \"..\"\nagent = \".\"\n",
+        "[repos]\nwork-dir = \"..\"\nagent-dir = \".\"\n",
     )
     .unwrap();
     let croot = root.canonicalize().unwrap();
@@ -716,7 +689,7 @@ fn resolve_scoped_repos_por_refuses_a_side_and_takes_a_plain_repo() {
     std::fs::write(root.join(VC_CONFIG_FILE), WORK_DUAL).unwrap();
     std::fs::write(
         bot.join(VC_CONFIG_FILE),
-        "[repos]\nwork = \"..\"\nagent = \".\"\n",
+        "[repos]\nwork-dir = \"..\"\nagent-dir = \".\"\n",
     )
     .unwrap();
 
@@ -774,7 +747,7 @@ fn default_repo_scope_is_b_in_a_side_and_p_elsewhere() {
     std::fs::write(root.join(VC_CONFIG_FILE), WORK_DUAL).unwrap();
     std::fs::write(
         bot.join(VC_CONFIG_FILE),
-        "[repos]\nwork = \"..\"\nagent = \".\"\n",
+        "[repos]\nwork-dir = \"..\"\nagent-dir = \".\"\n",
     )
     .unwrap();
     std::fs::write(solo.join(VC_CONFIG_FILE), WORK_ONLY).unwrap();

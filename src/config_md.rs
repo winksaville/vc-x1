@@ -12,15 +12,15 @@
 //! The filter itself is [`crate::md_fence`], which build.rs shares
 //! to parse the `vc-config.md` schema prototype in the same format.
 //!
-//! `.vc-config.toml` remains a valid carrier through the family's
-//! migration window, and a side holding both carriers is an error.
+//! `.vc-config.toml` remains a valid carrier through the migration
+//! window, and a side holding both carriers is an error.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::config_schema::{
-    ConfigKey, Home, PROSE_WIDTH, by_table, format_value, render_value, schema, section_and_leaf,
-    wrap_prefixed,
+    ConfigKey, HISTORY, Home, PROSE_WIDTH, by_table, format_value, render_value, schema,
+    section_and_leaf, wrap_prefixed,
 };
 use crate::desc_helpers::VC_CONFIG_FILE;
 use crate::md_fence::md_to_toml;
@@ -53,22 +53,34 @@ pub fn vc_config_path(dir: &Path) -> Result<Option<PathBuf>, String> {
 /// through [`md_to_toml`] first, anything else parses as plain
 /// TOML.
 ///
-/// A key set more than once is an error, one line for each such key.
+/// - A key under an old name is given its new one, and a `[workspace]`
+///   table becomes `[repos]` ([`crate::config_renames`]). The file is
+///   remembered, for the warning at the end of the run.
+/// - A key set more than once is an error, one line for each such key.
 pub fn load_file(path: &Path) -> Result<HashMap<String, String>, Box<dyn std::error::Error>> {
-    let (map, repeated) = load_file_all(path)?;
-    if repeated.is_empty() {
-        Ok(map)
-    } else {
-        Err(toml_simple::at_path(path, &repeated).into())
+    let loaded = load_file_all(path)?;
+    if !loaded.repeated.is_empty() {
+        return Err(toml_simple::at_path(path, &loaded.repeated).into());
     }
+    crate::config_renames::found(path, &loaded.renamed);
+    Ok(loaded.map)
 }
 
-/// A config file's keys, and a message for each one set more than once.
-pub type KeysAndRepeats = (HashMap<String, String>, Vec<String>);
+/// What a config file holds, its problems beside its keys.
+pub struct LoadedFile {
+    /// The keys, each under the name it has now.
+    pub map: HashMap<String, String>,
+    /// A message for each key set more than once, or under both its old
+    /// and its new name.
+    pub repeated: Vec<String>,
+    /// What was read in an older form, a line each, such as
+    /// `repos.work is now repos.work-dir`.
+    pub renamed: Vec<String>,
+}
 
-/// [`load_file`] for `check config`, which reports the keys set more
-/// than once and goes on to its other checks.
-pub fn load_file_all(path: &Path) -> Result<KeysAndRepeats, Box<dyn std::error::Error>> {
+/// [`load_file`] for `config check`, which reports the problems and
+/// goes on to its other checks.
+pub fn load_file_all(path: &Path) -> Result<LoadedFile, Box<dyn std::error::Error>> {
     let content = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read '{}': {e}", path.display()))?;
     let toml = if path.extension().is_some_and(|e| e == "md") {
@@ -76,7 +88,28 @@ pub fn load_file_all(path: &Path) -> Result<KeysAndRepeats, Box<dyn std::error::
     } else {
         content
     };
-    Ok(toml_simple::toml_parse_all(&toml))
+    let (mut map, mut repeated) = toml_simple::toml_parse_all(&toml);
+    let dir = path.parent().unwrap_or(Path::new(".")); // OK: a bare file name is in the current directory
+    let (renamed, both) = crate::config_renames::upgrade(&mut map, dir);
+    repeated.extend(both);
+    Ok(LoadedFile {
+        map,
+        repeated,
+        renamed,
+    })
+}
+
+/// The table headers of the config at `path`, its fences' when it is
+/// a `.md`, for `config check`'s unknown tables.
+pub fn load_file_tables(path: &Path) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let content = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read '{}': {e}", path.display()))?;
+    let toml = if path.extension().is_some_and(|e| e == "md") {
+        md_to_toml(&content).map_err(|e| format!("{}: {e}", path.display()))?
+    } else {
+        content
+    };
+    Ok(toml_simple::toml_tables(&toml))
 }
 
 /// A loaded instance config: the file it came from (for messages)
@@ -108,8 +141,12 @@ const FILE_INTRO: &str = concat!(
     "\
 The `toml` fences, joined in the order they appear, are the configuration itself, and the prose
 around them is documentation, yours to edit: only a fence tagged exactly `toml` is read. Each entry
-is one table, its keys described above its fence, and a key commented out takes its default, or is
-unset when it shows an example instead, so uncomment one and edit it to set it.
+is one table, its keys described above its fence. A key set is this file's own value, and a key
+commented out takes vc-x1's default, or is unset when it shows an example instead, so uncomment one
+and edit it to set it. `config.defaults` says how vc-x1 writes a key this file does not set:
+`active`, set to its default, so a later vc-x1's changed default reaches this file only when taken,
+or `passive`, commented, following vc-x1's. The last section, `## History`, says what each vc-x1
+version changed in the keys.
 
 Every settable key is documented in
 [vc-config.md](",
@@ -118,15 +155,33 @@ Every settable key is documented in
 [vc-config-model.md](",
     env!("VC_X1_REFERENCE_BASE"),
     "/blob/HEAD/vc-config-model.md)
-is a work-repo's file at sample values, every table and key in it. `vc-x1 config` prints the same
-schema from the binary you are running.
+is a work-repo's config at its defaults, every table and key in it, what `vc-x1 config default`
+prints from the binary you are running, and `vc-x1 config merge` prints this file's values over
+them.
 "
 );
 
-/// Render a whole markdown config file: its title, `lead`, the one line
-/// that says which file it is, [`FILE_INTRO`], and its entries
-/// ([`render_entries`]), so two files differ in `lead` and their values
-/// alone.
+/// Returns the `## History` section as it ends a markdown config file.
+pub(crate) fn history_md() -> String {
+    format!("\n## History\n\n{HISTORY}\n")
+}
+
+/// Returns the history as it ends the user config, each line a TOML
+/// comment.
+pub(crate) fn history_toml() -> String {
+    let mut out = String::from("# History\n#\n");
+    for line in HISTORY.lines() {
+        out.push_str(format!("# {line}").trim_end());
+        out.push('\n');
+    }
+    out
+}
+
+/// Render a markdown config file up to its history: its title, `lead`,
+/// the one line that says which file it is, [`FILE_INTRO`], and its
+/// entries ([`render_entries`]), so two files differ in `lead` and
+/// their values alone. The caller ends the file with [`history_md`],
+/// after any entries of its own.
 pub(crate) fn render_file<'v>(
     lead: &str,
     holds: impl Fn(&[Home]) -> bool,
@@ -141,6 +196,19 @@ pub(crate) fn render_file<'v>(
 /// The tables every listing puts first, the ones that say which repos
 /// the workspace has. The rest follow in schema order.
 const FIRST_TABLES: [&str; 2] = ["repos", "remote"];
+
+/// Every schema key in the order a listing shows it, [`FIRST_TABLES`]
+/// first.
+pub(crate) fn ordered_keys() -> Vec<&'static ConfigKey> {
+    let (first, rest): (Vec<_>, Vec<_>) = by_table(schema().iter())
+        .into_iter()
+        .partition(|(table, _)| FIRST_TABLES.contains(table));
+    first
+        .into_iter()
+        .chain(rest)
+        .flat_map(|(_, keys)| keys)
+        .collect()
+}
 
 /// Render the schema's keys as a markdown config file's entries, one
 /// per table, the one shape every markdown listing of the schema has:
@@ -175,8 +243,8 @@ pub(crate) fn render_entries<'v>(
 /// - The fence opens with the table's header, so a key uncommented
 ///   captures nothing of another table. A key `value` sets is active
 ///   and every other is commented, showing its default.
-/// - A key with no default shows its example, under that name, unless
-///   it is set, its own value then being the example.
+/// - A key with no default shows its example, under that name, set or
+///   not, so a file the key is set in keeps it.
 /// - The list is indented two spaces, at most three starting a list
 ///   under a paragraph, and a blank line parts one key from the next,
 ///   or its doc would continue the last list item.
@@ -205,7 +273,7 @@ fn render_table_entry<'v>(
         };
         if key.default.is_some() {
             out.push_str(&format!("  - default: {shown}\n"));
-        } else if set.is_none() {
+        } else {
             out.push_str(&format!("  - example: {shown}\n"));
         }
         out.push_str(&format!(
@@ -229,7 +297,7 @@ fn render_table_entry<'v>(
 /// the binary's own, [`render_file`](super::render_file).
 #[cfg(test)]
 mod model {
-    use crate::config_schema::{ConfigKey, Home, schema};
+    use crate::config_schema::{ConfigKey, Home};
 
     /// The model config file's name, at the repo root.
     ///
@@ -239,11 +307,7 @@ mod model {
     pub const VC_CONFIG_MODEL: &str = "vc-config-model.md";
 
     /// The line that says the file is the model.
-    const MODEL_LEAD: &str = "The model, generated from the schema: what `vc-x1 init` writes for a work-repo, at sample values.";
-
-    /// The keys the model shows active, the ones `init` sets in a dual
-    /// workspace's work config, each at its example.
-    const ACTIVE: [&str; 3] = ["repos.work", "repos.agent", "remote.agent-repo"];
+    const MODEL_LEAD: &str = "The model, generated from the schema: what `vc-x1 config default -s work` prints, every key with a default set to it.";
 
     /// True when a key of `homes` belongs in a workspace config file at
     /// all.
@@ -262,20 +326,20 @@ mod model {
         workspace_home(key.homes)
     }
 
-    /// Render the model config file: every workspace-side key, in the
-    /// entries `init` writes.
+    /// Render the model config file: `config default -s work`'s file,
+    /// every key with a default set to it, with no version in its lead,
+    /// so the committed file changes with the schema alone.
     ///
     /// A key's url is its `reference`, which build.rs derives from
     /// `[vc-config] reference-base`, so a fork's model points at the
     /// fork's own copy of the documentation.
     pub fn render_model() -> String {
-        let value = |path: &str| {
-            schema()
-                .iter()
-                .find(|k| k.path == path && ACTIVE.contains(&path))
-                .and_then(|k| k.example)
-        };
-        super::render_file(MODEL_LEAD, workspace_home, value)
+        crate::config_cmd::render_merged(
+            Home::WorkspaceCode,
+            None,
+            MODEL_LEAD,
+            crate::config_cmd::Defaults::Active,
+        )
     }
 }
 
@@ -334,7 +398,7 @@ mod tests {
     }
 
     /// No key the model shows is one a workspace config may not
-    /// hold, which is the other half of `check config`'s question.
+    /// hold, which is the other half of `config check`'s question.
     #[test]
     fn model_shows_no_user_only_key() {
         for path in model_keys().keys() {
@@ -346,21 +410,41 @@ mod tests {
         }
     }
 
-    /// The model is the work config `init` writes at the model's sample
-    /// values, so a new workspace's config and the model compare line by
-    /// line.
+    /// The model is the work config `init` writes with defaults active,
+    /// but for the lead and the keys `init` sets, which the model, at
+    /// no value, leaves commented.
     #[test]
     fn model_is_the_work_config_init_writes() {
-        // All but the third line, the one that says which file it is.
-        let rest = |text: &str| -> Vec<String> {
-            let lines = text.lines().enumerate().filter(|(i, _)| *i != 2);
-            lines.map(|(_, l)| l.to_string()).collect()
-        };
-        let work = crate::init::render_vc_config(crate::init::ConfigRole::DualWork {
-            agent_dir: ".agent-session",
-            agent_repo: Some("myproject.agent-session"),
-        });
-        assert_eq!(rest(&render_model()), rest(&work));
+        let work = crate::init::render_vc_config(
+            crate::init::ConfigRole::DualWork {
+                agent_dir: ".agent-session",
+                agent_repo: Some("myproject.agent-session"),
+            },
+            crate::config_cmd::Defaults::Active,
+        );
+        let model = render_model();
+        assert_eq!(model.lines().count(), work.lines().count());
+        let differ: Vec<(&str, &str)> = model
+            .lines()
+            .zip(work.lines())
+            .enumerate()
+            .filter(|(i, (m, w))| *i != 2 && m != w)
+            .map(|(_, pair)| pair)
+            .collect();
+        assert_eq!(
+            differ,
+            [
+                ("# work-dir = \".\"", "work-dir = \".\""),
+                (
+                    "# agent-dir = \".agent-session\"",
+                    "agent-dir = \".agent-session\""
+                ),
+                (
+                    "# agent-repo = \"myproject.agent-session\"",
+                    "agent-repo = \"myproject.agent-session\""
+                ),
+            ]
+        );
     }
 
     /// The compact shape a hand-written config file uses: one fence
@@ -375,8 +459,8 @@ The two repos
 - agent docs[[5]]
 ```toml
 [repos]
-work = \".\"
-agent = \".claude\"
+work-dir = \".\"
+agent-dir = \".claude\"
 ```
 
 The agent-session table
@@ -414,8 +498,11 @@ col-width = 68
     fn compact_shape_parses() {
         let toml = md_to_toml(COMPACT).unwrap();
         let map = toml_simple::toml_parse(&toml).unwrap();
-        assert_eq!(map.get("repos.work").map(String::as_str), Some("."));
-        assert_eq!(map.get("repos.agent").map(String::as_str), Some(".claude"));
+        assert_eq!(map.get("repos.work-dir").map(String::as_str), Some("."));
+        assert_eq!(
+            map.get("repos.agent-dir").map(String::as_str),
+            Some(".claude")
+        );
         assert_eq!(
             map.get("agent-session.items").map(String::as_str),
             Some("headers,user")
@@ -508,7 +595,7 @@ col-width = 68
 
         assert!(vc_config_path(&dir).unwrap().is_none());
 
-        std::fs::write(dir.join(VC_CONFIG_FILE), "[repos]\nwork = \".\"\n").unwrap();
+        std::fs::write(dir.join(VC_CONFIG_FILE), "[repos]\nwork-dir = \".\"\n").unwrap();
         assert_eq!(
             vc_config_path(&dir).unwrap(),
             Some(dir.join(VC_CONFIG_FILE))
@@ -516,7 +603,7 @@ col-width = 68
 
         std::fs::write(
             dir.join(VC_CONFIG_MD),
-            "```toml\n[repos]\nwork = \".\"\n```\n",
+            "```toml\n[repos]\nwork-dir = \".\"\n```\n",
         )
         .unwrap();
         let err = vc_config_path(&dir).unwrap_err();
@@ -527,7 +614,7 @@ col-width = 68
 
         let cfg = load(&dir).unwrap().unwrap();
         assert_eq!(cfg.path, dir.join(VC_CONFIG_MD));
-        assert_eq!(cfg.map.get("repos.work").map(String::as_str), Some("."));
+        assert_eq!(cfg.map.get("repos.work-dir").map(String::as_str), Some("."));
 
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -541,12 +628,12 @@ col-width = 68
 
         std::fs::write(
             root.join(VC_CONFIG_MD),
-            "The two repos\n```toml\n[repos]\nwork = \".\"\nagent = \".claude\"\n```\n",
+            "The two repos\n```toml\n[repos]\nwork-dir = \".\"\nagent-dir = \".claude\"\n```\n",
         )
         .unwrap();
         std::fs::write(
             bot.join(VC_CONFIG_MD),
-            "The two repos\n```toml\n[repos]\nwork = \"..\"\nagent = \".\"\n```\n",
+            "The two repos\n```toml\n[repos]\nwork-dir = \"..\"\nagent-dir = \".\"\n```\n",
         )
         .unwrap();
 
@@ -571,12 +658,12 @@ col-width = 68
 
         std::fs::write(
             root.join(VC_CONFIG_FILE),
-            "[repos]\nwork = \".\"\nagent = \".claude\"\n",
+            "[repos]\nwork-dir = \".\"\nagent-dir = \".claude\"\n",
         )
         .unwrap();
         std::fs::write(
             bot.join(VC_CONFIG_MD),
-            "The two repos\n```toml\n[repos]\nwork = \"..\"\nagent = \".\"\n```\n",
+            "The two repos\n```toml\n[repos]\nwork-dir = \"..\"\nagent-dir = \".\"\n```\n",
         )
         .unwrap();
 
@@ -591,13 +678,13 @@ col-width = 68
         let work_cfg = load(&root).unwrap().unwrap();
         assert_eq!(work_cfg.path, root.join(VC_CONFIG_FILE));
         assert_eq!(
-            work_cfg.map.get("repos.agent").map(String::as_str),
+            work_cfg.map.get("repos.agent-dir").map(String::as_str),
             Some(".claude")
         );
         let bot_cfg = load(&bot).unwrap().unwrap();
         assert_eq!(bot_cfg.path, bot.join(VC_CONFIG_MD));
         assert_eq!(
-            bot_cfg.map.get("repos.work").map(String::as_str),
+            bot_cfg.map.get("repos.work-dir").map(String::as_str),
             Some("..")
         );
 

@@ -810,8 +810,8 @@ mod tests {
         let root = base.join("ws");
         std::fs::create_dir_all(&root).unwrap();
         let work_block = match bot_dir {
-            Some(b) => format!("[repos]\nwork = \".\"\nagent = \"{b}\"\n"),
-            None => "[repos]\nwork = \".\"\n".to_string(),
+            Some(b) => format!("[repos]\nwork-dir = \".\"\nagent-dir = \"{b}\"\n"),
+            None => "[repos]\nwork-dir = \".\"\n".to_string(),
         };
         std::fs::write(root.join(VC_CONFIG_FILE), &work_block).unwrap();
         if let Some(b) = bot_dir {
@@ -819,7 +819,7 @@ mod tests {
             std::fs::create_dir_all(&bot).unwrap();
             std::fs::write(
                 bot.join(VC_CONFIG_FILE),
-                "[repos]\nwork = \"..\"\nagent = \".\"\n",
+                "[repos]\nwork-dir = \"..\"\nagent-dir = \".\"\n",
             )
             .unwrap();
         }

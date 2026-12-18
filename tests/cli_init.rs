@@ -198,7 +198,10 @@ fn cli_init_adopt_single_repo_workspace() {
         "the work side's origin is untouched"
     );
     let config = std::fs::read_to_string(work.join(".vc-config.md")).expect("read config");
-    assert!(config.contains("agent = \".agent-session\""), "{config}");
+    assert!(
+        config.contains("agent-dir = \".agent-session\""),
+        "{config}"
+    );
     assert!(
         config.contains("agent-repo = \"remote.agent-session\""),
         "{config}"

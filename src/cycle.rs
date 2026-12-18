@@ -1329,12 +1329,16 @@ fn commit_rung(
     })
 }
 
-/// The revset of the cycle's branch: the commits `bookmark` reaches,
-/// and those above it up to the work `@-`, a commit made by hand not
-/// having advanced it, that no other local bookmark reaches.
+/// The revset of the cycle's branch: every ancestor of `bookmark`, and
+/// the commits from it to the work `@-`, one made by hand not having
+/// moved it, less every ancestor of another local bookmark. Another
+/// bookmark marks where the cycle starts, as `main` does, only when it
+/// is not on a descendant of `bookmark`: one on a descendant, work set
+/// aside on a child commit for one, has every commit of the cycle as an
+/// ancestor, and would remove them all.
 fn branch_revset(bookmark: &str) -> String {
     let own = format!("bookmarks(exact:\"{bookmark}\")");
-    format!("((::({own}) | ({own})::@-) ~ ::(bookmarks() ~ {own}))")
+    format!("((::({own}) | ({own})::@-) ~ ::(bookmarks() ~ ({own})::))")
 }
 
 /// The titles of the commits on the cycle's branch in `repo`, oldest
@@ -4487,6 +4491,19 @@ mod tests {
             "{s}"
         );
         jj_ok(&fx.work, &["abandon", "@-"]);
+
+        // Work set aside: a second bookmark on a child of the cycle's last
+        // commit. Every commit of the cycle is an ancestor of it, and they
+        // are still the cycle's.
+        jj_ok(&fx.work, &["new", "feat-a-cycle", "-m", "wip: set aside"]);
+        jj_ok(&fx.work, &["bookmark", "create", "aside", "-r", "@"]);
+        jj_ok(&fx.work, &["new", "feat-a-cycle"]);
+        let s = status(&fx);
+        assert!(s.contains("commits: 2 on the branch, 2 not pushed"), "{s}");
+        assert!(
+            s.contains("next: `rung next` starts 'feat: a cycle (closing)'"),
+            "{s}"
+        );
 
         run(&fx.work, &["close", "--linear"]).expect("closed");
         let s = status(&fx);

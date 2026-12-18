@@ -122,8 +122,8 @@ fi
 agent_of() {
     local ws=$1 dir
     [[ -f $ws/.vc-config.md ]] || die "'$ws' has no .vc-config.md"
-    dir=$(sed -n '/^\[repos\]/,/^\[/{s/^agent *= *"\(.*\)"/\1/p}' "$ws/.vc-config.md" | head -n1)
-    [[ -n $dir ]] || die "'$ws' declares no [repos] agent: it is not a dual workspace"
+    dir=$(sed -n '/^\[repos\]/,/^\[/{s/^agent\(-dir\)\{0,1\} *= *"\(.*\)"/\2/p}' "$ws/.vc-config.md" | head -n1)
+    [[ -n $dir ]] || die "'$ws' declares no [repos] agent-dir: it is not a dual workspace"
     case $dir in
     /*) echo "$dir" ;;
     *) echo "$ws/$dir" ;;

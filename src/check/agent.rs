@@ -32,7 +32,7 @@ const BOT_BOOKMARK: &str = "main";
 /// with `vc-x1 squash-push -s a`.
 #[derive(Args, Debug)]
 pub struct CheckAgentArgs {
-    /// Path to the bot repo [default: from repos.agent, else .claude]
+    /// Path to the bot repo [default: from repos.agent-dir, else .claude]
     #[arg(short = 'R', long)]
     pub repo: Option<PathBuf>,
 }

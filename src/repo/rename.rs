@@ -17,8 +17,8 @@
 //!   work directory's name: the work remote, the agent remote, and an
 //!   agent directory outside the work-repo, each the base or the base
 //!   plus a suffix, become NEW plus the same suffix. A name that is
-//!   neither is its own, kept and listed, as are the family's names for
-//!   the workspace. The symlink is made for the new root.
+//!   neither is its own, kept and listed. The symlink is made for the
+//!   new root.
 //! - Everything that would stop it is found before anything changes,
 //!   and the plan is printed first, `--dry-run` stopping there.
 
@@ -654,8 +654,8 @@ fn plan_whole(
             match renamed_with_suffix(&name, &old_dir, new) {
                 Some(n) => {
                     let to = sibling(&a.path, &n);
-                    edit_path_key(&root, "repos.agent", &name, &n, &mut configs)?;
-                    edit_path_key(&a.path, "repos.work", &old_dir, new, &mut configs)?;
+                    edit_path_key(&root, "repos.agent-dir", &name, &n, &mut configs)?;
+                    edit_path_key(&a.path, "repos.work-dir", &old_dir, new, &mut configs)?;
                     Some(to)
                 }
                 None => {
@@ -663,7 +663,7 @@ fn plan_whole(
                         "the agent directory {}, not '{old_dir}' plus a suffix",
                         a.path.display()
                     ));
-                    edit_path_key(&a.path, "repos.work", &old_dir, new, &mut configs)?;
+                    edit_path_key(&a.path, "repos.work-dir", &old_dir, new, &mut configs)?;
                     None
                 }
             }
@@ -744,15 +744,6 @@ fn plan_whole(
     } else {
         None
     };
-
-    if let Some(cfg) = crate::config_md::load(&root)?
-        && let Some(member) = crate::toml_simple::toml_get(&cfg.map, "family.member")
-    {
-        kept.push(format!(
-            "[family] member '{member}', the family's name for it, and the other members' \
-             configs naming it"
-        ));
-    }
 
     Ok(Plan {
         agent: false,
@@ -845,7 +836,7 @@ fn claude_dir_note(dir: &Path) -> Option<String> {
 }
 
 /// Plan the agent side alone: the agent directory renamed `params.to` where it is,
-/// the work config's `[repos] agent` and the work `.gitignore` line
+/// the work config's `[repos] agent-dir` and the work `.gitignore` line
 /// following it, the agent remote renamed as `init` names it, and the
 /// symlink pointed at the new directory.
 fn plan_agent(
@@ -973,7 +964,7 @@ fn plan_agent(
         });
     }
     if moves {
-        edit_path_key(&root, "repos.agent", &old_dir, new, &mut configs)?;
+        edit_path_key(&root, "repos.agent-dir", &old_dir, new, &mut configs)?;
     }
     if moves && !a.outside {
         let gitignore = root.join(".gitignore");
@@ -1568,7 +1559,11 @@ fn edit_config(edit: &ConfigEdit) -> Result<(), Box<dyn std::error::Error>> {
     let path = crate::config_md::vc_config_path(&edit.dir)?
         .ok_or_else(|| format!("no .vc-config.md in {}", edit.dir.display()))?;
     let text = std::fs::read_to_string(&path)?;
-    let new = edit_config_text(&text, &edit.key, &edit.from, &edit.to).ok_or_else(|| {
+    // The file may still set the key under an old name.
+    let new = crate::config_renames::names(&edit.key)
+        .into_iter()
+        .find_map(|key| edit_config_text(&text, key, &edit.from, &edit.to));
+    let new = new.ok_or_else(|| {
         format!(
             "{} sets no {} to \"{}\"",
             path.display(),
@@ -1738,6 +1733,27 @@ mod tests {
         assert_eq!(renamed_with_suffix("other.claude", "ws", "ws2"), None);
     }
 
+    /// A path in a config that still uses the key's old name is edited
+    /// where it is, under that name.
+    #[test]
+    fn a_path_under_an_old_key_name_is_edited() {
+        let dir = std::env::temp_dir().join(format!("vcx1-rename-old-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let path = dir.join(".vc-config.md");
+        std::fs::write(
+            &path,
+            "```toml\n[repos]\nwork = \".\"\nagent = \".a\"\n```\n",
+        )
+        .expect("write config");
+        let mut configs = Vec::new();
+        edit_path_key(&dir, "repos.agent-dir", ".a", ".b", &mut configs).expect("plan");
+        let edited = edit_config(&configs[0]);
+        let text = std::fs::read_to_string(&path).expect("read config");
+        let _ = std::fs::remove_dir_all(&dir);
+        edited.expect("edit");
+        assert!(text.contains("agent = \".b\""), "{text}");
+    }
+
     /// A config edit changes the one line in its table and fence, and
     /// a key in another table, or outside a fence, is left.
     #[test]
@@ -1814,8 +1830,8 @@ mod tests {
             fence("[remote]\nf = [\"u2\"]\nagent-repo = \"a\"\n")
         );
         assert_eq!(
-            add("[repos]\nwork = \".\"\n"),
-            fence("[repos]\nwork = \".\"\n\n[remote]\nf = [\"u2\"]\n")
+            add("[repos]\nwork-dir = \".\"\n"),
+            fence("[repos]\nwork-dir = \".\"\n\n[remote]\nf = [\"u2\"]\n")
         );
         assert_eq!(append_list_text("no fence\n", "remote.f", "u"), None);
     }

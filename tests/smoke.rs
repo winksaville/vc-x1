@@ -201,8 +201,11 @@ fn cli_validate_bot_old_name_rejected() {
 #[test]
 fn cli_reports_the_agent_files_set_version() {
     let fx = CliFixture::new("smoke-set-version");
-    std::fs::write(fx.base.join(".vc-config.toml"), "[repos]\nwork = \".\"\n")
-        .expect("write vc-config");
+    std::fs::write(
+        fx.base.join(".vc-config.toml"),
+        "[repos]\nwork-dir = \".\"\n",
+    )
+    .expect("write vc-config");
     let data = fx.base.join("agent-data");
     std::fs::create_dir_all(&data).expect("mkdir agent-data");
     std::fs::write(data.join("agent-files-v0.1.0"), "").expect("write version file");
@@ -233,8 +236,11 @@ fn cli_reports_the_agent_files_set_version() {
     // root finder stops there rather than walking up into the first.
     let outside = fx.path("outside");
     std::fs::create_dir_all(&outside).expect("mkdir outside");
-    std::fs::write(outside.join(".vc-config.toml"), "[repos]\nwork = \".\"\n")
-        .expect("write outside vc-config");
+    std::fs::write(
+        outside.join(".vc-config.toml"),
+        "[repos]\nwork-dir = \".\"\n",
+    )
+    .expect("write outside vc-config");
     let out = run_ok(fx.cmd().current_dir(&outside).arg("-V"));
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(

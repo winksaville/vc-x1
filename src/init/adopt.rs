@@ -43,9 +43,9 @@ impl TargetState {
 /// Read what `dir` holds.
 ///
 /// A repo is a `.git` or a `.jj` in `dir` itself. The workspace
-/// config is whichever carrier `dir` holds, and its `repos.agent`
+/// config is whichever carrier `dir` holds, and its `repos.agent-dir`
 /// decides single-repo against dual, so a dual workspace's agent
-/// repo, whose config declares `agent = "."`, reads as dual too.
+/// repo, whose config declares `agent-dir = "."`, reads as dual too.
 ///
 /// Errors, rather than a state, for what no state describes and init
 /// must not guess at:
@@ -76,15 +76,15 @@ pub(crate) fn detect_target_state(dir: &Path) -> Result<TargetState, Box<dyn std
         .into());
     }
     crate::common::reject_legacy_config(dir)?;
-    if toml_simple::toml_get(&cfg.map, "repos.work").is_none() {
+    if toml_simple::toml_get(&cfg.map, "repos.work-dir").is_none() {
         return Err(format!(
-            "{}: declares no repos.work, so it is no workspace config init can read",
+            "{}: declares no repos.work-dir, so it is no workspace config init can read",
             cfg.path.display()
         )
         .into());
     }
     Ok(
-        match toml_simple::toml_get(&cfg.map, "repos.agent").filter(|v| !v.is_empty()) {
+        match toml_simple::toml_get(&cfg.map, "repos.agent-dir").filter(|v| !v.is_empty()) {
             Some(_) => TargetState::Dual,
             None => TargetState::SingleRepo,
         },
@@ -160,11 +160,11 @@ pub(crate) fn check_clean(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
 
 /// Add the agent side to a single-repo workspace's config, in place.
 ///
-/// `agent = "<agent_dir>"` goes in `[repos]` and `agent-repo =
+/// `agent-dir = "<agent_dir>"` goes in `[repos]` and `agent-repo =
 /// "<agent_repo>"` in `[remote]`, each in place of the line that shows
-/// it commented out, as `init` writes one. With no such line, `agent`
+/// it commented out, as `init` writes one. With no such line, `agent-dir`
 /// goes after the last key of `[repos]` and `agent-repo` under
-/// `[remote]`, a header added after the `agent` line when the file has
+/// `[remote]`, a header added after the `agent-dir` line when the file has
 /// none. The prose, every other comment, and every other key stay as
 /// they are, since the file is the user's. The result is read back, and a file that
 /// does not then declare both keys is restored and refused.
@@ -186,12 +186,13 @@ pub(crate) fn add_agent_to_config(
     // that loads without the keys is.
     let reads_back = crate::config_md::load_file(&path).is_ok_and(|map| {
         let reads = |key: &str| toml_simple::toml_get(&map, key).map(String::as_str);
-        reads("repos.agent") == Some(agent_dir) && reads("remote.agent-repo") == Some(agent_repo)
+        reads("repos.agent-dir") == Some(agent_dir)
+            && reads("remote.agent-repo") == Some(agent_repo)
     });
     if !reads_back {
         crate::common::write_file(&path, &original)?;
         return Err(format!(
-            "{}: the edited config did not read back with repos.agent and remote.agent-repo, so \
+            "{}: the edited config did not read back with repos.agent-dir and remote.agent-repo, so \
              it was restored: add them by hand, then adopt",
             path.display()
         )
@@ -201,7 +202,7 @@ pub(crate) fn add_agent_to_config(
 }
 
 /// True when `line` is `key` commented out with a string value and
-/// nothing after it, `# agent = ".agent-session"`, the shape `init`
+/// nothing after it, `# agent-dir = ".agent-session"`, the shape `init`
 /// shows an unset key in. A comment of the user's own words is not one.
 fn is_commented_key(line: &str, key: &str) -> bool {
     line.trim()
@@ -256,7 +257,7 @@ pub(crate) fn add_agent_keys(
                 remote_header = Some(i);
             }
             table = Some(name);
-        } else if table == Some("repos") && is_commented_key(t, "agent") {
+        } else if table == Some("repos") && is_commented_key(t, "agent-dir") {
             agent_commented = Some(i);
         } else if table == Some("remote") && is_commented_key(t, "agent-repo") {
             repo_commented = Some(i);
@@ -265,14 +266,14 @@ pub(crate) fn add_agent_keys(
         }
     }
     let last = repos_last_key.ok_or("no [repos] table with a key under it")?;
-    // A `[remote]` added goes after both, or it would take `agent`.
+    // A `[remote]` added goes after both, or it would take `agent-dir`.
     let repos_end = agent_commented.map_or(last, |i| last.max(i));
 
     let indent: String = lines[last]
         .chars()
         .take_while(|c| c.is_whitespace())
         .collect();
-    let agent_line = format!("{indent}agent = \"{agent_dir}\"");
+    let agent_line = format!("{indent}agent-dir = \"{agent_dir}\"");
     let repo_line = format!("agent-repo = \"{agent_repo}\"");
     let mut out: Vec<String> = Vec::with_capacity(lines.len() + 4);
     for (i, line) in lines.iter().enumerate() {

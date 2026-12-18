@@ -69,13 +69,13 @@ draft and the act that makes a cycle permanent, and only the second ends a cycle
 ## The dual-repo model
 
 Simplified (wink, 2026-09-07) because the earlier text defined the work-repo by a resolution the
-reader had to perform, a walk up to the nearest config and its `work` key resolved against that
-file's directory, and then spent a paragraph on why a walk that reached the agent-repo's copy
-first still landed on the work-repo. Fixing `[repos] work` at `"."` makes the workspace root the
-config file's own directory by definition, so the walk and the two-sided registry are the
-mechanism's business and stay in jj.md. `[repos] agent` is the one cell the project chooses, and
-saying it may be a path relative to the root or an absolute one states the freedom the registry
-exists to give, in place of a clause about nesting.
+reader had to perform, a walk up to the nearest config and its `repos` key for the work-repo
+resolved against that file's directory, and then spent a paragraph on why a walk that reached the
+agent-repo's copy first still landed on the work-repo. Fixing `[repos] work-dir` at `"."` makes the
+workspace root the config file's own directory by definition, so the walk and the two-sided registry
+are the mechanism's business and stay in jj.md. `[repos] agent-dir` is the one cell the project
+chooses, and saying it may be a path relative to the root or an absolute one states the freedom the
+registry exists to give, in place of a clause about nesting.
 
 ## Acquaint
 
@@ -207,7 +207,7 @@ that was a merge or a rewrite in place, moved the record, landed, pushed, and de
 commit, and most of the flow's surprises were in how those flags combined. `cycle --open`,
 `--commit`, `--close`, and `--land` take the cycle's acts out of it, flags and not subcommands
 because they chain in one invocation, `cycle --close --land main` for one, where a group of
-separate acts, each with its own flags, is a command with subcommands, `check config` and `check
+separate acts, each with its own flags, is a command with subcommands, `config check` and `check
 desc` for two (wink, 2026-11-17). The opening is the first commit, seen and not flagged, since `--open` and `--opening` differed by three letters and meant two things.
 
 **Every cycle has an opening and a closing** (wink, 2026-11-11), and in a single-step cycle the
@@ -765,6 +765,17 @@ project enables them and one did not, so the obligation there was either meaning
 to enable lints as a side effect of adding a bench. The comment and the alert are what the
 convention is for, and they hold without the lints.
 
+### vc-x1's config compatibility
+
+**An old config is read, not refused** (wink, 2026-12-17). `repos.bot` was refused at 0.80.0, since
+an alias is temporary only if someone later removes it. The same refusal for `repos.work` showed
+what it costs: someone who installs only the latest vc-x1 has a workspace where no command runs
+until two files are edited by hand, and a `clone` that stops halfway. Renaming the keys in one
+table, as a config is loaded, means no other code knows an old name, so keeping one costs a line.
+
+**10 minors or a year** because minors alone are no measure of time: 0.66 to 0.76 took three weeks,
+and 0.77 to 0.87 four and a half months. Both numbers are a first choice, to change with use.
+
 ## jj.md
 
 ### jj Basics
@@ -935,6 +946,13 @@ records, while the rule outlives it.
 **Unmarked speculation reads like evidence**, and a future reader (or the agent on a later session)
 can pick it up as a known fact when it is not. Measured versus inferred is a distinction worth
 keeping visible in the written record.
+
+### Plain English
+
+**The shape rules say nothing about how a sentence reads** (wink, 2026-12-16), and followed alone
+they pack clauses together with commas and drop verbs, which keeps one fact per line and loses the
+reader. A doc comment is read by someone new to the code, so it is where plain English pays first,
+and it is tried here before it is proposed.
 
 ### Plain synopsis after technical explanations
 

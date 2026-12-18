@@ -20,12 +20,19 @@ The tag must be exactly `toml`. A fence tagged anything else, or tagged not at a
 the text around it and never reaches the parser, which is what lets one of these files show a
 specimen config in a `text` fence without the specimen becoming configuration.
 
+The last section, [History](#history), is the one that is not a key's. build.rs compiles its text
+into the binary, and vc-x1 prints it at the end of every config it writes, so a reader with only
+the binary, or with no network, still has it. A cycle that adds, renames, or removes a key adds a
+line there, and a rename adds one to `RENAMED` in `src/config_renames.rs` too, which keeps the old
+name working. The section is prose alone, with no fence and no relative link, since it is read in
+other files.
+
 Shape: one TOML table per settable key, named by the key's path, dynamic segments quoted
 (`[repo.category."<cat>"]`). Key order here is rendering order everywhere downstream. The
 entries a key's table may carry:
 
 - `homes`: which config file(s) may contain the key. vc-x1 writes it only into those files, and
-  `vc-x1 config --validate` reports it as unknown anywhere else. The values:
+  `vc-x1 config check` reports it as unknown anywhere else. The values:
   - `"user"`: the user-wide config, `~/.config/vc-x1/config.toml` (or
     `$XDG_CONFIG_HOME/vc-x1/config.toml`). One per user, still TOML rather than markdown
   - `"workspace-code"`, `"workspace-agent"`: the work side's and the agent side's instance config
@@ -56,11 +63,10 @@ reference-base = "https://github.com/winksaville/vc-x1"
 
 ## How the keys resolve
 
-The `agent-session.*` keys resolve git-style, most specific wins: CLI flag, then the workspace
+The `agent-session.*` and `config.*` keys resolve git-style, most specific wins: CLI flag, then the workspace
 instance config, then the user config (`~/.config/vc-x1/config.toml`), then the built-in default.
 The other keys live in a single home each: `default.*`, `repo.*`, and `account.*` in the user
-config, `repos.*` in the workspace configs, and `family.*` and `validate.*` in the work side's
-config alone.
+config, `repos.*` in the workspace configs, and `version.*` in the work side's config alone.
 
 ## default.account
 
@@ -88,6 +94,21 @@ kind = "str"
 doc = "Default --debug value when used without an argument (reserved, not yet consumed)"
 used-by = "--debug (reserved, not yet consumed)"
 example = "true"
+```
+
+## default.local-remotes
+
+The directory `init --local-remotes` puts its bare remotes in when the flag names none, and where
+`repo delete` looks for a workspace's local remotes. With neither the flag's directory nor this key,
+`init --local-remotes` stops and says to give one.
+
+```toml
+[default.local-remotes]
+homes = ["user"]
+kind = "str"
+doc = "Directory init --local-remotes puts bare remotes in when the flag names none, and repo delete reads"
+used-by = "init --local-remotes, repo delete"
+example = "~/local-remotes"
 ```
 
 ## repo.default
@@ -194,7 +215,7 @@ used-by = "agent-session --col-width"
 default = 68
 ```
 
-## repos.work
+## repos.work-dir
 
 The work repo's path, relative to the config file's directory: `"."` in the work repo, `".."`
 in the agent repo. Structural: written by `init`, read by workspace-root discovery, and the entry
@@ -202,7 +223,7 @@ that resolves to the config's own directory names that file's side. Every instan
 carry it.
 
 ```toml
-[repos.work]
+[repos.work-dir]
 homes = ["workspace-code", "workspace-agent"]
 kind = "str"
 doc = "The work repo's path, relative to this config file's directory (\".\" in the work repo, \"..\" in the agent repo). The entry resolving to the config's own directory names the side"
@@ -211,14 +232,14 @@ required = true
 example = "."
 ```
 
-## repos.agent
+## repos.agent-dir
 
 The agent repo's path, relative to the config file's directory (e.g. `".agent-session"` in the work
 repo, `"."` in the agent repo). Its presence is what signals dual-repo mode, and a single-repo
 workspace simply omits it.
 
 ```toml
-[repos.agent]
+[repos.agent-dir]
 homes = ["workspace-code", "workspace-agent"]
 kind = "str"
 doc = "The agent repo's path, relative to this config file's directory (e.g. \".agent-session\" in the work repo, \".\" in the agent repo). Presence signals dual-repo mode"
@@ -228,12 +249,12 @@ example = ".agent-session"
 
 ## remote.agent-repo
 
-The agent-repo's name on its remote, which need not be its local directory's name, `repos.agent`,
-just as the work-repo's directory need not have its remote's name. `clone` reads it, since the
-agent-repo is not yet on the machine to be asked. Once cloned, the agent-repo's own `origin` is what
-is used. Its own table rather than a `[repos]` entry: `[repos]` registers local paths and this is a
-remote name, and two keys a letter apart, one a path and one a name, were misread the day the key
-was drafted.
+The agent-repo's name on its remote, which need not be its local directory's name,
+`repos.agent-dir`, just as the work-repo's directory need not have its remote's name. `clone` reads
+it, since the agent-repo is not yet on the machine to be asked. Once cloned, the agent-repo's own
+`origin` is what is used. Its own table rather than a `[repos]` entry: `[repos]` registers local
+paths and this is a remote name, and two keys a letter apart, one a path and one a name, were
+misread the day the key was drafted.
 
 Only the last URL segment is recorded. The owner and the host come from the work-repo's own remote,
 so the two repos are siblings in one namespace and a fork under a different owner resolves to that
@@ -241,7 +262,7 @@ owner's agent-repo. An agent-repo outside the work-repo's namespace cannot be re
 and is named by a flag instead, which is the [clone
 takes --agent](TODO.md#clone-takes---agent-for-the-agent-repos-source) entry's subject.
 
-An absent key means a name derived from `repos.agent`, the last component of the agent dir: a
+An absent key means a name derived from `repos.agent-dir`, the last component of the agent dir: a
 dot-led one is appended to the work repo's name (`.claude` gives `myproject.claude`), and any other
 is the whole name (`../myproject-agent` gives `myproject-agent`). init records the key, so the
 derivation serves a workspace created before it, whose agent dir and agent-repo name were made
@@ -256,7 +277,7 @@ agent-repo](TODO.md#feat-a-workspace-is-restored-from-its-agent-repo) entry.
 [remote.agent-repo]
 homes = ["workspace-code"]
 kind = "str"
-doc = "The agent-repo's name on its remote, which may differ from its local directory's, the last URL segment only, since the owner and host come from the work-repo's remote. Absent means a name derived from repos.agent: a dot-led last component appended to the work repo's name, any other used whole"
+doc = "The agent-repo's name on its remote, which may differ from its local directory's, the last URL segment only, since the owner and host come from the work-repo's remote. Absent means a name derived from repos.agent-dir: a dot-led last component appended to the work repo's name, any other used whole"
 used-by = "clone, deriving the agent-repo's URL, and repo rename, which keeps it current"
 example = "myproject.agent-session"
 ```
@@ -293,97 +314,6 @@ used-by = "repo rename, which appends the URL it leaves, and check desc, reading
 example = ["https://github.com/owner/myproject.claude"]
 ```
 
-## family.member
-
-This repo's name as a member of an agent-file family: the name its sibling repos know it by.
-Environment rather than instruction, which is why it lives here and not in the project layer. Work
-side only: the family is a property of the project, and the agent side carries no copy.
-
-```toml
-[family.member]
-homes = ["workspace-code"]
-kind = "str"
-doc = "This repo's member name in its agent-file family"
-used-by = "the acquaint check and replies (agent-data/messaging.md)"
-example = "vc-x1"
-```
-
-## family.template
-
-Path to the family's template payload, the directory holding the pinned agent-files, AGENTS.md
-and `agent-data/`, relative to the config file's directory. A template repository that keeps its
-payload in a subdirectory is named down to it, `../vc-x1-template/work`. A member's diff against
-it is that member's proposal set, and `agent-files diff` and `copy` use it when they are given no
-directory of their own.
-
-```toml
-[family.template]
-homes = ["workspace-code"]
-kind = "str"
-doc = "Path to the family's template payload, the directory holding the pinned agent-files"
-used-by = "agent-files diff and copy, their default DIR"
-example = "../vc-x1-template/work"
-```
-
-## agent-files.diff.dir
-
-The directory `vc-x1 agent-files diff` compares against when no `DIR` operand is given: a
-directory holding a copy of the set, AGENTS.md and `agent-data/`, relative to the config file's
-directory. Absent, the command compares against `family.template`.
-
-```toml
-[agent-files.diff.dir]
-homes = ["workspace-code"]
-kind = "str"
-doc = "Default DIR for agent-files diff: a directory holding a copy of the set"
-used-by = "agent-files diff [DIR]"
-example = "../iiac-perf"
-```
-
-## agent-files.diff.custom
-
-Whether `vc-x1 agent-files diff` compares custom.md like the rest of the set, for a family whose
-project layers are meant to be identical. The `-c`/`--custom` flag turns it on for one run and
-`--no-custom` turns it off.
-
-```toml
-[agent-files.diff.custom]
-homes = ["workspace-code"]
-kind = "bool"
-doc = "Default for agent-files diff --custom: compare custom.md like the rest of the set"
-used-by = "agent-files diff --custom"
-default = false
-```
-
-## agent-files.copy.dir
-
-The directory `vc-x1 agent-files copy` copies from when no `DIR` operand is given: a directory
-holding a copy of the set, relative to the config file's directory. Absent, the command copies
-from `family.template`.
-
-```toml
-[agent-files.copy.dir]
-homes = ["workspace-code"]
-kind = "str"
-doc = "Default DIR for agent-files copy: a directory holding a copy of the set"
-used-by = "agent-files copy [DIR]"
-example = "../vc-x1-template/work"
-```
-
-## agent-files.copy.custom
-
-Whether `vc-x1 agent-files copy` copies custom.md with the rest of the set. The `-c`/`--custom`
-flag turns it on for one run and `--no-custom` turns it off.
-
-```toml
-[agent-files.copy.custom]
-homes = ["workspace-code"]
-kind = "bool"
-doc = "Default for agent-files copy --custom: copy custom.md with the rest of the set"
-used-by = "agent-files copy --custom"
-default = false
-```
-
 ## xtask.dir
 
 The directory `vc-x1 xtask copy` and `xtask diff` take `xtask/` from when no `--from` is given: a
@@ -413,6 +343,102 @@ kind = "str-list"
 doc = "Paths check markdown leaves out of its default set, a trailing / a directory"
 used-by = "check markdown"
 example = ["notes/chores/", "notes/done.md"]
+```
+
+## config.current.scope
+
+The scope `vc-x1 config current` takes when it names neither `-s` nor a path, the configs whose text
+it prints, a config scope: `work`, `agent`, `both`, `user`, or `all`, or `w`, `a`, `b`, or `u`,
+`all` being both repos' configs and the user config. It resolves as the `agent-session.*` keys do,
+the work config's value, then the user config's, then the built-in `work`. Each `config` verb has
+its own key, [config.default.scope](#configdefaultscope), [config.merge.scope](#configmergescope),
+[config.show.scope](#configshowscope), and [config.check.scope](#configcheckscope) beside this one,
+so the verbs may default differently.
+
+```toml
+[config.current.scope]
+homes = ["user", "workspace-code"]
+kind = "str"
+doc = "Default -s for config current, the configs it prints: work, agent, both, user, or all"
+used-by = "config current -s"
+default = "work"
+```
+
+## config.default.scope
+
+The scope `vc-x1 config default` takes when it names no `-s`, the config it prints at its defaults,
+resolved as [config.current.scope](#configcurrentscope) is. It names one config, `work`, `agent`, or
+`user`, or `w`, `a`, or `u`, since `default` prints one file.
+
+```toml
+[config.default.scope]
+homes = ["user", "workspace-code"]
+kind = "str"
+doc = "Default -s for config default, the one config it prints: work, agent, or user"
+used-by = "config default -s"
+default = "work"
+```
+
+## config.merge.scope
+
+The scope `vc-x1 config merge` takes when it names no `-s`, the config it merges over the defaults,
+resolved as [config.current.scope](#configcurrentscope) is. It names one config, `work`, `agent`,
+or `user`, or `w`, `a`, or `u`, since `merge` prints one file.
+
+```toml
+[config.merge.scope]
+homes = ["user", "workspace-code"]
+kind = "str"
+doc = "Default -s for config merge, the one config it merges: work, agent, or user"
+used-by = "config merge -s"
+default = "work"
+```
+
+## config.show.scope
+
+The scope `vc-x1 config show` takes when it names no `-s`, the configs it shows as they are, merged,
+and at their defaults, any config scope, resolved as [config.current.scope](#configcurrentscope) is.
+
+```toml
+[config.show.scope]
+homes = ["user", "workspace-code"]
+kind = "str"
+doc = "Default -s for config show, the configs it shows three ways: work, agent, both, user, or all"
+used-by = "config show -s"
+default = "work"
+```
+
+## config.check.scope
+
+The scope `vc-x1 config check` takes when it names neither `-s` nor a path, a config scope as
+[config.current.scope](#configcurrentscope) takes, and resolved as it is: `all` in a config makes a
+bare `config check` read every config.
+
+```toml
+[config.check.scope]
+homes = ["user", "workspace-code"]
+kind = "str"
+doc = "Default -s for config check: work, agent, both, user, or all"
+used-by = "config check -s"
+default = "work"
+```
+
+## config.defaults
+
+How a config `vc-x1` writes shows a key it does not set, `active` or `passive`. `active` sets each
+such key to its default, so the file holds every value and a later vc-x1's changed default reaches
+it only when taken, by `vc-x1 config show`'s three-way diff. `passive` leaves each commented at its
+default, so the file follows vc-x1's. A key the config sets is set in either. Read by `vc-x1 init`
+and by `config default`, `merge`, and `show`, whose `--defaults` overrides it for one run, and
+resolved as [config.current.scope](#configcurrentscope) is.
+
+```toml
+[config.defaults]
+homes = ["user", "workspace-code"]
+kind = "str"
+doc = "How a written config shows a key it does not set: active, set to its default, or passive, commented"
+used-by = "init, config default, merge, and show --defaults"
+default = "active"
 ```
 
 ## squash-push.yes
@@ -534,3 +560,49 @@ doc = "Directory of the acceptance-test fixtures, one dual workspace per name, r
 used-by = "cargo test"
 example = ".fixtures"
 ```
+
+## History
+
+What changed in the config's keys, newest first, by the vc-x1 version that changed it. A key or
+table that `vc-x1 config check` reports as unknown may be listed here, with what to use instead.
+
+- 0.87.7
+  - Renamed `repos.work` to `repos.work-dir`, and `repos.agent` to `repos.agent-dir`, in both repos'
+    configs. The values stay the same. The old names are still read, with a warning.
+  - Removed `[family]`, its `member` and `template`. Nothing replaces it.
+  - Removed `[agent-files.diff]` and `[agent-files.copy]`. Give both directories on the command
+    line: `vc-x1 agent-files diff A B` and `vc-x1 agent-files copy SRC DST`.
+  - Added `config.defaults`, and `scope` in `[config.current]`, `[config.default]`,
+    `[config.merge]`, `[config.show]`, and `[config.check]`.
+  - Added `default.local-remotes` to the documented keys. vc-x1 read it before.
+- 0.87.1
+  - Removed `family.messages`. Nothing replaces it.
+  - Added `check.markdown.skip`.
+- 0.85.48
+  - Removed `[validate]`, `[build]`, and `[install]`. Use the project's own tasks: in a Rust project
+    with xtask, `cargo xtask validate`, `build`, and `install`. Validation commands that differ
+    from xtask's go in `Cargo.toml`, under `[workspace.metadata.xtask]`.
+  - Removed `[profile.<name>]`. Use Cargo's own profiles, in `Cargo.toml`.
+- 0.85.33
+  - Added `remote.work-former` and `remote.agent-former`.
+- 0.85.25 and 0.85.26
+  - Added `xtask.dir` and `version.bump`.
+- 0.85.22
+  - Added `opening.body`, `version.file`, and `version.pattern`.
+- 0.85.18 to 0.85.21
+  - Removed `commit.push`. Give `--push` on the command line.
+  - Removed `[record]`. The cycle record is in `TODO.md`.
+  - Removed `cycle.trunk`. Name the target on the command line: `vc-x1 cycle land main`.
+- 0.84 and 0.85.8
+  - Added `test.fixtures`, `squash-push.yes`, `remote.agent-repo`, and `closing.body`.
+- 0.80.6
+  - Removed `[agent-session]` from the agent-repo's config. It is the work-repo's alone.
+- 0.80.0
+  - Renamed `repos.bot` to `repos.agent`, and `[bot-session]` to `[agent-session]`. The old names
+    are read again from 0.87.7, with a warning.
+- 0.76.0
+  - Replaced `[workspace]` with `[repos]`. Its paths were from the workspace root, written `/`, where
+    `[repos]` gives them from the file's own directory: `path = "/"` and `other-repo = ".claude"`
+    in the work-repo became `work = "."` and `agent = ".claude"`, and `path = "/.claude"` in the
+    agent-repo became `work = ".."` and `agent = "."`. vc-x1 reads `[workspace]` again from 0.87.7,
+    as `[repos]`, with a warning.

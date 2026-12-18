@@ -447,7 +447,7 @@ fn md_carrier_carries_bot_session() {
         root.join(crate::config_md::VC_CONFIG_MD),
         "# config\n\
          The two repos.\n\
-         ```toml\n[repos]\nwork = \".\"\nagent = \".claude\"\n```\n\
+         ```toml\n[repos]\nwork-dir = \".\"\nagent-dir = \".claude\"\n```\n\
          What a session renders.\n\
          ```toml\n[agent-session]\nitems = \"user,assistant\"\n\
          result-lines = 7\ncol-width = 55\n```\n",
@@ -472,7 +472,7 @@ fn md_carrier_without_bot_session_is_none() {
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
         root.join(crate::config_md::VC_CONFIG_MD),
-        "```toml\n[repos]\nwork = \".\"\n```\n",
+        "```toml\n[repos]\nwork-dir = \".\"\n```\n",
     )
     .unwrap();
 

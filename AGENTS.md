@@ -74,8 +74,8 @@ never by the current directory ([.vc-config.md](agent-data/jj.md#vc-configmd),
 [why](agent-data/rationale.md#the-dual-repo-model)):
 
 1. Work-repo: the project's work product. Its directory is the workspace root, the directory
-   holding the work-repo's `.vc-config.md`, whose `[repos] work` is `"."`.
-2. Agent-repo: the agent's session data, in the directory that file's `[repos] agent` names, a
+   holding the work-repo's `.vc-config.md`, whose `[repos] work-dir` is `"."`.
+2. Agent-repo: the agent's session data, in the directory that file's `[repos] agent-dir` names, a
    path relative to the workspace root or an absolute one, so it may sit anywhere. Written
    `<agent-dir>` wherever a command below needs it, and reached by Claude Code through a symlink
    at `~/.claude/projects/<mangled-project-path>`, which `vc-x1 init` creates for a dual
@@ -149,8 +149,9 @@ silently.
   ([ochid trailers](agent-data/jj.md#cross-repo-linking-ochid-trailers)).
 - No re-describe without coordinating: never `jj describe` a published or trailer-carrying
   commit ([Re-describing](agent-data/jj.md#re-describing-coordinate-first-and-keep-the-trailer)).
-- Prose style: durable text is in the prose form, typeable punctuation included
-  ([Prose form](agent-data/prose.md#prose-form)).
+- Prose style: durable text is in the prose form, typeable punctuation included, and file and doc
+  comments in plain English, an experiment ([Prose form](agent-data/prose.md#prose-form),
+  [Plain English](agent-data/prose.md#plain-english)).
 - One title per step: the ladder rung and the commit title are verbatim identical
   ([Conventional-commit shape](agent-data/prose.md#conventional-commit-shape-ladder--commit)).
 - Alert on unwrap: say so when introducing an `unwrap` / `expect` / `unwrap_or*` site, with its

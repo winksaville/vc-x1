@@ -46,8 +46,6 @@ use std::path::{Path, PathBuf};
 
 use log::debug;
 
-use crate::toml_simple;
-
 /// Per-account configuration.
 ///
 /// - `repo_default`: `[account.<name>.repo].default`, the
@@ -90,6 +88,22 @@ pub struct UserConfig {
     /// --local-remotes` puts its bare remotes in when the flag names
     /// none, `~` and `$VAR` expanded as a path given there is.
     pub default_local_remotes: Option<String>,
+
+    /// `[config.current].scope`, `[config.default].scope`,
+    /// `[config.merge].scope`, `[config.show].scope`, and
+    /// `[config.check].scope`: the scope
+    /// each verb takes without `-s` or a path, a config scope, the
+    /// workspace's own key winning
+    /// ([`crate::config_cmd::configured_scope`]).
+    pub config_current_scope: Option<String>,
+    pub config_default_scope: Option<String>,
+    pub config_merge_scope: Option<String>,
+    pub config_show_scope: Option<String>,
+    /// `[config].defaults`: `active` or `passive`, how a written
+    /// config shows a key it does not set
+    /// ([`crate::config_cmd::resolve_defaults`]).
+    pub config_defaults: Option<String>,
+    pub config_check_scope: Option<String>,
 
     /// Top-level `[repo]`: single-account shorthand. `Some`
     /// only when the file has top-level `repo.*` keys and no
@@ -183,7 +197,7 @@ pub fn load() -> Result<UserConfig, Box<dyn std::error::Error>> {
 /// Load the user config from an explicit path.
 ///
 /// - Missing file -> empty `UserConfig`.
-/// - Malformed file -> fatal error (propagated from `toml_simple`).
+/// - Malformed file -> fatal error (propagated from the loader).
 /// - Unknown sections / keys are silently ignored
 ///   (forward-compatible with future schema additions).
 pub fn load_from(path: &Path) -> Result<UserConfig, Box<dyn std::error::Error>> {
@@ -195,12 +209,18 @@ pub fn load_from(path: &Path) -> Result<UserConfig, Box<dyn std::error::Error>> 
         return Ok(UserConfig::default());
     }
     debug!("config: loading from {}", path.display());
-    let map = toml_simple::toml_load(path)?;
+    let map = crate::config_md::load_file(path)?;
 
     let mut cfg = UserConfig {
         default_account: map.get("default.account").cloned(),
         default_debug: map.get("default.debug").cloned(),
         default_local_remotes: map.get("default.local-remotes").cloned(),
+        config_current_scope: map.get("config.current.scope").cloned(),
+        config_default_scope: map.get("config.default.scope").cloned(),
+        config_merge_scope: map.get("config.merge.scope").cloned(),
+        config_show_scope: map.get("config.show.scope").cloned(),
+        config_defaults: map.get("config.defaults").cloned(),
+        config_check_scope: map.get("config.check.scope").cloned(),
         top_level_repo: None,
         accounts: HashMap::new(),
         bot_session_items: map.get("agent-session.items").cloned(),
@@ -518,6 +538,39 @@ mod tests {
         assert_eq!(cfg, UserConfig::default());
     }
 
+    /// Every key `load_from` reads by name is declared in the schema
+    /// with the user config among its homes, so a key cannot be read
+    /// without a `vc-config.md` section, which `config check` and
+    /// `config default -s user` take as the list of keys.
+    #[test]
+    fn every_key_the_loader_reads_is_declared() {
+        let src = include_str!("config.rs");
+        let start = src
+            .find("pub fn load_from(")
+            .expect("load_from is in config.rs"); // OK: a test
+        let body = &src[start..];
+        let body = &body[..body.find("\n}\n").expect("load_from ends")]; // OK: a test
+        let mut read = Vec::new();
+        for opener in ["map.get(\"", "parse_usize_key(&map, \""] {
+            for (at, _) in body.match_indices(opener) {
+                let rest = &body[at + opener.len()..];
+                read.push(&rest[..rest.find('"').expect("a closing quote")]); // OK: a test
+            }
+        }
+        assert!(
+            read.len() >= 12,
+            "the scan found the loader's keys: {read:?}"
+        );
+        for key in read {
+            assert!(
+                crate::config_schema::schema()
+                    .iter()
+                    .any(|k| k.path == key && k.homes.contains(&crate::config_schema::Home::User)),
+                "`{key}` is read by load_from and has no user-home section in vc-config.md"
+            );
+        }
+    }
+
     #[test]
     fn full_schema_parses() {
         let (_cfg, path) = write_cfg(
@@ -701,6 +754,12 @@ some-key = "ignored"
             default_account: Some("home".into()),
             default_debug: None,
             default_local_remotes: None,
+            config_current_scope: None,
+            config_default_scope: None,
+            config_merge_scope: None,
+            config_show_scope: None,
+            config_defaults: None,
+            config_check_scope: None,
             top_level_repo: None,
             accounts: HashMap::from([("home".into(), home), ("work".into(), work)]),
             bot_session_items: None,
@@ -844,6 +903,12 @@ some-key = "ignored"
             default_account: None,
             default_debug: None,
             default_local_remotes: None,
+            config_current_scope: None,
+            config_default_scope: None,
+            config_merge_scope: None,
+            config_show_scope: None,
+            config_defaults: None,
+            config_check_scope: None,
             top_level_repo: Some(tl),
             accounts: HashMap::new(),
             bot_session_items: None,

@@ -17,7 +17,16 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-_None._
+- (2026-12-18) Work set aside in the work repo, with no bookmark on it, so nothing but this note
+  names it: the commit with change id `wxymzymrxwwtmtrqxrqpqqtwxqpnvrto`, commit id
+  `0cc043578c122a3462967b61d73e859e9f90bc44`, titled "wip: config corpus, set aside", local, never
+  pushed. Its bookmark was deleted so **feat: breaking config changes** could close.
+  - After that cycle's Land, make the bookmark again:
+    `vc-x1 bookmark create config-corpus wxymzymrxwwt`.
+  - If the change id no longer resolves, the commit id does, `jj log -r 0cc043578c12`, a hidden
+    commit included, and `jj op log` shows the operation that made it. Never `jj abandon` it, and
+    `jj util gc` is not run while it has no bookmark.
+  - What it holds is in its `notes/config-corpus.md`, under **Continuation notes**.
 
 ## In Progress
 
@@ -88,133 +97,176 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### feat: check config compares agent-repo with its origin
+### feat: config is a program of its own, and a config's version is in its name
 
-(wink, 2026-12-12) `[remote] agent-repo` is what `clone` finds the agent-repo by, and nothing checks
-it, so a wrong one is found on another machine, when a clone fails. `check config` answers whether
-`clone` would find this workspace's agent-repo.
+(wink + agent, 2026-12-18) **feat: breaking config changes** reads an old config in memory, with a
+warning, so every `vc-x1` carries each old form, `config_renames.rs`, and the config docs and history
+compiled in. An old `vc-x1` cannot read a workspace whose config a newer one changed, so two
+versions cannot share a workspace.
 
-- It makes the URL as `clone` does, from the work-repo's `origin` and the key, or the name derived
-  from `repos.agent` without one, and compares it with the agent-repo's `origin`. So it finds an
-  agent-repo under another owner or host too, and tests the derived name.
-- The https and ssh forms of one repo are equal, as `canonical_repo_url` has them.
-- Nothing is compared when the agent-repo is absent or either repo has no `origin`.
-- The eleven workspaces on wink's machine were compared by hand on 2026-12-12. All agree but the
-  template, whose agent-repo is absent.
+- `vc-x1 config ...` runs `vc-x1-config`, the copy beside its own executable, never one from
+  `PATH`, so the two are always one version. Both are `[[bin]]` targets of one package, installed
+  together, `vc-x1-dev` running `vc-x1-config-dev`, and a missing one is refused, saying to
+  reinstall.
+- `vc-x1-config` holds the five verbs, the key docs and history from `vc-config.md`, and every old
+  form, converted by a chain of steps, one version to the next. The window of
+  **vc-x1's config compatibility**, in `agent-data/code.md`, applies to the chain alone.
+- `vc-x1` reads its own form and refuses any other, naming `vc-x1 config merge` as the fix. The
+  loader is a library both share, so the form is defined once, a part of
+  **refactor: vc-x1 is built of library packages, md_fence first**. `init` runs `vc-x1-config
+  default`.
+- A config's version is in its name, `.vc-config-v<version>.md`, the text between `.vc-config-` and
+  `.md`, so a prerelease, `0.87.7-9`, reads whole. The version is vc-x1's at the last change to the
+  form, so a new file is rare. A plain `.vc-config.md` is the oldest.
+- A `vc-x1` reads the newest file at or below its own version, so an old `vc-x1` and a new one share a
+  workspace, each reading its own file. A newer file is warned of, naming the update.
+- `config merge` writes the new file beside the old one, refusing one that exists, so nothing is
+  overwritten and going back is deleting it. `config check` names the files it passes over, so an
+  edit to the wrong one is seen, and which can go once no old `vc-x1` needs them.
+- `--config PATH`, and `VC_X1_CONFIG`, name the file, its directory the workspace root, for trying a
+  config before it replaces the old one, for scripts, and for tests.
+- `scripts/config-corpus.sh` is replaced by `config survey DIR [--skip PATH]...`, in Rust, on the
+  shared loader: it calls the loader and `config check`'s checks, reading only, so a file's form,
+  side, and findings come from vc-x1's own code, not from its printed text, and a fixture directory
+  of every form tests it. It is a verb of `vc-x1-config`, not a program of its own, since a third
+  program is a third install for a command run a few times a year.
+- The script, which works, and the record of its first run are in the local commit
+  `wxymzymrxwwt`, `0cc043578c12`, a child of rung 9's commit, never pushed, set aside when **feat:
+  breaking config changes** closed without them. Its bookmark, `config-corpus`, is made again after
+  that cycle's Land, since it hides the cycle's commits before it. The continuation notes in its `notes/config-corpus.md` say what it holds and how to take it
+  up, its files copied, never the commit rebased.
+- The order: the library first, by **refactor: vc-x1 is built of library packages, md_fence
+  first**, the loader, the schema, the conversions, and the checks a crate, then `config survey` on
+  it, then `vc-x1-config` and the versioned files. Each is a cycle of its own, or this one a ladder
+  of them.
+- To decide: whether the size saved is worth the second program, measured first, since the docs
+  and history compiled in are likely most of it. The root search, `vc-dr-apply.sh`, and the links to
+  `.vc-config.md` name the rule instead of one file.
 
-### The family leaves the committed config
+### fix: a cycle's commits are counted from its opening commit
 
-(wink + agent, 2026-10-17) `.vc-config.md`'s `[family]` table names this repo's member name and two
-sibling paths, `template` and `messages`, which hold only where the repos sit on this machine, and
-`agent-files diff` and `copy` fall back to `family.template`. With the family local, its shared
-`custom.md` layer tells the agent where the template and the messages repo are, and the tool needs
-no family at all.
+(wink + agent, 2026-12-18) vc-x1 works out a cycle's commits as every ancestor of the cycle's
+bookmark, less every ancestor of any other local bookmark. **feat: breaking config changes** fixed
+one case, in its rung **fix: a bookmark on a child commit leaves the cycle's commits counted**: a
+second bookmark on a descendant of the cycle's last commit. One case is left:
 
-- `[family]` leaves `.vc-config.md`, `vc-config.md`, and the schema, and the code reading it goes,
-  `agent-files diff` and `copy` taking their directory from the argument or `[agent-files.*] dir`.
-- `vc-x1 agent-files` stops treating `custom.md` as part of the set, as v0.3.0's text does: `size`
-  counts it when present, a local file in the set's total, and `diff` and `copy` compare and copy
-  it under `-c` and `agent-files.diff.custom`.
-- The entries that find the messages repo through `[family] messages`, [sync fetches the messages
-  repo too](#sync-fetches-the-messages-repo-too) and [feat: vc-x1 msg, the messages protocol as
-  code](#feat-vc-x1-msg-the-messages-protocol-as-code), are revisited, since that key goes.
-- The family itself moves to `../vc-x1-family`, its own repo beside the members, outside this one.
-- The cycle **feat: the family directory** (2026-10-16) moved the family into vc-x1 as `family/`,
-  the opposite direction, and its bookmark was abandoned unlanded (2026-10-17). Its two unrelated
-  changes, the touched files' prose losing its semicolons and `[validate] fast` becoming
-  `cargo test --bins`, are redone when wanted.
-- Before [feat: config update brings a config up to
-  date](#feat-config-update-brings-a-config-up-to-date), so the command retires the table from its
-  first version and a member updates once (wink + agent, 2026-12-12). What reads the table today:
-  `agent-files diff` and `copy` for `template`, and a "kept" note of `repo rename` for `member`,
-  whose section names an `agent-data/messaging.md` that is gone. `messages` is in no schema.
+- Work is set aside on a child of one of the cycle's commits, with a bookmark on it, and the cycle
+  then makes another commit. The set-aside commit is now no ancestor and no descendant of the
+  cycle's last commit, and every earlier commit of the cycle is its ancestor, so they are removed.
+  In that cycle the count fell from 11 to 1.
+- The graph cannot tell that bookmark from a `main` that moved on after the cycle began. Each is on
+  a commit that is no ancestor and no descendant of the cycle's last.
 
-### feat: config update brings a config up to date
+The fix, to design:
 
-(wink, 2026-09-02, wink + agent, 2026-12-12) A workspace whose config predates a change learns of it
-from `vc-x1 check config`, or by reading the model, and edits by hand. The family's short-term need
-and the long-term one are the same: a straightforward way to carry a config along as vc-x1 evolves.
-Measured 2026-12-12, `check config` finds 2 problems in iiac-perf, 9 in zc-ring-x1, 3 in
-io-uring-x1, and 6 in the template.
+- Count from the cycle's opening commit, the one titled with the cycle's title and " (opening)",
+  which the record names: the commits that are descendants of the opening and ancestors of the
+  cycle's bookmark. No other bookmark is read.
+- The cases to settle: a cycle whose opening is not yet committed, a one-off with no opening, a
+  closed trapezoid, whose merge commit has the target's commits as ancestors, and a cycle retitled
+  after its opening was pushed.
+- Until then, work set aside during a cycle gets no bookmark before the Land, its ids in the
+  continuation notes.
 
-- `vc-x1 config update`: one command, driven by the schema, as `check config` and `init` are.
-- The schema records history: in `vc-config.md` a key lists its former names, and a retired key
-  or table stays listed with what replaced it. A rename is then one edit to the schema, which
-  `check config` reports and `config update` applies, each finding naming the command. The table in
-  `src/check/config.rs` and the renames in `src/legacy_vc_config.rs` move there.
-- Retired items and references are kept until the next major version, and then may be removed (wink,
-  2026-12-12). A config's links open the latest `vc-config.md`, which may be newer than the `vc-x1`
-  that wrote them, so until then a link still opens its section.
-  - A renamed or retired key's section stays, saying what replaced it and in which version, and a
-    section says since when a key is there, so a reader on an older `vc-x1` learns from it that there
-    is a newer one. A test fails when a section goes within a major version.
-  - The last release before a major is tagged, and the top of `vc-config.md` says that a key not
-    listed was removed before this major, linking to the docs at that tag. A link whose section is
-    gone opens the top of the page, so that line is what it shows.
-  - A config is updated one major at a time: an unknown key is reported as perhaps older than the
-    last major, to be updated by the last release before it first.
-  - We think an item retired shortly before a major is kept through it, a judgement and not a rule.
-  - 1.0 is the first removal: the `[workspace]` forms, `repos.bot`, and the retired tables may go
-    then, the family having updated.
-- No version in the config: it reads which keys are there, so a file many releases behind is
-  brought up in one run, and a second run changes nothing.
-- It changes what it must: an old key is renamed, a retired one removed, and a missing one added as
-  a commented entry, from the renderer of
-  **feat: every config listing shares one renderer**. Values and prose are kept, and prose
-  still naming an old key is reported rather than rewritten, the file's prose being the
-  workspace's own.
-- A `.vc-config.toml` is rewritten whole as `.vc-config.md`, its values carried, since a side holds
-  one carrier. The two `[workspace]` generations are read as `[repos]`.
-- A dry run by default, as `fix-desc` is, both sides at once, and the result is left uncommitted
-  for review.
-- Nothing is dropped in silence: an unknown key is reported and kept, and a removed value is
-  printed, iiac-perf's `[validate]` commands for one, which may belong in its `Cargo.toml`.
-- Tests update a saved config of each generation: the two `[workspace]` ones, the later
-  `.vc-config.toml`, and the family's stale `.vc-config.md`. From then on a change that breaks a
-  config adds its history and a saved config.
-- The family: each member's own agent runs it there, once
-  [feat: the repos keys are work-dir and agent-dir](#feat-the-repos-keys-are-work-dir-and-agent-dir)
-  has landed too, so a member updates once. It settles the config alone, and a member
-  naming `vc-x1 validate` or `install` needs `xtask/` and the newer agent-files as well. The
-  template's config names an `.agent-session` that is not there, which is fixed by hand.
-- iiac-perf's `update-config FILE` does this job by writing the file again from its template,
-  keeping the values and losing the prose, and fails on a key it does not know.
+### feat: vc-x1 new REV puts the working copy on a commit
 
-### feat: the repos keys are work-dir and agent-dir
+(wink + agent, 2026-12-18) Setting a rung's work aside, at the end of **feat: breaking config
+changes**, took a raw `jj new feat-breaking-config-changes` to put an empty work `@` back on the
+cycle's tip, since vc-x1 has no verb for it, and the rule makes a raw jj write a vc-x1 gap.
 
-(wink, 2026-09-02, 2026-09-21, wink + agent, 2026-12-12) `repos.agent` holds the agent-repo's
-directory, while `[remote] agent-repo` holds its name on the remote, and the flag that sets the
-directory is `--agent-dir`. A key's leaf is its flag's long name everywhere else. So `repos.agent`
-becomes `repos.agent-dir`, and `repos.work` becomes `repos.work-dir` with it.
+- `vc-x1 new REV` makes an empty working copy on REV, in the work repo, `-s` as elsewhere. The
+  agent `@` is the session's and stays where it is.
+- On the way: `commit -s w`, making the set-aside commit, advanced the cycle's bookmark onto it, so
+  `bookmark move --allow-backwards` took it back. A commit made to set work aside moves no cycle
+  bookmark, by a flag, or by `rung stop --set-aside NAME`, which commits the work `@`, bookmarks it,
+  and puts an empty `@` on the cycle's tip in one step.
 
-- Both, though `repos.work` has no flag: each is a directory, and `work` beside `agent-dir` reads as
-  two kinds of thing. Every config changes for the one, so the other costs little now and a second
-  breaking change later.
-- Directly after
-  [feat: config update brings a config up to date](#feat-config-update-brings-a-config-up-to-date),
-  its first rename, and landed before the family runs the command, so each member updates once and
-  not twice (wink, 2026-12-12).
-- Breaking: the old keys are rejected with a fix-it naming `vc-x1 config update`, as `repos.bot` was
-  at 0.80.0 (`reject_old_agent_keys` in `src/legacy_vc_config.rs`), never read as an alias.
-- Root discovery knows a workspace by `repos.work` (`src/common.rs`), so a config with the old key
-  would read as no workspace at all. It recognizes the old key, to say the fix-it, and
-  `config update` finds and edits such a config where every other command refuses it.
-- One way: an older `vc-x1` reads no updated config, so each machine's is upgraded first.
-- `AGENTS.md` and `agent-data/jj.md` name `[repos] work` and `[repos] agent`, so the cycle changes
-  the agent-files, and a member's copy names the old keys until it adopts them.
+### agent-files(proposal): v0.3.5, adopted by the other adopters
+
+(wink, 2026-12-16) The next cycle, right after **feat: breaking config changes** lands, proposes the
+agent-files changes this cycle made, and each adopter takes them.
+
+- What it carries: `jj.md` and `code.md` without the template pointers, `jj.md`'s `gitk` paragraph,
+  the `repos.work-dir` and `repos.agent-dir` names, and `code.md`'s config compatibility rule.
+  Whether the Plain English experiment goes too, or waits for **docs: plain English becomes a
+  rule**, is decided at its opening.
+- It may come after **docs: plain English becomes a rule**, depending on how the testing of the
+  experiment goes, so that the proposal carries the rule and not the experiment.
+- Each adopter also updates its config by hand, from `config check` and `config merge`, so it drops
+  `[family]` and takes the `repos.work-dir` and `repos.agent-dir` keys in the same visit.
+- Starts when **feat: breaking config changes** has landed on `main`.
+
+### docs: plain English becomes a rule
+
+(wink + agent, 2026-12-16) Prose form in `agent-data/prose.md` sets the shape of long-lived text,
+an intro and then bullets, one fact per bullet, no semicolons. It says nothing about tone. Following
+the shape, the agent packs clauses together with commas and leaves verbs out, so a doc comment like
+`table_known`'s read "a key the file sets is under it, so the key checks speak for it, or a schema
+key for this side is". The rule applies the shape and is still hard to read.
+
+- The rule is in place as an experiment since **feat: vc-x1-template is removed**: [Plain
+  English](agent-data/prose.md#plain-english) under Prose form, so the two do not pull against each
+  other, scoped to file and doc comments, the text read by people new to the code, and named in the
+  `AGENTS.md` Rules index beside Prose style.
+- It is tried through **docs: convert the doc comments to plain English**, its definition adjusted
+  by what that finds, and then proposed with an agent-files version bump.
+- The Plain synopsis rule stays for conversation.
+- Later cycles may widen the rule to the README, the agent-files, `TODO.md`, and commit bodies,
+  each after a look at the rules that already shape it.
+- First trial: the three doc comments rewritten at **feat: vc-x1-template is removed**, `table_known`,
+  the unknown-table bullet of `validate_file`, and `validate_reports_unknown_tables`.
+
+### docs: convert the doc comments to plain English
+
+(wink + agent, 2026-12-16) Existing file and doc comments are in the packed style that **docs: plain
+English becomes a rule** replaces. New text follows the rule from the day it lands, and the old text
+is converted here.
+
+- One cycle per area, so each diff stays small enough to read: `src/check/` and `src/config_*`
+  first, where the most recent text is, then the rest of `src/`, `xtask/`, and `build.rs`.
+- Doc-only, so a rung is reviewed by reading its diff, with no behaviour to test.
+- The rewriting is mechanical enough for a subagent given the rule's definition, with wink
+  reviewing each rung's diff.
+- Waits for the rule's cycle, so the conversions follow the definition that landed.
+
+### feat: agent-files names the copy a project follows
+
+(wink + agent, 2026-12-17, from **fix: agent-files diff and copy take positionals**, which made
+`agent-files diff A B` and `copy SRC DST` take both directories every run.) A default for the
+directory, if one is wanted again, is better as one key than as the two the rung removed,
+`agent-files.diff.dir` and `.copy.dir`, which named the same thing: the copy of the set a project
+takes its agent-files from. `vc-x1 init --from` names it too.
+
+- One key, `agent-files.source`, read by `diff`, `copy`, and perhaps `init`, allowed in the user
+  config and in a workspace's, the workspace's winning. Not `template` or `master-copy`: there is
+  no template repository, only adopters, and the name says which one a project follows.
+- Named sources, as `repo.category.<cat>` names remotes: the user config maps a name to a path,
+  `agent-files.sources.rust = "~/data/prgs/rust/vc-x1"`, and a project commits the name,
+  `agent-files.source = "rust"`, so the committed value is the same on every machine and each
+  machine says where its copy is. A literal path still works. A leading `~` is expanded.
+- Per language: a C project and a Rust project follow different sources because parts of the set
+  are a language's, `code.md` and the hooks allowing `cargo`. A set split into a universal part and
+  a part per language would let one source serve them all, a larger change for its own entry.
+- With a source, one operand needs a rule for which side it fills. The one considered: the side
+  with no default, so `diff ../x` inside a workspace compares `../x` against it, and outside one
+  `diff io-uring-x1` compares the source against `io-uring-x1`.
+- Which other keys belong in the user config too, a preference rather than a fact about one repo,
+  is the same question: `opening.body` and `closing.body` likely, `squash-push.yes`, `version.*` as
+  a generic default, and `xtask.dir`, whose example `../vc-x1` is checked.
 
 ### Every command finds the repos from the configs, and none assumes nesting
 
 (wink + agent, 2026-10-09) The two roots are meant to be found from a `.vc-config.*` and the paths
 in it, the agent-repo sitting anywhere. The lookup already does that: the walk up takes the nearest
-config's `repos.work` as the work root, `repos.agent` may be relative or absolute, and a directory
-is the agent side when the config resolves to it. Run by hand on 2026-12-12 against a scratch
-workspace `p` with its agent-repo beside it, `../p-agent` and `../p` in the two configs: `check
-config`, `sync`, `rung commit`, `show`, and `cycle land --push` work, `sync` and `check config` from
-the agent-repo too, and `repo rename` and `repo delete` plan the right changes, dry runs alone. What still assumes nesting or a name:
+config's `repos.work-dir` as the work root, `repos.agent-dir` may be relative or absolute, and a
+directory is the agent side when the config resolves to it. Run by hand on 2026-12-12 against a
+scratch workspace `p` with its agent-repo beside it, `../p-agent` and `../p` in the two configs:
+`check config`, `sync`, `rung commit`, `show`, and `cycle land --push` work, `sync` and
+`check config` from the agent-repo too, and `repo rename` and `repo delete` plan the right changes,
+dry runs alone. What still assumes nesting or a name:
 
 - `symlink`, and `clone` through it, link to a directory that is not there:
-  `default_bot_target` in `src/symlink.rs` keeps the last component of `repos.agent`, so
+  `default_bot_target` in `src/symlink.rs` keeps the last component of `repos.agent-dir`, so
   `../p-agent` is linked as `p/p-agent`, and a session there would not reach the agent-repo. First.
 - `clone --name q` makes the work-repo `q` while the agent-repo's config says `../p`, so the
   agent-repo finds no work-repo. `check config` reports it from the work-repo, and from the
@@ -223,7 +275,7 @@ the agent-repo too, and `repo rename` and `repo delete` plan the right changes, 
   workspace is made by moving the agent-repo and editing both configs by hand.
 - `symlink` and `validate-bot` fall back to a literal `.claude` when no config resolves, and
   `validate-anchors` skips a fixed list of directories that holds `.claude` and not what
-  `repos.agent` names. These overlap [The docs and the code say .claude where they mean the
+  `repos.agent-dir` names. These overlap [The docs and the code say .claude where they mean the
   agent-repo
   directory](#the-docs-and-the-code-say-claude-where-they-mean-the-agent-repo-directory).
 - No test runs the commands against a non-nested workspace, so the cycle adds a fixture with the
@@ -247,9 +299,9 @@ problem. The work-repo is fetched and the two are put back as they were laid out
 - The work-repo is cloned into the directory the agent-repo is in, then the two are moved to where
   they belong (wink, 2026-12-12). The layout is the original one, nested or side by side, never a
   choice made here.
-- The two `[repos]` tables say the layout, and must agree: from the work-repo `repos.agent` leads to
-  the agent-repo, and from there `repos.work` leads back. When they do not, nothing is moved, and
-  both repos are left where they are with the two values reported.
+- The two `[repos]` tables say the layout, and must agree: from the work-repo `repos.agent-dir`
+  leads to the agent-repo, and from there `repos.work-dir` leads back. When they do not, nothing is
+  moved, and both repos are left where they are with the two values reported.
 - Side by side, `../p` and `../p-agent`: each config gives the other repo's directory name, so a
   directory cloned under another name is renamed.
 - Nested, `..` and `.agent-session`: the work-repo's place is the directory above the agent-repo,
@@ -575,7 +627,6 @@ commands: `desc`, `check desc`, and `fix-desc`.
   is a noun and its verbs:
   - `desc show|check|fix`, from `desc`, `check desc`, and `fix-desc`
   - `todo check|fix`, from `check todo` and `fix-todo`
-  - `config show|check`, from `config` and `check config`
   - `markdown check`, from `check markdown`
   - `agent-repo check`, from `check agent`, which checks that the agent-repo is published
 - **Unchanged**: the plain verbs, `commit`, `push`, `sync`, `status`, `list`, `show`, `init`, and
@@ -585,7 +636,7 @@ commands: `desc`, `check desc`, and `fix-desc`.
   - Whether a bare `vc-x1 check` runs every check, since `check --help` is the one list of them
     today.
   - What `squash-push` becomes, its name two verbs.
-  - What a bare `desc` and `config` do, each a command with no verb today.
+  - What a bare `desc` does, a command with no verb today.
   - `commit --title --body`, kept two flags, looked at again, positionals if practical, and an
     optional value's form, `check todo` taking its file as `--file` and `check markdown` its paths
     as positionals since **fix: check markdown reads the tracked files**.
@@ -599,6 +650,10 @@ commands: `desc`, `check desc`, and `fix-desc`.
   hyphenated name, and a required value is a positional when practical, from **feat: every
   required argument is a positional**. A command that departs from it is named there with why, and
   the section says when an optional value is a flag and when a positional.
+- **`config`** is done by **feat: breaking config changes**, as `config
+  current`, `default`, `merge`, `show`, and `check`, a bare `config` refused, their paths positionals.
+- **`--file` elsewhere** (wink, 2026-12-15): `check todo`, `fix-todo`, and `agent-files size` take a
+  file as `--file`, each a positional where practical when its command is renamed.
 - **When**: before many more projects adopt the set, since each one learns the names again.
 
 ### Do bookmark's and push's scope defaults agree
@@ -664,10 +719,10 @@ confirms what the other shows. Likely a single-step cycle.
 ### feat: a plain repo is read, a workspace is dual
 
 (Found by `vc-x1-dev init por1 --scope por` at **feat: repo commands take the whole workspace**'s
-rung 2) The single-repo workspace `init --scope por` makes, a `.vc-config.md` with `[repos] work`
-alone, has no protocol behind it: the agent-files' core is the dual-repo model, and its config's
-optional block offers `[squash-push]` and other tables that do not apply. `-s p` reaches every
-writing command, which carries most of the 54 `RepoScope::Por` arms across 29 files.
+rung 2) The single-repo workspace `init --scope por` makes, a `.vc-config.md` with
+`[repos] work-dir` alone, has no protocol behind it: the agent-files' core is the dual-repo model,
+and its config's optional block offers `[squash-push]` and other tables that do not apply. `-s p`
+reaches every writing command, which carries most of the 54 `RepoScope::Por` arms across 29 files.
 
 - **Solution**:
   - A plain repo is a jj repo with no `.vc-config.md` up the tree, and the read-only commands,
@@ -676,9 +731,9 @@ writing command, which carries most of the 54 `RepoScope::Por` arms across 29 fi
     the config ignored. A writing command refuses `-s p` and refuses a plain repo, the `repo`
     commands already doing so from **feat: repo commands take the whole workspace**, whose
     refusal the rest reuse.
-  - A config with `[repos] work` alone is an error for every command but a read under `-s p`, its
-    message naming the ways out, the config deleted or an agent repo added. `init --scope por` is
-    retired.
+  - A config with `[repos] work-dir` alone is an error for every command but a read under `-s p`,
+    its message naming the ways out, the config deleted or an agent repo added. `init --scope por`
+    is retired.
   - The error is raised in one place, `default_repo_scope` and `configured_bot_dir`, where a config
     with no agent reads as `p` today.
 - **Also**: init's optional block comments its table headers, so a table of commented keys is not
@@ -2942,8 +2997,9 @@ io_uring interface.
   project name one key rather than a `sed`.
 - What it retires: the template repos beside vc-x1, `vc-x1-template`, `vc-x1-template-2`,
   `vc-x1-work-repo-template`, `vc-x1-bot-repo-template`, and `vc-x1-codex-template`, each on wink's
-  go after checking which siblings name it, and `[family] template`, today the default source of
-  `agent-files copy` and `diff`, which needs another default.
+  go after checking which siblings name it. vc-x1 names none of them since **feat: vc-x1-template
+  is removed**, and `[family] template` left at **feat: the family leaves the committed config**,
+  `agent-files copy` and `diff` taking a DIR or `[agent-files.*] dir`.
 
 ### validate takes any profile
 
@@ -3824,6 +3880,10 @@ config names the repo, `[family] messages`, so `sync` could fetch it beside the 
 - `custom.md`'s Fetch sub-bullet shrinks to reading what is pending, the fetch being `sync`'s, a
   change to the project layer in the same cycle.
 - The README's guards stay the session's: `sync` only fetches, and a fetch takes no ownership.
+- (2026-12-16) `[family]` left the config at **feat: the family leaves the committed config**, and
+  `[family] messages` with it, so the repo is found as [Durable messaging between
+  projects](#durable-messaging-between-projects) has it, its URL in `CONTRIBUTING.md > ## Agents`
+  and its clone in `tmp-durable/`.
 
 ### sync --undo takes back the last sync
 
@@ -3934,8 +3994,8 @@ changes nothing".
 
 ### The docs and the code say .claude where they mean the agent-repo directory
 
-(wink, 2026-10-09) The agent-repo's directory is whatever `repos.agent` names, `.agent-session` by
-default, and `.claude` is still written as if it were the name: 57 mentions in `README.md` and
+(wink, 2026-10-09) The agent-repo's directory is whatever `repos.agent-dir` names, `.agent-session`
+by default, and `.claude` is still written as if it were the name: 57 mentions in `README.md` and
 about 170 lines in `src/`, counted and not yet read one by one. Surfaced at the review of the cycle
 "fix: symlink names a project as Claude Code does", which fixed only the README's `symlink`
 paragraph. A multi-step cycle, one rung per group:
@@ -4061,12 +4121,17 @@ v0.3.2**, asking what a batch across threads is titled, and **chore: update vc-x
 v0.3.3** answered it, the ids of the threads the commit touches, so the tool titles by that rule
 and its own question is whether it commits at each release. Its own cycle, multi-step, and next.
 
+- (2026-12-16) `[family]` left the config at **feat: the family leaves the committed config**, and
+  `[family] messages` with it, so the repo is found as [Durable messaging between
+  projects](#durable-messaging-between-projects) has it, its URL in `CONTRIBUTING.md > ## Agents`
+  and its clone in `tmp-durable/`.
+
 ### sync clones a declared but absent agent-repo
 
 (wink, 2026-09-06) A dual clone that stops because the cloned config declares no agent side
 leaves a POR, and today the recovery after fixing the field is a by-hand clone of the derived
 `.claude` remote into the directory the field names, then `vc-x1 symlink`. Sync already resolves
-its repo set from the config on disk, so a declared `repos.agent` whose directory does not exist
+its repo set from the config on disk, so a declared `repos.agent-dir` whose directory does not exist
 is a fourth state beside up-to-date, behind, ahead and diverged, "absent", whose act is the
 second half of `clone_dual`: a colocated clone from the work remote's derived URL, then the
 symlink. The config need not be committed, since sync reads the file, so the user fixes the
@@ -4221,8 +4286,7 @@ them by what they take:
   holds several repos. The fixtures and `tests/cli_sync.rs` are built on the fixed names.
 - The user config's account keys, `repo.default` and `repo.category.<cat>`, were shaped for one
   flag with categories (0.41.1-4). Two flags want a key each, named by their long names, and the
-  old keys rejected with a fix-it, which is work for
-  [feat: config update brings a config up to date](#feat-config-update-brings-a-config-up-to-date).
+  old keys rejected with a fix-it, with a line in `vc-config.md`'s `## History`.
 - `local=` and `remote=` as category values are rejected with a fix-it, not kept as aliases.
 
 ### The opening deletes the closed block's reference definitions with it
@@ -4731,17 +4795,14 @@ the cycle **feat: vc-x1 install stages, deploys, and runs builds**.
   saying that settings made since are not shown, a line to edit out of a file that is kept.
   `-s work` and `-s agent` print one each, the way until then.
   - **Solution**, open: the default is one side, or both are written by an `--output` to a file
-    each, and the opening line goes to stderr or is left out of what is written. Designed with
-    [feat: config update brings a config up to
-    date](#feat-config-update-brings-a-config-up-to-date), which also writes a side's file in place.
-- **A path given must exist** (wink, 2026-08-21, confirmed 2026-12-14 at 0.87.5).
-  `check config --file nosuch.md` says "not found, skipping" and passes with 0 problems, and
-  `config --file nosuch.md` prints the whole schema under that name, so a mistyped path checks
-  clean. The skip is right for a side the workspace lacks and wrong for a path the user typed,
-  which is an error.
-  - `--file` takes a directory too, `.agent-session` or `../iiac-perf`, resolved to that side's
-    config file by `config_md::vc_config_path`. Today it fails with "Is a directory".
-- **`--toml` of a file prints what its fences hold** (iiac-perf + agent, 2026-08-12). Nothing
+    each, and the opening line goes to stderr or is left out of what is written.
+- **A path given must exist** (wink, 2026-08-21, confirmed 2026-12-14 at 0.87.5). Done for `config
+  check`, `config current`, and `config merge` by **feat: breaking config changes**, a missing path a
+  finding or an error.
+  - A path that is a directory, `.agent-session` or `../iiac-perf`, resolved to that side's config
+    file by `config_md::vc_config_path`. Today it fails with "Is a directory".
+- **`--toml` of a file prints what its fences hold** (iiac-perf + agent, 2026-08-12). Done as
+  `config current -k toml` by **feat: breaking config changes**. Nothing
   answers "what do these fences concatenate to?", the question a parse error raises. The `md_fence`
   filter runs over the file and its result is printed verbatim, blanks included, so a line number in
   an error is the source's. It is one file's text before any parse, where `--toml` above is the
@@ -4929,6 +4990,20 @@ defaults and the project's `Cargo.toml`, the project winning, since its lists ar
   validation gates its Land pins its lists in `Cargo.toml`.
 - It is xtask's file, not vc-x1's config, since xtask runs where vc-x1 is not.
 
+### feat: a passive merge can comment out keys set to their default
+
+(wink + agent, 2026-12-16) A config written with active defaults sets nearly every key, so after
+`config.defaults` is made `passive` a `config merge` keeps every one set, since it keeps all a file
+sets, and the file follows vc-x1's defaults again only when each line is commented by hand, from
+`config show`'s default file in the three-way view. Found trying **feat: breaking config changes**'s
+passive mode on this workspace.
+
+- An option on `merge` and `show`, its name open (wink proposed `--override default|master`, and
+  `--unpin-defaults` or a third mode, `--defaults passive-strict`, were weighed), under which a
+  passive merge writes a key the file sets to exactly its current default commented, as if unset.
+- A key set to any other value stays set, a choice. The cost: a key set to its default on purpose is
+  commented too, which the option says it accepts.
+
 ## Ideas
 
 Items not yet solid enough for `## Todo` (or surfaced during close-out / end-of-day before they are
@@ -5021,19 +5096,20 @@ collapses to an index into the session.
 
 (wink, 2026-09-04) `[repos]` values resolve against the config file's own directory, which is why
 the two sides' blocks must differ in every entry, and why a `.vc-config.md` copied between repos
-carries values that are wrong in its new home. Define `workspace` as the offset from a config to
-the workspace root and anchor `[repos] work` and `[repos] agent` to that instead, so the table is
-shareable and only the one `workspace` line is per-clone. It also collapses two rules into one:
-root-finding (the nearest config's `[repos] work`) and side detection (the entry resolving to its
-own directory) are separate traversals over the same three values today, and four defects in
+carries values that are wrong in its new home. Define `workspace` as the offset from a config to the
+workspace root and anchor `[repos] work-dir` and `[repos] agent-dir` to that instead, so the table
+is shareable and only the one `workspace` line is per-clone. It also collapses two rules into one:
+root-finding (the nearest config's `[repos] work-dir`) and side detection (the entry resolving to
+its own directory) are separate traversals over the same three values today, and four defects in
 **agent-files(proposal): v0.2.2** came from prose describing that pair and confusing it.
 
 - `workspace` must be readable with no other knowledge, since it is what tells a reader which side
-  it is on, so it cannot depend on side detection. We think that means it replaces `[repos] work`
-  rather than sitting beside it, keeping both being a way to keep both rules under new names.
-- Ship it with a `[repos] work` fallback as a migration window, converting all three family repos
-  in the same cycle, and delete the fallback in a second one. A fallback left standing makes three
-  rules where there were two, which is the surface the change exists to shrink.
+  it is on, so it cannot depend on side detection. We think that means it replaces
+  `[repos] work-dir` rather than sitting beside it, keeping both being a way to keep both rules
+  under new names.
+- Ship it with a `[repos] work-dir` fallback as a migration window, converting all three family
+  repos in the same cycle, and delete the fallback in a second one. A fallback left standing makes
+  three rules where there were two, which is the surface the change exists to shrink.
 - The gain is not identical configs: a file has to know where it sits, so one line always differs.
   The gain is that it is one named line and the rest of the table is shared.
 - Related: `orepo:`, [Cross-repo linking](agent-data/jj.md#cross-repo-linking-ochid-trailers). An anchored `[repos]` would let a
@@ -5044,201 +5120,541 @@ own directory) are separate traversals over the same three values today, and fou
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### fix: what adopting v0.3.3 found
+### feat: breaking config changes
 
 #### Problem
 
-(t1, 2026-12-13, `m-17-1` and `m-17-2`, io-uring-x1, 2026-12-14, `m-17-4`, and wink + agent,
-2026-12-13) Adopting agent-files v0.3.3 and `vc-x1` 0.87.5 in two projects showed six small faults,
-none of which stopped an adoption:
-
-- A config key set twice is taken in silence, the last one winning.
-- The agent-files tell an adopter to title the cycle `agent-files(adoption): v0.3.3`, which is no
-  Conventional Commit, its type hyphenated and its scope no part of the project, so the title check
-  warns on it.
-- A push the remote refuses ends in Rust's debug form, naming neither the remote nor the cause.
-- `validate fast` passes without running a library's unit tests.
-- `agent-files size` drops the only earlier count when its table has one column.
-- The agent-files need a `vc-x1` new enough, 0.87.5 for v0.3.3, and do not say so.
+A config that predates a change to vc-x1 is brought up to date by hand, from what `vc-x1 check
+config` reports or the model says, and the family's four members' configs hold 2 to 9 problems
+each (2026-12-12). Two breaking changes are wanted besides, `[family]` leaving the config and the
+`repos` keys renamed, and each would be a third and fourth round of hand edits in every member. Two
+smaller config faults sit beside them: nothing checks `[remote] agent-repo`, and `agent-files diff`
+and `copy` take as flags the directory they cannot run without, while their help shows it as an
+operand.
 
 #### Solution
 
-Each fault is fixed where it is, a rung each, the code first and the agent-files last:
+One cycle carries the breaking changes, so each member updates once, against one version, by hand,
+from what `config check` reports and `config merge` prints.
 
-- A config key set twice is refused by every command, `check config` reporting every repeat in
-  both configs, and the message says to keep one.
-- A refused push names the bookmark, the remote and its URL, the remote's reason and its own words,
-  and the likely cause.
-- `validate fast` runs `--lib` where a package has a library, xtask 0.4.2.
-- `agent-files size` grows a table to three columns before it slides, and starts the table, and
-  the notes file, when there is none.
-- The set is v0.3.4. It names the `vc-x1` it needs, 0.87.5 or later, titles its own cycles
-  `chore(agent-files): adopt vX.Y.Z` and `chore(agent-files): propose vX.Y.Z`, and drops
-  project-declared types, the six common types being suggested.
+- `config` is a noun and its verbs, `config current` printing the files, `config default` a config
+  at its defaults, `config merge` a config over them, `config show` all three, and `config check`
+  from `check config`, the old names gone.
+- `config check` compares the agent-repo's URL, as `clone` makes it, with the agent-repo's
+  `origin`.
+- `[family]` leaves the config, the schema, and the code that reads it, and `agent-files diff` and
+  `copy` then take both directories as positionals every run, `--from` and `--to` gone.
+- Every config vc-x1 writes ends with a `## History` section, compiled into the binary, that says
+  what each version added, renamed, or removed, and `config check` names the command that prints it.
+- `repos.work` and `repos.agent` become `repos.work-dir` and `repos.agent-dir`, and the old names
+  are still read, with a warning, for 10 minor versions or a year, whichever is longer. A
+  `[workspace]` config, the form before 0.76.0, is read the same way, as `[repos]`.
+- A table vc-x1 does not know is reported, as a key is, and `vc-x1-template`, which no adopter
+  starts from, is gone from the code and docs.
+- Beside the cycle's subject: a second bookmark on a descendant of a cycle's last commit no longer
+  makes vc-x1 count no commits in the cycle, found setting work aside at the end.
 
 #### Acceptance check
 
-With the cycle's dev build, and workspaces made under `tmp/` where one is needed:
+- A copy of a family member's stale config, updated by hand from `config check` and `config merge`
+  alone, with no other document read, leaves `config check` reporting no problem.
+- A workspace whose two configs use `repos.work` and `repos.agent` runs every command, `clone` of it
+  included, with one warning a file naming the new keys, and `config check` reports each old name.
+- A config with `[family]` gets unknown-key findings and a line naming the command that prints the
+  history.
+- `vc-x1 agent-files diff ../<adopter> .` and `copy ../<adopter> .` run as their help shows, and
+  one operand or `--from` is clap's error.
+- `config current`, `config default`, `config merge`, and `config check` run, and `vc-x1 check
+  config` and a bare `vc-x1 config` are clap's error.
+- `config check` in a scratch workspace whose agent-repo `origin` differs from the URL `clone`
+  would make reports it, and the vc-x1 workspace reports nothing.
 
-- A `.vc-config.md` holding a key twice, in one fence and in two fences of one table, is refused by
-  `check config` and by `status`, the key and both lines named. This repo's two configs still load.
-- `cycle plan start "chore(agent-files): adopt v0.3.4"`, the title the README's adoption steps give,
-  gives no warning, and the old `agent-files(adoption): v0.3.4` still does.
-- A push to a local bare repo made read-only names the bookmark, the remote, its path, and the
-  likely cause, with no `GitRefNameBuf` in it.
-- `cargo xtask validate list` shows `--lib` in the fast level in a workspace with a library, and
-  shows the level unchanged here, where there is none.
-- `agent-files size --no-dry-run` with no notes file creates one with a one-column table, which
-  grows to three columns and then slides.
-- `AGENTS.md > Acquaint` names the `vc-x1` the set needs, and the set is v0.3.4.
-- `cargo xtask validate full` passes, in dev and in release.
+Passed, each of the six, at the closing (2026-12-18), by `vc-x1-dev 0.87.7-10`, in a scratch copy of
+io-uring-x1, whose two configs used `repos.work` and `repos.agent` and held `[family]`:
 
-Result (2026-12-14), with `vc-x1-dev` 0.87.6 in workspaces under `tmp/accept/`: each item passed.
-The size item was reworded at the closing, the rung having changed it to three columns and to a
-file created. One finding, older than the cycle: a title with a scope makes a bookmark with the
-parentheses dropped and no dash, `choreagent-files-adopt-v034`, filed as
-**fix: a cycle's bookmark name keeps its scope apart**.
+- `config check` there reported 17 problems, each old name, `[family]` as an unknown table, and the
+  line naming the command that prints the history. Each config replaced by what `config merge`
+  wrote, `-s a` for the agent's, `config check -s b` reported none.
+- `status` and `sync --dry-run` ran there with the old names, one warning a file, and `clone` by the
+  fixture test `clone_reads_old_key_names`.
+- `agent-files diff` and `copy` ran with two operands, `diff` exiting 1 as it does when files
+  differ, and one operand or `--from` was clap's error.
+- The config verbs ran, `check config` and a bare `config` clap's errors.
+- `[remote] agent-repo` set to a wrong name there was reported, with both URLs, and `config check
+  -s all` in this workspace reported no problem.
 
 #### Deliberation
 
-- The sixth fault is in the cycle: it was its own Todo, **feat: the agent-files name the vc-x1 they
-  need**. The fast level's fix changes `xtask/`, which each project copies again, so a set that
-  changes with it is one update for them and not two. iiac-perf and zc-ring-x1 have not adopted
-  v0.3.3 and may go straight to v0.3.4.
-- A key set twice is refused by every command, not by `check config` alone, wink's choice at the
-  plan's review, as the more consistent. TOML refuses it, every read goes through one parser, and a
-  warning would be on every command's output. The cost: a config that works today with a key twice
-  stops every command until a line is deleted, the message saying which.
-- The agent compares the versions, not `vc-x1`. A check in the tool cannot reach someone running a
-  `vc-x1` from before the check, who is the one to tell, and acquaint already runs `vc-x1 -V`. A
-  check in the tool is a later Todo if the words turn out not to be enough.
-- The version the set needs rises only when a rule comes to need something newer, and not with each
-  release. Nothing in this cycle raises it, so it stays 0.87.5.
-- The set's version is bumped by the rung that changes it, and is bare at the closing. The opening
-  leaves it at v0.3.3, whose text it still is.
-- The title check stays as it is. A rung, **fix: the title check admits a hyphenated type**, let a
-  type hold a hyphen and was dropped uncommitted (wink, 2026-12-14): the check was right and the
-  title wrong, so the fix is the title's, in the agent-files rung. With it went the rung owed for
-  touching `src/cycle.rs`, its comments' semicolons, which the next cycle to touch that file owes.
-- The fast level's default holds `--lib`, and xtask drops it where no package has a library, since
-  Cargo refuses the flag there. So `defaults.toml` shows the whole list to whoever copies it.
+- **Bundled**: the five Todo entries are one cycle (wink, 2026-12-15).
+  - The breaking ones ask for it: `[family]` leaves and the keys are renamed in one version, so a
+    member updates once and not twice.
+  - The check and the positionals touch the same code, `check config` and the `agent-files`
+    directory fallback that `family.template` feeds, and ride along cheaply.
+  - Left out: **Every command finds the repos from the configs, and none assumes nesting** and
+    **feat: a workspace is restored from its agent-repo**, which are commands' behaviour, not the
+    config's shape.
+  - Cost: a long ladder. The split, if it grows, is after the positionals rung, landing the first
+    five rungs alone.
+- **The config rename**: `config current`, `default`, `merge`, and `check` are a rung of this cycle, taken from **A
+  command is a noun and its verbs**, the rest of which stays in `## Todo` (wink, 2026-12-15).
+  - The fix-its and docs this cycle writes name the new names from the start.
+  - Cost: a breaking rename of two commands on top of the config's, so users relearn once.
+- **Version**: 0.87.7, a patch bump though the cycle breaks configs (wink, 2026-12-15).
+- **Title**: `feat: breaking config changes`, the breaking changes being what a member must act on
+  (wink, 2026-12-15).
+- **No `config update`**: the plan had a command that applied each change, driven by a history in the
+  schema. It is dropped (wink, 2026-12-17), as too much for the few configs there are: `config
+  check` says what is unknown, `config merge` prints the updated file, and a History section says
+  why.
+  - The History is in the config itself and not only in `vc-config.md`, since a user may have the
+    binary and no clone, or no network.
+  - It may grow burdensome, at a few lines a version in every config, and can change then.
+- **An old config still works** (wink, 2026-12-17): the plan refused the old `repos` keys with a
+  fix-it, as `repos.bot` was at 0.80.0. Someone who installs only the latest vc-x1 would then have a
+  workspace where nothing runs, and a `clone` that stops halfway.
+  - A command that renames the keys in the file was weighed, and is `config update` again. Reading
+    the old names needs no command and changes no file.
+  - The loader gives an old name's value to the new one, so no other code knows the old names.
+  - How far back is wink's: 10 minors or a year, whichever reaches further. The rule is in
+    `agent-data/code.md`, **vc-x1's config compatibility**.
+- **The agent-files change**: `AGENTS.md`, `agent-data/jj.md`, `agent-data/versioning.md`, and
+  `agent-data/code.md` name what changes, so the cycle edits them locally. We think the
+  agent-files version is bumped by the proposal cycle that carries them to adopters, not here.
 
 #### Rungs
 
 The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
 
-##### fix: what adopting v0.3.3 found (opening)
+##### feat: breaking config changes (opening)
 
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and two
-Todo entries moved into this block.
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+five Todo entries moved into this block.
 
-##### fix: a config key set twice is refused
+##### feat: the config verbs
 
-(t1) `col-width = 68` and then `col-width = 50` under `[agent-session]` gives 50 with nothing said,
-and `check config` finds 0 problems. `toml_parse` in `src/toml_simple.rs` inserts each key into a
-map and returns no error. It returns one, naming the key and both lines, for a key twice in one
-fence or in two fences of one table, and every reader of a config reports it.
+`config` becomes a noun and its verbs: `config current` prints the config files, `config default` a
+config at its defaults, `config merge` a config's values over them, and `config check` is `check
+config`, each old name clap's error, `vc-x1 config` among them, the rule since **chore: retirements,
+help, and code spans**. Every doc naming them changes with them, `vc-config.md` among them, which
+still names `config --validate`, and `check --help` stops listing `config`. From **A command is a
+noun and its verbs**, its `config show|check` bullet.
 
-- The lines are the document's own, since the fences are extracted with the line count kept, and the
-  message starts with the file's path, as an unclosed fence's does.
-- The search for the workspace root already stops at a config that does not load and leaves the
-  error to the command, so a repeated key cannot turn a dual workspace into a plain repo.
-- `init --adopt` edits a config and reads it back, restoring one that reads wrong. An edit that sets
-  a key twice now fails to load, and that is restored too rather than left on disk.
-- Every repeated key is reported, not the first alone, and one set three times is one message.
-  `check config` goes on past them to its other checks and to the agent-repo's config, where a first
-  form stopped at the work-repo's, found when wink ran it on t1. The agreement of the two configs is
-  the one check that waits for both to load.
-- The user's `~/.config/vc-x1/config.toml` goes through the same parser, so it is refused alike.
+- `config` is a group, `ConfigGroupArgs` in `src/config_cmd.rs`, `current` in
+  `src/config_cmd/current.rs`, and `check`'s code stays in `src/check/config.rs`, only its variant
+  moving out of `check`.
+- `current`, `default`, and `merge` each print a whole file, so any diff tool compares two of them,
+  wink's call (2026-12-16): `meld <(vc-x1 config current) <(vc-x1 config merge)` shows what a config
+  leaves at its default, and the merged file is one to take entries from. `default` is `merge` with
+  the config absent, one function, `render_merged`, so the two cannot drift, and a config that does
+  not exist merges to the defaults.
+  - `default` sets each key that has a default to it and shows one with none at its example,
+    commented, so a required key with no default, `repos.work`, is commented: a merge never invents
+    a value. A repo's config is in markdown, the entries `init` writes, and the user config in TOML,
+    a `<placeholder>` table's header commented, since it is no TOML key.
+  - `merge` keeps every key the config sets: one it may not hold under `# not one of this config's
+    keys`, in its table, or in a table of its own after the rest, a key in no table before every
+    table, and a dynamic key's instance, `[repo.category] rust`, as it is. A path merges that file,
+    `-s` saying which config it is. A key with no default lists its example whether it is set or
+    not, so a merge keeps the `- example:` line a set key's entry has, wink's call (2026-12-16), in
+    every entry, `init`'s config and the model among them.
+  - Tried and replaced within the rung, a first `show`, printing the files, now `current`, and
+    `schema`, which listed a config's keys at sample values, `-k md|toml|schema` its form, `schema`
+    being `vc-config.md`'s definitions rebuilt, `--list` numbering the keys and `[KEY]...` picking
+    them. Too many forms for what one file and a diff tool show, wink's call (2026-12-16). Before
+    that, `-k work|agent|user|all`, which read "kind" as which config where wink meant the form, and
+    `--user` and `--all` flags beside `-s`, two flags answering the one question `-s` does.
+- `config show` shows a config three ways, `current`, `merge`, and `default`, in that order, wink's
+  call (2026-12-16): alone under a heading each, with `-o DIR` a file each, `work.current.md`,
+  `work.merge.md`, and `work.default.md`, for `meld`'s three-way view, whose middle is the file to
+  edit into the new config. A config with no file has no current and no merge, its default alone.
+  Named `show`, which no release carried, rather than `export`, since it prints too, or
+  `show-all`, whose `all` is `-s all`'s, and settable by `config.show.scope`.
+- `init` writes the merge of its own keys over the defaults, and `vc-config-model.md` is `config
+  default -s work`'s file, one renderer for `init`, the model, `default`, and `merge`, wink's call
+  (2026-12-16): every key with a default set, so the user, not vc-x1's maintainer, owns the
+  defaults, a changed default reaching a config by `config show`'s three-way diff, not silently.
+  Weighed: defaults commented, as `init` wrote them, which follows vc-x1 but loses that control.
+- `config.defaults = "active" | "passive"`, and `--defaults` on `init`, `default`, `merge`, and
+  `show`, choose how a key the config does not set is written, set to its default or commented at
+  it, wink's call (2026-12-16). A key the config sets stays set in either, so passive keeps a value
+  chosen by hand, and `merge --keep-unset`, considered for passive users, is not needed. The flag
+  wins, then the work config, then the user config, then `active`. The test fixtures write passive,
+  a minimal config the tests add keys to.
+- Each generated config's intro says a set key is the file's own value, a commented one vc-x1's
+  default, and what `config.defaults` chooses, and the model's lead names `config default`.
+- `-o PATH` writes in place of stdout on `current`, `default`, `merge`, and `show`, wink's call
+  (2026-12-16): one config to PATH, or to its own name when PATH is a directory or ends in `/`, and
+  several to a directory, made when missing, a file each, `work.md`, `agent.md`, and `user.toml`, so
+  `meld tmp/current tmp/merge` compares every config at once. With `-o` `default` and `merge` take
+  `both` and `all`. A file that exists takes `--force`, a config's own file is never written, and
+  nothing is written until every target is checked. A flag, not a positional, since `merge`'s
+  positional is its input, and a directory of fixed names, not a base name, since two base names'
+  files are no pair to a directory compare.
+- `current` prints the file asked for and nothing else, wink's call (2026-12-15): a `show` that was
+  given a file printed the schema for one, never the file. One file prints bare, so the output is
+  the file, and several each under a heading. `-k toml` prints what a `.md` config's `toml` fences
+  hold, every other line blank, so a parse error's line number is the file's, from **vc-x1 config
+  and init write a simple config**, its `--toml` of a file bullet, and `-k md`, the default, the
+  file as written.
+- A bare `config` prints the group's help and exits non-zero, and `check config` is clap's
+  unrecognized subcommand, each pinned by a test.
+- `config check` reports each file under a heading, its label and path, its findings and its counts
+  indented under it, the problems first, and ends with `config check summary:`, the problems first
+  there too, a run with problems exiting non-zero with no `error:` line after it. A `warn:` whose
+  message leads with spaces is indented with them, a rule of the logger's. From wink's hand test
+  (2026-12-15): a run over both sides said "2 file(s)" and named neither. The agent side's label is
+  `agent config`, not `bot config`.
+- `--file` is gone, clap's error, the path a positional, wink's call (2026-12-15): `config current
+  [PATH]...` and `config check [PATH]...`, any number, and `config merge [PATH]`. A path given that
+  is not there is an error or a finding, where a side's absent file stays a skip, since `config
+  check agent` now reads `agent` as a path.
+- `-s` says where, on every `config` verb, wink's call (2026-12-15): `work`, `agent`, `both`,
+  `user`, or `all`, or `w`, `a`, `b`, or `u`, `all` being all three, so the user config is reached by no
+  path, which a user had to know. `user` and `all` are the `config` verbs' alone, every other
+  command's `-s` naming repos. `default` and `merge` print one file to stdout, so without `-o` their
+  scope names one config, `both` and `all` an error.
+- `config check -s user` holds the user config to the user home's keys, and a missing user config is
+  a note, as a repo's absent file is.
+- Each verb defaults to the work config, settable by its own key, `config.current.scope`,
+  `config.default.scope`, `config.merge.scope`, `config.show.scope`, and `config.check.scope`, any
+  config scope, in the work config or the user config, the work config's winning, wink's call
+  (2026-12-15). Weighed and set aside: built-in defaults that differ by verb, an exception with no
+  rule behind it, a plural `configs` noun meaning both sides, a second spelling of `-s b` one typo
+  from checking less, and one `config.scope` for every verb, which could not let them differ. A bare
+  `config check` now covers the work config alone, the per-file report naming what it read, and `b`
+  or `all` in `config.check.scope` widens it.
+- The README's sections are `config current`, `config default`, `config merge`, `config show`, and
+  `config check`, and every current mention is renamed: the code's messages and comments, the tests,
+  the config intro `init` renders and the three configs holding it, `vc-config.md`'s stale `config
+  --validate`, the `none` starter's `tasks.md`, the backlog, and the agent-files' `cycle-model.md`,
+  `rationale.md`, and `hooks.sh`. Frozen history, the design notes, and the record text moved into
+  this block keep the old names.
+- Retitled from `refactor:`, its behaviour changed, and then from `feat: config show and config
+  check`, once the verbs became `current`, `default`, `merge`, `show`, and `check`.
 
-##### fix: a refused push says what was refused
+##### fix: the schema declares default.local-remotes
 
-(t1, and `wt5`, 2026-11-03) The message prints the push's two lists of refused refs as Rust has
-them, in two places in `src/jj/session.rs`, where a bookmark is pushed and where one is deleted on
-the remote. One function now writes the error message for both. The message names the bookmark, the
-remote with its URL, and the reason the remote gave. For "unpacker error" it adds that the remote
-could not write the objects, and, when the remote is a path as it was in `wt5`, that permissions or
-a sandbox is the likely cause. When the remote's bookmark has moved since the last fetch, the
-message says that and to run `vc-x1 sync` first.
+`init --local-remotes` and `repo delete` read the user config's `[default] local-remotes`
+(`src/config.rs`), and `vc-config.md` has no section for it, so `config check --file
+~/.config/vc-x1/config.toml` reports it unknown, from wink's hand test (2026-12-15). Its section is
+written, home `user`, no default, and a test holds every key the loader reads to a section, so a key
+cannot be read without being declared.
 
-- What the remote itself says follows the reason, a `remote:` line each, since a hook's or a host's
-  own words are the real reason, and until now they showed only at `-v`.
-- A hosted remote is named by its canonical URL, so a token in the URL is never printed, and the
-  likely cause is given for a remote on this machine alone.
-- A read-only remote says "unpacker error" and nothing more, git's fuller words on it not reaching
-  `jj-lib`'s callback, so the cause is our guess and the message says "likely".
+- `default.local-remotes` has its section in `vc-config.md`, home `user`, no default, its example
+  `~/local-remotes`, read by `init --local-remotes` and `repo delete`.
+- `every_key_the_loader_reads_is_declared` reads `load_from`'s own source for each key it reads by
+  name and holds it to a section whose homes include the user config. Without the section it fails,
+  naming the key. The `repo.*` and `account.*` keys, read by prefix, are dynamic sections already.
 
-##### fix: validate fast runs a library's tests
+##### feat: config check checks the agent-repo remote
 
-(io-uring-x1) The level's default is `cargo test --bins`, so a workspace whose code is in its
-library passes with one test of nine run. The default becomes `cargo test --lib --bins`, `--lib`
-left out when no package of the workspace has a library, read from `cargo metadata` as the smoke
-test's target is. xtask's version is raised, and its README and the two files naming the default
-follow.
+`config check` answers whether `clone` would find this workspace's agent-repo. From the Todo
+**feat: check config compares agent-repo with its origin**:
 
-- The library must be a default member's, the packages a plain `cargo test` selects. Cargo refuses
-  `--lib` when none of those has one, whatever the other members have, and accepts it when any does.
-- `--lib` is left out of the default alone. A list a workspace gives runs as it is written.
-- xtask is 0.4.2. Here nothing changes, neither package having a library. io-uring-x1 sets this same
-  list by hand, so it can delete its setting once it copies 0.4.2.
+(wink, 2026-12-12) `[remote] agent-repo` is what `clone` finds the agent-repo by, and nothing checks
+it, so a wrong one is found on another machine, when a clone fails. `check config` answers whether
+`clone` would find this workspace's agent-repo.
 
-##### fix: agent-files size keeps the last count
+- It makes the URL as `clone` does, from the work-repo's `origin` and the key, or the name derived
+  from `repos.agent` without one, and compares it with the agent-repo's `origin`. So it finds an
+  agent-repo under another owner or host too, and tests the derived name.
+- The https and ssh forms of one repo are equal, as `canonical_repo_url` has them.
+- Nothing is compared when the agent-repo is absent or either repo has no `origin`.
+- The eleven workspaces on wink's machine were compared by hand on 2026-12-12. All agree but the
+  template, whose agent-repo is absent.
 
-(io-uring-x1) `slide` in `src/agent_files/size.rs` drops a column for each it adds, so a table that
-starts with one never holds two and has nothing to compare with. It drops one only when three or
-more are there, and the report says when none was dropped.
+- `config check`'s work-side file check makes the URL by `clone`'s own `url::agent_url` and
+  `url::derive_agent_repo`, and compares it with the agent-repo's `origin`, read by
+  `jj::remote_url`. A mismatch is a finding naming the URL `clone` would fetch, the name and where
+  it came from, and the `origin`. A name that cannot be derived is a finding too.
+- Hosted URLs are compared by `canonical_repo_url`, and local paths, the fixtures' and
+  `init --local-remotes`', as written, a trailing `/` aside.
+- `agent_remote_mismatch` is the comparison apart from the reads, tested case by case, and a dual
+  fixture checks the reads: its origins agree, a moved agent `origin` is one finding, and a removed
+  one is not compared.
 
-- A table now grows to three columns, the width this project's has, and then slides. A wider one
-  is still an edit to the file by hand, and keeps its width.
-- With no notes file, `--no-dry-run` creates one, a heading and a one-column table, and a notes
-  file with no table gets one at its end, so a new project's table starts by itself. The
-  `## Counts` table stays a hand's work. A run with no table now needs the label too.
-- `refresh`, the same version counted again, used `slide`'s drop to remove an empty column it added.
-  Both now say how many old columns they keep, so a lone column counted again stays one.
-- The README said `custom.md` is counted, untrue since **fix: two refusals read right, size skips
-  custom.md**, and its sample output was of an older form. Both are corrected.
+##### feat: the family leaves the committed config
 
-##### docs: the agent-files name the vc-x1 they need
+`[family]` leaves the committed config, and nothing in vc-x1 reads a family. From the Todo **The
+family leaves the committed config**:
 
-v0.3.3 needs `vc-x1` 0.87.5 or later, an older one writing a cycle's bookends in the bare form and
-refusing a ladder in the new one, and only the proposal's message says so. Acquaint's Tools step
-names the lowest `vc-x1` the set works with, and the agent reports an older one. `rationale.md` says
-why, with when the number rises, `CONTRIBUTING.md > ## Agents` names v0.3.4, and the README's
-Updating other repos says where the number is.
+(wink + agent, 2026-10-17) `.vc-config.md`'s `[family]` table names this repo's member name and two
+sibling paths, `template` and `messages`, which hold only where the repos sit on this machine, and
+`agent-files diff` and `copy` fall back to `family.template`. With the family local, its shared
+`custom.md` layer tells the agent where the template and the messages repo are, and the tool needs
+no family at all.
 
-- `agent-data/code.md` names the Todo **A command is a noun and its verbs** by the title it had
-  until this cycle, and follows it.
-- The set's own titles become `chore(agent-files): adopt vX.Y.Z` and
-  `chore(agent-files): propose vX.Y.Z` (wink, 2026-12-14). The type is a standard one, the scope the
-  part of the project changed, and the description says what was done, so nothing is declared. Types
-  of our own, `adoption` and `proposal` or `adopt` and `propose`, were weighed and left.
-  - `prose.md` drops the `agent-files` type with its two scopes, and gives the search,
-    `chore(agent-files): `. Whether **Project-declared types** stays for a project's own use, with
-    nothing in the set declaring one, is settled in the rung. The README's adoption steps use the
-    new title.
-  - Published titles keep their form, so `prose.md` gives the old search for those.
-  - The Todo **Commit titles carry no scope, the declared types aside** rests on the old form, and
-    is reworded with it.
+- `[family]` leaves `.vc-config.md`, `vc-config.md`, and the schema, and the code reading it goes,
+  `agent-files diff` and `copy` taking their directory from the argument or `[agent-files.*] dir`.
+- `vc-x1 agent-files` stops treating `custom.md` as part of the set, as v0.3.0's text does: `size`
+  counts it when present, a local file in the set's total, and `diff` and `copy` compare and copy
+  it under `-c` and `agent-files.diff.custom`.
+- The entries that find the messages repo through `[family] messages`, [sync fetches the messages
+  repo too](#sync-fetches-the-messages-repo-too) and [feat: vc-x1 msg, the messages protocol as
+  code](#feat-vc-x1-msg-the-messages-protocol-as-code), are revisited, since that key goes.
+- The family itself moves to `../vc-x1-family`, its own repo beside the members, outside this one.
+- The cycle **feat: the family directory** (2026-10-16) moved the family into vc-x1 as `family/`,
+  the opposite direction, and its bookmark was abandoned unlanded (2026-10-17). Its two unrelated
+  changes, the touched files' prose losing its semicolons and `[validate] fast` becoming
+  `cargo test --bins`, are redone when wanted.
+- In the same version as the cycle's other breaking changes, so a member updates once (wink + agent,
+  2026-12-12). What reads the table today:
+  `agent-files diff` and `copy` for `template`, and a "kept" note of `repo rename` for `member`,
+  whose section names an `agent-data/messaging.md` that is gone. `messages` is in no schema.
 
-What was done:
+- `family.member` and `family.template` leave `vc-config.md`, so the schema and the model hold no
+  `[family]`, and the work config's table goes.
+- `agent-files diff` and `copy` take their directory from the operand or `[agent-files.*] dir`, the
+  `family.template` fallback gone, and with neither the error names the key.
+- A config still holding `[family]` gets an unknown-key finding for each key, as any key the schema
+  does not hold does, and no retired-table entry, the history in **feat: a config carries its
+  history** being where a removal is recorded (wink, 2026-12-16). No template is
+  built in, a copy of the set being any adopter's, so the README's config tables keep no `[family]`
+  bullet.
+- `repo rename` no longer lists the family's name for the workspace as kept.
+- `custom.md` is already outside the set, as the second bullet asks, since v0.3.0: `size` leaves it
+  out, and `diff` and `copy` take it under `-c` and `agent-files.*.custom`. We think `size`
+  counting it, the bullet's "a local file in the set's total", is not wanted, and it is left as is.
+- The family's move to `../vc-x1-family` is done outside this repo, and the two entries naming
+  `[family] messages` now say where the messages repo is found instead.
+- A config that still holds `[family]` is read as before and not refused, its keys being unused.
 
-- Acquaint's Tools step says the set needs `vc-x1` 0.87.5 or later and has an older one reported,
-  and `rationale.md > Acquaint` says why and when the number rises. A `vc-x1` version there is a
-  requirement, not a record, so the rule on versions in prose does not bar it.
-- `prose.md`'s **Project-declared types** is gone, not kept for a project's own use: the set
-  declared the only one, and vc-x1's title check checks the shape alone, so it promised a check
-  the tool did not make. The six common types are suggested, the text now says the check takes any
-  lowercase type, and **The set's own titles** takes the section's place, with the new search and
-  the old one for published titles. `versioning.md` links there.
-- The set's version is `v0.3.4-5`, bare at the closing, and `CONTRIBUTING.md > ## Agents` names
-  `v0.3.4` and what it changes.
-- The Todo is now **Commit titles carry no scope, the set's own aside**, since the set's titles
-  keep a scope to collect their thread.
+##### feat: report unknown tables
 
-##### fix: what adopting v0.3.3 found (closing)
+`config check` reads a config as a flat list of keys, so a table header with no key under it, all
+its keys commented, is never seen, and a typo such as `[agent-sesion]` passes until a key is
+uncommented (wink, 2026-12-16).
 
-Closing out the cycle: the acceptance check run and recorded, the set's version made bare, v0.3.4,
-the solution written as done, and the size row added. The finding is a Todo.
+- The reader keeps each fence's table headers, and `config check` reports a header no schema key
+  is under as `unknown table [name]`, one finding, a dynamic table's placeholder matching any
+  segment, `[account.<name>.repo]` for one.
+- A table whose keys are already unknown is not reported twice.
+
+- `toml_simple::toml_tables` lists a file's table headers as `toml_parse_all` reads them, a
+  commented header and a `[` inside a multi-line array being none, and `config_md::load_file_tables`
+  reads them from a config's fences.
+- `config check` reports a header as `unknown table [name]` when no key the file sets is under it
+  and no schema key for that side is, a `<placeholder>` segment matching any one, so an empty known
+  table, `[xtask]` with its keys commented, is fine, and a work-side table on the agent side is
+  unknown there.
+- Every config the tests and this workspace hold passes as before, the user config included.
+
+##### feat: vc-x1-template is removed
+
+`vc-x1-template` is no template the tool knows, only a copy of the set wink kept, and vc-x1 still
+names it: the README's `agent-files` examples and config example, `agent-files.copy.dir`'s example
+in `vc-config.md` and so the model, and the `jj-tips.md` pointer under the README's further reading
+(wink, 2026-12-16).
+
+- The examples name an adopter's copy, `../iiac-perf`, and "the payload" goes from the
+  `agent-files` text.
+- `jj-tips.md`, the one thing the README reads from it, moves or its pointer goes.
+- The Todo entry **vc-dr-apply.sh applies vc-x1's rules to a dual workspace**'s "What it retires"
+  bullet is updated, its `[family] template` already gone.
+- Removing the repo itself, `../vc-x1-template` and its remote, is wink's, outside this repo.
+
+- The README's `agent-files` examples and config example, and `agent-files.copy.dir`'s example in
+  `vc-config.md` and so the model, name `../iiac-perf`, a peer's copy, and "the payload" is gone,
+  `copy --from . --to ../iiac-perf` sending this workspace's set to a peer.
+- `jj-tips.md` stays with the template and goes with it (wink, 2026-12-16): `agent-data/jj.md`
+  already holds its commands, its revset rules, and its trailers, and the jj docs and Steve
+  Klabnik's tutorial its walkthroughs. The one fact `jj.md` lacked, why `gitk --all` shows more
+  commits than `jj log`, `refs/jj/keep/*` holding each rewrite's old commit, opens its **Read a
+  change in gitk at full context** section.
+- The pointers go: `jj.md`'s **Revsets** named `jj-tips.md` "hosted once in the template
+  repository", against `AGENTS.md`'s "no template repository", and `code.md` named the template's
+  `CargoRust.toml`, and the README's further reading named it too.
+- `jj.md` and `code.md` change, a pointer each and one paragraph, kept local with no agent-files
+  version bump, a proposal not being needed for it.
+- The Plain English experiment is added (wink, 2026-12-16): a [Plain
+  English](agent-data/prose.md#plain-english) subsection under Prose form in `prose.md`, scoped to
+  file and doc comments, with six checks and the `table_known` comment as its before and after, its
+  why in `rationale.md`, and a clause on `AGENTS.md`'s Prose style line in the Rules index. An
+  experiment is local by **Changing the agent-files**, so no version bump, and **docs: plain
+  English becomes a rule** proposes it once it has been tried.
+- Three doc comments in `src/check/config.rs` from **feat: report unknown tables**, `table_known`,
+  the unknown-table bullet of `validate_file`, and `validate_reports_unknown_tables`, are rewritten
+  in plain English, the first trial of **docs: plain English becomes a rule**, filed
+  with **docs: convert the doc comments to plain English** (wink, 2026-12-16).
+
+##### fix: agent-files diff and copy take positionals
+
+`agent-files diff [A] [B]` and `copy [SRC] [DST]`, as their help already says, with
+`family.template` gone from the fallbacks. From the Todo **fix: agent-files diff and copy take their
+directories as positionals**:
+
+(wink + agent, 2026-12-15, after **feat: every required argument is a positional**.) `agent-files
+diff` and `copy` take their directories as `--from` and `--to`, and `--from` is required in fact:
+without it the config's `agent-files.{diff,copy}.dir`, else `family.template`, gives it, else the
+command errors. The cycle left it a flag since clap sees an `Option`. Their long help already
+describes operands, "With one operand it is SRC", `copy ../x` and `copy . ../x`, which the usage,
+`vc-x1 agent-files copy [OPTIONS]`, refuses, so the help and the code disagree today.
+
+- `copy [SRC] [DST]` and `diff [A] [B]`, optional positionals with the same fallbacks, one operand
+  being the source and the workspace the other, as the help says, in `src/agent_files/copy.rs` and
+  `src/agent_files/diff.rs`.
+- `--from` and `--to` go, an old name getting clap's error as since **chore: retirements, help, and
+  code spans**, and every doc and test naming them changes with them, `README.md` (7 places) and
+  `agent-data/versioning.md` (2) among them, the second a change to the agent-files. A closed
+  record or a `notes/agent-files-size.md` row that names them stays as written.
+- The rule it applies, a value whose absence is an error being required whatever its fallbacks, goes
+  into `agent-data/code.md`'s **vc-x1's command shape** with
+  [A command is a noun and its verbs](#a-command-is-a-noun-and-its-verbs)'s, so other commands with
+  a config-backed required value are found by the same sweep.
+
+- `diff A B` and `copy SRC DST` take both directories every run, `.` naming this one. A test run
+  from the directory above two repos, `diff io-uring-x1` with `[agent-files.diff] dir` in the user
+  config, showed what a default costs: that config is never read, and which side one operand fills
+  depends on whether there is a workspace around it. So the defaults went rather than growing a
+  rule, and the source-key ideas are the Todo **feat: agent-files names the copy a project follows**.
+- `--from`, `--to`, and `--no-custom` are clap's error, `--no-custom` having had only the config's
+  `custom` to override. The parse tests check one operand, two, a third, and each retired flag.
+- The four `agent-files.{diff,copy}.{dir,custom}` keys are gone from the schema, `.vc-config.md`,
+  and the model, with `config_at` and the resolvers that read them, so a config still holding them
+  gets unknown-key findings, as `[family]` does. `squash-push.yes` is the bad-bool test's key now.
+- The long help, `README.md`, `CONTRIBUTING.md`, and `agent-data/versioning.md` show the two-operand
+  forms, an adoption's copy and check being `copy <src> .` and `diff <src> .`.
+- The rule is in `agent-data/code.md`'s **vc-x1's command shape**: a value the command cannot run
+  without is a positional, even when a config key or the workspace can supply it, and a fallback is
+  added only when it is needed.
+
+##### feat: a config carries its history
+
+Planned as **feat: config update brings a config up to date**, and made smaller: a config says what
+changed, and is updated by hand. See **No `config update`** in the [Deliberation](#deliberation).
+
+- `vc-config.md` ends with `## History`, what each version added, renamed, or removed, from 0.80.0,
+  taken from the file's own commits. `build.rs` compiles its text in as `HISTORY`, and fails the
+  build when the section is missing, is empty, or holds a fence, which another config would read as
+  configuration.
+- Every config vc-x1 writes ends with it, `init`'s, `config default`'s, `config merge`'s, and
+  `config show`'s, in the user config as comments. This repo's `.vc-config.md` and the model have it.
+- `config check` counts the unknown keys and tables, and when there are any says that `config merge`
+  prints the history.
+- The retired tables, `[validate]`, `[build]`, `[install]`, and `[profile.*]`, are unknown keys like
+  any other, one finding per key where each table was one, and the history says what replaced them.
+- `README.md` gains **Bringing a config up to date**, the three commands in order.
+- The refusals in `src/legacy_vc_config.rs` stay, since a config they refuse names no repos and no
+  command can run on it.
+
+##### feat: the repos keys are work-dir and agent-dir
+
+The `repos` keys renamed. From the Todo **feat: the repos keys are work-dir and agent-dir**:
+
+(wink, 2026-09-02, 2026-09-21, wink + agent, 2026-12-12) `repos.agent` holds the agent-repo's
+directory, while `[remote] agent-repo` holds its name on the remote, and the flag that sets the
+directory is `--agent-dir`. A key's leaf is its flag's long name everywhere else. So `repos.agent`
+becomes `repos.agent-dir`, and `repos.work` becomes `repos.work-dir` with it.
+
+- Both, though `repos.work` has no flag: each is a directory, and `work` beside `agent-dir` reads as
+  two kinds of thing. Every config changes for the one, so the other costs little now and a second
+  breaking change later.
+- Directly after [feat: a config carries its history](#feat-a-config-carries-its-history), with a line
+  in the history, and landed before the family updates, so each member updates once and not twice
+  (wink, 2026-12-12).
+- Not breaking for a reader of an old config: the old names are read, with a warning. See **An old
+  config still works** in the [Deliberation](#deliberation).
+- One way: an older `vc-x1` reads no updated config, so each machine's is upgraded first.
+- `AGENTS.md` and `agent-data/jj.md` name `[repos] work` and `[repos] agent`, so the cycle changes
+  the agent-files, and a member's copy names the old keys until it adopts them.
+
+What changed:
+
+- The two keys are `repos.work-dir` and `repos.agent-dir` in the schema, in what `init` writes, in
+  what `repo rename` and adoption edit, and in this workspace's own two configs.
+- `src/config_renames.rs` is the table of renamed keys, the `bot` names of 0.80.0 among them, and
+  `load_file` applies it to every config it loads, the user's included. `reject_old_agent_keys`, and
+  its refusal, are gone.
+- A run warns once for each file, as it ends, since one run reads a config many times.
+- `config check` reports each old name with its new one and goes on to its other checks, and
+  `config merge` prints the value under the new name.
+- A key set under both names is refused, since either value may be the one meant.
+- `clone` gets the agent-repo of a work-repo whose config has old names, and `repo rename` edits a
+  path under whichever name the file has. `scripts/vc-dr-apply.sh` reads either.
+- The rule, and how long an old name is read, is in `agent-data/code.md`.
+- A `[workspace]` config, the form before 0.76.0, is read as `[repos]` the same way, its side known
+  from its `path`, or in 0.75.x from where its file is. `src/legacy_vc_config.rs`, which refused it,
+  is gone, with the fallbacks in `clone`, `symlink`, and the root search that read it there.
+- A renamed table whose keys are commented out, `[bot-session]`, is reported with its new name, not
+  as unknown.
+- The history gains 0.76.0, `[workspace]` to `[repos]`, and 0.80.6, `[agent-session]` leaving the
+  agent-repo's config.
+- Tried on the 119 configs under `~/data/prgs`, March to December 2026, by a read-only script,
+  which found the `[workspace]` gap, the commented-out table, and the history's two missing lines. A
+  general script and the record of the run are set aside in a local commit, named in Todo 1.
+- `AGENTS.md`, `agent-data/jj.md`, and `agent-data/rationale.md` name the new keys.
+
+##### fix: a bookmark on a child commit leaves the cycle's commits counted
+
+(wink + agent, 2026-12-18) The best finding of the config-corpus work at the end of **feat: breaking
+config changes**.
+
+What happened:
+
+- The cycle's bookmark, `feat-breaking-config-changes`, was on rung 9's commit. The cycle had 10
+  commits, the opening and rungs 1 to 9.
+- We made one more commit, a child of rung 9's commit, and put a second local bookmark on it,
+  `config-corpus`. Nothing else changed.
+- `cycle status` then printed "commits: 0 on the branch". `cycle ladder` printed no rung as
+  `(done)`. `cycle close` counts the commits the same way, so the cycle could not be closed.
+
+Why:
+
+- vc-x1 has no list of a cycle's commits. It works them out each time, by this rule in
+  `branch_revset`, `src/cycle.rs`: take every ancestor of the cycle's bookmark, then remove every
+  ancestor of any other local bookmark.
+- The rule is written for one case: the other bookmark is `main`, on an ancestor of the cycle's
+  commits. Removing `main`'s ancestors leaves exactly the cycle's commits.
+- `config-corpus` is on a descendant of the cycle's commits. Every commit of the cycle is one of its
+  ancestors, so the rule removes them all, and the count is 0.
+- A rung is printed `(done)` when a commit in that count has its title. With a count of 0, no rung is
+  `(done)`. The markers are not stored, so writing them by hand fixes nothing.
+
+The fix:
+
+- Remove the ancestors of another bookmark only when that bookmark is not on a descendant of the
+  cycle's bookmark. In the rule, `bookmarks()` becomes `bookmarks() ~ <the cycle's bookmark>::`.
+- A test makes a cycle, puts a second bookmark on a child of its last commit, and checks the count.
+- Look for the same mistake in the other rules that work out a cycle's first commit, its last
+  commit, and its target. Each was written for the commits vc-x1 makes, and a commit or bookmark
+  made by hand may break it the same way.
+
+What changed:
+
+- The rule in `branch_revset` is the fix above, one revset changed.
+- `status_says_where_the_cycle_stands` sets work aside as we did, a second bookmark on a child of
+  the cycle's last commit, and checks the count, then closes and lands the cycle with that bookmark
+  still there. With the old rule it fails with the "0 on the branch" we saw.
+- The fix is partial. `rung next` refused to start this rung until the fixed build ran it. Then this
+  rung's own commit, a second child of rung 9's commit, left `config-corpus` on a sibling of the
+  cycle's last commit, not a descendant, and the count fell to 1, this commit alone.
+- The graph alone cannot tell a bookmark set aside from inside a cycle from a `main` that moved on
+  after the cycle began: each is on a commit that is no ancestor and no descendant of the cycle's
+  last. The whole fix is the `## Todo` entry
+  **fix: a cycle's commits are counted from its opening commit**.
+- So the cycle closes with the bookmark `config-corpus` deleted and its commit kept, the
+  continuation notes saying how to make it again.
+- The other rules were read, and none changed:
+  - `rung squash` and `cycle close --squash` take a closing with another bookmark on it or on a
+    descendant as landed, and refuse to rewrite it. Work set aside on a child of a closing would be
+    refused the same way, and the refusal says "landed", which would be wrong. No one has hit it.
+  - Finding a cycle's bookmark from its opening, used after a retitle, gives up when two bookmarks
+    are on the opening's descendants, and the refusal asks for `--bookmark`.
+
+##### feat: breaking config changes (closing)
+
+Closing out the cycle.
+
+- The acceptance check passed, its six results under **Acceptance check**.
+- The cycle closes without its last planned rung, a script that tries vc-x1 on every config under a
+  directory. Its work is set aside in a local commit, named in the continuation notes, and is
+  replaced by `config survey` in the `## Todo` entry
+  **feat: config is a program of its own, and a config's version is in its name**.
+- What outlives the cycle is in the agent-files already: **vc-x1's config compatibility** in
+  `agent-data/code.md`, and the history in `vc-config.md`.
+- `notes/agent-files-size.md` has the cycle's row, 2305 lines, 67 more, the agent-files version
+  still v0.3.4, since the proposal cycle bumps it.
+- The continuation note stays, the set-aside commit having no bookmark until the Land.
 
 # References
 
