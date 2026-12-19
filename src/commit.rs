@@ -187,24 +187,6 @@ pub enum Advance {
     Off,
 }
 
-/// Refuse a bare cycle title that carries a bookend's suffix, since
-/// the opening and the closing append it and it is never doubled, in
-/// either form.
-pub(crate) fn refuse_suffixed(title: &str, flag: &str) -> Result<(), String> {
-    let suffixes = crate::cycle::record::FORMS
-        .iter()
-        .flat_map(|f| [f.dead_end, f.opening, f.closing]);
-    for suffix in suffixes {
-        if title.trim_end().ends_with(suffix) {
-            return Err(format!(
-                "commit {flag}: the title '{title}' ends \"{suffix}\" already: pass the bare \
-                 cycle title, and {flag} appends the bookend's"
-            ));
-        }
-    }
-    Ok(())
-}
-
 /// Inputs to the commit op, flat, owned, clap-free: the repos `-s`
 /// and `-R` resolved to, and the description.
 #[derive(Debug)]

@@ -289,10 +289,6 @@ impl TryFrom<&RungArgs> for RungParams {
                             .into(),
                     );
                 }
-                if let Some(t) = &c.title {
-                    crate::commit::refuse_suffixed(t, "rung commit --title")
-                        .map_err(|e| e.replacen("commit ", "", 1))?;
-                }
                 let land = match &c.land {
                     Some(dest) => Some(LandCycle {
                         agent: publish_scope(

@@ -17,25 +17,10 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-- The work `@`, `vnvvurpnxqvx` on the local bookmark `feat-vc-x1-accepts-jjs-revset-language`,
-  holds the plan of **feat: vc-x1 accepts jj's revset language**, uncommitted and not pushed:
-  `TODO.md`, `zTOC.md`, and the bump to 0.87.8-0 in `Cargo.toml` and `Cargo.lock`. `plan start` ran,
-  the Waiting conditions were checked and none met, `cargo xtask validate fast` passed, and the
-  links check clean. Wink was asked to review the diff, `jj diff`, and has not answered. On the
-  approval: `vc-x1-dev cycle plan commit -s b`, validate full, install, and the draft push.
-- Two choices in that plan are wink's to overrule, each in its Deliberation: the old `X..` and
-  `..X` changing meaning with no error, and the doc in a `notes/` file and not `agent-data/jj.md`.
-  Decided on 2026-12-19 and written into the plan: `-n` as jj handles it, `mine()` by jj's
-  `user.email`, the aliases by `revset_aliases`, and the graph left to its Todo.
-- Set aside, each a local bookmark never pushed, its files copied and the commit never rebased:
-  - `marker-plan`, `vrtlsxsmpoqs`, a child of `main` at `2f70b7824ea4`: the plan of **feat: a
-    bookmark marks a cycle's opening**, its record and seven rungs, as its Todo entry says.
-  - `config-corpus`, `wxymzymrxwwt`, off `53b6c10b`: the config corpus script, as **feat: config is
-    a program of its own, and a config's version is in its name** says.
-- Both show in `sync`'s report as local work origin lacks, which is expected.
-- The installed `vc-x1-dev` is 0.87.8-0 built from `main` with the marker plan's edits in `@`, a
-  review build, and plain `vc-x1` is 0.87.7. The bump removed the builds in `target/`.
-- The messages clone is `tmp/vc-x1-messages`, fetched 2026-12-18, nothing pending for `vc-x1`.
+- Two local bookmarks hold work set aside, never pushed and never rebased, each named by its Todo
+  entry: `marker-plan` by **feat: a bookmark marks a cycle's opening** and `config-corpus` by
+  **feat: config is a program of its own, and a config's version is in its name**. `sync` reports
+  both as local work origin lacks, which is expected.
 
 ## In Progress
 
@@ -140,11 +125,29 @@ Todo entries this plan's making filed or changed.
 
 ##### fix: a title may end in the word opening
 
-`cycle retitle` refused "feat: a bookmark marks a cycle's opening", since `refuse_suffixed` takes
+`cycle retitle` refused "feat: a bookmark marks a cycle's opening", since `refuse_suffixed` took
 the bare words " opening" and " closing" for a bookend's suffix, the form written through 0.87.4.
-It refuses the written form alone, the one in parentheses. Whether the bare form is still read
-anywhere it is needed, a closed cycle found by it for one, is looked at here, and it is removed
-where it is not.
+
+What it changed:
+
+- A title is not checked. `refuse_suffixed` is removed, and with it the refusal at its four
+  callers, `cycle plan start`, `cycle plan --title`, `cycle retitle`, and `rung commit --title`.
+  The rule is one sentence: a bookend is the title with its suffix appended, whatever the title
+  is.
+- A title that ends as a bookend does is written with the suffix twice, "feat: x (opening)"
+  opening as "feat: x (opening) (opening)". It reads back as the title, since one suffix is
+  removed from a bookend's end and no more.
+- The check's one catch is given up, a bookend's title pasted where the cycle's was meant. It
+  shows at once as the doubled suffix and is put right by another `cycle retitle`.
+- Narrowing the check was tried first, to the suffixes in parentheses and then to those matched
+  without their leading space. Each rule left a title beside it that was accepted, "(opening)" and
+  then "( opening)", so the check was removed (wink, 2026-12-19).
+- The bare form is still read, by `unsuffixed` in `src/cycle/record.rs`, and it stays. A cycle
+  opened under it through 0.87.4 still closes, which its test covers, and whether another adopter
+  has one in flight is not known. The written form is tried first, so a bookend made from "feat:
+  a cycle's opening" is read by it.
+- A test runs four cycles from the retitle to the close, their titles ending "opening", "closing",
+  " (opening)", and the lone "(closing)", two of them as dead ends.
 
 ##### feat: -r is a jj revset in list, show, desc, and chid
 
@@ -323,12 +326,11 @@ The fix, planned and set aside:
 - Until it lands, work set aside during a cycle gets no bookmark before the Land, its ids in the
   continuation notes.
 - (wink + agent, 2026-12-19) With the marker a title can be the user's alone. The record finds a
-  cycle's bookends by their titles today, the suffix forms in `src/cycle/record.rs`, and
-  `refuse_suffixed` keeps a user's title from being read as one, called by `plan start`, `cycle
-  plan --title`, `retitle`, and `rung commit --title`. The marker finds the opening, and once the
-  closing is found without its title too, by its shape as a merge or by a trailer, both the
-  reading and the refusal can go. This cycle's plan decides whether it does that. The rung **fix: a
-  title may end in the word opening** narrows the refusal and no more.
+  cycle's bookends by their titles today, the suffix forms in `src/cycle/record.rs`. The marker
+  finds the opening, and once the closing is found without its title too, by its shape as a merge
+  or by a trailer, the reading can go. This cycle's plan decides whether it does that. The check
+  of a title, `refuse_suffixed`, is already gone, removed by the rung **fix: a title may end in
+  the word opening** of **feat: vc-x1 accepts jj's revset language**.
 
 ### feat: vc-x1 new REV puts the working copy on a commit
 
