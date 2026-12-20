@@ -462,16 +462,12 @@ vc-x1 list -r 'mine() & ::@' -n 5
   follows every branch and every parent of a merge, so more than n commits can print. `& ::@`
   keeps it to `@`'s line.
 
-The notation vc-x1 had through 0.87.7 is gone. `..x..` is jj's syntax error, and `x..` and `..x`
-mean what jj means by them, which is not what they meant here. What each was is written:
+The language, each operator with an example run in this repo, and how-tos, the commits around a
+commit and an `around(x, n)` alias among them, are in [notes/revsets.md](notes/revsets.md).
 
-| Through 0.87.7 | Now |
-|----------------|-----|
-| `-r x.. -n 5`, or `-r x -n 5` | `-r '::x' -n 5`, or `-r 'ancestors(x, 5)'` |
-| `-r ..x -n 3` | `-r 'descendants(x, 3)'` |
-| `-r ..x.. -n 3` | `-r 'descendants(x, 2) \| ancestors(x, 2)'` |
-| `-r x..` with no count | `-r '::x'` |
-| `-r ..x` with no count | `-r 'x::'` |
+The notation vc-x1 had through 0.87.7 is gone. `..x..` is jj's syntax error, and `x..` and `..x`
+mean what jj means by them, which is not what they meant here. What replaces each form is in
+[The notation through 0.87.7](notes/revsets.md#the-notation-through-0877).
 
 **Defaults:** with no `-r`, `list` prints `::@`, and `show`, `desc`, and `chid` print `@`, one
 commit.

@@ -41,7 +41,15 @@ use super::scope::{Scope, parse_scope};
 pub struct CommonArgs {
     /// The commits to print, a jj revset, as `jj log -r` takes it
     /// [default: `::@` for list, `@` for chid, desc, and show]
-    #[arg(short, long, value_name = "REVSET")]
+    #[arg(
+        short,
+        long,
+        value_name = "REVSET",
+        long_help = concat!(
+            "The commits to print, a jj revset, as `jj log -r` takes it\n\
+             [default: `::@` for list, `@` for chid, desc, and show]\n\n\
+             The language, with examples: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/notes/revsets.md"),
+    )]
     pub revision: Option<String>,
 
     /// Workspace root or single jj repo path [default: .]

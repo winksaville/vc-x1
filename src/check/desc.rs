@@ -34,7 +34,15 @@ use crate::subcommand::SubcommandRunner;
 #[derive(Args, Debug)]
 pub struct CheckDescArgs {
     /// The commits to scan, a jj revset, as `jj log -r` takes it
-    #[arg(short, long, value_name = "REVSET", default_value = "@")]
+    #[arg(
+        short,
+        long,
+        value_name = "REVSET",
+        default_value = "@",
+        long_help = concat!(
+            "The commits to scan, a jj revset, as `jj log -r` takes it\n\n\
+             The language, with examples: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/notes/revsets.md"),
+    )]
     pub revision: String,
 
     /// The most commits to scan, the revset's first, the newest

@@ -17,18 +17,9 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-- The cycle **feat: vc-x1 accepts jj's revset language** is at its rung **feat: -r is a jj revset
-  in fix-desc and check desc**, 0.87.8-4. Its review commit is made, validated full, and installed
-  as `vc-x1-dev` 0.87.8-4+561a7388036f, and is not yet approved or pushed: wink's test of it is
-  open.
-- The work `@` holds changes on top of that commit, not yet read by wink, the ask being "please
-  review the diff", `jj diff`: the README's table of what each old `-r` form is now, a line for it
-  in the rung's subsection, the Todo **fix: check desc -s w loads the agent-repo once, and writes
-  nothing**, the graph Todo moved up to follow the retitle fix, and these notes. On approval they
-  fold in by `vc-x1-dev rung squash -s b`, then validate and install, then the test.
-- After the rung: `rung squash -s b`, `cycle push -s b`, then the rung **docs: the revset language
-  vc-x1 accepts**, which writes the depth forms, an `around(x, n)` alias, and that `jj log -r`
-  draws the same revset, then the closing.
+- The cycle **feat: vc-x1 accepts jj's revset language** is at its rung **docs: the revset language
+  vc-x1 accepts**, 0.87.8-5, the last before the closing. The rungs before it are approved and
+  draft-pushed.
 - Two plan choices are still wink's to overrule: the old `X..` and `..X` change meaning with no
   error, and the doc is a `notes/` file, not `agent-data/jj.md`.
 - Two local bookmarks hold work set aside, never pushed and never rebased, each named by its Todo
@@ -238,26 +229,31 @@ What it changed:
 
 ##### docs: the revset language vc-x1 accepts
 
-The doc. The operators as a table, one row a form, with what it is equal to and which ends it
-includes, from jj's own reference:
+The doc is [notes/revsets.md](notes/revsets.md), for whoever types `-r`.
 
-- `::X` and `X::`, the ancestors and the descendants of `X`, `X` included in each.
-- `X::Y`, which is `X:: & ::Y`: the commits on a path from `X` to `Y`, both included, and empty
-  when `X` is no ancestor of `Y`.
-- `X..Y`, which is `::Y ~ ::X`: `Y` included and `X` excluded, and `X` and `Y` need not be related,
-  so it takes in what a merge brought from elsewhere.
-- `..X`, which is `::X ~ root()`, and `X..`, which is `~::X`, every commit that is no ancestor of
-  `X`, unrelated branches among them.
+What it changed:
 
-It gives the model that turns the notation, written left to right, into the list printed, top to
-bottom: the notation is turned a quarter counter-clockwise, so its right end, the descendants and
-`@`, is at the top, and its left end, the ancestors and `root()`, at the bottom. So `::X` is `X` and
-all below it, `X::` is `X` and all above it, and `X::Y` reads from `X` at the bottom up to `Y` at
-the top.
-
-Each form is then an example, the command and what it prints from a real graph, a merge among
-them so `X::Y` and `X..Y` differ. The help of `-r` names the doc, and what the old notation was
-and what replaces each form of it is said once.
+- The operators are a table, one row a form, with what it is equal to, what it selects, and which
+  ends it includes, from jj's own reference: `::X`, `X::`, `X::Y`, `X..Y`, `..X`, `X..`, `X-`,
+  `X+`, and the set operators.
+- The picture is the quarter turn: the notation is written left to right and the list printed top
+  to bottom, so turned counter-clockwise its right end, the descendants and `@`, is at the top.
+- Each operator is an example, the command and what it prints, run on the landed cycle **fix: what
+  adopting v0.3.3 found**, whose commits are on `main`, so a clone prints the same lines.
+- The plan asked for a merge where `X::Y` and `X..Y` differ, and `main` has none: each of its 80
+  merges is a trapezoid, its first parent an ancestor of its second, so the two differ there by
+  `X` alone. The fork is shown with the local `marker-plan` and `config-corpus`, marked as in no
+  clone, at wink's word (2026-12-20).
+- The how-tos, asked for by wink (2026-12-20): the commits around a commit, which the old `..X..`
+  printed, as the union of two depths, and a jj alias for it, `around(x, n)`, tried from a scratch
+  config in `vc-x1` and `jj`. Also a cycle's commits, what is off the line of `@`, commits by title
+  or author, the same set drawn by `jj log`, and `-s b`.
+- What each form of the old notation is written as now is said once, in the doc. The README's
+  table, made by the rung before, is moved there and the README links it.
+- The long help of `-r`, on the four read commands, `fix-desc`, and `check desc`, names the doc by
+  its URL. `-h` is as it was.
+- `notes/README.md` and `zTOC.md` list the doc. `agent-data/jj.md` does not cite it, so the cycle
+  changes no agent-file.
 
 ##### feat: vc-x1 accepts jj's revset language (closing)
 
