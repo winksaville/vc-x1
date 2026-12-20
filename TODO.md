@@ -149,6 +149,24 @@ What it changed:
 - A test runs four cycles from the retitle to the close, their titles ending "opening", "closing",
   " (opening)", and the lone "(closing)", two of them as dead ends.
 
+##### fix: a wrapped message keeps its runs of spaces
+
+Inserted (wink, 2026-12-19), found while the rung before it was tested. A message too wide for the
+terminal is wrapped by `wrap` in `src/logging.rs`, which rejoins its words with one space each. So
+a title typed with two spaces, "(dead-end  closing)", was printed with one when the line wrapped
+and with two when it did not, and what was read was not what was stored. The rejoining was meant,
+and a test asserts it. The runs between words on one line are kept, and a run is dropped only
+where the line is broken.
+
+What it changed:
+
+- `words` returns each word with the number of spaces before it, and `wrap` writes that many
+  between two words it keeps on one line. The run at a break is dropped, the next line starting
+  at its hanging indent as before.
+- A span in backticks was kept whole already and still is, its spaces with it.
+- The test that asserted the rejoining now asserts the runs kept, and a second case is the
+  message that showed the fault, a quoted title with two spaces in a line that wraps.
+
 ##### feat: -r is a jj revset in list, show, desc, and chid
 
 `CommonParams` holds the revset and the limit, and the four commands print the revset's commits,
@@ -259,7 +277,10 @@ the same order. The order and the cycles may change as the work goes.
 - **feat: vc-x1 accepts jj's revset language**: first, at wink's word (2026-12-18), so the names of
   a cycle's commits are written in a language `-r` takes and each example is run with `vc-x1 list`.
   In progress.
-- **feat: a bookmark marks a cycle's opening**: next, since the long ladders ahead will set work
+- **fix: retitle re-describes the agent partner too**: after it, at wink's word (2026-12-19), a
+  cycle of its own. Found in that cycle and kept out of it, since it rewrites published agent
+  commits and is no part of `-r`.
+- **feat: a bookmark marks a cycle's opening**: then, since the long ladders ahead will set work
   aside again, and until it lands that work gets no bookmark.
 - **feat: vc-x1 new REV puts the working copy on a commit**: with `rung stop --set-aside NAME`, the
   same need.
@@ -297,6 +318,24 @@ the same order. The order and the cycles may change as the work goes.
 The loader library, `config survey`, and `vc-x1-config` are three cycles and not one ladder, so each
 lands and is used before the next begins. iiac-perf and zc-ring-x1 stay as the Waiting entry
 **iiac-perf and zc-ring-x1 adopt v0.3.4 and `xtask/`** has them until the proposal.
+
+### fix: retitle re-describes the agent partner too
+
+(wink + agent, 2026-12-19) `cycle retitle --force` re-describes the opening in the work-repo and
+writes nothing in the agent-repo, so the opening's agent partner keeps the old title. A pair is
+made under one title, and after the retitle its two commits carry two. Read in
+`src/cycle/retitle.rs`, not yet seen in a run.
+
+- The links are not what stands in the way. An `ochid:` trailer names a change id, and a
+  re-describe keeps the change id and the trailers, so each side still finds the other.
+- What does is the push. The agent partner is on the agent-repo's `main` at origin once its rung
+  is draft-pushed, so jj counts it immutable, the agent commits after it are rebased, and the
+  next push of the agent's `main` is a forced one.
+- `cycle close --squash` is the model: it rewrites the descriptions of agent commits, and one
+  that `main@origin` reaches only with `--yes`.
+- The scope is `-s`, as every command that writes a pair has it (wink, 2026-12-19): `b` by
+  default, both partners re-described, and `w` or `a` for one side alone.
+- Whether `check desc` reports a pair whose titles differ is to check first.
 
 ### feat: a bookmark marks a cycle's opening
 
@@ -1507,6 +1546,22 @@ parents.
   <tip>`, both repos' trailers kept, as the rework Todo's `desc` and `squash` keep them.
 - A target that moved need not be re-targeted when it is an ancestor of the opening's parent: `cycle
   squash` converted such a trapezoid as it was.
+
+### feat: a close is undone by one command
+
+(wink + agent, 2026-12-19) A cycle closed by mistake, and not landed, has no way back in vc-x1.
+`cycle close` moves the record to `## Closed`, rewrites the ladder, and makes the closing commit
+in both repos, and no stage reverses that. Today it is undone by restoring jj's operation from
+before the close, by raw `jj` in each repo, a write the rules count as a vc-x1 gap.
+
+- One command puts the cycle back in progress: the closing commit removed from both repos, the
+  record back under `## In Progress`, the ladder as it was, and the bookmark on the last rung.
+- A close that was draft-pushed makes the next push a forced one, asked about as any is.
+- [feat: a land is undone by one command](#feat-a-land-is-undone-by-one-command) is the same
+  wish after the Land, and the two may be one command.
+- A closed cycle not yet landed cannot be retitled, since `cycle retitle` reads the cycle under
+  `## In Progress` and a close moved it to `## Closed`. With this command it is undone,
+  retitled, and closed again. `retitle` taking a closed draft itself is the other way.
 
 ### feat: a land is undone by one command
 

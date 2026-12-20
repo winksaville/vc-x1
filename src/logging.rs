@@ -207,26 +207,37 @@ fn width_of<S: IsTerminal + std::os::fd::AsFd>(stream: S) -> Option<usize> {
     terminal_size::terminal_size_of(stream).map(|(terminal_size::Width(w), _)| usize::from(w))
 }
 
-/// The words of `line`, a span in backticks kept whole as one word, so a
-/// command the message names is never broken across lines.
-fn words(line: &str) -> Vec<String> {
-    let mut words: Vec<String> = Vec::new();
+/// The words of `line`, each with the number of spaces before it.
+///
+/// - A span in backticks is kept whole as one word, so a command the
+///   message names is never broken across lines.
+/// - The count is the run of spaces as written, so a wrapped line can
+///   keep it. The first word's count is the line's leading spaces.
+fn words(line: &str) -> Vec<(usize, String)> {
+    let mut words: Vec<(usize, String)> = Vec::new();
     let mut current = String::new();
     let mut quoted = false;
+    let mut gap = 0;
+    let mut before = 0;
     for c in line.chars() {
         if c == '`' {
             quoted = !quoted;
         }
         if c == ' ' && !quoted {
             if !current.is_empty() {
-                words.push(std::mem::take(&mut current));
+                words.push((before, std::mem::take(&mut current)));
             }
+            gap += 1;
         } else {
+            if current.is_empty() {
+                before = gap;
+                gap = 0;
+            }
             current.push(c);
         }
     }
     if !current.is_empty() {
-        words.push(current);
+        words.push((before, current));
     }
     words
 }
@@ -239,6 +250,11 @@ fn words(line: &str) -> Vec<String> {
 /// gets a line of its own and is not split, and a blank line stays
 /// blank. A line that fits is kept as written, its runs of spaces
 /// included, so a listing's aligned columns stay aligned.
+///
+/// A broken line keeps its text too. The run of spaces between two
+/// words on one line is kept as written, and a run is dropped only
+/// where the line is broken. So a title a message quotes reads the
+/// same whether its line wraps or not.
 pub(crate) fn wrap(text: &str, width: usize, indent_lines: bool) -> String {
     let mut out: Vec<String> = Vec::new();
     for (n, source) in text.lines().enumerate() {
@@ -260,11 +276,11 @@ pub(crate) fn wrap(text: &str, width: usize, indent_lines: bool) -> String {
         let hang = format!("{HANG}{indent}");
         let mut line = indent.clone();
         let mut fresh = true;
-        for word in words(source.trim_start()) {
+        for (gap, word) in words(source.trim_start()) {
             let needed = if fresh {
                 word.chars().count()
             } else {
-                word.chars().count() + 1
+                word.chars().count() + gap
             };
             if !fresh && line.chars().count() + needed > width {
                 out.push(std::mem::take(&mut line));
@@ -272,7 +288,7 @@ pub(crate) fn wrap(text: &str, width: usize, indent_lines: bool) -> String {
                 fresh = true;
             }
             if !fresh {
-                line.push(' ');
+                line.push_str(&" ".repeat(gap));
             }
             line.push_str(&word);
             fresh = false;
@@ -299,16 +315,27 @@ mod tests {
     }
 
     /// A line that fits keeps its runs of spaces, so a listing's columns
-    /// stay aligned on a terminal, and only a line too wide is rejoined.
+    /// stay aligned on a terminal.
     #[test]
     fn a_line_that_fits_keeps_its_spacing() {
         let listing =
             "            v0.3.1  current\nAGENTS.md      699      701\ntotal         2238     2246";
         assert_eq!(wrap(listing, 80, false), listing);
+    }
+
+    /// A line too wide is broken between words. The run of spaces
+    /// between two words on one line is kept, and the run at a break is
+    /// dropped. So a title a message quotes is printed as it is stored.
+    #[test]
+    fn a_broken_line_keeps_its_runs_of_spaces() {
+        assert_eq!(wrap("a    b    c    d", 10, false), "a    b\n  c    d");
         assert_eq!(
-            wrap("a    b    c    d", 10, false),
-            "a b c d",
-            "a line too wide is broken between words, its spacing single"
+            wrap(
+                "cycle retitle: 'feat: a' is retitled 'feat: a  title', 4 reference(s)",
+                55,
+                false
+            ),
+            "cycle retitle: 'feat: a' is retitled 'feat: a  title',\n  4 reference(s)"
         );
     }
 
