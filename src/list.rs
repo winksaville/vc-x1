@@ -1,5 +1,5 @@
 //! `list` subcommand: list commits in a jj repo, one per line:
-//! changeID + ochid (padded) + bookmarks + title, the anchor bolded.
+//! changeID + ochid (padded) + bookmarks + title, the line of `@` bolded.
 //!
 //! - `ListArgs`: clap surface, and flattens
 //!   `options_flags::common_args::CommonArgs` plus a `-w`/`--width`
@@ -44,7 +44,7 @@ impl TryFrom<&ListArgs> for ListParams {
     type Error = String;
 
     /// Resolve clap `ListArgs` into `ListParams`: delegate to
-    /// `CommonParams::try_from` for the shared fields. Copy `width`
+    /// `CommonParams::new` for the shared fields. Copy `width`
     /// straight over (clap-applied default already resolved).
     fn try_from(a: &ListArgs) -> Result<Self, String> {
         Ok(ListParams {

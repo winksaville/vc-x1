@@ -78,7 +78,7 @@ impl TryFrom<&ShowArgs> for ShowParams {
     type Error = String;
 
     /// Resolve clap `ShowArgs` into `ShowParams`: delegate to
-    /// `CommonParams::try_from` for the shared fields and parse
+    /// `CommonParams::new` for the shared fields and parse
     /// `--files` into `FileLimit` at the boundary. Fallible for two
     /// reasons (`resolve_repos` or `FileLimit::parse`), and both
     /// errors surface as `String` for uniform handling in `main`.

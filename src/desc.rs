@@ -1,6 +1,6 @@
 //! `desc` subcommand: print each commit in a revision range with
 //! its full description (changeID + commitID + bookmarks + title,
-//! then the body), the anchor commit bolded.
+//! then the body), the commit of `@` bolded.
 //!
 //! - `DescArgs`: clap surface, and flattens
 //!   `options_flags::common_args::CommonArgs`.
@@ -35,7 +35,7 @@ impl TryFrom<&DescArgs> for DescParams {
     type Error = String;
 
     /// Resolve clap `DescArgs` into `DescParams` by delegating to
-    /// `CommonParams::try_from`. `desc` has no fields beyond
+    /// `CommonParams::new`. `desc` has no fields beyond
     /// `CommonArgs`.
     fn try_from(a: &DescArgs) -> Result<Self, String> {
         Ok(DescParams {
@@ -152,7 +152,7 @@ mod tests {
     #[test]
     fn params_from_args_defaults() {
         // DescParams::try_from goes through the binary-edge resolution:
-        // resolve_spec + resolve_header + resolve_repos.
+        // resolve_header + resolve_repos, and the command's default revset.
         use super::DescParams;
         let cli = Cli::try_parse_from(["vc-x1", "desc"]).unwrap();
         let args = match cli.command {

@@ -17,6 +17,20 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
+- The cycle **feat: vc-x1 accepts jj's revset language** is at its rung **feat: -r is a jj revset
+  in fix-desc and check desc**, 0.87.8-4. Its review commit is made, validated full, and installed
+  as `vc-x1-dev` 0.87.8-4+561a7388036f, and is not yet approved or pushed: wink's test of it is
+  open.
+- The work `@` holds changes on top of that commit, not yet read by wink, the ask being "please
+  review the diff", `jj diff`: the README's table of what each old `-r` form is now, a line for it
+  in the rung's subsection, the Todo **fix: check desc -s w loads the agent-repo once, and writes
+  nothing**, the graph Todo moved up to follow the retitle fix, and these notes. On approval they
+  fold in by `vc-x1-dev rung squash -s b`, then validate and install, then the test.
+- After the rung: `rung squash -s b`, `cycle push -s b`, then the rung **docs: the revset language
+  vc-x1 accepts**, which writes the depth forms, an `around(x, n)` alias, and that `jj log -r`
+  draws the same revset, then the closing.
+- Two plan choices are still wink's to overrule: the old `X..` and `..X` change meaning with no
+  error, and the doc is a `notes/` file, not `agent-data/jj.md`.
 - Two local bookmarks hold work set aside, never pushed and never rebased, each named by its Todo
   entry: `marker-plan` by **feat: a bookmark marks a cycle's opening** and `config-corpus` by
   **feat: config is a program of its own, and a config's version is in its name**. `sync` reports
@@ -198,7 +212,29 @@ What it changed:
 
 ##### feat: -r is a jj revset in fix-desc and check desc
 
-The two commands that read `-r` and `-n` outside `CommonArgs` take a revset the same way.
+`fix-desc` and `check desc` use the jj revset language for `--revision <REVSET>`, as the four read
+commands do.
+
+What it changed:
+
+- `fix-desc` and `check desc` call `revset_ids` with their `-r` and `-n`, as the four read
+  commands do. Their default stays `@`, one commit, and each still skips the root commit.
+- The notation's code is removed, its last callers gone: `parse_dot_rev`, `resolve_spec`,
+  `DotSpec`, and `collect_ids`, and the tests of the first two.
+- The README's examples for the two are written `-r '::@'` where they were `-r @..`, and two of
+  `check desc`'s gave the revision as a positional, which was refused already.
+- Comments in the four read commands that still named `CommonParams::try_from`, `resolve_spec`,
+  and the anchor, left by the rung before, are corrected.
+- An empty revset is a note and a success in both, where it was the error "no commits found". A
+  revset can be empty by rights: `check desc -s b -r 'main..@-'` is the cycle's commits in the
+  work-repo and none in the agent-repo, whose `main` is at `@-`, and it failed on the agent side.
+  A name jj cannot resolve is still jj's error.
+- The README's note on the old notation is a table of what each form is written as now. It had
+  said `..x` with a count is `x::` with `-n`, which is the newest descendants and not the nearest
+  (wink, 2026-12-19), and it gave `..x..` no replacement. A count from a commit is
+  `ancestors(x, n)` and `descendants(x, n)`, and the README says `-n` trims from the top.
+- No test of its own: the two commands take the path `revset_ids`'s tests cover, and their own
+  tests, which give `@` and `@-`, pass as they were.
 
 ##### docs: the revset language vc-x1 accepts
 
@@ -335,6 +371,9 @@ the same order. The order and the cycles may change as the work goes.
   after the code has moved into packages, so no comment is converted and then moved. One area is
   converted as the trial, the rule is settled from it, and the other areas follow, before the
   proposal or after it, since they change no agent-file.
+- **cycle --commit writes the body's pointer**: moved up by wink (2026-12-20), a re-describe
+  having dropped a body's pointer with no word said. Before the proposal, since which side of the
+  body's line the pointer is on may change a rule.
 - **chore(agent-files): propose v0.3.4**: last.
 
 The loader library, `config survey`, and `vc-x1-config` are three cycles and not one ladder, so each
@@ -358,6 +397,58 @@ made under one title, and after the retitle its two commits carry two. Read in
 - The scope is `-s`, as every command that writes a pair has it (wink, 2026-12-19): `b` by
   default, both partners re-described, and `w` or `a` for one side alone.
 - Whether `check desc` reports a pair whose titles differ is to check first.
+
+### vc-x1 list shows the graph as jj log does
+
+(wink, 2026-11-13) `vc-x1 list` prints one line per commit, its change id, its partner's change
+id from the `ochid:` trailer, and its title, newest first. Reading a workspace's state, as in the
+test of `~/tmp/wt-21-6` that day, took `jj log -r 'all()'` instead, since only it shows what
+`list` leaves out:
+
+- The graph: the lines, a merge's two parents, a trapezoid's figure, and which commits are
+  immutable.
+- The bookmarks with their remote state, `main*` for a local `main` ahead of `origin` and
+  `main@origin` where the remote is, which is what showed that `wt-21-6`'s `main` was unpublished.
+- Author, time, and commit id, and `(empty)`.
+
+`list` keeps what `jj log` lacks, the partner's change id, and should keep the two repos side by
+side under `-s both`.
+
+- We think the graph is jj-lib's: jj's own `jj log` draws it with the `renderdag` crate jj-cli
+  uses, so `list` would take the same, or a template, the partner column added to it.
+- `-r` takes a revision with its own `..` notation, and `-r '::@'` is an error, the `::` doubled
+  into `::::@`, so `-r 'all()'` may be refused the same way. Its revset handling is to check first.
+- Its default is `@` and the commits below it to `-n`. `all()`, or the cycle's branch with
+  `main`, may be the better default for reading a workspace's state.
+- Found in **feat: improve vc-x1 cycle flow**'s testing, not caused by it.
+
+(wink, 2026-12-19) After **feat: vc-x1 accepts jj's revset language**, which makes `-r` a jj revset
+and leaves the order flat, as `jj log --no-graph` prints it:
+
+- `list` is renamed `log` in the cycle that draws the graph, since the name promises what `jj log`
+  gives, the graph, the bookmarks, and jj's default revset. `list` is then retired, refused with a
+  message naming `log`, as the task commands were.
+- The graph is a mode and `--no-graph` keeps the flat output, as jj has it, so what `list` prints
+  before this cycle changes no meaning.
+- The ordering and the edges are in the library, `TopoGroupedGraphIterator` in jj-core 0.48's
+  `graph.rs`. The drawing is not: `jj log` draws with jj-cli's own `graphlog.rs` over the
+  `sapling-renderdag` crate, so vc-x1 adds that crate and writes its own drawing. Whether jj-lib
+  exports the iterator is not checked.
+- The two repos side by side, matched by their trailers, is [feat: log aligns the two repos by
+  their ochid trailers](#feat-log-aligns-the-two-repos-by-their-ochid-trailers), a cycle after
+  this one.
+- A line naming the columns (wink, 2026-12-19), as `check desc` prints `STAT CHANGEID TITLE`: two
+  ids of twelve letters side by side do not say which is which. Its form is `CHANGEID OCHID
+  {BOOKMARK |} TITLE` or near it, the braces saying the bookmarks are there only when a commit has
+  one. To settle: whether it is printed when the output is no terminal, or a flag turns it off as
+  `-L` does the repo label, since a script reading `list` gets one more line, and under `-s b`
+  one per repo below its `=== path ===` label.
+- `list` prints the change id and the partner's, where `jj log` prints the change id and the
+  commit id. That is kept (wink, 2026-12-19): the partner's id is what only vc-x1 knows, and the
+  commit id is `show`'s and `jj log`'s to give.
+- Moved up to follow the retitle fix (wink, 2026-12-19): a revset's commits can be any shape, and
+  the flat list hides it, a merge's two parents printed lines apart and a side branch in the
+  middle of what reads as one line. Until then `jj log -r` takes the same revset and draws it.
 
 ### feat: a bookmark marks a cycle's opening
 
@@ -636,6 +727,32 @@ is converted here.
   definition from it. The other areas wait for that cycle, so they follow the definition that
   landed.
 
+### cycle --commit writes the body's pointer
+
+(wink + agent, 2026-11-18, from **feat: the project's tasks move to cargo xtask**) A commit body
+ends in a two-line paragraph, "See details in TODO.md:" and then a searchable line, the section's
+heading exactly as written in `TODO.md`.
+
+```text
+See details in TODO.md:
+##### <rung title>
+```
+
+`### <cycle title>` in place of the rung's for a bookend and a single-step cycle. `cycle --commit`
+and `--close` know both titles, so the pointer is typed by hand where the tool could write it.
+
+- Either the tool appends the two lines when `--body` lacks them, or `check desc` reports a body
+  whose last paragraph is not the pointer or whose heading is no line of that commit's `TODO.md`.
+  The fixed shape makes both a whole-paragraph act, never an edit of the prose. The first removes
+  the typing, the second also catches an old body, the quoted form of the cycle that made this.
+- A body is the agent's and the trailers the tool's, so a tool that writes into the body is a line
+  crossed, and which side of it the pointer is on is the deliberation's first question.
+- A re-describe loses it (wink + agent, 2026-12-20, in **feat: vc-x1 accepts jj's revset
+  language**): `squash --title --body` replaces the whole body, so a new body typed without the
+  pointer drops it, with no word said and the trailers kept. It was seen on the rung **feat: -r is
+  a jj revset in fix-desc and check desc** and put back by a second re-describe. Whichever way the
+  first bullet goes covers `squash --title --body` and `commit -r REV --title --body` too.
+
 ### chore(agent-files): propose v0.3.4
 
 (wink, 2026-12-16, as **agent-files(proposal): v0.3.5, adopted by the other adopters**, renumbered
@@ -669,6 +786,45 @@ wink's go. Found in the cycle `fix: a snapshot failing is reported to the user a
 - The measure: the entry count under `~/.config/jj/repos` is unchanged by a full validation.
 - Until it lands, `jj config gc` removes the entries for repos that are gone, asking first
   ([Garbage collection](https://docs.jj-vcs.dev/latest/design/secure-config/#garbage-collection)).
+
+### fix: check desc -s w loads the agent-repo once, and writes nothing
+
+`check desc -s w -r '::@' -n 10` took 0.475 s where `-s a` took 0.045 s (wink, 2026-12-19), and
+the cause is read from the code, not profiled:
+
+- `link_findings` in `src/check/desc.rs` asks, for each work commit, whether its agent partner is
+  on a remote yet, the `note` line. It makes three calls, `jj::one_chid`, `jj::chid_of(other,
+  "@")`, and `jj::matches`, and each loads the agent-repo from disk again.
+- The middle one snapshots the agent working copy, the session's data, since `repo_for_read`
+  snapshots for any revset naming `@`. So ten commits are about thirty loads and ten snapshots,
+  where `-s a` makes two loads in all.
+- A snapshot records an operation when the session's file has changed, so a check writes to the
+  agent-repo. We think a check should write nothing.
+
+Solution: `validate_side` already loads the other repo once, so `@`'s change id and the commits on
+a remote are found once a run and each commit is looked up in them, with no snapshot. `fix-desc`
+is read for the same fault.
+
+### chore: the work-repo's commits no bookmark reaches are kept or discarded
+
+(wink + agent, 2026-12-20) `jj log -r '@..'` in the work-repo shows five heads no bookmark is on,
+beside the two set aside under `marker-plan` and `config-corpus`. The acquaint's repo check and
+`sync --dry-run` read bookmarks, so neither reports them, the gap [status reports the commits no
+bookmark reaches](#status-reports-the-commits-no-bookmark-reaches) records, which names two of
+them:
+
+- `7694fce7`, 2026-07-20, **refactor: extract push/state.rs**, on `eaf08577`, **chore: open merge
+  close-out cycle**.
+- `b34cb7b3`, 2026-08-04, **refactor: trapezoid-push + body-intro validation opening**.
+- `2b14ec7e`, 2026-10-09, **PARKED: agent-files(proposal): v0.2.8 (local, unpushed, waits on sync
+  --dry-run)**.
+- `85f87d76`, 2026-10-12, **PARKED: planning changes of 2026-10-12, a draft and no cycle's rung**.
+- `d02e9a6a`, 2026-11-15, **docs: the agent-files mark no rung current (set aside)**.
+
+Solution, open: each is read, then abandoned, or given a local bookmark and a Todo entry that
+names it, as code set aside is kept. wink's guess (2026-12-20) is that those from before October
+are discarded, and maybe those from before November, or November's too. The agent-repo is looked
+at the same way.
 
 ### feat: a workspace is restored from its agent-repo
 
@@ -2098,27 +2254,6 @@ do with repo management either, so neither `.vc-config.md`'s `[family]` nor `cus
   - Migration: each member pushes what it has, clones into `tmp-durable/`, keeps the ids already
     minted, and mints member-scoped ones from then on.
 
-### cycle --commit writes the body's pointer
-
-(wink + agent, 2026-11-18, from **feat: the project's tasks move to cargo xtask**) A commit body
-ends in a two-line paragraph, "See details in TODO.md:" and then a searchable line, the section's
-heading exactly as written in `TODO.md`.
-
-```text
-See details in TODO.md:
-##### <rung title>
-```
-
-`### <cycle title>` in place of the rung's for a bookend and a single-step cycle. `cycle --commit`
-and `--close` know both titles, so the pointer is typed by hand where the tool could write it.
-
-- Either the tool appends the two lines when `--body` lacks them, or `check desc` reports a body
-  whose last paragraph is not the pointer or whose heading is no line of that commit's `TODO.md`.
-  The fixed shape makes both a whole-paragraph act, never an edit of the prose. The first removes
-  the typing, the second also catches an old body, the quoted form of the cycle that made this.
-- A body is the agent's and the trailers the tool's, so a tool that writes into the body is a line
-  crossed, and which side of it the pointer is on is the deliberation's first question.
-
 ### validate-desc shows a note as part of its row
 
 (wink + agent, 2026-11-10) `validate-desc` prints a note, a remark on a commit whose verdict is
@@ -3083,46 +3218,6 @@ plain `-g` is refused, since it asks for the kernel's call chains too, and `--us
 what it needs. The release binary carries no debug info, so the callers were read from the
 source and not from the chains. Found in **feat: improve vc-x1 cycle flow**, which did not
 change `lookup`.
-
-### vc-x1 list shows the graph as jj log does
-
-(wink, 2026-11-13) `vc-x1 list` prints one line per commit, its change id, its partner's change
-id from the `ochid:` trailer, and its title, newest first. Reading a workspace's state, as in the
-test of `~/tmp/wt-21-6` that day, took `jj log -r 'all()'` instead, since only it shows what
-`list` leaves out:
-
-- The graph: the lines, a merge's two parents, a trapezoid's figure, and which commits are
-  immutable.
-- The bookmarks with their remote state, `main*` for a local `main` ahead of `origin` and
-  `main@origin` where the remote is, which is what showed that `wt-21-6`'s `main` was unpublished.
-- Author, time, and commit id, and `(empty)`.
-
-`list` keeps what `jj log` lacks, the partner's change id, and should keep the two repos side by
-side under `-s both`.
-
-- We think the graph is jj-lib's: jj's own `jj log` draws it with the `renderdag` crate jj-cli
-  uses, so `list` would take the same, or a template, the partner column added to it.
-- `-r` takes a revision with its own `..` notation, and `-r '::@'` is an error, the `::` doubled
-  into `::::@`, so `-r 'all()'` may be refused the same way. Its revset handling is to check first.
-- Its default is `@` and the commits below it to `-n`. `all()`, or the cycle's branch with
-  `main`, may be the better default for reading a workspace's state.
-- Found in **feat: improve vc-x1 cycle flow**'s testing, not caused by it.
-
-(wink, 2026-12-19) After **feat: vc-x1 accepts jj's revset language**, which makes `-r` a jj revset
-and leaves the order flat, as `jj log --no-graph` prints it:
-
-- `list` is renamed `log` in the cycle that draws the graph, since the name promises what `jj log`
-  gives, the graph, the bookmarks, and jj's default revset. `list` is then retired, refused with a
-  message naming `log`, as the task commands were.
-- The graph is a mode and `--no-graph` keeps the flat output, as jj has it, so what `list` prints
-  before this cycle changes no meaning.
-- The ordering and the edges are in the library, `TopoGroupedGraphIterator` in jj-core 0.48's
-  `graph.rs`. The drawing is not: `jj log` draws with jj-cli's own `graphlog.rs` over the
-  `sapling-renderdag` crate, so vc-x1 adds that crate and writes its own drawing. Whether jj-lib
-  exports the iterator is not checked.
-- The two repos side by side, matched by their trailers, is [feat: log aligns the two repos by
-  their ochid trailers](#feat-log-aligns-the-two-repos-by-their-ochid-trailers), which follows this
-  entry.
 
 ### feat: log aligns the two repos by their ochid trailers
 

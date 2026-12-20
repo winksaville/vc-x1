@@ -34,7 +34,7 @@ impl TryFrom<&ChidArgs> for ChidParams {
     type Error = String;
 
     /// Resolve clap `ChidArgs` into `ChidParams` by delegating to
-    /// `CommonParams::try_from`. `chid` has no fields beyond
+    /// `CommonParams::new`. `chid` has no fields beyond
     /// `CommonArgs`.
     fn try_from(a: &ChidArgs) -> Result<Self, String> {
         Ok(ChidParams {
@@ -192,7 +192,7 @@ mod tests {
     #[test]
     fn params_from_args_defaults() {
         // ChidParams::try_from goes through the binary-edge resolution:
-        // resolve_spec + resolve_header + resolve_repos.
+        // resolve_header + resolve_repos, and the command's default revset.
         use super::ChidParams;
         let cli = Cli::try_parse_from(["vc-x1", "chid"]).unwrap();
         let args = match cli.command {

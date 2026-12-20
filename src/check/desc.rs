@@ -33,11 +33,11 @@ use crate::subcommand::SubcommandRunner;
 
 #[derive(Args, Debug)]
 pub struct CheckDescArgs {
-    /// Revision(s) to scan, with optional .. notation
-    #[arg(short, long, default_value = "@")]
+    /// The commits to scan, a jj revset, as `jj log -r` takes it
+    #[arg(short, long, value_name = "REVSET", default_value = "@")]
     pub revision: String,
 
-    /// Number of commits to scan
+    /// The most commits to scan, the revset's first, the newest
     #[arg(short = 'n', long = "commits", value_name = "COMMITS")]
     pub limit: Option<usize>,
 
@@ -287,17 +287,16 @@ fn validate_side(
     let other_prefix = ochid_prefix_for(&other_repo_path)?;
     let other_forms = ochid_forms_for(&other_repo_path)?;
 
-    let spec = common::resolve_spec(&params.revision, params.limit);
-
-    let (ids, _anchor_index) = common::collect_ids(
-        &workspace,
-        &repo,
-        &spec.rev,
-        spec.desc_count,
-        spec.anc_count,
-    )?;
+    let ids = common::revset_ids(&workspace, &repo, &params.revision, params.limit)?;
+    // An empty revset is an answer, not a fault: `main..@-` is empty in
+    // a repo whose `main` is at `@-`, as the agent-repo's is. A name jj
+    // cannot resolve was refused above, by jj.
     if ids.is_empty() {
-        return Err(format!("no commits found for revision '{}'", params.revision).into());
+        info!(
+            "check desc: the revset '{}' has no commits, nothing to validate",
+            params.revision
+        );
+        return Ok(0);
     }
 
     let root_id = repo.store().root_commit_id().clone();

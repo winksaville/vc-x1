@@ -377,7 +377,7 @@ also what is reviewed before a write runs. The same names mean the same thing ev
 |------|-------|
 | `-s, --scope` | Which repos: `w\|work`, `a\|agent`, `b\|both`, or `p\|por` |
 | `-R, --repo` | Where: a path in the workspace, or a plain repo |
-| `-r, --revision` | A revision, as jj resolves it, and on `list`, `show`, `desc`, and `chid` a jj revset |
+| `-r, --revision` | A revision, as jj resolves it, and on the read commands a jj revset |
 | `-n, --commits` | The most commits a read command shows, the revset's first |
 | `--bookmark` | A bookmark's name, the one to move or a new one to create |
 | `--file`, `--dir` | A file or a directory a command reads |
@@ -433,9 +433,10 @@ and with what:
 
 ### Revision and count
 
-On `list`, `show`, `desc`, and `chid`, `-r`/`--revision` is a jj revset, handed to jj as written,
-and `-n`/`--commits` is the most commits printed. What is printed is the revset's commits in jj's
-order, the newest first, as `jj log --no-graph -r` prints them, the line of `@` in bold.
+On `list`, `show`, `desc`, `chid`, `check desc`, and `fix-desc`, `-r`/`--revision` is a jj revset,
+handed to jj as written, and `-n`/`--commits` is the most commits taken. What is printed, or
+scanned, is the revset's commits in jj's order, the newest first, as `jj log --no-graph -r` prints
+them. `list`, `show`, and `desc` print the line of `@` in bold.
 
 ```
 vc-x1 list                     # @ and all its ancestors, the default `::@`
@@ -443,6 +444,7 @@ vc-x1 list -n 5                # @ and 4 ancestors, the first 5 of `::@`
 vc-x1 list -r x                # just x, whatever -n is
 vc-x1 list -r '::x' -n 5       # x and 4 ancestors
 vc-x1 list -r 'x::'            # x and its descendants
+vc-x1 list -r 'descendants(x, 3)'  # x and the 2 generations above it
 vc-x1 list -r 'main..@'        # the commits of @'s line that main lacks
 vc-x1 list -r 'bookmarks()'    # each commit a local bookmark is on
 vc-x1 list -r 'mine() & ::@' -n 5
@@ -452,10 +454,24 @@ vc-x1 list -r 'mine() & ::@' -n 5
   `mutable()`, the user's `[revset-aliases]`, and jj's `user.email` for `mine()`.
 - With `-s b` the revset is resolved in each repo, so a bookmark or change id of one repo is an
   error in the other.
-- The notation vc-x1 had through 0.87.7 is gone. `..x..` is jj's syntax error, and `x..` and `..x`
-  mean what jj means by them, which is not what they meant here: `x..` was x and its ancestors, now
-  written `::x`, and `..x` was x and its descendants, now `x::`. `-r x -n 5` was x and four
-  ancestors, now `-r '::x' -n 5`.
+- `-n` keeps the first of the set, the newest, so it shortens a list from the top and never
+  selects around a commit: `-r 'x::' -n 3` is the three newest descendants of x, not the three
+  nearest it. A count from a commit is written in the revset, `ancestors(x, n)` and
+  `descendants(x, n)`.
+- The number in `ancestors(x, n)` and `descendants(x, n)` counts generations, x the first, and
+  follows every branch and every parent of a merge, so more than n commits can print. `& ::@`
+  keeps it to `@`'s line.
+
+The notation vc-x1 had through 0.87.7 is gone. `..x..` is jj's syntax error, and `x..` and `..x`
+mean what jj means by them, which is not what they meant here. What each was is written:
+
+| Through 0.87.7 | Now |
+|----------------|-----|
+| `-r x.. -n 5`, or `-r x -n 5` | `-r '::x' -n 5`, or `-r 'ancestors(x, 5)'` |
+| `-r ..x -n 3` | `-r 'descendants(x, 3)'` |
+| `-r ..x.. -n 3` | `-r 'descendants(x, 2) \| ancestors(x, 2)'` |
+| `-r x..` with no count | `-r '::x'` |
+| `-r ..x` with no count | `-r 'x::'` |
 
 **Defaults:** with no `-r`, `list` prints `::@`, and `show`, `desc`, and `chid` print `@`, one
 commit.
@@ -988,14 +1004,17 @@ the URLs, so a private repo's link is not told apart from a broken one.
 
 ```
 # Both directions, all ancestors of @ on each side
-vc-x1 check desc -s b @..
+vc-x1 check desc -s b -r '::@'
 
 # The work repo's commits against an explicit other repo
-vc-x1 check desc -s w --other-repo .claude @..
+vc-x1 check desc -s w --other-repo .claude -r '::@'
 
-# The agent repo's commits, a specific range
-vc-x1 check desc -s a -r @.. -n 20
+# The agent repo's commits, the newest 20 of @'s ancestors
+vc-x1 check desc -s a -r '::@' -n 20
 ```
+
+`-r` is a jj revset and `-n` the most commits scanned, as on `list`
+([Revision and count](#revision-and-count)). With no `-r` it is `@`, one commit.
 
 Use `--help` for the full status label legend.
 
@@ -1006,20 +1025,23 @@ changes. Reads other repo from `.vc-config.md` by default.
 
 ```
 # Dry-run: show what would be fixed
-vc-x1 fix-desc -r @..
+vc-x1 fix-desc -r '::@'
 
 # Actually fix
-vc-x1 fix-desc -r @.. --no-dry-run
+vc-x1 fix-desc -r '::@' --no-dry-run
 
 # Add missing ochid trailers by matching title
-vc-x1 fix-desc -r @.. --add-missing
+vc-x1 fix-desc -r '::@' --add-missing
 
 # Limit fixes
-vc-x1 fix-desc -r @.. --no-dry-run -m 3
+vc-x1 fix-desc -r '::@' --no-dry-run -m 3
 
 # Use a fallback for IDs not found in other repo
-vc-x1 fix-desc -r @.. --fallback /.claude/lost
+vc-x1 fix-desc -r '::@' --fallback /.claude/lost
 ```
+
+`-r` is a jj revset and `-n` the most commits scanned, as on `list`
+([Revision and count](#revision-and-count)). With no `-r` it is `@`, one commit.
 
 | Flag | Description |
 |------|-------------|
