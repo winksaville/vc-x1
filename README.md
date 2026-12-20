@@ -377,8 +377,8 @@ also what is reviewed before a write runs. The same names mean the same thing ev
 |------|-------|
 | `-s, --scope` | Which repos: `w\|work`, `a\|agent`, `b\|both`, or `p\|por` |
 | `-R, --repo` | Where: a path in the workspace, or a plain repo |
-| `-r, --revision` | A revision, as jj resolves it, `..` notation on the read commands |
-| `-n, --commits` | How many commits a read command shows |
+| `-r, --revision` | A revision, as jj resolves it, and on `list`, `show`, `desc`, and `chid` a jj revset |
+| `-n, --commits` | The most commits a read command shows, the revset's first |
 | `--bookmark` | A bookmark's name, the one to move or a new one to create |
 | `--file`, `--dir` | A file or a directory a command reads |
 
@@ -389,24 +389,6 @@ refuses to run when the installed `jj`'s version differs from the embedded jj-li
 `version` subcommand is the one exception: it reports the verdict instead of acting on it, a
 mismatch printing why the gate refuses. The rule and its rationale live in
 [notes/jj-version-policy.md](notes/jj-version-policy.md).
-
-**The `..` notation:** dots on the revision show which direction to list commits:
-
-- `x..`: x at top, ancestors below (older commits)
-- `..x`: descendants above (newer commits), x at bottom
-- `..x..`: both directions, x in the middle
-
-COMMITS is the total number of commits to show (x is always included). Without dots, `x` with a
-count defaults to `x..` (ancestors). For `..x..`, the budget is split: ancestors get the extra on
-odd counts.
-
-```
-vc-x1 list -r @              # just @ (1 commit)
-vc-x1 list -r @.. -n 5       # @ + 4 ancestors (5 commits, @ at top)
-vc-x1 list -r ..@ -n 3       # 2 descendants + @ (3 commits, @ at bottom)
-vc-x1 list -r ..@.. -n 3     # 1 descendant, @, 1 ancestor (3 commits)
-vc-x1 list -r ..@.. -n 4     # 1 descendant, @, 2 ancestors (4 commits)
-```
 
 ### jj config and the new-file size limit
 
@@ -451,19 +433,32 @@ and with what:
 
 ### Revision and count
 
-REVISION is `-r`/`--revision` and COMMITS is `-n`/`--commits`, with `..` on either side of the
-revision opening that side to the count:
+On `list`, `show`, `desc`, and `chid`, `-r`/`--revision` is a jj revset, handed to jj as written,
+and `-n`/`--commits` is the most commits printed. What is printed is the revset's commits in jj's
+order, the newest first, as `jj log --no-graph -r` prints them, the line of `@` in bold.
 
 ```
-vc-x1 list -r x                # just x (1 commit)
-vc-x1 list -r x -n 5           # x.. 5 -> x + 4 ancestors (5 commits)
-vc-x1 list -r x.. -n 5         # same as above
-vc-x1 list -r ..x -n 3         # 2 descendants + x (3 commits)
-vc-x1 list -r ..x.. -n 3       # 1 descendant, x, 1 ancestor (3 commits)
-vc-x1 list -r ..x.. -n 1       # just x (1 commit)
+vc-x1 list                     # @ and all its ancestors, the default `::@`
+vc-x1 list -n 5                # @ and 4 ancestors, the first 5 of `::@`
+vc-x1 list -r x                # just x, whatever -n is
+vc-x1 list -r '::x' -n 5       # x and 4 ancestors
+vc-x1 list -r 'x::'            # x and its descendants
+vc-x1 list -r 'main..@'        # the commits of @'s line that main lacks
+vc-x1 list -r 'bookmarks()'    # each commit a local bookmark is on
+vc-x1 list -r 'mine() & ::@' -n 5
 ```
 
-**Defaults:** with no arguments, REVISION is `@` and COMMITS is 1 (just the working copy).
+- The revset is resolved as `jj` resolves it: jj's own aliases, `trunk()`, `immutable()`, and
+  `mutable()`, the user's `[revset-aliases]`, and jj's `user.email` for `mine()`.
+- With `-s b` the revset is resolved in each repo, so a bookmark or change id of one repo is an
+  error in the other.
+- The notation vc-x1 had through 0.87.7 is gone. `..x..` is jj's syntax error, and `x..` and `..x`
+  mean what jj means by them, which is not what they meant here: `x..` was x and its ancestors, now
+  written `::x`, and `..x` was x and its descendants, now `x::`. `-r x -n 5` was x and four
+  ancestors, now `-r '::x' -n 5`.
+
+**Defaults:** with no `-r`, `list` prints `::@`, and `show`, `desc`, and `chid` print `@`, one
+commit.
 
 ### Multi-repo queries
 
@@ -475,7 +470,7 @@ walking up from cwd (the existing `find_workspace_root` rule).
 vc-x1 chid -s work,agent        # both sides of the workspace
 vc-x1 chid -s work              # just the work repo
 vc-x1 chid -s agent             # just the agent repo
-vc-x1 list -r @.. -n 3 -s work,agent  # works with chid / desc / list / show
+vc-x1 list -n 3 -s work,agent   # works with chid / desc / list / show
 ```
 
 `-R`/`--repo` takes a single path. Used alone it points at one jj repo (workspace lookup is
@@ -511,7 +506,7 @@ $ vc-x1 chid -s work,agent -L
 kwoyvposvsmv
 zzpksklxyrnw
 
-$ vc-x1 list -r @.. -n 3 -s work,agent
+$ vc-x1 list -n 3 -s work,agent
 === . ===
 kwoyvposvsmv eae175c3c1b5 (no description set)
 pqxtxxpnsmot b0c46930a640 Reorganize notes (0.19.1)

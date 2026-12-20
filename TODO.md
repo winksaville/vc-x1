@@ -174,6 +174,28 @@ capped by `-n`. `list`'s default becomes `::@`. The revset is resolved with the 
 `revset_aliases` builds and with jj's `user.email`. `parse_dot_rev`, `resolve_spec`, `DotSpec`, and
 their tests go when the last caller does, here or in the next rung.
 
+What it changed:
+
+- `revset_ids` in `src/common.rs` hands `-r` to jj-lib as written and returns its commits in jj's
+  order, stopping at `-n`. `list`, `show`, `desc`, and `chid` call it in place of `collect_ids`.
+- `-r` is an option with no default of clap's, and each command names its own: `::@` for `list`,
+  `@` for the other three. `CommonParams::new` takes it, in place of the `TryFrom`.
+- The aliases and the email come from `user_revset_context` in `src/jj/session.rs`, which loads
+  the config as a session does, the repo's layer and `JJ_EMAIL` included. A workspace's config is
+  not loaded, as it is not for a session.
+- The root commit is printed when the revset holds it, as `jj log` prints it. `collect_ids` left
+  it out, so `list` with no `-n` now ends with the root.
+- The anchor is gone, a revset having none. The line that was bold is now `@`'s, when `@` is in
+  the set, by `working_copy_id`.
+- An empty revset prints nothing, and `list` warns of it. A revset jj cannot parse or resolve is
+  jj's error, `..@..` among them.
+- `parse_dot_rev`, `resolve_spec`, `DotSpec`, and `collect_ids` stay for `fix-desc` and `check
+  desc`, the next rung's.
+- The tests compare `revset_ids` with `jj log --no-graph` over 26 revsets, the operators, the
+  functions, `trunk()`, `immutable()`, and `mine()` among them, and with `-n`.
+- The README's section on `-r` and `-n` says the new meaning and what each old form is now. The
+  doc rung writes the language out.
+
 ##### feat: -r is a jj revset in fix-desc and check desc
 
 The two commands that read `-r` and `-n` outside `CommonArgs` take a revset the same way.

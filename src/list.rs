@@ -48,7 +48,7 @@ impl TryFrom<&ListArgs> for ListParams {
     /// straight over (clap-applied default already resolved).
     fn try_from(a: &ListArgs) -> Result<Self, String> {
         Ok(ListParams {
-            common: CommonParams::try_from(&a.common)?,
+            common: CommonParams::new(&a.common, "::@")?,
             width: a.width,
         })
     }
@@ -75,30 +75,22 @@ impl SubcommandRunner for ListArgs {
 pub fn list(_ctx: &Context, params: &ListParams) -> Result<(), Box<dyn std::error::Error>> {
     debug!("list: enter");
     let c = &params.common;
-    trace!(
-        "list: spec rev={} desc={:?} anc={:?}",
-        c.spec.rev, c.spec.desc_count, c.spec.anc_count
-    );
+    trace!("list: revset={} limit={:?}", c.revset, c.limit);
 
     common::for_each_repo(&c.repos, &c.header, |workspace, repo| {
-        let (ids, anchor_index) = common::collect_ids(
-            workspace,
-            repo,
-            &c.spec.rev,
-            c.spec.desc_count,
-            c.spec.anc_count,
-        )?;
-        debug!("list: {} commits, anchor at {anchor_index}", ids.len());
+        let ids = common::revset_ids(workspace, repo, &c.revset, c.limit)?;
+        let at = common::working_copy_id(workspace, repo);
+        debug!("list: {} commits", ids.len());
 
         if ids.is_empty() {
-            warn!("list: no commits found for revision '{}'", c.spec.rev);
+            warn!("list: the revset '{}' has no commits", c.revset);
         }
 
-        for (i, commit_id) in ids.iter().enumerate() {
+        for commit_id in &ids {
             let commit = repo.store().get_commit(commit_id)?;
             let bookmarks = common::format_bookmarks_at(repo, commit_id);
             let line = common::format_commit_with_ochid(&commit, params.width, &bookmarks);
-            if i == anchor_index {
+            if at.as_ref() == Some(commit_id) {
                 info!("{}", common::bold(&line));
             } else {
                 info!("{line}");
@@ -129,7 +121,7 @@ mod tests {
     #[test]
     fn defaults() {
         let args = parse(&["vc-x1", "list"]);
-        assert_eq!(args.common.revision, "@");
+        assert_eq!(args.common.revision, None);
         assert_eq!(args.common.repo, None);
         assert_eq!(args.common.scope, None);
         assert!(args.common.limit.is_none());
@@ -139,7 +131,7 @@ mod tests {
     #[test]
     fn with_revision() {
         let args = parse(&["vc-x1", "list", "-r", "@-"]);
-        assert_eq!(args.common.revision, "@-");
+        assert_eq!(args.common.revision.as_deref(), Some("@-"));
     }
 
     #[test]
@@ -164,7 +156,7 @@ mod tests {
     #[test]
     fn all_opts() {
         let args = parse(&["vc-x1", "list", "-r", "all()", "-R", ".claude", "-n", "10"]);
-        assert_eq!(args.common.revision, "all()");
+        assert_eq!(args.common.revision.as_deref(), Some("all()"));
         assert_eq!(args.common.repo, Some(PathBuf::from(".claude")));
         assert_eq!(args.common.limit, Some(10));
     }
@@ -189,7 +181,7 @@ mod tests {
         let args = parse(&["vc-x1", "list"]);
         let params = ListParams::try_from(&args).unwrap();
         assert_eq!(params.common.repos, vec![PathBuf::from(".")]);
-        assert_eq!(params.common.spec.rev, "@");
+        assert_eq!(params.common.revset, "::@");
         assert_eq!(params.width, DEFAULT_OCHID_WIDTH);
     }
 

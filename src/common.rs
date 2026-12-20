@@ -519,6 +519,47 @@ pub fn resolve_revset(
     resolve_revset_with(workspace, repo, revset_str, &RevsetAliasesMap::new())
 }
 
+/// The commits of `revset`, a jj revset the user typed, in jj's order,
+/// the newest first, as `jj log --no-graph` prints them.
+///
+/// - The revset is handed to jj-lib as written. It is resolved with
+///   jj's aliases and the user's email, so `trunk()`, `immutable()`, and
+///   `mine()` select what they select in `jj`.
+/// - `limit` caps the list at its first commits, as `jj log -n` does.
+///   `None` is no cap.
+/// - The root commit is listed when the revset holds it, as in `jj`.
+/// - An empty revset is an empty list, and a revset jj cannot parse or
+///   resolve is jj's error.
+pub fn revset_ids(
+    workspace: &Workspace,
+    repo: &Arc<ReadonlyRepo>,
+    revset: &str,
+    limit: Option<usize>,
+) -> Result<Vec<CommitId>, Box<dyn std::error::Error>> {
+    let user = crate::jj::session::user_revset_context(workspace.repo_path())?;
+    let resolved = resolve(workspace, repo, revset, &user.aliases, &user.email)?;
+    let evaluated = resolved.evaluate()?;
+
+    let mut commit_ids = Vec::new();
+    let mut stream = evaluated.commit_change_ids();
+    while limit.is_none_or(|n| commit_ids.len() < n) {
+        let Some(result) = stream.next().block_on() else {
+            break;
+        };
+        let (commit_id, _change_id) = result?;
+        commit_ids.push(commit_id);
+    }
+    Ok(commit_ids)
+}
+
+/// The working copy's commit in `repo`, `@`, which a listing marks.
+/// `None` when the workspace has none.
+pub fn working_copy_id(workspace: &Workspace, repo: &Arc<ReadonlyRepo>) -> Option<CommitId> {
+    repo.view()
+        .get_wc_commit_id(workspace.workspace_name())
+        .cloned()
+}
+
 /// `resolve_revset` with `aliases` defined, for a revset that names
 /// one of jj's aliases, such as `immutable()`.
 pub fn resolve_revset_with(
@@ -527,7 +568,7 @@ pub fn resolve_revset_with(
     revset_str: &str,
     aliases: &RevsetAliasesMap,
 ) -> Result<Vec<CommitId>, Box<dyn std::error::Error>> {
-    let resolved = resolve(workspace, repo, revset_str, aliases)?;
+    let resolved = resolve(workspace, repo, revset_str, aliases, "")?;
     let revset = resolved.evaluate()?;
 
     let mut commit_ids = Vec::new();
@@ -550,19 +591,22 @@ pub fn resolve_expression(
     revset_str: &str,
 ) -> Result<Arc<ResolvedRevsetExpression>, Box<dyn std::error::Error>> {
     Ok(
-        resolve(workspace, repo, revset_str, &RevsetAliasesMap::new())?
+        resolve(workspace, repo, revset_str, &RevsetAliasesMap::new(), "")?
             .into_inner()
             .0,
     )
 }
 
 /// Parse and resolve a revset string against `repo`, with
-/// `aliases_map` defined, ready to evaluate.
+/// `aliases_map` defined, ready to evaluate. `user_email` is the email
+/// `mine()` matches, empty for a revset the tool builds, which names
+/// no `mine()`.
 fn resolve<'a>(
     workspace: &Workspace,
     repo: &'a Arc<ReadonlyRepo>,
     revset_str: &str,
     aliases_map: &RevsetAliasesMap,
+    user_email: &str,
 ) -> Result<ResolvedRevset<'a>, Box<dyn std::error::Error>> {
     let fileset_aliases_map = FilesetAliasesMap::new();
     let extensions = RevsetExtensions::default();
@@ -585,7 +629,7 @@ fn resolve<'a>(
     let context = RevsetParseContext {
         aliases_map,
         local_variables: HashMap::new(),
-        user_email: "",
+        user_email,
         current_time: jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC),
         default_ignored_remote,
         fileset_aliases_map: &fileset_aliases_map,
@@ -1407,30 +1451,36 @@ pub fn scope_or_default_dual(
 /// from `CommonArgs` via `TryFrom`, and each subcommand's `XxxParams`
 /// embeds this.
 ///
-/// - `spec`: resolved `DotSpec` (parsed `..` notation + per-side
-///   count budget).
+/// - `revset`: the jj revset `-r` gave, as written, or the command's
+///   default.
+/// - `limit`: `-n`, the most commits printed, `None` for all.
 /// - `header`: resolved inter-repo `Header` (label vs none).
 /// - `repos`: resolved repo paths (`-R` + `-s` -> `Vec<PathBuf>`).
 #[derive(Debug)]
 pub struct CommonParams {
-    pub spec: DotSpec,
+    pub revset: String,
+    pub limit: Option<usize>,
     pub header: Header,
     pub repos: Vec<PathBuf>,
 }
 
-impl TryFrom<&CommonArgs> for CommonParams {
-    type Error = String;
-
+impl CommonParams {
     /// Resolve clap `CommonArgs` into clap-free `CommonParams`: run
-    /// `resolve_spec` / `resolve_header` / `resolve_repos` at the
-    /// binary edge. Fallible because `resolve_repos` can fail
-    /// (workspace lookup, path issues).
-    fn try_from(a: &CommonArgs) -> Result<Self, String> {
-        let spec = resolve_spec(&a.revision, a.limit);
+    /// `resolve_header` / `resolve_repos` at the binary edge.
+    ///
+    /// `default_revset` is the revset used when `-r` is not given:
+    /// `::@` for `list`, so `list -n 4` is `@` and three ancestors, and
+    /// `@` for the commands that print one commit. Fallible because
+    /// `resolve_repos` can fail (workspace lookup, path issues).
+    pub fn new(a: &CommonArgs, default_revset: &str) -> Result<Self, String> {
         let header = resolve_header(&a.label, a.no_label);
         let repos = a.resolve_repos().map_err(|e| e.to_string())?;
         Ok(CommonParams {
-            spec,
+            revset: a
+                .revision
+                .clone()
+                .unwrap_or_else(|| default_revset.to_string()),
+            limit: a.limit,
             header,
             repos,
         })

@@ -21,8 +21,10 @@ use super::scope::{Scope, parse_scope};
 /// Shared CLI args for the read-only commit-query subcommands:
 /// see [Bundle](README.md#architecture).
 ///
-/// - `revision`: `-r` / `--revision` (default `@`). `..` notation is
-///   parsed downstream by `common::parse_dot_rev`.
+/// - `revision`: `-r` / `--revision`, a jj revset, handed to jj-lib as
+///   written by `common::revset_ids`. `None` when not given, and each
+///   command names its own default, `::@` for `list` and `@` for the
+///   rest.
 /// - `repo` / `scope`: `-R PATH` overrides the workspace root, `-s
 ///   work|agent|both` selects sides. They compose
 ///   (`common::resolve_repos`). Defaults preserve today's behavior:
@@ -31,14 +33,16 @@ use super::scope::{Scope, parse_scope};
 ///   `-R` path. `-s` is keyword-only (`work|agent|both`, or the spelled-out
 ///   `work,agent|agent,work`).
 ///   Path-based single-repo operation routes through `-R`.
-/// - `limit`: `-n` / `--commits`, caps the output.
+/// - `limit`: `-n` / `--commits`, caps the output at the revset's
+///   first commits, the newest, as `jj log -n` does.
 /// - `label` / `no_label`: `-l` / `--label` (default `===`) and
 ///   `-L` / `--no-label`. `common::resolve_header` combines them.
 #[derive(Args, Debug)]
 pub struct CommonArgs {
-    /// Revision to query, with optional .. notation
-    #[arg(short, long, default_value = "@")]
-    pub revision: String,
+    /// The commits to print, a jj revset, as `jj log -r` takes it
+    /// [default: `::@` for list, `@` for chid, desc, and show]
+    #[arg(short, long, value_name = "REVSET")]
+    pub revision: Option<String>,
 
     /// Workspace root or single jj repo path [default: .]
     #[arg(short = 'R', long = "repo", value_name = "PATH")]
@@ -55,7 +59,7 @@ pub struct CommonArgs {
     )]
     pub scope: Option<Scope>,
 
-    /// Number of commits to show
+    /// The most commits to print, the revset's first, the newest
     #[arg(short = 'n', long = "commits", value_name = "COMMITS")]
     pub limit: Option<usize>,
 

@@ -39,7 +39,7 @@ impl TryFrom<&DescArgs> for DescParams {
     /// `CommonArgs`.
     fn try_from(a: &DescArgs) -> Result<Self, String> {
         Ok(DescParams {
-            common: CommonParams::try_from(&a.common)?,
+            common: CommonParams::new(&a.common, "@")?,
         })
     }
 }
@@ -66,19 +66,14 @@ pub fn desc(_ctx: &Context, params: &DescParams) -> Result<(), Box<dyn std::erro
     debug!("desc: enter");
     let c = &params.common;
     common::for_each_repo(&c.repos, &c.header, |workspace, repo| {
-        let (ids, anchor_index) = common::collect_ids(
-            workspace,
-            repo,
-            &c.spec.rev,
-            c.spec.desc_count,
-            c.spec.anc_count,
-        )?;
-        for (i, commit_id) in ids.iter().enumerate() {
+        let ids = common::revset_ids(workspace, repo, &c.revset, c.limit)?;
+        let at = common::working_copy_id(workspace, repo);
+        for commit_id in &ids {
             let commit = repo.store().get_commit(commit_id)?;
             let bookmarks = common::format_bookmarks_at(repo, commit_id);
             let line = common::format_commit_full(&commit, &bookmarks);
             let indented = common::indent_body(&line, 4);
-            if i == anchor_index {
+            if at.as_ref() == Some(commit_id) {
                 info!("{}", common::bold_first_line(&indented));
             } else {
                 info!("{indented}");
@@ -110,7 +105,7 @@ mod tests {
     #[test]
     fn defaults() {
         let c = parse(&["vc-x1", "desc"]);
-        assert_eq!(c.revision, "@");
+        assert_eq!(c.revision, None);
         assert_eq!(c.repo, None);
         assert_eq!(c.scope, None);
     }
@@ -118,7 +113,7 @@ mod tests {
     #[test]
     fn with_revision() {
         let c = parse(&["vc-x1", "desc", "-r", "wmuxkqwu"]);
-        assert_eq!(c.revision, "wmuxkqwu");
+        assert_eq!(c.revision.as_deref(), Some("wmuxkqwu"));
     }
 
     #[test]
@@ -149,7 +144,7 @@ mod tests {
     #[test]
     fn all_opts() {
         let c = parse(&["vc-x1", "desc", "-r", "@-", "-R", ".claude", "-n", "5"]);
-        assert_eq!(c.revision, "@-");
+        assert_eq!(c.revision.as_deref(), Some("@-"));
         assert_eq!(c.repo, Some(PathBuf::from(".claude")));
         assert_eq!(c.limit, Some(5));
     }
@@ -168,6 +163,6 @@ mod tests {
         // default: no flags -> repos resolves to [.]
         assert_eq!(params.common.repos, vec![PathBuf::from(".")]);
         // default revision @
-        assert_eq!(params.common.spec.rev, "@");
+        assert_eq!(params.common.revset, "@");
     }
 }

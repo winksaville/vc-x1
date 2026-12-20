@@ -208,6 +208,30 @@ fn revset_aliases(config: &StackedConfig) -> Result<RevsetAliasesMap> {
     Ok(aliases)
 }
 
+/// What a revset typed by the user is resolved with, so it means here
+/// what it means to `jj`.
+pub(crate) struct UserRevsetContext {
+    /// The aliases: the ones the jj CLI ships, `trunk()` and
+    /// `immutable()` among them, and the user's `[revset-aliases]`.
+    pub aliases: RevsetAliasesMap,
+    /// jj's `user.email`, which `mine()` compares authors with.
+    pub email: String,
+}
+
+/// The [`UserRevsetContext`] of the repo whose `.jj/repo` is
+/// `repo_path`, from the config [`stacked_config`] loads for it.
+///
+/// The repo's own config is a layer of it, and `JJ_EMAIL` overrides
+/// the files, as in `jj`. A workspace's config is not loaded.
+pub(crate) fn user_revset_context(repo_path: &Path) -> Result<UserRevsetContext> {
+    let settings =
+        UserSettings::from_config_and_home_dir(stacked_config(Some(repo_path))?, home_dir())?;
+    Ok(UserRevsetContext {
+        aliases: revset_aliases(settings.config())?,
+        email: settings.user_email().to_string(),
+    })
+}
+
 /// Load the user's jj configuration the way the jj CLI does.
 ///
 /// Layers, lowest to highest: jj-lib defaults, `/etc/jj` (unix),
