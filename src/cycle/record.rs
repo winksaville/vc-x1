@@ -359,6 +359,12 @@ fn unsuffixed(
         .find_map(|form| title.strip_suffix(which(form)).map(|stem| (stem, form)))
 }
 
+/// `title` less its opening suffix, in either form. `None` when `title`
+/// is not an opening's.
+pub(crate) fn opening_stem(title: &str) -> Option<&str> {
+    unsuffixed(title, |f| f.opening).map(|(stem, _)| stem)
+}
+
 /// A cycle's bookends, its opening and its closing: the first and the
 /// last heading under its `#### Rungs`, read and never derived from the
 /// cycle title, so a retitled cycle keeps the names its commits carry.

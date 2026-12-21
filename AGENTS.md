@@ -335,9 +335,9 @@ A cycle's record is its `TODO.md > ## In Progress` block and nothing else, the c
   - Every commit of a cycle is a rung's: a commit whose title is no rung heading is refused, so an
     unplanned rung gets its heading before its commit.
   - The closing commit's tree carries the final form, and the file never grows.
-- After that jj holds it: `git log --grep "<cycle title>"` finds the commits, on the title the
-  pushed bookends carry when a rename came mid-cycle, and the landmark on `main` (the trapezoid
-  merge, or the single-step commit) holds the finished block in its `TODO.md > ## Closed`.
+- After that jj holds it: `git log --grep "<cycle title>"` finds the commits, and the landmark on
+  `main` (the trapezoid merge, or the single-step commit) holds the finished block in its
+  `TODO.md > ## Closed`.
 - No backfill: a rung carries no `[[N]]` placeholder, no SHA, and no version.
 - Never amended: a late finding about a closed cycle is recorded where it is found, citing the
   landmark.
@@ -569,10 +569,11 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
    pass or fail. A rung may run it and the closing record the result, since some checks run only
    mid-ladder. A failure is a finding, and why it failed is determined.
 2. Finalize the cycle-record in place ([Cycle-record](#cycle-record)):
-   - sync the title if the scope shifted, and every anchor back-reference with it, by `vc-x1 cycle
-     retitle`. A published rung title and the bookend pair keep their names, so a rename then
-     reaches the block's text and the rungs not yet published only, `--force` renaming the bookends
-     of a draft, and an unopened cycle's retitle taking its bookends and bookmark
+   - sync the title if the scope shifted, by `vc-x1 cycle retitle -s b`. It renames the cycle
+     whole: the block's text and every anchor back-reference, the bookends' headings, and the
+     opening pair, re-described. A draft-pushed opening then makes the next push a forced one,
+     asked about as any is. A rung's title is its heading's and is not the retitle's to change,
+     and an unopened cycle's retitle takes its bookmark too
    - replace the provisional solution statement with what was done
    - add the design subsections the deliberation grew
    - complete the closing rung's subsection

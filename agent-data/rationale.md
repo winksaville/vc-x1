@@ -465,8 +465,8 @@ commit by construction.
 
 **One description per pair** (wink + agent, 2026-12-20) because a pair is one step seen from two
 repos, and a reader who follows an `ochid:` expects to arrive at the commit they left. It was the
-practice, made by `rung commit -s b`, and unwritten until `cycle retitle --force` was found to
-re-describe the work commit alone. It holds for a one-to-one pair only: where one agent commit
+practice, made by `rung commit -s b`, and unwritten until `cycle retitle --force`, a flag since
+removed, was found to re-describe the work commit alone. It holds for a one-to-one pair only: where one agent commit
 covers several work commits, or the reverse, there is no one description to share.
 
 **The pointer is the heading's own line** (wink, 2026-11-18, from zc-ring-x1) because `TODO.md`
@@ -588,6 +588,11 @@ Each close-out step exists because a close-out once went wrong without it.
   rung titles and a bookend pair on the old name. Retitling a pushed commit is a re-describe of
   a published one, so the sync can reach the block's text and the unpushed rungs and nothing
   else, and saying so keeps the bookend grep intact.
+- A retitle renames the bookends and the opening pair too (wink + agent, 2026-12-21) because a
+  retitle that changed the record alone did half the job: the cycle then ran under two names,
+  and `--force` was a mode and got past no refusal. A cycle's commits are a draft until its
+  Land, a retitle is undone by another, and the forced push that follows is asked about, so
+  the push is the guard. A rung's title is still its heading's.
 - The continuation notes are filed or kept before the reset (2026-09-05) because two acquaints in
   a row found bullets whose facts had no other home, a host's clock episode among them, and the
   rule as written told the reader to destroy the only copy.
