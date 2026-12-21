@@ -214,6 +214,14 @@ The opening is the first heading and the closing the last, whatever their words.
 needs both. `cycle plan start` writes the suffixes as it does now, and `cycle retitle` keeps a
 suffix that is there.
 
+* `cycle retitle` leaves the heading and the title of a bookend that has no suffix. The opening's
+  body and its record pointer take the new cycle title, in both commits of the pair.
+* `--dead-end` adds its suffix to a closing that has none.
+* The form without parentheses, written through 0.87.4, is read only when both bookends have it
+  after the same title. A heading that ends in the word "opening" is then not taken for it.
+* A rung with the cycle's own title is refused, since a single-step's one commit has that title.
+* A forgotten closing heading is no longer noticed: the last work rung is then the closing.
+
 ##### test: the rehearsal parks work on a side branch mid-cycle
 
 `cargo xtask rehearse` gains a cycle that parks work mid-cycle. After the first rung, a `wip` commit

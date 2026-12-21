@@ -72,9 +72,8 @@ pub enum CycleCommand {
         which is kept, its review commit made or not. Every other rung is its\n\
         link alone. No marker is made here. Refused, with nothing edited: a\n\
         commit on the branch that is no rung's, a rung written twice, a\n\
-        ladder whose first heading is no opening, one ending \" (opening)\", or\n\
-        whose last is no closing, one ending \" (closing)\", each also without\n\
-        its parentheses, the form through 0.87.4, and a line of the\n\
+        ladder of one heading, since the first is the opening and the last\n\
+        the closing, a rung of the cycle's own title, and a line of the\n\
         ladder there that is no rung by its grammar. The branch is the\n\
         commits OBM::CBM, from the bookmark on its opening, <name>.opening,\n\
         to the cycle's own, <name>. The cycle is --bookmark's, else the one\n\
@@ -113,11 +112,11 @@ pub enum CycleCommand {
         \x20   at the record, and an agent commit `main@origin` reaches is\n\
         \x20   rewritten only with --yes.\n\n\
         A trapezoid's or a linear closing is titled the last heading under\n\
-        `#### Rungs`, the cycle title plus \" (closing)\" unless the cycle was\n\
-        retitled, with `[closing] body`, unless --title or --body is given,\n\
+        `#### Rungs`, the cycle title plus \" (closing)\" as `plan start`\n\
+        writes it, with `[closing] body`, unless --title or --body is given,\n\
         and refused with no opening committed. --join REV,... joins other\n\
         heads, each a parent after @'s, and --dead-end makes the heading's\n\
-        \"(closing)\" \"(dead-end closing)\". The ladder is rewritten, every\n\
+        \"(closing)\" \"(dead-end closing)\", added to one with no suffix. The ladder is rewritten, every\n\
         rung done, and the record moved to `## Closed`, both in the commit. The acceptance check\n\
         comes first, by hand, and again after. Refused, nothing rewritten, by\n\
         --squash: a work commit of the branch a remote bookmark other than\n\
@@ -210,7 +209,9 @@ pub enum CycleCommand {
         title, its trailers kept. The opening's agent partner is\n\
         re-described in the same way, so both commits of the pair keep one\n\
         description. The partner is the agent commit that the opening's\n\
-        `ochid:` names and that is titled as an opening. The other commits\n\
+        `ochid:` names and that is titled as an opening. A bookend with no\n\
+        suffix, \" (opening)\" for one, keeps its heading and its title, and\n\
+        the opening's body names the new title. The other commits\n\
         keep their titles, a rung's being its heading's.\n\
         \n\
         A retitle is undone by another retitle. A commit that is pushed and\n\
@@ -337,7 +338,8 @@ pub enum PlanCommand {
         commit, the opening `(current)` while it is reviewed, and the\n\
         working copies committed by\n\
         the code `vc-x1 commit` runs, the title the first heading under\n\
-        `#### Rungs`, the cycle title plus \" (opening)\", and the body\n\
+        `#### Rungs`, the cycle title plus \" (opening)\" as `plan start`\n\
+        writes it, and the body\n\
         `[opening] body`, a --body given taking its place. Refused when the plan is committed already. -s is\n\
         required: `b` the pair, `w` the work half alone, `p` a plain repo's\n\
         commit. --push publishes the cycle's bookmark, a draft.")]
@@ -424,7 +426,7 @@ pub struct CloseArgs {
     pub scope: Scope,
 
     /// The closing's title [default: the last heading under `#### Rungs`
-    /// on a ladder, the cycle title plus " (closing)"]
+    /// on a ladder]
     #[arg(long, value_name = "STR")]
     pub title: Option<String>,
 
@@ -4341,6 +4343,39 @@ mod tests {
             done,
             "nothing written"
         );
+    }
+
+    /// A cycle whose bookends have no suffix runs from its plan to its
+    /// Land, and a retitle keeps both headings and the opening's title,
+    /// the record's pointer in the opening's body taking the new one.
+    #[test]
+    fn a_cycle_without_suffixes_runs_to_its_land() {
+        let fx = planned("cycle-no-suffix");
+        let path = fx.work.join("TODO.md");
+        let todo = fs::read_to_string(&path).expect("read");
+        fs::write(
+            &path,
+            todo.replace("##### feat: a cycle (opening)", "##### docs: the plan")
+                .replace("##### feat: a cycle (closing)", "##### docs: wrap up"),
+        )
+        .expect("write");
+        commit(&fx.work, &[]).expect("the opening");
+        assert_eq!(title_of(&fx.work, "@-"), "docs: the plan");
+        run(&fx.work, &["retitle", "feat: b cycle"]).expect("retitled");
+        for repo in [&fx.work, &fx.bot] {
+            let desc = jj::desc_of(repo, "@-").expect("desc");
+            assert!(
+                desc.starts_with("docs: the plan\n") && desc.contains("### feat: b cycle"),
+                "{desc}"
+            );
+            assert!(!desc.contains("feat: a cycle"), "{desc}");
+        }
+        fs::write(fx.work.join("work.txt"), "work\n").expect("write");
+        commit(&fx.work, &["--title", "feat: one rung", "--body", "b"]).expect("the rung");
+        run(&fx.work, &["close", "main"]).expect("closed");
+        assert_eq!(title_of(&fx.work, "@-"), "docs: wrap up");
+        run(&fx.work, &["land", "main", "--push"]).expect("landed");
+        assert_eq!(cid(&fx.work, "main"), cid(&fx.work, "main@origin"));
     }
 
     /// A one-off is `cycle plan start`, the work, and `cycle close

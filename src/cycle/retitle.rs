@@ -407,14 +407,22 @@ fn plan(c: &RetitleCycle, todo: &str, new: &str) -> Result<Rewrite, Box<dyn std:
         }
         super::squash::refuse_published(work, &branch, &bookmark, LABEL)?;
         if c.work_side {
-            let (made, _) = ends.opening_parts();
-            let to = redescribed(&desc, made, new);
+            let to = match ends.opening_made() {
+                Some(made) => redescribed(&desc, made, new),
+                None => pointed(&desc, new),
+            };
             if to != desc {
                 opening = Some((cid.clone(), to));
             }
         }
         if let Some(agent) = &c.agent {
-            partners = plan_partners(agent, &desc, new, c.agent_side)?;
+            partners = plan_partners(
+                agent,
+                &desc,
+                new,
+                ends.opening_made().is_some(),
+                c.agent_side,
+            )?;
         }
     }
     let pushed = match &opening {
@@ -440,7 +448,8 @@ fn plan(c: &RetitleCycle, todo: &str, new: &str) -> Result<Rewrite, Box<dyn std:
 }
 
 /// Plan the opening's agent partners: each agent commit that the
-/// opening's `ochid:` names and whose title is an opening's. vc-x1
+/// opening's `ochid:` names and whose title is an opening's, or with no
+/// suffix on the opening, `suffixed` false, the opening's own. vc-x1
 /// re-describes a partner as it re-describes the opening: the title the
 /// partner carries becomes `new`, and its trailers are kept.
 ///
@@ -456,8 +465,10 @@ fn plan_partners(
     agent: &Path,
     opening_desc: &str,
     new: &str,
+    suffixed: bool,
     write: bool,
 ) -> Result<Vec<Partner>, Box<dyn std::error::Error>> {
+    let opening_title = opening_desc.lines().next().map(str::trim_end);
     let mut partners = Vec::new();
     for id in crate::desc_helpers::extract_ochids(opening_desc) {
         let Some(chid) = crate::jj::one_chid(agent, &id)? else {
@@ -473,13 +484,18 @@ fn plan_partners(
         };
         let desc = crate::jj::desc_of(agent, &chid)?;
         let title = desc.lines().next().map(str::trim_end);
-        let stem = title
-            .and_then(record::opening_stem)
-            .filter(|stem| !stem.is_empty());
-        let (Some(title), Some(stem)) = (title, stem) else {
+        let Some(title) = title else {
             continue;
         };
-        let to = redescribed(&desc, stem, new);
+        let stem = match suffixed {
+            true => record::opening_stem(title).filter(|stem| !stem.is_empty()),
+            false => None,
+        };
+        let to = match stem {
+            Some(stem) => redescribed(&desc, stem, new),
+            None if !suffixed && Some(title) == opening_title => pointed(&desc, new),
+            None => continue,
+        };
         let pushed = crate::jj::matches(
             agent,
             &format!("{chid} & ::remote_bookmarks(exact:\"main\", exact:\"origin\")"),
@@ -487,7 +503,7 @@ fn plan_partners(
         partners.push(match write {
             true => Partner {
                 chid,
-                after: title.replace(stem, new),
+                after: to.lines().next().unwrap_or_default().trim_end().to_string(), // OK: `to` has the title `desc` had
                 desc: (to != desc).then_some(to),
                 pushed,
             },
@@ -512,6 +528,19 @@ fn unopened(r: &Running) -> Result<bool, Box<dyn std::error::Error>> {
     };
     let branch = super::marks::revset(&bookmark);
     Ok(crate::jj::cids_of(work, &format!("({branch}) ~ @"))?.is_empty())
+}
+
+/// The description `desc` of an opening with no suffix, whose title is
+/// its own and kept: the cycle title its record pointer gives, a
+/// `### ` line, made `new` in every line below the first.
+fn pointed(desc: &str, new: &str) -> String {
+    let made = desc.lines().find_map(|l| l.strip_prefix("### "));
+    match (made.map(str::trim_end), desc.split_once('\n')) {
+        (Some(made), Some((title, rest))) if !made.is_empty() => {
+            format!("{title}\n{}", redescribed(rest, made, new))
+        }
+        _ => desc.to_string(),
+    }
 }
 
 /// The description `desc` with the title `old` made `new` in every line
