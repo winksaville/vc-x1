@@ -51,6 +51,7 @@ use log::{debug, info};
 
 use crate::common::{ForcedPush, prompt};
 use crate::context::Context;
+use crate::cycle::marks;
 use crate::desc_helpers::{extract_bare_id, extract_ochids};
 use crate::jj::{self, Force};
 use crate::options_flags::scope::SCOPE_DEFAULT;
@@ -318,6 +319,9 @@ impl Item {
 pub(crate) struct Checked {
     item: Item,
     standing: Standing,
+    /// The bookmark on the cycle's opening, sent after its CBM, when
+    /// this is one and `origin` has not the opening's where it is here.
+    opening: Option<Box<Checked>>,
 }
 
 /// Send each bookmark to `origin` from the commit it is on, every one
@@ -342,7 +346,7 @@ pub(crate) fn check_bookmarks(
     sends
         .iter()
         .map(|s| {
-            check(
+            check_cycle(
                 ctx,
                 &Item {
                     send: s.clone(),
@@ -426,7 +430,7 @@ pub(crate) fn check_pair(
         )?;
     }
     Ok(PairPlan {
-        work: check(ctx, &work, work_opts)?,
+        work: check_cycle(ctx, &work, work_opts)?,
         agent: check(ctx, &agent, agent_opts)?,
     })
 }
@@ -540,6 +544,38 @@ fn ask(
             Ok(())
         }
     }
+}
+
+/// Check one bookmark as [`check`] does, and with it the bookmark on
+/// its opening when it is a cycle's, so the two are sent together. A yes
+/// to a forced push of the first answers for the second too, since
+/// rewriting an opening rewrites all above it.
+fn check_cycle(
+    ctx: &Context,
+    item: &Item,
+    opts: PushOpts,
+) -> Result<Checked, Box<dyn std::error::Error>> {
+    let mut checked = check(ctx, item, opts)?;
+    let repo = item.send.repo.as_path();
+    let obm = marks::obm(&item.send.bookmark);
+    if jj::local_bookmark_exists(repo, &obm)? {
+        let opts = PushOpts {
+            asked: opts.asked || checked.standing.forced(),
+            ..opts
+        };
+        let opening = check(
+            ctx,
+            &Item {
+                send: Send::new(repo, &obm),
+                place: None,
+            },
+            opts,
+        )?;
+        if opening.standing != Standing::UpToDate {
+            checked.opening = Some(Box::new(opening));
+        }
+    }
+    Ok(checked)
 }
 
 /// Check one bookmark before it is sent: it exists, or is to be put on
@@ -659,6 +695,7 @@ fn check(
     Ok(Checked {
         item: item.clone(),
         standing,
+        opening: None,
     })
 }
 
@@ -672,9 +709,23 @@ fn shorts(cids: &[String]) -> String {
     cids.iter().map(|c| short(c)).collect::<Vec<_>>().join(", ")
 }
 
+/// Send one checked bookmark, then the one on its cycle's opening when
+/// it was checked with it.
+fn send(
+    ctx: &mut Context,
+    checked: &Checked,
+    opts: PushOpts,
+) -> Result<(), Box<dyn std::error::Error>> {
+    send_one(ctx, checked, opts)?;
+    match &checked.opening {
+        Some(opening) => send_one(ctx, opening, opts),
+        None => Ok(()),
+    }
+}
+
 /// Send one checked bookmark, put on its commit first when `=<REV>`
 /// asked, or say there is nothing to send.
-fn send(
+fn send_one(
     ctx: &mut Context,
     checked: &Checked,
     opts: PushOpts,
@@ -914,7 +965,15 @@ fn push_repos(
     }
     let checked = items
         .iter()
-        .map(|i| check(ctx, i, opts))
+        .map(|i| {
+            let opening = marks::obm(&i.send.bookmark);
+            // One named or offered itself is checked and sent as itself.
+            let itself = |o: &Item| o.send.repo == i.send.repo && o.send.bookmark == opening;
+            match items.iter().any(itself) {
+                true => check(ctx, i, opts),
+                false => check_cycle(ctx, i, opts),
+            }
+        })
         .collect::<Result<Vec<_>, _>>()?;
     if !named {
         let n = checked.len();

@@ -195,7 +195,9 @@ pub enum CycleCommand {
         push that would be forced, a pushed rung rewritten, is asked about,\n\
         --force allowing it, and a target's is refused, the agent main's\n\
         with it asked about. An agent push that fails after the work-repo's says\n\
-        what was left and the command that sends it. -s is `b` or `p`, the\n\
+        what was left and the command that sends it. The bookmark on\n\
+        the cycle's opening, <name>.opening, is sent and deleted with the\n\
+        cycle's. -s is `b` or `p`, the\n\
         workspace's by default.")]
     Push(PushArgs),
 
@@ -2364,7 +2366,10 @@ pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std:
         })
         .collect();
     let slug = crate::check::markdown::anchor_slug(&cycle);
-    let stale = remote.contains_key(&slug).then_some(slug);
+    let stale = [&slug, &marks::obm(&slug)]
+        .iter()
+        .any(|b| remote.contains_key(b.as_str()))
+        .then_some(slug);
     let (said, publish) = match ahead.as_slice() {
         [] => (
             format!(
@@ -2498,7 +2503,10 @@ pub fn push_run(
         None => {}
     }
     if let Some(slug) = &plan.stale {
-        info!("{label}: the cycle's bookmark '{slug}' is still on origin, and is deleted there");
+        info!(
+            "{label}: the cycle's bookmarks are still on origin, '{slug}' for one, and are deleted \
+             there"
+        );
         crate::bookmark::delete::delete_cycle(
             ctx,
             r.work.as_path(),
@@ -2508,8 +2516,8 @@ pub fn push_run(
         )
         .map_err(|e| {
             format!(
-                "{e}\n{label}: what was to be published is, and '{slug}' is left on origin: \
-                 `vc-x1 bookmark delete {slug} --push` deletes it there"
+                "{e}\n{label}: what was to be published is, and '{slug}' or its opening's is \
+                 left on origin: `vc-x1 {label}` again deletes it there"
             )
         })?;
     }
@@ -5512,6 +5520,10 @@ mod tests {
             !jj::local_bookmark_exists(&fx.work, "feat-a-cycle").expect("bookmarks"),
             "the cycle's bookmark is deleted"
         );
+        assert!(
+            !jj::local_bookmark_exists(&fx.work, "feat-a-cycle.opening").expect("bookmarks"),
+            "and the one on its opening"
+        );
         run(&fx.work, &["land", "main", "--push"]).unwrap_err();
     }
 
@@ -5738,6 +5750,11 @@ mod tests {
         commit(&fx.work, &[]).expect("the opening");
         run(&fx.work, &["push", "-s", "b"]).expect("the draft pushed");
         assert!(on_origin("feat-a-cycle"), "the draft's bookmark");
+        assert_eq!(
+            cid(&fx.work, "feat-a-cycle.opening@origin"),
+            cid(&fx.work, "feat-a-cycle.opening"),
+            "and the one on its opening"
+        );
 
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         fs::write(
@@ -5764,7 +5781,22 @@ mod tests {
             !on_origin("feat-a-cycle"),
             "the draft's bookmark deleted on origin"
         );
+        assert!(
+            !on_origin("feat-a-cycle.opening"),
+            "and the one on its opening"
+        );
         run(&fx.work, &["push", "-s", "b"]).expect("nothing left, no error");
+
+        // A delete that failed between the two leaves the opening's.
+        jj_ok(
+            &fx.work,
+            &["git", "push", "--named", "feat-a-cycle.opening=main"],
+        );
+        jj_ok(&fx.work, &["bookmark", "forget", "feat-a-cycle.opening"]);
+        jj_ok(&fx.work, &["git", "fetch"]);
+        assert!(on_origin("feat-a-cycle.opening"), "left there");
+        run(&fx.work, &["push", "-s", "b"]).expect("the one left deleted");
+        assert!(!on_origin("feat-a-cycle.opening"), "deleted");
     }
 
     /// A rung's draft push that would be forced, a pushed rung squashed

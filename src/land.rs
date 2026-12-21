@@ -623,7 +623,8 @@ pub(crate) fn run(
             short(onto_cid),
             install_hint(repo)
         );
-        for t in topic.iter().chain(intermediate) {
+        let opening = topic.as_deref().map(marks::obm);
+        for t in topic.iter().chain(&opening).chain(intermediate) {
             if jj::remote_bookmark_targets(repo, "origin")?.contains_key(t) && keep.is_some() {
                 info!(
                     "{label}: '{t}' is still on origin, and `vc-x1 bookmark delete {t} -s {} \

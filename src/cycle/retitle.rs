@@ -285,11 +285,16 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
     }
     if let Some((from, to)) = &bookmark {
         let remote = crate::jj::remote_bookmark_targets(work, "origin")?;
-        if remote.contains_key(from.as_str()) {
-            info!(
-                "{LABEL}: '{from}' stays on origin until deleted there, `vc-x1 bookmark delete \
-                 {from}@origin --push`, a publish, and the next draft push sends '{to}'"
-            );
+        for (from, to) in [
+            (from.clone(), to.clone()),
+            (super::marks::obm(from), super::marks::obm(to)),
+        ] {
+            if remote.contains_key(&from) {
+                info!(
+                    "{LABEL}: '{from}' stays on origin until deleted there, `vc-x1 bookmark \
+                     delete {from}@origin --push`, a publish, and the next draft push sends '{to}'"
+                );
+            }
         }
     }
     if f.opening.is_some() && f.pushed {

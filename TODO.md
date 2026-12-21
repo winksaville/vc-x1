@@ -199,6 +199,15 @@ shared helper.
 The draft push sends both. `cycle retitle` and `bookmark rename` rename both. The Land deletes both,
 locally and on `origin`, and so does a Land finished by a rerun.
 
+* The push code itself sends the OBM after its CBM, so `cycle push`, a stage's `--push`, and `vc-x1
+  push` all send both. An OBM that `origin` already has is passed over without a line.
+  - One yes to a forced push of the CBM answers for the OBM too.
+* `bookmark rename` takes the OBM first, so a rename that stops between the two is finished by a
+  rerun.
+* `cycle push` after a Land also deletes an OBM left on `origin` alone, which is what a delete that
+  failed between the two leaves.
+* `bookmark delete NAME` still deletes the one bookmark it names.
+
 ##### feat: a bookend's suffix is a convention
 
 The opening is the first heading and the closing the last, whatever their words. A ladder still

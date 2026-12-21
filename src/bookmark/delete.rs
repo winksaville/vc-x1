@@ -227,11 +227,17 @@ pub fn delete_cycle(
     skip: Option<Keep>,
     dry_run: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    delete_bookmark(ctx, repo, cbm, skip, dry_run)?;
     let obm = crate::cycle::marks::obm(cbm);
     let local = jj::local_bookmark_exists(repo, &obm)?;
-    let remote = jj::remote_bookmark_targets(repo, "origin")?.contains_key(&obm);
-    if (local && skip != Some(Keep::Local)) || (remote && skip != Some(Keep::Remote)) {
+    let remote = jj::remote_bookmark_targets(repo, "origin")?;
+    let on_origin = remote.contains_key(&obm);
+    let opening = (local && skip != Some(Keep::Local)) || (on_origin && skip != Some(Keep::Remote));
+    // A CBM gone from both sides is what a delete that failed between
+    // the two leaves, and the OBM is then what is left to delete.
+    if !opening || remote.contains_key(cbm) || jj::local_bookmark_exists(repo, cbm)? {
+        delete_bookmark(ctx, repo, cbm, skip, dry_run)?;
+    }
+    if opening {
         delete_bookmark(ctx, repo, &obm, skip, dry_run)?;
     }
     Ok(())

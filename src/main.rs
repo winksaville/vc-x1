@@ -493,7 +493,9 @@ pub(crate) enum Commands {
         With -s b, the default in a workspace, a value is the work-repo's,\n\
         or the agent-repo's with `a#` (`w#` names the work-repo), and the\n\
         agent-repo sends its `main` when no value names it. With -s w,\n\
-        -s a, or -s p the scope names the repo and no label is taken.\n\n\
+        -s a, or -s p the scope names the repo and no label is taken.\n\
+        A cycle's bookmark takes the one on its opening, <name>.opening,\n\
+        with it.\n\n\
         With no bookmark and no -r, push lists what could be sent and asks\n\
         once, --yes answering: every tracked bookmark ahead of origin, and\n\
         one never pushed at or below the working copy. The rest is listed,\n\
