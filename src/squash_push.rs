@@ -376,7 +376,7 @@ pub(crate) fn current_bookmark(
     target: &str,
 ) -> Result<String, Box<dyn std::error::Error>> {
     let nearest = format!("heads(::({target}) & bookmarks())");
-    let mut found = jj::local_bookmarks_at(repo, &nearest)?;
+    let mut found = crate::cycle::marks::others_at(repo, &nearest)?;
     match found.len() {
         1 => Ok(found.remove(0)), // OK: len() == 1 checked by this arm
         0 => Err(format!(

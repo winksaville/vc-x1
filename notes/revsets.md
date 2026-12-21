@@ -307,7 +307,33 @@ second is five generations, which is more commits when a merge is among them.
 
 ### A cycle's commits
 
-- In progress: `-r 'main..@'`, what `@` has that `main` lacks.
+A cycle has two bookmarks from `cycle plan start` to its Land:
+
+- CBM, the current bookmark, `<name>`, the cycle's own. It moves to each commit the cycle makes, and
+  ends on the closing.
+- OBM, the opening bookmark, `<name>.opening`. It stays on the opening.
+
+The cycle's commits are `OBM::CBM`, and the cycle commands read nothing else:
+
+- In progress: `-r '"<name>.opening"::"<name>"'`. A commit is in the set when it is a descendant of
+  the opening and an ancestor of the cycle's last commit, both ends included. So a side branch is
+  out, with a bookmark or without, and wherever it forked, unless the cycle merges it. In this graph
+  the cycle is the opening, `r1`, `r2`, `r4`, and `r3`, and never `r5`:
+
+  ```
+  CBM
+  |
+  r3   r5
+  | \ /
+  r2 r4
+  | /
+  r1
+  |
+  OBM, the opening
+  ```
+
+- `-r 'main..@'` is close to it: what `@` has that `main` lacks, `@` itself included, and with it
+  whatever the cycle merged from elsewhere.
 - Landed as a trapezoid, `M` its merge: `-r 'first_parent(M)..M'`, here
   `-r 'first_parent(wyyszooo)..wyyszooo'`, the seven commits `ykwnoouq..wyyszooo` printed above.
 - The closings on `main`, a merge each: `-r 'merges() & ::main' -n 5`.

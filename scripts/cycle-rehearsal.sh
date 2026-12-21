@@ -24,6 +24,9 @@
 #  10. an unopened cycle retitled whole, then opened under the new title
 #  11. a fix folded into a closed draft's closing by `rung squash`, refused
 #      once the closing is pushed
+#  12. a cycle with work parked mid-cycle, on a child of its first rung with
+#      a bookmark of its own, which its count, its closing, and its Land
+#      leave alone
 #
 # Usage: scripts/cycle-rehearsal.sh [--keep] [--bin NAME] [DIR]
 #   DIR     where the workspace and its remotes go, removed first
@@ -243,7 +246,7 @@ check "the skeleton is on main" "$(title main)" "chore: the record's skeleton"
 
 step "Cycle 1: single-step, nothing committed before the closing"
 run "$VC" cycle plan start "feat: one commit"
-check "open made the bookmark" "$(bookmarks)" "feat-one-commit main "
+check "open made both bookmarks" "$(bookmarks)" "feat-one-commit feat-one-commit.opening main "
 check_has "open wrote the scaffold" "$(cat TODO.md)" "### feat: one commit"
 check "open wrote the ladder" "$(ladder | head -1)" \
     "- [feat: one commit (opening)](TODO.md#feat-one-commit-opening)"
@@ -308,8 +311,8 @@ check "main has not moved" "$(cid main)" "$base"
 # working copy, and the agent-repo's `main`, and `--yes` answers its one
 # question, there being no terminal here to ask at.
 run "$VC" push -s b --yes
-check "the draft push published the cycle's bookmark" "$(remote_bookmarks)" \
-    "feat-a-ladder-cycle main "
+check "the draft push published the cycle's two bookmarks" "$(remote_bookmarks)" \
+    "feat-a-ladder-cycle feat-a-ladder-cycle.opening main "
 run "$VC" cycle close main -s b
 check "the closing is titled" "$(title @-)" "feat: a ladder cycle (closing)"
 check "the closing is a merge of two" "$(nparents @-)" "2"
@@ -482,7 +485,7 @@ check "the opening still names its partner" \
     "$(jjw log -r 'roots(main..@-)' --no-graph -T description | sed -n 's/^ochid: //p')" "$partner"
 check "the rungs keep their titles" "$(above_main main @- | sed -n 2,3p | tr '\n' '|')" \
     "feat: one again|feat: two|"
-check "the bookmark keeps its name" "$(bookmarks)" "feat-alpha main "
+check "the bookmark keeps its name" "$(bookmarks)" "feat-alpha feat-alpha.opening main "
 refuses "the draft push of the rewritten pair without --force" "$VC" cycle push -s b
 run "$VC" cycle push -s b --force
 check "the draft is on origin" "$(cid feat-alpha@origin)" "$(cid feat-alpha)"
@@ -518,7 +521,7 @@ check_has "its body names the new title" \
     "$(jjw log -r 'roots(main..@)' --no-graph -T description)" 'Opens the cycle "feat: delta".'
 check "its trailers are kept" \
     "$(jjw log -r 'roots(main..@)' --no-graph -T description | sed -n 's/^ochid: //p')" "$partner"
-check "the bookmark keeps its name" "$(bookmarks)" "feat-gamma main "
+check "the bookmark keeps its name" "$(bookmarks)" "feat-gamma feat-gamma.opening main "
 refuses "the draft push of the rewritten opening without --force" "$VC" cycle push -s b
 run "$VC" rung next
 echo three >three.txt
@@ -542,7 +545,7 @@ run "$VC" cycle retitle "feat: after"
 check_has "the record's heading follows" "$(cat TODO.md)" "### feat: after"
 check_has "the opening's heading follows" "$(cat TODO.md)" "##### feat: after (opening)"
 check_has "the closing's heading follows" "$(cat TODO.md)" "##### feat: after (closing)"
-check "the bookmark follows" "$(bookmarks)" "feat-after main "
+check "the bookmark follows" "$(bookmarks)" "feat-after feat-after.opening main "
 run "$VC" cycle plan commit -s b
 check "the opening is made under the new title" "$(title @-)" "feat: after (opening)"
 echo ten >ten.txt
@@ -573,6 +576,50 @@ rm late.txt
 run "$VC" cycle land main -s b --push
 check "landed at the closing" "$(title main)" "fix: folded (closing)"
 check_landed "cycle 11" fix-folded
+
+step "Cycle 12: work parked on a side branch mid-cycle"
+base=$(cid main)
+run "$VC" cycle plan start "feat: parks"
+heading "##### feat: parks (closing)" "##### feat: before parking\n\nIntent.\n\n##### feat: after parking\n\nIntent.\n\n##### feat: parks (closing)"
+run "$VC" cycle plan commit -s b
+run "$VC" rung next
+echo before >before.txt
+run "$VC" rung commit -s b --body "Why.
+
+Solution: how."
+# Parked by hand, as a user does: a commit above the rung, a bookmark on
+# it, and the work @ put back on the cycle.
+echo parked >parked.txt
+run jj commit -m "wip: parked"
+run jj bookmark create wip-parked -r @-
+run jj new feat-parks
+parked=$(cid wip-parked)
+check "parked above the first rung" "$(title wip-parked-)" "feat: before parking"
+run "$VC" rung next
+echo after >after.txt
+run "$VC" rung commit -s b --body "Why.
+
+Solution: how."
+check_has "the cycle has its three commits" "$("$VC" cycle status 2>&1)" \
+    "commits: 3 on the branch"
+check "both rungs are in the ladder" "$(ladder | sed -n 1,3p)" \
+    "- 0 (done) [feat: parks (opening)](TODO.md#feat-parks-opening)
+- 1 (done) [feat: before parking](TODO.md#feat-before-parking)
+- 2 (current) [feat: after parking](TODO.md#feat-after-parking)"
+run "$VC" cycle push -s b
+check "the parked work is not pushed" "$(remote_bookmarks)" "feat-parks feat-parks.opening main "
+run "$VC" cycle close main -s b
+run "$VC" cycle land main -s b --push
+check "landed at the closing" "$(title main)" "feat: parks (closing)"
+check "the cycle's commits landed, the parked one not" "$(above_main "$base" main)" \
+    "feat: parks (opening)
+feat: before parking
+feat: after parking
+feat: parks (closing)"
+check "the pair is gone and the parked bookmark left" "$(bookmarks)" "main wip-parked "
+check "the parked commit is as it was" "$(cid wip-parked)" "$parked"
+run "$VC" bookmark delete wip-parked -s w
+check_landed "cycle 12" feat-parks
 
 step "Result"
 say "  $checks checks, $failed failed"

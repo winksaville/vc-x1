@@ -66,7 +66,7 @@ pub fn check(f: &FfCycle) -> Result<FfPlan, Box<dyn std::error::Error>> {
             let tip = crate::land::resolve_tip(work, LABEL, rev)?;
             let source = match &f.running.bookmark {
                 Some(named) => Some(named.clone()),
-                None => crate::land::cycle_bookmark(work, LABEL, "--bookmark", rev, dest, &tip)?,
+                None => super::marks::cbm_on(work, &tip)?,
             };
             (tip, source)
         }
@@ -139,7 +139,7 @@ pub fn run(ctx: &mut Context, f: &FfCycle, p: &FfPlan) -> Result<(), Box<dyn std
         )?;
     }
     if let Some(source) = &p.source {
-        crate::bookmark::delete::delete_bookmark(
+        crate::bookmark::delete::delete_cycle(
             ctx,
             work,
             source,
@@ -157,8 +157,7 @@ pub fn run(ctx: &mut Context, f: &FfCycle, p: &FfPlan) -> Result<(), Box<dyn std
 
 /// The cycle's bookmark when no rev is given: a cycle in progress is
 /// refused, since a fast-forward is of a closing, and the bookmark is
-/// `--bookmark`'s, else the closed cycle's, as `closed_bookmark` finds
-/// it, else the one local bookmark besides the target.
+/// `--bookmark`'s, else that of the cycle in hand, `marks::find`.
 fn closed_source(f: &FfCycle) -> Result<String, Box<dyn std::error::Error>> {
     let work = f.running.work.as_path();
     let path = work.join(crate::commit::RECORD);
@@ -178,13 +177,7 @@ fn closed_source(f: &FfCycle) -> Result<String, Box<dyn std::error::Error>> {
     if let Some(named) = &f.running.bookmark {
         return Ok(named.clone());
     }
-    if let Some(t) = todo.as_deref()
-        && let Some(name) = super::closed_bookmark(work, t)?
-        && jj::local_bookmark_exists(work, &name)?
-    {
-        return Ok(name);
-    }
-    crate::land::default_source(work, &f.dest)
+    super::marks::find(work, LABEL)?.ok_or_else(|| super::marks::no_cycle(LABEL).into())
 }
 
 /// The agent `main` at the partner of `tip`, the agent commit its

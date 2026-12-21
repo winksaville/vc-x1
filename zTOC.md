@@ -4,11 +4,14 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [fix: retitle re-describes the agent partner too (opening)](TODO.md#fix-retitle-re-describes-the-agent-partner-too-opening)
-- 1 (done) [docs: the Todo entries before v0.3.4 in plain English](TODO.md#docs-the-todo-entries-before-v034-in-plain-english)
-- 2 (done) [fix: retitle re-describes the opening pair](TODO.md#fix-retitle-re-describes-the-opening-pair)
-- 3 (done) [test: the rehearsal retitles a pushed pair](TODO.md#test-the-rehearsal-retitles-a-pushed-pair)
-- 4 (done) [fix: retitle re-describes the agent partner too (closing)](TODO.md#fix-retitle-re-describes-the-agent-partner-too-closing)
+- 0 (done) [feat: a bookmark marks a cycle's opening (opening)](TODO.md#feat-a-bookmark-marks-a-cycles-opening-opening)
+- 1 (done) [feat: a cycle's commits are OBM::CBM](TODO.md#feat-a-cycles-commits-are-obmcbm)
+- 2 (done) [refactor: the pair replaces the searches for a cycle's bookmark](TODO.md#refactor-the-pair-replaces-the-searches-for-a-cycles-bookmark)
+- 3 (done) [feat: a cycle's two bookmarks are pushed, renamed, and deleted together](TODO.md#feat-a-cycles-two-bookmarks-are-pushed-renamed-and-deleted-together)
+- 4 (done) [feat: a bookend's suffix is a convention](TODO.md#feat-a-bookends-suffix-is-a-convention)
+- 5 (done) [test: the rehearsal parks work on a side branch mid-cycle](TODO.md#test-the-rehearsal-parks-work-on-a-side-branch-mid-cycle)
+- 6 (done) [docs: the agent-files name a cycle's two bookmarks](TODO.md#docs-the-agent-files-name-a-cycles-two-bookmarks)
+- 7 (done) [feat: a bookmark marks a cycle's opening (closing)](TODO.md#feat-a-bookmark-marks-a-cycles-opening-closing)
 
 ## The TOC
 

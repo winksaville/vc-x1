@@ -28,10 +28,9 @@
 //! plans its Land before the closing is made and runs it after, both
 //! through these two.
 //!
-//! - `--source` names the cycle's last commit, a bookmark or a revision,
-//!   and the cycle's bookmark by the rule [`cycle_bookmark`] states,
-//!   `--closing`'s. Left out, it is the one local bookmark besides
-//!   `--onto`, [`default_source`].
+//! - `--source` names the cycle's last commit, a bookmark or a revision.
+//!   The cycle's bookmark is the one named, or that of the pair whose
+//!   CBM is on the revision ([`marks`]).
 //! - `--onto` is any local bookmark `--source` descends from, so a
 //!   bushy tree lands anywhere. Land only fast-forwards: a merge is
 //!   `commit --closing`'s to make.
@@ -50,6 +49,7 @@ use std::path::{Path, PathBuf};
 use log::{debug, info};
 
 use crate::context::Context;
+use crate::cycle::marks;
 use crate::desc_helpers::{
     extract_bare_id, extract_ochid_from_desc, repo_url_for, with_ochids, without_trailer_lines,
 };
@@ -77,8 +77,8 @@ pub struct LandParams {
     /// The work repo of `-s b`, or the plain repo of `-s p`.
     pub repo: PathBuf,
     pub scope: RepoScope,
-    /// `None` is the one local bookmark besides `onto`.
-    pub source: Option<String>,
+    /// The cycle's last commit, its bookmark or a revision.
+    pub source: String,
     pub onto: String,
     pub skip: Option<Skip>,
     pub delete_intermediate: bool,
@@ -98,11 +98,8 @@ pub fn land(ctx: &mut Context, params: &LandParams) -> Result<(), Box<dyn std::e
         )
         .into());
     }
-    let source = match &params.source {
-        Some(s) => s.clone(),
-        None => default_source(repo, &params.onto)?,
-    };
-    let tip = resolve_tip(repo, LABEL, &source)?;
+    let source = &params.source;
+    let tip = resolve_tip(repo, LABEL, source)?;
     if jj::cid_of(repo, &params.onto)? == tip {
         return Err(format!(
             "{LABEL}: '{}' is at '{source}' already, so there is nothing to land",
@@ -110,12 +107,12 @@ pub fn land(ctx: &mut Context, params: &LandParams) -> Result<(), Box<dyn std::e
         )
         .into());
     }
-    let bookmark = cycle_bookmark(repo, LABEL, "--bookmark", &source, &params.onto, &tip)?;
+    let bookmark = match *source != params.onto && jj::local_bookmark_exists(repo, source)? {
+        true => Some(source.clone()),
+        false => marks::cbm_on(repo, &tip)?,
+    };
     if bookmark.is_none() {
-        info!(
-            "{LABEL}: no bookmark on the branch above '{}', so none is deleted",
-            params.onto
-        );
+        info!("{LABEL}: no cycle's bookmark is on '{source}', so none is deleted");
     }
     let plan = plan(
         repo,
@@ -140,35 +137,6 @@ pub fn land(ctx: &mut Context, params: &LandParams) -> Result<(), Box<dyn std::e
     )
 }
 
-/// The cycle's bookmark left unnamed: the one local bookmark besides
-/// `onto`, refused with the list when there are several, since naming
-/// one, `--bookmark`, settles it.
-pub(crate) fn default_source(
-    repo: &Path,
-    onto: &str,
-) -> Result<String, Box<dyn std::error::Error>> {
-    let mut found = jj::local_bookmarks_at(repo, "bookmarks()")?;
-    found.retain(|b| b != onto);
-    match found.as_slice() {
-        [one] => {
-            info!(
-                "{LABEL}: the cycle's bookmark is '{one}', the one local bookmark besides '{onto}'"
-            );
-            Ok(one.clone())
-        }
-        [] => Err(format!(
-            "{LABEL}: there is no local bookmark besides '{onto}', so there is nothing to land"
-        )
-        .into()),
-        several => Err(format!(
-            "{LABEL}: there are several local bookmarks besides '{onto}', {}, so which is the \
-             cycle's is not known: name it, --bookmark <NAME>",
-            several.join(", ")
-        )
-        .into()),
-    }
-}
-
 /// The one commit `arg` names, the cycle's tip, refused when it names
 /// none or several.
 pub(crate) fn resolve_tip(
@@ -188,39 +156,6 @@ pub(crate) fn resolve_tip(
             "{label}: '{arg}' names {} commits in {}, and a cycle's tip is exactly one",
             other.len(),
             repo.display()
-        )
-        .into()),
-    }
-}
-
-/// The cycle's bookmark, the one a Land deletes, decided by `arg`, the
-/// argument of `flag` that names the tip: a bookmark named is that one;
-/// a revision means the current bookmark on the tip, else the nearest
-/// parent's, above `onto`, several at that height refused with the
-/// list, since naming one settles it, and none being none. The `onto`
-/// bookmark itself is never the cycle's.
-pub(crate) fn cycle_bookmark(
-    repo: &Path,
-    label: &str,
-    flag: &str,
-    arg: &str,
-    onto: &str,
-    tip: &str,
-) -> Result<Option<String>, Box<dyn std::error::Error>> {
-    if arg != onto && jj::local_bookmark_exists(repo, arg)? {
-        return Ok(Some(arg.to_string()));
-    }
-    let base = jj::cid_of(repo, onto)?;
-    let mut found =
-        jj::local_bookmarks_at(repo, &format!("heads(({base}..({tip})) & bookmarks())"))?;
-    found.retain(|b| *b != onto);
-    match found.len() {
-        0 => Ok(None),
-        1 => Ok(found.pop()),
-        _ => Err(format!(
-            "{label}: '{arg}' has several bookmarks at its nearest, {}, so which is the \
-             cycle's is not known: name it, {flag} <BOOKMARK>",
-            found.join(", ")
         )
         .into()),
     }
@@ -381,7 +316,7 @@ pub(crate) fn plan(
     }
     let topic = bookmark.map(str::to_string);
     let others = |revset: &str| -> Result<Vec<String>, Box<dyn std::error::Error>> {
-        let mut found = jj::local_bookmarks_at(repo, revset)?;
+        let mut found = marks::others_at(repo, revset)?;
         found.retain(|b| *b != onto && Some(b) != topic.as_ref());
         Ok(found)
     };
@@ -652,7 +587,7 @@ pub(crate) fn run(
     if let (Some(t), Some(keep)) = (topic, keep) {
         info!("{label}:{tag} delete '{t}'");
         if !dry {
-            crate::bookmark::delete::delete_bookmark(ctx, repo, t, keep, false)?;
+            crate::bookmark::delete::delete_cycle(ctx, repo, t, keep, false)?;
         }
     }
     if let Some(keep) = keep {
@@ -688,7 +623,8 @@ pub(crate) fn run(
             short(onto_cid),
             install_hint(repo)
         );
-        for t in topic.iter().chain(intermediate) {
+        let opening = topic.as_deref().map(marks::obm);
+        for t in topic.iter().chain(&opening).chain(intermediate) {
             if jj::remote_bookmark_targets(repo, "origin")?.contains_key(t) && keep.is_some() {
                 info!(
                     "{label}: '{t}' is still on origin, and `vc-x1 bookmark delete {t} -s {} \
@@ -750,7 +686,7 @@ mod tests {
         let mut p = LandParams {
             repo: fx.work.clone(),
             scope: RepoScope::Sides(Scope(vec![Side::Work, Side::Bot])),
-            source: None,
+            source: "feat-a-cycle".to_string(),
             onto: String::new(),
             skip: None,
             delete_intermediate: false,
@@ -766,7 +702,7 @@ mod tests {
                         p.scope = RepoScope::Por;
                     }
                 }
-                "--source" => p.source = Some(value()),
+                "--source" => p.source = value(),
                 "--onto" => p.onto = value(),
                 "--skip" => {
                     p.skip = Some(match value().as_str() {
@@ -1272,7 +1208,7 @@ mod tests {
         let p = LandParams {
             repo: fx.work.clone(),
             scope: RepoScope::Por,
-            source: Some("feat-a-cycle".to_string()),
+            source: "feat-a-cycle".to_string(),
             onto: "main".to_string(),
             skip: None,
             delete_intermediate: false,
@@ -1369,44 +1305,7 @@ mod tests {
         );
     }
 
-    /// `--source` left out is the one local bookmark besides `--onto`,
-    /// and with several it is refused with their names.
-    #[test]
-    fn the_source_defaults_to_the_one_other_bookmark() {
-        let fx = Fixture::new("land-default-source");
-        let tip = pushed_cycle(&fx);
-        land(
-            &mut test_ctx(),
-            &land_params(&fx, &["-s", "b", "--onto", "main"]),
-        )
-        .expect("landed");
-        assert_eq!(commit_id(&fx.work, "main@origin"), tip);
-        assert!(!on_origin(&fx.work, "feat-a-cycle"), "deleted on origin");
-        let err = land(
-            &mut test_ctx(),
-            &land_params(&fx, &["-s", "b", "--onto", "main"]),
-        )
-        .expect_err("refused")
-        .to_string();
-        assert!(err.contains("no local bookmark besides 'main'"), "{err}");
-
-        let fx = Fixture::new("land-default-source-several");
-        stacked_cycle(&fx);
-        let main = commit_id(&fx.work, "main");
-        let err = land(
-            &mut test_ctx(),
-            &land_params(&fx, &["-s", "b", "--onto", "main"]),
-        )
-        .expect_err("refused")
-        .to_string();
-        assert!(
-            err.contains("several local bookmarks besides 'main', earlier, feat-a-cycle, mine"),
-            "{err}"
-        );
-        assert_eq!(commit_id(&fx.work, "main"), main, "main stays");
-    }
-
-    /// A revision takes its nearest bookmark, and a dry run makes the
+    /// A revision takes the bookmark of the pair on it, and a dry run makes the
     /// checks and moves nothing.
     #[test]
     fn a_dry_run_moves_nothing() {

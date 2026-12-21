@@ -111,8 +111,10 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
                     format!("{LABEL}: the cycle's bookmark is named '{to}' already").into(),
                 );
             }
-            if crate::jj::local_bookmark_exists(work, &to)? {
-                return Err(format!("{LABEL}: a bookmark '{to}' is in use already").into());
+            for name in [&to, &super::marks::obm(&to)] {
+                if crate::jj::local_bookmark_exists(work, name)? {
+                    return Err(format!("{LABEL}: a bookmark '{name}' is in use already").into());
+                }
             }
             Some((from, to))
         }
@@ -264,8 +266,14 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
         }
         if let Some((from, to)) = &bookmark {
             let session = ctx.session(work)?;
-            session.bookmark_set(to, from)?;
-            session.bookmark_delete(from)?;
+            // The OBM and the CBM together, a cycle being the two.
+            for (from, to) in [
+                (super::marks::obm(from), super::marks::obm(to)),
+                (from.clone(), to.clone()),
+            ] {
+                session.bookmark_set(&to, &from)?;
+                session.bookmark_delete(&from)?;
+            }
         }
         Ok(())
     })();
@@ -277,11 +285,16 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
     }
     if let Some((from, to)) = &bookmark {
         let remote = crate::jj::remote_bookmark_targets(work, "origin")?;
-        if remote.contains_key(from.as_str()) {
-            info!(
-                "{LABEL}: '{from}' stays on origin until deleted there, `vc-x1 bookmark delete \
-                 {from}@origin --push`, a publish, and the next draft push sends '{to}'"
-            );
+        for (from, to) in [
+            (from.clone(), to.clone()),
+            (super::marks::obm(from), super::marks::obm(to)),
+        ] {
+            if remote.contains_key(&from) {
+                info!(
+                    "{LABEL}: '{from}' stays on origin until deleted there, `vc-x1 bookmark \
+                     delete {from}@origin --push`, a publish, and the next draft push sends '{to}'"
+                );
+            }
         }
     }
     if f.opening.is_some() && f.pushed {
@@ -297,11 +310,10 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
         );
     }
     if bookmark.is_none() && f.committed && f.ends != f.new_ends {
-        let name = &f.bookmark;
         info!(
-            "{LABEL}: the bookmark '{name}' is no title's slug now, so it is found above the \
-             opening while the cycle runs, and a closed cycle needs --bookmark {name}: \
-             --rename-bookmark names it for the new title"
+            "{LABEL}: the cycle's bookmarks keep the name '{}', and --rename-bookmark names them \
+             for the new title",
+            f.bookmark
         );
     }
     Ok(())
@@ -379,7 +391,7 @@ fn plan(c: &RetitleCycle, todo: &str, new: &str) -> Result<Rewrite, Box<dyn std:
         false => ends.clone(),
     };
     let bookmark = super::cycle_bookmark(r, LABEL)?;
-    let branch = super::branch_revset(&bookmark);
+    let branch = super::marks::revset(&bookmark);
     let cids = crate::jj::cids_of(work, &format!("({branch}) ~ @"))?;
     let mut opening = None;
     let mut partners = Vec::new();
@@ -395,14 +407,22 @@ fn plan(c: &RetitleCycle, todo: &str, new: &str) -> Result<Rewrite, Box<dyn std:
         }
         super::squash::refuse_published(work, &branch, &bookmark, LABEL)?;
         if c.work_side {
-            let (made, _) = ends.opening_parts();
-            let to = redescribed(&desc, made, new);
+            let to = match ends.opening_made() {
+                Some(made) => redescribed(&desc, made, new),
+                None => pointed(&desc, new),
+            };
             if to != desc {
                 opening = Some((cid.clone(), to));
             }
         }
         if let Some(agent) = &c.agent {
-            partners = plan_partners(agent, &desc, new, c.agent_side)?;
+            partners = plan_partners(
+                agent,
+                &desc,
+                new,
+                ends.opening_made().is_some(),
+                c.agent_side,
+            )?;
         }
     }
     let pushed = match &opening {
@@ -428,7 +448,8 @@ fn plan(c: &RetitleCycle, todo: &str, new: &str) -> Result<Rewrite, Box<dyn std:
 }
 
 /// Plan the opening's agent partners: each agent commit that the
-/// opening's `ochid:` names and whose title is an opening's. vc-x1
+/// opening's `ochid:` names and whose title is an opening's, or with no
+/// suffix on the opening, `suffixed` false, the opening's own. vc-x1
 /// re-describes a partner as it re-describes the opening: the title the
 /// partner carries becomes `new`, and its trailers are kept.
 ///
@@ -444,8 +465,10 @@ fn plan_partners(
     agent: &Path,
     opening_desc: &str,
     new: &str,
+    suffixed: bool,
     write: bool,
 ) -> Result<Vec<Partner>, Box<dyn std::error::Error>> {
+    let opening_title = opening_desc.lines().next().map(str::trim_end);
     let mut partners = Vec::new();
     for id in crate::desc_helpers::extract_ochids(opening_desc) {
         let Some(chid) = crate::jj::one_chid(agent, &id)? else {
@@ -461,13 +484,18 @@ fn plan_partners(
         };
         let desc = crate::jj::desc_of(agent, &chid)?;
         let title = desc.lines().next().map(str::trim_end);
-        let stem = title
-            .and_then(record::opening_stem)
-            .filter(|stem| !stem.is_empty());
-        let (Some(title), Some(stem)) = (title, stem) else {
+        let Some(title) = title else {
             continue;
         };
-        let to = redescribed(&desc, stem, new);
+        let stem = match suffixed {
+            true => record::opening_stem(title).filter(|stem| !stem.is_empty()),
+            false => None,
+        };
+        let to = match stem {
+            Some(stem) => redescribed(&desc, stem, new),
+            None if !suffixed && Some(title) == opening_title => pointed(&desc, new),
+            None => continue,
+        };
         let pushed = crate::jj::matches(
             agent,
             &format!("{chid} & ::remote_bookmarks(exact:\"main\", exact:\"origin\")"),
@@ -475,7 +503,7 @@ fn plan_partners(
         partners.push(match write {
             true => Partner {
                 chid,
-                after: title.replace(stem, new),
+                after: to.lines().next().unwrap_or_default().trim_end().to_string(), // OK: `to` has the title `desc` had
                 desc: (to != desc).then_some(to),
                 pushed,
             },
@@ -498,8 +526,21 @@ fn unopened(r: &Running) -> Result<bool, Box<dyn std::error::Error>> {
     let Ok(bookmark) = super::cycle_bookmark(r, LABEL) else {
         return Ok(false);
     };
-    let branch = super::branch_revset(&bookmark);
+    let branch = super::marks::revset(&bookmark);
     Ok(crate::jj::cids_of(work, &format!("({branch}) ~ @"))?.is_empty())
+}
+
+/// The description `desc` of an opening with no suffix, whose title is
+/// its own and kept: the cycle title its record pointer gives, a
+/// `### ` line, made `new` in every line below the first.
+fn pointed(desc: &str, new: &str) -> String {
+    let made = desc.lines().find_map(|l| l.strip_prefix("### "));
+    match (made.map(str::trim_end), desc.split_once('\n')) {
+        (Some(made), Some((title, rest))) if !made.is_empty() => {
+            format!("{title}\n{}", redescribed(rest, made, new))
+        }
+        _ => desc.to_string(),
+    }
 }
 
 /// The description `desc` with the title `old` made `new` in every line

@@ -37,6 +37,11 @@ the shape said by the stage that ends it, `cycle close` and its option
 ([Cycle shape](#cycle-shape)). Both run on a bookmark, and each commit is draft-pushed as it is
 made unless the user decides otherwise.
 
+OBM and CBM: a cycle's two bookmarks, both in the work-repo. The OBM, the opening bookmark
+`<name>.opening`, stays on the cycle's opening. The CBM, the current bookmark `<name>`, moves to
+each commit the cycle makes, and "the cycle's bookmark" is the CBM. The cycle's commits are
+`OBM::CBM`, both ends included ([Cycles run on a bookmark](#cycles-run-on-a-bookmark)).
+
 Land: the sequence that makes a cycle permanent, on the user's go at the close-out: sync, integrate,
 publish ([Land](agent-data/jj.md#cycle-bookmarks-create-and-land)). Install is a task of its own
 after it ([Close-out](#close-out)). `vc-x1 cycle land` names its integrate step alone, and a rule
@@ -109,8 +114,9 @@ silently.
 - A session's rules are its own agent-files: the ones it started in, binding in every repo it
   writes, and another repo's rules bind only by delegation
   ([A session's rules are its own agent-files](#a-sessions-rules-are-its-own-agent-files)).
-- Bookmark per cycle: a cycle runs on one topic bookmark in the work-repo, and `main` advances
-  only when the cycle lands ([Cycles run on a bookmark](#cycles-run-on-a-bookmark)).
+- Bookmark per cycle: a cycle runs on one topic bookmark in the work-repo, a second marking its
+  opening, and `main` advances only when the cycle lands
+  ([Cycles run on a bookmark](#cycles-run-on-a-bookmark)).
 - One commit or a ladder: `cycle close <target>` makes a ladder's closing, a trapezoid by default,
   `--linear` a plain one, and `--squash` the cycle one commit, its agent side re-pointed
   ([Cycle shape](#cycle-shape)).
@@ -236,14 +242,18 @@ single-step cycle included. The agent-repo needs no bookmark. Commands in
 [Cycle bookmarks](agent-data/jj.md#cycle-bookmarks-create-and-land), the long-lived case in
 [Long-lived bookmarks][llb].
 
+`plan start` makes the cycle's [two bookmarks](#terminology), and the pair alone says which commits
+are the cycle's. Any other branch, bookmarked or not, changes nothing, so work may be set aside on
+one mid-cycle.
+
 ### Cycle shape
 
 A cycle's shape is said by the stage that ends it, `cycle close`, and only there: a trapezoid by
 default, `--linear`, or `--squash` one commit, so nothing is decided before the end and no count is
 guessed at ([why](agent-data/rationale.md#cycle-shape)).
 
-- Every cycle starts with `vc-x1 cycle plan start`, which makes its bookmark on the work `@` and
-  writes its record, a single-step cycle included. `cycle plan commit` commits the plan, the
+- Every cycle starts with `vc-x1 cycle plan start`, which makes its two bookmarks on the work `@`
+  and writes its record, a single-step cycle included. `cycle plan commit` commits the plan, the
   cycle's opening, and `rung next` and `rung commit` then run each work rung.
 - A trapezoid, the default close-out: `cycle close <target>` makes the closing a merge of the
   target, its first parent, and the tip, `--join <REV,...>` another head joined, and `--land`, bare,
@@ -262,7 +272,8 @@ guessed at ([why](agent-data/rationale.md#cycle-shape)).
 - A closed draft converts: `close --squash` on a cycle closed and not landed, from an empty `@` on
   its closing, squashes the closing in with the rungs and makes the closed record a single-step's,
   refused when the trapezoid's target moved since.
-- The titles and bodies default. The opening's is the cycle title plus " (opening)" and
+- The titles and bodies default, the opening being the first heading under `#### Rungs` and the
+  closing the last, whatever their words. The opening's is the cycle title plus " (opening)" and
   `[opening] body`, a ladder's closing the title plus " (closing)" and `[closing] body`, and the one
   commit of `--squash` gives its `--body`, since it holds the work. A work rung gives its body, its title the
   ladder's.
@@ -359,8 +370,8 @@ commit, `cycle close --squash` after `plan start` ([Cycle shape](#cycle-shape)).
 commit ([why](agent-data/rationale.md#opening)):
 
 1. Sync: sync both repos ([Sync](#sync)), whatever the cycle's form.
-2. Open: `vc-x1 cycle plan start "<bare cycle title>"` makes the bookmark on the work `@`,
-   first, so every edit of the cycle is on its branch, and it reaches `origin` with the opening's
+2. Open: `vc-x1 cycle plan start "<bare cycle title>"` makes the two bookmarks on the work `@`,
+   first, so every edit of the cycle is on its branch, and they reach `origin` with the opening's
    draft push. It then writes the record: what
    `## Closed` holds is deleted, the `## Todo` entry of that title is moved into the `## In
    Progress` scaffold ([The In Progress block](agent-data/notes.md#the-in-progress-block), the
@@ -380,7 +391,8 @@ commit ([why](agent-data/rationale.md#opening)):
    by the per-rung flow, its commit `vc-x1 cycle plan commit -s b`.
 
 Rungs are named, not numbered ([Steps are named, not numbered][snn]), and a multi-step cycle's
-bookends are the cycle title plus " (opening)" and " (closing)" ([Cycle bookend titles][cbt]).
+bookends are by default the cycle title plus " (opening)" and " (closing)"
+([Cycle bookend titles][cbt]).
 
 ### The per-rung flow
 
@@ -573,7 +585,7 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
      whole: the block's text and every anchor back-reference, the bookends' headings, and the
      opening pair, re-described. A draft-pushed opening then makes the next push a forced one,
      asked about as any is. A rung's title is its heading's and is not the retitle's to change,
-     and an unopened cycle's retitle takes its bookmark too
+     and an unopened cycle's retitle takes its two bookmarks too
    - replace the provisional solution statement with what was done
    - add the design subsections the deliberation grew
    - complete the closing rung's subsection

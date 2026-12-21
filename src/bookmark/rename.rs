@@ -11,6 +11,9 @@
 //! - A rerun finishes the job: with the local rename done, OLD gone and
 //!   NEW there, and OLD still on `origin`, `--push` renames it there
 //!   alone, and without `--push` it is refused naming that command.
+//! - A cycle's bookmark takes the one on its opening, `OLD.opening`,
+//!   with it to `NEW.opening`, that one first, so a rename that stops
+//!   between the two is finished by a rerun.
 //! - `-s w`, the default in a dual workspace, renames in the work repo,
 //!   `-s a` in the agent repo and `-s b` in both take `--yes`, and `-s
 //!   p` renames in the repo `-R` names, as it is.
@@ -22,6 +25,7 @@ use log::{debug, info};
 
 use super::{BOOKMARK_SCOPE_DEFAULT, bookmark_repos, short, snapshot_all};
 use crate::context::Context;
+use crate::cycle::marks;
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::{
@@ -118,24 +122,38 @@ impl SubcommandRunner for RenameArgs {
     }
 }
 
-/// One repo's rename: the commit OLD is at, whether OLD is on
+/// One bookmark's rename: the names, the commit OLD is at, whether OLD is on
 /// `origin`, and whether the local rename is done already, so only
 /// origin's half is left.
 struct Plan<'a> {
     repo: &'a Path,
+    old: String,
+    new: String,
     at: String,
     published: bool,
     origin_only: bool,
 }
 
 /// Rename OLD to NEW in each repo of the scope, every repo checked
-/// first, and with `push` on `origin` where OLD is published.
+/// first, and with `push` on `origin` where OLD is published. The
+/// bookmark on a cycle's opening goes first, when OLD has one or its
+/// rename on `origin` is what is left.
 pub fn rename(ctx: &mut Context, params: &RenameParams) -> Result<(), Box<dyn std::error::Error>> {
     debug!("{LABEL}: enter {params:?}");
     let (old, new) = (&params.old, &params.new);
     snapshot_all(ctx, &params.repos)?;
     let mut plans = Vec::with_capacity(params.repos.len());
+    let mut names = Vec::new();
     for repo in &params.repos {
+        let (from, to) = (marks::obm(old), marks::obm(new));
+        let half_done = jj::local_bookmark_exists(repo, &to)?
+            && jj::remote_bookmark_targets(repo, "origin")?.contains_key(&from);
+        if jj::local_bookmark_exists(repo, &from)? || half_done {
+            names.push((repo, from, to));
+        }
+        names.push((repo, old.clone(), new.clone()));
+    }
+    for (repo, old, new) in &names {
         let published = jj::remote_bookmark_targets(repo, "origin")?.contains_key(old.as_str());
         let new_local = jj::local_bookmark_exists(repo, new)?;
         if !jj::local_bookmark_exists(repo, old)? {
@@ -152,6 +170,8 @@ pub fn rename(ctx: &mut Context, params: &RenameParams) -> Result<(), Box<dyn st
                 }
                 plans.push(Plan {
                     repo,
+                    old: old.clone(),
+                    new: new.clone(),
                     at: jj::cid_of(repo, new)?,
                     published,
                     origin_only: true,
@@ -169,6 +189,8 @@ pub fn rename(ctx: &mut Context, params: &RenameParams) -> Result<(), Box<dyn st
         }
         plans.push(Plan {
             repo,
+            old: old.clone(),
+            new: new.clone(),
             at: jj::cid_of(repo, old)?,
             published,
             origin_only: false,
@@ -176,6 +198,7 @@ pub fn rename(ctx: &mut Context, params: &RenameParams) -> Result<(), Box<dyn st
     }
     let dry = if params.dry_run { "[dry-run] " } else { "" };
     for p in &plans {
+        let (old, new) = (&p.old, &p.new);
         if p.origin_only {
             info!(
                 "{LABEL}: {dry}rename '{old}' to '{new}' at {} on origin, the local rename made \
@@ -325,6 +348,43 @@ mod tests {
         rename(&mut test_ctx(), &params(&[w], "pub", "moved", true)).expect("with --push");
         assert_eq!(state(w, "pub"), (false, false));
         assert_eq!(state(w, "moved"), (true, true));
+    }
+
+    /// A cycle's two bookmarks are renamed together, locally and on
+    /// origin, and the opening's name in use refuses both.
+    #[test]
+    fn a_cycles_two_bookmarks_are_renamed_together() {
+        let fx = Fixture::new("bm-rename-pair");
+        let w = fx.work.as_path();
+        for name in ["one", "one.opening"] {
+            jj_ok(w, &["git", "push", "--named", &format!("{name}=@-")]);
+        }
+        jj_ok(w, &["bookmark", "create", "used.opening", "-r", "@-"]);
+        let err = rename(&mut test_ctx(), &params(&[w], "one", "used", true)).unwrap_err();
+        assert!(
+            err.to_string().contains("'used.opening' is in use"),
+            "{err}"
+        );
+        assert_eq!(state(w, "one"), (true, true), "neither is renamed");
+
+        rename(&mut test_ctx(), &params(&[w], "one", "two", false)).expect("local");
+        for (name, is) in [
+            ("one", (false, true)),
+            ("one.opening", (false, true)),
+            ("two", (true, false)),
+            ("two.opening", (true, false)),
+        ] {
+            assert_eq!(state(w, name), is, "{name}");
+        }
+        rename(&mut test_ctx(), &params(&[w], "one", "two", true)).expect("the rerun");
+        for (name, is) in [
+            ("one", (false, false)),
+            ("one.opening", (false, false)),
+            ("two", (true, true)),
+            ("two.opening", (true, true)),
+        ] {
+            assert_eq!(state(w, name), is, "{name}");
+        }
     }
 
     /// Working-copy edits jj has not seen are snapshotted before OLD

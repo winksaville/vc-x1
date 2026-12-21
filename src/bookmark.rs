@@ -85,7 +85,8 @@ pub enum BookmarkCommand {
     #[command(long_about = "\
         Give the local bookmark OLD the name NEW, at the commit OLD is at,\n\
         as `jj bookmark rename` does. NEW in use, or OLD missing, is refused\n\
-        before anything changes.\n\n\
+        before anything changes. With a cycle's bookmark the one on its\n\
+        opening, OLD.opening, is renamed too, to NEW.opening.\n\n\
         A published OLD stays on `origin` under its old name unless --push,\n\
         which pushes NEW and then deletes OLD there, a publish that takes\n\
         its own approval.\n\n\

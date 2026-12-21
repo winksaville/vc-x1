@@ -23,8 +23,8 @@ use std::path::{Path, PathBuf};
 use log::info;
 
 use super::{
-    CloseCycle, PushCycle, SquashCycle, branch_revset, close, closing_body, cycle_bookmark,
-    land_checks, land_closed, push, record,
+    CloseCycle, PushCycle, SquashCycle, close, closing_body, cycle_bookmark, land_checks,
+    land_closed, marks, push, record,
 };
 use crate::context::Context;
 use crate::desc_helpers::{Trailers, extract_ochids, with_trailers};
@@ -45,7 +45,7 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
         return convert(ctx, s, &cycle, &todo);
     }
     let bookmark = cycle_bookmark(r, label)?;
-    let branch = branch_revset(&bookmark);
+    let branch = marks::revset(&bookmark);
     let cids = jj::cids_of(work, &branch)?;
     if cids.len() <= 1 {
         return close(ctx, c, label);
@@ -127,19 +127,19 @@ fn convert(
     let c = &s.one;
     let r = &c.rung.running;
     let work = r.work.as_path();
-    let bookmark = match &r.bookmark {
-        Some(b) => b.clone(),
-        None => super::closed_bookmark(work, todo)?
-            .unwrap_or_else(|| crate::check::markdown::anchor_slug(cycle)),
+    let known = super::known_bookmark(r, label)?;
+    let here = match &known {
+        Some(b) => jj::local_bookmark_exists(work, b)?,
+        None => false,
     };
-    if !jj::local_bookmark_exists(work, &bookmark)? {
+    let Some(bookmark) = known.filter(|_| here) else {
         return Err(format!(
-            "{label}: the cycle '{cycle}' `## Closed` holds has no bookmark '{bookmark}' here, \
-             so it is landed or gone, and a landed cycle is never rewritten: `cycle plan start` \
-             opens the next one"
+            "{label}: the cycle '{cycle}' `## Closed` holds has no two bookmarks that hold the \
+             work @ or @-, so it is landed or gone, and a landed cycle is never rewritten: \
+             `cycle plan start` opens the next one"
         )
         .into());
-    }
+    };
     if !jj::local_bookmarks_at(work, "@-")?.contains(&bookmark) || !jj::is_empty(work, "@")? {
         return Err(format!(
             "{label}: the closed cycle '{cycle}' is converted from an empty work @ on its \
@@ -170,7 +170,8 @@ fn convert(
         )
         .into());
     }
-    let branch = branch_revset(&bookmark);
+    marks::check(work, &bookmark, label)?;
+    let branch = marks::revset(&bookmark);
     let cids = jj::cids_of(work, &branch)?;
     refuse_not_opening(work, &cids, &ends.opening, label)?;
     refuse_published(work, &branch, &bookmark, label)?;
