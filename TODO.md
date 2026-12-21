@@ -193,6 +193,22 @@ What it changed:
 warning when one side is written alone, and the forced push. So the flow is run end to end, with
 pushes. Its cycles 8 and 9 are changed to fit a retitle that renames the bookends.
 
+What it changed:
+
+- Cycle 8 retitles a cycle whose opening and two rungs are pushed. It checks that the record, the
+  bookends' headings, the opening, and its agent partner carry the new title, that the opening
+  still names its partner, and that the rungs keep their titles. The draft push is refused
+  without `--force` and made with it, for the cycle's bookmark and for the agent `main`. The
+  cycle then closes and lands under the new title.
+- Cycle 9 retitles one side at a time. `-s w` prints the warning, which names `-s b`, and leaves
+  the partner under the old title. `-s a` after it prints no warning. The same title is then
+  refused. The cycle runs on to its Land.
+- `cargo xtask rehearse` passes with the dev build of the rung before: 161 checks, none failed.
+  So the warning, which no unit test reads, is now read by a test.
+- The comment semicolons that this cycle owes are paid, in the source files it edited: three
+  comments in `src/cycle.rs`, one of them the help of `--bookmark`, and one in the rehearsal
+  script. `src/cycle/retitle.rs` and `src/cycle/record.rs` had none.
+
 ##### fix: retitle re-describes the agent partner too (closing)
 
 Closing out the cycle.

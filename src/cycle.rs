@@ -239,7 +239,7 @@ pub enum CycleCommand {
 #[derive(Args, Debug)]
 pub struct Where {
     /// The cycle's bookmark, in place of the one found by the cycle's
-    /// titles or above its opening; bare, with `rung commit --title`, the
+    /// titles or above its opening. Bare, with `rung commit --title`, the
     /// title's slug made or moved for it
     #[arg(long, value_name = "NAME", num_args = 0..=1, default_missing_value = "")]
     pub bookmark: Option<String>,
@@ -4298,7 +4298,7 @@ mod tests {
 
     /// A current rung's heading retitled keeps its `(current)` marker,
     /// carried to the new heading, so `rung commit` commits it under the
-    /// new title; a committed rung retitled is refused, naming the
+    /// new title. A committed rung retitled is refused, naming the
     /// re-describe, and done once its commit carries the new heading.
     #[test]
     fn a_retitled_rung_keeps_its_marker() {
@@ -4506,9 +4506,9 @@ mod tests {
         );
     }
 
-    /// `--bookmark NAME` is moved forward when it is behind `@-`, said;
-    /// sideways it asks, refused with no terminal and moved by `--yes`;
-    /// and `main` is never taken, whatever its place.
+    /// `--bookmark NAME` is moved forward when it is behind `@-`, said.
+    /// Sideways it asks, refused with no terminal and moved by `--yes`.
+    /// `main` is never taken, whatever its place.
     #[test]
     fn rung_commit_bookmark_moves_by_direction() {
         let fx = Fixture::new("cycle-alone-move");

@@ -16,10 +16,11 @@
 #      --squash`
 #   7. a ladder made one commit by `cycle close --squash`, its agent commits
 #      re-pointed to it
-#   8. a pushed cycle retitled, its rungs retitled, closed and landed under
-#      its bookends
-#   9. `cycle retitle --force`, the bookends carrying the new title and the
-#      draft push forced
+#   8. a pushed cycle retitled whole, its rungs retitled, its opening pair
+#      re-described, the draft push forced, closed and landed under the new
+#      title
+#   9. `cycle retitle -s w` and then `-s a`, the first warned about, the
+#      pair then carrying one title
 #  10. an unopened cycle retitled whole, then opened under the new title
 #  11. a fix folded into a closed draft's closing by `rung squash`, refused
 #      once the closing is pushed
@@ -28,7 +29,7 @@
 #   DIR     where the workspace and its remotes go, removed first
 #           [default: a fresh directory under $TMPDIR, else /tmp]
 #   --bin   the binary under test [default: $VC, else vc-x1-dev]
-#   --keep  keep DIR after a pass; a failure always keeps it
+#   --keep  keep DIR after a pass, and a failure always keeps it
 #
 # It runs in a home of its own, DIR/home: HOME, XDG_CONFIG_HOME, and
 # JJ_CONFIG point there, holding a jj user, your own `jj config get
@@ -439,7 +440,7 @@ check "the ladder is the one rung done" "$(ladder)" "- 0 (done) feat: squashed l
 run "$VC" cycle land main -s b --push
 check_landed "cycle 7" feat-squashed-ladder
 
-step "Cycle 8: a pushed cycle retitled, its rungs retitled, closed under its bookends"
+step "Cycle 8: a pushed cycle retitled whole, its rungs retitled, the draft push forced"
 run "$VC" cycle plan start "feat: alpha"
 heading "##### feat: alpha (closing)" "##### feat: one\n\nIntent, for **feat: alpha**, [here](TODO.md#feat-alpha).\n\n##### feat: two\n\nIntent.\n\n##### feat: alpha (closing)"
 run "$VC" cycle plan commit -s b --push
@@ -466,29 +467,57 @@ run "$VC" rung commit -s b --body "Why.
 
 Solution: how."
 run "$VC" cycle push -s b
+partner=$(jjw log -r 'roots(main..@-)' --no-graph -T description | sed -n 's/^ochid: //p')
 run "$VC" cycle retitle "feat: alpha renamed"
 check_has "the record's heading follows" "$(cat TODO.md)" "### feat: alpha renamed"
 check_has "every reference follows" "$(cat TODO.md)" \
     "Intent, for **feat: alpha renamed**, [here](TODO.md#feat-alpha-renamed)."
-check_has "the bookends' headings are kept" "$(cat TODO.md)" "##### feat: alpha (opening)"
+check_has "the bookends' headings follow" "$(cat TODO.md)" "##### feat: alpha renamed (opening)"
+check "the opening carries the new title" "$(title 'roots(main..@-)')" \
+    "feat: alpha renamed (opening)"
+check "its agent partner carries it too" \
+    "$(jja log -r "$partner" --no-graph -T 'description.first_line()')" \
+    "feat: alpha renamed (opening)"
+check "the opening still names its partner" \
+    "$(jjw log -r 'roots(main..@-)' --no-graph -T description | sed -n 's/^ochid: //p')" "$partner"
+check "the rungs keep their titles" "$(above_main main @- | sed -n 2,3p | tr '\n' '|')" \
+    "feat: one again|feat: two|"
+check "the bookmark keeps its name" "$(bookmarks)" "feat-alpha main "
+refuses "the draft push of the rewritten pair without --force" "$VC" cycle push -s b
+run "$VC" cycle push -s b --force
+check "the draft is on origin" "$(cid feat-alpha@origin)" "$(cid feat-alpha)"
+check "the agent main is on origin" "$(agent_cid main@origin)" "$(agent_cid main)"
 run "$VC" cycle close main -s b
-check "the closing keeps the old title" "$(title @-)" "feat: alpha (closing)"
-check "the opening keeps the old title" "$(title 'roots(main..@-)')" "feat: alpha (opening)"
+check "the closing carries the new title" "$(title @-)" "feat: alpha renamed (closing)"
 run "$VC" cycle push -s b
 run "$VC" cycle land main -s b --push
-check "landed at the closing" "$(title main)" "feat: alpha (closing)"
+check "landed at the closing" "$(title main)" "feat: alpha renamed (closing)"
 check_landed "cycle 8" feat-alpha
 
-step "Cycle 9: --force, the bookends carry the new title, the draft push forced"
+step "Cycle 9: one side retitled at a time, the first warned about"
 run "$VC" cycle plan start "feat: gamma"
 heading "##### feat: gamma (closing)" "##### feat: three\n\nIntent.\n\n##### feat: gamma (closing)"
 run "$VC" cycle plan commit -s b --push
-run "$VC" cycle retitle "feat: delta" --force
+partner=$(jjw log -r 'roots(main..@)' --no-graph -T description | sed -n 's/^ochid: //p')
+partner_title() { jja log -r "$partner" --no-graph -T 'description.first_line()'; }
+say "  \$ $VC cycle retitle \"feat: delta\" -s w" | tee -a "$LOG"
+out=$("$VC" cycle retitle "feat: delta" -s w 2>&1)
+printf '%s\n' "$out" >>"$LOG"
+check_has "the work side alone is warned about" "$out" "the opening pair's titles differ"
+check_has "the warning names -s b" "$out" 'cycle retitle "feat: delta" -s b'
 check "the opening carries the new title" "$(title 'roots(main..@)')" "feat: delta (opening)"
+check "its agent partner keeps the old one" "$(partner_title)" "feat: gamma (opening)"
+say "  \$ $VC cycle retitle \"feat: delta\" -s a" | tee -a "$LOG"
+out=$("$VC" cycle retitle "feat: delta" -s a 2>&1)
+printf '%s\n' "$out" >>"$LOG"
+check "the agent side after it is not warned about" \
+    "$(printf '%s\n' "$out" | grep -c "titles differ")" "0"
+check "its agent partner carries the new title" "$(partner_title)" "feat: delta (opening)"
+refuses "the same title once the pair carries it" "$VC" cycle retitle "feat: delta"
 check_has "its body names the new title" \
     "$(jjw log -r 'roots(main..@)' --no-graph -T description)" 'Opens the cycle "feat: delta".'
-check_has "its trailers are kept" "$(jjw log -r 'roots(main..@)' --no-graph -T description)" \
-    "ochid: "
+check "its trailers are kept" \
+    "$(jjw log -r 'roots(main..@)' --no-graph -T description | sed -n 's/^ochid: //p')" "$partner"
 check "the bookmark keeps its name" "$(bookmarks)" "feat-gamma main "
 refuses "the draft push of the rewritten opening without --force" "$VC" cycle push -s b
 run "$VC" rung next
@@ -498,6 +527,7 @@ run "$VC" rung commit -s b --body "Why.
 Solution: how."
 run "$VC" cycle push -s b --force
 check "the draft is on origin" "$(cid feat-gamma@origin)" "$(cid feat-gamma)"
+check "the agent main is on origin" "$(agent_cid main@origin)" "$(agent_cid main)"
 run "$VC" cycle close main -s b
 check "the closing carries the new title" "$(title @-)" "feat: delta (closing)"
 run "$VC" cycle push -s b

@@ -6,8 +6,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 - 0 (done) [fix: retitle re-describes the agent partner too (opening)](TODO.md#fix-retitle-re-describes-the-agent-partner-too-opening)
 - 1 (done) [docs: the Todo entries before v0.3.4 in plain English](TODO.md#docs-the-todo-entries-before-v034-in-plain-english)
-- 2 (current) [fix: retitle re-describes the opening pair](TODO.md#fix-retitle-re-describes-the-opening-pair)
-- [test: the rehearsal retitles a pushed pair](TODO.md#test-the-rehearsal-retitles-a-pushed-pair)
+- 2 (done) [fix: retitle re-describes the opening pair](TODO.md#fix-retitle-re-describes-the-opening-pair)
+- 3 (current) [test: the rehearsal retitles a pushed pair](TODO.md#test-the-rehearsal-retitles-a-pushed-pair)
 - [fix: retitle re-describes the agent partner too (closing)](TODO.md#fix-retitle-re-describes-the-agent-partner-too-closing)
 
 ## The TOC
