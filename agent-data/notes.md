@@ -139,7 +139,8 @@ under a program heading, each one deeper):
   so no marker is typed. `<title>` is the rung's commit title, `<type>: <desc>` per
   [Conventional-commit shape](prose.md#conventional-commit-shape-ladder--commit), so a `## Todo`
   entry is retitled as its cycle title before `cycle plan start` moves it. The first rung is
-  `<cycle title> (opening)` and the last `<cycle title> (closing)`, linked like the rest
+  the opening and the last the closing, by default `<cycle title> (opening)` and `<cycle title>
+  (closing)`, linked like the rest
 
 `#### Rungs` holds the **rung subsections**, one per rung in the ladder's order, the closing
 included, headed by the rung's exact title, so the ladder is their index. Each opens at laddering

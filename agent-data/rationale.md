@@ -176,6 +176,13 @@ branch reads as one coherent ladder. Amending content rather than re-describing 
 [No re-describe without coordinating](jj.md#re-describing-coordinate-first-and-keep-the-trailer)
 intact and lets the `ochid:` trailers ride along: they carry change ids, which survive a rewrite.
 
+Two bookmarks define the cycle (wink, 2026-12-21) because one left its commits to be guessed. vc-x1
+searched by the titles and by the nearest bookmark, and work set aside on a side branch, with a
+bookmark of its own, made a cycle of several commits count as one. The pair `OBM::CBM` is read and
+not searched for, `jj log` shows both ends, and the user can move either. The OBM is
+`<name>.opening` because Git cannot hold both `a` and `a/b`, and a slug has no dot, so it is no
+other cycle's name.
+
 ### Cycle shape
 
 The stage that ends a cycle says its shape, `cycle close`, a trapezoid by default, `--linear`, or
@@ -911,7 +918,8 @@ must be verbatim identical for one mention to find all three, and no other ident
 A bookend's suffix is in parentheses (wink, 2026-12-12): as bare words a title's last words ran into
 it, "every config listing shares one renderer opening" reading as a "renderer opening". Over
 "- opening", which changes the heading's anchor, and "[opening]", a bracket inside the ladder link's
-own.
+own. It is a convention and no longer required (wink, 2026-12-21), since the place under `####
+Rungs` and the OBM say which commit the opening is, and the words said it a third time.
 
 ### Commit titles and descriptions
 

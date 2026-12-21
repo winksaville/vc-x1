@@ -1485,7 +1485,7 @@ fn ladder(r: &Running) -> Result<(), Box<dyn std::error::Error>> {
     let slug = crate::check::markdown::anchor_slug(&title);
     // The name the refusals give, and whether there is a cycle to read.
     let known = known_bookmark(r, label)?;
-    let name = known.as_ref().unwrap_or(&slug);
+    let name = known.as_ref().unwrap_or(&slug); // OK: with no pair, the name `plan start` gives
     let commits = if jj::local_bookmark_exists(&r.work, name)? {
         branch_titles(&r.work, &cycle_bookmark(r, label)?)?
     } else {

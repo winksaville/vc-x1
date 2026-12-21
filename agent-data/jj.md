@@ -166,11 +166,25 @@ holds the rule and when it applies, and this one holds the commands
 ([why](rationale.md#cycle-bookmarks-create-and-land)).
 
 **Create**, first at the cycle's plan: `vc-x1 cycle plan start "<bare cycle title>"` makes
-the bookmark on the work `@`, named by the title's slug (the anchor algorithm in
-[Markdown anchor links](notes.md#markdown-anchor-links)), or `--bookmark <NAME>`, locally, the
-opening's draft push taking it to `origin`, then writes the cycle's record. It refuses a name in use, locally or on `origin`, and a cycle
-already in progress, `@` holding edits or not. The bookmark follows the change, so
-`vc-x1 cycle plan commit` commits the opening on it, and every later rung advances it and no other.
+the cycle's two bookmarks on the work `@`, locally, the opening's draft push taking them to
+`origin`, then writes the cycle's record. It refuses a name in use, locally or on `origin`, and a
+cycle already in progress, `@` holding edits or not.
+
+- The CBM is `<name>`, the title's slug (the anchor algorithm in
+  [Markdown anchor links](notes.md#markdown-anchor-links)), or `--bookmark <NAME>`. Each commit of
+  the cycle advances it.
+- The OBM is `<name>.opening`. It follows the opening's change, so `vc-x1 cycle plan commit` commits
+  the opening on it, and it stays there.
+- The cycle's commits are `<name>.opening::<name>`, a revset `jj log -r` and `vc-x1 list -r` take.
+- The cycle in hand is the pair whose commits hold the work `@`, or else `@-`. When two pairs fit,
+  the command is refused, and `--bookmark <NAME>` says which.
+- A pair with its OBM missing or out of place is refused, a missing one with the `vc-x1 bookmark
+  create` that makes it.
+- Work is set aside mid-cycle as a jj commit with a bookmark of its own, and `jj new <CBM>` returns
+  to the cycle. A commit made by hand above the CBM is not the cycle's until `vc-x1 bookmark move`
+  puts the CBM on it.
+- A push of the CBM sends the OBM, and `vc-x1 bookmark rename` renames both. `vc-x1 bookmark
+  delete` deletes only the one it names, so a cycle dropped by hand takes two.
 
 **Close**: `vc-x1 cycle close <target> -s b`, from the work `@` on the cycle's tip, makes a ladder's
 closing commit, a merge of the target and the tip, `--linear` a plain closing instead, and `vc-x1
@@ -187,7 +201,7 @@ before it and silence after ([At rest](../AGENTS.md#at-rest)):
 2. Integrate: `vc-x1 cycle land <target> -s b`, local: it commits the agent `@` as the partner of
    the work commits that name it, or when every rung is a pair moves the agent `main` forward to
    the cycle's tip's partner, fast-forwards the target, puts an empty work `@` off the landed line
-   on it, and deletes the cycle's local bookmark, every check made first. Both `main`s are then
+   on it, and deletes the cycle's two local bookmarks, every check made first. Both `main`s are then
    where the publish leaves them, and the work `@` on what landed. `--dry-run` says each step. The
    user may test here, before anything is published.
 3. Publish: `vc-x1 push -s b <target>`, the work-repo's target first, then the agent-repo's `main`,
@@ -195,8 +209,9 @@ before it and silence after ([At rest](../AGENTS.md#at-rest)):
    as one, and `cycle close --land <target> -s b --push` the closing too.
    The agent publishes only with the user's permission, and otherwise the user does after the
    session, by `vc-x1 squash-push -s b` ([At rest](../AGENTS.md#at-rest)).
-4. Remote bookmark: `vc-x1 bookmark delete <bookmark> -s w --push`, when the topic
-   was ever pushed, which by default it was.
+4. Remote bookmarks: `cycle land --push` deletes both on `origin`, and after a publish by `vc-x1
+   push` it is `vc-x1 cycle push -s b` that does. A cycle whose bookmark is not its title's slug
+   then takes `vc-x1 bookmark delete <bookmark> -s w --push`, once for each.
 
 - The Land installs nothing. The plain name is placed by the install release task after it, on the
   user's word, from the build validate closing passed on ([Close-out](../AGENTS.md#close-out),

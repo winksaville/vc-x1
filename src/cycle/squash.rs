@@ -128,8 +128,11 @@ fn convert(
     let r = &c.rung.running;
     let work = r.work.as_path();
     let known = super::known_bookmark(r, label)?;
-    let Some(bookmark) = known.filter(|b| jj::local_bookmark_exists(work, b).unwrap_or(false))
-    else {
+    let here = match &known {
+        Some(b) => jj::local_bookmark_exists(work, b)?,
+        None => false,
+    };
+    let Some(bookmark) = known.filter(|_| here) else {
         return Err(format!(
             "{label}: the cycle '{cycle}' `## Closed` holds has no two bookmarks that hold the \
              work @ or @-, so it is landed or gone, and a landed cycle is never rewritten: \

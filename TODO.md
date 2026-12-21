@@ -237,6 +237,11 @@ and that the parked bookmark is.
 `AGENTS.md`, `agent-data/jj.md`, and `agent-data/prose.md` define OBM and CBM, and say that a
 bookend's suffix is the default and no longer required.
 
+* `agent-data/jj.md` also says how to set work aside mid-cycle, and that `bookmark delete` takes one
+  bookmark at a time. `agent-data/rationale.md` holds the why.
+* `cycle close --squash` on a closed draft reports a failed bookmark lookup, which it read as no
+  bookmark.
+
 ##### feat: a bookmark marks a cycle's opening (closing)
 
 Closing out the cycle.
@@ -351,6 +356,9 @@ changes in a cycle of its own, **chore(agent-files): adopt v0.3.4**.
 - The number is not bumped, because `v0.3.4` was never proposed. The opening checks that no
   adopter took the set under that number.
 - Install release comes first, because the set names the `vc-x1` that holds these cycles.
+- Raise the minimum `vc-x1` the set names from 0.87.5 to 0.87.10, in `AGENTS.md` under Acquaint and
+  in `CONTRIBUTING.md`. The set now describes a cycle's two bookmarks, and an older `vc-x1` makes
+  one of them and leaves the opening out of its count.
 - Each adopter also updates its config in the same visit. The proposal's message carries the
   steps.
 - The detail is in `TODO.md` at commit `4e59832ad490`.
@@ -434,6 +442,46 @@ matters only when the cycle lands.
 - This changes `AGENTS.md > Cycle-record`. It comes after the proposal, so the change is in
   `v0.3.5`.
 - The detail is in `TODO.md` at commit `4e59832ad490`.
+
+### feat: the versions a workspace needs are in a file
+
+Nothing enforces the lowest `vc-x1` a workspace needs. It is a sentence in `AGENTS.md` that an agent
+compares by hand, and the config does not say which `vc-x1` it was written for (wink, 2026-12-21).
+
+- A file holds the agent-files version, in place of the empty file `agent-files-vX.Y.Z`. We think
+  `agent-data/agent-files.toml`. It also holds the lowest `vc-x1` that the set needs.
+  - The log of that one path is then the history of the sets this workspace has used.
+  - This reverses the choice of 2026-09-01, a version read from a listing. A file name cannot hold
+    the minimum too. `agent-data/versioning.md` and `agent-data/rationale.md` change with it.
+- The config records the `vc-x1` it was written for, and may have a minimum of its own. The value
+  changes when the user updates it and never on a run, which would leave an edit in `@`.
+- `vc-x1` reads both minimums, and its message names the version needed and the one running. We think
+  it warns on a command that reads and refuses one that writes. A `vc-x1` from before the check
+  says nothing.
+- Open: `.vc-config.md` changes for other reasons, so its log is not a list of versions alone. A
+  clean list needs a small file of its own.
+- Open: `vc-x1 list` takes a revset and no path, and the history of a file needs one.
+- Design it with the entry above. That one lets an old `vc-x1` work beside a newer config, which a
+  version inside the file cannot do.
+- It comes after the proposal.
+
+### feat: cycle dead-end and cycle delete
+
+A cycle that is given up closes by `cycle close <target> --dead-end`, which only the help of `cycle
+close` names, and no command drops a cycle whole (wink, 2026-12-21).
+
+- `cycle dead-end <TARGET>` is `cycle close <TARGET> --dead-end` under a name that `cycle --help`
+  lists. It keeps the commits and the record, so it asks nothing.
+- `cycle delete` drops the cycle. It lists what goes and asks, `--yes` answering, and it names
+  `cycle dead-end` as the way to keep a record.
+  - It abandons the work commits `OBM::CBM`, deletes both bookmarks, on `origin` too with `--push`,
+    and puts `@` on the target, whose `TODO.md` still has the cycle's Todo entry.
+  - Refused: a cycle that has landed, a branch built on its commits, and an `@` with edits.
+- They are two commands and not `cycle delete` with `--dead-end` as its default, since a dead end
+  deletes nothing. `cycle abandon` is no name for either, since `jj abandon` discards commits.
+- Open: the agent commits stay, the session's journal, and their `ochid:` then names work commits
+  that are gone. Accept that, or mark them.
+- Until then a cycle is dropped by two `bookmark delete`s.
 
 ### feat: agent-files names the copy a project follows
 
