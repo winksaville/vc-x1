@@ -50,7 +50,6 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
     if new == old {
         return Err(format!("{LABEL}: the cycle is titled '{old}' already").into());
     }
-    crate::commit::refuse_suffixed(&new, "cycle retitle TITLE")?;
     let slug = crate::check::markdown::anchor_slug(&new);
     if let Some(clash) = todo
         .lines()

@@ -48,6 +48,11 @@ by `support/fixtures/build-dr-1.py` into the workspace's gitignored `.fixtures/`
 `[test] fixtures` names, so a fresh clone builds its own. What the fixture holds, and the case
 each of its cycles exists for, is in [fixture-dr-1.md](fixture-dr-1.md).
 
+The revset language `-r` takes on the read commands is in [revsets.md](revsets.md): the operators
+and which ends each includes, a way to picture them, examples run in this repo, how-tos, the
+commits around a commit and an `around(x, n)` alias among them, and what replaces each form of the
+notation vc-x1 had through 0.87.7.
+
 In the future I expect we may want to create a "notes" database to better manage the information,
 TBD.
 

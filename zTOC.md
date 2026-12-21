@@ -4,18 +4,13 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [feat: breaking config changes (opening)](TODO.md#feat-breaking-config-changes-opening)
-- 1 (done) [feat: the config verbs](TODO.md#feat-the-config-verbs)
-- 2 (done) [fix: the schema declares default.local-remotes](TODO.md#fix-the-schema-declares-defaultlocal-remotes)
-- 3 (done) [feat: config check checks the agent-repo remote](TODO.md#feat-config-check-checks-the-agent-repo-remote)
-- 4 (done) [feat: the family leaves the committed config](TODO.md#feat-the-family-leaves-the-committed-config)
-- 5 (done) [feat: report unknown tables](TODO.md#feat-report-unknown-tables)
-- 6 (done) [feat: vc-x1-template is removed](TODO.md#feat-vc-x1-template-is-removed)
-- 7 (done) [fix: agent-files diff and copy take positionals](TODO.md#fix-agent-files-diff-and-copy-take-positionals)
-- 8 (done) [feat: a config carries its history](TODO.md#feat-a-config-carries-its-history)
-- 9 (done) [feat: the repos keys are work-dir and agent-dir](TODO.md#feat-the-repos-keys-are-work-dir-and-agent-dir)
-- 10 (done) [fix: a bookmark on a child commit leaves the cycle's commits counted](TODO.md#fix-a-bookmark-on-a-child-commit-leaves-the-cycles-commits-counted)
-- 11 (done) [feat: breaking config changes (closing)](TODO.md#feat-breaking-config-changes-closing)
+- 0 (done) [feat: vc-x1 accepts jj's revset language (opening)](TODO.md#feat-vc-x1-accepts-jjs-revset-language-opening)
+- 1 (done) [fix: a title may end in the word opening](TODO.md#fix-a-title-may-end-in-the-word-opening)
+- 2 (done) [fix: a wrapped message keeps its runs of spaces](TODO.md#fix-a-wrapped-message-keeps-its-runs-of-spaces)
+- 3 (done) [feat: -r is a jj revset in list, show, desc, and chid](TODO.md#feat--r-is-a-jj-revset-in-list-show-desc-and-chid)
+- 4 (done) [feat: -r is a jj revset in fix-desc and check desc](TODO.md#feat--r-is-a-jj-revset-in-fix-desc-and-check-desc)
+- 5 (done) [docs: the revset language vc-x1 accepts](TODO.md#docs-the-revset-language-vc-x1-accepts)
+- 6 (done) [feat: vc-x1 accepts jj's revset language (closing)](TODO.md#feat-vc-x1-accepts-jjs-revset-language-closing)
 
 ## The TOC
 
@@ -26,3 +21,4 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
     steps of a jj-lib and `jj` upgrade, and of the other crates after it.
 - [todo-backlog.md](notes/todo-backlog.md): the long-tail Todos.
 - [bugs.md](notes/bugs.md): the bugs.
+- [revsets.md](notes/revsets.md): the revset language `-r` takes, by example.

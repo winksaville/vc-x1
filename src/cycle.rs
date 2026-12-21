@@ -860,10 +860,6 @@ fn plan_start_params(a: &PlanStartArgs) -> Result<CycleParams, String> {
         return Err("cycle plan start: --ver is blank".into());
     }
     let bookmark = crate::open::bookmark_name(a.at.bookmark.as_deref(), a.title.as_deref())?;
-    if let Some(t) = &a.title {
-        crate::commit::refuse_suffixed(t, "cycle plan start TITLE")
-            .map_err(|e| e.replacen("commit ", "", 1))?;
-    }
     Ok(CycleParams::Open(OpenCycle {
         open: OpenParams {
             work: running.work,
@@ -2823,7 +2819,8 @@ mod tests {
     }
 
     /// A stage is required, each a subcommand, the plan's options are
-    /// its own, and it needs a name, a bare title.
+    /// its own, and it needs a name, a title. A title ending as a
+    /// bookend does is taken as it is.
     #[test]
     fn a_stage_is_required() {
         let err = parse(&["vc-x1", "cycle"]).unwrap_err();
@@ -2835,11 +2832,13 @@ mod tests {
         let fx = Fixture::new("cycle-stage");
         let err = params(&fx.work, &["plan", "start"]).unwrap_err();
         assert!(err.contains("TITLE") && err.contains("--bookmark"), "{err}");
-        let err = params(&fx.work, &["plan", "start", "feat: x (opening)"]).unwrap_err();
-        assert!(
-            err.contains("opening") && err.contains("cycle plan"),
-            "{err}"
-        );
+        let CycleParams::Open(o) =
+            params(&fx.work, &["plan", "start", "feat: x (opening)"]).expect("params")
+        else {
+            panic!("expected Open");
+        };
+        assert_eq!(o.record.as_deref(), Some("feat: x (opening)"));
+        assert_eq!(o.open.bookmark, "feat-x-opening");
     }
 
     /// `cycle plan` makes the bookmark on the work `@` and writes the
@@ -3619,6 +3618,57 @@ mod tests {
         }
     }
 
+    /// A title is not checked, and a bookend's suffix is always
+    /// appended to it. So a title may end in the word "opening", or in
+    /// a suffix itself, which is then written twice. Each cycle here is
+    /// retitled before its opening, committed, and closed, as a ladder
+    /// or as a dead end.
+    #[test]
+    fn a_title_ending_as_a_bookend_does_runs_to_its_close() {
+        for (tag, title, dead_end, opening, closing) in [
+            (
+                "cycle-word-opening",
+                "feat: a cycle's opening",
+                false,
+                "feat: a cycle's opening (opening)",
+                "feat: a cycle's opening (closing)",
+            ),
+            (
+                "cycle-word-closing",
+                "feat: a dead-end closing",
+                true,
+                "feat: a dead-end closing (opening)",
+                "feat: a dead-end closing (dead-end closing)",
+            ),
+            (
+                "cycle-suffix-opening",
+                "feat: x (opening)",
+                false,
+                "feat: x (opening) (opening)",
+                "feat: x (opening) (closing)",
+            ),
+            (
+                "cycle-suffix-closing",
+                "(closing)",
+                true,
+                "(closing) (opening)",
+                "(closing) (dead-end closing)",
+            ),
+        ] {
+            let fx = planned(tag);
+            run(&fx.work, &["retitle", title]).expect("retitled");
+            commit(&fx.work, &[]).expect("the opening");
+            assert_eq!(above_main(&fx.work), [opening]);
+            fs::write(fx.work.join("work.txt"), "kept\n").expect("write");
+            let mut args = vec!["close", "--linear"];
+            if dead_end {
+                args.push("--dead-end");
+            }
+            run(&fx.work, &args).expect("closed");
+            assert_eq!(title_of(&fx.work, "@-"), closing);
+        }
+    }
+
     /// A cycle retitled after its opening is committed closes and
     /// lands with no flag: the bookends read from the rung headings, so
     /// the closing carries the name its heading keeps, a dead end takes
@@ -3682,9 +3732,6 @@ mod tests {
         let before = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         for (title, says) in [
             ("feat: a cycle", "titled 'feat: a cycle' already"),
-            ("feat: x (opening)", "ends \" (opening)\""),
-            ("feat: x closing", "ends \" closing\""),
-            ("feat: x (dead-end closing)", "ends \" (dead-end closing)\""),
             ("feat: one rung", "whose anchor is the new title's"),
         ] {
             let err = run(&fx.work, &["retitle", title]).unwrap_err();

@@ -5,7 +5,7 @@
 //! - The name is `--bookmark`'s, or `--title`'s slug, the anchor
 //!   algorithm a heading of the title gets, which is the rules' name
 //!   for a cycle's bookmark and the reason for a command over `jj
-//!   bookmark create`. A title carrying a bookend's suffix is refused.
+//!   bookmark create`.
 //! - It refuses only what is dangerous: a name in use, locally or on
 //!   `origin`, which it would move or shadow. `@` may hold edits, which
 //!   become the opening's, and a `main` not where its `origin` was last
@@ -41,15 +41,12 @@ pub struct OpenParams {
 }
 
 /// The bookmark's name: `--bookmark`'s, else the bare title's slug,
-/// refused when the title carries a bookend's suffix or has no letters
-/// or digits to name it.
+/// refused when the title has no letters or digits to name it.
 pub(crate) fn bookmark_name(named: Option<&str>, title: Option<&str>) -> Result<String, String> {
     if let Some(name) = named {
         return Ok(name.to_string());
     }
     let title = title.ok_or("cycle plan: --title or --bookmark names the bookmark")?;
-    crate::commit::refuse_suffixed(title, "cycle plan --title")
-        .map_err(|e| e.replacen("commit ", "", 1))?;
     let slug = crate::check::markdown::anchor_slug(title.trim_end());
     if slug.trim_matches(['-', '_']).is_empty() {
         return Err(format!(
@@ -162,8 +159,8 @@ mod tests {
         )
     }
 
-    /// The title's slug names the bookmark, or the name given does, a
-    /// bookend's suffix refused.
+    /// The title's slug names the bookmark, or the name given does. A
+    /// title ending as a bookend does is taken as it is.
     #[test]
     fn the_name_is_the_titles_slug_or_named() {
         assert_eq!(
@@ -171,8 +168,10 @@ mod tests {
             "feat-no-trunk-every-target-is-named"
         );
         assert_eq!(bookmark_name(Some("mine"), None).unwrap(), "mine");
-        let err = bookmark_name(None, Some("feat: x (opening)")).unwrap_err();
-        assert!(err.contains("opening"), "{err}");
+        assert_eq!(
+            bookmark_name(None, Some("feat: x (opening)")).unwrap(),
+            "feat-x-opening"
+        );
         let err = bookmark_name(None, Some(": ,")).unwrap_err();
         assert!(err.contains("no letters or digits"), "{err}");
     }

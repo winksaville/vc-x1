@@ -4,118 +4,6 @@ use super::*;
 use crate::options_flags::scope::RepoScope;
 
 #[test]
-fn parse_dot_rev_bare() {
-    let spec = parse_dot_rev("@");
-    assert_eq!(spec.rev, "@");
-    assert_eq!(spec.desc_count, Some(0));
-    assert_eq!(spec.anc_count, Some(0));
-}
-
-#[test]
-fn parse_dot_rev_ancestors() {
-    let spec = parse_dot_rev("@..");
-    assert_eq!(spec.rev, "@");
-    assert_eq!(spec.desc_count, Some(0));
-    assert_eq!(spec.anc_count, None);
-}
-
-#[test]
-fn parse_dot_rev_descendants() {
-    let spec = parse_dot_rev("..@");
-    assert_eq!(spec.rev, "@");
-    assert_eq!(spec.desc_count, None);
-    assert_eq!(spec.anc_count, Some(0));
-}
-
-#[test]
-fn parse_dot_rev_both() {
-    let spec = parse_dot_rev("..@..");
-    assert_eq!(spec.rev, "@");
-    assert_eq!(spec.desc_count, None);
-    assert_eq!(spec.anc_count, None);
-}
-
-#[test]
-fn parse_dot_rev_changeid() {
-    let spec = parse_dot_rev("abcd..");
-    assert_eq!(spec.rev, "abcd");
-    assert_eq!(spec.desc_count, Some(0));
-    assert_eq!(spec.anc_count, None);
-}
-
-#[test]
-fn parse_dot_rev_both_changeid() {
-    let spec = parse_dot_rev("..abcd..");
-    assert_eq!(spec.rev, "abcd");
-    assert_eq!(spec.desc_count, None);
-    assert_eq!(spec.anc_count, None);
-}
-
-#[test]
-fn resolve_spec_defaults() {
-    let s = resolve_spec("@", None);
-    assert_eq!(s.rev, "@");
-    assert_eq!(s.desc_count, Some(0));
-    assert_eq!(s.anc_count, Some(0));
-}
-
-#[test]
-fn resolve_spec_bare_with_count() {
-    let s = resolve_spec("@", Some(5));
-    assert_eq!(s.rev, "@");
-    assert_eq!(s.desc_count, Some(0));
-    assert_eq!(s.anc_count, Some(4)); // 5 - 1 = 4 ancestors
-}
-
-#[test]
-fn resolve_spec_ancestors() {
-    let s = resolve_spec("@..", Some(3));
-    assert_eq!(s.rev, "@");
-    assert_eq!(s.desc_count, Some(0));
-    assert_eq!(s.anc_count, Some(2)); // 3 - 1 = 2 ancestors
-}
-
-#[test]
-fn resolve_spec_descendants() {
-    let s = resolve_spec("..@", Some(3));
-    assert_eq!(s.rev, "@");
-    assert_eq!(s.desc_count, Some(2)); // 3 - 1 = 2 descendants
-    assert_eq!(s.anc_count, Some(0));
-}
-
-#[test]
-fn resolve_spec_both() {
-    let s = resolve_spec("..@..", Some(5));
-    assert_eq!(s.rev, "@");
-    assert_eq!(s.desc_count, Some(2)); // 4/2 = 2 descendants
-    assert_eq!(s.anc_count, Some(2)); // 4-2 = 2 ancestors
-}
-
-#[test]
-fn resolve_spec_both_odd() {
-    let s = resolve_spec("..@..", Some(4));
-    assert_eq!(s.rev, "@");
-    assert_eq!(s.desc_count, Some(1)); // 3/2 = 1 descendant
-    assert_eq!(s.anc_count, Some(2)); // 3-1 = 2 ancestors (extra goes to ancestors)
-}
-
-#[test]
-fn resolve_spec_named_rev_with_count() {
-    let s = resolve_spec("@-", Some(5));
-    assert_eq!(s.rev, "@-");
-    assert_eq!(s.desc_count, Some(0));
-    assert_eq!(s.anc_count, Some(4)); // a bare rev counts ancestors, 5 - 1
-}
-
-#[test]
-fn resolve_spec_ancestors_no_count() {
-    let s = resolve_spec("@..", None);
-    assert_eq!(s.rev, "@");
-    assert_eq!(s.desc_count, Some(0));
-    assert_eq!(s.anc_count, None); // unlimited
-}
-
-#[test]
 fn indent_body_zero() {
     let s = "first\nsecond\nthird";
     assert_eq!(indent_body(s, 0), s);
@@ -871,4 +759,137 @@ fn configured_agent_repo_reads_the_key_or_none() {
     );
 
     std::fs::remove_dir_all(&base).ok();
+}
+
+/// The ids `jj log --no-graph` prints for `revset` in `repo`, newest
+/// first, with `-n` when `limit` is given: what [`revset_ids`] is to
+/// equal.
+fn jj_ids(repo: &Path, revset: &str, limit: Option<usize>) -> Vec<String> {
+    let n = limit.map(|n| n.to_string());
+    let mut args = vec![
+        "log",
+        "--no-graph",
+        "-r",
+        revset,
+        "-T",
+        "commit_id ++ \"\\n\"",
+    ];
+    if let Some(n) = &n {
+        args.extend(["-n", n]);
+    }
+    crate::test_helpers::jj_ok(repo, &args)
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+/// The ids [`revset_ids`] returns for `revset` in `repo`, as hex.
+fn our_ids(repo: &Path, revset: &str, limit: Option<usize>) -> Result<Vec<String>, String> {
+    let (workspace, loaded) = load_repo(repo).map_err(|e| e.to_string())?;
+    revset_ids(&workspace, &loaded, revset, limit)
+        .map(|ids| ids.iter().map(|id| id.hex()).collect())
+        .map_err(|e| e.to_string())
+}
+
+/// A work repo with a line of three commits above `main` and a side
+/// commit off the first, so a range, a union, and a difference each
+/// select a different set.
+fn revset_fixture(tag: &str) -> crate::test_helpers::Fixture {
+    use crate::test_helpers::jj_ok;
+    let fx = crate::test_helpers::Fixture::new(tag);
+    for name in ["one", "two", "three"] {
+        std::fs::write(fx.work.join(format!("{name}.txt")), name).expect("write");
+        jj_ok(&fx.work, &["commit", "-m", &format!("feat: {name}")]);
+    }
+    jj_ok(&fx.work, &["new", "@---", "-m", "feat: side"]);
+    std::fs::write(fx.work.join("side.txt"), "side").expect("write");
+    jj_ok(&fx.work, &["bookmark", "create", "side", "-r", "@"]);
+    jj_ok(
+        &fx.work,
+        &[
+            "new",
+            "description(substring:\"feat: three\")",
+            "-m",
+            "feat: top",
+        ],
+    );
+    fx
+}
+
+/// `-r` is a jj revset: each form selects the commits `jj log
+/// --no-graph` prints for it, in the same order, the operators, the
+/// functions, the aliases jj ships, and `mine()` among them.
+#[test]
+fn revset_ids_are_jj_logs() {
+    let fx = revset_fixture("revset-ids");
+    for revset in [
+        "@",
+        "@-",
+        "::@",
+        "@::",
+        "@---::@",
+        "@---..@",
+        "..@",
+        "@-..",
+        "side..@",
+        "side | @",
+        "::@ & ::side",
+        "::@ ~ ::side",
+        "~::@",
+        "side-",
+        "side-+",
+        "all()",
+        "none()",
+        "root()",
+        "bookmarks()",
+        "heads(all())",
+        "description(substring:\"side\")",
+        "trunk()",
+        "immutable()",
+        "mutable()",
+        "mine()",
+        "mine() & ::@",
+    ] {
+        assert_eq!(
+            our_ids(&fx.work, revset, None).expect(revset),
+            jj_ids(&fx.work, revset, None),
+            "{revset}"
+        );
+    }
+}
+
+/// `-n` caps the list at the revset's first commits, as `jj log -n`
+/// does, and a lone commit is one commit whatever `-n` is.
+#[test]
+fn a_limit_caps_the_revset_as_jj_log_does() {
+    let fx = revset_fixture("revset-limit");
+    for (revset, limit) in [
+        ("::@", 2),
+        ("::@", 1),
+        ("all()", 3),
+        ("@", 4),
+        ("none()", 2),
+    ] {
+        assert_eq!(
+            our_ids(&fx.work, revset, Some(limit)).expect(revset),
+            jj_ids(&fx.work, revset, Some(limit)),
+            "{revset} -n {limit}"
+        );
+    }
+    assert_eq!(our_ids(&fx.work, "@", Some(4)).expect("@").len(), 1);
+    assert_eq!(our_ids(&fx.work, "::@", Some(0)).expect("::@").len(), 0);
+}
+
+/// The notation of vc-x1's own is gone: `..@..` is jj's syntax error,
+/// and a name no commit has is jj's error too.
+#[test]
+fn a_revset_jj_refuses_is_refused() {
+    let fx = revset_fixture("revset-refused");
+    let err = our_ids(&fx.work, "..@..", None).unwrap_err();
+    assert!(
+        err.contains("Syntax error") || err.contains("expected"),
+        "{err}"
+    );
+    let err = our_ids(&fx.work, "no-such-bookmark", None).unwrap_err();
+    assert!(err.contains("no-such-bookmark"), "{err}");
 }

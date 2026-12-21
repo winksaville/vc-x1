@@ -78,13 +78,13 @@ impl TryFrom<&ShowArgs> for ShowParams {
     type Error = String;
 
     /// Resolve clap `ShowArgs` into `ShowParams`: delegate to
-    /// `CommonParams::try_from` for the shared fields and parse
+    /// `CommonParams::new` for the shared fields and parse
     /// `--files` into `FileLimit` at the boundary. Fallible for two
     /// reasons (`resolve_repos` or `FileLimit::parse`), and both
     /// errors surface as `String` for uniform handling in `main`.
     fn try_from(a: &ShowArgs) -> Result<Self, String> {
         Ok(ShowParams {
-            common: CommonParams::try_from(&a.common)?,
+            common: CommonParams::new(&a.common, "@")?,
             files: FileLimit::parse(&a.files)?,
         })
     }
@@ -114,23 +114,19 @@ pub fn show(_ctx: &Context, params: &ShowParams) -> Result<(), Box<dyn std::erro
     let c = &params.common;
 
     common::for_each_repo(&c.repos, &c.header, |workspace, repo| {
-        let (ids, anchor_index) = common::collect_ids(
-            workspace,
-            repo,
-            &c.spec.rev,
-            c.spec.desc_count,
-            c.spec.anc_count,
-        )?;
+        let ids = common::revset_ids(workspace, repo, &c.revset, c.limit)?;
+        let at = common::working_copy_id(workspace, repo);
 
         let mut first = true;
-        for (i, commit_id) in ids.iter().enumerate() {
+        for commit_id in &ids {
             if !first {
                 info!("----------------------------------------");
             }
             first = false;
 
             let commit = repo.store().get_commit(commit_id)?;
-            show_one_commit(&commit, workspace, repo, params.files, i == anchor_index)?;
+            let is_at = at.as_ref() == Some(commit_id);
+            show_one_commit(&commit, workspace, repo, params.files, is_at)?;
         }
         Ok(())
     })?;
@@ -424,7 +420,7 @@ mod tests {
     #[test]
     fn defaults() {
         let args = parse(&["vc-x1", "show"]);
-        assert_eq!(args.common.revision, "@");
+        assert_eq!(args.common.revision, None);
         assert_eq!(args.common.repo, None);
         assert_eq!(args.common.scope, None);
         assert_eq!(args.files, "50");
@@ -434,7 +430,7 @@ mod tests {
     #[test]
     fn with_revision() {
         let args = parse(&["vc-x1", "show", "-r", "@-"]);
-        assert_eq!(args.common.revision, "@-");
+        assert_eq!(args.common.revision.as_deref(), Some("@-"));
     }
 
     #[test]
@@ -479,7 +475,7 @@ mod tests {
         let args = parse(&[
             "vc-x1", "show", "-r", "@--", "-R", "/tmp", "-f", "100", "-n", "3",
         ]);
-        assert_eq!(args.common.revision, "@--");
+        assert_eq!(args.common.revision.as_deref(), Some("@--"));
         assert_eq!(args.common.repo, Some(PathBuf::from("/tmp")));
         assert_eq!(args.files, "100");
         assert_eq!(args.common.limit, Some(3));
@@ -493,7 +489,7 @@ mod tests {
         let args = parse(&["vc-x1", "show"]);
         let params = ShowParams::try_from(&args).unwrap();
         assert_eq!(params.common.repos, vec![PathBuf::from(".")]);
-        assert_eq!(params.common.spec.rev, "@");
+        assert_eq!(params.common.revset, "@");
         assert_eq!(params.files, FileLimit::Cap(50));
     }
 

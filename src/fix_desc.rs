@@ -25,11 +25,19 @@ use crate::subcommand::SubcommandRunner;
 /// Fix commit descriptions against the other repo.
 #[derive(Args, Debug)]
 pub struct FixDescArgs {
-    /// Revision(s) to scan, with optional .. notation
-    #[arg(short, long, default_value = "@")]
+    /// The commits to scan, a jj revset, as `jj log -r` takes it
+    #[arg(
+        short,
+        long,
+        value_name = "REVSET",
+        default_value = "@",
+        long_help = concat!(
+            "The commits to scan, a jj revset, as `jj log -r` takes it\n\n\
+             The language, with examples: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/notes/revsets.md"),
+    )]
     pub revision: String,
 
-    /// Number of commits to scan
+    /// The most commits to scan, the revset's first, the newest
     #[arg(short = 'n', long = "commits", value_name = "COMMITS")]
     pub limit: Option<usize>,
 
@@ -150,17 +158,14 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
     let other_prefix = ochid_prefix_for(&other_repo_path)?;
     let other_forms = ochid_forms_for(&other_repo_path)?;
 
-    let spec = common::resolve_spec(&params.revision, params.limit);
-
-    let (ids, _anchor_index) = common::collect_ids(
-        &workspace,
-        &repo,
-        &spec.rev,
-        spec.desc_count,
-        spec.anc_count,
-    )?;
+    let ids = common::revset_ids(&workspace, &repo, &params.revision, params.limit)?;
+    // An empty revset is an answer, not a fault, as in `check desc`.
     if ids.is_empty() {
-        return Err(format!("no commits found for revision '{}'", params.revision).into());
+        info!(
+            "fix-desc: the revset '{}' has no commits, nothing to fix",
+            params.revision
+        );
+        return Ok(());
     }
 
     let root_id = repo.store().root_commit_id().clone();

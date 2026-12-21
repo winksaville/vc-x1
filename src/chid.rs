@@ -34,11 +34,11 @@ impl TryFrom<&ChidArgs> for ChidParams {
     type Error = String;
 
     /// Resolve clap `ChidArgs` into `ChidParams` by delegating to
-    /// `CommonParams::try_from`. `chid` has no fields beyond
+    /// `CommonParams::new`. `chid` has no fields beyond
     /// `CommonArgs`.
     fn try_from(a: &ChidArgs) -> Result<Self, String> {
         Ok(ChidParams {
-            common: CommonParams::try_from(&a.common)?,
+            common: CommonParams::new(&a.common, "@")?,
         })
     }
 }
@@ -51,13 +51,7 @@ pub fn chid(_ctx: &Context, params: &ChidParams) -> Result<(), Box<dyn std::erro
     debug!("chid: enter");
     let c = &params.common;
     common::for_each_repo(&c.repos, &c.header, |workspace, repo| {
-        let (ids, _) = common::collect_ids(
-            workspace,
-            repo,
-            &c.spec.rev,
-            c.spec.desc_count,
-            c.spec.anc_count,
-        )?;
+        let ids = common::revset_ids(workspace, repo, &c.revset, c.limit)?;
         for commit_id in &ids {
             let commit = repo.store().get_commit(commit_id)?;
             info!("{}", common::format_chid(&commit));
@@ -102,7 +96,7 @@ mod tests {
     #[test]
     fn defaults() {
         let c = parse(&["vc-x1", "chid"]);
-        assert_eq!(c.revision, "@");
+        assert_eq!(c.revision, None);
         assert_eq!(c.repo, None);
         assert_eq!(c.scope, None);
         assert_eq!(c.limit, None);
@@ -111,7 +105,7 @@ mod tests {
     #[test]
     fn with_revision() {
         let c = parse(&["vc-x1", "chid", "-r", "@-"]);
-        assert_eq!(c.revision, "@-");
+        assert_eq!(c.revision.as_deref(), Some("@-"));
     }
 
     #[test]
@@ -164,7 +158,7 @@ mod tests {
     #[test]
     fn all_opts() {
         let c = parse(&["vc-x1", "chid", "-r", "@--", "-R", ".claude", "-n", "3"]);
-        assert_eq!(c.revision, "@--");
+        assert_eq!(c.revision.as_deref(), Some("@--"));
         assert_eq!(c.repo, Some(PathBuf::from(".claude")));
         assert_eq!(c.limit, Some(3));
     }
@@ -198,7 +192,7 @@ mod tests {
     #[test]
     fn params_from_args_defaults() {
         // ChidParams::try_from goes through the binary-edge resolution:
-        // resolve_spec + resolve_header + resolve_repos.
+        // resolve_header + resolve_repos, and the command's default revset.
         use super::ChidParams;
         let cli = Cli::try_parse_from(["vc-x1", "chid"]).unwrap();
         let args = match cli.command {
@@ -209,6 +203,6 @@ mod tests {
         // default: no flags -> repos resolves to [.]
         assert_eq!(params.common.repos, vec![PathBuf::from(".")]);
         // default revision @
-        assert_eq!(params.common.spec.rev, "@");
+        assert_eq!(params.common.revset, "@");
     }
 }

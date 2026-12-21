@@ -34,87 +34,6 @@ use jj_lib::workspace::{
 use log::{debug, error, info};
 use pollster::FutureExt;
 
-/// Result of parsing positional `..` notation.
-///
-/// Counts are `Some(0)` for closed sides and `None` for open sides.
-/// Open sides become unlimited unless a positional count is applied later.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DotSpec {
-    /// The bare revision (without `..`).
-    pub rev: String,
-    /// Descendant count: `None` = open, `Some(0)` = closed.
-    pub desc_count: Option<usize>,
-    /// Ancestor count: `None` = open, `Some(0)` = closed.
-    pub anc_count: Option<usize>,
-}
-
-/// Parse a positional REV string for `..` notation.
-///
-/// Returns the bare revision with open/closed counts per side.
-/// `None` means the side had dots (open for expansion), and
-/// `Some(0)` means no dots on that side (closed).
-/// Actual counts are applied later from positional args.
-pub fn parse_dot_rev(rev: &str) -> DotSpec {
-    if let Some(inner) = rev.strip_prefix("..").and_then(|s| s.strip_suffix("..")) {
-        DotSpec {
-            rev: inner.to_string(),
-            desc_count: None,
-            anc_count: None,
-        }
-    } else if let Some(inner) = rev.strip_prefix("..") {
-        DotSpec {
-            rev: inner.to_string(),
-            desc_count: None,
-            anc_count: Some(0),
-        }
-    } else if let Some(inner) = rev.strip_suffix("..") {
-        DotSpec {
-            rev: inner.to_string(),
-            desc_count: Some(0),
-            anc_count: None,
-        }
-    } else {
-        DotSpec {
-            rev: rev.to_string(),
-            desc_count: Some(0),
-            anc_count: Some(0),
-        }
-    }
-}
-
-/// Resolve `-r` and `-n` into a `DotSpec` ready for `collect_ids`.
-///
-/// Handles: dot notation parsing and count-means-total semantics
-/// (subtracts 1 for anchor).
-pub fn resolve_spec(rev: &str, limit: Option<usize>) -> DotSpec {
-    let mut spec = parse_dot_rev(rev);
-
-    if let Some(c) = limit {
-        let n = c.saturating_sub(1);
-        let both_open = spec.desc_count.is_none() && spec.anc_count.is_none();
-        if both_open {
-            // Split budget across both sides: ancestors get the extra
-            let desc_n = n / 2;
-            let anc_n = n - desc_n;
-            spec.desc_count = Some(desc_n);
-            spec.anc_count = Some(anc_n);
-        } else {
-            if spec.desc_count.is_none() {
-                spec.desc_count = Some(n);
-            }
-            if spec.anc_count.is_none() {
-                spec.anc_count = Some(n);
-            }
-            // bare `x 5` -> treat as `x.. 5` (ancestors)
-            if spec.desc_count == Some(0) && spec.anc_count == Some(0) {
-                spec.anc_count = Some(n);
-            }
-        }
-    }
-
-    spec
-}
-
 /// Create a directory (and parents). Logs at debug level.
 pub fn mkdir_p(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
     debug!("mkdir -p {}", path.display());
@@ -335,67 +254,6 @@ pub fn format_commit_full(commit: &Commit, bookmarks: &str) -> String {
     result
 }
 
-/// Collect commit IDs for `..x..` (both directions) or any dot notation.
-///
-/// Returns `(commit_ids, anchor_index)`: the IDs in display order
-/// (descendants closest to anchor, anchor, ancestors closest to anchor)
-/// and the index of the anchor commit within the list.
-///
-/// - `desc_count`: `Some(n)` = n closest descendants, `None` = all, `Some(0)` = none
-/// - `anc_count`: `Some(n)` = n closest ancestors, `None` = all, `Some(0)` = none
-pub fn collect_ids(
-    workspace: &Workspace,
-    repo: &Arc<ReadonlyRepo>,
-    rev: &str,
-    desc_count: Option<usize>,
-    anc_count: Option<usize>,
-) -> Result<(Vec<CommitId>, usize), Box<dyn std::error::Error>> {
-    let anchor_ids = resolve_revset(workspace, repo, rev)?;
-    if anchor_ids.is_empty() {
-        return Err(format!("no commit found for revision '{rev}'").into());
-    }
-    let anchor_id = &anchor_ids[0];
-    let root_commit_id = repo.store().root_commit_id().clone();
-
-    // Descendants (closest to anchor)
-    let mut desc_ids: Vec<CommitId> = Vec::new();
-    if desc_count != Some(0) {
-        let descendant_ids = resolve_revset(workspace, repo, &format!("{rev}::"))?;
-        desc_ids = descendant_ids
-            .into_iter()
-            .filter(|id| *id != root_commit_id && *id != *anchor_id)
-            .collect();
-        if let Some(n) = desc_count {
-            let start = desc_ids.len().saturating_sub(n);
-            desc_ids = desc_ids[start..].to_vec();
-        }
-    }
-
-    // Ancestors (closest to anchor)
-    let mut anc_ids: Vec<CommitId> = Vec::new();
-    if anc_count != Some(0) {
-        let ancestor_ids = resolve_revset(workspace, repo, &format!("::{rev}"))?;
-        let limit = anc_count.unwrap_or(usize::MAX); // OK: no --ancestors limit -> unbounded
-        let mut count = 0;
-        for commit_id in ancestor_ids {
-            if commit_id == root_commit_id || commit_id == *anchor_id {
-                continue;
-            }
-            anc_ids.push(commit_id);
-            count += 1;
-            if count >= limit {
-                break;
-            }
-        }
-    }
-
-    let anchor_index = desc_ids.len();
-    let mut result = desc_ids;
-    result.push(anchor_id.clone());
-    result.extend(anc_ids);
-    Ok((result, anchor_index))
-}
-
 /// Header style between repos in multi-repo output.
 #[derive(Debug, Clone)]
 pub enum Header {
@@ -519,6 +377,47 @@ pub fn resolve_revset(
     resolve_revset_with(workspace, repo, revset_str, &RevsetAliasesMap::new())
 }
 
+/// The commits of `revset`, a jj revset the user typed, in jj's order,
+/// the newest first, as `jj log --no-graph` prints them.
+///
+/// - The revset is handed to jj-lib as written. It is resolved with
+///   jj's aliases and the user's email, so `trunk()`, `immutable()`, and
+///   `mine()` select what they select in `jj`.
+/// - `limit` caps the list at its first commits, as `jj log -n` does.
+///   `None` is no cap.
+/// - The root commit is listed when the revset holds it, as in `jj`.
+/// - An empty revset is an empty list, and a revset jj cannot parse or
+///   resolve is jj's error.
+pub fn revset_ids(
+    workspace: &Workspace,
+    repo: &Arc<ReadonlyRepo>,
+    revset: &str,
+    limit: Option<usize>,
+) -> Result<Vec<CommitId>, Box<dyn std::error::Error>> {
+    let user = crate::jj::session::user_revset_context(workspace.repo_path())?;
+    let resolved = resolve(workspace, repo, revset, &user.aliases, &user.email)?;
+    let evaluated = resolved.evaluate()?;
+
+    let mut commit_ids = Vec::new();
+    let mut stream = evaluated.commit_change_ids();
+    while limit.is_none_or(|n| commit_ids.len() < n) {
+        let Some(result) = stream.next().block_on() else {
+            break;
+        };
+        let (commit_id, _change_id) = result?;
+        commit_ids.push(commit_id);
+    }
+    Ok(commit_ids)
+}
+
+/// The working copy's commit in `repo`, `@`, which a listing marks.
+/// `None` when the workspace has none.
+pub fn working_copy_id(workspace: &Workspace, repo: &Arc<ReadonlyRepo>) -> Option<CommitId> {
+    repo.view()
+        .get_wc_commit_id(workspace.workspace_name())
+        .cloned()
+}
+
 /// `resolve_revset` with `aliases` defined, for a revset that names
 /// one of jj's aliases, such as `immutable()`.
 pub fn resolve_revset_with(
@@ -527,7 +426,7 @@ pub fn resolve_revset_with(
     revset_str: &str,
     aliases: &RevsetAliasesMap,
 ) -> Result<Vec<CommitId>, Box<dyn std::error::Error>> {
-    let resolved = resolve(workspace, repo, revset_str, aliases)?;
+    let resolved = resolve(workspace, repo, revset_str, aliases, "")?;
     let revset = resolved.evaluate()?;
 
     let mut commit_ids = Vec::new();
@@ -550,19 +449,22 @@ pub fn resolve_expression(
     revset_str: &str,
 ) -> Result<Arc<ResolvedRevsetExpression>, Box<dyn std::error::Error>> {
     Ok(
-        resolve(workspace, repo, revset_str, &RevsetAliasesMap::new())?
+        resolve(workspace, repo, revset_str, &RevsetAliasesMap::new(), "")?
             .into_inner()
             .0,
     )
 }
 
 /// Parse and resolve a revset string against `repo`, with
-/// `aliases_map` defined, ready to evaluate.
+/// `aliases_map` defined, ready to evaluate. `user_email` is the email
+/// `mine()` matches, empty for a revset the tool builds, which names
+/// no `mine()`.
 fn resolve<'a>(
     workspace: &Workspace,
     repo: &'a Arc<ReadonlyRepo>,
     revset_str: &str,
     aliases_map: &RevsetAliasesMap,
+    user_email: &str,
 ) -> Result<ResolvedRevset<'a>, Box<dyn std::error::Error>> {
     let fileset_aliases_map = FilesetAliasesMap::new();
     let extensions = RevsetExtensions::default();
@@ -585,7 +487,7 @@ fn resolve<'a>(
     let context = RevsetParseContext {
         aliases_map,
         local_variables: HashMap::new(),
-        user_email: "",
+        user_email,
         current_time: jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::UTC),
         default_ignored_remote,
         fileset_aliases_map: &fileset_aliases_map,
@@ -1407,30 +1309,36 @@ pub fn scope_or_default_dual(
 /// from `CommonArgs` via `TryFrom`, and each subcommand's `XxxParams`
 /// embeds this.
 ///
-/// - `spec`: resolved `DotSpec` (parsed `..` notation + per-side
-///   count budget).
+/// - `revset`: the jj revset `-r` gave, as written, or the command's
+///   default.
+/// - `limit`: `-n`, the most commits printed, `None` for all.
 /// - `header`: resolved inter-repo `Header` (label vs none).
 /// - `repos`: resolved repo paths (`-R` + `-s` -> `Vec<PathBuf>`).
 #[derive(Debug)]
 pub struct CommonParams {
-    pub spec: DotSpec,
+    pub revset: String,
+    pub limit: Option<usize>,
     pub header: Header,
     pub repos: Vec<PathBuf>,
 }
 
-impl TryFrom<&CommonArgs> for CommonParams {
-    type Error = String;
-
+impl CommonParams {
     /// Resolve clap `CommonArgs` into clap-free `CommonParams`: run
-    /// `resolve_spec` / `resolve_header` / `resolve_repos` at the
-    /// binary edge. Fallible because `resolve_repos` can fail
-    /// (workspace lookup, path issues).
-    fn try_from(a: &CommonArgs) -> Result<Self, String> {
-        let spec = resolve_spec(&a.revision, a.limit);
+    /// `resolve_header` / `resolve_repos` at the binary edge.
+    ///
+    /// `default_revset` is the revset used when `-r` is not given:
+    /// `::@` for `list`, so `list -n 4` is `@` and three ancestors, and
+    /// `@` for the commands that print one commit. Fallible because
+    /// `resolve_repos` can fail (workspace lookup, path issues).
+    pub fn new(a: &CommonArgs, default_revset: &str) -> Result<Self, String> {
         let header = resolve_header(&a.label, a.no_label);
         let repos = a.resolve_repos().map_err(|e| e.to_string())?;
         Ok(CommonParams {
-            spec,
+            revset: a
+                .revision
+                .clone()
+                .unwrap_or_else(|| default_revset.to_string()),
+            limit: a.limit,
             header,
             repos,
         })
