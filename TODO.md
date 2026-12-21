@@ -80,7 +80,8 @@ In a throwaway workspace, with this cycle's dev build:
   bookmark still there. Neither bookmark of the pair is left afterwards, locally or on `origin`.
 - A cycle whose opening and closing headings have no suffix runs from its plan to its Land.
 - `cargo xtask rehearse` passes.
-- In `src/`, no code finds a cycle's bookmark except by its pair or by the name the user gives.
+- In `src/`, no code finds the bookmark of a cycle not yet landed except by its pair or by the name
+  the user gives.
 
 #### Deliberation
 
@@ -105,16 +106,16 @@ In a throwaway workspace, with this cycle's dev build:
 - **No command needs a landed cycle's commits.** Read in the code at this opening: each caller of
   `branch_revset` works on a cycle in progress or on a closed draft. So a ladder closed by
   `--linear` needs nothing more once it has landed.
-- **One search by title stays.** After the Land the pair is gone, and `cycle push` and `cycle
-  status` find the target the cycle landed on by the closing's title. It looks for a target and not
-  for a cycle's commits.
+- **Two lookups by title stay, both after the Land**, when the pair is gone. `cycle push` and
+  `cycle status` find the target the cycle landed on by the closing's title. `cycle push` finds a
+  bookmark left on `origin` by the title's slug. Neither looks for a cycle's commits.
 - **A head joined by `cycle close --join`** is the cycle's when it forked inside the cycle, since
   its commits are then on a path from the OBM to the CBM. One that forked outside is not. `close
   --squash` refuses a closed draft with a joined head already, and a test holds it to that.
 - **`trunk()` stands for the target while the cycle runs.** `jj abandon` of the opening deletes the
   OBM, and with `--retain-bookmarks` moves it to the parent, which is usually on the target. The
-  target is named only at `cycle close` and `cycle land`, so a cycle on a release branch is checked
-  against its own only there.
+  target is named only at `cycle close`, so a cycle on a release branch is checked against its own
+  only there.
 - **A dead end's title** is the closing heading, less its suffix when it has one, plus
   " (dead-end closing)". This is today's title for every cycle that has the suffix.
 - **This cycle's own OBM is made by hand.** The installed 0.87.9 opened the cycle and made none. It
@@ -181,6 +182,17 @@ are deleted: by the title's and the bookends' slugs, above the opening's title, 
 the nearest or the only other bookmark. `rung commit --title --bookmark` makes a pair. The commands
 outside a cycle that read the bookmarks at a commit, `commit` for one, leave an OBM out by one
 shared helper.
+
+* `marks::find` is the one lookup: the pair whose commits hold the work `@`, or else `@-`. Two
+  pairs that fit are refused with their names, and `--bookmark` says which.
+  - A stage run with `@` away from the cycle is now refused where a title found the cycle before.
+    When the pair has the name `cycle plan start` gives it, the refusal says how to go back.
+* `cycle ff` with a revision takes the pair whose CBM is on it.
+* `rung commit --bookmark NAME` on a bookmark that has no OBM, or one on another line, puts the OBM
+  on the commit it makes.
+* A Land of a bookmark the user names needs no OBM, since a Land reads only the last commit.
+* `cycle push` after a Land looks for the cycle's bookmark left on `origin` by the title's slug,
+  since the pair is gone by then.
 
 ##### feat: a cycle's two bookmarks are pushed, renamed, and deleted together
 

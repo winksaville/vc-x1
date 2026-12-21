@@ -564,17 +564,16 @@ fn squash_closing(
         )
         .into());
     }
-    let bookmark = super::closed_bookmark(work, todo)?.ok_or_else(|| {
-        format!("{label}: the closed cycle '{cycle}' names no bookmark to find its closing by")
-    })?;
-    if !jj::local_bookmarks_at(work, "@-")?.contains(&bookmark) {
+    let known = super::known_bookmark(r, label)?;
+    let on = jj::local_bookmarks_at(work, "@-")?;
+    let Some(bookmark) = known.filter(|b| on.contains(b)) else {
         return Err(format!(
-            "{label}: the closing of '{cycle}' carries no bookmark '{bookmark}', so the cycle is \
+            "{label}: the closing of '{cycle}' carries no bookmark of the cycle's, so it is \
              landed and a landed cycle is never rewritten: the session's tail goes into the next \
              opening"
         )
         .into());
-    }
+    };
     let own = format!("bookmarks(exact:\"{bookmark}\")");
     if jj::matches(work, &format!("@- & ::(bookmarks() ~ {own})"))? {
         return Err(format!(
@@ -772,8 +771,7 @@ fn commit_alone(
         let place = placement(work, &name)?;
         (name, place)
     } else {
-        let mut on = jj::local_bookmarks_at(work, "@-")?;
-        on.retain(|b| !super::marks::is_obm(b));
+        let on = super::marks::others_at(work, "@-")?;
         let name = match on.as_slice() {
             [one] => one.clone(),
             [] => {
@@ -832,6 +830,16 @@ fn commit_alone(
     if dry_run {
         info!("{label}: [dry-run] commit the work @ as '{title}' on '{bookmark}'");
         return Ok(());
+    }
+    // A bookmark named that is there already may have no OBM, or one left
+    // by an older run on another line: this commit then opens the run.
+    if rc.bookmark {
+        let opening = super::marks::obm(&bookmark);
+        let own = format!("bookmarks(exact:\"{opening}\") & ::@");
+        if !jj::matches(work, &own)? {
+            info!("{label}: '{opening}' marks this commit, the first on '{bookmark}'");
+            ctx.session(work)?.bookmark_set(&opening, "@")?;
+        }
     }
     let mut params = commit_params(c, title.to_string(), body, bookmark.clone());
     params.land_follows = rc.land.is_some();

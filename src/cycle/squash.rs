@@ -127,19 +127,16 @@ fn convert(
     let c = &s.one;
     let r = &c.rung.running;
     let work = r.work.as_path();
-    let bookmark = match &r.bookmark {
-        Some(b) => b.clone(),
-        None => super::closed_bookmark(work, todo)?
-            .unwrap_or_else(|| crate::check::markdown::anchor_slug(cycle)),
-    };
-    if !jj::local_bookmark_exists(work, &bookmark)? {
+    let known = super::known_bookmark(r, label)?;
+    let Some(bookmark) = known.filter(|b| jj::local_bookmark_exists(work, b).unwrap_or(false))
+    else {
         return Err(format!(
-            "{label}: the cycle '{cycle}' `## Closed` holds has no bookmark '{bookmark}' here, \
-             so it is landed or gone, and a landed cycle is never rewritten: `cycle plan start` \
-             opens the next one"
+            "{label}: the cycle '{cycle}' `## Closed` holds has no two bookmarks that hold the \
+             work @ or @-, so it is landed or gone, and a landed cycle is never rewritten: \
+             `cycle plan start` opens the next one"
         )
         .into());
-    }
+    };
     if !jj::local_bookmarks_at(work, "@-")?.contains(&bookmark) || !jj::is_empty(work, "@")? {
         return Err(format!(
             "{label}: the closed cycle '{cycle}' is converted from an empty work @ on its \

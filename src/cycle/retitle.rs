@@ -305,11 +305,10 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
         );
     }
     if bookmark.is_none() && f.committed && f.ends != f.new_ends {
-        let name = &f.bookmark;
         info!(
-            "{LABEL}: the bookmark '{name}' is no title's slug now, so it is found above the \
-             opening while the cycle runs, and a closed cycle needs --bookmark {name}: \
-             --rename-bookmark names it for the new title"
+            "{LABEL}: the cycle's bookmarks keep the name '{}', and --rename-bookmark names them \
+             for the new title",
+            f.bookmark
         );
     }
     Ok(())

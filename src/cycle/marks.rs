@@ -8,6 +8,8 @@
 //! - The cycle's commits are `OBM::CBM`, both ends included. No other
 //!   bookmark is read, so work set aside on a side branch, with a
 //!   bookmark or without, changes nothing.
+//! - The cycle in hand is the pair whose commits hold the work `@`, or
+//!   else `@-`, [`find`]. No title and no nearby bookmark is searched.
 
 use std::path::Path;
 
@@ -22,7 +24,7 @@ pub(crate) fn obm(cbm: &str) -> String {
 }
 
 /// Whether `name` is an OBM's.
-pub(crate) fn is_obm(name: &str) -> bool {
+fn is_obm(name: &str) -> bool {
     name.ends_with(OPENING)
 }
 
@@ -34,6 +36,77 @@ fn at(name: &str) -> String {
 /// The revset of the cycle's commits, `OBM::CBM`.
 pub(crate) fn revset(cbm: &str) -> String {
     format!("({}::{})", at(&obm(cbm)), at(cbm))
+}
+
+/// The local bookmarks at `revset`, the OBMs left out: one marks where a
+/// cycle opened, and is never the bookmark a commit advances, a Land
+/// lands, or a cycle landed on.
+pub(crate) fn others_at(
+    work: &Path,
+    revset: &str,
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let mut names = jj::local_bookmarks_at(work, revset)?;
+    names.retain(|n| !is_obm(n));
+    Ok(names)
+}
+
+/// The CBMs of `work`'s pairs, each a bookmark whose OBM is there too.
+fn cbms(work: &Path) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let all = jj::local_bookmarks_at(work, "bookmarks()")?;
+    Ok(all
+        .iter()
+        .filter(|n| all.contains(&obm(n)))
+        .cloned()
+        .collect())
+}
+
+/// The CBM of the cycle in hand: the pair whose commits hold the work
+/// `@`, a plan not yet committed, or else `@-`, a cycle's last commit.
+/// `None` when no pair does, and refused, naming them, when several do.
+pub(crate) fn find(work: &Path, label: &str) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let pairs = cbms(work)?;
+    for at in ["@", "@-"] {
+        let mut held = Vec::new();
+        for cbm in &pairs {
+            if jj::matches(work, &format!("{} & {at}", revset(cbm)))? {
+                held.push(cbm.clone());
+            }
+        }
+        match held.len() {
+            0 => {}
+            1 => return Ok(held.pop()),
+            _ => {
+                return Err(format!(
+                    "{label}: the work {at} is in several cycles, those of {}, so which is meant \
+                     is not known: name it, --bookmark <NAME>",
+                    held.join(", ")
+                )
+                .into());
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// The refusal when no pair holds the work `@` or `@-` and the user named
+/// none, so what to land is not known.
+pub(crate) fn no_cycle(label: &str) -> String {
+    format!(
+        "{label}: no cycle's two bookmarks, '<name>' and '<name>.opening', hold the work @ or @-, \
+         so what to land is not known: name it, --bookmark <NAME>"
+    )
+}
+
+/// The CBM on the commit `tip`, `None` when no pair's is there or
+/// several are.
+pub(crate) fn cbm_on(work: &Path, tip: &str) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let on = jj::local_bookmarks_at(work, tip)?;
+    let mut found = cbms(work)?;
+    found.retain(|c| on.contains(c));
+    Ok(match found.len() {
+        1 => found.pop(),
+        _ => None,
+    })
 }
 
 /// Refuse a cycle its two bookmarks do not bound: no OBM, an OBM that is
