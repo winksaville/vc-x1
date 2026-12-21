@@ -53,12 +53,41 @@ An experiment, local to this workspace and not yet proposed
 ([why](rationale.md#plain-english)). File and doc comments are written in plain English. The shape
 above says how text is laid out, and plain English says how each sentence reads:
 
+- The point comes first. The first sentence says what is wrong, or what the text is for, and the
+  detail follows it. Splitting a packed sentence into short ones is not enough when none of them
+  says the point: "`retitle --force` re-describes the opening in the work-repo. It writes nothing
+  in the agent-repo. So the partner keeps the old title." becomes "`retitle --force` changes the
+  opening's description in the work-repo only. That breaks our rule that the two commits of a pair
+  carry the same description."
+- The goal comes before the means. A sentence about a choice says what the reader wants to do, and
+  then how: "`-s b` re-describes both. `-s w` re-describes the work side only." becomes "To keep
+  both descriptions of a pair the same, use `-s b`. To re-describe only one commit of the pair, use
+  `-s w` or `-s a`."
+- Say only what the reader needs now. Detail that the reader needs later is left for later, or is
+  left where it already is. A Todo entry says what is wrong, what to do, and what is decided or
+  still open. The cycle's plan adds the rest when the cycle opens. Two entries of about ninety
+  lines became nineteen this way, and what was cut is in the repo's history.
 - Short sentences, one idea each, subject then verb then object.
 - No implied verbs: "the schema has a key in it", not "a schema key is".
 - Everyday words before coined ones: "is reported", not "needs a finding of its own".
 - A list for alternatives or conditions, not a chain of commas.
 - An example when a rule is abstract.
+- Every clause has its verb. A comma followed by a noun phrase with no verb is rewritten:
+  "`cycle plan commit` commits the plan, its commit the cycle's opening" becomes "`cycle plan
+  commit` commits the plan. That commit is the cycle's opening."
+- The sentence says who acts, the tool, the agent, or the user: "a forced push is asked about"
+  becomes "vc-x1 asks the user before a forced push".
+- The noun is repeated when "it" or "its" could mean two things: "the opening names its partner,
+  and its title is kept" becomes "the opening names its partner, and the partner's title is kept".
+- A negative is written the everyday way: "is not an ancestor of", not "is no ancestor of".
+- A defined term stays as it is. Rung, Land, trapezoid, and the other terms of `AGENTS.md >
+  Terminology` are not replaced by everyday words. Everyday words replace a coined phrase, not a
+  term.
 - The test: someone new to the code understands it on the first read.
+
+A practice run was made on 2026-12-20, on `TODO.md` entries, which only a project's own people
+read. The entries were rewritten by these bullets, and the first three bullets and the last five
+were added for that run. The scope above did not change.
 
 Before, packed with commas and missing its verbs:
 

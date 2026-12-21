@@ -108,6 +108,14 @@ command as a noun and its verbs, is the Todo **A command is a noun and its verbs
   but the user still has to give it whenever the fallback is missing. A fallback is added only when
   it is needed, since one operand filling a side by guessing is hard to read: `agent-files diff A B`
   and `copy SRC DST` take both directories every time.
+- `--yes` and `--force` do different jobs, and a command uses each for its own job only:
+  - `--yes` is for a command that asks a y/n question. It answers the question, so the command
+    does not stop to ask.
+  - `--force` is for a command that refuses and asks nothing. It gets past the refusal.
+  - A refusal's message names the flag that gets past it, or the refusal has none.
+  - Some commands break this today. `cycle close --squash` uses `--yes` to get past a refusal, for
+    one. The Todo **fix: --yes answers a prompt, and --force gets past a refusal** changes them,
+    and a new command follows the rule from the start.
 
 ## vc-x1's config compatibility
 

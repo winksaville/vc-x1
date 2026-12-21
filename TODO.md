@@ -17,7 +17,17 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-_None._
+- The cycle **fix: retitle re-describes the agent partner too** has two commits, both approved
+  and draft-pushed: the opening, and the rung **docs: the Todo entries before v0.3.4 in plain
+  English**, at 0.87.9-1.
+- The next step is `vc-x1-dev rung next --ver 0.87.9-2`, which starts the rung **fix: retitle
+  --force re-describes the pair**. The plan uses `--force` alone. It does not use `--yes`.
+- wink read the rewritten Todo entries as far as **feat: a bookmark marks a cycle's opening**. The
+  entries after it, down to the overview, were shortened and wink has not read them yet. wink
+  expects to change the Plain English rule further after reading them.
+- This cycle changed five agent-files: `AGENTS.md`, and `code.md`, `jj.md`, `prose.md`, and
+  `rationale.md` in `agent-data/`. So the closing adds a row to `notes/agent-files-size.md`.
+- The installed `vc-x1` is 0.87.8, the release of the revset cycle.
 
 ## In Progress
 
@@ -29,64 +39,79 @@ block](agent-data/notes.md#the-in-progress-block).
 
 #### Problem
 
-(wink + agent, 2026-12-19) `cycle retitle --force` re-describes the opening in the work-repo and
-writes nothing in the agent-repo, so the opening's agent partner keeps the old title. A pair is
-made under one title, and after the retitle its two commits carry two. Read in
-`src/cycle/retitle.rs`, not yet seen in a run.
+`cycle retitle --force` changes the opening's description in the work-repo only. That breaks our
+rule that the two commits of a pair carry the same description.
 
-- The links are not what stands in the way. An `ochid:` trailer names a change id, and a
-  re-describe keeps the change id and the trailers, so each side still finds the other.
-- What does is the push. The agent partner is on the agent-repo's `main` at origin once its rung
-  is draft-pushed, so jj counts it immutable, the agent commits after it are rebased, and the
-  next push of the agent's `main` is a forced one.
-- `cycle close --squash` is the model: it rewrites the descriptions of agent commits, and one
-  that `main@origin` reaches only with `--yes`.
-- The scope is `-s`, as every command that writes a pair has it (wink, 2026-12-19): `b` by
-  default, both partners re-described, and `w` or `a` for one side alone.
-- `check desc` does not report a pair whose titles differ (read 2026-12-20): it compares titles
-  only to find a partner for a commit with no `ochid:`. So nothing says the pair is split.
+- The links are not the obstacle. An `ochid:` trailer names a change id. A re-describe keeps the
+  change id and the trailers, so each side still finds the other.
+- The push is the obstacle. Once the opening is draft-pushed, its agent partner is on the
+  agent-repo's `main` at origin, and jj treats that commit as immutable. Re-describing it rebases
+  the agent commits after it, and the next push of the agent-repo's `main` is a forced push.
+- `cycle close --squash` is the model for the rewrite. It rewrites the descriptions of agent
+  commits, and it rewrites one that `main@origin` reaches only when the user gives `--yes`. This
+  cycle does not copy that flag, as the deliberation says.
+- To choose which partner is re-described, the user gives `-s`, as on every command that writes a
+  pair. `-s b` is the default and re-describes both partners. `-s w` or `-s a` re-describes one.
+- `check desc` does not report a pair whose titles differ. It compares titles only to find a
+  partner for a commit that has no `ochid:`. So today nothing tells the user that the pair is
+  split.
 
 #### Solution
 
-Provisional. `cycle retitle --force` re-describes the opening's agent partner as it re-describes
-the opening, and takes `-s`.
+Provisional. `cycle retitle --force` re-describes the opening's agent partner in the same way as
+the opening, and it takes `-s`.
 
-- The partner is each agent commit the opening's `ochid:` names whose title is the opening's. Its
-  description is rewritten as the opening's is, the old title made the new one and the trailers
-  kept.
-- `-s b`, the default in a dual workspace, re-describes both. `-s w` is the work side alone, as
-  today, and `-s a` the agent side alone, which mends a pair an earlier retitle split.
-- An agent partner that `main@origin` reaches is rewritten only with `--yes`, and refused without
-  it before anything is written, as `cycle close --squash` refuses. The command then says the next
-  agent push is a forced one.
-- Every check is made before anything is written, and `--dry-run` names both re-describes.
-- Without `--force`, and for an unopened cycle, nothing changes: no commit is re-described.
+- The partner is each agent commit that the opening's `ochid:` names and whose title is the
+  opening's title. vc-x1 rewrites its description as it rewrites the opening's: the old title
+  becomes the new one, and the trailers are kept.
+- To keep both descriptions of a pair the same, use `-s b`, which is the default in a dual
+  workspace. To re-describe only one commit of the pair, use `-s w` or `-s a`.
+- `--force` also rewrites an agent partner that `main@origin` already reaches. The user gives no
+  second flag. After the rewrite, vc-x1 says that the next agent push is a forced push, and vc-x1
+  still asks before that push.
+- To see what would change, the user gives `--dry-run`, which names both re-describes. vc-x1 makes
+  every check before it writes anything.
+- Without `--force`, nothing changes from today: no commit is re-described. The same is true for
+  a cycle that is not opened yet.
 
 #### Acceptance check
 
-In a throwaway dual workspace with local remotes, with the cycle's dev build:
+Run in a throwaway dual workspace with local remotes, with the cycle's dev build:
 
-- A cycle is opened by `cycle plan commit -s b` and draft-pushed. `cycle retitle --force "<new>"`
-  is refused, naming `--yes`, and both descriptions are as they were.
-- With `--yes`, the work opening and its agent partner are both titled `<new> (opening)`, each
-  `ochid:` still resolves in the other repo, and `check desc -s b` reports no fault.
+- Setup: open a cycle with `cycle plan commit -s b` and draft-push it.
+- Run `cycle retitle "<new>"` without `--force`. Neither commit of the opening pair is
+  re-described.
+- Run `cycle retitle --force "<newer>"`. The work opening and its agent partner are both titled
+  `<newer> (opening)`, and vc-x1 says that the next agent push is a forced push. Each `ochid:`
+  still resolves in the other repo. `check desc -s b` reports no fault.
 - `cycle push -s b --force` then sends both, and the cycle runs on to its Land.
-- In a second cycle, `-s w` re-describes the work opening alone, and `-s a` after it the partner.
+- In a second cycle, `-s w` re-describes only the work opening. `-s a` after it re-describes the
+  partner.
 - `cargo xtask rehearse` passes.
 
 #### Deliberation
 
-- The scope applies to `--force` alone. The record and the bookmark are the work-repo's, so a
-  plain retitle has one side and `-s a` or `-s b` without `--force` changes nothing more. Whether
-  that is refused or allowed in silence is decided in the first rung. We think allowed.
-- Only the opening's partner is touched. A rung's pair is titled by its rung, which a retitle
-  keeps, and the closing is not made yet.
-- The order of the two writes, and what is restored when the second fails, follows `cycle
-  squash`: the agent side first, a snapshot of it restored on a failure.
-- `AGENTS.md > Close-out` says `--force` renames the bookends of a draft, which stays true, so no
-  agent-file is expected to change. A word needed there is a finding for the proposal.
-- The fault is read in `src/cycle/retitle.rs` and not yet seen in a run, so the first rung's test
-  shows it before the fix.
+- The scope applies only to `--force`. The record and the bookmark belong to the work-repo, so a
+  plain retitle has one side. `-s a` or `-s b` without `--force` changes nothing more. The first
+  work rung decides whether vc-x1 refuses that or allows it silently. We think it allows it.
+- Only the opening's partner is rewritten. A rung's pair has the rung's title, which a retitle
+  keeps. The closing is not made yet.
+- The order of the two writes follows `cycle squash`: the agent side first. vc-x1 takes a
+  snapshot of the agent side and restores it if the second write fails.
+- `AGENTS.md > Close-out` says that `--force` renames the bookends of a draft. That stays true,
+  so we expect no agent-file to change for the fix. If a word is needed there, it is a finding
+  for the proposal.
+- Flags: `--yes` answers a y/n prompt, and `--force` gets past a refusal that has no prompt. So
+  `retitle --force` rewrites a published agent partner with no `--yes`. `cycle close --squash`
+  uses `--yes` to get past a refusal today. The cycle **fix: --yes answers a prompt, and --force
+  gets past a refusal** changes that.
+- The fault was read in `src/cycle/retitle.rs` and has not been seen in a run. So the first work
+  rung's test shows the fault before the fix.
+- The rule was unwritten when this cycle opened. `rung commit -s b` made the two descriptions the
+  same, and **One title per step** in `AGENTS.md` covered the work commit and its rung only. The
+  plain-English rung writes it down: `AGENTS.md > Terminology` defines Pair and Partner, and
+  `AGENTS.md > Commit description` states **One description per pair**. It holds for a one-to-one
+  pair only.
 
 #### Rungs
 
@@ -97,17 +122,58 @@ The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > 
 The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
 Todo entry moved into this block.
 
+##### docs: the Todo entries before v0.3.4 in plain English
+
+A practice run of [Plain English](agent-data/prose.md#plain-english) on text that only wink and
+the agent read. It is not part of the retitle fix. It is in this cycle because a cycle was open
+when wink asked for it.
+
+What it changed:
+
+- The entries of the cycles before the proposal are rewritten: from the top of `## Todo` down to
+  **The cycles before agent-files v0.3.4 is proposed**, and this cycle's own record. No decision,
+  date of an event, name, link, or title changed, and each entry keeps its points in the same
+  order.
+- Every attribution tag is removed, such as "(wink + agent, 2026-12-18)". The repo is the history.
+  A date stays where it is part of a fact, such as the day a test was run by hand.
+- A lead is a plain label with a colon, such as "Solution:", and is not bold.
+- Each entry is cut to what a reader needs before its cycle is planned: what is wrong, what to
+  do, and what is decided or open. An entry that lost detail ends with a line that names
+  `TODO.md` at commit `4e59832ad490`, the landed `main`, which holds the longer text.
+- `### Plain English` in `agent-data/prose.md` gains five bullets, each with an example. They were
+  applied in the rewrite, so the result shows what they do:
+  - every clause has its verb
+  - the sentence says who acts
+  - the noun is repeated when "it" could mean two things
+  - a negative is written the everyday way
+  - a defined term stays as it is
+- The rule's scope in `prose.md` is still file and doc comments. It names this rung as a practice
+  run.
+- Three more bullets were added from wink's read: the point comes first, the goal comes before
+  the means, and say only what the reader needs now.
+- The rules had no definition of a pair. `AGENTS.md > Terminology` now defines Pair and Partner,
+  `AGENTS.md > Commit description` states that a one-to-one pair carries one description, the Rules
+  index names it, and `rationale.md` says why. `jj.md` said "counterpart" once and now says
+  "partner".
+- `agent-data/code.md > vc-x1's command shape` gains the flag rule that came out of the read:
+  `--yes` answers a y/n question, and `--force` gets past a refusal that asks nothing.
+
 ##### fix: retitle --force re-describes the pair
 
-The fix, in `src/cycle/retitle.rs` and `cycle retitle`'s arguments: the agent partner planned
-beside the opening in `plan_force`, the `--yes` refusal, `-s`, and the dry run's lines. A test
-makes a pair, retitles it, and reads both descriptions. The help and the README's `cycle retitle`
-say both sides.
+The fix is in `src/cycle/retitle.rs` and in the arguments of `cycle retitle`:
+
+- `plan_force` plans the agent partner beside the opening.
+- `--force` rewrites an agent partner even when it is already on `main@origin`, and vc-x1 says
+  that the next agent push is a forced push.
+- The command takes `-s`.
+- `--dry-run` prints both re-describes.
+- A test makes a pair, retitles it, and reads both descriptions.
+- The help and the README's `cycle retitle` say that both sides are re-described.
 
 ##### test: the rehearsal retitles a pushed pair
 
-`scripts/cycle-rehearsal.sh` retitles a draft-pushed cycle with `--force --yes` and checks both
-titles, the links, and the forced push, so the flow is run end to end with pushes.
+`scripts/cycle-rehearsal.sh` retitles a draft-pushed cycle with `--force`. It checks both
+titles, the links, and the forced push. So the flow is run end to end, with pushes.
 
 ##### fix: retitle re-describes the agent partner too (closing)
 
@@ -176,393 +242,198 @@ Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
 ### refactor: vc-x1 is built of library packages, md_fence first
 
-(wink, 2026-12-14) The workspace gains a few library packages and `vc-x1` is the binary that uses
-them, config and markdown parsing, the `jj` layer, and the commands on top for example, so what may
-call what is stated rather than open.
+vc-x1 is one large package. We are going to experiment with splitting it: `vc-x1` spawns other
+executables, and they share libraries with it. The aim is that vc-x1 can be extended, and that
+other programs and libraries can use its code.
 
-- **Solution**, provisional: start with `src/md_fence.rs` alone, as a cycle of its own, to see what
-  a split costs. `build.rs` and the binary share that file's source by `#[path]` today, and each
-  would depend on the package instead.
-- For it: the boundaries, `validate fast` testing `--lib` here every day, and We think faster
-  rebuilds, to be measured.
-- Against it: the compiler warns of no unused public code in a library, so each keeps its public
-  part small.
-- `xtask` uses none of them, since it is copied into other projects on its own.
-- With a library here, the case without one is no longer run here, so the cycle's first rung is a
-  test of both (wink + agent, 2026-12-14, from **fix: validate fast runs a library's tests**, its
-  own entry until 2026-12-20). The fast level's default holds `--lib` only where there is a
-  library, and the test of that reads made-up `cargo metadata` output. The real thing was done once
-  by hand.
-  - The test makes two projects, one with a library and one with a binary alone, copies `xtask/`
-    into each by `vc-x1 xtask copy`, and runs `cargo xtask validate fast` there, checking which
-    tests ran.
-  - It builds `xtask` in each, so it is slow and belongs in the full level alone.
-- The direction (wink, 2026-12-14): each command is its own library package, its arguments and its
-  work together, and the one `vc-x1` binary links them all, so a command is added as a package
-  and one command calls another as a function, with no process spawned.
-  - Not a binary per command, as `git-foo` and `cargo-foo` are: commands call each other,
-    `cycle close` committing and `cycle land` syncing and pushing, and separate binaries would
-    spawn for each, could stand at different versions, and would each load the repo again.
-  - Under the commands, the packages that could leave the project some day know nothing of cycles
-    or the config: the `jj` layer the likeliest, then the config and its markdown carrier.
-  - After `md_fence`, one self-contained command, `agent-files` for one, shows what a command
-    package looks like.
+- The first library is `src/md_fence.rs`, to see what a split costs. Then the config's loader.
+- The first rung is a test that runs `cargo xtask validate fast` in a real project with a library
+  and in one without.
+- The detail that was here is in `TODO.md` at commit `4e59832ad490`.
 
 ### feat: config is a program of its own
 
-(wink + agent, 2026-12-18) **feat: breaking config changes** reads an old config in memory, with a
-warning, so every `vc-x1` carries each old form, `config_renames.rs`, and the config docs and history
-compiled in. An old `vc-x1` cannot read a workspace whose config a newer one changed, so two
-versions cannot share a workspace.
+Every `vc-x1` carries the code, docs, and history for each old config form. Move them into
+`vc-x1-config`, which `vc-x1 config` spawns. It is the first executable of the experiment above.
 
-- `vc-x1 config ...` runs `vc-x1-config`, the copy beside its own executable, never one from
-  `PATH`, so the two are always one version. Both are `[[bin]]` targets of one package, installed
-  together, `vc-x1-dev` running `vc-x1-config-dev`, and a missing one is refused, saying to
-  reinstall.
-- `vc-x1-config` holds the five verbs, the key docs and history from `vc-config.md`, and every old
-  form, converted by a chain of steps, one version to the next. The window of
-  **vc-x1's config compatibility**, in `agent-data/code.md`, applies to the chain alone.
-- `vc-x1` reads its own form and refuses any other, naming `vc-x1 config merge` as the fix. The
-  loader is a library both share, so the form is defined once, a part of
-  **refactor: vc-x1 is built of library packages, md_fence first**. `init` runs `vc-x1-config
-  default`.
-- `scripts/config-corpus.sh` is replaced by `config survey DIR [--skip PATH]...`, in Rust, on the
-  shared loader: it calls the loader and `config check`'s checks, reading only, so a file's form,
-  side, and findings come from vc-x1's own code, not from its printed text, and a fixture directory
-  of every form tests it. It is a verb of `vc-x1-config`, not a program of its own, since a third
-  program is a third install for a command run a few times a year.
-- The script, which works, and the record of its first run are in the local commit
-  `wxymzymrxwwt`, `0cc043578c12`, a child of rung 9's commit, never pushed, set aside when **feat:
-  breaking config changes** closed without them. Its bookmark, `config-corpus`, was deleted for
-  that closing, since it hid the cycle's commits, and made again after the Land. The continuation
-  notes in its `notes/config-corpus.md` say what it holds and how to take it up, its files copied,
-  never the commit rebased.
-- The order: the library first, by **refactor: vc-x1 is built of library packages, md_fence
-  first**, the loader, the schema, the conversions, and the checks a crate, then `config survey` on
-  it, a verb of `vc-x1 config` until the program is made, then **feat: a config's version is in
-  its name**, then `vc-x1-config`. Each is a cycle of its own, as **The cycles before agent-files
-  v0.3.4 is proposed** orders them.
-- Decided (wink, 2026-12-18): the second program is made. The size it saves is measured for the
-  record, the docs and history compiled in likely most of it.
-- Wanted for v0.3.4, not required (wink, 2026-12-20): what an adopter needs is the survey and the
-  versioned names, and neither needs a second program. If the split goes well it is in v0.3.4, so
-  an adopter copies `xtask/`, whose `install` and `copy` it changes, once. If it runs long, the
-  proposal goes out after the names and the program follows.
+- `config survey` comes first, as a verb of `vc-x1 config`. Its script and the record of its first
+  run are in the local commit at the bookmark `config-corpus`.
+- The program is wanted for v0.3.4 and is not required.
+- The detail that was here is in `TODO.md` at commit `4e59832ad490`.
 
 ### feat: a config's version is in its name
 
-(wink + agent, 2026-12-18, split from **feat: config is a program of its own** by wink,
-2026-12-20, so it is in v0.3.4 whether or not the second program is.) An old `vc-x1` cannot read a
-workspace whose config a newer one changed, so two versions cannot share a workspace.
+An old `vc-x1` cannot read a workspace after a newer `vc-x1` has changed its config, so two
+versions cannot share a workspace. Put the config's version in the file's name,
+`.vc-config-v<version>.md`. Each `vc-x1` then reads the newest file at or below its own version.
 
-- A config's version is in its name, `.vc-config-v<version>.md`, the text between `.vc-config-` and
-  `.md`, so a prerelease, `0.87.7-9`, reads whole. The version is vc-x1's at the last change to the
-  form, so a new file is rare. A plain `.vc-config.md` is the oldest.
-- A `vc-x1` reads the newest file at or below its own version, so an old `vc-x1` and a new one share a
-  workspace, each reading its own file. A newer file is warned of, naming the update.
-- `config merge` writes the new file beside the old one, refusing one that exists, so nothing is
-  overwritten and going back is deleting it. `config check` names the files it passes over, so an
-  edit to the wrong one is seen, and which can go once no old `vc-x1` needs them.
-- `--config PATH`, and `VC_X1_CONFIG`, name the file, its directory the workspace root, for trying a
-  config before it replaces the old one, for scripts, and for tests.
-- The root search, `init`, `vc-dr-apply.sh`, and the links to `.vc-config.md` name the rule
-  instead of one file.
-- It needs the loader library and not the second program: `config merge` is a verb of `vc-x1
-  config` here, and moves to `vc-x1-config` with the others.
+- `config merge` writes the new file beside the old one and overwrites nothing.
+- This needs the loader library. It does not need the second program.
+- The detail is in `TODO.md` at commit `4e59832ad490`, in **feat: config is a program of its own,
+  and a config's version is in its name**.
 
 ### Every command finds the repos from the configs, and none assumes nesting
 
-(wink + agent, 2026-10-09) The two roots are meant to be found from a `.vc-config.*` and the paths
-in it, the agent-repo sitting anywhere. The lookup already does that: the walk up takes the nearest
-config's `repos.work-dir` as the work root, `repos.agent-dir` may be relative or absolute, and a
-directory is the agent side when the config resolves to it. Run by hand on 2026-12-12 against a
-scratch workspace `p` with its agent-repo beside it, `../p-agent` and `../p` in the two configs:
-`check config`, `sync`, `rung commit`, `show`, and `cycle land --push` work, `sync` and
-`check config` from the agent-repo too, and `repo rename` and `repo delete` plan the right changes,
-dry runs alone. What still assumes nesting or a name:
+Some commands still assume that the agent-repo is inside the work-repo, or that it is named
+`.claude`. The lookup itself already finds both roots from the configs.
 
-- `symlink`, and `clone` through it, link to a directory that is not there:
-  `default_bot_target` in `src/symlink.rs` keeps the last component of `repos.agent-dir`, so
-  `../p-agent` is linked as `p/p-agent`, and a session there would not reach the agent-repo. First.
-- `clone --name q` makes the work-repo `q` while the agent-repo's config says `../p`, so the
-  agent-repo finds no work-repo. `check config` reports it from the work-repo, and from the
-  agent-repo reads 0 files and reports 0 problems, which it should not.
-- `init` cannot create the layout: `--agent-dir` takes one name inside the project, so a non-nested
-  workspace is made by moving the agent-repo and editing both configs by hand.
-- `symlink` and `validate-bot` fall back to a literal `.claude` when no config resolves, and
-  `validate-anchors` skips a fixed list of directories that holds `.claude` and not what
-  `repos.agent-dir` names. These overlap [The docs and the code say .claude where they mean the
-  agent-repo
-  directory](#the-docs-and-the-code-say-claude-where-they-mean-the-agent-repo-directory).
-- No test runs the commands against a non-nested workspace, so the cycle adds a fixture with the
-  agent-repo beside the work-repo and each command run from both roots, which finds what this list
-  missed.
-- The generated `.gitignore`, which names the agent directory inside the work-repo, is not yet read
-  for the assumption.
+- First: `symlink`, and `clone` through it, link to a directory that does not exist when the
+  agent-repo is beside the work-repo.
+- Also to fix: `clone --name`, `init --agent-dir`, the fallbacks to a literal `.claude`, and the
+  generated `.gitignore`.
+- The cycle adds a fixture with the agent-repo beside the work-repo, and runs each command from
+  both roots.
+- The detail is in `TODO.md` at commit `4e59832ad490`.
 
 ### feat: a bookmark marks a cycle's opening
 
-(wink + agent, 2026-12-18, first titled "fix: a cycle's commits are counted from its opening
-commit") vc-x1 works out a cycle's commits as every ancestor of the cycle's
-bookmark, less every ancestor of any other local bookmark. **feat: breaking config changes** fixed
-one case, in its rung **fix: a bookmark on a child commit leaves the cycle's commits counted**: a
-second bookmark on a descendant of the cycle's last commit. One case is left:
+vc-x1 miscounts a cycle's commits when work is set aside on a child of one of them. In one cycle
+the count fell from 11 to 1. A marker bookmark on the opening fixes it.
 
-- Work is set aside on a child of one of the cycle's commits, with a bookmark on it, and the cycle
-  then makes another commit. The set-aside commit is now no ancestor and no descendant of the
-  cycle's last commit, and every earlier commit of the cycle is its ancestor, so they are removed.
-  In that cycle the count fell from 11 to 1.
-- The graph cannot tell that bookmark from a `main` that moved on after the cycle began. Each is on
-  a commit that is no ancestor and no descendant of the cycle's last.
-
-The fix, planned and set aside:
-
-- A marker bookmark, `<slug>.opening`, is made by `cycle plan start` beside the cycle's bookmark,
-  and the cycle's commits are the revset `M::(B | B::@-)`, `B` the cycle's bookmark and `M` the
-  marker. No other bookmark is read, and the user may move the marker, after a split for one.
-- The plan, its record and its rungs, is the commit at the local bookmark `marker-plan`, set aside
-  when **feat: vc-x1 accepts jj's revset language** was put first. Its text is copied into the
-  record when this cycle opens, and the commit is never rebased. Its rung on the names of a
-  cycle's commits then cites that cycle's doc and holds the cycle's own names alone, and its rung
-  **fix: a title may end in the word opening** is run by that cycle.
-- Until it lands, work set aside during a cycle gets no bookmark before the Land, its ids in the
-  continuation notes.
-- (wink + agent, 2026-12-19) With the marker a title can be the user's alone. The record finds a
-  cycle's bookends by their titles today, the suffix forms in `src/cycle/record.rs`. The marker
-  finds the opening, and once the closing is found without its title too, by its shape as a merge
-  or by a trailer, the reading can go. This cycle's plan decides whether it does that. The check
-  of a title, `refuse_suffixed`, is already gone, removed by the rung **fix: a title may end in
-  the word opening** of **feat: vc-x1 accepts jj's revset language**.
+- `cycle plan start` makes the marker, `<slug>.opening`, beside the cycle's bookmark. The cycle's
+  commits are then the revset `O::(B | B::@-)`, where `B` is the cycle's bookmark and `O` is the
+  bookmark at the cycle's opening. The plan at `marker-plan` uses `M`, but the bookmark marks the
+  opening, so `O` is a better symbol.
+- The plan is the commit at the local bookmark `marker-plan`. When the cycle opens, the plan's
+  text is copied into the record. The commit is never rebased.
+- Until the marker lands, the user sets work aside by hand.
+- The detail is in `TODO.md` at commit `4e59832ad490`.
 
 ### feat: vc-x1 new REV puts the working copy on a commit
 
-(wink + agent, 2026-12-18) Setting a rung's work aside, at the end of **feat: breaking config
-changes**, took a raw `jj new feat-breaking-config-changes` to put an empty work `@` back on the
-cycle's tip, since vc-x1 has no verb for it, and the rule makes a raw jj write a vc-x1 gap.
+vc-x1 has no command that puts an empty working copy on a commit. So setting work aside takes a
+raw `jj new`, and the rules say a raw jj write is a gap in vc-x1.
 
-- `vc-x1 new REV` makes an empty working copy on REV, in the work repo, `-s` as elsewhere. The
-  agent `@` is the session's and stays where it is.
-- On the way: `commit -s w`, making the set-aside commit, advanced the cycle's bookmark onto it, so
-  `bookmark move --allow-backwards` took it back. A commit made to set work aside moves no cycle
-  bookmark, by a flag, or by `rung stop --set-aside NAME`, which commits the work `@`, bookmarks it,
-  and puts an empty `@` on the cycle's tip in one step.
+- To put an empty working copy on a commit, the user runs `vc-x1 new REV`.
+- To set work aside in one step, the user runs `rung stop --set-aside NAME`. It commits the work
+  `@`, puts the bookmark NAME on that commit, and puts an empty `@` on the cycle's tip. It does
+  not move the cycle's bookmark.
+- The detail is in `TODO.md` at commit `4e59832ad490`.
 
 ### feat: bookmark list says each bookmark's standing and role
 
-(From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06.) `bookmark` makes,
-moves, renames, and deletes, and has no verb to read with, so a look is `jj bookmark list` in each
-repo, which says neither whether a push would add commits or be forced nor what a bookmark is to
-the cycle.
+`bookmark` can create, move, rename, and delete, but it cannot list. `jj bookmark list` does not
+say whether a push would add commits or be forced, or what a bookmark is to the cycle.
 
-- **Solution**, open: `vc-x1 bookmark list`, a line per bookmark, its name, short change id,
-  standing, and commit title, an optional name or glob positional, and `--all` taking in the
-  bookmarks on `origin` alone, as `bookmark delete --push` leaves to clean up.
-  - **Both repos**: `-s b` lists the work-repo's and the agent-repo's, grouped by repo.
-  - **Standing**: against `origin`, as `push.rs` computes it, New, UpToDate, Ahead, Behind(n), or
-    Diverged(n), so whether a push adds commits or is forced is seen before it is tried.
-  - **Role**: the open cycle's draft bookmark, a target holding landed work not yet published, the
-    `push -s w -r <target>` case, and one on `origin` alone.
-  - **The default scope**, open: most commands default to `-s b`, `SCOPE_DEFAULT`, and the
-    `bookmark` verbs and `status` to `-s w`, so whether a reading verb follows `bookmark`'s or
-    `b`'s is decided here, a built-in default, with the default's inconsistency in **feat: the help
-    lists in alphabetical order and names each command's scopes**. A default a repo or a user
-    configures is **feat: a command's defaults are configured per repo and per user**, after the
-    proposal, its prototype this command's `-s`.
-- **The proposal**: ranked above **agent-files(proposal): v0.3.1** at wink's word (2026-12-06), so
-  the proposal's acquaint repo check names `vc-x1 bookmark list -s b` for "not up to date" and "work
-  off `main`", a vc-x1 command in place of a look in each repo.
-- **doctor**: **feat: vc-x1 doctor finds and converts outdated forms** finds a bookmark under an old
-  slug by this list and a filter.
+- To see every bookmark and where it stands, the user runs `vc-x1 bookmark list`. Each line has
+  the bookmark's name, change id, standing against `origin`, role in the cycle, and commit title.
+  `-s b` lists both repos.
+- Open: whether its default scope is `w`, as the other `bookmark` verbs have, or `b`.
+- The detail is in `TODO.md` at commit `4e59832ad490`.
 
 ### feat: a draft cycle is free, and cycle check says if it is well formed
 
-(wink + agent, 2026-12-18, from the planning of **feat: a bookmark marks a cycle's opening**, whose
-retitle to that title was refused for ending in the word "opening".) The tool holds a draft cycle
-to its finished shape at every step: a commit whose title is no rung heading is refused when it is
-made, a retitle keeps the bookends unless forced, and the order is fixed, the plan, the opening,
-the rungs, the closing. So a change of mind mid-cycle takes the one sanctioned path or raw jj. The
-shape matters when the cycle lands, and only what is published needs protecting before then.
+vc-x1 holds a draft cycle to its finished shape at every step. So when the user changes their
+mind in the middle of a cycle, they take the one allowed path or use raw jj. But the shape
+matters only when the cycle lands.
 
-- **Solution**, provisional: while a cycle is a draft its descriptions and its order are the
-  user's, changed in any order they choose, as jj lets any mutable commit be re-described, moved,
-  split, or squashed.
-- **`vc-x1 cycle check`**: says whether the cycle in progress is well formed and names each fault,
-  the bookends present, the rung headings distinct, the ladder and the commits' titles agreeing,
-  the marker an ancestor of the cycle's bookmark, each `ochid:` resolving. It is run at any time
-  before the Land, when the user wishes to know the cycle is in order, and it refuses nothing.
-- **The walls kept**: the Land runs the check and refuses a cycle that fails it, a draft push of a
-  rewritten commit is asked about as now, and a published commit is never rewritten.
-- **The refusals moved**: each refusal a stage makes of a cycle's shape is looked at, and it stays
-  where the input alone is wrong, a title already ending " (opening)" for one, and otherwise
-  becomes a fault the check names.
-- **Open**: the ladder's `(done)` and `(current)` are computed from titles matching headings, so
-  between checks they may be wrong. We think that is acceptable, the Land checking. The agent-repo's
-  commits are published as made, so their titles do not follow a work-side rename, as now.
-- **The rules**: `AGENTS.md > Cycle-record` says every commit of a cycle is a rung's and a commit
-  whose title is no rung heading is refused, which this changes, so the cycle is an agent-files
-  change and is before **chore(agent-files): propose v0.3.4**.
+- While a cycle is a draft, its descriptions and its order belong to the user.
+- To find out whether the cycle is well formed, the user runs `vc-x1 cycle check`. It names each
+  fault and refuses nothing. The Land runs it and refuses a cycle that fails.
+- This changes `AGENTS.md > Cycle-record`, so it comes before the proposal. It comes after the
+  marker.
+- The detail is in `TODO.md` at commit `4e59832ad490`.
 
 ### feat: agent-files names the copy a project follows
 
-(wink + agent, 2026-12-17, from **fix: agent-files diff and copy take positionals**, which made
-`agent-files diff A B` and `copy SRC DST` take both directories every run.) A default for the
-directory, if one is wanted again, is better as one key than as the two the rung removed,
-`agent-files.diff.dir` and `.copy.dir`, which named the same thing: the copy of the set a project
-takes its agent-files from. `vc-x1 init --from` names it too.
+`agent-files diff A B` and `copy SRC DST` take both directories on every run. A project should be
+able to name, once, the copy of the set that it takes its agent-files from.
 
-- One key, `agent-files.source`, read by `diff`, `copy`, and perhaps `init`, allowed in the user
-  config and in a workspace's, the workspace's winning. Not `template` or `master-copy`: there is
-  no template repository, only adopters, and the name says which one a project follows.
-- Named sources, as `repo.category.<cat>` names remotes: the user config maps a name to a path,
-  `agent-files.sources.rust = "~/data/prgs/rust/vc-x1"`, and a project commits the name,
-  `agent-files.source = "rust"`, so the committed value is the same on every machine and each
-  machine says where its copy is. A literal path still works. A leading `~` is expanded.
-- Per language: a C project and a Rust project follow different sources because parts of the set
-  are a language's, `code.md` and the hooks allowing `cargo`. A set split into a universal part and
-  a part per language would let one source serve them all, a larger change for its own entry.
-- With a source, one operand needs a rule for which side it fills. The one considered: the side
-  with no default, so `diff ../x` inside a workspace compares `../x` against it, and outside one
-  `diff io-uring-x1` compares the source against `io-uring-x1`.
-- Which other keys belong in the user config too, a preference rather than a fact about one repo,
-  is the same question: `opening.body` and `closing.body` likely, `squash-push.yes`, `version.*` as
-  a generic default, and `xtask.dir`, whose example `../vc-x1` is checked.
+- To name that copy, set the key `agent-files.source`, in the user config or the workspace's. The
+  workspace's value wins.
+- To keep the committed value the same on every machine, use a named source: the user config maps
+  a name to a path, and the project commits the name.
+- Open: when a command is given one operand, which side the operand fills.
+- The detail is in `TODO.md` at commit `4e59832ad490`.
 
 ### docs: plain English becomes a rule
 
-(wink + agent, 2026-12-16) Prose form in `agent-data/prose.md` sets the shape of long-lived text,
-an intro and then bullets, one fact per bullet, no semicolons. It says nothing about tone. Following
-the shape, the agent packs clauses together with commas and leaves verbs out, so a doc comment like
-`table_known`'s read "a key the file sets is under it, so the key checks speak for it, or a schema
-key for this side is". The rule applies the shape and is still hard to read.
+Text that follows Prose form can still be hard to read: the agent packs clauses together with
+commas and leaves verbs out. The rule is
+[Plain English](agent-data/prose.md#plain-english), an experiment whose scope is file and doc
+comments.
 
-- The rule is in place as an experiment since **feat: vc-x1-template is removed**: [Plain
-  English](agent-data/prose.md#plain-english) under Prose form, so the two do not pull against each
-  other, scoped to file and doc comments, the text read by people new to the code, and named in the
-  `AGENTS.md` Rules index beside Prose style.
-- It is tried through the conversion below, its definition adjusted by what the first area finds,
-  and then proposed, in **chore(agent-files): propose v0.3.4** or the proposal after it.
-- The Plain synopsis rule stays for conversation.
-- Later cycles may widen the rule to the README, the agent-files, `TODO.md`, and commit bodies,
-  each after a look at the rules that already shape it.
-- First trial: the three doc comments rewritten at **feat: vc-x1-template is removed**, `table_known`,
-  the unknown-table bullet of `validate_file`, and `validate_reports_unknown_tables`.
-
-The conversion, from **docs: convert the doc comments to plain English** (wink + agent,
-2026-12-16), an entry of its own until 2026-12-20: existing file and doc comments are in the packed
-style the rule replaces. New text follows the rule from the day it lands, and the old text is
-converted.
-
-- The first area, `src/check/` and `src/config_*`, where the most recent text is, is the rule's
-  trial and is in this cycle, its rungs before the rung that settles the definition from it.
-- The other areas, the rest of `src/`, `xtask/`, and `build.rs`, are a cycle each after it, so each
-  diff stays small enough to read and follows the definition that landed.
-- Doc-only, so a rung is reviewed by reading its diff, with no behaviour to test.
-- The rewriting is mechanical enough for a subagent given the rule's definition, with wink
-  reviewing each rung's diff.
+- Trials so far: three doc comments, and the Todo entries of the cycles before the proposal.
+- This cycle converts the first area of the code, `src/check/` and `src/config_*`, settles the
+  rule from what that finds, and then proposes it.
+- The other areas, the rest of `src/`, `xtask/`, and `build.rs`, are a cycle each after it.
+- The detail is in `TODO.md` at commit `4e59832ad490`, in this entry and in **docs: convert the
+  doc comments to plain English**.
 
 ### cycle --commit writes the body's pointer
 
-(wink + agent, 2026-11-18, from **feat: the project's tasks move to cargo xtask**) A commit body
-ends in a two-line paragraph, "See details in TODO.md:" and then a searchable line, the section's
-heading exactly as written in `TODO.md`.
+The agent types a commit body's pointer by hand, and a re-describe can drop the pointer without
+vc-x1 saying so. The pointer is the last paragraph of a body, "See details in TODO.md:" and the
+heading. The tool knows what it should be, so the tool could write it or check it.
 
-```text
-See details in TODO.md:
-##### <rung title>
-```
+- Two ways to fix it: the tool appends the pointer when `--body` does not have it, or `check
+  desc` reports a body that does not end in it.
+- The fix must cover `squash --title --body` and `commit -r REV --title --body`, which replace
+  the whole body.
+- The first question: the agent writes the body and the tool writes the trailers, so which of
+  them owns the pointer?
+- The detail is in `TODO.md` at commit `4e59832ad490`.
 
-`### <cycle title>` in place of the rung's for a bookend and a single-step cycle. `cycle --commit`
-and `--close` know both titles, so the pointer is typed by hand where the tool could write it.
+### fix: --yes answers a prompt, and --force gets past a refusal
 
-- Either the tool appends the two lines when `--body` lacks them, or `check desc` reports a body
-  whose last paragraph is not the pointer or whose heading is no line of that commit's `TODO.md`.
-  The fixed shape makes both a whole-paragraph act, never an edit of the prose. The first removes
-  the typing, the second also catches an old body, the quoted form of the cycle that made this.
-- A body is the agent's and the trailers the tool's, so a tool that writes into the body is a line
-  crossed, and which side of it the pointer is on is the deliberation's first question.
-- A re-describe loses it (wink + agent, 2026-12-20, in **feat: vc-x1 accepts jj's revset
-  language**): `squash --title --body` replaces the whole body, so a new body typed without the
-  pointer drops it, with no word said and the trailers kept. It was seen on the rung **feat: -r is
-  a jj revset in fix-desc and check desc** and put back by a second re-describe. Whichever way the
-  first bullet goes covers `squash --title --body` and `commit -r REV --title --body` too.
+Some commands use `--yes` to get past a refusal, and some refusals do not say which flag gets
+past them. Make every command follow the rule in `agent-data/code.md > vc-x1's command shape`.
+
+- First, an inventory: find every `--yes`, every `--force`, and every refusal in `src/`. Sort
+  them into a flag that answers a y/n question, a flag that gets past a refusal, and a refusal
+  whose message names no flag.
+- Then fix each one that breaks the rule. Known today: `cycle close --squash` uses `--yes` to get
+  past a refusal.
+- `AGENTS.md` describes that case as it is today, so its wording changes with the command. So
+  this cycle comes before the proposal.
+- **feat: a forced push is asked for by --force, and a protected bookmark refuses it** is a
+  separate entry and stays after the proposal.
 
 ### chore(agent-files): propose v0.3.4
 
-(wink, 2026-12-16, as **agent-files(proposal): v0.3.5, adopted by the other adopters**, renumbered
-and retitled 2026-12-18) The last cycle of **The cycles before agent-files v0.3.4 is proposed**: it
-proposes every agent-files change made since `v0.3.3`, and each adopter takes them, its own cycle
-**chore(agent-files): adopt v0.3.4**.
+This cycle proposes every change made to the agent-files since `v0.3.3`. Each adopter takes the
+changes in a cycle of its own, **chore(agent-files): adopt v0.3.4**.
 
-- What it carries from **feat: breaking config changes**: `jj.md` and `code.md` without the
-  template pointers, `jj.md`'s `gitk` paragraph, the `repos.work-dir` and `repos.agent-dir` names,
-  and `code.md`'s config compatibility rule. The cycles of the run add theirs, the Plain English
-  rule and the versioned config's name among them.
-- The number is not bumped, since `v0.3.4` was never proposed. It named the set `main` held on
-  2026-12-14. We think no adopter took that one, to be checked at the opening.
-- The `vc-x1` the set needs rises from 0.87.5 to the release that holds the run, so install release
-  comes before the proposal is sent.
-- Each adopter also updates its config, by `config check` and `config merge`, in the same visit, and
-  the proposal's message carries the steps.
-- Starts when the run's other cycles have landed on `main`.
+- It starts when the cycles before it have landed on `main`.
+- The number is not bumped, because `v0.3.4` was never proposed. The opening checks that no
+  adopter took the set under that number.
+- Install release comes first, because the set names the `vc-x1` that holds these cycles.
+- Each adopter also updates its config in the same visit. The proposal's message carries the
+  steps.
+- The detail is in `TODO.md` at commit `4e59832ad490`.
 
 ### The cycles before agent-files v0.3.4 is proposed
 
-(wink + agent, 2026-12-18) The set here is `v0.3.4`, bumped by **fix: what adopting v0.3.3 found**
-and never proposed, so the next proposal is of `v0.3.4`, and the set keeps that number until then.
-It is proposed once the cycles below have landed, so an adopter takes the config change and the
-agent-files in one visit. Each cycle is the entry of its title, the entries from the top of `## Todo`
-down to this one, in the same order. The order and the cycles may change as the work goes.
+These are the cycles that land before the agent-files are proposed as `v0.3.4`, in order. An
+adopter then takes the config change and the agent-files in one visit. Each is the entry with
+its title, and the entries run from the top of `## Todo` down to this one in the same order.
 
-- **feat: vc-x1 accepts jj's revset language**: first, at wink's word (2026-12-18). Done, closed
-  2026-12-20.
-- **fix: retitle re-describes the agent partner too**: after it, at wink's word (2026-12-19), a
-  cycle of its own. In progress.
-- **The loader library**: `md_fence`, then the config's loader, schema, conversions, and checks,
-  as library packages, the part of **refactor: vc-x1 is built of library packages, md_fence
-  first** this run needs and no more. No behaviour changes, so the tests as they are check it.
-  Its first rung is the test of `xtask`'s validate fast in a real project of each kind, an entry
-  of its own until 2026-12-20.
-  Moved up by wink (2026-12-20) with the two config cycles after it: the split moves code and is
-  the riskiest of the run, so it comes before the feature cycles write more into the one package.
-- **config survey**: the second cycle of **feat: config is a program of its own**, on the library,
-  a verb of `vc-x1 config`, its files copied from the `config-corpus` commit. It makes the fixture
-  directory of every old form, which the next cycles use.
-- **feat: a config's version is in its name**: the versioned file names, split from the program by
-  wink (2026-12-20), so an adopter gets them in v0.3.4 either way. The root search, `init`, and
-  `vc-dr-apply.sh` name the rule and not one file.
-- **vc-x1-config**: the second program. Wanted for v0.3.4 and not required (wink, 2026-12-20): the
-  proposal does not wait for it if it runs long. The riskiest of the run: two binaries are
-  installed together, so `xtask install` and `xtask copy` change. The second program is decided
-  (wink, 2026-12-18), so the size it saves is measured for the record and gates nothing.
-- **Every command finds the repos from the configs, and none assumes nesting**: after
-  **vc-x1-config**, so its non-nested fixture is written once, against the final names.
-- **feat: a bookmark marks a cycle's opening**: work set aside gets no bookmark until it lands,
-  and is set aside by hand until then, as `marker-plan` and `config-corpus` were.
-- **feat: vc-x1 new REV puts the working copy on a commit**: with `rung stop --set-aside NAME`, the
-  same need.
-- **feat: bookmark list says each bookmark's standing and role**: added by wink (2026-12-18),
-  `bookmark` having create, delete, move, and rename and no list. Small and independent, and the
-  proposal's acquaint repo check can then name it.
-- **feat: a draft cycle is free, and cycle check says if it is well formed**: added by wink
-  (2026-12-18), after the marker, since the cycle's commits are then what lies between two
-  bookmarks the user may move. It changes a rule, so it is before the proposal.
-- **feat: agent-files names the copy a project follows**: after the config cycles, so
-  `agent-files.source` is added once, in the schema's new home.
-- **docs: plain English becomes a rule**: one cycle, the conversion's entry merged into it
-  (2026-12-20), after the code has moved into packages, so no comment is converted and then moved.
-  One area is converted as the trial, the rule is settled from it, and the other areas follow in
-  cycles of their own, before the proposal or after it, since they change no agent-file.
-- **cycle --commit writes the body's pointer**: moved up by wink (2026-12-20), a re-describe
-  having dropped a body's pointer with no word said. Before the proposal, since which side of the
-  body's line the pointer is on may change a rule.
-- **chore(agent-files): propose v0.3.4**: last.
+- **feat: vc-x1 accepts jj's revset language**: done.
+- **fix: retitle re-describes the agent partner too**: in progress.
+- The loader library: the part of **refactor: vc-x1 is built of library packages, md_fence
+  first** that the config cycles need.
+- `config survey`: on the library, as a verb of `vc-x1 config`.
+- **feat: a config's version is in its name**.
+- `vc-x1-config`: **feat: config is a program of its own**. It is wanted and not required. If
+  it runs long, the proposal does not wait for it.
+- **Every command finds the repos from the configs, and none assumes nesting**.
+- **feat: a bookmark marks a cycle's opening**.
+- **feat: vc-x1 new REV puts the working copy on a commit**.
+- **feat: bookmark list says each bookmark's standing and role**.
+- **feat: a draft cycle is free, and cycle check says if it is well formed**.
+- **feat: agent-files names the copy a project follows**.
+- **docs: plain English becomes a rule**.
+- **cycle --commit writes the body's pointer**.
+- **fix: --yes answers a prompt, and --force gets past a refusal**.
+- **chore(agent-files): propose v0.3.4**.
 
-**vc-x1 list shows the graph as jj log does** is after the proposal, at wink's word (2026-12-20),
-and follows this entry.
-
-The loader library, `config survey`, the versioned names, and `vc-x1-config` are four cycles and not
-one ladder, so each lands and is used before the next begins. iiac-perf and zc-ring-x1 stay as the Waiting entry
-**iiac-perf and zc-ring-x1 adopt v0.3.4 and `xtask/`** has them until the proposal.
+- The loader library, `config survey`, the versioned names, and `vc-x1-config` come early
+  because the split moves code and is the riskiest work. Each of the four lands and is used
+  before the next begins.
+- **vc-x1 list shows the graph as jj log does** comes after the proposal. It is the entry after
+  this one.
+- iiac-perf and zc-ring-x1 stay in the Waiting entry **iiac-perf and zc-ring-x1 adopt v0.3.4 and
+  `xtask/`** until the proposal.
 
 ### vc-x1 list shows the graph as jj log does
 
@@ -794,14 +665,6 @@ in it as a heading ending the section: `cycle ladder` refused a record whose `##
 - `src/md_fence.rs` has `fence_open` and `fence_closes`, which read a fence by its character and its
   length, and `check markdown` uses them. The record does too, and its test holds a nested fence.
 - The way past until then is an indented code block.
-
-### Each refusal has a named way past, or is meant to have none
-
-(wink + agent, 2026-12-09, from **feat: repo delete --force deletes a workspace holding unpushed
-work**.) `repo delete` refused a workspace holding unpushed work and its way past was a flag
-meaning something else, found only by reading the help. Sweep each command's refusals: each either
-names the flag that overrides it, in the refusal's own words, or is meant to have none, and `--yes`
-answers a question and overrides nothing.
 
 ### A title's anchor is the same in Zed and on GitHub
 

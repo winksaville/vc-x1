@@ -78,7 +78,7 @@ take one.
 ## Cross-repo linking (ochid trailers)
 
 The cross-reference between the work-repo and the agent-repo is what makes the dual-repo work: every
-commit points at its counterpart in the other repo, so the "what" (code) and the "why / how"
+commit points at its partner in the other repo, so the "what" (code) and the "why / how"
 (session) stay linked across time ([why](rationale.md#cross-repo-linking-ochid-trailers)). The
 work-repo is the root of the record: lose the agent-repo and only context goes.
 

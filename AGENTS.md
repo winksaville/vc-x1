@@ -58,6 +58,11 @@ Trapezoid: the default close-out shape, a merge commit whose first parent is the
 whose second is the cycle's ladder ([Close-out shapes](agent-data/jj.md#close-out-shapes)). Names
 both the merge commit and the figure the graph draws around it.
 
+Pair: a work-repo commit and the agent-repo commit made with it, each naming the other by its
+`ochid:` trailer. `rung commit -s b` makes a pair, one commit to one, and other mixes are valid
+([A cycle is pushed by default](#a-cycle-is-pushed-by-default)).
+Partner: either commit of a pair, seen from the other.
+
 Artifact: the work-repo's built product, installed under its plain name, `<name>`, by the install
 release task after the Land, from the build validate closing passed on. A cycle runs its own dev
 build, installed beside it as `<name>-dev`
@@ -153,6 +158,8 @@ silently.
   comments in plain English, an experiment ([Prose form](agent-data/prose.md#prose-form),
   [Plain English](agent-data/prose.md#plain-english)).
 - One title per step: the ladder rung and the commit title are verbatim identical
+- One description per pair: the two commits of a one-to-one pair carry the same description, their
+  trailers aside ([Commit description](#commit-description)).
   ([Conventional-commit shape](agent-data/prose.md#conventional-commit-shape-ladder--commit)).
 - Alert on unwrap: say so when introducing an `unwrap` / `expect` / `unwrap_or*` site, with its
   `// OK: ...` comment ([`// OK` comments](agent-data/code.md#-ok--comments-on-unwrap-calls-rust)).
@@ -503,6 +510,10 @@ The title is a Conventional Commit, distinct within its cycle
 [Commit-body form](agent-data/prose.md#commit-body-form), the problem and the solution, the
 solution's list of what the commit does when it does several things: no version, file list, or
 deliberation ([why](agent-data/rationale.md#commit-description)).
+
+The two commits of a one-to-one [pair](#terminology) carry the same description. Only their
+trailers differ, since each names the other repo. A command that re-describes one commit of a pair
+re-describes its partner too, or says that it did not.
 
 ### Pushing
 

@@ -463,6 +463,12 @@ can renumber it. No file list because the diff is the mechanical record. No deli
 cycle-record, todo, and the session the `ochid:` trailer names hold that, each reachable from the
 commit by construction.
 
+**One description per pair** (wink + agent, 2026-12-20) because a pair is one step seen from two
+repos, and a reader who follows an `ochid:` expects to arrive at the commit they left. It was the
+practice, made by `rung commit -s b`, and unwritten until `cycle retitle --force` was found to
+re-describe the work commit alone. It holds for a one-to-one pair only: where one agent commit
+covers several work commits, or the reverse, there is no one description to share.
+
 **The pointer is the heading's own line** (wink, 2026-11-18, from zc-ring-x1) because `TODO.md`
 is long, and a line number goes stale at its next edit and an anchor gains a suffix when a heading
 repeats, where the heading's text is found by a search at any commit, the block in `## In
