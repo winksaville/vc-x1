@@ -75,6 +75,7 @@ since its note is prose.
 | 2026-12-13 | agent-files(proposal): v0.3.3 | 9 | 2246 | the bare `v0.3.3`: a cycle's bookend suffixes in parentheses, reworded in place, so no line moves, and its why 5 lines in `rationale.md`, out of the total |
 | 2026-12-14 | fix: what adopting v0.3.3 found | 9 | 2238 | the bare `v0.3.4`: acquaint names the `vc-x1` the set needs, the set's titles are `chore(agent-files): adopt` and `propose`, and project-declared types are gone, prose.md 9 lines shorter |
 | 2026-12-18 | feat: breaking config changes | 9 | 2305 | still `v0.3.4`, changed locally: Plain English, an experiment, 35 lines in prose.md, vc-x1's config compatibility, 28 in code.md, and the `repos` keys renamed in AGENTS.md and jj.md |
+| 2026-12-21 | fix: retitle re-describes the agent partner too | 9 | 2354 | still `v0.3.4`, changed locally: Plain English gains eight bullets, 29 lines in prose.md, the `--yes` and `--force` rule, 8 in code.md, and Pair, Partner, and one description per pair, 12 in AGENTS.md, with the retitle's wording in Close-out |
 
 Per file for the three most recent rows, newest on the left, the window sliding at each close-out
 so the earlier history is in the commits. A column is labeled by the set version it carries, the
@@ -85,14 +86,14 @@ reader sees what it costs, and an empty cell is a file that was not in the set t
 
 | File | v0.3.4 | v0.3.3 | v0.3.2 |
 |---|---:|---:|---:|
-| AGENTS.md | 704 | 701 | 701 |
-| agent-data/code.md | 134 | 107 | 107 |
+| AGENTS.md | 716 | 701 | 701 |
+| agent-data/code.md | 142 | 107 | 107 |
 | agent-data/commit-model.md | 64 | 64 | 64 |
 | agent-data/cycle-model.md | 146 | 146 | 146 |
 | agent-data/jj.md | 371 | 368 | 368 |
 | agent-data/notes.md | 194 | 194 | 194 |
-| agent-data/prose.md | 441 | 415 | 415 |
-| agent-data/rationale.md | <1045> | <1015> | <1010> |
+| agent-data/prose.md | 470 | 415 | 415 |
+| agent-data/rationale.md | <1056> | <1015> | <1010> |
 | agent-data/session-lock.md | 43 | 43 | 43 |
 | agent-data/versioning.md | 208 | 208 | 208 |
-| total | 2305 | 2246 | 2246 |
+| total | 2354 | 2246 | 2246 |

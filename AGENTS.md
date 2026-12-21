@@ -58,6 +58,11 @@ Trapezoid: the default close-out shape, a merge commit whose first parent is the
 whose second is the cycle's ladder ([Close-out shapes](agent-data/jj.md#close-out-shapes)). Names
 both the merge commit and the figure the graph draws around it.
 
+Pair: a work-repo commit and the agent-repo commit made with it, each naming the other by its
+`ochid:` trailer. `rung commit -s b` makes a pair, one commit to one, and other mixes are valid
+([A cycle is pushed by default](#a-cycle-is-pushed-by-default)).
+Partner: either commit of a pair, seen from the other.
+
 Artifact: the work-repo's built product, installed under its plain name, `<name>`, by the install
 release task after the Land, from the build validate closing passed on. A cycle runs its own dev
 build, installed beside it as `<name>-dev`
@@ -153,6 +158,8 @@ silently.
   comments in plain English, an experiment ([Prose form](agent-data/prose.md#prose-form),
   [Plain English](agent-data/prose.md#plain-english)).
 - One title per step: the ladder rung and the commit title are verbatim identical
+- One description per pair: the two commits of a one-to-one pair carry the same description, their
+  trailers aside ([Commit description](#commit-description)).
   ([Conventional-commit shape](agent-data/prose.md#conventional-commit-shape-ladder--commit)).
 - Alert on unwrap: say so when introducing an `unwrap` / `expect` / `unwrap_or*` site, with its
   `// OK: ...` comment ([`// OK` comments](agent-data/code.md#-ok--comments-on-unwrap-calls-rust)).
@@ -328,9 +335,9 @@ A cycle's record is its `TODO.md > ## In Progress` block and nothing else, the c
   - Every commit of a cycle is a rung's: a commit whose title is no rung heading is refused, so an
     unplanned rung gets its heading before its commit.
   - The closing commit's tree carries the final form, and the file never grows.
-- After that jj holds it: `git log --grep "<cycle title>"` finds the commits, on the title the
-  pushed bookends carry when a rename came mid-cycle, and the landmark on `main` (the trapezoid
-  merge, or the single-step commit) holds the finished block in its `TODO.md > ## Closed`.
+- After that jj holds it: `git log --grep "<cycle title>"` finds the commits, and the landmark on
+  `main` (the trapezoid merge, or the single-step commit) holds the finished block in its
+  `TODO.md > ## Closed`.
 - No backfill: a rung carries no `[[N]]` placeholder, no SHA, and no version.
 - Never amended: a late finding about a closed cycle is recorded where it is found, citing the
   landmark.
@@ -504,6 +511,10 @@ The title is a Conventional Commit, distinct within its cycle
 solution's list of what the commit does when it does several things: no version, file list, or
 deliberation ([why](agent-data/rationale.md#commit-description)).
 
+The two commits of a one-to-one [pair](#terminology) carry the same description. Only their
+trailers differ, since each names the other repo. A command that re-describes one commit of a pair
+re-describes its partner too, or says that it did not.
+
 ### Pushing
 
 Pushing is by `vc-x1 cycle push -s b`, which publishes what the cycle's state calls for, a
@@ -558,10 +569,11 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
    pass or fail. A rung may run it and the closing record the result, since some checks run only
    mid-ladder. A failure is a finding, and why it failed is determined.
 2. Finalize the cycle-record in place ([Cycle-record](#cycle-record)):
-   - sync the title if the scope shifted, and every anchor back-reference with it, by `vc-x1 cycle
-     retitle`. A published rung title and the bookend pair keep their names, so a rename then
-     reaches the block's text and the rungs not yet published only, `--force` renaming the bookends
-     of a draft, and an unopened cycle's retitle taking its bookends and bookmark
+   - sync the title if the scope shifted, by `vc-x1 cycle retitle -s b`. It renames the cycle
+     whole: the block's text and every anchor back-reference, the bookends' headings, and the
+     opening pair, re-described. A draft-pushed opening then makes the next push a forced one,
+     asked about as any is. A rung's title is its heading's and is not the retitle's to change,
+     and an unopened cycle's retitle takes its bookmark too
    - replace the provisional solution statement with what was done
    - add the design subsections the deliberation grew
    - complete the closing rung's subsection

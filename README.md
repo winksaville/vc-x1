@@ -2477,7 +2477,8 @@ The order they run in, for each shape of cycle, is a recipe in
 - `vc-x1 cycle squash`: `close --squash` as a stage of its own.
 - `vc-x1 cycle land` and `vc-x1 cycle ff`: the Land, and its fast-forward alone.
 - `vc-x1 cycle push`: publish what the cycle's state calls for.
-- `vc-x1 cycle retitle`: rename the cycle in progress.
+- `vc-x1 cycle retitle`: rename the cycle in progress, whole: its record, its bookends, and its
+  opening pair, re-described.
 
 A later stage chains as a flag, so `vc-x1 cycle close main -s b --land --push` closes, lands, and
 publishes in one invocation.
