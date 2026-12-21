@@ -447,6 +447,13 @@ pub fn mutable_cids_of(repo: &Path, revset: &str) -> Result<Vec<String>> {
     Ok(ids)
 }
 
+/// The full commit id of jj's `trunk()`, the remote's main line, as `jj`
+/// evaluates it with the user's and the repo's config. `None` when there
+/// is none, a repo with no remote for one.
+pub fn trunk_of(repo: &Path) -> Result<Option<String>> {
+    Ok(session::RepoSession::open(repo)?.trunk_ids()?.pop())
+}
+
 /// The 12-character commit id of `rev`.
 pub fn cid_short_of(repo: &Path, rev: &str) -> Result<String> {
     Ok(cids_short_of(repo, rev)?.concat())

@@ -111,8 +111,10 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
                     format!("{LABEL}: the cycle's bookmark is named '{to}' already").into(),
                 );
             }
-            if crate::jj::local_bookmark_exists(work, &to)? {
-                return Err(format!("{LABEL}: a bookmark '{to}' is in use already").into());
+            for name in [&to, &super::marks::obm(&to)] {
+                if crate::jj::local_bookmark_exists(work, name)? {
+                    return Err(format!("{LABEL}: a bookmark '{name}' is in use already").into());
+                }
             }
             Some((from, to))
         }
@@ -264,8 +266,14 @@ pub fn retitle(ctx: &mut Context, c: &RetitleCycle) -> Result<(), Box<dyn std::e
         }
         if let Some((from, to)) = &bookmark {
             let session = ctx.session(work)?;
-            session.bookmark_set(to, from)?;
-            session.bookmark_delete(from)?;
+            // The OBM and the CBM together, a cycle being the two.
+            for (from, to) in [
+                (super::marks::obm(from), super::marks::obm(to)),
+                (from.clone(), to.clone()),
+            ] {
+                session.bookmark_set(&to, &from)?;
+                session.bookmark_delete(&from)?;
+            }
         }
         Ok(())
     })();
@@ -379,7 +387,7 @@ fn plan(c: &RetitleCycle, todo: &str, new: &str) -> Result<Rewrite, Box<dyn std:
         false => ends.clone(),
     };
     let bookmark = super::cycle_bookmark(r, LABEL)?;
-    let branch = super::branch_revset(&bookmark);
+    let branch = super::marks::revset(&bookmark);
     let cids = crate::jj::cids_of(work, &format!("({branch}) ~ @"))?;
     let mut opening = None;
     let mut partners = Vec::new();
@@ -498,7 +506,7 @@ fn unopened(r: &Running) -> Result<bool, Box<dyn std::error::Error>> {
     let Ok(bookmark) = super::cycle_bookmark(r, LABEL) else {
         return Ok(false);
     };
-    let branch = super::branch_revset(&bookmark);
+    let branch = super::marks::revset(&bookmark);
     Ok(crate::jj::cids_of(work, &format!("({branch}) ~ @"))?.is_empty())
 }
 

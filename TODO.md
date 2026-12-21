@@ -111,9 +111,10 @@ In a throwaway workspace, with this cycle's dev build:
 - **A head joined by `cycle close --join`** is the cycle's when it forked inside the cycle, since
   its commits are then on a path from the OBM to the CBM. One that forked outside is not. `close
   --squash` refuses a closed draft with a joined head already, and a test holds it to that.
-- **`trunk()` stands for the target while the cycle runs.** jj moves the OBM to the parent when the
-  opening is abandoned, and that parent is usually on the target. The target is named only at `cycle
-  close` and `cycle land`, so a cycle on a release branch is checked against its own only there.
+- **`trunk()` stands for the target while the cycle runs.** `jj abandon` of the opening deletes the
+  OBM, and with `--retain-bookmarks` moves it to the parent, which is usually on the target. The
+  target is named only at `cycle close` and `cycle land`, so a cycle on a release branch is checked
+  against its own only there.
 - **A dead end's title** is the closing heading, less its suffix when it has one, plus
   " (dead-end closing)". This is today's title for every cycle that has the suffix.
 - **This cycle's own OBM is made by hand.** The installed 0.87.9 opened the cycle and made none. It
@@ -122,6 +123,10 @@ In a throwaway workspace, with this cycle's dev build:
   after that.
 - **The agent-files version is not bumped.** This is no proposal, so the next one carries the
   change.
+- **The user delegated five rungs** (wink, 2026-12-21): every rung up to, and not including, **docs:
+  the agent-files name a cycle's two bookmarks**. The waiver covers each rung's reviews, its commit,
+  and its draft push. It covers no forced push, not the docs rung, not the closing, and not the
+  Land.
 - **Two rungs of the set-aside plan at `marker-plan` are done already**, by **feat: vc-x1 accepts
   jj's revset language**: the revset doc, `notes/revsets.md`, and **fix: a title may end in the word
   opening**.
@@ -156,6 +161,18 @@ r1
 |
 OBM, the opening
 ```
+
+* The two bookmarks have a module of their own, `src/cycle/marks.rs`: their names, the revset, and
+  the refusals.
+  - A missing OBM is refused naming the `bookmark create` that makes it, on the first commit above
+    `trunk()`. `trunk()` is jj's own, with the user's aliases.
+  - `jj abandon` of the opening deletes the OBM, and only `--retain-bookmarks` moves it to the
+    parent, so the missing one is the common case.
+* A commit made by hand above the CBM is not the cycle's. `rung next`, `rung commit`, and `cycle
+  plan commit` refuse until the CBM is on it, and `cycle status` says so.
+* The Land and the retitle take both bookmarks already, since a cycle left with half its pair is
+  refused by the next command. The pushes are left for the rung on them.
+* The searches still there pass over an OBM, and the next rung deletes them.
 
 ##### refactor: the pair replaces the searches for a cycle's bookmark
 

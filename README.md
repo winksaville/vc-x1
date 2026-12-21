@@ -2468,8 +2468,9 @@ The order they run in, for each shape of cycle, is a recipe in
 [AGENTS.md > Recipes](AGENTS.md#recipes), and how a change is made here is
 [CONTRIBUTING.md](CONTRIBUTING.md#how-a-change-is-made). Each stage is defined by its `--help`:
 
-- `vc-x1 cycle plan start` and `vc-x1 cycle plan commit`: the bookmark and the record, then the
-  plan committed, the opening.
+- `vc-x1 cycle plan start` and `vc-x1 cycle plan commit`: the cycle's two bookmarks and the record,
+  then the plan committed, the opening. The bookmarks bound the cycle's commits
+  ([A cycle's commits](notes/revsets.md#a-cycles-commits)).
 - `vc-x1 cycle ladder`: the ladder in `zTOC.md`, made from the rung headings.
 - `vc-x1 cycle status`: where the cycle stands, and what is next.
 - `vc-x1 cycle close`: the end, its shape said here, a trapezoid, `--linear`, or `--squash` one

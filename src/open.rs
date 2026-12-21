@@ -1,5 +1,5 @@
-//! Opening a cycle's bookmark, `cycle plan`'s first act: the bookmark
-//! is made on the work `@`, before the opening's record, ladder, and
+//! Opening a cycle's bookmarks, `cycle plan`'s first act: the two that
+//! bound it, `crate::cycle::marks`, are made on the work `@`, before the opening's record, ladder, and
 //! bump are written, so every edit of the cycle is on its branch.
 //!
 //! - The name is `--bookmark`'s, or `--title`'s slug, the anchor
@@ -23,6 +23,7 @@ use log::{debug, info, warn};
 
 use crate::common::PublishState;
 use crate::context::Context;
+use crate::cycle::marks;
 use crate::jj;
 
 /// Inputs to the open op, flat, owned, clap-free.
@@ -58,13 +59,37 @@ pub(crate) fn bookmark_name(named: Option<&str>, title: Option<&str>) -> Result<
 }
 
 /// Entry point: refuse a name in use, warn of a `main` that is not
-/// where its `origin` was last fetched, and make the bookmark on the
-/// work `@`.
+/// where its `origin` was last fetched, and make the cycle's two
+/// bookmarks on the work `@`, the CBM and its OBM ([`marks`]).
 pub fn open(ctx: &mut Context, params: &OpenParams) -> Result<(), Box<dyn std::error::Error>> {
     let label = params.label;
     debug!("{label}: enter {params:?}");
     let work = params.work.as_path();
     let name = &params.bookmark;
+    let opening = marks::obm(name);
+    for name in [name, &opening] {
+        refuse_in_use(work, name, label)?;
+    }
+    for repo in std::iter::once(work).chain(params.agent.as_deref()) {
+        warn_if_behind(repo, label)?;
+    }
+    let at = jj::chid_of(work, "@")?;
+    if params.dry_run {
+        info!("{label}: [dry-run] create '{name}' and '{opening}' on the work @ {at}, locally");
+        return Ok(());
+    }
+    info!("{label}: create '{name}' and '{opening}' on the work @ {at}, locally");
+    let session = ctx.session(work)?;
+    session.bookmark_set(name, "@")?;
+    if let Err(e) = session.bookmark_set(&opening, "@") {
+        session.bookmark_delete(name)?;
+        return Err(e);
+    }
+    Ok(())
+}
+
+/// Refuse a bookmark `name` in use, locally or on `origin`.
+fn refuse_in_use(work: &Path, name: &str, label: &str) -> Result<(), Box<dyn std::error::Error>> {
     if jj::local_bookmark_exists(work, name)? {
         return Err(format!(
             "{label}: the bookmark '{name}' exists in {} already, and open moves none: name another, \
@@ -73,23 +98,13 @@ pub fn open(ctx: &mut Context, params: &OpenParams) -> Result<(), Box<dyn std::e
         )
         .into());
     }
-    if let Some(at) = jj::remote_bookmark_targets(work, "origin")?.get(name.as_str()) {
+    if let Some(at) = jj::remote_bookmark_targets(work, "origin")?.get(name) {
         return Err(format!(
             "{label}: the bookmark '{name}' is on origin at {at} already, so a new one would shadow \
              it: name another, --bookmark <NAME>"
         )
         .into());
     }
-    for repo in std::iter::once(work).chain(params.agent.as_deref()) {
-        warn_if_behind(repo, label)?;
-    }
-    let at = jj::chid_of(work, "@")?;
-    if params.dry_run {
-        info!("{label}: [dry-run] create '{name}' on the work @ {at}, locally");
-        return Ok(());
-    }
-    info!("{label}: create '{name}' on the work @ {at}, locally");
-    ctx.session(work)?.bookmark_set(name, "@")?;
     Ok(())
 }
 

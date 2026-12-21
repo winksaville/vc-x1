@@ -216,6 +216,27 @@ pub fn delete_bookmark(
     Ok(())
 }
 
+/// Delete a cycle's two bookmarks, its CBM `cbm` and the OBM that marks
+/// its opening, as [`delete_bookmark`] does each. An OBM that is on
+/// neither side, or only on the side `skip` keeps, is passed over, a
+/// bookmark made by hand having none.
+pub fn delete_cycle(
+    ctx: &mut Context,
+    repo: &Path,
+    cbm: &str,
+    skip: Option<Keep>,
+    dry_run: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    delete_bookmark(ctx, repo, cbm, skip, dry_run)?;
+    let obm = crate::cycle::marks::obm(cbm);
+    let local = jj::local_bookmark_exists(repo, &obm)?;
+    let remote = jj::remote_bookmark_targets(repo, "origin")?.contains_key(&obm);
+    if (local && skip != Some(Keep::Local)) || (remote && skip != Some(Keep::Remote)) {
+        delete_bookmark(ctx, repo, &obm, skip, dry_run)?;
+    }
+    Ok(())
+}
+
 /// The command that brings a deleted bookmark back, locally: `bookmark
 /// create` in the one repo it was deleted in, `-s p` taking that repo
 /// as it is, so the work repo, the agent repo, and a plain repo alike,

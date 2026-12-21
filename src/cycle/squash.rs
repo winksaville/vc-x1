@@ -23,8 +23,8 @@ use std::path::{Path, PathBuf};
 use log::info;
 
 use super::{
-    CloseCycle, PushCycle, SquashCycle, branch_revset, close, closing_body, cycle_bookmark,
-    land_checks, land_closed, push, record,
+    CloseCycle, PushCycle, SquashCycle, close, closing_body, cycle_bookmark, land_checks,
+    land_closed, marks, push, record,
 };
 use crate::context::Context;
 use crate::desc_helpers::{Trailers, extract_ochids, with_trailers};
@@ -45,7 +45,7 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
         return convert(ctx, s, &cycle, &todo);
     }
     let bookmark = cycle_bookmark(r, label)?;
-    let branch = branch_revset(&bookmark);
+    let branch = marks::revset(&bookmark);
     let cids = jj::cids_of(work, &branch)?;
     if cids.len() <= 1 {
         return close(ctx, c, label);
@@ -170,7 +170,8 @@ fn convert(
         )
         .into());
     }
-    let branch = branch_revset(&bookmark);
+    marks::check(work, &bookmark, label)?;
+    let branch = marks::revset(&bookmark);
     let cids = jj::cids_of(work, &branch)?;
     refuse_not_opening(work, &cids, &ends.opening, label)?;
     refuse_published(work, &branch, &bookmark, label)?;

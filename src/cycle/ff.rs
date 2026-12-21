@@ -139,7 +139,7 @@ pub fn run(ctx: &mut Context, f: &FfCycle, p: &FfPlan) -> Result<(), Box<dyn std
         )?;
     }
     if let Some(source) = &p.source {
-        crate::bookmark::delete::delete_bookmark(
+        crate::bookmark::delete::delete_cycle(
             ctx,
             work,
             source,

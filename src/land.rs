@@ -50,6 +50,7 @@ use std::path::{Path, PathBuf};
 use log::{debug, info};
 
 use crate::context::Context;
+use crate::cycle::marks;
 use crate::desc_helpers::{
     extract_bare_id, extract_ochid_from_desc, repo_url_for, with_ochids, without_trailer_lines,
 };
@@ -148,7 +149,7 @@ pub(crate) fn default_source(
     onto: &str,
 ) -> Result<String, Box<dyn std::error::Error>> {
     let mut found = jj::local_bookmarks_at(repo, "bookmarks()")?;
-    found.retain(|b| b != onto);
+    found.retain(|b| b != onto && !marks::is_obm(b));
     match found.as_slice() {
         [one] => {
             info!(
@@ -213,7 +214,7 @@ pub(crate) fn cycle_bookmark(
     let base = jj::cid_of(repo, onto)?;
     let mut found =
         jj::local_bookmarks_at(repo, &format!("heads(({base}..({tip})) & bookmarks())"))?;
-    found.retain(|b| *b != onto);
+    found.retain(|b| *b != onto && !marks::is_obm(b));
     match found.len() {
         0 => Ok(None),
         1 => Ok(found.pop()),
@@ -382,7 +383,7 @@ pub(crate) fn plan(
     let topic = bookmark.map(str::to_string);
     let others = |revset: &str| -> Result<Vec<String>, Box<dyn std::error::Error>> {
         let mut found = jj::local_bookmarks_at(repo, revset)?;
-        found.retain(|b| *b != onto && Some(b) != topic.as_ref());
+        found.retain(|b| *b != onto && Some(b) != topic.as_ref() && !marks::is_obm(b));
         Ok(found)
     };
     let between = others(&format!("(({onto_cid}..({tip})) ~ ({tip})) & bookmarks()"))?;
@@ -652,7 +653,7 @@ pub(crate) fn run(
     if let (Some(t), Some(keep)) = (topic, keep) {
         info!("{label}:{tag} delete '{t}'");
         if !dry {
-            crate::bookmark::delete::delete_bookmark(ctx, repo, t, keep, false)?;
+            crate::bookmark::delete::delete_cycle(ctx, repo, t, keep, false)?;
         }
     }
     if let Some(keep) = keep {

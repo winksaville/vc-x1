@@ -243,7 +243,7 @@ check "the skeleton is on main" "$(title main)" "chore: the record's skeleton"
 
 step "Cycle 1: single-step, nothing committed before the closing"
 run "$VC" cycle plan start "feat: one commit"
-check "open made the bookmark" "$(bookmarks)" "feat-one-commit main "
+check "open made both bookmarks" "$(bookmarks)" "feat-one-commit feat-one-commit.opening main "
 check_has "open wrote the scaffold" "$(cat TODO.md)" "### feat: one commit"
 check "open wrote the ladder" "$(ladder | head -1)" \
     "- [feat: one commit (opening)](TODO.md#feat-one-commit-opening)"
@@ -308,8 +308,8 @@ check "main has not moved" "$(cid main)" "$base"
 # working copy, and the agent-repo's `main`, and `--yes` answers its one
 # question, there being no terminal here to ask at.
 run "$VC" push -s b --yes
-check "the draft push published the cycle's bookmark" "$(remote_bookmarks)" \
-    "feat-a-ladder-cycle main "
+check "the draft push published the cycle's two bookmarks" "$(remote_bookmarks)" \
+    "feat-a-ladder-cycle feat-a-ladder-cycle.opening main "
 run "$VC" cycle close main -s b
 check "the closing is titled" "$(title @-)" "feat: a ladder cycle (closing)"
 check "the closing is a merge of two" "$(nparents @-)" "2"
@@ -482,7 +482,7 @@ check "the opening still names its partner" \
     "$(jjw log -r 'roots(main..@-)' --no-graph -T description | sed -n 's/^ochid: //p')" "$partner"
 check "the rungs keep their titles" "$(above_main main @- | sed -n 2,3p | tr '\n' '|')" \
     "feat: one again|feat: two|"
-check "the bookmark keeps its name" "$(bookmarks)" "feat-alpha main "
+check "the bookmark keeps its name" "$(bookmarks)" "feat-alpha feat-alpha.opening main "
 refuses "the draft push of the rewritten pair without --force" "$VC" cycle push -s b
 run "$VC" cycle push -s b --force
 check "the draft is on origin" "$(cid feat-alpha@origin)" "$(cid feat-alpha)"
@@ -518,7 +518,7 @@ check_has "its body names the new title" \
     "$(jjw log -r 'roots(main..@)' --no-graph -T description)" 'Opens the cycle "feat: delta".'
 check "its trailers are kept" \
     "$(jjw log -r 'roots(main..@)' --no-graph -T description | sed -n 's/^ochid: //p')" "$partner"
-check "the bookmark keeps its name" "$(bookmarks)" "feat-gamma main "
+check "the bookmark keeps its name" "$(bookmarks)" "feat-gamma feat-gamma.opening main "
 refuses "the draft push of the rewritten opening without --force" "$VC" cycle push -s b
 run "$VC" rung next
 echo three >three.txt
@@ -542,7 +542,7 @@ run "$VC" cycle retitle "feat: after"
 check_has "the record's heading follows" "$(cat TODO.md)" "### feat: after"
 check_has "the opening's heading follows" "$(cat TODO.md)" "##### feat: after (opening)"
 check_has "the closing's heading follows" "$(cat TODO.md)" "##### feat: after (closing)"
-check "the bookmark follows" "$(bookmarks)" "feat-after main "
+check "the bookmark follows" "$(bookmarks)" "feat-after feat-after.opening main "
 run "$VC" cycle plan commit -s b
 check "the opening is made under the new title" "$(title @-)" "feat: after (opening)"
 echo ten >ten.txt

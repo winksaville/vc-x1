@@ -418,6 +418,8 @@ fn write_ladder(
 /// setting the version when `--ver` is given.
 fn next(r: &Running, ver: Option<&str>) -> Result<(), Box<dyn std::error::Error>> {
     let s = state(r, "next")?;
+    let cbm = cycle_bookmark(r, "rung next")?;
+    super::marks::refuse_off(&r.work, &cbm, "rung next")?;
     if let Some(c) = s.started() {
         return Err(format!(
             "rung next: the rung '{c}' is started: `rung commit` commits it, or `rung stop` \
@@ -770,7 +772,8 @@ fn commit_alone(
         let place = placement(work, &name)?;
         (name, place)
     } else {
-        let on = jj::local_bookmarks_at(work, "@-")?;
+        let mut on = jj::local_bookmarks_at(work, "@-")?;
+        on.retain(|b| !super::marks::is_obm(b));
         let name = match on.as_slice() {
             [one] => one.clone(),
             [] => {

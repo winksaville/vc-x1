@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [feat: a bookmark marks a cycle's opening (opening)](TODO.md#feat-a-bookmark-marks-a-cycles-opening-opening)
-- [feat: a cycle's commits are OBM::CBM](TODO.md#feat-a-cycles-commits-are-obmcbm)
+- 0 (done) [feat: a bookmark marks a cycle's opening (opening)](TODO.md#feat-a-bookmark-marks-a-cycles-opening-opening)
+- 1 (current) [feat: a cycle's commits are OBM::CBM](TODO.md#feat-a-cycles-commits-are-obmcbm)
 - [refactor: the pair replaces the searches for a cycle's bookmark](TODO.md#refactor-the-pair-replaces-the-searches-for-a-cycles-bookmark)
 - [feat: a cycle's two bookmarks are pushed, renamed, and deleted together](TODO.md#feat-a-cycles-two-bookmarks-are-pushed-renamed-and-deleted-together)
 - [feat: a bookend's suffix is a convention](TODO.md#feat-a-bookends-suffix-is-a-convention)
