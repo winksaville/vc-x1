@@ -229,6 +229,9 @@ with a bookmark of its own is made on a child of that rung's commit, and then th
 second rung. The rehearsal checks the count and the Land, that neither bookmark of the pair is left,
 and that the parked bookmark is.
 
+* The parked commit is made by hand with `jj`, as a user makes one. The rehearsal also checks that
+  it is not pushed with the cycle, not landed with it, and not rewritten.
+
 ##### docs: the agent-files name a cycle's two bookmarks
 
 `AGENTS.md`, `agent-data/jj.md`, and `agent-data/prose.md` define OBM and CBM, and say that a

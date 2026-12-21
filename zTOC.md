@@ -8,8 +8,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 1 (done) [feat: a cycle's commits are OBM::CBM](TODO.md#feat-a-cycles-commits-are-obmcbm)
 - 2 (done) [refactor: the pair replaces the searches for a cycle's bookmark](TODO.md#refactor-the-pair-replaces-the-searches-for-a-cycles-bookmark)
 - 3 (done) [feat: a cycle's two bookmarks are pushed, renamed, and deleted together](TODO.md#feat-a-cycles-two-bookmarks-are-pushed-renamed-and-deleted-together)
-- 4 (current) [feat: a bookend's suffix is a convention](TODO.md#feat-a-bookends-suffix-is-a-convention)
-- [test: the rehearsal parks work on a side branch mid-cycle](TODO.md#test-the-rehearsal-parks-work-on-a-side-branch-mid-cycle)
+- 4 (done) [feat: a bookend's suffix is a convention](TODO.md#feat-a-bookends-suffix-is-a-convention)
+- 5 (current) [test: the rehearsal parks work on a side branch mid-cycle](TODO.md#test-the-rehearsal-parks-work-on-a-side-branch-mid-cycle)
 - [docs: the agent-files name a cycle's two bookmarks](TODO.md#docs-the-agent-files-name-a-cycles-two-bookmarks)
 - [feat: a bookmark marks a cycle's opening (closing)](TODO.md#feat-a-bookmark-marks-a-cycles-opening-closing)
 
