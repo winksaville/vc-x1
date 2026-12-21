@@ -25,7 +25,172 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### feat: a bookmark marks a cycle's opening
+
+#### Problem
+
+vc-x1 miscounts a cycle's commits when work is set aside on a child of one of them. In one cycle
+the count fell from 11 to 1.
+
+- vc-x1 takes a cycle's commits to be the ancestors of the cycle's bookmark, less the ancestors of
+  every other local bookmark that is not on a descendant of it. When set-aside work has a bookmark
+  and the cycle then makes another commit, the set-aside commit is no descendant of the cycle's
+  last commit. Every earlier commit of the cycle is its ancestor, so vc-x1 removes them all.
+- The graph alone cannot tell that bookmark from a `main` that moved on after the cycle began.
+- vc-x1 finds the opening and the closing by the end of their titles, " (opening)" and
+  " (closing)". So a title that should be the user's is held to a form.
+
+#### Solution
+
+Provisional. A cycle has two bookmarks from its start to its Land, and they alone say which commits
+are the cycle's.
+
+- **CBM**, the current bookmark, is `<name>`, the cycle's bookmark as it is today. It moves to each
+  commit the cycle makes, and ends on the closing.
+- **OBM**, the opening bookmark, is `<name>.opening`. It stays on the opening.
+- The cycle's commits are `OBM::CBM`, both ends included. No other bookmark is read.
+  - Any number of other branches may exist, with a bookmark or without, and none changes the set.
+  - The set is one line of commits, parent to child, unless a branch that forked inside the cycle
+    is merged back into it. That branch's commits are then the cycle's too.
+- `<name>` is the slug of the cycle's title, or the name the user gives.
+- `cycle plan start` makes both on the work `@`, which becomes the opening. They are pushed,
+  renamed, and deleted together.
+- The cycle in hand is the pair whose commits hold the work `@`, or else `@-`. That lookup replaces
+  every search for a cycle's bookmark, by a title's slug, by a bookend's title, or by what is near a
+  commit.
+- vc-x1 refuses a cycle with a bookmark of the pair missing, and names the `bookmark create` that
+  makes it. It also refuses an OBM that is no ancestor of its CBM, and one that `trunk()` or the
+  named target reaches.
+- The opening is the commit at the OBM, and its heading is the first under `#### Rungs`. The closing
+  is the last heading there. The suffixes stay as the default names, and vc-x1 no longer requires
+  them.
+
+#### Acceptance check
+
+In a throwaway workspace, with this cycle's dev build:
+
+- `cycle plan start` makes both bookmarks. After `cycle plan commit`, `jj log` shows
+  `<name>.opening` on the opening.
+- The cycle has its opening and one rung. Work is set aside on a child of the rung's commit, with a
+  bookmark on it, and the cycle commits a second rung. `cycle status` then reports 3 commits, where
+  0.87.9 reports 1.
+- With the OBM deleted by hand, `cycle status` refuses and names the command that makes it. That
+  command, run as printed, repairs the cycle.
+- `cycle close main` and `cycle land main --push` close and land the cycle with the set-aside
+  bookmark still there. Neither bookmark of the pair is left afterwards, locally or on `origin`.
+- A cycle whose opening and closing headings have no suffix runs from its plan to its Land.
+- `cargo xtask rehearse` passes.
+- In `src/`, no code finds a cycle's bookmark except by its pair or by the name the user gives.
+
+#### Deliberation
+
+- **Two bookmarks define the cycle** (wink), OBM and CBM, and the pair replaces the searches.
+  - The first form of this plan kept the searches and taught each one to pass over the new
+    bookmark. That is more code, and it keeps the guessing that caused the bug.
+  - `jj log` shows both, and the user can move the OBM, after a split for one.
+- **CBM keeps the plain name**, `<name>`, so the branch on `origin` is named as it is today. The OBM
+  is `<name>.opening`. Git cannot hold both `a` and `a/b`, so `<name>/opening` is not possible, and
+  a slug has no dot, so the OBM collides with no cycle's CBM.
+- **`OBM::CBM`, not `OBM::(CBM | CBM::@-)`**, the form in the Todo entry. The longer form counts a
+  commit made by hand above the CBM.
+  - The cycle's commands make its commits and move the CBM. When the work `@` is not on the CBM or
+    its child, they refuse and name the `bookmark move` that puts the CBM right.
+- **The pair is found by where `@` is, not by the title.** A retitle after the opening then needs no
+  rename, and a name the user chose needs no flag on each command. When two pairs fit, vc-x1 refuses
+  and asks for `--bookmark`.
+- **Commits with no cycle get a pair too.** `rung commit --title --bookmark` makes both bookmarks,
+  so `cycle land` has one way to find what it lands.
+- **There is no fallback to the opening's title** (wink). A cycle in flight when vc-x1 is upgraded
+  needs one `bookmark create`, and the refusal names it.
+- **No command needs a landed cycle's commits.** Read in the code at this opening: each caller of
+  `branch_revset` works on a cycle in progress or on a closed draft. So a ladder closed by
+  `--linear` needs nothing more once it has landed.
+- **One search by title stays.** After the Land the pair is gone, and `cycle push` and `cycle
+  status` find the target the cycle landed on by the closing's title. It looks for a target and not
+  for a cycle's commits.
+- **A head joined by `cycle close --join`** is the cycle's when it forked inside the cycle, since
+  its commits are then on a path from the OBM to the CBM. One that forked outside is not. `close
+  --squash` refuses a closed draft with a joined head already, and a test holds it to that.
+- **`trunk()` stands for the target while the cycle runs.** jj moves the OBM to the parent when the
+  opening is abandoned, and that parent is usually on the target. The target is named only at `cycle
+  close` and `cycle land`, so a cycle on a release branch is checked against its own only there.
+- **A dead end's title** is the closing heading, less its suffix when it has one, plus
+  " (dead-end closing)". This is today's title for every cycle that has the suffix.
+- **This cycle's own OBM is made by hand.** The installed 0.87.9 opened the cycle and made none. It
+  would also misread one, and drop the opening from the count. So the OBM is made in the first work
+  rung, after `install --build` and before the rung's commit, and `vc-x1-dev` runs every command
+  after that.
+- **The agent-files version is not bumped.** This is no proposal, so the next one carries the
+  change.
+- **Two rungs of the set-aside plan at `marker-plan` are done already**, by **feat: vc-x1 accepts
+  jj's revset language**: the revset doc, `notes/revsets.md`, and **fix: a title may end in the word
+  opening**.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: a bookmark marks a cycle's opening (opening)
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### feat: a cycle's commits are OBM::CBM
+
+`cycle plan start` makes both bookmarks, and undoes both when the plan fails. `branch_revset`
+returns `OBM::CBM`, and a pair that is incomplete or out of order is refused. The test of a bookmark
+on a child commit gains the case left, another commit of the cycle after the work is set aside.
+`notes/revsets.md` gains the two names and the revset.
+
+A second test holds the rule on a graph with a merge (wink), with and without a bookmark on `r5`.
+The cycle is the opening, `r1`, `r2`, `r3`, and `r4`:
+
+```
+CBM
+|
+r3   r5
+| \ /
+r2 r4
+| /
+r1
+|
+OBM, the opening
+```
+
+##### refactor: the pair replaces the searches for a cycle's bookmark
+
+One function finds the pair, and every cycle command takes it from there. The searches it replaces
+are deleted: by the title's and the bookends' slugs, above the opening's title, and the Land's by
+the nearest or the only other bookmark. `rung commit --title --bookmark` makes a pair. The commands
+outside a cycle that read the bookmarks at a commit, `commit` for one, leave an OBM out by one
+shared helper.
+
+##### feat: a cycle's two bookmarks are pushed, renamed, and deleted together
+
+The draft push sends both. `cycle retitle` and `bookmark rename` rename both. The Land deletes both,
+locally and on `origin`, and so does a Land finished by a rerun.
+
+##### feat: a bookend's suffix is a convention
+
+The opening is the first heading and the closing the last, whatever their words. A ladder still
+needs both. `cycle plan start` writes the suffixes as it does now, and `cycle retitle` keeps a
+suffix that is there.
+
+##### test: the rehearsal parks work on a side branch mid-cycle
+
+`cargo xtask rehearse` gains a cycle that parks work mid-cycle. After the first rung, a `wip` commit
+with a bookmark of its own is made on a child of that rung's commit, and then the cycle commits its
+second rung. The rehearsal checks the count and the Land, that neither bookmark of the pair is left,
+and that the parked bookmark is.
+
+##### docs: the agent-files name a cycle's two bookmarks
+
+`AGENTS.md`, `agent-data/jj.md`, and `agent-data/prose.md` define OBM and CBM, and say that a
+bookend's suffix is the default and no longer required.
+
+##### feat: a bookmark marks a cycle's opening (closing)
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -87,43 +252,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### feat: a bookmark marks a cycle's opening
-
-vc-x1 miscounts a cycle's commits when work is set aside on a child of one of them. In one cycle
-the count fell from 11 to 1. A marker bookmark on the opening fixes it.
-
-- `cycle plan start` makes the marker, `<slug>.opening`, beside the cycle's bookmark. The cycle's
-  commits are then the revset `O::(B | B::@-)`, where `B` is the cycle's bookmark and `O` is the
-  bookmark at the cycle's opening. The plan at `marker-plan` uses `M`, but the bookmark marks the
-  opening, so `O` is a better symbol.
-- The plan is the commit at the local bookmark `marker-plan`. When the cycle opens, the plan's
-  text is copied into the record. The commit is never rebased.
-- Until the marker lands, the user sets work aside by hand.
-- The marker is the cycle's first work rung, so vc-x1 keeps no second way to find a cycle's
-  commits. The marker cycle itself is opened by the old build and has no marker, so its marker is
-  made by hand, one `bookmark create`, before that rung's build runs. vc-x1 refuses a cycle that
-  has no marker and names that command.
-- Before the Land there is one way: the revset over `O` and `B`. After the Land the marker is
-  gone, and a trapezoid's commits are read from the merge: its second parent's ancestors, less
-  its first parent's.
-- The plan at `marker-plan` changes to fit. Its fallback to the opening's title goes. Its rung
-  **fix: a title may end in the word opening** names `cycle retitle --force`, which is removed.
-- Open, for the plan:
-  - A ladder closed by `--linear` has no merge. After its Land only the opening's title says
-    where it began. First find out whether any command needs a landed cycle's commits.
-  - `rung commit --title --bookmark` makes a bookmark with no `plan start`, so with no marker.
-    Either it makes the marker too, or commits with no cycle keep a rule of their own.
-  - A head joined by `cycle close --join` is no descendant of the marker.
-  - jj moves the marker onto the opening's parent when the opening is abandoned. vc-x1 refuses
-    a marker that the target reaches.
-- With the marker, a bookend's suffix becomes a convention. vc-x1 finds the opening by the
-  marker and the closing by its place, the last heading under `#### Rungs`. " (opening)" and
-  " (closing)" stay the default names, and vc-x1 no longer requires them.
-  - Open: the title of a dead-end closing, which vc-x1 makes from the closing's stem today.
-  - Open: the cycle's bookmark is then found by the pair of bookmarks, so its name no longer has
-    to be the title's slug. A rename moves both names.
-- The detail is in `TODO.md` at commit `4e59832ad490`.
 
 ### feat: rung describe changes any heading's title and its commit's body
 
@@ -5164,212 +5292,6 @@ its own directory) are separate traversals over the same three values today, and
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### fix: retitle re-describes the agent partner too
-
-#### Problem
-
-`cycle retitle --force` changes the opening's description in the work-repo only. That breaks our
-rule that the two commits of a pair carry the same description.
-
-- The links are not the obstacle. An `ochid:` trailer names a change id. A re-describe keeps the
-  change id and the trailers, so each side still finds the other.
-- The push is the obstacle. Once the opening is draft-pushed, its agent partner is on the
-  agent-repo's `main` at origin, and jj treats that commit as immutable. Re-describing it rebases
-  the agent commits after it, and the next push of the agent-repo's `main` is a forced push.
-- `cycle close --squash` is the model for the rewrite. It rewrites the descriptions of agent
-  commits, and it rewrites one that `main@origin` reaches only when the user gives `--yes`. This
-  cycle does not copy that flag, as the deliberation says.
-- To choose which partner is re-described, the user gives `-s`, as on every command that writes a
-  pair. `-s b` is the default and re-describes both partners. `-s w` or `-s a` re-describes one.
-- `check desc` does not report a pair whose titles differ. It compares titles only to find a
-  partner for a commit that has no `ochid:`. So today nothing tells the user that the pair is
-  split.
-
-#### Solution
-
-`cycle retitle` renames the cycle whole, with no `--force`, and it takes `-s`.
-
-- A retitle rewrites the record, retitles the bookends' headings, and re-describes the opening
-  and its agent partner. The old title becomes the new one and the trailers are kept.
-- The partner is each agent commit that the opening's `ochid:` names and that is titled as an
-  opening.
-- `-s b` is the default in a dual workspace and writes both repos. `-s w` writes the work-repo
-  alone, its record and its opening. `-s a` writes the agent-repo alone, the partner.
-- When one side is written alone, the pair has two titles. vc-x1 warns and names `-s b`. Writing
-  the other side under the same title ends the warning, and so does `-s b`.
-- vc-x1 rewrites a pushed opening and a partner that `main@origin` reaches. It says that the next
-  push is a forced push, and the push asks.
-- vc-x1 refuses a branch that a remote bookmark other than the cycle's reaches. No flag gets past
-  that.
-- To see what would change, the user gives `--dry-run`. vc-x1 makes every check before it writes
-  anything.
-
-#### Acceptance check
-
-Run in a throwaway dual workspace with local remotes, with the cycle's dev build:
-
-- Setup: open a cycle with `cycle plan commit -s b` and draft-push it.
-- Run `cycle retitle "<new>"`. The work opening and its agent partner are both titled
-  `<new> (opening)`, and vc-x1 says that the next work push and the next agent push are forced.
-  Each `ochid:` still resolves in the other repo. `check desc -s b` reports no fault.
-- `cycle push -s b --force` then sends both, and the cycle runs on to its Land.
-- In a second cycle, `-s w` re-describes only the work opening, and vc-x1 warns. `-s a` after it
-  re-describes the partner, with no warning.
-- `cargo xtask rehearse` passes.
-
-Result, run at the closing with the dev build of the rehearsal rung, 2026-12-21: pass.
-
-- In a throwaway workspace whose opening pair was draft-pushed, `cycle retitle "feat: newer"`
-  re-described both commits and said that both next pushes are forced. `check desc -s b -r
-  '::@-'` reported both commits ok. `cycle push -s b --force` sent the cycle's bookmark and the
-  agent `main`, each dropping one commit from origin.
-- `-s w` under a new title printed the warning, and `-s a` after it printed none.
-- The run on to a Land, and the second cycle, are the rehearsal's cycles 8 and 9. `cargo xtask
-  rehearse` passed, 161 checks.
-- `check desc` with no `-r` looks at `@` alone, so the check names the commits.
-
-#### Deliberation
-
-- `--force` is removed, wink's decision of 2026-12-21 after a test in a throwaway workspace. A
-  plain retitle changed the record alone, which did half the job, and `--force` was a mode: it
-  got past no refusal. A retitle is undone by another retitle, and the forced push that follows
-  is asked about, so the push is the guard.
-- Only the opening's partner is rewritten. A rung's pair has the rung's title, which a retitle
-  keeps. The closing is not made yet.
-- The order of the two writes follows `cycle squash`: the agent side first. vc-x1 takes a
-  snapshot of the agent side and restores it if the second write fails.
-- `AGENTS.md > Close-out` said that the bookend pair keep their names and that `--force` renames
-  them. That changes with the command, so an agent-file changes for the fix.
-- Flags: `--yes` answers a y/n prompt, and `--force` gets past a refusal that has no prompt.
-  `cycle close --squash` uses `--yes` to get past a refusal today. The cycle **fix: --yes answers
-  a prompt, and --force gets past a refusal** changes that.
-- The fault was read in `src/cycle/retitle.rs` and has not been seen in a run. So the first work
-  rung's test shows the fault before the fix.
-- The rule was unwritten when this cycle opened. `rung commit -s b` made the two descriptions the
-  same, and **One title per step** in `AGENTS.md` covered the work commit and its rung only. The
-  plain-English rung writes it down: `AGENTS.md > Terminology` defines Pair and Partner, and
-  `AGENTS.md > Commit description` states **One description per pair**. It holds for a one-to-one
-  pair only.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### fix: retitle re-describes the agent partner too (opening)
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### docs: the Todo entries before v0.3.4 in plain English
-
-A practice run of [Plain English](agent-data/prose.md#plain-english) on text that only wink and
-the agent read. It is not part of the retitle fix. It is in this cycle because a cycle was open
-when wink asked for it.
-
-What it changed:
-
-- The entries of the cycles that were then before the proposal are rewritten: from the top of
-  `## Todo` down to the entry that listed their order, and this cycle's own record. A later rung
-  removed that entry. No decision,
-  date of an event, name, link, or title changed, and each entry keeps its points in the same
-  order.
-- Every attribution tag is removed, such as "(wink + agent, 2026-12-18)". The repo is the history.
-  A date stays where it is part of a fact, such as the day a test was run by hand.
-- A lead is a plain label with a colon, such as "Solution:", and is not bold.
-- Each entry is cut to what a reader needs before its cycle is planned: what is wrong, what to
-  do, and what is decided or open. An entry that lost detail ends with a line that names
-  `TODO.md` at commit `4e59832ad490`, the landed `main`, which holds the longer text.
-- `### Plain English` in `agent-data/prose.md` gains five bullets, each with an example. They were
-  applied in the rewrite, so the result shows what they do:
-  - every clause has its verb
-  - the sentence says who acts
-  - the noun is repeated when "it" could mean two things
-  - a negative is written the everyday way
-  - a defined term stays as it is
-- The rule's scope in `prose.md` is still file and doc comments. It names this rung as a practice
-  run.
-- Three more bullets were added from wink's read: the point comes first, the goal comes before
-  the means, and say only what the reader needs now.
-- The rules had no definition of a pair. `AGENTS.md > Terminology` now defines Pair and Partner,
-  `AGENTS.md > Commit description` states that a one-to-one pair carries one description, the Rules
-  index names it, and `rationale.md` says why. `jj.md` said "counterpart" once and now says
-  "partner".
-- `agent-data/code.md > vc-x1's command shape` gains the flag rule that came out of the read:
-  `--yes` answers a y/n question, and `--force` gets past a refusal that asks nothing.
-
-##### fix: retitle re-describes the opening pair
-
-The fix is in `src/cycle/retitle.rs` and in the arguments of `cycle retitle`. This rung was
-planned as **fix: retitle --force re-describes the pair** and grew when `--force` was removed.
-
-What it changed:
-
-- The test was written first and failed: after `retitle --force` the agent partner was still
-  titled `feat: a cycle (opening)`. So the fault was seen in a run before the fix.
-- `--force` is removed. `cycle retitle` always rewrites the record, retitles the bookends'
-  headings, and re-describes the opening and its agent partner.
-- The command takes `-s`: `b` both, `w` the work-repo alone, `a` the agent-repo alone, and `p` a
-  plain repo. `-s a` writes no file and takes no `--rename-bookmark`.
-- vc-x1 warns when the retitle leaves the pair with two titles, and the warning names `-s b`.
-- The partner is found by a wider rule than the first plan's: each agent commit that the
-  opening's `ochid:` names and that is titled as an opening, with any stem. So a partner that
-  was left behind is still found.
-- The title the cycle already has is accepted when a bookend or one commit of the pair does not
-  carry it yet. vc-x1 refuses it when nothing is left to change.
-- vc-x1 rewrites a partner that `main@origin` reaches, and says that the next agent push is a
-  forced push.
-- The agent side is written first. vc-x1 takes a snapshot of the agent repo and restores it if a
-  later write fails.
-- The tests: one retitles a pushed pair and reads both descriptions, the trailers, and the change
-  ids. One writes each side alone, in both orders, and then `-s b`. The tests that kept the
-  bookends through a retitle now expect the new title.
-- The help and the README's `cycle retitle` say that the cycle is renamed whole.
-- `AGENTS.md > Close-out` and `AGENTS.md > Cycle-record` no longer say that the bookends keep
-  their names, and `rationale.md` says why.
-- A cycle whose bookends differ from its title still runs. Its names are still read from the
-  headings.
-- `scripts/cycle-rehearsal.sh` still gives `--force` in its cycle 9 and expects kept bookends in
-  its cycle 8. So `cargo xtask rehearse` fails until the next rung.
-
-##### test: the rehearsal retitles a pushed pair
-
-`scripts/cycle-rehearsal.sh` retitles a draft-pushed cycle. It checks both titles, the links, the
-warning when one side is written alone, and the forced push. So the flow is run end to end, with
-pushes. Its cycles 8 and 9 are changed to fit a retitle that renames the bookends.
-
-What it changed:
-
-- Cycle 8 retitles a cycle whose opening and two rungs are pushed. It checks that the record, the
-  bookends' headings, the opening, and its agent partner carry the new title, that the opening
-  still names its partner, and that the rungs keep their titles. The draft push is refused
-  without `--force` and made with it, for the cycle's bookmark and for the agent `main`. The
-  cycle then closes and lands under the new title.
-- Cycle 9 retitles one side at a time. `-s w` prints the warning, which names `-s b`, and leaves
-  the partner under the old title. `-s a` after it prints no warning. The same title is then
-  refused. The cycle runs on to its Land.
-- `cargo xtask rehearse` passes with the dev build of the rung before: 161 checks, none failed.
-  So the warning, which no unit test reads, is now read by a test.
-- The comment semicolons that this cycle owes are paid, in the source files it edited: three
-  comments in `src/cycle.rs`, one of them the help of `--bookmark`, and one in the rehearsal
-  script. `src/cycle/retitle.rs` and `src/cycle/record.rs` had none.
-
-##### fix: retitle re-describes the agent partner too (closing)
-
-Closing out the cycle.
-
-- The acceptance check passed, and its result is under the check.
-- The cycle grew from its plan. The plan kept `--force` and added the agent partner to it. wink
-  tested that in a throwaway workspace and decided that a retitle does the whole job with no
-  flag. The design that followed, one command for every heading and the marker, is in the two
-  Todo entries at the top of `## Todo`, and `cycle retitle` is removed by the second.
-- The cycle's title is kept. It still says what landed.
-- The order to the proposal changed, and `## Todo` is in that order.
-- `notes/agent-files-size.md` has this cycle's row: 2354 lines, 49 more.
-- The continuation notes are filed: wink's unread entries are a line in **docs: plain English
-  becomes a rule**, and the order is `## Todo`'s.
-- Nothing in the block needs a `notes/` file. `notes/README.md` does not describe `cycle
-  retitle`, so it is unchanged.
 
 # References
 
