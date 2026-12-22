@@ -261,6 +261,7 @@ check_landed "cycle 1" feat-one-commit
 
 step "Cycle 2: single-step, its opening committed first"
 base=$(cid main)
+refuses "a plan with no title and no terminal to ask on" "$VC" cycle plan start </dev/null
 run "$VC" cycle plan start --title "fix: opened first"
 check "the work @ is described as the opening" "$(title @)" "fix: opened first (opening)"
 check "the agent @ is described the same" \

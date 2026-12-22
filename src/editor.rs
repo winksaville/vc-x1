@@ -30,6 +30,15 @@ pub struct Edited {
     pub file: PathBuf,
 }
 
+impl Edited {
+    /// Delete the file, its text used. A failure is a warning by `label`.
+    pub fn forget(&self, label: &str) {
+        if let Err(e) = std::fs::remove_file(&self.file) {
+            log::warn!("{label}: {} was not deleted: {e}", self.file.display());
+        }
+    }
+}
+
 impl Editor {
     /// The user's editor, by jj's `settings` and the environment, which
     /// `var` reads.
@@ -115,7 +124,7 @@ impl Editor {
             .map(|a| a.replace("$path", &path).replace("$line", "1"))
             .collect();
         // Register entry 9 (clippy.toml): the user's editor, which
-        // `rung describe` opens. Its whole job is to be run by us.
+        // `rung describe` and `cycle plan start` open. Its whole job is to be run by us.
         #[allow(clippy::disallowed_methods)]
         let mut command = std::process::Command::new(&self.words[0]);
         command.args(args).envs(self.env.iter().cloned());

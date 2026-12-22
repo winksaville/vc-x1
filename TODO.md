@@ -87,6 +87,11 @@ describe` does, so the user sees the title before anything starts:
 - With `--title` or `--bookmark` no editor opens. There is no `--describe`, since `rung describe`
   after `plan start` does that.
 
+* What refuses any title, a cycle in progress for one, refuses before the editor opens. When the
+  start is refused after the edit, the text is kept in its file, and the message says where.
+* A body on the work `@` is offered in place of the default one.
+* `-s` and `--ver` work with it. `--body` still needs `--title`.
+
 ##### feat: check desc starts at the newest commit
 
 `vc-x1 check desc` and `vc-x1 fix-desc` scan `@` alone by default, so `-n 10` still scans one

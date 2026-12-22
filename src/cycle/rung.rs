@@ -627,13 +627,8 @@ fn describe_edited(
     };
     let edited = editor.edit(&text).map_err(|e| format!("{label}: {e}"))?;
     let (title, body) = read_edited(&edited.text);
-    let forget = || {
-        if let Err(e) = std::fs::remove_file(&edited.file) {
-            log::warn!("{label}: {} was not deleted: {e}", edited.file.display());
-        }
-    };
     if title.is_empty() || (title == shown.title && body == old_body) {
-        forget();
+        edited.forget(label);
         info!(
             "{label}: the text is {}, so nothing is changed",
             if title.is_empty() {
@@ -651,7 +646,7 @@ fn describe_edited(
     };
     describe::describe(ctx, &change)
         .map_err(|e| format!("{e}\nThe edited text is in {}", edited.file.display()))?;
-    forget();
+    edited.forget(label);
     Ok(())
 }
 
@@ -681,7 +676,7 @@ pub(super) fn edit_with(repo: &Path, heading: &str, words: &[&str]) -> Result<()
 }
 
 /// The title and the body in the text the user edited.
-fn read_edited(text: &str) -> (String, String) {
+pub(super) fn read_edited(text: &str) -> (String, String) {
     let lines: Vec<&str> = text
         .lines()
         .map(str::trim_end)

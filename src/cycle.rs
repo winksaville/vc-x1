@@ -20,6 +20,7 @@
 //!   project's, and no stage bumps it, `rung next --ver` running the
 //!   project's own bump.
 
+mod ask;
 pub(crate) mod describe;
 pub(crate) mod ff;
 pub(crate) mod marks;
@@ -293,6 +294,10 @@ pub enum PlanCommand {
         without --title. The work @ is described at once with the opening's\n\
         title and --body, or the default body, so `jj st` shows the cycle.\n\
         `rung describe` changes them and `cycle plan commit` uses them.\n\
+        With no --title and no --bookmark your editor, the one `jj desc`\n\
+        opens, asks for both, the first `## Todo` entry's title offered.\n\
+        Saving the text starts the cycle, changed or not, and an empty text\n\
+        starts nothing. With no terminal it is refused.\n\
         -s picks whose @ is described: `b`, the default with an agent repo,\n\
         gives the agent @ a copy, which no commit reads, and `w` does not.\n\
         It is for this command alone, and each later one takes its own -s.\n\
@@ -321,7 +326,8 @@ pub enum PlanCommand {
 #[derive(Args, Debug)]
 pub struct PlanStartArgs {
     /// The bare cycle title, a Conventional Commit: the bookmark is its
-    /// slug, and the record is written under it
+    /// slug, and the record is written under it [default: asked for in
+    /// your editor, the first `## Todo` entry's offered]
     #[arg(long, value_name = "STR")]
     pub title: Option<String>,
 
@@ -345,7 +351,6 @@ pub struct PlanStartArgs {
         short = 's',
         long,
         value_name = "SCOPE",
-        requires = "title",
         conflicts_with = "no_record",
         value_parser = repo_scope_parser(&["work", "both", "por"]),
         help = format!("Whose @ is described: `w|work`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
@@ -704,6 +709,7 @@ pub struct PushCycle {
 #[derive(Debug)]
 pub enum CycleParams {
     Open(OpenCycle),
+    Ask(ask::AskCycle),
     PlanCommit(CommitRung),
     Ladder(Running),
     Close(CloseCycle),
@@ -889,11 +895,31 @@ fn plan_params(a: &PlanArgs) -> Result<CycleParams, String> {
 /// `cycle plan start`'s params.
 fn plan_start_params(a: &PlanStartArgs) -> Result<CycleParams, String> {
     let (running, agent) = a.at.running()?;
-    if a.title.is_none() && a.at.bookmark.is_none() {
-        return Err("cycle plan start: --title or --bookmark names the bookmark".into());
-    }
     if a.ver.as_deref().is_some_and(|v| v.trim().is_empty()) {
         return Err("cycle plan start: --ver is blank".into());
+    }
+    let ver = a.ver.as_deref().map(|v| v.trim().to_string());
+    match (&a.title, &a.at.bookmark) {
+        (None, None) if a.no_record => {
+            return Err("cycle plan start: --title or --bookmark names the bookmark".into());
+        }
+        (None, None) => {
+            return Ok(CycleParams::Ask(ask::AskCycle {
+                copy_to: copy_scope(a.scope.as_ref(), agent.clone(), "cycle plan start")?,
+                work: running.work,
+                agent,
+                ver,
+                dry_run: running.dry_run,
+            }));
+        }
+        (None, Some(_)) if a.scope.is_some() => {
+            return Err(
+                "cycle plan start: -s picks whose @ is described, and with --bookmark and no \
+                 --title none is"
+                    .into(),
+            );
+        }
+        _ => {}
     }
     let bookmark = crate::open::bookmark_name(a.at.bookmark.as_deref(), a.title.as_deref())?;
     // With no record nothing is described, so a scope picks nothing.
@@ -916,7 +942,7 @@ fn plan_start_params(a: &PlanStartArgs) -> Result<CycleParams, String> {
         },
         body: crate::desc_helpers::read_bodies(&a.body, "cycle plan start")?,
         hint: true,
-        ver: a.ver.as_deref().map(|v| v.trim().to_string()),
+        ver,
     }))
 }
 
@@ -1130,6 +1156,7 @@ pub fn cycle(ctx: &mut Context, params: &CycleParams) -> Result<(), Box<dyn std:
     debug!("cycle: enter {params:?}");
     match params {
         CycleParams::Open(o) => open(ctx, o),
+        CycleParams::Ask(a) => ask::ask(ctx, a),
         CycleParams::PlanCommit(c) => plan_commit(ctx, c),
         CycleParams::Ladder(r) => ladder(r),
         CycleParams::Close(c) => close(ctx, c, "cycle close"),
@@ -1663,6 +1690,18 @@ fn open(ctx: &mut Context, o: &OpenCycle) -> Result<(), Box<dyn std::error::Erro
     Ok(())
 }
 
+/// Refuse to start a cycle on an `@` that is a pair's commit.
+fn refuse_pair_at(work: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
+    if crate::desc_helpers::extract_ochids(&jj::desc_of(work, "@")?).is_empty() {
+        return Ok(());
+    }
+    Err(
+        "cycle plan: the work @ is a commit that names its agent partner, and a cycle starts on \
+         new work: `jj new` makes a new @ on it"
+            .into(),
+    )
+}
+
 /// The description `cycle plan start` gives the work `@`: the opening's
 /// title, and the body given, else the one `@` has, else the default.
 /// Refused when `@` is a pair's commit, which `jj edit` can make it.
@@ -1671,13 +1710,7 @@ fn plan_description(
     plan: &record::OpenRecord,
 ) -> Result<pending::Pending, Box<dyn std::error::Error>> {
     let work = o.open.work.as_path();
-    if !crate::desc_helpers::extract_ochids(&jj::desc_of(work, "@")?).is_empty() {
-        return Err(
-            "cycle plan: the work @ is a commit that names its agent partner, and a cycle starts \
-             on new work: `jj new` makes a new @ on it"
-                .into(),
-        );
-    }
+    refuse_pair_at(work)?;
     let todo = plan
         .edits
         .iter()
@@ -2910,11 +2943,17 @@ mod tests {
         let err = parse(&["vc-x1", "cycle", "--open"]).unwrap_err();
         assert!(err.contains("--open"), "the stage flags are gone: {err}");
         let fx = Fixture::new("cycle-stage");
-        let err = params(&fx.work, &["plan", "start"]).unwrap_err();
-        assert!(
-            err.contains("--title") && err.contains("--bookmark"),
-            "{err}"
-        );
+        for args in [&["plan", "start"][..], &["plan", "start", "--dry-run"]] {
+            let err = run(&fx.work, args).expect_err("no terminal, and no dry editor");
+            assert!(
+                err.contains("--title") && err.contains("--bookmark"),
+                "{err}"
+            );
+        }
+        let err = params(&fx.work, &["plan", "start", "--no-record"]).unwrap_err();
+        assert!(err.contains("names the bookmark"), "{err}");
+        let err = params(&fx.work, &["plan", "start", "--bookmark", "b", "-s", "b"]).unwrap_err();
+        assert!(err.contains("-s picks"), "{err}");
         let CycleParams::Open(o) =
             params(&fx.work, &["plan", "start", "--title", "feat: x (opening)"]).expect("params")
         else {
@@ -5067,6 +5106,77 @@ mod tests {
         assert_eq!(
             untrailered(&description(&fx.work, "@-")).trim_end(),
             "feat: a cycle\n\nWhy and how.\n\nSee details in TODO.md:\n### feat: a cycle"
+        );
+    }
+
+    /// `plan start` with no title, `script` a shell command that edits the
+    /// text, `$1` its file.
+    fn plan_ask(repo: &Path, script: &str) -> Result<(), String> {
+        let CycleParams::Ask(a) = params(repo, &["plan", "start"])? else {
+            panic!("expected Ask");
+        };
+        let editor = crate::editor::Editor::from_words(&["sh", "-c", script, "sh"]).unwrap();
+        ask::ask_in(&mut test_ctx(), &a, &editor).map_err(|e| e.to_string())
+    }
+
+    /// The editor offers the first Todo's title and the default body. A
+    /// text saved as it is starts that cycle, and its entry moves.
+    #[test]
+    fn plan_start_asks_in_the_editor() {
+        let fx = Fixture::new("cycle-ask");
+        write_record(&fx);
+        let first = record::first_todo(TODO).expect("an entry");
+        let copy = fx.base.join("offered");
+        plan_ask(
+            &fx.work,
+            &format!("cp \"$1\" '{}'; : > \"$1\"", copy.display()),
+        )
+        .expect("emptied");
+        let offered = fs::read_to_string(&copy).unwrap();
+        assert!(
+            offered.starts_with(&format!("{first}\n\nOpens the cycle \"{first}\".\n\nJJ: ")),
+            "{offered}"
+        );
+        assert_eq!(bookmarks_at(&fx.work), "", "an empty text starts nothing");
+        assert_eq!(description(&fx.work, "@"), "");
+        assert_eq!(fs::read_to_string(fx.work.join("TODO.md")).unwrap(), TODO);
+
+        plan_ask(&fx.work, "true").expect("saved as it is");
+        for repo in [&fx.work, &fx.bot] {
+            assert_eq!(
+                description(repo, "@").trim_end(),
+                format!("{first} (opening)\n\nOpens the cycle \"{first}\".")
+            );
+        }
+        let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        assert_ne!(record::first_todo(&todo), Some(first), "the entry moved");
+        let err = plan_ask(&fx.work, "echo opened >&2; exit 1").unwrap_err();
+        assert!(!err.contains("editor"), "refused before it opens: {err}");
+    }
+
+    /// The default body follows a changed title, a changed body is the
+    /// user's, and a start refused after the edit keeps the text.
+    #[test]
+    fn a_title_changed_in_the_editor_is_the_cycles() {
+        let fx = Fixture::new("cycle-ask-changed");
+        write_record(&fx);
+        let err = plan_ask(&fx.work, "sed -i '1s/.*/!!!/' \"$1\"").unwrap_err();
+        let (_, file) = err.split_once("The edited text is in ").expect("its file");
+        assert!(fs::read_to_string(file).unwrap().starts_with("!!!\n"));
+        fs::remove_file(file).expect("ours");
+        assert_eq!(bookmarks_at(&fx.work), "");
+        plan_ask(&fx.work, "sed -i '1s/.*/fix: other/' \"$1\"").expect("another title");
+        assert_eq!(bookmarks_at(&fx.work), "fix-other fix-other.opening");
+        assert_eq!(
+            description(&fx.work, "@").trim_end(),
+            "fix: other (opening)\n\nOpens the cycle \"fix: other\"."
+        );
+
+        let fx = Fixture::new("cycle-ask-body");
+        plan_ask(&fx.work, "printf 'fix: new\\n\\nWhy.\\n' > \"$1\"").expect("no Todo at all");
+        assert_eq!(
+            description(&fx.work, "@").trim_end(),
+            "fix: new (opening)\n\nWhy."
         );
     }
 

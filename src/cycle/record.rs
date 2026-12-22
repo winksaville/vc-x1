@@ -73,6 +73,16 @@ fn with_content(
     format!("{}{new}{}", &text[..start], &text[end..])
 }
 
+/// The title of the first `## Todo` entry in `text`, `None` when there is
+/// no entry.
+pub(super) fn first_todo(text: &str) -> Option<String> {
+    let (start, end) = section(text, "## Todo")?;
+    prose_lines(&text[start..end]).find_map(|(_, l)| {
+        let title = l.strip_prefix("### ")?.trim();
+        (!title.is_empty()).then(|| title.to_string())
+    })
+}
+
 /// The `## Todo` entry titled `title` in `text`: its byte range, the
 /// heading to the next entry or the section's end, and its text.
 fn todo_entry(text: &str, title: &str) -> Option<((usize, usize), String)> {

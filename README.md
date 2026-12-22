@@ -2470,7 +2470,8 @@ The order they run in, for each shape of cycle, is a recipe in
 
 - `vc-x1 cycle plan start` and `vc-x1 cycle plan commit`: the cycle's two bookmarks and the record,
   then the plan committed, the opening. `plan start --title "..." [--body "..."]` also describes the
-  work `@`, so `jj st` shows the cycle before its first commit, and the agent `@` gets a copy. The bookmarks bound the cycle's commits
+  work `@`, so `jj st` shows the cycle before its first commit, and the agent `@` gets a copy. With no `--title` your editor asks for both,
+  the first `## Todo` entry's title offered. The bookmarks bound the cycle's commits
   ([A cycle's commits](notes/revsets.md#a-cycles-commits)).
 - `vc-x1 cycle ladder`: the ladder in `zTOC.md`, made from the rung headings.
 - `vc-x1 cycle status`: where the cycle stands, and what is next.
