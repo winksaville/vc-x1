@@ -118,6 +118,9 @@ committed rungs, where the first rung's title is a piece of the second's:
     editor.
   - When the editor fails, or the edited text is refused, vc-x1 keeps the text in its file and says
     where the file is.
+- **The user delegated five rungs** (wink, 2026-12-21): every rung up to, and not including, **docs:
+  the agent-files name rung describe**. The waiver covers each rung's reviews, its commit, and its
+  draft push. It covers no forced push, not the docs rung, not the closing, and not the Land.
 - **Not in this cycle**: a commit outside a cycle. It stays in the Todo entry that has **vc-x1 desc
   describes a pair in an editor**, which can use this cycle's editor code.
 
@@ -136,6 +139,18 @@ Todo entry moved into this block.
 partner by title. It replaces a title only where the title is whole, and finds the partner by the
 links both ways. The code that does this takes any heading and its commit, so the next rung uses it
 for a rung.
+
+* A description is read as its parts, the title, the body, the pointer to the record, and the
+  trailers, and is written back from them. So nothing searches the text for a title.
+  - A bookend's default body is known by its template, `[opening] body` or the built-in sentence. A
+    body that the user wrote is kept as it is.
+* The agent partner gets the work commit's description and keeps its own trailers. A partner whose
+  title was changed by hand is brought back to its pair.
+  - A work commit that names several agent commits, or an agent commit that names several work
+    commits, is not a pair of one and one. The agent commits keep their descriptions, and vc-x1 says
+    so.
+* Only a commit from the heading's own upward must be unpublished, since those are the ones that a
+  rewrite changes.
 
 ##### feat: rung describe renames any heading
 

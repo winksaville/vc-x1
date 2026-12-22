@@ -359,12 +359,6 @@ fn unsuffixed(
         .find_map(|form| title.strip_suffix(which(form)).map(|stem| (stem, form)))
 }
 
-/// `title` less its opening suffix, in either form. `None` when `title`
-/// is not an opening's.
-pub(crate) fn opening_stem(title: &str) -> Option<&str> {
-    unsuffixed(title, |f| f.opening).map(|(stem, _)| stem)
-}
-
 /// A cycle's bookends, its opening and its closing: the first and the
 /// last heading under its `#### Rungs`, read and never derived from the
 /// cycle title, so a retitled cycle keeps the names its commits carry.
@@ -404,12 +398,6 @@ impl Bookends {
         let closing = unsuffixed(&self.closing, |f| f.closing);
         let paired = opening.is_some() && opening == closing;
         [opening, closing].map(|p| p.filter(|(_, form)| paired || **form == WRITTEN))
-    }
-
-    /// The title the opening was made under, `None` when it has no
-    /// suffix, its words then its own.
-    pub(crate) fn opening_made(&self) -> Option<&str> {
-        self.parts()[0].map(|(stem, _)| stem)
     }
 
     /// The closing of a cycle abandoned, the closing's heading with its
@@ -464,23 +452,10 @@ pub(crate) fn landmarks(text: &str) -> Vec<String> {
     titles
 }
 
-/// `text` with the cycle `old` retitled `new`, outside fenced code, and
-/// how many references were rewritten: a `### old` heading, each anchor
-/// `#<old's slug>` whole, so a bookend's anchor that only begins with it
-/// is kept, and each bold `**old**`.
-pub(crate) fn retitled(text: &str, old: &str, new: &str) -> (String, usize) {
-    rewritten(text, "### ", old, new)
-}
-
-/// `text` with the rung `old` retitled `new`, as [`retitled`] does for
-/// a cycle, its heading a `##### ` one.
-pub(crate) fn rung_retitled(text: &str, old: &str, new: &str) -> (String, usize) {
-    rewritten(text, "##### ", old, new)
-}
-
 /// `text` with the heading `level` + `old` made `new`, and each whole
 /// anchor and bold reference to it, outside fenced code, and how many.
-fn rewritten(text: &str, level: &str, old: &str, new: &str) -> (String, usize) {
+/// An anchor that only begins with `old`'s, a bookend's for one, is kept.
+pub(crate) fn rewritten(text: &str, level: &str, old: &str, new: &str) -> (String, usize) {
     let (old_anchor, new_anchor) = (
         format!("#{}", anchor_slug(old)),
         format!("#{}", anchor_slug(new)),
@@ -1353,7 +1328,6 @@ The last cycle's record.
         let ends = Bookends::of(&free).expect("bookends");
         assert_eq!(ends.opening, "docs: plan the opening");
         assert_eq!(ends.closing, "docs: wrap up");
-        assert_eq!(ends.opening_made(), None);
         assert_eq!(ends.retitled("feat: new"), ends);
         assert_eq!(ends.dead_end(), "docs: wrap up (dead-end closing)");
         ladder_of("feat: c", &free, &free[..1], None).expect("a ladder");
@@ -1403,7 +1377,7 @@ The last cycle's record.
                     [it](TODO.md#feat-old), not [o](TODO.md#feat-old-opening) or #feat-older.\n\n\
                     ```\n### feat: old\n**feat: old**\n```\n\n#### Rungs\n\n\
                     ##### feat: old (opening)\n\n##### feat: old (closing)\n";
-        let (new, count) = retitled(text, "feat: old", "feat: new");
+        let (new, count) = rewritten(text, "### ", "feat: old", "feat: new");
         assert_eq!(count, 3);
         assert!(new.contains("### feat: new\n\nSee **feat: new** and [it](TODO.md#feat-new)"));
         assert!(new.contains("[o](TODO.md#feat-old-opening) or #feat-older."));

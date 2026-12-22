@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [feat: change any rung's description (opening)](TODO.md#feat-change-any-rungs-description-opening)
-- [fix: a title is replaced only where it is whole](TODO.md#fix-a-title-is-replaced-only-where-it-is-whole)
+- 0 (done) [feat: change any rung's description (opening)](TODO.md#feat-change-any-rungs-description-opening)
+- 1 (current) [fix: a title is replaced only where it is whole](TODO.md#fix-a-title-is-replaced-only-where-it-is-whole)
 - [feat: rung describe renames any heading](TODO.md#feat-rung-describe-renames-any-heading)
 - [feat: rung describe writes a commit's body](TODO.md#feat-rung-describe-writes-a-commits-body)
 - [feat: rung describe opens an editor](TODO.md#feat-rung-describe-opens-an-editor)

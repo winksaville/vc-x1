@@ -506,7 +506,7 @@ partner_title() { jja log -r "$partner" --no-graph -T 'description.first_line()'
 say "  \$ $VC cycle retitle \"feat: delta\" -s w" | tee -a "$LOG"
 out=$("$VC" cycle retitle "feat: delta" -s w 2>&1)
 printf '%s\n' "$out" >>"$LOG"
-check_has "the work side alone is warned about" "$out" "the opening pair's titles differ"
+check_has "the work side alone is warned about" "$out" "the pair's descriptions differ"
 check_has "the warning names -s b" "$out" 'cycle retitle "feat: delta" -s b'
 check "the opening carries the new title" "$(title 'roots(main..@)')" "feat: delta (opening)"
 check "its agent partner keeps the old one" "$(partner_title)" "feat: gamma (opening)"
@@ -514,7 +514,7 @@ say "  \$ $VC cycle retitle \"feat: delta\" -s a" | tee -a "$LOG"
 out=$("$VC" cycle retitle "feat: delta" -s a 2>&1)
 printf '%s\n' "$out" >>"$LOG"
 check "the agent side after it is not warned about" \
-    "$(printf '%s\n' "$out" | grep -c "titles differ")" "0"
+    "$(printf '%s\n' "$out" | grep -c "descriptions differ")" "0"
 check "its agent partner carries the new title" "$(partner_title)" "feat: delta (opening)"
 refuses "the same title once the pair carries it" "$VC" cycle retitle "feat: delta"
 check_has "its body names the new title" \

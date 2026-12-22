@@ -20,10 +20,10 @@
 //!   project's, and no stage bumps it, `rung next --ver` running the
 //!   project's own bump.
 
+pub(crate) mod describe;
 pub(crate) mod ff;
 pub(crate) mod marks;
 pub(crate) mod record;
-mod retitle;
 pub(crate) mod rung;
 mod squash;
 
@@ -209,7 +209,8 @@ pub enum CycleCommand {
         title, its trailers kept. The opening's agent partner is\n\
         re-described in the same way, so both commits of the pair keep one\n\
         description. The partner is the agent commit that the opening's\n\
-        `ochid:` names and that is titled as an opening. A bookend with no\n\
+        `ochid:` names and whose own names the opening, each naming no\n\
+        other. A bookend with no\n\
         suffix, \" (opening)\" for one, keeps its heading and its title, and\n\
         the opening's body names the new title. The other commits\n\
         keep their titles, a rung's being its heading's.\n\
@@ -741,7 +742,7 @@ pub enum CycleParams {
     Ff(ff::FfCycle),
     Status(Running),
     Push(PushCycle),
-    Retitle(retitle::RetitleCycle),
+    Retitle(describe::Describe),
 }
 
 /// The work repo and, in a dual workspace, the agent repo that `-R`
@@ -1117,8 +1118,10 @@ impl TryFrom<&CycleArgs> for CycleParams {
             CycleCommand::Retitle(t) => {
                 let (running, agent) = t.at.running()?;
                 let (work_side, agent_side, agent) = retitle_scope(t.scope.as_ref(), agent)?;
-                Ok(CycleParams::Retitle(retitle::RetitleCycle {
+                Ok(CycleParams::Retitle(describe::Describe {
                     running,
+                    heading: describe::Heading::Cycle,
+                    label: "cycle retitle",
                     title: t.title.clone(),
                     rename_bookmark: t.rename_bookmark.clone(),
                     work_side,
@@ -1168,7 +1171,7 @@ pub fn cycle(ctx: &mut Context, params: &CycleParams) -> Result<(), Box<dyn std:
         CycleParams::Land(l) => land(ctx, l),
         CycleParams::Ff(f) => ff::ff(ctx, f),
         CycleParams::Push(p) => push(ctx, p),
-        CycleParams::Retitle(t) => retitle::retitle(ctx, t),
+        CycleParams::Retitle(t) => describe::describe(ctx, t),
         CycleParams::Status(r) => {
             for line in status(r)? {
                 info!("{line}");
@@ -1182,13 +1185,18 @@ pub fn cycle(ctx: &mut Context, params: &CycleParams) -> Result<(), Box<dyn std:
 /// config, its `{title}` the cycle title, else a sentence naming the
 /// cycle, then the pointer to its record, [`with_pointer`].
 fn opening_body(repo: &std::path::Path, cycle: &str) -> Result<String, Box<dyn std::error::Error>> {
+    let body = opening_template(repo)?;
+    Ok(with_pointer(&body.replace("{title}", cycle), cycle))
+}
+
+/// The opening's default sentence, `{title}` where the cycle title goes.
+fn opening_template(repo: &std::path::Path) -> Result<String, Box<dyn std::error::Error>> {
     let configured = crate::config_md::load(repo)?
         .and_then(|cfg| crate::toml_simple::toml_get(&cfg.map, "opening.body").cloned());
-    let body = match configured {
+    Ok(match configured {
         Some(body) => body,
         None => "Opens the cycle \"{title}\".".to_string(),
-    };
-    Ok(with_pointer(&body.replace("{title}", cycle), cycle))
+    })
 }
 
 /// A bookend's body with the pointer to the cycle's record, its own
@@ -3796,6 +3804,35 @@ mod tests {
         run(&fx.work, &["retitle", "feat: a cycle"]).expect("retitled back");
         assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (opening)");
         assert_eq!(title_of(&fx.bot, &agent), "feat: a cycle (opening)");
+    }
+
+    /// A title is replaced only where it is whole. A body the user wrote
+    /// is kept, one that has the title inside a longer title among them.
+    /// The agent partner is found by the links, whatever its title is,
+    /// and an agent commit that names more than this one commit is kept.
+    #[test]
+    fn a_retitle_replaces_whole_titles_and_follows_the_links() {
+        let own = "Why, as in feat: a cycles of more.";
+        let fx = planned("cycle-retitle-whole");
+        run(&fx.work, &["plan", "commit", "-s", "b", "--body", own]).expect("the opening");
+        let agent = partner(&fx);
+        let desc = description(&fx.bot, &agent);
+        let stray = desc.replacen("feat: a cycle (opening)", "docs: another title", 1);
+        jj_ok(&fx.bot, &["describe", "-r", &agent, "-m", &stray]);
+        run(&fx.work, &["retitle", "feat: newer"]).expect("retitled");
+        for (repo, rev) in [(&fx.work, "@-"), (&fx.bot, agent.as_str())] {
+            assert_eq!(title_of(repo, rev), "feat: newer (opening)");
+            assert!(description(repo, rev).contains(own), "the body is kept");
+        }
+
+        let covers = format!(
+            "{}\nochid: zzzzzzzzzzzz",
+            description(&fx.bot, &agent).trim_end()
+        );
+        jj_ok(&fx.bot, &["describe", "-r", &agent, "-m", &covers]);
+        run(&fx.work, &["retitle", "feat: newest"]).expect("retitled");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: newest (opening)");
+        assert_eq!(title_of(&fx.bot, &agent), "feat: newer (opening)", "kept");
     }
 
     /// `-s w` writes the work repo alone and `-s a` the agent repo
