@@ -4,15 +4,12 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [feat: change any rung's description (opening)](TODO.md#feat-change-any-rungs-description-opening)
-- 1 (done) [fix: a title is replaced only where it is whole](TODO.md#fix-a-title-is-replaced-only-where-it-is-whole)
-- 2 (done) [feat: rung describe renames any heading](TODO.md#feat-rung-describe-renames-any-heading)
-- 3 (done) [feat: rung describe writes a commit's body](TODO.md#feat-rung-describe-writes-a-commits-body)
-- 4 (done) [feat: rung describe opens an editor](TODO.md#feat-rung-describe-opens-an-editor)
-- 5 (done) [feat: cycle retitle is removed](TODO.md#feat-cycle-retitle-is-removed)
-- 6 (done) [feat: rung describe works before the commit](TODO.md#feat-rung-describe-works-before-the-commit)
-- 7 (done) [docs: the agent-files name rung describe](TODO.md#docs-the-agent-files-name-rung-describe)
-- 8 (done) [feat: change any rung's description (closing)](TODO.md#feat-change-any-rungs-description-closing)
+- 0 (current) [feat: cleanups before agent-files v0.3.4 (opening)](TODO.md#feat-cleanups-before-agent-files-v034-opening)
+- [feat: cycle plan start opens an editor](TODO.md#feat-cycle-plan-start-opens-an-editor)
+- [feat: check desc starts at the newest commit](TODO.md#feat-check-desc-starts-at-the-newest-commit)
+- [feat: list marks @ and names its columns](TODO.md#feat-list-marks--and-names-its-columns)
+- [fix: messages name the node, not its state](TODO.md#fix-messages-name-the-node-not-its-state)
+- [feat: cleanups before agent-files v0.3.4 (closing)](TODO.md#feat-cleanups-before-agent-files-v034-closing)
 
 ## The TOC
 
