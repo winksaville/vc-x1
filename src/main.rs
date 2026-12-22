@@ -16,6 +16,7 @@ mod context;
 mod cycle;
 mod desc;
 mod desc_helpers;
+mod editor;
 mod file_set;
 mod fix_desc;
 mod fix_todo;

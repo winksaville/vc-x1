@@ -39,8 +39,9 @@
 //!   session verbs.
 //!
 //! Nothing else spawns `jj`: the remaining spawns in the tree are
-//! the version gate's `jj -V` probe and push's `$EDITOR` (plus
-//! `gh` for GitHub provisioning, which is not a jj concern).
+//! the version gate's `jj -V` probe and what is not a jj concern,
+//! `rung describe`'s editor and `gh` for GitHub among them. The
+//! register in `clippy.toml` lists them all.
 
 use std::path::Path;
 

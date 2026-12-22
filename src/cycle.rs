@@ -4493,7 +4493,6 @@ mod tests {
             ),
             (&["feat: t", "--body", " "][..], "body is blank"),
             (&["feat: t", "--title", " "][..], "not blank"),
-            (&["feat: t"][..], "--title"),
         ] {
             let mut all = vec!["describe"];
             all.extend_from_slice(args);
@@ -4506,6 +4505,55 @@ mod tests {
                 .contains("(opening)\n\nThe plan.\n\nSee details in TODO.md:\n### feat: a cycle\n")
         );
         run(&fx.work, &["ladder"]).expect("the ladder fits");
+    }
+
+    /// With neither `--title` nor `--body` the editor opens on both, less
+    /// the pointer and the trailers, and what is saved goes to the pair.
+    /// Text left as it was, or emptied, changes nothing, and refused text
+    /// is kept in its file.
+    #[test]
+    fn describe_opens_an_editor() {
+        let fx = two_rungs("rung-describe-editor");
+        let agent = partner_at(&fx, "@--");
+        let seen = fx.work.join("../seen.txt");
+        let edit = |heading: &str, script: &str| {
+            let script = format!("cp \"$1\" '{}'; {script}", seen.display());
+            rung::edit_with(&fx.work, heading, &["sh", "-c", &script, "sh"])
+        };
+        let before = description(&fx.work, "@--");
+        edit("feat: one rung", "true").expect("unchanged");
+        let shown = fs::read_to_string(&seen).expect("what the editor saw");
+        assert!(
+            shown.starts_with("feat: one rung\n\nFirst.\n\nJJ: ")
+                && !shown.contains("ochid:")
+                && !shown.contains("#####"),
+            "{shown}"
+        );
+        edit("feat: one rung", ": >\"$1\"").expect("emptied");
+        assert_eq!(description(&fx.work, "@--"), before);
+
+        edit(
+            "feat: one rung",
+            "printf 'feat: t\\n\\nNew.\\n\\nJJ: no\\n' >\"$1\"",
+        )
+        .expect("edited");
+        for (repo, rev) in [(&fx.work, "@--"), (&fx.bot, agent.as_str())] {
+            let desc = description(repo, rev);
+            assert!(
+                desc.starts_with("feat: t\n\nNew.\n\nSee details in TODO.md:\n##### feat: t\n")
+                    && desc.contains("\nochid: "),
+                "{desc}"
+            );
+        }
+
+        let err = edit("feat: t", "printf 'feat: t\\n' >\"$1\"").unwrap_err();
+        assert!(err.contains("body is blank"), "{err}");
+        let kept = err.rsplit(' ').next().expect("a path");
+        assert_eq!(fs::read_to_string(kept).expect("kept"), "feat: t\n");
+        fs::remove_file(kept).expect("delete");
+        edit("(closing)", "sed -i 's/^feat: a cycle/docs: the/' \"$1\"").expect("no commit yet");
+        run(&fx.work, &["ladder"]).expect("the ladder fits");
+        assert!(ladder_lines(&fx.work)[3].contains("[docs: the (closing)]"));
     }
 
     /// The heading is found by a piece of its title, an exact match

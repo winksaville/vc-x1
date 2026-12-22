@@ -665,12 +665,12 @@ three things, and it pays to know which is which.
   `cargo clippy`, which `cargo xtask validate full` runs.
 - **An exception is an attribute.** Clippy has no way to list permitted sites, so the only grant
   is `#[allow(clippy::disallowed_methods)]` on the call itself, with a comment naming the entry
-  it claims. Ten sites carry one today.
-- **The register is prose.** The numbered comment at the top of `clippy.toml` names the five
+  it claims.
+- **The register is prose.** The numbered comment at the top of `clippy.toml` names the
   kinds of spawn that are permitted and why: the `jj -V` version probe, init's
-  `gh` calls, the test helpers and the CLI tests' launcher, validate and build running the
-  configured commands, and sync's remote look, `git ls-remote` and a `git fetch` that moves no ref. The
-  last is the one spawn of `git`, and is temporary: jj-lib has no query for the commits a
+  `gh` calls, the test helpers and the CLI tests' launcher, the config's version bump, the user's
+  editor, and sync's remote look, `git ls-remote` and a `git fetch` that moves no ref. The
+  remote look is the one spawn of `git`, and is temporary: jj-lib has no query for the commits a
   remote's bookmarks are on, and the entry closes when it offers one. Nothing checks the
   register against the attributes. A site with an attribute and no
   entry passes the build and is a review finding.

@@ -200,6 +200,53 @@ struct Partner {
     pushed: bool,
 }
 
+/// What the user edits: the heading's title, and its commit's body, `None`
+/// when there is no commit.
+pub struct Shown {
+    pub title: String,
+    pub body: Option<String>,
+}
+
+/// The title and the body the heading has. A commit that may not be
+/// rewritten is refused here, before the user edits its text.
+pub fn shown(d: &Describe) -> Result<Shown, Box<dyn std::error::Error>> {
+    let label = d.label;
+    let work = d.running.work.as_path();
+    let title = match &d.heading {
+        Heading::Rung(title) => title.clone(),
+        Heading::Cycle => {
+            return Ok(Shown {
+                title: super::running_title(work, label)?,
+                body: None,
+            });
+        }
+    };
+    let cbm = super::cycle_bookmark(&d.running, label)?;
+    let body = commit_of(work, &cbm, &title, label)?.map(|(_, desc)| Parts::of(&desc).body);
+    Ok(Shown { title, body })
+}
+
+/// The cycle's commit titled `title`, its id and its description. `None`
+/// when it is not made yet. It is refused when a remote bookmark other
+/// than the cycle's reaches it or a commit above it, since a rewrite
+/// changes them all.
+fn commit_of(
+    work: &Path,
+    cbm: &str,
+    title: &str,
+    label: &str,
+) -> Result<Option<(String, String)>, Box<dyn std::error::Error>> {
+    for cid in commits(work, cbm)? {
+        let desc = crate::jj::desc_of(work, &cid)?;
+        if Parts::of(&desc).title == title {
+            let above = format!("{cid}::bookmarks(exact:\"{cbm}\")");
+            super::squash::refuse_published(work, &above, cbm, label)?;
+            return Ok(Some((cid, desc)));
+        }
+    }
+    Ok(None)
+}
+
 /// Change the heading, every check made before a file is written, a
 /// commit re-described, or the bookmark renamed.
 pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::error::Error>> {
@@ -610,8 +657,7 @@ fn commits(work: &Path, cbm: &str) -> Result<Vec<String>, Box<dyn std::error::Er
 /// have. `None` when the commit is not made yet.
 ///
 /// Refused when the cycle's first commit is not the opening its heading
-/// names, and when a remote bookmark other than the cycle's reaches the
-/// commit or one above it, since a rewrite changes them all.
+/// names, and as [`commit_of`] refuses.
 fn plan_subject(
     d: &Describe,
     renames: &[Rename],
@@ -625,16 +671,9 @@ fn plan_subject(
         Heading::Cycle => &ends.opening,
         Heading::Rung(title) => title,
     };
-    let cids = commits(work, cbm)?;
-    let mut found = None;
-    for cid in &cids {
-        let desc = crate::jj::desc_of(work, cid)?;
-        if Parts::of(&desc).title == *was {
-            found = Some((cid.clone(), desc));
-            break;
-        }
-    }
-    if d.heading == Heading::Cycle && found.as_ref().map(|(cid, _)| cid) != cids.first() {
+    let found = commit_of(work, cbm, was, label)?;
+    let first = commits(work, cbm)?.into_iter().next();
+    if d.heading == Heading::Cycle && found.as_ref().map(|(cid, _)| cid) != first.as_ref() {
         return Err(format!(
             "{label}: the branch's first commit is not the opening '{was}', so there is no \
              opening to re-describe"
@@ -644,8 +683,6 @@ fn plan_subject(
     let Some((cid, desc)) = found else {
         return Ok(None);
     };
-    let above = format!("{cid}::bookmarks(exact:\"{cbm}\")");
-    super::squash::refuse_published(work, &above, cbm, label)?;
     let old = Parts::of(&desc);
     let title = renames
         .iter()

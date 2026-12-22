@@ -13,7 +13,8 @@
 //!   fold the same way until it is pushed or landed.
 //! - `describe` changes any rung's title, body, or both. The heading, the
 //!   references to it, and its commit's pair change together, by
-//!   [`super::describe`].
+//!   [`super::describe`]. With neither given, the user's editor opens on
+//!   both.
 //!
 //! A single-step is the plan, one rung, and `cycle close --squash`, so
 //! a rung is always a ladder's.
@@ -40,6 +41,7 @@ use super::{
     cycle_bookmark, describe, land_checks, land_closed, publish_scope, record, rung_params,
 };
 use crate::context::Context;
+use crate::editor::Editor;
 use crate::jj;
 use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{RepoScope, Scope, Side, repo_scope_parser};
@@ -157,6 +159,13 @@ pub enum RungCommand {
         long_about = "Change the title, the body, or both, of any rung of the cycle in\n\
         progress, the opening and the closing among them. What is left out\n\
         is kept. It also renames the cycle itself.\n\n\
+        With neither --title nor --body, your editor opens on the title and\n\
+        the body, as `jj desc` opens it, by $JJ_EDITOR, jj's `ui.editor`,\n\
+        $VISUAL, or $EDITOR. The pointer and the trailers are not in the\n\
+        text. Text saved unchanged, or empty, changes nothing, and text that\n\
+        is refused is kept in a file that the refusal names. With no\n\
+        terminal, or with --dry-run, no editor opens:\n\
+        \x20 vc-x1 rung describe\n\n\
         With --title these change together:\n\
         \x20 - the heading in TODO.md\n\
         \x20 - every anchor and bold reference to it in TODO.md and zTOC.md,\n\
@@ -389,9 +398,6 @@ impl TryFrom<&RungArgs> for RungParams {
             }
             RungCommand::Describe(d) => {
                 let label = "rung describe";
-                if d.title.is_none() && d.body.is_empty() {
-                    return Err(format!("{label}: give --title, --body, or both"));
-                }
                 let body = crate::desc_helpers::read_bodies(&d.body, label)?;
                 let (running, agent) = d.at.running()?;
                 let (work_side, agent_side, agent) =
@@ -489,7 +495,13 @@ impl SubcommandRunner for RungArgs {
                     heading: selected(&change.running, select)?,
                     ..(**change).clone()
                 };
-                describe::describe(ctx, &change)
+                if change.title.is_some() || change.body.is_some() {
+                    return describe::describe(ctx, &change);
+                }
+                refuse_editor(change.running.dry_run, crate::common::is_stdin_tty())?;
+                let settings = &ctx.session(&change.running.work)?.settings;
+                let editor = Editor::of(settings, |name| std::env::var(name).ok())?;
+                describe_edited(ctx, &change, &editor)
             }
         }
     }
@@ -520,6 +532,112 @@ fn state(r: &Running, act: &str) -> Result<State, Box<dyn std::error::Error>> {
         commits,
         current,
     })
+}
+
+/// Refuse to open an editor where it cannot be used: with no terminal,
+/// where it may never end, and in a dry run, whose edited text would be
+/// lost.
+fn refuse_editor(dry_run: bool, tty: bool) -> Result<(), String> {
+    let why = match (dry_run, tty) {
+        (true, _) => "--dry-run changes nothing, so it opens no editor",
+        (false, false) => "stdin is no terminal, so no editor is opened",
+        (false, true) => return Ok(()),
+    };
+    Err(format!(
+        "rung describe: {why}: give --title, --body, or both"
+    ))
+}
+
+/// The lines under the text that the user edits. jj's marker begins each,
+/// so an editor that knows a jj description colors them as comments.
+const EDIT_HELP: &str = "JJ: The first line is the title, and the rest is the body.\n\
+    JJ: vc-x1 writes the pointer to TODO.md and the trailers itself.\n\
+    JJ: Save it unchanged, or empty, to change nothing. Lines starting with\n\
+    JJ: \"JJ:\" are removed.\n";
+
+/// `rung describe` with neither --title nor --body: open `editor` on both,
+/// and change what the user changed. The text is kept in its file when
+/// the change is refused.
+fn describe_edited(
+    ctx: &mut Context,
+    d: &describe::Describe,
+    editor: &Editor,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let label = d.label;
+    let shown = describe::shown(d)?;
+    let old_body = shown.body.unwrap_or_default(); // OK: a heading with no commit has no body
+    let text = match old_body.is_empty() {
+        true => format!("{}\n\n{EDIT_HELP}", shown.title),
+        false => format!("{}\n\n{old_body}\n\n{EDIT_HELP}", shown.title),
+    };
+    let edited = editor.edit(&text).map_err(|e| format!("{label}: {e}"))?;
+    let (title, body) = read_edited(&edited.text);
+    let forget = || {
+        if let Err(e) = std::fs::remove_file(&edited.file) {
+            log::warn!("{label}: {} was not deleted: {e}", edited.file.display());
+        }
+    };
+    if title.is_empty() || (title == shown.title && body == old_body) {
+        forget();
+        info!(
+            "{label}: the text is {}, so nothing is changed",
+            if title.is_empty() {
+                "empty"
+            } else {
+                "as it was"
+            }
+        );
+        return Ok(());
+    }
+    let change = describe::Describe {
+        title: (title != shown.title).then_some(title),
+        body: (body != old_body).then(|| crate::desc_helpers::wrap_body(&body)),
+        ..d.clone()
+    };
+    describe::describe(ctx, &change)
+        .map_err(|e| format!("{e}\nThe edited text is in {}", edited.file.display()))?;
+    forget();
+    Ok(())
+}
+
+/// Run `rung describe HEADING` in `repo` with the command `words` as the
+/// user's editor.
+#[cfg(test)]
+pub(super) fn edit_with(repo: &Path, heading: &str, words: &[&str]) -> Result<(), String> {
+    use clap::Parser;
+    let repo = repo.to_str().expect("a utf-8 path");
+    let cli = crate::Cli::try_parse_from(["vc-x1", "rung", "describe", heading, "-R", repo])
+        .map_err(|e| e.to_string())?;
+    let Some(crate::Commands::Rung(args)) = cli.command else {
+        panic!("expected Rung");
+    };
+    let RungParams::Describe { select, change } = RungParams::try_from(&args)? else {
+        panic!("expected rung describe");
+    };
+    let run = || -> Result<(), Box<dyn std::error::Error>> {
+        let change = describe::Describe {
+            heading: selected(&change.running, &select)?,
+            ..*change
+        };
+        let mut ctx = crate::test_helpers::test_ctx();
+        describe_edited(&mut ctx, &change, &Editor::from_words(words)?)
+    };
+    run().map_err(|e| e.to_string())
+}
+
+/// The title and the body in the text the user edited.
+fn read_edited(text: &str) -> (String, String) {
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim_end)
+        .filter(|l| !l.starts_with("JJ:"))
+        .collect();
+    let text = lines.join("\n");
+    let (title, body) = match text.trim().split_once('\n') {
+        Some((title, body)) => (title, body.trim()),
+        None => (text.trim(), ""),
+    };
+    (title.trim_end().to_string(), body.to_string())
 }
 
 /// The heading `rung describe` changes, found as `select` says.
@@ -1195,6 +1313,17 @@ pub(super) fn bump(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The editor opens at a terminal alone, and never in a dry run, and
+    /// the refusal names the options that need none.
+    #[test]
+    fn an_editor_needs_a_terminal() {
+        assert_eq!(refuse_editor(false, true), Ok(()));
+        for (dry_run, tty) in [(false, false), (true, true), (true, false)] {
+            let err = refuse_editor(dry_run, tty).unwrap_err();
+            assert!(err.contains("give --title, --body, or both"), "{err}");
+        }
+    }
 
     /// The command is split at whitespace and `{ver}` filled, and a
     /// config without `bump`, or one with no `{ver}`, is refused.

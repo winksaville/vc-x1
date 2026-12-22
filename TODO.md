@@ -178,6 +178,13 @@ record and the trailers are the tool's, and are kept.
 With neither `--title` nor `--body`, vc-x1 opens the user's editor on the title and the body of the
 rung, and writes what is saved as the two options would. The spawn gets its entry in the register.
 
+* The editor code is a module of its own, `src/editor.rs`, for the Todo entry that wants it outside
+  a cycle. It reads each form of `ui.editor` that jj reads.
+* For the cycle's own heading, and for a rung with no commit, the text is the title alone.
+* A commit that may not be rewritten is refused before the editor opens, so nobody edits a text
+  that cannot be used.
+* `--dry-run` opens no editor, since the edited text would be lost.
+
 ##### feat: cycle retitle is removed
 
 `rung describe` does all that `cycle retitle` did, so the command goes, with its help and its
