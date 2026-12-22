@@ -30,6 +30,7 @@ mod logging;
 mod lookup;
 mod md_fence;
 mod merge;
+mod node;
 mod open;
 mod options_flags;
 mod pair;

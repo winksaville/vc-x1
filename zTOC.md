@@ -6,8 +6,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 - 0 (done) [feat: cleanups before agent-files v0.3.4 (opening)](TODO.md#feat-cleanups-before-agent-files-v034-opening)
 - 1 (done) [feat: cycle plan start opens an editor](TODO.md#feat-cycle-plan-start-opens-an-editor)
-- 2 (current) [feat: check desc starts at the newest commit](TODO.md#feat-check-desc-starts-at-the-newest-commit)
-- [feat: list marks @ and names its columns](TODO.md#feat-list-marks--and-names-its-columns)
+- 2 (done) [feat: check desc starts at the newest commit](TODO.md#feat-check-desc-starts-at-the-newest-commit)
+- 3 (current) [feat: list marks @ and names its columns](TODO.md#feat-list-marks--and-names-its-columns)
 - [fix: messages name the node, not its state](TODO.md#fix-messages-name-the-node-not-its-state)
 - [feat: cleanups before agent-files v0.3.4 (closing)](TODO.md#feat-cleanups-before-agent-files-v034-closing)
 

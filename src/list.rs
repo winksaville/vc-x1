@@ -1,5 +1,6 @@
 //! `list` subcommand: list commits in a jj repo, one per line:
-//! changeID + ochid (padded) + bookmarks + title, the line of `@` bolded.
+//! its symbol + changeID + ochid (padded) + bookmarks + title, the line
+//! of `@` bolded, under a line that names the columns.
 //!
 //! - `ListArgs`: clap surface, and flattens
 //!   `options_flags::common_args::CommonArgs` plus a `-w`/`--width`
@@ -7,14 +8,15 @@
 //! - `ListParams`: clap-free, and embeds `common::CommonParams` + `width`.
 //!   Built via `TryFrom<&ListArgs>` at the binary edge.
 //! - `list(&Context, &ListParams)`: the op, `for_each_repo` +
-//!   `format_commit_with_ochid`.
+//!   `format_commit_with_ochid`, the symbol from `node`.
 
 use clap::Args;
 use jj_lib::repo::Repo;
 use log::{debug, info, trace, warn};
 
-use crate::common::{self, CommonParams};
+use crate::common::{self, CommonParams, Header};
 use crate::context::Context;
+use crate::node::Nodes;
 use crate::options_flags::common_args::CommonArgs;
 use crate::subcommand::SubcommandRunner;
 
@@ -68,7 +70,13 @@ impl SubcommandRunner for ListArgs {
     }
 }
 
-/// List commits in the resolved range with the ochid column.
+/// The line that names the columns, the ochid column `width` wide.
+fn columns(width: usize) -> String {
+    format!("  {:<12}  {:<width$}  TITLE", "CHANGEID", "OCHID")
+}
+
+/// List commits in the resolved range with the ochid column. `-L`, no
+/// label, drops the line that names the columns too, for a script.
 ///
 /// `_ctx` is unused (list has no user-config or `--log` consumer).
 /// It's present for the uniform subcommand-layer signature.
@@ -79,18 +87,23 @@ pub fn list(_ctx: &Context, params: &ListParams) -> Result<(), Box<dyn std::erro
 
     common::for_each_repo(&c.repos, &c.header, |workspace, repo| {
         let ids = common::revset_ids(workspace, repo, &c.revset, c.limit)?;
-        let at = common::working_copy_id(workspace, repo);
         debug!("list: {} commits", ids.len());
 
         if ids.is_empty() {
             warn!("list: the revset '{}' has no commits", c.revset);
+            return Ok(());
+        }
+        let nodes = Nodes::of(workspace, repo, &c.revset)?;
+        if matches!(c.header, Header::Label(_)) {
+            info!("{}", columns(params.width));
         }
 
         for commit_id in &ids {
             let commit = repo.store().get_commit(commit_id)?;
             let bookmarks = common::format_bookmarks_at(repo, commit_id);
             let line = common::format_commit_with_ochid(&commit, params.width, &bookmarks);
-            if at.as_ref() == Some(commit_id) {
+            let line = format!("{} {line}", nodes.symbol(commit_id));
+            if nodes.is_at(commit_id) {
                 info!("{}", common::bold(&line));
             } else {
                 info!("{line}");
@@ -165,6 +178,12 @@ mod tests {
     #[test]
     fn positionals_are_errors() {
         assert!(Cli::try_parse_from(["vc-x1", "list", "main..@", "5"]).is_err());
+    }
+
+    /// The names start where their columns do.
+    #[test]
+    fn the_columns_are_named_where_they_start() {
+        assert_eq!(super::columns(14), "  CHANGEID      OCHID           TITLE");
     }
 
     #[test]

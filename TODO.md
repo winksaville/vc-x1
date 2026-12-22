@@ -124,6 +124,10 @@ does](#vc-x1-list-shows-the-graph-as-jj-log-does), and this is the part that nee
   desc` prints its own, and `-L`, which drops the label of a repo, drops it for a script.
 - The symbols are made by code that `check desc` and the graph can use too.
 
+* The symbols are in `src/node.rs`, which asks jj once for a whole revset.
+* An empty revset names no columns, only its warning.
+* A conflicted commit is `○` or `◆`, although `jj log` has `×` for one. The graph's cycle may add it.
+
 ##### fix: messages name the node, not its state
 
 jj has no "committed" state: `@` and `@-` are nodes alike, and neither is safer until it is pushed

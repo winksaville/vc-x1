@@ -438,6 +438,10 @@ handed to jj as written, and `-n`/`--commits` is the most commits taken. What is
 scanned, is the revset's commits in jj's order, the newest first, as `jj log --no-graph -r` prints
 them. `list`, `show`, and `desc` print the line of `@` in bold.
 
+`list` begins each line with jj's own symbol, `@` for the work `@`, `◆` for a commit jj holds
+immutable, and `○` for any other. Its first line names the columns, and `-L` drops that line for a
+script.
+
 ```
 vc-x1 list                     # @ and all its ancestors, the default `::@`
 vc-x1 list -n 5                # @ and 4 ancestors, the first 5 of `::@`
@@ -520,14 +524,16 @@ zzpksklxyrnw
 
 $ vc-x1 list -n 3 -s work,agent
 === . ===
-kwoyvposvsmv eae175c3c1b5 (no description set)
-pqxtxxpnsmot b0c46930a640 Reorganize notes (0.19.1)
-ssokyszzwsxw eeb15bc6d839 Unify .. notation and CLI (0.19.0)
+  CHANGEID      OCHID                  TITLE
+@ kwoyvposvsmv                         (no description set)
+○ pqxtxxpnsmot  tzupykyyvnrp           Reorganize notes (0.19.1)
+◆ ssokyszzwsxw  slmkmroqtqtp           Unify .. notation and CLI (0.19.0)
 
 === .claude ===
-zzpksklxyrnw 2388185e42ee (no description set)
-tzupykyyvnrp 81ce22e34d41 Reorganize notes (0.19.1)
-slmkmroqtqtp 1c33ccaa567d Unify .. notation and CLI (0.19.0)
+  CHANGEID      OCHID                  TITLE
+@ zzpksklxyrnw                         (no description set)
+○ tzupykyyvnrp  pqxtxxpnsmot           Reorganize notes (0.19.1)
+◆ slmkmroqtqtp  ssokyszzwsxw           Unify .. notation and CLI (0.19.0)
 
 $ vc-x1 desc -r @- -s work,agent
 === . ===

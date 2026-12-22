@@ -81,7 +81,7 @@ pub struct CommonArgs {
     )]
     pub label: String,
 
-    /// Suppress label between repos
+    /// Suppress label between repos, and `list`'s column names
     #[arg(short = 'L', long = "no-label")]
     pub no_label: bool,
 }

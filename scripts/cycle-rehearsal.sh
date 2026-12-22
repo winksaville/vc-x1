@@ -319,6 +319,11 @@ Solution: how."
 check "main has not moved" "$(cid main)" "$base"
 check "check desc starts at the newest commit, a line each, its note in it" \
     "$("$VC" check desc -s w -n 2 | grep -c '^ok .*\[note: agent commit [k-z]* is not pushed\]$')" "2"
+check "list marks @ and the commits below it, under its columns" \
+    "$("$VC" list -s w -n 2 | sed 's/\x1b\[[0-9;]*m//g' | sed -n '/CHANGEID/,$p' | cut -c1)" \
+    " 
+@
+○"
 # A bare push offers the cycle's bookmark, new on origin and below the
 # working copy, and the agent-repo's `main`, and `--yes` answers its one
 # question, there being no terminal here to ask at.
