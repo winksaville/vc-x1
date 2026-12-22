@@ -337,6 +337,13 @@ without knowing the work.
 commit` make it a phase of its own, since starting the opening by `rung next` treated the plan as a
 work rung, marking it `(current)` while it was deliberated.
 
+**The work `@` is described from the start** (wink, 2026-12-22) because `jj st` said "(no
+description set)" through a whole rung, so nothing on the change said which rung it was, and the
+title was found in `TODO.md` alone. The agent `@` gets a copy so that the two repos read the same.
+No commit reads the copy, since `squash-push` folds the agent `@` away and the copy with it. The
+trailers wait for the commit for the same reason: a trailer that names an `@` folded away is a
+broken link.
+
 ### The per-rung flow
 
 **Validate at every commit, doc-only ones included**, because step 2 changed the version, and
@@ -472,9 +479,10 @@ commit by construction.
 
 **One description per pair** (wink + agent, 2026-12-20) because a pair is one step seen from two
 repos, and a reader who follows an `ochid:` expects to arrive at the commit they left. It was the
-practice, made by `rung commit -s b`, and unwritten until `cycle retitle --force`, a flag since
-removed, was found to re-describe the work commit alone. It holds for a one-to-one pair only: where one agent commit
-covers several work commits, or the reverse, there is no one description to share.
+practice, made by `rung commit -s b`, and unwritten until `cycle retitle --force`, a command since
+replaced by `rung describe`, was found to re-describe the work commit alone. It holds for a
+one-to-one pair only: where one agent commit covers several work commits, or the reverse, there is
+no one description to share.
 
 **The pointer is the heading's own line** (wink, 2026-11-18, from zc-ring-x1) because `TODO.md`
 is long, and a line number goes stale at its next edit and an anchor gains a suffix when a heading
@@ -600,6 +608,12 @@ Each close-out step exists because a close-out once went wrong without it.
   and `--force` was a mode and got past no refusal. A cycle's commits are a draft until its
   Land, a retitle is undone by another, and the forced push that follows is asked about, so
   the push is the guard. A rung's title is still its heading's.
+- Any rung is described, not the cycle alone (wink, 2026-12-21) because `cycle retitle` renamed the
+  opening and the closing and nothing else, and a rung's title or body is as often the wrong one.
+  It is for a cycle in progress alone: a draft has few readers and no promise to them, and a commit
+  that has landed is history that others may hold.
+- A title on the work `@` that is not its heading's is refused (wink, 2026-12-22) because neither is
+  known to be the right one, and taking either in silence drops what the user wrote in the other.
 - The continuation notes are filed or kept before the reset (2026-09-05) because two acquaints in
   a row found bullets whose facts had no other home, a host's clock episode among them, and the
   rule as written told the reader to destroy the only copy.

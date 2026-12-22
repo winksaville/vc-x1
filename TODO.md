@@ -278,6 +278,16 @@ set will name a command that 0.87.10 does not have.
   the text of a description is always `--title` and `--body`. That also answers the Todo that asks
   whether `commit --title --body` stays two flags, so that question goes.
 
+* A new passage under Commit description in `AGENTS.md` says that the work `@` has the rung's
+  description from its start, that a commit takes both parts from it, and that a title unlike its
+  heading is refused.
+* `jj.md` says what the cycle's two bookmarks on the work `@` mean, and that `rung describe` is the
+  way to re-describe a commit of a cycle in progress.
+* In the rules list of `AGENTS.md`, the bullet of one description per pair stood in the middle of
+  the one before it. Each is whole again.
+* The cleanups entry gets the `check desc` note on the commit's own line, and a rung for `list`.
+* The least `vc-x1` that the set names is still 0.87.5, and the proposal's cycle raises it.
+
 ##### feat: change any rung's description (closing)
 
 Closing out the cycle.
@@ -345,10 +355,10 @@ Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
 ### feat: cleanups before agent-files v0.3.4
 
-Testing **feat: change any rung's description** turned up three changes that v0.3.4 should have and
+Testing **feat: change any rung's description** turned up four changes that v0.3.4 should have and
 that are not about a description (wink, 2026-12-22). They are one short cycle, run before the
 proposal, each a rung of it. The list is closed: what else testing turns up goes after v0.3.4, but
-for a fault in what these three change.
+for a fault in what these four change.
 
 #### feat: cycle plan start opens an editor
 
@@ -372,9 +382,23 @@ and that one has no trailer yet (wink, 2026-12-22).
 
 - With no `-r` they scan `::@-`, and `-n` is 1, so `-n 10` is the newest ten.
 - With `-r` and no `-n` every commit of the revset is scanned, as now.
+- A commit is one line (wink, 2026-12-22). What a `note` line says goes at the end of the commit's
+  own line, in brackets as `[match: ...]` is: `[note: agent commit <id> is not pushed]`.
 - `fix-desc --add-missing` writes the old form, `ochid: /.claude/<id>`, and `check desc` suggests it.
   Both give what a commit gets, an `orepo:` line and a bare id. See also
   [validate-desc and fix-desc read every ochid trailer](#validate-desc-and-fix-desc-read-every-ochid-trailer).
+
+#### feat: list marks @ and names its columns
+
+`vc-x1 list` does not say which line is `@`, so a commit made by hand and the work itself look alike
+(wink, 2026-12-22). The graph is a later cycle, [vc-x1 list shows the graph as jj log
+does](#vc-x1-list-shows-the-graph-as-jj-log-does), and this is the part that needs no new library:
+
+- Each line starts with jj's own symbol: `@`, `◆` for a commit jj holds immutable, and `○` for any
+  other.
+- A first line names the columns, `CHANGEID OCHID TITLE`. To settle: whether it is printed when the
+  output is no terminal, since a script that reads `list` gets one more line.
+- The symbols are made by code that `check desc` and the graph can use too.
 
 #### fix: messages name the node, not its state
 
@@ -395,9 +419,9 @@ different things, so a reader cannot tell which one is meant.
 This cycle proposes every change made to the agent-files since `v0.3.3`. Each adopter takes the
 changes in a cycle of its own, **chore(agent-files): adopt v0.3.4**.
 
-- It starts when the cycles before it have landed on `main`. They are this one in progress and
-  the two entries above, in that order: the marker, then `rung describe`. This is wink's order of
-  2026-12-21, short so that the proposal is soon.
+- It starts when the cycles before it have landed on `main`: **feat: change any rung's
+  description**, and then the entry above, the cleanups. This is wink's order of 2026-12-22, short
+  so that the proposal is soon.
 - Every entry below this one comes after the proposal. Three of them change an agent-file, so
   the proposed set goes without them:
   - `code.md` states the flag rule, and `cycle close --squash` still breaks it.
@@ -406,8 +430,9 @@ changes in a cycle of its own, **chore(agent-files): adopt v0.3.4**.
 - The number is not bumped, because `v0.3.4` was never proposed. The opening checks that no
   adopter took the set under that number.
 - Install release comes first, because the set names the `vc-x1` that holds these cycles.
-- Raise the minimum `vc-x1` the set names from 0.87.5 to 0.87.10, in `AGENTS.md` under Acquaint and
-  in `CONTRIBUTING.md`. The set now describes a cycle's two bookmarks, and an older `vc-x1` makes
+- Raise the minimum `vc-x1` the set names from 0.87.5 to 0.87.11, in `AGENTS.md` under Acquaint and
+  in `CONTRIBUTING.md`. The set names `rung describe` and `cycle plan start --title`, which 0.87.10
+  does not have. It also describes a cycle's two bookmarks, and a `vc-x1` older than 0.87.10 makes
   one of them and leaves the opening out of its count.
 - Each adopter also updates its config in the same visit. The proposal's message carries the
   steps.
@@ -875,11 +900,11 @@ misses on GitHub. It must work in Zed (wink, 2026-12-09).
   So the two differ over `--` alone, and one hyphen is safe. We think Zed's markdown parser reads
   `--` as a dash, smart punctuation, and the dash is dropped from the anchor as punctuation is,
   untested for `---` and for a `--` inside backticks.
-- `cycle plan start`, `cycle retitle`, and `cycle ladder` warn of, or refuse, a title or rung
+- `cycle plan start`, `rung describe`, and `cycle ladder` warn of, or refuse, a title or rung
   heading that holds `--`, naming the word.
 - `check markdown` skips every cross-file link, the ladder's 8 among them, so a ladder link that
   misses is never found. It checks them.
-- `cycle ladder` and `cycle retitle` refuse a ladder line whose anchor was edited by hand, "a
+- `cycle ladder` and `rung describe` refuse a ladder line whose anchor was edited by hand, "a
   rung's grammar does not fit", and the way on is to put the line back. The refusal says so.
 - Decide whether titles avoiding `--` is enough, a rule in `agent-data/prose.md`, or the anchor's
   form is the config's to choose.
@@ -1036,9 +1061,8 @@ commands: `desc`, `check desc`, and `fix-desc`.
     today.
   - What `squash-push` becomes, its name two verbs.
   - What a bare `desc` does, a command with no verb today.
-  - `commit --title --body`, kept two flags, looked at again, positionals if practical, and an
-    optional value's form, `check todo` taking its file as `--file` and `check markdown` its paths
-    as positionals since **fix: check markdown reads the tracked files**.
+  - An optional value's form, `check todo` taking its file as `--file` and `check markdown` its
+    paths as positionals since **fix: check markdown reads the tracked files**.
 - An old name goes outright, a typed one getting clap's error, the rule since **chore:
   retirements, help, and code spans**.
 - Every doc naming one changes with it, among them `agent-data/cycle-model.md`, `agent-data/jj.md`,
@@ -1632,9 +1656,9 @@ before the close, by raw `jj` in each repo, a write the rules count as a vc-x1 g
 - A close that was draft-pushed makes the next push a forced one, asked about as any is.
 - [feat: a land is undone by one command](#feat-a-land-is-undone-by-one-command) is the same
   wish after the Land, and the two may be one command.
-- A closed cycle not yet landed cannot be retitled, since `cycle retitle` reads the cycle under
+- A closed cycle not yet landed cannot be retitled, since `rung describe` reads the cycle under
   `## In Progress` and a close moved it to `## Closed`. With this command it is undone,
-  retitled, and closed again. `retitle` taking a closed draft itself is the other way.
+  retitled, and closed again. `rung describe` taking a closed draft itself is the other way.
 
 ### feat: a land is undone by one command
 
