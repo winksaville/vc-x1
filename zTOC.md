@@ -4,14 +4,14 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [feat: a bookmark marks a cycle's opening (opening)](TODO.md#feat-a-bookmark-marks-a-cycles-opening-opening)
-- 1 (done) [feat: a cycle's commits are OBM::CBM](TODO.md#feat-a-cycles-commits-are-obmcbm)
-- 2 (done) [refactor: the pair replaces the searches for a cycle's bookmark](TODO.md#refactor-the-pair-replaces-the-searches-for-a-cycles-bookmark)
-- 3 (done) [feat: a cycle's two bookmarks are pushed, renamed, and deleted together](TODO.md#feat-a-cycles-two-bookmarks-are-pushed-renamed-and-deleted-together)
-- 4 (done) [feat: a bookend's suffix is a convention](TODO.md#feat-a-bookends-suffix-is-a-convention)
-- 5 (done) [test: the rehearsal parks work on a side branch mid-cycle](TODO.md#test-the-rehearsal-parks-work-on-a-side-branch-mid-cycle)
-- 6 (done) [docs: the agent-files name a cycle's two bookmarks](TODO.md#docs-the-agent-files-name-a-cycles-two-bookmarks)
-- 7 (done) [feat: a bookmark marks a cycle's opening (closing)](TODO.md#feat-a-bookmark-marks-a-cycles-opening-closing)
+- 0 (current) [feat: change any rung's description (opening)](TODO.md#feat-change-any-rungs-description-opening)
+- [fix: a title is replaced only where it is whole](TODO.md#fix-a-title-is-replaced-only-where-it-is-whole)
+- [feat: rung describe renames any heading](TODO.md#feat-rung-describe-renames-any-heading)
+- [feat: rung describe writes a commit's body](TODO.md#feat-rung-describe-writes-a-commits-body)
+- [feat: rung describe opens an editor](TODO.md#feat-rung-describe-opens-an-editor)
+- [feat: cycle retitle is removed](TODO.md#feat-cycle-retitle-is-removed)
+- [docs: the agent-files name rung describe](TODO.md#docs-the-agent-files-name-rung-describe)
+- [feat: change any rung's description (closing)](TODO.md#feat-change-any-rungs-description-closing)
 
 ## The TOC
 
