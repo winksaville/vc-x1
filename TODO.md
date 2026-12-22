@@ -157,6 +157,12 @@ for a rung.
 `rung describe HEADING --title TITLE` renames a rung, a bookend, or the cycle. This rung also has
 the rules for finding the heading: a piece of its title, `-r REV`, or the current rung.
 
+* The cycle's title is a piece of both default bookends' titles, so the cycle is named by its whole
+  title.
+* A bold reference that wraps onto a second line is renamed too. The new title is written on one
+  line, so a line of the record may need wrapping again by hand.
+* A rung that is started and not committed is renamed in the record, and keeps its marker.
+
 ##### feat: rung describe writes a commit's body
 
 `--body` replaces the body of the heading's commit and of its agent partner. The pointer to the

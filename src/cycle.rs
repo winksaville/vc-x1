@@ -818,20 +818,20 @@ fn publish_scope(
     Ok(commit_scope(Some(&scope), agent, label)?.map(|(a, _)| a))
 }
 
-/// The sides `cycle retitle` writes, by `-s`, its default
+/// The sides `rung describe` and `cycle retitle` write, by `-s`, its default
 /// [`stage_scope`]'s: whether the work repo is one, whether the agent
 /// repo is one, and the workspace's agent repo. Refused when it asks
 /// for a side the workspace does not have.
-fn retitle_scope(
+pub(crate) fn describe_scope(
     scope: Option<&RepoScope>,
     agent: Option<PathBuf>,
+    label: &str,
 ) -> Result<(bool, bool, Option<PathBuf>), String> {
-    let label = "cycle retitle";
     let scope = stage_scope(scope, agent.as_ref(), label);
     match (&scope, agent) {
         (RepoScope::Por, None) => Ok((true, false, None)),
         (RepoScope::Por, Some(_)) => Err(format!(
-            "{label} -s p: this is a dual workspace, whose opening is a pair: -s b, -s w, or -s a"
+            "{label} -s p: this is a dual workspace, whose commits are pairs: -s b, -s w, or -s a"
         )),
         (RepoScope::Sides(_), None) => Err(format!(
             "{label}: this is a plain repo, with no agent repo to pair with: -s p"
@@ -1117,7 +1117,8 @@ impl TryFrom<&CycleArgs> for CycleParams {
             }
             CycleCommand::Retitle(t) => {
                 let (running, agent) = t.at.running()?;
-                let (work_side, agent_side, agent) = retitle_scope(t.scope.as_ref(), agent)?;
+                let (work_side, agent_side, agent) =
+                    describe_scope(t.scope.as_ref(), agent, "cycle retitle")?;
                 Ok(CycleParams::Retitle(describe::Describe {
                     running,
                     heading: describe::Heading::Cycle,
@@ -4346,6 +4347,183 @@ mod tests {
             "- 1 (current) [feat: a rung renamed again](TODO.md#feat-a-rung-renamed-again)",
             "committed and under review"
         );
+    }
+
+    /// A ladder whose first rung's title is a piece of its second's, the
+    /// opening and both rungs committed and pushed, the record naming the
+    /// first rung in three places.
+    fn two_rungs(tag: &str) -> Fixture {
+        let fx = planned(tag);
+        let path = fx.work.join("TODO.md");
+        let todo = fs::read_to_string(&path).expect("read").replace(
+            "##### feat: a cycle (closing)",
+            "##### feat: one rung more\n\nAfter **feat: one\nrung**, [it](#feat-one-rung), not \
+             **feat: one rung more**.\n\n##### feat: a cycle (closing)",
+        );
+        fs::write(&path, todo).expect("write");
+        run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the opening");
+        for (file, body) in [("1.txt", "First."), ("2.txt", "As feat: one rung did.")] {
+            rung(&fx.work, &["next"]).expect("started");
+            fs::write(fx.work.join(file), "x\n").expect("write");
+            rung(&fx.work, &["commit", "-s", "b", "--body", body]).expect("committed");
+        }
+        run(&fx.work, &["push", "-s", "b"]).expect("pushed");
+        fx
+    }
+
+    /// The agent partner of the work commit `rev`.
+    fn partner_at(fx: &Fixture, rev: &str) -> String {
+        crate::desc_helpers::extract_ochids(&description(&fx.work, rev)).remove(0)
+    }
+
+    /// `rung describe --title` renames a committed rung below the tip:
+    /// the heading, its references, its ladder line, and both commits of
+    /// its pair. A rung whose title has the old one in it is as it was.
+    /// The next draft push is refused as a forced one.
+    #[test]
+    fn describe_renames_a_committed_rung() {
+        let fx = two_rungs("rung-describe-title");
+        let (first, second) = (partner_at(&fx, "@--"), partner_at(&fx, "@-"));
+        let kept = (description(&fx.work, "@-"), description(&fx.bot, &second));
+        rung(
+            &fx.work,
+            &["describe", "feat: one rung", "--title", "feat: first"],
+        )
+        .expect("renamed");
+        for (repo, rev) in [(&fx.work, "@--"), (&fx.bot, first.as_str())] {
+            let desc = description(repo, rev);
+            assert!(
+                desc.starts_with("feat: first\n\nFirst.\n")
+                    && desc.contains("TODO.md:\n##### feat: first\n")
+                    && desc.contains("\nochid: "),
+                "{desc}"
+            );
+        }
+        assert_eq!(
+            kept,
+            (description(&fx.work, "@-"), description(&fx.bot, &second)),
+            "the longer title's pair is kept, body and all"
+        );
+        let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        assert!(
+            todo.contains("##### feat: first\n")
+                && todo.contains("After\n**feat: first**, [it](#feat-first), not")
+                && todo.contains("##### feat: one rung more\n")
+                && todo.contains("**feat: one rung more**"),
+            "{todo}"
+        );
+        assert_eq!(
+            ladder_lines(&fx.work)[1..3],
+            [
+                "- 1 (done) [feat: first](TODO.md#feat-first)",
+                "- 2 (current) [feat: one rung more](TODO.md#feat-one-rung-more)"
+            ]
+        );
+        let err = run(&fx.work, &["push", "-s", "b"]).unwrap_err();
+        assert!(err.contains("would be forced"), "{err}");
+        run(&fx.work, &["close", "main"]).expect("the cycle still closes");
+        run(&fx.work, &["land", "main"]).expect("and lands");
+    }
+
+    /// The heading is found by a piece of its title, an exact match
+    /// first, by its commit, or as the current rung, and what names none
+    /// or several is refused, changing nothing.
+    #[test]
+    fn describe_finds_its_heading() {
+        let fx = two_rungs("rung-describe-find");
+        let before = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        for (args, says) in [
+            (&["one rung"][..], "feat: one rung\n  feat: one rung more"),
+            (&["a cycle"][..], "3 headings"),
+            (&["no such"][..], "no heading of the cycle has 'no such'"),
+            (&["-r", "main"][..], "not a commit of the cycle"),
+            (&["-r", "@--::@-"][..], "names 2 commits"),
+            (&["-r", "@"][..], "not a commit of the cycle"),
+            (
+                &["feat: one rung more", "-r", "@-"][..],
+                "cannot be used with",
+            ),
+            (&["rung more", "--rename-bookmark"][..], "is a rung"),
+        ] {
+            let mut all = vec!["describe"];
+            all.extend_from_slice(args);
+            all.extend_from_slice(&["--title", "feat: new"]);
+            let err = rung(&fx.work, &all).unwrap_err();
+            assert!(err.contains(says), "{args:?}: {err}");
+        }
+        assert_eq!(
+            fs::read_to_string(fx.work.join("TODO.md")).unwrap(),
+            before,
+            "nothing written"
+        );
+        let titles = || above_main(&fx.work);
+        rung(&fx.work, &["describe", "--title", "feat: now"]).expect("the current rung");
+        rung(
+            &fx.work,
+            &["describe", "-r", "@--", "--title", "feat: by rev"],
+        )
+        .expect("by commit");
+        rung(
+            &fx.work,
+            &["describe", "(open", "--title", "docs: the plan"],
+        )
+        .expect("by a piece");
+        assert_eq!(titles(), ["docs: the plan", "feat: by rev", "feat: now"]);
+        rung(
+            &fx.work,
+            &["describe", "feat: a cycle", "--title", "feat: b"],
+        )
+        .expect("the cycle");
+        assert_eq!(
+            titles(),
+            ["docs: the plan", "feat: by rev", "feat: now"],
+            "the opening has no suffix now, so it keeps its title"
+        );
+        let opening = description(&fx.work, "@---");
+        assert!(
+            opening.contains("Opens the cycle \"feat: b\".") && opening.contains("### feat: b\n"),
+            "{opening}"
+        );
+        let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        assert!(todo.contains("##### feat: b (closing)\n"), "{todo}");
+    }
+
+    /// A rung started and not committed is renamed in the record alone,
+    /// and keeps its marker.
+    #[test]
+    fn describe_renames_a_rung_not_committed() {
+        let fx = planned("rung-describe-started");
+        run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the opening");
+        rung(&fx.work, &["next"]).expect("started");
+        rung(&fx.work, &["describe", "--title", "feat: other"]).expect("renamed");
+        assert_eq!(
+            ladder_lines(&fx.work)[1],
+            "- 1 (current) [feat: other](TODO.md#feat-other)"
+        );
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (opening)");
+    }
+
+    /// One side alone is warned about by the command that ends it, and
+    /// that command, run as printed, gives the pair one description.
+    #[test]
+    fn describe_takes_a_side() {
+        let fx = two_rungs("rung-describe-side");
+        let agent = partner_at(&fx, "@-");
+        let d = |args: &[&str]| rung(&fx.work, args);
+        d(&["describe", "--title", "feat: w", "-s", "w"]).expect("the work side");
+        assert_eq!(title_of(&fx.bot, &agent), "feat: one rung more");
+        d(&["describe", "feat: w", "--title", "feat: w", "-s", "b"]).expect("both");
+        assert_eq!(title_of(&fx.bot, &agent), "feat: w");
+        d(&["describe", "--title", "feat: x", "-s", "a"]).expect("the agent side");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: w");
+        d(&["describe", "feat: w", "--title", "feat: x", "-s", "b"]).expect("both");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: x");
+        assert_eq!(
+            untrailered(&description(&fx.work, "@-")),
+            untrailered(&description(&fx.bot, &agent))
+        );
+        let err = d(&["describe", "--title", "feat: x"]).unwrap_err();
+        assert!(err.contains("titled 'feat: x' already"), "{err}");
     }
 
     /// `TODO.md` is the ladder's source: with the cycle's bookmark not

@@ -37,12 +37,11 @@ pub enum Heading {
     Cycle,
     /// A rung's, a `##### ` line, by its whole title. The opening and
     /// the closing are rungs too.
-    #[allow(dead_code)] // `rung describe`, the next rung, makes one
     Rung(String),
 }
 
 /// What to change, and where.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Describe {
     pub running: Running,
     pub heading: Heading,
@@ -217,6 +216,13 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
     };
     let renames = renames(d, &old, &new, &ends);
     refuse_clash(&todo, &renames, label)?;
+    if d.rename_bookmark.is_some() && d.heading != Heading::Cycle {
+        return Err(format!(
+            "{label} --rename-bookmark: the bookmarks are named for the cycle, and '{old}' is a \
+             rung: rename the cycle, '{cycle}'"
+        )
+        .into());
+    }
     if !d.work_side && d.rename_bookmark.is_some() {
         return Err(format!(
             "{label} -s a: the bookmark is the work repo's, and -s a writes the agent repo \
@@ -365,9 +371,11 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
         if !work_after.says_as(agent_after) {
             warn!(
                 "{label}: {dry}the pair's descriptions differ: the work commit is '{}' and its \
-                 agent partner {} is '{}'. `vc-x1 {label} \"{new}\" -s b` gives both the one \
-                 description",
-                work_after.title, p.chid, agent_after.title,
+                 agent partner {} is '{}'. `{}` gives both the one description",
+                work_after.title,
+                p.chid,
+                agent_after.title,
+                again(d, if d.work_side { &new } else { &old }, &new),
             );
         }
     }
@@ -455,6 +463,15 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
         );
     }
     Ok(())
+}
+
+/// The command that gives both sides of the pair the title `new`, the
+/// record's heading being `now`.
+fn again(d: &Describe, now: &str, new: &str) -> String {
+    match d.label {
+        "rung describe" => format!("vc-x1 {} \"{now}\" --title \"{new}\" -s b", d.label),
+        _ => format!("vc-x1 {} \"{new}\" -s b", d.label),
+    }
 }
 
 /// The headings that change: the one named, and with the cycle's own the

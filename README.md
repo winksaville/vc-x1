@@ -2494,6 +2494,8 @@ publishes in one invocation.
 - `vc-x1 rung commit`: its review commit, the rung kept `(current)`, and with no cycle in progress,
   `--title` a commit with no record on a bookmark of its own.
 - `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
+- `vc-x1 rung describe`: change the title of any rung, or of the cycle: its heading, every
+  reference to it, and both commits of its pair.
 
 A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit,
 so the build tested names it: a `cargo xtask` build's version carries `@-`'s commit id, which each
