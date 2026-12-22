@@ -168,6 +168,11 @@ the rules for finding the heading: a piece of its title, `-r REV`, or the curren
 `--body` replaces the body of the heading's commit and of its agent partner. The pointer to the
 record and the trailers are the tool's, and are kept.
 
+* The record's subsection is not the commit's body, so `--body` changes no file.
+* A body given with a pointer or trailers in it loses them, and the tool writes its own.
+* No commit is made under the cycle's own title in a ladder, so `--body` for it is refused, naming
+  the opening.
+
 ##### feat: rung describe opens an editor
 
 With neither `--title` nor `--body`, vc-x1 opens the user's editor on the title and the body of the

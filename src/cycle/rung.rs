@@ -11,8 +11,9 @@
 //!   `@-` is it, so the version built names the commit reviewed. A
 //!   closed draft's closing is a rung as the opening is, and takes a
 //!   fold the same way until it is pushed or landed.
-//! - `describe` changes any rung's title, the heading, the references to
-//!   it, and its commit's pair together, by [`super::describe`].
+//! - `describe` changes any rung's title, body, or both. The heading, the
+//!   references to it, and its commit's pair change together, by
+//!   [`super::describe`].
 //!
 //! A single-step is the plan, one rung, and `cycle close --squash`, so
 //! a rung is always a ladder's.
@@ -151,11 +152,12 @@ pub enum RungCommand {
     )]
     Squash(SquashArgs),
 
-    /// Change a rung's title: its heading, every reference to it, and its commit
+    /// Change a rung's title or body: its heading, the references to it, and its commit
     #[command(
-        long_about = "Change the title of any rung of the cycle in progress, the opening\n\
-        and the closing among them, or of the cycle itself. These change\n\
-        together:\n\
+        long_about = "Change the title, the body, or both, of any rung of the cycle in\n\
+        progress, the opening and the closing among them. What is left out\n\
+        is kept. It also renames the cycle itself.\n\n\
+        With --title these change together:\n\
         \x20 - the heading in TODO.md\n\
         \x20 - every anchor and bold reference to it in TODO.md and zTOC.md,\n\
         \x20   outside fenced code\n\
@@ -165,6 +167,12 @@ pub enum RungCommand {
         wins, and otherwise the piece must match one heading only. Or give\n\
         its commit, -r REV. With neither, it is the current rung:\n\
         \x20 vc-x1 rung describe \"one rung\" --title \"feat: a better name\"\n\n\
+        --body replaces the body of the rung's commit and of its agent\n\
+        partner, each --body a paragraph, or @PATH to read one from a file.\n\
+        The body is wrapped at 75 columns. The pointer to the rung's record\n\
+        and the trailers are vc-x1's, and are kept:\n\
+        \x20 vc-x1 rung describe -r @-- --body \"The problem.\" \\\n\
+        \x20   --body \"Solution: the fix.\"\n\n\
         To rename the cycle, give the cycle's whole title. The bookends that\n\
         have the default suffix, \" (opening)\" for one, follow it, and so does\n\
         the opening's body. --rename-bookmark renames the cycle's two\n\
@@ -182,7 +190,8 @@ pub enum RungCommand {
         re-described makes the next push a forced one, and the push asks.\n\n\
         Refused: no cycle in progress, a commit that a remote bookmark other\n\
         than the cycle's reaches, its history published, a title whose\n\
-        anchor another heading has, and a change that changes nothing.",
+        anchor another heading has, --body for a heading with no commit, and\n\
+        a change that changes nothing.",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
              An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
@@ -205,7 +214,12 @@ pub struct DescribeArgs {
 
     /// The new title, a Conventional Commit
     #[arg(long, value_name = "STR")]
-    pub title: String,
+    pub title: Option<String>,
+
+    /// Repeatable, a paragraph each or @PATH for a file: the commit's
+    /// new body
+    #[arg(long, value_name = "STR|@PATH")]
+    pub body: Vec<String>,
 
     /// With the cycle's own title, rename its two bookmarks too, to NAME
     /// or, bare, the new title's slug, locally
@@ -375,6 +389,10 @@ impl TryFrom<&RungArgs> for RungParams {
             }
             RungCommand::Describe(d) => {
                 let label = "rung describe";
+                if d.title.is_none() && d.body.is_empty() {
+                    return Err(format!("{label}: give --title, --body, or both"));
+                }
+                let body = crate::desc_helpers::read_bodies(&d.body, label)?;
                 let (running, agent) = d.at.running()?;
                 let (work_side, agent_side, agent) =
                     super::describe_scope(d.scope.as_ref(), agent, label)?;
@@ -391,6 +409,7 @@ impl TryFrom<&RungArgs> for RungParams {
                         running,
                         heading: describe::Heading::Cycle,
                         title: d.title.clone(),
+                        body,
                         rename_bookmark: d.rename_bookmark.clone(),
                         work_side,
                         agent_side,

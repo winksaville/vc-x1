@@ -1123,7 +1123,8 @@ impl TryFrom<&CycleArgs> for CycleParams {
                     running,
                     heading: describe::Heading::Cycle,
                     label: "cycle retitle",
-                    title: t.title.clone(),
+                    title: Some(t.title.clone()),
+                    body: None,
                     rename_bookmark: t.rename_bookmark.clone(),
                     work_side,
                     agent_side,
@@ -4423,6 +4424,88 @@ mod tests {
         assert!(err.contains("would be forced"), "{err}");
         run(&fx.work, &["close", "main"]).expect("the cycle still closes");
         run(&fx.work, &["land", "main"]).expect("and lands");
+    }
+
+    /// `rung describe --body` replaces the body of a commit below the tip
+    /// and of its agent partner, the title, the pointer, and the trailers
+    /// kept, and with `--title` changes both at once. It is refused where
+    /// there is no commit.
+    #[test]
+    fn describe_changes_a_body() {
+        let fx = two_rungs("rung-describe-body");
+        let agent = partner_at(&fx, "@--");
+        let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        let trailers = |repo: &Path, rev: &str| -> Vec<String> {
+            let desc = description(repo, rev);
+            desc.lines()
+                .filter(|l| l.starts_with("ochid:") || l.starts_with("orepo:"))
+                .map(String::from)
+                .collect()
+        };
+        let before = (trailers(&fx.work, "@--"), trailers(&fx.bot, &agent));
+        let d = |args: &[&str]| rung(&fx.work, args);
+        d(&[
+            "describe", "-r", "@--", "--body", "New why.", "--body", "New how.",
+        ])
+        .expect("bodied");
+        for (repo, rev) in [(&fx.work, "@--"), (&fx.bot, agent.as_str())] {
+            assert_eq!(
+                untrailered(&description(repo, rev)).trim_end(),
+                "feat: one rung\n\nNew why.\n\nNew how.\n\nSee details in TODO.md:\n##### feat: \
+                 one rung"
+            );
+        }
+        assert_eq!(
+            before,
+            (trailers(&fx.work, "@--"), trailers(&fx.bot, &agent))
+        );
+        assert_eq!(
+            fs::read_to_string(fx.work.join("TODO.md")).unwrap(),
+            todo,
+            "the record is kept"
+        );
+        assert!(description(&fx.work, "@-").contains("As feat: one rung did."));
+
+        d(&["describe", "-r", "@--", "--body", "Agent.", "-s", "a"]).expect("one side");
+        assert!(description(&fx.work, "@--").contains("New why."));
+        d(&[
+            "describe",
+            "feat: one rung",
+            "--body",
+            "Both.",
+            "--title",
+            "feat: t",
+        ])
+        .expect("both");
+        for (repo, rev) in [(&fx.work, "@--"), (&fx.bot, agent.as_str())] {
+            let desc = description(repo, rev);
+            assert!(
+                desc.starts_with("feat: t\n\nBoth.\n\nSee details in TODO.md:\n##### feat: t\n"),
+                "{desc}"
+            );
+        }
+
+        for (args, says) in [
+            (&["(closing)", "--body", "b"][..], "has no commit yet"),
+            (
+                &["feat: a cycle", "--body", "b"][..],
+                "the cycle's own title",
+            ),
+            (&["feat: t", "--body", " "][..], "body is blank"),
+            (&["feat: t", "--title", " "][..], "not blank"),
+            (&["feat: t"][..], "--title"),
+        ] {
+            let mut all = vec!["describe"];
+            all.extend_from_slice(args);
+            let err = d(&all).unwrap_err();
+            assert!(err.contains(says), "{args:?}: {err}");
+        }
+        d(&["describe", "(opening)", "--body", "The plan."]).expect("the opening");
+        assert!(
+            description(&fx.work, "@---")
+                .contains("(opening)\n\nThe plan.\n\nSee details in TODO.md:\n### feat: a cycle\n")
+        );
+        run(&fx.work, &["ladder"]).expect("the ladder fits");
     }
 
     /// The heading is found by a piece of its title, an exact match

@@ -45,9 +45,12 @@ pub enum Heading {
 pub struct Describe {
     pub running: Running,
     pub heading: Heading,
-    /// The heading's new title. It may be the title the heading has,
-    /// which brings one side of a pair to the other.
-    pub title: String,
+    /// The heading's new title, `None` to keep it. It may be the title
+    /// the heading has, which brings one side of a pair to the other.
+    pub title: Option<String>,
+    /// The commit's new body, `None` to keep it. The pointer and the
+    /// trailers are not the user's to give, and are kept.
+    pub body: Option<String>,
     /// The bookmark's new name when it is renamed, `Some("")` for the
     /// new title's slug. It is for the cycle's own heading alone.
     pub rename_bookmark: Option<String>,
@@ -144,6 +147,12 @@ fn opening_body(body: &str, template: &str, made: &str, new: &str) -> String {
     }
 }
 
+/// The body the user gave, less a pointer and trailers written in it,
+/// which are the tool's.
+fn given_body(body: &str) -> String {
+    Parts::of(&format!("title\n\n{}", body.trim_matches('\n'))).body
+}
+
 /// A heading and what it becomes.
 struct Rename {
     /// The heading's markup, [`CYCLE`] or [`RUNG`].
@@ -206,13 +215,31 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
     let ladder = read(&ladder_path)?;
     let cycle = record::cycle_title(&todo).map_err(|e| format!("{label}: {e}"))?;
     let ends = record::bookends(&todo).map_err(|e| format!("{label}: {e}"))?;
-    let new = d.title.trim().to_string();
-    if new.is_empty() {
-        return Err(format!("{label}: the new title is empty").into());
+    let old = match &d.heading {
+        Heading::Cycle => cycle.clone(),
+        Heading::Rung(title) => title.clone(),
+    };
+    let new = match &d.title {
+        Some(title) => title.trim().to_string(),
+        None => old.clone(),
+    };
+    if new.is_empty() || new.contains('\n') {
+        return Err(format!("{label}: a title is one line, and not blank").into());
     }
-    let (old, new_cycle) = match &d.heading {
-        Heading::Cycle => (cycle.clone(), new.clone()),
-        Heading::Rung(title) => (title.clone(), cycle.clone()),
+    if d.body.as_ref().is_some_and(|b| b.trim().is_empty()) {
+        return Err(format!("{label}: the new body is blank").into());
+    }
+    if d.body.is_some() && d.heading == Heading::Cycle {
+        return Err(format!(
+            "{label} --body: no commit is made under the cycle's own title: name the rung, the \
+             opening '{}' for one",
+            ends.opening
+        )
+        .into());
+    }
+    let new_cycle = match &d.heading {
+        Heading::Cycle => new.clone(),
+        Heading::Rung(_) => cycle.clone(),
     };
     let renames = renames(d, &old, &new, &ends);
     refuse_clash(&todo, &renames, label)?;
@@ -233,6 +260,13 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
     let cbm = super::cycle_bookmark(r, label)?;
     let bookmark = plan_bookmark(d, &old, &new, &cbm)?;
     let subject = plan_subject(d, &renames, &ends, &new_cycle, &cbm)?;
+    if d.body.is_some() && subject.is_none() {
+        return Err(format!(
+            "{label} --body: '{old}' has no commit yet, so there is no body to change: `rung \
+             commit --body` gives it one"
+        )
+        .into());
+    }
     let linked = match (&subject, &d.agent) {
         (Some(s), Some(agent)) => find_partner(work, agent, s, d.agent_side, label)?,
         _ => Linked::Nothing,
@@ -253,7 +287,10 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
                  opening"
             ),
             Heading::Rung(_) => {
-                format!("{label}: the rung is titled '{old}' already, and so is its commit")
+                format!(
+                    "{label}: the rung is titled '{old}' already, and its commit has that \
+                     description"
+                )
             }
         }
         .into());
@@ -369,13 +406,17 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
         let work_after = if d.work_side { &s.new } else { &s.old };
         let agent_after = if d.agent_side { &s.new } else { &p.old };
         if !work_after.says_as(agent_after) {
+            let differ = match work_after.title == agent_after.title {
+                true => "in their bodies".to_string(),
+                false => format!(
+                    "the work commit is '{}' and its agent partner {} is '{}'",
+                    work_after.title, p.chid, agent_after.title
+                ),
+            };
             warn!(
-                "{label}: {dry}the pair's descriptions differ: the work commit is '{}' and its \
-                 agent partner {} is '{}'. `{}` gives both the one description",
-                work_after.title,
-                p.chid,
-                agent_after.title,
-                again(d, if d.work_side { &new } else { &old }, &new),
+                "{label}: {dry}the pair's descriptions differ: {differ}. {} gives both the one \
+                 description",
+                again(d, &new)
             );
         }
     }
@@ -465,12 +506,14 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
     Ok(())
 }
 
-/// The command that gives both sides of the pair the title `new`, the
-/// record's heading being `now`.
-fn again(d: &Describe, now: &str, new: &str) -> String {
-    match d.label {
-        "rung describe" => format!("vc-x1 {} \"{now}\" --title \"{new}\" -s b", d.label),
-        _ => format!("vc-x1 {} \"{new}\" -s b", d.label),
+/// What gives both sides of the pair one description, after one side was
+/// written alone: with the work side written, the agent side is brought
+/// to it, and otherwise the change is made again on both.
+fn again(d: &Describe, new: &str) -> String {
+    match (d.work_side, d.label) {
+        (false, _) => "The same change with `-s b`".to_string(),
+        (true, "rung describe") => format!("`vc-x1 {} \"{new}\" --title \"{new}\" -s b`", d.label),
+        (true, _) => format!("`vc-x1 {} \"{new}\" -s b`", d.label),
     }
 }
 
@@ -615,8 +658,10 @@ fn plan_subject(
     // The default body names the cycle title the opening was made under,
     // which its pointer gives.
     let made = old.heading.as_ref().and_then(|h| h.strip_prefix(CYCLE));
-    let body = match (made, *was == ends.opening) {
-        (Some(made), true) => {
+    let given = d.body.as_ref().map(|b| given_body(b));
+    let body = match (&given, made) {
+        (Some(body), _) => body.clone(),
+        (None, Some(made)) if *was == ends.opening => {
             let template = super::opening_template(work)?;
             opening_body(&old.body, &template, made, new_cycle)
         }
@@ -625,7 +670,7 @@ fn plan_subject(
     let new = Parts {
         title,
         body,
-        heading: old.heading.as_ref().map(|_| heading),
+        heading: (given.is_some() || old.heading.is_some()).then_some(heading),
         rest: old.rest.clone(),
     };
     let pushed = crate::jj::matches(
@@ -743,5 +788,7 @@ mod tests {
         );
         let own = "The plan of feat: a, and of feat: a longer one.";
         assert_eq!(opening_body(own, t, "feat: a", "feat: b"), own);
+        let given = "Why.\n\nSee details in TODO.md:\n##### feat: x\n\nochid: abc\n";
+        assert_eq!(given_body(given), "Why.");
     }
 }
