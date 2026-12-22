@@ -13,6 +13,9 @@
 //! - `-s` picks the sides. `b`, the default in a dual workspace, writes
 //!   both. `w` writes the work repo alone: the record and the work
 //!   commit. `a` writes the agent repo alone: the partner.
+//! - A rung with no commit yet has its description on the work `@`, and a
+//!   copy on the agent `@`, which is then what the agent side writes. An
+//!   agent `@` that has a description of its own keeps it.
 //! - One side written alone leaves the pair with two descriptions, and
 //!   vc-x1 warns, naming `-s b`. Writing the other side then ends the
 //!   warning.
@@ -73,9 +76,9 @@ fn pointer_lead() -> String {
 
 /// A commit's description in its parts, less the trailers vc-x1 stamps.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Parts {
-    title: String,
-    body: String,
+pub(super) struct Parts {
+    pub(super) title: String,
+    pub(super) body: String,
     /// The pointer's heading line, `##### feat: x` for one. `None` when
     /// the description has no pointer.
     heading: Option<String>,
@@ -85,7 +88,7 @@ struct Parts {
 
 impl Parts {
     /// Read the parts of `desc`.
-    fn of(desc: &str) -> Self {
+    pub(super) fn of(desc: &str) -> Self {
         let lines: Vec<&str> = without_trailer_lines(desc).collect();
         let (title, lines) = match lines.split_first() {
             Some((title, rest)) => (title.trim_end().to_string(), rest),
@@ -141,8 +144,7 @@ impl Parts {
 /// the default sentence `template` for the title `made` becomes the
 /// sentence for `new`. Any other body is the user's and is kept.
 fn opening_body(body: &str, template: &str, made: &str, new: &str) -> String {
-    let words = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
-    match words(body) == words(&template.replace("{title}", made)) {
+    match super::pending::same_words(body, &template.replace("{title}", made)) {
         true => template.replace("{title}", new).trim_end().to_string(),
         false => body.to_string(),
     }
@@ -168,9 +170,13 @@ const CYCLE: &str = "### ";
 /// The markup of a rung's heading.
 const RUNG: &str = "##### ";
 
-/// The work commit made under the heading.
+/// The work commit made under the heading, or the work `@` when it is to
+/// be that commit.
 struct Subject {
+    /// The commit's id, or `@`.
     cid: String,
+    /// Whether it is the work `@`, its commit not made yet.
+    waits: bool,
     /// The description it has, in parts, and its trailers.
     old: Parts,
     trailers: Trailers,
@@ -191,8 +197,11 @@ enum Linked {
     One(Partner),
 }
 
-/// The agent partner of the work commit.
+/// The agent partner of the work commit, or the agent `@` when the work
+/// is not committed yet.
 struct Partner {
+    /// Whether it is the agent `@`, which holds a copy of the text.
+    waits: bool,
     chid: String,
     old: Parts,
     trailers: Trailers,
@@ -201,8 +210,8 @@ struct Partner {
     pushed: bool,
 }
 
-/// What the user edits: the heading's title, and its commit's body, `None`
-/// when there is no commit.
+/// What the user edits: the heading's title, and its commit's body or the
+/// one the work `@` holds for it, `None` when it has neither.
 pub struct Shown {
     pub title: String,
     pub body: Option<String>,
@@ -223,8 +232,37 @@ pub fn shown(d: &Describe) -> Result<Shown, Box<dyn std::error::Error>> {
         }
     };
     let cbm = super::cycle_bookmark(&d.running, label)?;
-    let body = commit_of(work, &cbm, &title, label)?.map(|(_, desc)| Parts::of(&desc).body);
+    let body = match commit_of(work, &cbm, &title, label)? {
+        Some((_, desc)) => Some(Parts::of(&desc).body),
+        None if waits(work, &cbm, &title, label)? => Some(super::pending::read(work)?.body),
+        None => None,
+    };
     Ok(Shown { title, body })
+}
+
+/// Whether the work `@` is to be the commit of the rung `title`: the
+/// opening until the plan is committed, and then the rung that is
+/// current and has no commit.
+fn waits(
+    work: &Path,
+    cbm: &str,
+    title: &str,
+    label: &str,
+) -> Result<bool, Box<dyn std::error::Error>> {
+    let commits = super::branch_titles(work, cbm)?;
+    if commits.is_empty() {
+        let path = work.join(crate::commit::RECORD);
+        let todo = std::fs::read_to_string(&path)
+            .map_err(|e| format!("{label}: {}: {e}", path.display()))?;
+        let ends = record::bookends(&todo).map_err(|e| format!("{label}: {e}"))?;
+        return Ok(ends.opening == title && super::marks::plan_is_work(work, cbm)?);
+    }
+    let current = record::current_rung(work).map_err(|e| format!("{label}: {e}"))?;
+    Ok(current.as_deref() == Some(title)
+        && !commits.iter().any(|c| c == title)
+        && !crate::jj::local_bookmarks_at(work, "@")?
+            .iter()
+            .any(|b| b == cbm))
 }
 
 /// The cycle's commit titled `title`, its id and its description. `None`
@@ -311,12 +349,16 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
     let subject = plan_subject(d, &renames, &ends, &new_cycle, &cbm)?;
     if d.body.is_some() && subject.is_none() {
         return Err(format!(
-            "{label}: '{old}' has no commit yet, so there is no body to change: `rung \
-             commit --body` gives it one"
+            "{label}: '{old}' is not started, so it has no body to change: `rung next` starts a \
+             rung, and `cycle close` makes the closing"
         )
         .into());
     }
     let linked = match (&subject, &d.agent) {
+        (Some(s), Some(agent)) if s.waits => {
+            let rungs = record::rung_titles(&todo).map_err(|e| format!("{label}: {e}"))?;
+            waiting_partner(agent, s, &rungs)?
+        }
         (Some(s), Some(agent)) => find_partner(work, agent, s, d.agent_side, label)?,
         _ => Linked::Nothing,
     };
@@ -426,6 +468,10 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
         info!("{label}: {dry}the bookmark '{from}' is renamed '{to}', locally");
     }
     match (&subject, work_desc) {
+        (_, Some(s)) if s.waits => info!(
+            "{label}: {dry}the work @ is described '{}', which its commit will use",
+            s.new.title
+        ),
         (_, Some(s)) => info!(
             "{label}: {dry}the work commit is re-described '{}', its trailers kept",
             s.new.title
@@ -435,7 +481,9 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
         }
         _ => {}
     }
-    if let Some((p, s)) = agent_desc {
+    if let Some((_, s)) = agent_desc.filter(|(p, _)| p.waits) {
+        info!("{label}: {dry}the agent @ is described '{}'", s.new.title);
+    } else if let Some((p, s)) = agent_desc {
         info!(
             "{label}: {dry}its agent partner {} is re-described '{}', its trailers kept{}",
             p.chid,
@@ -454,11 +502,13 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
     if let (Linked::One(p), Some(s)) = (&linked, &subject) {
         let work_after = if d.work_side { &s.new } else { &s.old };
         let agent_after = if d.agent_side { &s.new } else { &p.old };
-        if !work_after.says_as(agent_after) {
+        // An agent @ with no description says nothing, so nothing differs.
+        let silent = p.waits && agent_after.title.is_empty() && agent_after.body.is_empty();
+        if !silent && !work_after.says_as(agent_after) {
             let differ = match work_after.title == agent_after.title {
                 true => "in their bodies".to_string(),
                 false => format!(
-                    "the work commit is '{}' and its agent partner {} is '{}'",
+                    "the work side is '{}' and the agent side {} is '{}'",
                     work_after.title, p.chid, agent_after.title
                 ),
             };
@@ -654,8 +704,8 @@ fn commits(work: &Path, cbm: &str) -> Result<Vec<String>, Box<dyn std::error::Er
     crate::jj::cids_of(work, &format!("({branch}) ~ @"))
 }
 
-/// The work commit made under the heading, and the description it is to
-/// have. `None` when the commit is not made yet.
+/// The work commit made under the heading, or the work `@` that is to be
+/// it, and the description it is to have. `None` when it is neither.
 ///
 /// Refused when the cycle's first commit is not the opening its heading
 /// names, and as [`commit_of`] refuses.
@@ -681,8 +731,12 @@ fn plan_subject(
         )
         .into());
     }
-    let Some((cid, desc)) = found else {
-        return Ok(None);
+    let (cid, desc, waits) = match found {
+        Some((cid, desc)) => (cid, desc, false),
+        None if waits(work, cbm, was, label)? => {
+            ("@".to_string(), crate::jj::desc_of(work, "@")?, true)
+        }
+        None => return Ok(None),
     };
     let old = Parts::of(&desc);
     let title = renames
@@ -694,8 +748,11 @@ fn plan_subject(
         false => format!("{RUNG}{title}"),
     };
     // The default body names the cycle title the opening was made under,
-    // which its pointer gives.
-    let made = old.heading.as_ref().and_then(|h| h.strip_prefix(CYCLE));
+    // which its pointer gives, and on the work `@` its title.
+    let made = match waits {
+        true => Some(record::opening_stem(&old.title)),
+        false => old.heading.as_ref().and_then(|h| h.strip_prefix(CYCLE)),
+    };
     let given = d.body.as_ref().map(|b| given_body(b));
     let body = match (&given, made) {
         (Some(body), _) => body.clone(),
@@ -708,7 +765,8 @@ fn plan_subject(
     let new = Parts {
         title,
         body,
-        heading: (given.is_some() || old.heading.is_some()).then_some(heading),
+        // The commit adds the pointer to what the work `@` holds.
+        heading: (!waits && (given.is_some() || old.heading.is_some())).then_some(heading),
         rest: old.rest.clone(),
     };
     let pushed = crate::jj::matches(
@@ -717,10 +775,37 @@ fn plan_subject(
     )?;
     Ok(Some(Subject {
         cid,
+        waits,
         trailers: Trailers::of(&desc),
         old,
         new,
         pushed,
+    }))
+}
+
+/// The agent `@` as the partner of the work `@`, neither committed yet.
+/// It is kept when it has a description of its own.
+fn waiting_partner(
+    agent: &Path,
+    s: &Subject,
+    rungs: &[String],
+) -> Result<Linked, Box<dyn std::error::Error>> {
+    let was = super::pending::Pending {
+        title: s.old.title.clone(),
+        body: s.old.body.clone(),
+    };
+    if let Some(own) = super::pending::agents_own(agent, &was, rungs)? {
+        return Ok(Linked::Kept(format!(
+            "the agent @ keeps the description it has, '{own}'"
+        )));
+    }
+    let desc = crate::jj::desc_of(agent, "@")?;
+    Ok(Linked::One(Partner {
+        waits: true,
+        chid: crate::jj::chid_of(agent, "@")?,
+        old: Parts::of(&desc),
+        trailers: Trailers::of(&desc),
+        pushed: false,
     }))
 }
 
@@ -778,6 +863,7 @@ fn find_partner(
         &format!("{chid} & ::remote_bookmarks(exact:\"main\", exact:\"origin\")"),
     )?;
     Ok(Linked::One(Partner {
+        waits: false,
         chid,
         old: Parts::of(&desc),
         trailers,

@@ -570,6 +570,12 @@ fn bold_len<'a>(text: &'a str, title: &str) -> Option<(usize, Option<&'a str>)> 
     Some((at, wrap))
 }
 
+/// The cycle title an opening titled `title` was made under: `title` less
+/// the default suffix, or all of it when it has none.
+pub(crate) fn opening_stem(title: &str) -> &str {
+    title.strip_suffix(" (opening)").unwrap_or(title) // OK: a title of the user's own is its own stem
+}
+
 /// The bookends of the cycle `## Closed` holds, a ladder's, read from
 /// its `#### Rungs`.
 pub(crate) fn closed_bookends(text: &str) -> Result<Bookends, String> {

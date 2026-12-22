@@ -50,6 +50,13 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
     if cids.len() <= 1 {
         return close(ctx, c, label);
     }
+    if c.rung.body.is_none() && !c.default_body {
+        return Err(format!(
+            "{label}: the one commit holds the work, so it gives --body, its problem and \
+             solution, or --default-body for the pointer at the record"
+        )
+        .into());
+    }
     let cycle = record::cycle_title(&todo).map_err(|e| format!("{label}: {e}"))?;
     let ends = record::bookends(&todo).map_err(|e| format!("{label}: {e}"))?;
     refuse_not_opening(work, &cids, &ends.opening, label)?;

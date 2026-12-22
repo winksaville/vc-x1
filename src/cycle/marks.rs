@@ -38,6 +38,36 @@ pub(crate) fn revset(cbm: &str) -> String {
     format!("({}::{})", at(&obm(cbm)), at(cbm))
 }
 
+/// Whether the plan of the cycle on `cbm` is the work `@`: both its
+/// bookmarks are on `@`. That alone decides it, and no text is read. The
+/// commit of the plan puts a new `@` above it, and `jj edit` may bring
+/// `@` back, and then the plan is the work `@` again.
+pub(crate) fn plan_is_work(work: &Path, cbm: &str) -> Result<bool, Box<dyn std::error::Error>> {
+    jj::matches(work, &format!("@ & {} & {}", at(&obm(cbm)), at(cbm)))
+}
+
+/// Refuse a plan that is the work `@` and names an agent partner. Its pair
+/// is made, and a commit of it would make a second agent commit.
+pub(crate) fn refuse_paired(
+    work: &Path,
+    cbm: &str,
+    label: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if !plan_is_work(work, cbm)? {
+        return Ok(());
+    }
+    let ochids = crate::desc_helpers::extract_ochids(&jj::desc_of(work, "@")?);
+    let Some(ochid) = ochids.first() else {
+        return Ok(());
+    };
+    Err(format!(
+        "{label}: the work @ is the cycle's opening, and it has its agent partner already, \
+         '{}': `jj new` puts a new @ above it",
+        crate::desc_helpers::extract_bare_id(ochid)
+    )
+    .into())
+}
+
 /// The local bookmarks at `revset`, the OBMs left out: one marks where a
 /// cycle opened, and is never the bookmark a commit advances, a Land
 /// lands, or a cycle landed on.

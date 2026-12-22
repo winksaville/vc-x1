@@ -426,7 +426,13 @@ impl RunState {
 
     /// Why this run has work, `None` when it has none.
     fn why(&self) -> Option<String> {
-        let mut parts: Vec<String> = self.verdict.why().into_iter().collect();
+        // An empty @ has nothing to squash, described or not: a cycle
+        // describes the agent @ before its work is there.
+        let why = match self.verdict.st.empty {
+            true => self.verdict.publish_dirt().map(String::from),
+            false => self.verdict.why(),
+        };
+        let mut parts: Vec<String> = why.into_iter().collect();
         if !self.bookmark_at_target {
             parts.push("bookmark behind the squash target".to_string());
         }
@@ -490,17 +496,8 @@ fn confirm(
     Ok(())
 }
 
-/// True when `rev` has no file changes and no description: nothing
-/// worth squashing.
-fn rev_is_empty_undescribed(repo: &Path, rev: &str) -> Result<bool, Box<dyn std::error::Error>> {
-    if !jj::is_empty(repo, rev)? {
-        return Ok(false);
-    }
-    Ok(jj::desc_of(repo, rev)?.is_empty())
-}
-
 /// Run the `squash-push` op: preflight, the precheck, the prompt,
-/// then squash (skipped when the source is empty and undescribed) +
+/// then squash (skipped when the source is empty) +
 /// bookmark-set + push, then the after-check.
 ///
 /// - The precheck stops a run with no work: the working copy at
@@ -557,7 +554,7 @@ pub fn squash_push(
     // A dry run stops after the precheck, which has already said what
     // it found, naming each step it would take.
     if params.dry_run {
-        if rev_is_empty_undescribed(&params.repo, &sq.source)? {
+        if jj::is_empty(&params.repo, &sq.source)? {
             info!(
                 "squash-push: [dry-run] {} is empty, would skip the squash",
                 sq.source
@@ -600,7 +597,7 @@ pub fn squash_push(
 
     // Empty-source handling: nothing to squash, but the precheck
     // found work, so the push still runs.
-    if rev_is_empty_undescribed(&params.repo, &sq.source)? {
+    if jj::is_empty(&params.repo, &sq.source)? {
         info!(
             "squash-push: {} is empty, skipping squash, still pushing",
             sq.source
@@ -989,6 +986,29 @@ mod tests {
             read_state(&params).expect("after").nothing_to_do(),
             "and the repo is left with nothing to do"
         );
+    }
+
+    /// An empty `@` that is only described, as a cycle leaves the agent
+    /// `@`, is nothing to do, and its description is kept.
+    #[test]
+    fn an_empty_described_working_copy_is_nothing_to_do() {
+        use crate::test_helpers::{Fixture, jj_ok};
+
+        let fx = Fixture::new("sp-described-wc");
+        jj_ok(&fx.bot, &["describe", "-m", "feat: a rung"]);
+        let params = SquashPushParams {
+            repo: fx.bot.clone(),
+            squash: squash_at(),
+            bookmark: "main".to_string(),
+            yes: true,
+            dry_run: false,
+            forced: ForcedPush::Refuse,
+        };
+        assert!(read_state(&params).expect("state").nothing_to_do());
+        let at = |rev| jj::cid_of(&fx.bot, rev).expect("cid");
+        let before = (at("@"), at("main"), at("main@origin"));
+        squash_push(&mut crate::test_helpers::test_ctx(), &params).expect("nothing to do");
+        assert_eq!(before, (at("@"), at("main"), at("main@origin")));
     }
 
     /// A dirty working copy is named by the line the precheck and

@@ -208,16 +208,62 @@ committed rung renamed.
 
 `rung describe` refuses a body for a rung that is started and not committed, and `jj st` shows
 "(no description set)" for its work, so nothing on the change says which rung it is (wink,
-2026-12-22). The work `@` can hold the description until the commit is made:
+2026-12-22). The work `@` holds the description from the start, and the commit uses it:
 
-- `cycle plan start` and `rung next` put the rung's title on `@`, so `st` shows it.
-- `rung describe` edits the title and the body there. With no heading given, it takes the opening
+- `cycle plan start --title "<title>" [--body ...]` describes `@` at once (wink, 2026-12-22). The
+  title is the opening's, and the body is the one given, or else the default, `[opening] body`.
+- The title was a positional, and is now `--title`, as in every other command that takes one (wink,
+  2026-12-22). A positional says which thing a command acts on, and `--title` and `--body` are the
+  text it writes. The old form goes outright.
+- `--title` is required when a record is written. To check: whether `--no-record` with a bookmark
+  named needs one.
+- `README.md`, the tests, and the rehearsal change to `--title` here. The agent-files change in the
+  next rung.
+- `rung next` puts the rung's title on `@`. It takes no `--body`, since a rung's body says what was
+  done, and that is not known when it starts.
+- `rung describe` edits the title and the body on `@`. With no heading given, it takes the opening
   until the plan is committed, and the current rung after that.
-- `cycle plan commit` and `rung commit` use that body when no `--body` is given. The title still
-  comes from the heading in `TODO.md`, which is the source.
+- `cycle plan commit` and `rung commit` use the title and the body on `@`, and `--body` replaces the
+  body (wink, 2026-12-22). The title on `@` must be the heading in `TODO.md`, since the ladder finds
+  a commit by its title. When the two differ the commit is refused, and the message gives both. An
+  `@` with no description takes the heading, as before.
+- The agent `@` gets a copy of the description, so both repos say which rung the work is (wink,
+  2026-12-22). `cycle plan start` and `rung next` take `--scope`, `-s b` the default, and `-s w`
+  makes no copy. `rung describe` writes the copy, and `rung stop` clears it. An agent `@` that has a
+  description of its own keeps it.
+- `squash-push` does nothing for an empty `@` that is only described.
+- A one-off has no opening commit, so `cycle close --squash` gives its commit the cycle's own title.
+  It uses a body that the user wrote on `@`, and refuses the default one, which says only that the
+  cycle was opened.
 - A body is still refused for the cycle's own title, and for a rung that is not started.
+- When a piece of a title is in several, the message says that the titles are in `TODO.md`. It marks
+  the one that is the cycle, and each that is not committed.
 - To check: `rung stop`, `rung squash`, and the Land neither lose the text nor put it on another
   commit.
+
+* The code took "`@` has no description" to mean "not committed". jj has no such state, since every
+  commit is a node and `@` is one of them (wink, 2026-12-22). So the question is now "is the plan the
+  work `@`", and the place of the cycle's two bookmarks answers it. No text is read for it.
+* `jj edit` of the opening makes it the work `@` again. When it names an agent partner, the cycle's
+  commands refuse it and name `jj new`, since its commit would make a second agent commit. In a plain
+  repo it is committed again as the same change.
+* `check desc` lists an `@` with no trailer as the working copy, not as `miss`, and `fix-desc` skips
+  it. The two `@`s have one title now, so `fix-desc --add-missing` took them for a pair.
+* A push of a plan that is the work `@` was refused only because `@` had no description. It has a refusal
+  of its own now, for `cycle push` and `vc-x1 push`.
+* `rung stop` takes a title off `@`, and keeps a body. `rung next` then refuses to start another
+  rung there, and a commit refuses a body written for another rung.
+* `rung squash` and the Land start from the `@` that a commit leaves, which has no description.
+* `--bookmark` with no `--title` still makes the bookmarks alone, and a `--body` needs a `--title`.
+* `rung describe -r @` is the rung that the work is for.
+* No commit reads the agent's copy, since it can be lost: `squash-push` folds the agent `@` into the
+  commit below, and the new `@` has no description.
+* The agent `@`'s description is a copy when it is the text the work `@` had, or when its title is one
+  of the cycle's rungs.
+* An empty `@` was squashed when it had a description, which only dropped the description. It is not
+  squashed now.
+* The closing's title is checked too. A dead end's is not, since it can stop at any rung.
+* The closing uses a body on `@` too, once `rung next` has started it.
 
 ##### docs: the agent-files name rung describe
 
@@ -225,6 +271,12 @@ The Close-out section of `AGENTS.md` names `rung describe`, and says that a rung
 `rationale.md` has the why. The Todo entries that name `cycle retitle` are corrected, and the entry
 **chore(agent-files): propose v0.3.4** gets 0.87.11 as the lowest `vc-x1` the set needs, since the
 set will name a command that 0.87.10 does not have.
+
+- `AGENTS.md` and the `agent-data` files give `cycle plan start` its `--title`, and say that the
+  work `@` is described from the start.
+- `code.md` says that a value a command cannot run without is a positional. It gets the exception:
+  the text of a description is always `--title` and `--body`. That also answers the Todo that asks
+  whether `commit --title --body` stays two flags, so that question goes.
 
 ##### feat: change any rung's description (closing)
 
@@ -291,6 +343,53 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
+### feat: cleanups before agent-files v0.3.4
+
+Testing **feat: change any rung's description** turned up three changes that v0.3.4 should have and
+that are not about a description (wink, 2026-12-22). They are one short cycle, run before the
+proposal, each a rung of it. The list is closed: what else testing turns up goes after v0.3.4, but
+for a fault in what these three change.
+
+#### feat: cycle plan start opens an editor
+
+`cycle plan start` with no `--title` and no `--bookmark` is refused, although the next cycle is
+usually the first entry of `## Todo` (wink, 2026-12-22). It opens the editor instead, as `rung
+describe` does, so the user sees the title before anything starts:
+
+- The first line is the cycle's title, that of the first `## Todo` entry, or blank when there is no
+  entry. It has no " (opening)", since it also names the bookmarks and finds the entry.
+- The body is the default, `[opening] body`. It follows the title when the title is changed.
+- Saving the text starts the cycle, unchanged text too, since the user may want the title offered.
+  Emptying it starts nothing. The text in the editor says both.
+- With no terminal it is refused as now, and the message names `--title`.
+- With `--title` or `--bookmark` no editor opens. There is no `--describe`, since `rung describe`
+  after `plan start` does that.
+
+#### feat: check desc starts at the newest commit
+
+`vc-x1 check desc` and `vc-x1 fix-desc` scan `@` alone by default, so `-n 10` still scans one commit,
+and that one has no trailer yet (wink, 2026-12-22).
+
+- With no `-r` they scan `::@-`, and `-n` is 1, so `-n 10` is the newest ten.
+- With `-r` and no `-n` every commit of the revset is scanned, as now.
+- `fix-desc --add-missing` writes the old form, `ochid: /.claude/<id>`, and `check desc` suggests it.
+  Both give what a commit gets, an `orepo:` line and a bare id. See also
+  [validate-desc and fix-desc read every ochid trailer](#validate-desc-and-fix-desc-read-every-ochid-trailer).
+
+#### fix: messages name the node, not its state
+
+jj has no "committed" state: `@` and `@-` are nodes alike, and neither is safer until it is pushed
+(wink, 2026-12-22). Older messages, help texts, and comments still say "not committed yet" for three
+different things, so a reader cannot tell which one is meant.
+
+- Each says what it means: it is the work `@`, it has no agent partner, or it is not pushed.
+- "Commit" stays, as jj's word for a node, and as the verb for the act that writes the trailers and
+  puts a new `@` above. Only "committed" as a state goes.
+- **feat: rung describe works before the commit** did this for the checks it changed alone.
+- `AGENTS.md` and the `agent-data` files stop calling a commit "committed" or "not committed" as a
+  state, as the messages do. `jj.md` says it once: every commit is a node, `@` is the one that
+  changes with the files, and only a push puts a copy off the machine.
+
 ### chore(agent-files): propose v0.3.4
 
 This cycle proposes every change made to the agent-files since `v0.3.3`. Each adopter takes the
@@ -327,6 +426,21 @@ and then warns of the old names and says to "change them in the file". The file 
   warning names the old path. That is from reading the code and was not run, so try it first. To
   skip the file loses nothing there, since the next command in the renamed workspace warns with the
   new path.
+
+### feat: show prints a commit and its partner
+
+`vc-x1 show` prints the work-repo's commit alone, although its agent partner is usually wanted too
+(wink, 2026-12-22). With `-s b` it looks for the same revision in each repo, so a change id is an
+error in the one that does not have it, and `@-` prints two commits that may not be a pair.
+
+- `-s b` prints the commit and the partner its `ochid:` names, and is the default in a dual
+  workspace, `-s p` in a plain repo. An id of the agent-repo leads to its work commit.
+- `@` prints both working copies, which have no `ochid:` yet.
+- A commit with no partner, or with several, is printed with a line that says so, and is no error.
+- The title moves from `Ids:` to `Description: <title>`, the body below it. With no title nothing
+  follows the label, and with no body `Changed files:` is next. `Ids:` loses the bookmarks too,
+  since `Branches:` has them. `Parent:` keeps its title.
+- To check: whether a script or a test reads the title from `Ids:`.
 
 ### refactor: vc-x1 is built of library packages, md_fence first
 
@@ -490,6 +604,8 @@ heading. The tool knows what it should be, so the tool could write it or check i
   the whole body.
 - The first question: the agent writes the body and the tool writes the trailers, so which of
   them owns the pointer?
+- `cycle plan commit --body` leaves the pointer out, and the same body on the work `@` gets it (seen
+  2026-12-22).
 - The detail is in `TODO.md` at commit `4e59832ad490`.
 
 ### fix: --yes answers a prompt, and --force gets past a refusal

@@ -172,6 +172,7 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
     let mut fixed = 0;
     let mut skipped = 0;
     let mut errors = 0;
+    let wc = common::working_copy_id(&workspace, &repo);
 
     for commit_id in &ids {
         if *commit_id == root_id {
@@ -190,6 +191,17 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
 
         // Extract current ochid value
         let current_ochid = common::extract_ochid(&commit);
+
+        // The working copy gets its trailers when it is committed, and a
+        // cycle's command reads one written before that as a pair made.
+        if current_ochid.is_none() && wc.as_ref() == Some(commit_id) {
+            skipped += 1;
+            info!(
+                "skip {change_short}  {display_title}  (the working copy, its commit adds the \
+                 trailers)"
+            );
+            continue;
+        }
 
         // Validate current ochid
         let issues = if let Some(ref ochid_val) = current_ochid {
@@ -460,5 +472,33 @@ mod tests {
         };
         fix_desc(&ctx, &params).expect_err("a wrong URL is an error");
         assert_eq!(description(&fx.work, "@").trim_end(), desc.trim_end());
+    }
+
+    /// The working copy gets no trailer, though the other repo's has its
+    /// title, as a cycle leaves the two. Below `@` the commit gets one.
+    #[test]
+    fn the_working_copy_gets_no_trailer() {
+        let fx = Fixture::new("fdesc-working-copy");
+        let ctx = Context::load().expect("load user config");
+        for repo in [&fx.work, &fx.bot] {
+            jj_ok(repo, &["describe", "-m", "feat: x"]);
+        }
+        let params = |revision: &str| FixDescParams {
+            revision: revision.to_string(),
+            limit: None,
+            max_fixes: None,
+            repo: fx.work.clone(),
+            other_repo: None,
+            id_len: DEFAULT_ID_LEN,
+            title: None,
+            fallback: None,
+            no_dry_run: true,
+            add_missing: true,
+        };
+        fix_desc(&ctx, &params("@")).expect("skipped");
+        assert_eq!(description(&fx.work, "@").trim_end(), "feat: x");
+        jj_ok(&fx.work, &["new"]);
+        fix_desc(&ctx, &params("@-")).expect("added");
+        assert!(description(&fx.work, "@-").contains("ochid:"));
     }
 }

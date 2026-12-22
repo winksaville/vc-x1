@@ -602,6 +602,16 @@ fn check(
         )
         .into());
     }
+    // Its description is there from the start, so the check for one below
+    // does not hold it back.
+    if item.place.is_none() && crate::cycle::plan_is_work(repo, name)? {
+        return Err(format!(
+            "{cmd}: '{name}' in {at} is a cycle's plan and is the work @, which changes with \
+             every file saved, so nothing is sent: `cycle plan commit -s <SCOPE>` puts a new @ \
+             above it, or `jj new` when it has its trailers"
+        )
+        .into());
+    }
     crate::common::verify_tracking(repo, name)?;
     let rev = item.rev();
     let out = going_out(&[rev]);
