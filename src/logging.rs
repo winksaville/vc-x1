@@ -331,11 +331,11 @@ mod tests {
         assert_eq!(wrap("a    b    c    d", 10, false), "a    b\n  c    d");
         assert_eq!(
             wrap(
-                "cycle retitle: 'feat: a' is retitled 'feat: a  title', 4 reference(s)",
+                "rung describe: 'feat: a' is retitled 'feat: a  title', 4 reference(s)",
                 55,
                 false
             ),
-            "cycle retitle: 'feat: a' is retitled 'feat: a  title',\n  4 reference(s)"
+            "rung describe: 'feat: a' is retitled 'feat: a  title',\n  4 reference(s)"
         );
     }
 

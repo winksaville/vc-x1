@@ -199,44 +199,6 @@ pub enum CycleCommand {
         cycle's. -s is `b` or `p`, the\n\
         workspace's by default.")]
     Push(PushArgs),
-
-    /// Retitle the cycle in progress: its record, its bookends, and its opening pair
-    #[command(long_about = "\
-        Retitle the cycle in progress, whole. Its `### ` heading in TODO.md,\n\
-        and every anchor and bold reference to it in TODO.md and zTOC.md,\n\
-        are rewritten to the new title, outside fenced code. The bookends'\n\
-        headings are retitled, and the opening is re-described to the new\n\
-        title, its trailers kept. The opening's agent partner is\n\
-        re-described in the same way, so both commits of the pair keep one\n\
-        description. The partner is the agent commit that the opening's\n\
-        `ochid:` names and whose own names the opening, each naming no\n\
-        other. A bookend with no\n\
-        suffix, \" (opening)\" for one, keeps its heading and its title, and\n\
-        the opening's body names the new title. The other commits\n\
-        keep their titles, a rung's being its heading's.\n\
-        \n\
-        A retitle is undone by another retitle. A commit that is pushed and\n\
-        then re-described makes the next push a forced one, the draft's or\n\
-        the agent main's. vc-x1 says so, and the push asks.\n\
-        \n\
-        -s picks the sides: `b` both, the default in a dual workspace, `w`\n\
-        the work repo alone, its record and its opening, and `a` the agent\n\
-        repo alone, the opening's partner. One side written alone leaves\n\
-        the pair with two titles, and vc-x1 warns, naming -s b. Writing\n\
-        the other side, or -s b, under the same title ends the warning.\n\
-        \n\
-        --rename-bookmark renames the cycle's bookmark locally, to NAME or\n\
-        the new title's slug, the next draft push sending it, and the old\n\
-        name staying on origin until deleted there. Before the opening is\n\
-        committed the bookmark follows the title with no flag, when it is\n\
-        the old title's slug.\n\
-        \n\
-        Refused: no cycle in progress, a branch that a remote bookmark\n\
-        other than the cycle's reaches, its history published, the same\n\
-        title when nothing is left to bring to it, a title ending as a\n\
-        bookend's does, \" (opening)\" for one, and one whose anchor another\n\
-        heading has.")]
-    Retitle(RetitleArgs),
 }
 
 /// Where, and the cycle's bookmark when it is not found, the arguments
@@ -588,35 +550,6 @@ pub struct SquashArgs {
     pub at: Where,
 }
 
-/// `cycle retitle`'s arguments.
-#[derive(Args, Debug)]
-pub struct RetitleArgs {
-    /// The cycle's new title, a Conventional Commit
-    pub title: String,
-
-    /// Rename the cycle's bookmark too, to NAME or, bare, the new title's
-    /// slug, locally
-    #[arg(long, value_name = "NAME", num_args = 0..=1, default_missing_value = "")]
-    pub rename_bookmark: Option<String>,
-
-    /// Which repos are written: `b|both` the pair, `w|work` the work
-    /// repo alone, its record and its opening, `a|agent` the agent repo
-    /// alone, the opening's partner, and `p|por` a plain repo
-    #[arg(
-        short = 's',
-        long,
-        value_name = "SCOPE",
-        value_parser = repo_scope_parser(crate::options_flags::scope::ALL_REPO_SCOPES),
-        help = format!(
-            "Which repos are written: `w|work`, `a|agent`, `b|both`, or `p|por` {SCOPE_DEFAULT}"
-        )
-    )]
-    pub scope: Option<RepoScope>,
-
-    #[command(flatten)]
-    pub at: Where,
-}
-
 /// `cycle push`'s arguments.
 #[derive(Args, Debug)]
 pub struct PushArgs {
@@ -742,7 +675,6 @@ pub enum CycleParams {
     Ff(ff::FfCycle),
     Status(Running),
     Push(PushCycle),
-    Retitle(describe::Describe),
 }
 
 /// The work repo and, in a dual workspace, the agent repo that `-R`
@@ -818,7 +750,7 @@ fn publish_scope(
     Ok(commit_scope(Some(&scope), agent, label)?.map(|(a, _)| a))
 }
 
-/// The sides `rung describe` and `cycle retitle` write, by `-s`, its default
+/// The sides `rung describe` writes, by `-s`, its default
 /// [`stage_scope`]'s: whether the work repo is one, whether the agent
 /// repo is one, and the workspace's agent repo. Refused when it asks
 /// for a side the workspace does not have.
@@ -1115,22 +1047,6 @@ impl TryFrom<&CycleArgs> for CycleParams {
                     rev: f.rev.clone(),
                 }))
             }
-            CycleCommand::Retitle(t) => {
-                let (running, agent) = t.at.running()?;
-                let (work_side, agent_side, agent) =
-                    describe_scope(t.scope.as_ref(), agent, "cycle retitle")?;
-                Ok(CycleParams::Retitle(describe::Describe {
-                    running,
-                    heading: describe::Heading::Cycle,
-                    label: "cycle retitle",
-                    title: Some(t.title.clone()),
-                    body: None,
-                    rename_bookmark: t.rename_bookmark.clone(),
-                    work_side,
-                    agent_side,
-                    agent,
-                }))
-            }
             CycleCommand::Push(p) => {
                 let (running, agent) = p.at.running()?;
                 Ok(CycleParams::Push(PushCycle {
@@ -1173,7 +1089,6 @@ pub fn cycle(ctx: &mut Context, params: &CycleParams) -> Result<(), Box<dyn std:
         CycleParams::Land(l) => land(ctx, l),
         CycleParams::Ff(f) => ff::ff(ctx, f),
         CycleParams::Push(p) => push(ctx, p),
-        CycleParams::Retitle(t) => describe::describe(ctx, t),
         CycleParams::Status(r) => {
             for line in status(r)? {
                 info!("{line}");
@@ -2799,6 +2714,16 @@ mod tests {
         <rung::RungArgs as SubcommandRunner>::run(&mut test_ctx(), &p).map_err(|e| e.to_string())
     }
 
+    /// Rename the cycle in progress by `rung describe`, `args` the new
+    /// title and any options after it.
+    fn rename(repo: &Path, args: &[&str]) -> Result<(), String> {
+        let todo = fs::read_to_string(repo.join("TODO.md")).expect("read TODO.md");
+        let cycle = record::cycle_title(&todo)?;
+        let mut all = vec!["describe", cycle.as_str(), "--title"];
+        all.extend_from_slice(args);
+        rung(repo, &all)
+    }
+
     /// The ladder lines of the working copy's `zTOC.md`, the bullets
     /// under `## Ladder`.
     fn ladder_lines(repo: &Path) -> Vec<String> {
@@ -3642,7 +3567,7 @@ mod tests {
             .expect("write");
             commit(&fx.work, &[]).expect("the opening");
             assert_eq!(above_main(&fx.work), ["feat: a cycle opening"]);
-            run(&fx.work, &["retitle", "feat: renamed"]).expect("retitled");
+            rename(&fx.work, &["feat: renamed"]).expect("retitled");
             assert_eq!(above_main(&fx.work), ["feat: renamed opening"]);
             fs::write(fx.work.join("work.txt"), "kept\n").expect("write");
             let mut args = vec!["close", "--linear"];
@@ -3692,7 +3617,7 @@ mod tests {
             ),
         ] {
             let fx = planned(tag);
-            run(&fx.work, &["retitle", title]).expect("retitled");
+            rename(&fx.work, &[title]).expect("retitled");
             commit(&fx.work, &[]).expect("the opening");
             assert_eq!(above_main(&fx.work), [opening]);
             fs::write(fx.work.join("work.txt"), "kept\n").expect("write");
@@ -3764,7 +3689,7 @@ mod tests {
             .join("\n")
     }
 
-    /// `cycle retitle` re-describes the opening and its agent partner
+    /// `rung describe` of the cycle re-describes the opening and its agent partner
     /// alike, a partner already pushed too. Each commit keeps its
     /// trailers and its change id, and `--dry-run` re-describes neither.
     /// The same title is refused once the pair carries it.
@@ -3779,11 +3704,11 @@ mod tests {
         };
         let (names_agent, names_work) = (ochids(&fx.work, "@-"), ochids(&fx.bot, &agent));
 
-        run(&fx.work, &["retitle", "feat: newer", "--dry-run"]).expect("a dry run");
+        rename(&fx.work, &["feat: newer", "--dry-run"]).expect("a dry run");
         assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (opening)");
         assert_eq!(title_of(&fx.bot, &agent), "feat: a cycle (opening)");
 
-        run(&fx.work, &["retitle", "feat: newer"]).expect("retitled");
+        rename(&fx.work, &["feat: newer"]).expect("retitled");
         assert_eq!(title_of(&fx.work, "@-"), "feat: newer (opening)");
         assert_eq!(
             title_of(&fx.bot, &agent),
@@ -3799,11 +3724,11 @@ mod tests {
         assert_eq!(ochids(&fx.work, "@-"), names_agent, "the work trailers");
         assert_eq!(ochids(&fx.bot, &agent), names_work, "the agent trailers");
         run(&fx.work, &["ladder"]).expect("the ladder fits");
-        let err = run(&fx.work, &["retitle", "feat: newer"]).unwrap_err();
+        let err = rename(&fx.work, &["feat: newer"]).unwrap_err();
         assert!(err.contains("already"), "{err}");
 
         // A retitle is undone by another.
-        run(&fx.work, &["retitle", "feat: a cycle"]).expect("retitled back");
+        rename(&fx.work, &["feat: a cycle"]).expect("retitled back");
         assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (opening)");
         assert_eq!(title_of(&fx.bot, &agent), "feat: a cycle (opening)");
     }
@@ -3821,7 +3746,7 @@ mod tests {
         let desc = description(&fx.bot, &agent);
         let stray = desc.replacen("feat: a cycle (opening)", "docs: another title", 1);
         jj_ok(&fx.bot, &["describe", "-r", &agent, "-m", &stray]);
-        run(&fx.work, &["retitle", "feat: newer"]).expect("retitled");
+        rename(&fx.work, &["feat: newer"]).expect("retitled");
         for (repo, rev) in [(&fx.work, "@-"), (&fx.bot, agent.as_str())] {
             assert_eq!(title_of(repo, rev), "feat: newer (opening)");
             assert!(description(repo, rev).contains(own), "the body is kept");
@@ -3832,7 +3757,7 @@ mod tests {
             description(&fx.bot, &agent).trim_end()
         );
         jj_ok(&fx.bot, &["describe", "-r", &agent, "-m", &covers]);
-        run(&fx.work, &["retitle", "feat: newest"]).expect("retitled");
+        rename(&fx.work, &["feat: newest"]).expect("retitled");
         assert_eq!(title_of(&fx.work, "@-"), "feat: newest (opening)");
         assert_eq!(title_of(&fx.bot, &agent), "feat: newer (opening)", "kept");
     }
@@ -3849,12 +3774,12 @@ mod tests {
         let titles = || (title_of(&fx.work, "@-"), title_of(&fx.bot, &agent));
         let pair = |w: &str, a: &str| (w.to_string(), a.to_string());
 
-        run(&fx.work, &["retitle", "feat: second", "-s", "w"]).expect("the work side");
+        rename(&fx.work, &["feat: second", "-s", "w"]).expect("the work side");
         assert_eq!(
             titles(),
             pair("feat: second (opening)", "feat: a cycle (opening)")
         );
-        run(&fx.work, &["retitle", "feat: second", "-s", "a"]).expect("the agent side");
+        rename(&fx.work, &["feat: second", "-s", "a"]).expect("the agent side");
         assert_eq!(
             titles(),
             pair("feat: second (opening)", "feat: second (opening)")
@@ -3863,12 +3788,12 @@ mod tests {
             untrailered(&description(&fx.work, "@-")),
             untrailered(&description(&fx.bot, &agent)),
         );
-        let err = run(&fx.work, &["retitle", "feat: second", "-s", "a"]).unwrap_err();
+        let err = rename(&fx.work, &["feat: second", "-s", "a"]).unwrap_err();
         assert!(err.contains("-s a") && err.contains("already"), "{err}");
 
         // The agent side first: the record and the work opening are kept.
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
-        run(&fx.work, &["retitle", "feat: third", "-s", "a"]).expect("the agent side first");
+        rename(&fx.work, &["feat: third", "-s", "a"]).expect("the agent side first");
         assert_eq!(
             titles(),
             pair("feat: second (opening)", "feat: third (opening)")
@@ -3878,30 +3803,26 @@ mod tests {
             todo,
             "-s a writes no file"
         );
-        run(&fx.work, &["retitle", "feat: third", "-s", "w"]).expect("then the work side");
+        rename(&fx.work, &["feat: third", "-s", "w"]).expect("then the work side");
         assert_eq!(
             titles(),
             pair("feat: third (opening)", "feat: third (opening)")
         );
 
         // One side written by accident is put right by -s b.
-        run(&fx.work, &["retitle", "feat: fourth", "-s", "w"]).expect("the work side");
-        run(&fx.work, &["retitle", "feat: fourth", "-s", "b"]).expect("both");
+        rename(&fx.work, &["feat: fourth", "-s", "w"]).expect("the work side");
+        rename(&fx.work, &["feat: fourth", "-s", "b"]).expect("both");
         assert_eq!(
             titles(),
             pair("feat: fourth (opening)", "feat: fourth (opening)")
         );
         run(&fx.work, &["ladder"]).expect("the ladder fits");
 
-        let err = run(
-            &fx.work,
-            &["retitle", "feat: fifth", "-s", "a", "--rename-bookmark"],
-        )
-        .unwrap_err();
+        let err = rename(&fx.work, &["feat: fifth", "-s", "a", "--rename-bookmark"]).unwrap_err();
         assert!(err.contains("-s a") && err.contains("bookmark"), "{err}");
     }
 
-    /// `cycle retitle` rewrites the record and its references, and
+    /// `rung describe` of the cycle rewrites the record and its references, and
     /// retitles the bookends' headings, so the cycle closes and lands
     /// under the new title. It renames the bookmark when asked. What
     /// would be ambiguous or unchanged is refused, writing nothing.
@@ -3922,17 +3843,17 @@ mod tests {
             ("feat: a cycle", "titled 'feat: a cycle' already"),
             ("feat: one rung", "whose anchor is the new title's"),
         ] {
-            let err = run(&fx.work, &["retitle", title]).unwrap_err();
+            let err = rename(&fx.work, &[title]).unwrap_err();
             assert!(err.contains(says), "{title}: {err}");
         }
-        run(&fx.work, &["retitle", "feat: renamed", "--dry-run"]).expect("a dry run");
+        rename(&fx.work, &["feat: renamed", "--dry-run"]).expect("a dry run");
         assert_eq!(
             fs::read_to_string(fx.work.join("TODO.md")).unwrap(),
             before,
             "nothing written"
         );
 
-        run(&fx.work, &["retitle", "feat: renamed", "--rename-bookmark"]).expect("retitled");
+        rename(&fx.work, &["feat: renamed", "--rename-bookmark"]).expect("retitled");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         assert!(todo.contains("### feat: renamed\n"), "{todo}");
         assert!(
@@ -3958,7 +3879,7 @@ mod tests {
     #[test]
     fn an_unopened_cycles_retitle_takes_its_bookends() {
         let fx = planned("cycle-retitle-unopened");
-        run(&fx.work, &["retitle", "feat: renamed"]).expect("retitled");
+        rename(&fx.work, &["feat: renamed"]).expect("retitled");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
         assert!(
             todo.contains("### feat: renamed\n")
@@ -3990,11 +3911,8 @@ mod tests {
             &["plan", "start", "feat: a cycle", "--bookmark", "topic"],
         )
         .expect("opened on its own bookmark");
-        run(
-            &named.work,
-            &["retitle", "feat: renamed", "--bookmark", "topic"],
-        )
-        .expect("retitled, its bookmark named as every stage names it");
+        rename(&named.work, &["feat: renamed", "--bookmark", "topic"])
+            .expect("retitled, its bookmark named as every stage names it");
         let todo = fs::read_to_string(named.work.join("TODO.md")).unwrap();
         assert!(todo.contains("##### feat: renamed (opening)\n"), "{todo}");
         let bookmarks = jj_ok(&named.work, &["bookmark", "list"]);
@@ -4004,7 +3922,7 @@ mod tests {
         );
     }
 
-    /// `cycle retitle` re-describes the pushed opening to the new title,
+    /// `rung describe` of the cycle re-describes the pushed opening to the new title,
     /// its trailers kept, and retitles the bookends' headings, so the
     /// cycle closes under the new title. The draft push is then a forced
     /// one, and the bookmark, no title's slug now, is found above the
@@ -4032,8 +3950,13 @@ mod tests {
         jj_ok(&fx.work, &["git", "push", "-b", "other"]);
         jj_ok(&fx.work, &["bookmark", "delete", "other"]);
         let todo_before = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
-        let err = run(&fx.work, &["retitle", "feat: renamed"]).unwrap_err();
-        assert!(err.contains("published"), "{err}");
+        let err = rename(&fx.work, &["feat: renamed"]).unwrap_err();
+        assert!(
+            err.contains("published")
+                && err.contains("a later rung can say")
+                && !err.contains("cycle close"),
+            "{err}"
+        );
         assert_eq!(
             fs::read_to_string(fx.work.join("TODO.md")).unwrap(),
             todo_before
@@ -4041,7 +3964,7 @@ mod tests {
         assert_eq!(title_of(&fx.work, "@--"), "feat: a cycle (opening)");
         jj_ok(&fx.work, &["git", "push", "--deleted"]);
 
-        run(&fx.work, &["retitle", "feat: renamed"]).expect("retitled");
+        rename(&fx.work, &["feat: renamed"]).expect("retitled");
         assert_eq!(
             above_main(&fx.work),
             ["feat: renamed (opening)", "feat: one rung"],
@@ -4551,9 +4474,36 @@ mod tests {
         let kept = err.rsplit(' ').next().expect("a path");
         assert_eq!(fs::read_to_string(kept).expect("kept"), "feat: t\n");
         fs::remove_file(kept).expect("delete");
+        for (heading, why) in [
+            ("feat: a cycle", "no commit has it"),
+            ("(closing)", "no commit yet"),
+        ] {
+            edit(heading, "true").expect("unchanged");
+            let shown = fs::read_to_string(&seen).expect("what the editor saw");
+            assert!(
+                shown.contains("a title alone") && shown.contains(why),
+                "{shown}"
+            );
+            assert!(!shown.contains("the rest is the body"), "{shown}");
+        }
+        // A body written there is refused, and no option is named that
+        // the user did not type.
+        let err = edit("feat: a cycle", "printf 'feat: a cycle\\n\\nB.\\n' >\"$1\"").unwrap_err();
+        assert!(
+            err.contains("no commit has it") && !err.contains("--body"),
+            "{err}"
+        );
+        fs::remove_file(err.rsplit(' ').next().expect("a path")).expect("delete");
         edit("(closing)", "sed -i 's/^feat: a cycle/docs: the/' \"$1\"").expect("no commit yet");
         run(&fx.work, &["ladder"]).expect("the ladder fits");
         assert!(ladder_lines(&fx.work)[3].contains("[docs: the (closing)]"));
+    }
+
+    /// `cycle retitle` is gone, and no alias answers for it.
+    #[test]
+    fn cycle_retitle_is_no_command() {
+        let err = run(Path::new("."), &["retitle", "feat: b"]).unwrap_err();
+        assert!(err.contains("unrecognized subcommand 'retitle'"), "{err}");
     }
 
     /// The heading is found by a piece of its title, an exact match
@@ -4707,7 +4657,7 @@ mod tests {
         .expect("write");
         commit(&fx.work, &[]).expect("the opening");
         assert_eq!(title_of(&fx.work, "@-"), "docs: the plan");
-        run(&fx.work, &["retitle", "feat: b cycle"]).expect("retitled");
+        rename(&fx.work, &["feat: b cycle"]).expect("retitled");
         for repo in [&fx.work, &fx.bot] {
             let desc = jj::desc_of(repo, "@-").expect("desc");
             assert!(

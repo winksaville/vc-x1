@@ -345,7 +345,7 @@ whether the tree was clean, no time, so the build after the fast-forward is the 
 `cargo xtask rehearse [--keep] [--bin NAME] [DIR]` runs the flow end to end, by
 `scripts/cycle-rehearsal.sh`: it makes a throwaway dual workspace with local remotes and no cargo
 project, in a fresh temporary directory by default, runs twelve cycles through these subcommands,
-single-step, ladder, squashed ladder, commits with no cycle, retitles, and a fix folded into a
+single-step, ladder, squashed ladder, commits with no cycle, renames, and a fix folded into a
 closing, plan to Land, checks what each command left, and tries each way back from a fault found
 after a closing, naming the ones the tool refuses. It runs in a home of its own under the directory,
 `HOME`, `XDG_CONFIG_HOME`, and `JJ_CONFIG`, your jj user carried in, so nothing outside it is

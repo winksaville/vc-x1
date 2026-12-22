@@ -581,11 +581,11 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
    pass or fail. A rung may run it and the closing record the result, since some checks run only
    mid-ladder. A failure is a finding, and why it failed is determined.
 2. Finalize the cycle-record in place ([Cycle-record](#cycle-record)):
-   - sync the title if the scope shifted, by `vc-x1 cycle retitle -s b`. It renames the cycle
-     whole: the block's text and every anchor back-reference, the bookends' headings, and the
-     opening pair, re-described. A draft-pushed opening then makes the next push a forced one,
-     asked about as any is. A rung's title is its heading's and is not the retitle's to change,
-     and an unopened cycle's retitle takes its two bookmarks too
+   - sync the title if the scope shifted, by `vc-x1 rung describe "<cycle title>" --title "<new>"
+     -s b`. It renames the cycle whole: the block's text and every anchor back-reference, the
+     bookends' headings, and the opening pair, re-described. A draft-pushed opening then makes the
+     next push a forced one, asked about as any is. A rung is renamed by the same command, given
+     its own title, and renaming an unopened cycle takes its two bookmarks too
    - replace the provisional solution statement with what was done
    - add the design subsections the deliberation grew
    - complete the closing rung's subsection

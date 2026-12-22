@@ -16,10 +16,10 @@
 #      --squash`
 #   7. a ladder made one commit by `cycle close --squash`, its agent commits
 #      re-pointed to it
-#   8. a pushed cycle retitled whole, its rungs retitled, its opening pair
-#      re-described, the draft push forced, closed and landed under the new
+#   8. a pushed cycle renamed whole, its rungs renamed, one of them
+#      committed and below the tip, its opening pair re-described, the draft push forced, closed and landed under the new
 #      title
-#   9. `cycle retitle -s w` and then `-s a`, the first warned about, the
+#   9. `rung describe -s w` and then `-s a`, the first warned about, the
 #      pair then carrying one title
 #  10. an unopened cycle retitled whole, then opened under the new title
 #  11. a fix folded into a closed draft's closing by `rung squash`, refused
@@ -470,8 +470,23 @@ run "$VC" rung commit -s b --body "Why.
 
 Solution: how."
 run "$VC" cycle push -s b
+partner=$(jjw log -r '@--' --no-graph -T description | sed -n 's/^ochid: //p')
+run "$VC" rung describe "one again" --title "feat: one at last" --body "A new why."
+for desc in "$(jjw log -r '@--' --no-graph -T description)" \
+    "$(jja log -r "$partner" --no-graph -T description)"; do
+    check "a committed rung below the tip takes its new title, in both repos" \
+        "$(printf '%s\n' "$desc" | head -1)" "feat: one at last"
+    check_has "and its new body, the pointer following" "$desc" "A new why.
+
+See details in TODO.md:
+##### feat: one at last"
+done
+check "its partner is still named" \
+    "$(jjw log -r '@--' --no-graph -T description | sed -n 's/^ochid: //p')" "$partner"
+check "its ladder line follows, still done" "$(ladder | sed -n 2p)" \
+    "- 1 (done) [feat: one at last](TODO.md#feat-one-at-last)"
 partner=$(jjw log -r 'roots(main..@-)' --no-graph -T description | sed -n 's/^ochid: //p')
-run "$VC" cycle retitle "feat: alpha renamed"
+run "$VC" rung describe "feat: alpha" --title "feat: alpha renamed"
 check_has "the record's heading follows" "$(cat TODO.md)" "### feat: alpha renamed"
 check_has "every reference follows" "$(cat TODO.md)" \
     "Intent, for **feat: alpha renamed**, [here](TODO.md#feat-alpha-renamed)."
@@ -484,7 +499,7 @@ check "its agent partner carries it too" \
 check "the opening still names its partner" \
     "$(jjw log -r 'roots(main..@-)' --no-graph -T description | sed -n 's/^ochid: //p')" "$partner"
 check "the rungs keep their titles" "$(above_main main @- | sed -n 2,3p | tr '\n' '|')" \
-    "feat: one again|feat: two|"
+    "feat: one at last|feat: two|"
 check "the bookmark keeps its name" "$(bookmarks)" "feat-alpha feat-alpha.opening main "
 refuses "the draft push of the rewritten pair without --force" "$VC" cycle push -s b
 run "$VC" cycle push -s b --force
@@ -503,20 +518,20 @@ heading "##### feat: gamma (closing)" "##### feat: three\n\nIntent.\n\n##### fea
 run "$VC" cycle plan commit -s b --push
 partner=$(jjw log -r 'roots(main..@)' --no-graph -T description | sed -n 's/^ochid: //p')
 partner_title() { jja log -r "$partner" --no-graph -T 'description.first_line()'; }
-say "  \$ $VC cycle retitle \"feat: delta\" -s w" | tee -a "$LOG"
-out=$("$VC" cycle retitle "feat: delta" -s w 2>&1)
+say "  \$ $VC rung describe \"feat: gamma\" --title \"feat: delta\" -s w" | tee -a "$LOG"
+out=$("$VC" rung describe "feat: gamma" --title "feat: delta" -s w 2>&1)
 printf '%s\n' "$out" >>"$LOG"
 check_has "the work side alone is warned about" "$out" "the pair's descriptions differ"
-check_has "the warning names -s b" "$out" 'cycle retitle "feat: delta" -s b'
+check_has "the warning names -s b" "$out" 'rung describe "feat: delta" --title "feat: delta" -s b'
 check "the opening carries the new title" "$(title 'roots(main..@)')" "feat: delta (opening)"
 check "its agent partner keeps the old one" "$(partner_title)" "feat: gamma (opening)"
-say "  \$ $VC cycle retitle \"feat: delta\" -s a" | tee -a "$LOG"
-out=$("$VC" cycle retitle "feat: delta" -s a 2>&1)
+say "  \$ $VC rung describe \"feat: delta\" --title \"feat: delta\" -s a" | tee -a "$LOG"
+out=$("$VC" rung describe "feat: delta" --title "feat: delta" -s a 2>&1)
 printf '%s\n' "$out" >>"$LOG"
 check "the agent side after it is not warned about" \
     "$(printf '%s\n' "$out" | grep -c "descriptions differ")" "0"
 check "its agent partner carries the new title" "$(partner_title)" "feat: delta (opening)"
-refuses "the same title once the pair carries it" "$VC" cycle retitle "feat: delta"
+refuses "the same title once the pair carries it" "$VC" rung describe "feat: delta" --title "feat: delta"
 check_has "its body names the new title" \
     "$(jjw log -r 'roots(main..@)' --no-graph -T description)" 'Opens the cycle "feat: delta".'
 check "its trailers are kept" \
@@ -541,7 +556,7 @@ check_landed "cycle 9" feat-gamma
 step "Cycle 10: an unopened cycle retitled whole, then opened under the new title"
 base=$(cid main)
 run "$VC" cycle plan start "feat: before"
-run "$VC" cycle retitle "feat: after"
+run "$VC" rung describe "feat: before" --title "feat: after"
 check_has "the record's heading follows" "$(cat TODO.md)" "### feat: after"
 check_has "the opening's heading follows" "$(cat TODO.md)" "##### feat: after (opening)"
 check_has "the closing's heading follows" "$(cat TODO.md)" "##### feat: after (closing)"

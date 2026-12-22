@@ -60,7 +60,7 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
         )
         .into());
     }
-    refuse_published(work, &branch, &bookmark, label)?;
+    refuse_published(work, &branch, &bookmark, label, NO_SQUASH)?;
     let commits: Vec<String> = cids
         .iter()
         .map(|cid| jj::desc_of(work, cid).map(|d| d.lines().next().unwrap_or_default().to_string()))
@@ -174,7 +174,7 @@ fn convert(
     let branch = marks::revset(&bookmark);
     let cids = jj::cids_of(work, &branch)?;
     refuse_not_opening(work, &cids, &ends.opening, label)?;
-    refuse_published(work, &branch, &bookmark, label)?;
+    refuse_published(work, &branch, &bookmark, label, NO_SQUASH)?;
     let parents = jj::parent_cids_of(work, "@-")?;
     if parents.len() > 2 {
         return Err(format!(
@@ -267,19 +267,22 @@ fn refuse_not_opening(
     Ok(())
 }
 
+/// What a squash refused by [`refuse_published`] can do instead.
+const NO_SQUASH: &str = "`cycle close <TARGET>` makes the ladder's closing";
+
 /// Refuse a branch a remote bookmark other than the cycle's reaches, its
-/// history published.
+/// history published. `instead` says what the user can do instead.
 pub(super) fn refuse_published(
     work: &Path,
     branch: &str,
     bookmark: &str,
     label: &str,
+    instead: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if super::published_by_other(work, branch, bookmark)? {
         return Err(format!(
             "{label}: a commit of the branch is reached by a remote bookmark other than \
-             '{bookmark}', its history published, and is never rewritten: `cycle close <TARGET>` \
-             makes the ladder's closing"
+             '{bookmark}', its history published, and is never rewritten: {instead}"
         )
         .into());
     }

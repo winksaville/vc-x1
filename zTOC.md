@@ -8,8 +8,9 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 1 (done) [fix: a title is replaced only where it is whole](TODO.md#fix-a-title-is-replaced-only-where-it-is-whole)
 - 2 (done) [feat: rung describe renames any heading](TODO.md#feat-rung-describe-renames-any-heading)
 - 3 (done) [feat: rung describe writes a commit's body](TODO.md#feat-rung-describe-writes-a-commits-body)
-- 4 (current) [feat: rung describe opens an editor](TODO.md#feat-rung-describe-opens-an-editor)
-- [feat: cycle retitle is removed](TODO.md#feat-cycle-retitle-is-removed)
+- 4 (done) [feat: rung describe opens an editor](TODO.md#feat-rung-describe-opens-an-editor)
+- 5 (current) [feat: cycle retitle is removed](TODO.md#feat-cycle-retitle-is-removed)
+- [feat: rung describe works before the commit](TODO.md#feat-rung-describe-works-before-the-commit)
 - [docs: the agent-files name rung describe](TODO.md#docs-the-agent-files-name-rung-describe)
 - [feat: change any rung's description (closing)](TODO.md#feat-change-any-rungs-description-closing)
 

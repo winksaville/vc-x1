@@ -40,6 +40,9 @@ pub enum Heading {
     Rung(String),
 }
 
+/// The command, as its messages name it.
+pub(super) const LABEL: &str = "rung describe";
+
 /// What to change, and where.
 #[derive(Debug, Clone)]
 pub struct Describe {
@@ -61,8 +64,6 @@ pub struct Describe {
     /// The workspace's agent repo, `None` for a plain repo. It is read
     /// even when it is not written, to see whether the pair differs.
     pub agent: Option<PathBuf>,
-    /// The command as the user typed it, for its messages.
-    pub label: &'static str,
 }
 
 /// The line before the heading in a pointer to the record.
@@ -210,7 +211,7 @@ pub struct Shown {
 /// The title and the body the heading has. A commit that may not be
 /// rewritten is refused here, before the user edits its text.
 pub fn shown(d: &Describe) -> Result<Shown, Box<dyn std::error::Error>> {
-    let label = d.label;
+    let label = LABEL;
     let work = d.running.work.as_path();
     let title = match &d.heading {
         Heading::Rung(title) => title.clone(),
@@ -240,7 +241,8 @@ fn commit_of(
         let desc = crate::jj::desc_of(work, &cid)?;
         if Parts::of(&desc).title == title {
             let above = format!("{cid}::bookmarks(exact:\"{cbm}\")");
-            super::squash::refuse_published(work, &above, cbm, label)?;
+            let instead = "it keeps its title and body, and a later rung can say what is corrected";
+            super::squash::refuse_published(work, &above, cbm, label, instead)?;
             return Ok(Some((cid, desc)));
         }
     }
@@ -250,7 +252,7 @@ fn commit_of(
 /// Change the heading, every check made before a file is written, a
 /// commit re-described, or the bookmark renamed.
 pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::error::Error>> {
-    let label = d.label;
+    let label = LABEL;
     let r = &d.running;
     let work = r.work.as_path();
     let todo_path = work.join(crate::commit::RECORD);
@@ -278,8 +280,8 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
     }
     if d.body.is_some() && d.heading == Heading::Cycle {
         return Err(format!(
-            "{label} --body: no commit is made under the cycle's own title: name the rung, the \
-             opening '{}' for one",
+            "{label}: '{old}' is the cycle's own title, and no commit has it, so it takes no body: \
+             name the rung whose body it is, the opening '{}' for one",
             ends.opening
         )
         .into());
@@ -309,7 +311,7 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
     let subject = plan_subject(d, &renames, &ends, &new_cycle, &cbm)?;
     if d.body.is_some() && subject.is_none() {
         return Err(format!(
-            "{label} --body: '{old}' has no commit yet, so there is no body to change: `rung \
+            "{label}: '{old}' has no commit yet, so there is no body to change: `rung \
              commit --body` gives it one"
         )
         .into());
@@ -557,10 +559,9 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
 /// written alone: with the work side written, the agent side is brought
 /// to it, and otherwise the change is made again on both.
 fn again(d: &Describe, new: &str) -> String {
-    match (d.work_side, d.label) {
-        (false, _) => "The same change with `-s b`".to_string(),
-        (true, "rung describe") => format!("`vc-x1 {} \"{new}\" --title \"{new}\" -s b`", d.label),
-        (true, _) => format!("`vc-x1 {} \"{new}\" -s b`", d.label),
+    match d.work_side {
+        true => format!("`vc-x1 {LABEL} \"{new}\" --title \"{new}\" -s b`"),
+        false => "The same change with `-s b`".to_string(),
     }
 }
 
@@ -618,7 +619,7 @@ fn plan_bookmark(
     new: &str,
     cbm: &str,
 ) -> Result<Option<(String, String)>, Box<dyn std::error::Error>> {
-    let label = d.label;
+    let label = LABEL;
     let work = d.running.work.as_path();
     let slug_of = crate::check::markdown::anchor_slug;
     let to = match &d.rename_bookmark {
@@ -665,7 +666,7 @@ fn plan_subject(
     new_cycle: &str,
     cbm: &str,
 ) -> Result<Option<Subject>, Box<dyn std::error::Error>> {
-    let label = d.label;
+    let label = LABEL;
     let work = d.running.work.as_path();
     let was = match &d.heading {
         Heading::Cycle => &ends.opening,

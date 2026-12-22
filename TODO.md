@@ -104,6 +104,9 @@ committed rungs, where the first rung's title is a piece of the second's:
 - **A heading edited by hand after its commit** is still refused by `cycle ladder`. Its message will
   name `rung describe`, with the heading put back first. `squash --title --body` still works for
   `@-`.
+- **Why a cycle in progress is the limit** (wink, 2026-12-22): we assume that few can see it and that
+  it is in flux, so nothing about its commits is guaranteed, their commit ids included. A commit
+  that has landed is history that others may have, so `rung describe` never changes one.
 - **A pushed commit may be re-described**, and the next draft push is then a forced one, which the
   user is asked about. A commit that a bookmark other than the cycle's has published is refused.
 - **`cycle retitle` leaves no alias**, as the other renamed commands left none. No adopter has a set
@@ -190,6 +193,31 @@ rung, and writes what is saved as the two options would. The spawn gets its entr
 `rung describe` does all that `cycle retitle` did, so the command goes, with its help and its
 place in `README.md`. The tests and the rehearsal use `rung describe`, and the rehearsal gains a
 committed rung renamed.
+
+* Each test of `cycle retitle` is kept, and runs `rung describe` on the cycle's title.
+* The passage of `AGENTS.md > Close-out` that named `cycle retitle` changes here and not in the next
+  rung (wink, 2026-12-21), since a test refuses a doc that names a command that does not exist.
+* The refusal of a published commit was the squash's, and told the user to run `cycle close`. Now
+  each command says what can be done instead.
+* The editor offered a body for the cycle's own title, and then refused the one wink wrote
+  (2026-12-22). Where there is no commit, the text now says that it is a title alone, and why.
+* That refusal named `--body`, which wink had not typed, so it read as an option left out. It now
+  names the title and the reason alone.
+
+##### feat: rung describe works before the commit
+
+`rung describe` refuses a body for a rung that is started and not committed, and `jj st` shows
+"(no description set)" for its work, so nothing on the change says which rung it is (wink,
+2026-12-22). The work `@` can hold the description until the commit is made:
+
+- `cycle plan start` and `rung next` put the rung's title on `@`, so `st` shows it.
+- `rung describe` edits the title and the body there. With no heading given, it takes the opening
+  until the plan is committed, and the current rung after that.
+- `cycle plan commit` and `rung commit` use that body when no `--body` is given. The title still
+  comes from the heading in `TODO.md`, which is the source.
+- A body is still refused for the cycle's own title, and for a rung that is not started.
+- To check: `rung stop`, `rung squash`, and the Land neither lose the text nor put it on another
+  commit.
 
 ##### docs: the agent-files name rung describe
 
@@ -285,6 +313,20 @@ changes in a cycle of its own, **chore(agent-files): adopt v0.3.4**.
 - Each adopter also updates its config in the same visit. The proposal's message carries the
   steps.
 - The detail is in `TODO.md` at commit `4e59832ad490`.
+
+### fix: no warning names a config that is gone
+
+`vc-x1 repo delete` of a workspace whose `.vc-config.md` has old key names deletes the workspace,
+and then warns of the old names and says to "change them in the file". The file is gone (wink,
+2026-12-22).
+
+- The cause: `config_renames::report` prints the warnings once, when the run ends, and does not
+  check that each file is still there.
+- The fix: `report` skips a file that does not exist, with a test.
+- `repo rename` might have a similar problem. When it moves the workspace's directory, we think the
+  warning names the old path. That is from reading the code and was not run, so try it first. To
+  skip the file loses nothing there, since the next command in the renamed workspace warns with the
+  new path.
 
 ### refactor: vc-x1 is built of library packages, md_fence first
 

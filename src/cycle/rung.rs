@@ -397,7 +397,7 @@ impl TryFrom<&RungArgs> for RungParams {
                 })
             }
             RungCommand::Describe(d) => {
-                let label = "rung describe";
+                let label = describe::LABEL;
                 let body = crate::desc_helpers::read_bodies(&d.body, label)?;
                 let (running, agent) = d.at.running()?;
                 let (work_side, agent_side, agent) =
@@ -420,7 +420,6 @@ impl TryFrom<&RungArgs> for RungParams {
                         work_side,
                         agent_side,
                         agent,
-                        label,
                     }),
                 })
             }
@@ -555,6 +554,15 @@ const EDIT_HELP: &str = "JJ: The first line is the title, and the rest is the bo
     JJ: Save it unchanged, or empty, to change nothing. Lines starting with\n\
     JJ: \"JJ:\" are removed.\n";
 
+/// The lines under the text when it is a title alone, `why` saying why
+/// there is no body.
+fn title_help(why: &str) -> String {
+    format!(
+        "JJ: This is a title alone, so change that one line and add no body.\n{why}JJ: Save it \
+         unchanged, or empty, to change nothing. Lines starting with\nJJ: \"JJ:\" are removed.\n"
+    )
+}
+
 /// `rung describe` with neither --title nor --body: open `editor` on both,
 /// and change what the user changed. The text is kept in its file when
 /// the change is refused.
@@ -563,12 +571,22 @@ fn describe_edited(
     d: &describe::Describe,
     editor: &Editor,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let label = d.label;
+    let label = describe::LABEL;
     let shown = describe::shown(d)?;
+    let help = match (&shown.body, &d.heading) {
+        (Some(_), _) => EDIT_HELP.to_string(),
+        (None, describe::Heading::Cycle) => title_help(
+            "JJ: It is the cycle's own title, and no commit has it. The opening,\n\
+             JJ: once it is committed, has a body: `rung describe \"(opening)\"`.\n",
+        ),
+        (None, describe::Heading::Rung(_)) => {
+            title_help("JJ: It has no commit yet, so its body is given when it is committed.\n")
+        }
+    };
     let old_body = shown.body.unwrap_or_default(); // OK: a heading with no commit has no body
     let text = match old_body.is_empty() {
-        true => format!("{}\n\n{EDIT_HELP}", shown.title),
-        false => format!("{}\n\n{old_body}\n\n{EDIT_HELP}", shown.title),
+        true => format!("{}\n\n{help}", shown.title),
+        false => format!("{}\n\n{old_body}\n\n{help}", shown.title),
     };
     let edited = editor.edit(&text).map_err(|e| format!("{label}: {e}"))?;
     let (title, body) = read_edited(&edited.text);
@@ -647,7 +665,7 @@ fn read_edited(text: &str) -> (String, String) {
 /// - A revset must name one commit of the cycle, made under a heading.
 fn selected(r: &Running, select: &Select) -> Result<describe::Heading, Box<dyn std::error::Error>> {
     use describe::Heading;
-    let label = "rung describe";
+    let label = describe::LABEL;
     let s = state(r, "describe")?;
     match select {
         Select::Current => match s.current {
