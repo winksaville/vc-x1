@@ -105,6 +105,12 @@ commit, and that one has no trailer yet (wink, 2026-12-22).
   it. Both give what a commit gets, an `orepo:` line and a bare id. See also [validate-desc and
   fix-desc read every ochid trailer](#validate-desc-and-fix-desc-read-every-ochid-trailer).
 
+* The note is `[note: agent commit <id> is not pushed]`, several notes in one bracket.
+* `append_ochid_trailer` is gone. `fix-desc` writes with `with_trailer`, as a commit does.
+* `check desc` suggests the id alone, `[match: <id>]`, since the `orepo:` line is the same for all.
+* `fix-desc` still writes an old `ochid:` that it repairs with the directory's prefix. That is the
+  Todo linked above, and it is not changed here.
+
 ##### feat: list marks @ and names its columns
 
 `vc-x1 list` does not say which line is `@`, so a commit made by hand and the work itself look alike

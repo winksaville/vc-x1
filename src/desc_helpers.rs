@@ -620,28 +620,6 @@ pub fn fix_ochid_in_description(
     result
 }
 
-/// Append an ochid trailer to a commit description.
-pub fn append_ochid_trailer(
-    desc: &str,
-    other_prefix: &str,
-    change_id: &str,
-    id_len: usize,
-) -> String {
-    let short_id = &change_id[..change_id.len().min(id_len)];
-    let trailer = format!("ochid: {other_prefix}{short_id}");
-
-    let mut result = desc.trim_end().to_string();
-    // Add blank line before trailer if body exists, otherwise just newline
-    if result.lines().count() > 1 {
-        result.push('\n');
-    } else {
-        result.push_str("\n\n");
-    }
-    result.push_str(&trailer);
-    result.push('\n');
-    result
-}
-
 /// Extract the values of column-0 `ochid:` trailer lines from a
 /// commit description, in order of appearance: the crate's one
 /// string-level ochid parser.
@@ -1014,27 +992,6 @@ mod tests {
             Some("abcdefghijklmnop"),
         );
         assert!(result.contains("ochid: /.claude/abcdefghijkl"));
-    }
-
-    #[test]
-    fn append_ochid_title_only() {
-        let desc = "Title\n";
-        let result = append_ochid_trailer(desc, "/.claude/", "abcdefghijklmnop", DEFAULT_ID_LEN);
-        assert_eq!(result, "Title\n\nochid: /.claude/abcdefghijkl\n");
-    }
-
-    #[test]
-    fn append_ochid_with_body() {
-        let desc = "Title\n\nSome body text.\n";
-        let result = append_ochid_trailer(desc, "/", "abcdefghijklmnop", DEFAULT_ID_LEN);
-        assert_eq!(result, "Title\n\nSome body text.\nochid: /abcdefghijkl\n");
-    }
-
-    #[test]
-    fn append_ochid_root_prefix() {
-        let desc = "Title\n";
-        let result = append_ochid_trailer(desc, "/", "xyzxyzxyzxyz", DEFAULT_ID_LEN);
-        assert_eq!(result, "Title\n\nochid: /xyzxyzxyzxyz\n");
     }
 
     /// A change id reads as one at 8 characters and up, in jj's `k` to

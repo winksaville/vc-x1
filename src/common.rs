@@ -254,6 +254,17 @@ pub fn format_commit_full(commit: &Commit, bookmarks: &str) -> String {
     result
 }
 
+/// The commits `check desc` and `fix-desc` scan, a revset and the most
+/// taken of it. With no `-r` it is the newest commit below `@`, or the
+/// newest `-n`. The work `@` has no trailers, so it is not scanned
+/// unless `-r` names it.
+pub fn scan_range(revision: Option<&str>, limit: Option<usize>) -> (String, Option<usize>) {
+    match revision {
+        Some(revset) => (revset.to_string(), limit),
+        None => ("::@-".to_string(), limit.or(Some(1))),
+    }
+}
+
 /// Header style between repos in multi-repo output.
 #[derive(Debug, Clone)]
 pub enum Header {

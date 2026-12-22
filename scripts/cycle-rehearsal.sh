@@ -317,6 +317,8 @@ run "$VC" rung commit -s b --body "Why.
 
 Solution: how."
 check "main has not moved" "$(cid main)" "$base"
+check "check desc starts at the newest commit, a line each, its note in it" \
+    "$("$VC" check desc -s w -n 2 | grep -c '^ok .*\[note: agent commit [k-z]* is not pushed\]$')" "2"
 # A bare push offers the cycle's bookmark, new on origin and below the
 # working copy, and the agent-repo's `main`, and `--yes` answers its one
 # question, there being no terminal here to ask at.

@@ -991,14 +991,17 @@ repo is the workspace's other side, or `--other-repo` for one side. Reports stat
 Every `ochid` on a commit is checked, in any form. An `orepo` is checked too, offline, from the two
 repos and what they know of their remotes, and one naming the wrong repo is an `err` that [`trailers
 update`](#trailers) repairs: it must name the other repo's `origin`. A work commit whose agent
-partner is committed but not yet on a remote is a `note`, not an error, since that is normal before
-a push. An older commit's `ocid` and `pcid` lines are not checked at all, since they name SHAs a
+partner is not pushed gets `[note: ...]` at the end of its line, not an error, since that is normal
+before a push. An older commit's `ocid` and `pcid` lines are not checked at all, since they name SHAs a
 squash may change and the `ochid` is the link.
 
 A commit with no `orepo` passes, an older or `--no-url-trailer` commit having none. It does not fetch
 the URLs, so a private repo's link is not told apart from a broken one.
 
 ```
+# The newest five commits of each side
+vc-x1 check desc -n 5
+
 # Both directions, all ancestors of @ on each side
 vc-x1 check desc -s b -r '::@'
 
@@ -1010,7 +1013,8 @@ vc-x1 check desc -s a -r '::@' -n 20
 ```
 
 `-r` is a jj revset and `-n` the most commits scanned, as on `list`
-([Revision and count](#revision-and-count)). With no `-r` it is `@`, one commit.
+([Revision and count](#revision-and-count)). With no `-r` it is the newest commit below `@`, and
+`-n 10` the newest ten.
 
 Use `--help` for the full status label legend.
 
@@ -1026,7 +1030,7 @@ vc-x1 fix-desc -r '::@'
 # Actually fix
 vc-x1 fix-desc -r '::@' --no-dry-run
 
-# Add missing ochid trailers by matching title
+# Add missing trailers, `orepo` and `ochid`, by matching title
 vc-x1 fix-desc -r '::@' --add-missing
 
 # Limit fixes
@@ -1037,13 +1041,14 @@ vc-x1 fix-desc -r '::@' --fallback /.claude/lost
 ```
 
 `-r` is a jj revset and `-n` the most commits scanned, as on `list`
-([Revision and count](#revision-and-count)). With no `-r` it is `@`, one commit.
+([Revision and count](#revision-and-count)). With no `-r` it is the newest commit below `@`, and
+`-n 10` the newest ten.
 
 | Flag | Description |
 |------|-------------|
 | `--other-repo <PATH>` | Override other repo from .vc-config.md |
 | `--no-dry-run` | Write fixes [default: dry-run] |
-| `--add-missing` | Infer and add ochid for commits without one |
+| `--add-missing` | Infer and add `orepo` and `ochid` for commits without one |
 | `-m, --max-fixes <N>` | Stop fixing after N commits changed [default: all] |
 | `--fallback <VALUE>` | Replacement for IDs not found in other repo |
 | `--id-len <N>` | Expected changeID length [default: 12] |
