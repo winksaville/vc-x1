@@ -243,7 +243,7 @@ impl CommitParams {
 pub enum Target {
     /// A dual workspace's two repos, work then agent. With
     /// `agent_now` the agent commit is made too, else the agent `@`
-    /// is left uncommitted, the work commit's trailer naming it either
+    /// is left as `@`, the work commit's trailer naming it either
     /// way.
     Pair { pair: Pair, agent_now: bool },
     /// A plain repo with no partner.
@@ -508,7 +508,7 @@ pub(crate) fn version_changed(
 /// Make the pair: both change ids read from the working copies
 /// first, then the work commit with the agent's id in its trailer
 /// and, with `agent_now`, the agent commit with the work's id in
-/// its own. Without it the agent `@` is left uncommitted, its id
+/// its own. Without it the agent `@` is left as it is, its id
 /// already in the work commit's trailer, for `commit -s a --covers` or
 /// a Land to commit. Each commit made advances its repo's bookmark,
 /// pushed or not.
@@ -581,7 +581,7 @@ fn commit_pair(
             }
         } else {
             info!(
-                "commit: [dry-run] the agent @ {agent_chid} is left uncommitted, for `commit -s \
+                "commit: [dry-run] the agent @ {agent_chid} is left as it is, for `commit -s \
                  a --covers` or a Land"
             );
         }
@@ -1767,11 +1767,7 @@ mod tests {
                 && Trailers::of(&work_desc).orepo.is_some(),
             "{work_desc}"
         );
-        assert_eq!(
-            chid(&fx.bot, "@"),
-            agent_at,
-            "the agent @ is left uncommitted"
-        );
+        assert_eq!(chid(&fx.bot, "@"), agent_at, "the agent @ is left as it is");
         assert_eq!(
             jj_ok(&fx.bot, &["log", "-r", "@", "--no-graph", "-T", "empty"]),
             "false"

@@ -226,7 +226,7 @@ impl Fixture {
     /// Build a fresh fixture with optional pending changes.
     ///
     /// - `with_pending`: after init, write a small file into each
-    ///   repo so `@` carries uncommitted changes (useful for
+    ///   repo so `@` has changes (useful for
     ///   squash-push / push tests).
     pub fn new_opts(tag: &str, with_pending: bool) -> Self {
         let base = unique_base(tag);

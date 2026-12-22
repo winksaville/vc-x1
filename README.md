@@ -357,7 +357,7 @@ vc-x1 push [BOOKMARK...] [-r REVSET]       # Send bookmarks to origin, or list w
 vc-x1 version                              # Report vc-x1, agent-files, jj-lib, and jj versions
 vc-x1 agent-files version                  # Print the workspace's agent-files set version, bare
 vc-x1 agent-files diff A B                 # Name the set files that differ between two copies of the set
-vc-x1 agent-files copy SRC DST             # Make DST's set a copy of SRC's, uncommitted
+vc-x1 agent-files copy SRC DST             # Make DST's set a copy of SRC's, left in @
 vc-x1 agent-files size [--dir DIR]         # Count the set's lines, and slide the table that records them
 vc-x1 xtask diff [--from S] [--to D]       # Name what a copy of xtask/ would change
 vc-x1 xtask copy [--from S] [--to D]       # Copy xtask/ into a Rust workspace, or bring it up to date
@@ -735,7 +735,7 @@ differs or exists only in `SRC`, deletes what exists only in `DST` under `agent-
 touches `TODO.md`, and copies `custom.md` only with `-c`/`--custom`. Both directories are
 required, as `diff`'s are: `copy ../x .` takes another adopter's set, and `copy . ../x` sends this
 one's. It prints its source and destination and each step first, refuses a `DST` whose jj working copy already changes a
-set file, so the copy's changes are the only ones there, and leaves the result uncommitted: `jj
+set file, so the copy's changes are the only ones there, and leaves the result in `@`: `jj
 diff` there is the review, and the commit is yours to make. A `DST` outside any jj repo gets no
 guard, and the run says so.
 
@@ -774,7 +774,7 @@ agent-files copy: from ../iiac-perf into .
 copy   AGENTS.md
 copy   agent-data/notes.md
 delete agent-data/agent-files-v0.1.0
-3 step(s) applied, left uncommitted for review
+3 step(s) applied, left in @ for review
 ```
 
 ```
@@ -810,7 +810,7 @@ change, exiting non-zero when that is anything. The source is `--from DIR`, a di
 ```bash
 vc-x1 xtask diff --from ../vc-x1           # what a copy would change here
 vc-x1 xtask copy --from ../vc-x1 --dry-run # the plan, nothing written
-vc-x1 xtask copy --from ../vc-x1           # copy, wire, and leave it uncommitted
+vc-x1 xtask copy --from ../vc-x1           # copy, wire, and leave it in @
 ```
 
 - The workspace's own files are edited in place, each keeping its comments and layout: `xtask`
@@ -1856,8 +1856,8 @@ grows the target into a dual workspace:
   remote is derived beside it, `--repo` and `--account` are refused, and the work side pushes
   nothing: the commit is yours to land. An agent remote init cannot create, one on a host other
   than GitHub, must exist, and is checked before anything is written. With no origin, the remotes
-  come from `--repo` as for a fresh init, and both are pushed. A working copy with uncommitted work
-  is refused, and a git-only repo's colocation is then taken back. A repo with no commit yet, as
+  come from `--repo` as for a fresh init, and both are pushed. A working copy with changes
+  is refused, and a git-only repo's colocation is then taken back. A repo with no commits, as
   `cargo new` leaves one, has its content committed, as a plain directory has.
 - With `--local-remotes`, any of these is adopted with local remotes: its remotes are in DIR, and
   an `origin` it has, on GitHub, another host, or a path, is replaced, its history pushed to
@@ -1932,7 +1932,7 @@ vc-x1 repo delete ~/tmp/my-test --local-remotes ~/tmp/remotes --force
 
 What each does, `ws` a workspace with local remotes:
 
-| Command | Clean workspace | Unpushed or uncommitted work | Workspace gone |
+| Command | Clean workspace | Changes in `@`, or commits not pushed | Workspace gone |
 |---|---|---|---|
 | `repo delete ws` | deletes the workspace, keeps the remotes | refused, names `--force` | refused, no workspace |
 | `repo delete ws --force` | the same | deletes the workspace, keeps the remotes | refused, no workspace |
@@ -1947,7 +1947,7 @@ What each does, `ws` a workspace with local remotes:
 - `--local-remotes` adds the bare repos the two `origin`s are, when they are paths on this machine.
   A remote reached by a URL, GitHub's or any host's, is never touched, and `--local-remotes` over one
   is refused. It chooses what is removed and accepts no loss.
-- What removes the last copy of anything is refused, each loss named: uncommitted changes in the
+- What removes the last copy of anything is refused, each loss named: changes in the
   work `@`, commits no remote bookmark reaches, and, under `--local-remotes`, the remotes
   themselves, the pushed commits' other copy, so `--local-remotes` is refused without `--force`
   even when the workspace is clean. The agent `@` holds the session's data and is listed, never
@@ -1982,7 +1982,7 @@ What each does, `ws` a workspace with local remotes:
 |------|-------------|
 | `--local-remotes [DIR]` | Also remove the bare repos the `origin`s are, paths on this machine in DIR, refused without `--force` [default DIR: the user config's `[default] local-remotes`] |
 | `--only-local-remotes [DIR]` | Remove the bare repos alone, the workspace kept, refused without `--force`, DIR as above |
-| `--force` | Delete although work is lost: uncommitted or unpushed work, and with `--local-remotes` the pushed commits' other copy |
+| `--force` | Delete although work is lost: changes in `@`, commits not pushed, and with `--local-remotes` the pushed commits' other copy |
 | `--yes` | Remove without asking, a refusal still refusing |
 | `--dry-run` | Print the plan and remove nothing |
 | `-v` | Print each step as it runs |
@@ -2037,7 +2037,7 @@ vc-x1 repo rename ~/tmp/my-test --remote my-test.work
 - The edits are committed in the renamed workspace, `chore: rename the workspace to NEW`, or the
   agent directory, the work remote, or the agent remote, and pushed when there is an origin.
   `--local` commits and pushes nothing.
-- What stops it, before anything changes: uncommitted work or commits no remote bookmark reaches, a
+- What stops it, before anything changes: changes in `@` or commits no remote bookmark reaches, a
   new directory, bare repo, GitHub name, or symlink already taken, a name GitHub would change, and
   an `origin` it cannot rename.
 - The order is the remotes first, so a refusal there leaves the machine as it was, then the URLs,
@@ -2101,7 +2101,7 @@ So sync looks first, and fetches nothing to do it:
 2. For the bookmarks that moved, it downloads their commits into the git store with no ref
    moved, so jj sees nothing, and tells each move apart by ancestry: a **fast-forward** only
    added commits, a **rewrite** replaced some.
-3. It checks the repo for **local work**: uncommitted changes in `@` (not asked of the agent
+3. It checks the repo for **local work**: changes in `@` (not asked of the agent
    repo, whose `@` holds the running session's writes), an `@-` that is not on the remote, or a
    bookmark with commits the remote does not have.
 
@@ -2234,7 +2234,7 @@ workspace root and resolves both repos by absolute path.
 
 - **All up-to-date**: one-line summary, `sync: N repos are up to date, nothing to sync`. Nothing
   else (no-op reposition lines are debug-level). Makes "sprinkle sync everywhere" genuinely cheap.
-  Scope is bookmark-vs-remote tracking, `@` may have uncommitted working-copy changes, and sync
+  Scope is bookmark-vs-remote tracking, `@` may have changes, and sync
   intentionally doesn't speak to that (use `jj st` for working-copy state).
 - **Anything else** (`behind` / `rewritten` / `ahead` / `diverged`): per-repo fetch + state
   lines, then the actions run.
@@ -2508,8 +2508,8 @@ publishes in one invocation.
 - `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
 - `vc-x1 rung describe`: change any rung's title or body: its heading, every reference to it, and
   both commits of its pair. It also renames the cycle. With neither `--title` nor `--body` it opens
-  your editor on both, the one `jj desc` opens. A rung not committed yet has its text on the work
-  `@`, and its commit uses it when no `--body` is given.
+  your editor on both, the one `jj desc` opens. A rung that is still the work `@` has its
+  text there, and its commit uses it when no `--body` is given.
 
 A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit,
 so the build tested names it: a `cargo xtask` build's version carries `@-`'s commit id, which each

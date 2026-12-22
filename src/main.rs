@@ -397,7 +397,7 @@ pub(crate) enum Commands {
           - would tangle           held back; sync says why, exits non-zero\n\
         A fetch would tangle local work when a bookmark that moved has\n\
         local commits of its own, or when the remote rewrote a\n\
-        bookmark and the repo holds local work: uncommitted changes in\n\
+        bookmark and the repo holds local work: changes in\n\
         `@` (not asked of the agent repo, whose `@` holds the running\n\
         session), an `@-` that is not on the remote, or a bookmark\n\
         with commits the remote does not have. --force, or --rebase,\n\

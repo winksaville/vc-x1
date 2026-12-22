@@ -181,8 +181,8 @@ pub enum RungCommand {
         To name the rung, give its title or a piece of it. An exact match\n\
         wins, and otherwise the piece must match one heading only. Or give\n\
         its commit, -r REV. With neither, it is the current rung, or the\n\
-        opening until the plan is committed. A rung that is started and has\n\
-        no commit yet has its text on the work @, and its commit uses it:\n\
+        opening until the plan is committed. A rung that is started and\n\
+        is still the work @ has its text there, and `rung commit` uses it:\n\
         \x20 vc-x1 rung describe \"one rung\" --title \"feat: a better name\"\n\n\
         --body replaces the body of the rung's commit and of its agent\n\
         partner, each --body a paragraph, or @PATH to read one from a file.\n\
@@ -739,7 +739,13 @@ fn selected(r: &Running, select: &Select) -> Result<describe::Heading, Box<dyn s
                             let note = match h {
                                 Heading::Cycle => "  (the cycle)",
                                 Heading::Rung(t) if s.commits.contains(t) => "",
-                                Heading::Rung(_) => "  (not committed)",
+                                Heading::Rung(t)
+                                    if s.current.as_ref() == Some(t)
+                                        || s.opening_waits().as_ref() == Some(t) =>
+                                {
+                                    "  (the work @)"
+                                }
+                                Heading::Rung(_) => "  (not started)",
                             };
                             format!("  {}{note}", title(h))
                         })
@@ -791,7 +797,7 @@ impl State {
         record::Bookends::of(&self.rungs).ok()
     }
 
-    /// The opening, while the plan is not committed.
+    /// The opening, while the plan is the work `@`.
     fn opening_waits(&self) -> Option<String> {
         match self.commits.is_empty() {
             true => self.ends().map(|b| b.opening),
@@ -858,13 +864,13 @@ fn next(
         .into());
     }
     let Some(rung) = s.rungs.iter().find(|r| !s.commits.contains(r)).cloned() else {
-        return Err("rung next: every rung is committed, so there is none to start".into());
+        return Err("rung next: every rung is done, so there is none to start".into());
     };
     // The opening is the plan's commit, `cycle plan commit`'s, and no
     // rung `rung next` starts.
     if s.ends().is_some_and(|b| b.opening == rung) {
         return Err(
-            "rung next: the plan is not committed: `cycle plan commit -s <SCOPE>` commits it, the \
+            "rung next: the plan is still the work @: `cycle plan commit -s <SCOPE>` makes it the \
              opening, and `rung next` then starts the first work rung, or for one commit the work \
              then `cycle close --squash -s <SCOPE> --body ...`"
                 .into(),
@@ -1182,7 +1188,7 @@ fn commit_current(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std:
     let Some(rung) = s.started().map(String::from) else {
         return Err(match &s.current {
             Some(done) => format!(
-                "rung commit: the rung marked current, '{done}', is committed already: `rung \
+                "rung commit: the rung marked current, '{done}', has its commit already: `rung \
                  squash` folds a fix into it, and `rung next` starts the next"
             ),
             None => "rung commit: no rung is current: `rung next` starts the next".to_string(),

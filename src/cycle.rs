@@ -316,7 +316,7 @@ pub enum PlanCommand {
         `#### Rungs`, the cycle title plus \" (opening)\" as `plan start`\n\
         writes it, and the body\n\
         the one on the work @, `[opening] body` when none was written there,\n\
-        a --body given taking its place. Refused when the plan is committed already. -s is\n\
+        a --body given taking its place. Refused when the opening is made already. -s is\n\
         required: `b` the pair, `w` the work half alone, `p` a plain repo's\n\
         commit. --push publishes the cycle's bookmark, a draft.")]
     Commit(PlanCommitArgs),
@@ -1260,7 +1260,7 @@ fn commit_params(
 /// commit the working copies as a rung of the cycle in
 /// progress. The cycle's first commit is its opening, titled and
 /// bodied by default, and any other is a work rung, whose title is a
-/// rung heading not yet committed. The ladder is rewritten first, the
+/// rung heading that has no commit. The ladder is rewritten first, the
 /// rung done, so the commit carries it, and the cycle's bookmark is
 /// the one advanced. Every check is made before the ladder is written.
 fn commit_rung(
@@ -1286,7 +1286,7 @@ fn commit_rung(
         (Some(t), true) if *t == opening => opening.clone(),
         (Some(t), true) => {
             return Err(format!(
-                "{label}: the cycle has no commit yet, so this one is its opening, \
+                "{label}: the cycle's first commit is its opening, \
                  '{opening}', and not '{t}': leave --title out"
             )
             .into());
@@ -1308,7 +1308,7 @@ fn commit_rung(
     }
     if commits.contains(&title) {
         return Err(format!(
-            "{label}: the rung '{title}' is committed already: `vc-x1 squash` continues it"
+            "{label}: the rung '{title}' has its commit already: `vc-x1 squash` continues it"
         )
         .into());
     }
@@ -1683,7 +1683,7 @@ fn open(ctx: &mut Context, o: &OpenCycle) -> Result<(), Box<dyn std::error::Erro
     }
     if o.hint && !plan.edits.is_empty() {
         info!(
-            "cycle plan: the record is written and nothing is committed: plan the cycle in it, \
+            "cycle plan: the record is written in the work @: plan the cycle in it, \
              then `cycle plan commit -s <SCOPE>` commits the plan, the opening"
         );
     }
@@ -1744,7 +1744,7 @@ fn plan_commit(ctx: &mut Context, c: &CommitRung) -> Result<(), Box<dyn std::err
     let commits = branch_titles(&r.work, &bookmark)?;
     if let Some(first) = commits.first() {
         return Err(format!(
-            "{label}: the plan is committed already, '{first}': `rung next` starts the next rung"
+            "{label}: the opening is made already, '{first}': `rung next` starts the next rung"
         )
         .into());
     }
@@ -1833,7 +1833,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
         )
         .into());
     }
-    // A rung started and not committed holds the closing back, but for
+    // A rung started and still the work `@` holds the closing back, but for
     // the closing itself, and for a single-step cycle's opening or its
     // one rung, which its one commit is.
     if let Some(current) = record::current_rung(work).map_err(|e| format!("{label}: {e}"))?
@@ -1842,7 +1842,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
         && !(c.single_step && current == ends.opening)
     {
         return Err(format!(
-            "{label}: the rung '{current}' is started and not committed: `rung commit` \
+            "{label}: the rung '{current}' is started and is still the work @: `rung commit` \
              commits it, or `rung stop` leaves it"
         )
         .into());
@@ -2800,7 +2800,7 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
              makes the cycle one commit"
         ),
         (None, _, Some(c)) => format!("next: `rung next` starts '{c}'"),
-        (None, _, None) => "next: every rung is committed".to_string(),
+        (None, _, None) => "next: every rung is done".to_string(),
     });
     Ok(out)
 }
@@ -3386,7 +3386,7 @@ mod tests {
             &["--title", "feat: a cycle (opening)", "--body", "b"],
         )
         .unwrap_err();
-        assert!(err.contains("committed already"), "{err}");
+        assert!(err.contains("its commit already"), "{err}");
         assert_eq!(fs::read_to_string(fx.work.join("zTOC.md")).unwrap(), ladder);
         assert_eq!(
             description(&fx.work, "@-").lines().next(),
@@ -3428,7 +3428,7 @@ mod tests {
                 &["log", "-r", "@", "--no-graph", "-T", "change_id.short(12)"]
             ),
             agent_at,
-            "the agent @ is left uncommitted"
+            "the agent @ is left as it is"
         );
 
         let por = crate::test_helpers::FixturePor::new("cycle-commit-por");
@@ -4407,7 +4407,7 @@ mod tests {
             "the opening is current while it is reviewed: {committed}"
         );
         let err = run(&fx.work, &["plan", "commit", "-s", "b"]).unwrap_err();
-        assert!(err.contains("committed already"), "{err}");
+        assert!(err.contains("made already"), "{err}");
 
         rung(&fx.work, &["next"]).expect("the work rung started");
         assert_eq!(
@@ -4718,7 +4718,7 @@ mod tests {
             "{err}"
         );
         fs::remove_file(err.rsplit(' ').next().expect("a path")).expect("delete");
-        edit("(closing)", "sed -i 's/^feat: a cycle/docs: the/' \"$1\"").expect("no commit yet");
+        edit("(closing)", "sed -i 's/^feat: a cycle/docs: the/' \"$1\"").expect("still the work @");
         run(&fx.work, &["ladder"]).expect("the ladder fits");
         assert!(ladder_lines(&fx.work)[3].contains("[docs: the (closing)]"));
     }
@@ -5265,7 +5265,7 @@ mod tests {
         assert!(todo.contains("##### feat: b (closing)\n"), "{todo}");
     }
 
-    /// A rung started and not committed is renamed in the record alone,
+    /// A rung started and still the work `@` is renamed in the record alone,
     /// and keeps its marker.
     #[test]
     fn describe_renames_a_rung_not_committed() {

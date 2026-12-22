@@ -91,7 +91,7 @@ fn cbms(work: &Path) -> Result<Vec<String>, Box<dyn std::error::Error>> {
 }
 
 /// The CBM of the cycle in hand: the pair whose commits hold the work
-/// `@`, a plan not yet committed, or else `@-`, a cycle's last commit.
+/// `@`, a plan that is still `@`, or else `@-`, a cycle's last commit.
 /// `None` when no pair does, and refused, naming them, when several do.
 pub(crate) fn find(work: &Path, label: &str) -> Result<Option<String>, Box<dyn std::error::Error>> {
     let pairs = cbms(work)?;

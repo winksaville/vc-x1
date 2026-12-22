@@ -977,7 +977,7 @@ fn a_claude_only_directory_is_adopted_and_its_claude_ignored() {
     assert!(gitignore.lines().any(|l| l == "/.claude"), "{gitignore}");
     assert!(
         jj_ok_at(&work, &["diff", "--summary"]).trim().is_empty(),
-        "nothing left uncommitted"
+        "nothing left in @"
     );
     assert!(work.join(".agent-session/.jj").exists(), "a dual workspace");
     let _ = std::fs::remove_dir_all(&base);
@@ -1218,7 +1218,7 @@ fn from_copies_the_set_into_the_first_commit() {
     }
     assert!(
         jj_ok_at(&work, &["diff", "--summary"]).trim().is_empty(),
-        "nothing left uncommitted"
+        "nothing left in @"
     );
     let _ = std::fs::remove_dir_all(&base);
 }
@@ -1483,7 +1483,7 @@ fn adopt_repo_without_origin_publishes_both() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
-/// Uncommitted work, in a colocated repo or a git-only one, and
+/// Changes in `@`, in a colocated repo or a git-only one, and
 /// `--repo` against an origin are refused before anything is written,
 /// a git-only repo's colocation taken back.
 #[test]
@@ -1504,7 +1504,7 @@ fn adopt_repo_refusals() {
 
     std::fs::write(fx.work.join("wip.txt"), "wip\n").unwrap();
     let err = adopt_repo(&fx.work, None).expect_err("dirty").to_string();
-    assert!(err.contains("uncommitted work"), "{err}");
+    assert!(err.contains("has changes in @"), "{err}");
     assert!(!fx.work.join(".agent-session").exists(), "nothing written");
 
     let base = crate::test_helpers::unique_base("adopt-git-only-dirty");
@@ -1520,7 +1520,7 @@ fn adopt_repo_refusals() {
     )
     .expect_err("dirty git-only")
     .to_string();
-    assert!(err.contains("uncommitted work"), "{err}");
+    assert!(err.contains("has changes in @"), "{err}");
     assert!(!work.join(".jj").exists(), "the colocation taken back");
     assert!(!work.join(".agent-session").exists(), "nothing written");
     let _ = std::fs::remove_dir_all(&base);

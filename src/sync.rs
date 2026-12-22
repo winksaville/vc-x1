@@ -382,7 +382,7 @@ pub fn sync_repos(
 ///
 /// The three checks, each a way local work meets what a fetch does:
 ///
-/// - `@` has uncommitted changes: a fetch that follows a rewritten
+/// - `@` has changes: a fetch that follows a rewritten
 ///   remote rebases `@`, and an edit to the same lines becomes
 ///   conflict markers in the file. Not asked of the bot repo, whose
 ///   `@` holds the running session's writes and is never empty.
@@ -400,7 +400,7 @@ fn local_work(repo: &Path, remote: &str) -> Result<Vec<String>, Box<dyn std::err
     let on_remote = format!("::remote_bookmarks(remote=exact:\"{remote}\")");
     let mut work = Vec::new();
     if !is_bot_repo(repo) && !at_is_empty(repo)? {
-        work.push("@ has uncommitted changes".to_string());
+        work.push("@ has changes".to_string());
     }
     if !jj::matches(repo, &format!("@- & {on_remote}"))? {
         let parent = jj::cid_short_of(repo, "@-")?;

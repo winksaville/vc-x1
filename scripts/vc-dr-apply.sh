@@ -34,7 +34,7 @@ Apply what SOURCE holds, one tree per repo, to the dual workspace DIR, made by `
                    into CONTRIBUTING.md; --lang alone lists them
   --dry-run        print the plan and write nothing
 
-The default is the active version, the working copy with what it has not committed, so a test
+The default is the active version, the working copy, its changes in @ included, so a test
 repo gets the rules being worked on. --landed takes the trunk's, and --rev or --agent-rev, given
 after it, overrides it for that repo. The skeletons follow the work repo's revision, so they
 match the agent-files they come with.
@@ -233,7 +233,7 @@ agent_name=$(sed -n '/^\[remote\]/,/^\[/{s/^agent-repo *= *"\(.*\)"/\1/p}' "$ws/
 
 for repo in "$ws" "$agent"; do
     [[ -z $(jj -R "$repo" diff --summary) ]] ||
-        die "'$repo' has uncommitted changes: commit or restore them first, so the apply is one diff"
+        die "'$repo' has changes in @: commit or restore them first, so the apply is one diff"
 done
 
 # --- Stage what would be written ---------------------------------------------------------------

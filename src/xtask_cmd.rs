@@ -55,7 +55,7 @@ pub enum XtaskCommand {
     )]
     Diff(Ends),
 
-    /// Copy xtask/ into a Rust workspace, or bring it up to date, uncommitted
+    /// Copy xtask/ into a Rust workspace, or bring it up to date, left in @ for review
     #[command(
         long_about = "Make the target's xtask/ a copy of the source's, deletions\n\
         included, its target/ left alone, and edit the workspace to use it:\n\
@@ -78,7 +78,7 @@ pub enum XtaskCommand {
         `git -C SRC archive REV xtask | tar -x -C DIR`.\n\n\
         Prints both ends, xtask's version on each, and each step. Refuses a\n\
         target whose jj working copy already changes xtask/, so the copy's\n\
-        changes are the only ones there, and leaves them uncommitted for\n\
+        changes are the only ones there, and leaves them in @ for\n\
         review. --dry-run prints the plan and writes nothing."
     )]
     Copy(CopyArgs),

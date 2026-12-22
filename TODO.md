@@ -142,6 +142,12 @@ different things, so a reader cannot tell which one is meant.
   state, as the messages do. `jj.md` says it once: every commit is a node, `@` is the one that
   changes with the files, and only a push puts a copy off the machine.
 
+* A rung's list in an error says `(the work @)` for the one that is `@`, and `(not started)` for the
+  rest, which both read `(not committed)`.
+* "Uncommitted changes" is "changes in `@`", in every message, help text, and agent-file.
+* "Committed" stays where it means that git tracks a file, as for `CONTRIBUTING.md`.
+* `rationale.md` has the why, under **jj Basics**.
+
 ##### feat: cleanups before agent-files v0.3.4 (closing)
 
 Closing out the cycle.

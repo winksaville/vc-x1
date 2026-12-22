@@ -1,5 +1,5 @@
 //! `agent-files copy [SRC] [DST]`: make the set in DST a byte copy
-//! of the one in SRC, and leave it uncommitted.
+//! of the one in SRC, and leave it in `@`.
 //!
 //! - `CopyArgs`: clap surface, the `SRC` and `DST` operands, both
 //!   required, and the `-c`/`--custom` flag, as `diff` has them.
@@ -180,10 +180,7 @@ impl CopyArgs {
             info!("{step}");
         }
         apply(&src.path, &dst.path, &steps)?;
-        info!(
-            "{} step(s) applied, left uncommitted for review",
-            steps.len()
-        );
+        info!("{} step(s) applied, left in @ for review", steps.len());
         Ok(())
     }
 }

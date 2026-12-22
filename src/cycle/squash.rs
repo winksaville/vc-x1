@@ -77,7 +77,7 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
         && current != ends.closing
     {
         return Err(format!(
-            "{label}: the rung '{current}' is started and not committed: `rung commit` commits \
+            "{label}: the rung '{current}' is started and is still the work @: `rung commit` commits \
              it, or `rung stop` leaves it, its edits folded in by the squash"
         )
         .into());

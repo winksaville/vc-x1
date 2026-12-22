@@ -771,7 +771,7 @@ fn rung_parts(line: &str) -> Option<(Option<&str>, &str)> {
 }
 
 /// The rung marked `(current)` in `zTOC.md`'s `text`, the one started
-/// and not yet committed, `None` when no line of the ladder is.
+/// and still the work `@`, `None` when no line of the ladder is.
 pub(crate) fn current_of(text: &str) -> Option<String> {
     let (start, end) = section(text, LADDER)?;
     text[start..end]

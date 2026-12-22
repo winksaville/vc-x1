@@ -546,10 +546,7 @@ fn plan_whole(
 
     for r in &repos {
         if r.dirty_at && !r.agent {
-            refusals.push(format!(
-                "{}: @ has uncommitted changes: commit them first",
-                r.label
-            ));
+            refusals.push(format!("{}: @ has changes: commit them first", r.label));
         }
         if !r.unpushed.is_empty() {
             refusals.push(format!(
@@ -857,10 +854,7 @@ fn plan_agent(
     let mut ignores: Vec<(PathBuf, String, String)> = Vec::new();
     for r in &repos {
         if r.dirty_at && !r.agent {
-            refusals.push(format!(
-                "{}: @ has uncommitted changes: commit them first",
-                r.label
-            ));
+            refusals.push(format!("{}: @ has changes: commit them first", r.label));
         }
         if !r.unpushed.is_empty() {
             refusals.push(format!(

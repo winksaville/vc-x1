@@ -161,7 +161,7 @@ fn work_nowhere_else_refuses_without_force() {
         &fx.base,
         &["-s", "b", "--dry-run", root],
     )));
-    assert!(out.contains("work: @ has uncommitted changes"), "{out}");
+    assert!(out.contains("work: @ has changes"), "{out}");
     assert!(out.contains("--force deletes it anyway"), "{out}");
     assert!(
         out.contains(&format!(
@@ -183,10 +183,7 @@ fn work_nowhere_else_refuses_without_force() {
         &fx.base,
         &["-s", "b", "--dry-run", "--force", root],
     )));
-    assert!(
-        out.contains("lost: work: @ has uncommitted changes"),
-        "{out}"
-    );
+    assert!(out.contains("lost: work: @ has changes"), "{out}");
     all_there(&ws);
 }
 
@@ -603,7 +600,7 @@ fn an_agent_repo_outside_goes_and_a_foreign_symlink_stays() {
     #[cfg(unix)]
     std::os::unix::fs::symlink(fx.path("elsewhere"), &ws.link).expect("a foreign symlink");
 
-    // The config edit is uncommitted work, which `--force` takes.
+    // The config edit is a change in `@`, which `--force` takes.
     let root = ws.root.to_str().expect("utf-8").to_string();
     let out = text(&run_ok(&mut delete(
         &fx,
@@ -753,7 +750,7 @@ fn a_rename_is_refused_before_anything_changes() {
         &fx.base,
         &["-s", "b", "--dry-run", root, "ws2"],
     )));
-    assert!(out.contains("work: @ has uncommitted changes"), "{out}");
+    assert!(out.contains("work: @ has changes"), "{out}");
     assert!(out.contains("nothing is renamed"), "{out}");
     all_there(&ws);
 }

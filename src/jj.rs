@@ -369,7 +369,7 @@ pub fn tree_of(repo: &Path, rev: &str) -> Result<String> {
 
 /// The files the one commit `rev` holds, each a path relative to the
 /// repo root, `@` snapshotting the working copy first, as jj's own
-/// `file list` does, so a new file not yet committed is listed and an
+/// `file list` does, so a file just written is listed and an
 /// ignored one is not.
 pub fn files_of(repo: &Path, rev: &str) -> Result<Vec<String>> {
     let commits = commits_of(repo, rev)?;

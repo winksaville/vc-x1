@@ -139,9 +139,9 @@ pub(crate) fn colocate(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 /// Check that a colocated repo's working copy is clean, since adopt's
-/// commit would otherwise take the uncommitted work in.
+/// commit would otherwise take the work in `@` in.
 ///
-/// A repo with no commit yet, as `cargo init` and `git init` leave
+/// A repo with no commits, as `cargo init` and `git init` leave
 /// one, has no history for adopt's commit to go on top of, so its
 /// content is the commit's, as a plain directory's is.
 pub(crate) fn check_clean(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -149,7 +149,7 @@ pub(crate) fn check_clean(dir: &Path) -> Result<(), Box<dyn std::error::Error>> 
     let clean = crate::jj::is_empty(dir, "@")? && crate::jj::desc_of(dir, "@")?.trim().is_empty();
     if !unborn && !clean {
         return Err(format!(
-            "--adopt: '{}' has uncommitted work in @: commit it first, since adopt adds a \
+            "--adopt: '{}' has changes in @: commit them first, since adopt adds a \
              commit of its own on top",
             dir.display()
         )

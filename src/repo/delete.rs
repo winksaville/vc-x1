@@ -24,8 +24,8 @@
 //!   read, so under either flag its remotes are found by name,
 //!   `<name>.git` and `<name>.agent-session.git`, in that directory,
 //!   both or neither ([`delete_gone`]).
-//! - What removes the last copy of anything is refused: uncommitted
-//!   work in the work `@`, commits no remote bookmark reaches, and,
+//! - What removes the last copy of anything is refused: changes
+//!   in the work `@`, commits no remote bookmark reaches, and,
 //!   under `--local-remotes`, the remotes themselves, the pushed
 //!   commits' other copy. `--force` accepts the loss, what is lost
 //!   listed and confirmed, and a refusal it would lift ends with the
@@ -79,7 +79,7 @@ pub struct DeleteArgs {
     )]
     pub only_local_remotes: Option<Option<PathBuf>>,
 
-    /// Delete although work is lost: uncommitted or unpushed work, and
+    /// Delete although work is lost: changes in `@`, commits not pushed, and
     /// with `--local-remotes` the pushed commits' other copy
     #[arg(long)]
     pub force: bool,
@@ -503,7 +503,7 @@ impl Plan {
         let mut out = Vec::new();
         for r in &self.repos {
             if r.dirty_at && !r.agent {
-                out.push(format!("{}: @ has uncommitted changes", r.label));
+                out.push(format!("{}: @ has changes", r.label));
             }
             if !r.unpushed.is_empty() {
                 out.push(format!(

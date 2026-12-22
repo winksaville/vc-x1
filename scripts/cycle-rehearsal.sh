@@ -267,7 +267,7 @@ check "the work @ is described as the opening" "$(title @)" "fix: opened first (
 check "the agent @ is described the same" \
     "$(jja log -r @ --no-graph -T 'description.first_line()')" \
     "fix: opened first (opening)"
-refuses "the push of a plan not committed" "$VC" cycle push -s b
+refuses "the push of a plan that is still the work @" "$VC" cycle push -s b
 tries "rung next before the plan is committed" "$VC" rung next
 run "$VC" cycle plan commit -s b
 check "the opening is committed" "$(title @-)" "fix: opened first (opening)"

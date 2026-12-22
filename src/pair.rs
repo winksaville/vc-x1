@@ -97,7 +97,7 @@ pub enum Partner {
     /// published commit, and rides the next agent commit. Its id.
     Published(String),
     /// The agent `@` is the change the work commit names (`commit
-    /// -s w`): the journal is the partner, not committed yet, which
+    /// -s w`): the journal is the partner, still `@`, which
     /// `commit -s a --covers` or a Land commits. Its id.
     Pending(String),
     /// Neither: the agent repo changed since the commit, so the work
@@ -137,8 +137,8 @@ pub const AGENT_BOOKMARK: &str = "main";
 /// a command that pushes the pair has its own bookmark where the push
 /// finds it, moving nothing here: the partner of the work `@-`, the
 /// agent `@-`, a change id, when that commit is made, and none for a
-/// work `@-` that is no pair's commit or whose partner is not committed
-/// yet.
+/// work `@-` that is no pair's commit or whose partner is still the
+/// agent `@`.
 pub fn agent_main_partner(pair: &Pair) -> Result<Option<String>, Box<dyn std::error::Error>> {
     let Some(work) = work_commit(pair)? else {
         return Ok(None);
