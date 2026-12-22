@@ -243,7 +243,7 @@ commit:
 
 ```bash
 vc-x1 sync -s b                                   # both repos up to date
-vc-x1 cycle plan start "docs: say hello"          # the bookmark and the cycle's record
+vc-x1 cycle plan start --title "docs: say hello"          # the bookmark and the cycle's record
 echo hello > hello.md                             # the work
 vc-x1 cycle close --squash -s b --body "The project said nothing. It says hello."
 vc-x1 sync -s b
@@ -284,7 +284,7 @@ from a clean working copy. `vX.Y.Z` is the set's version, which
 ```bash
 cd ~/src/myproject
 vc-x1 sync -s b
-vc-x1 cycle plan start "chore(agent-files): adopt vX.Y.Z"
+vc-x1 cycle plan start --title "chore(agent-files): adopt vX.Y.Z"
 vc-x1 agent-files copy ~/src/vc-x1 .          # take the agent-files
 vc-x1 xtask copy --from ~/src/vc-x1           # a Rust project: take xtask/
 vc-x1 config check                            # what .vc-config.md must change
@@ -2469,7 +2469,8 @@ The order they run in, for each shape of cycle, is a recipe in
 [CONTRIBUTING.md](CONTRIBUTING.md#how-a-change-is-made). Each stage is defined by its `--help`:
 
 - `vc-x1 cycle plan start` and `vc-x1 cycle plan commit`: the cycle's two bookmarks and the record,
-  then the plan committed, the opening. The bookmarks bound the cycle's commits
+  then the plan committed, the opening. `plan start --title "..." [--body "..."]` also describes the
+  work `@`, so `jj st` shows the cycle before its first commit, and the agent `@` gets a copy. The bookmarks bound the cycle's commits
   ([A cycle's commits](notes/revsets.md#a-cycles-commits)).
 - `vc-x1 cycle ladder`: the ladder in `zTOC.md`, made from the rung headings.
 - `vc-x1 cycle status`: where the cycle stands, and what is next.
@@ -2478,8 +2479,6 @@ The order they run in, for each shape of cycle, is a recipe in
 - `vc-x1 cycle squash`: `close --squash` as a stage of its own.
 - `vc-x1 cycle land` and `vc-x1 cycle ff`: the Land, and its fast-forward alone.
 - `vc-x1 cycle push`: publish what the cycle's state calls for.
-- `vc-x1 cycle retitle`: rename the cycle in progress, whole: its record, its bookends, and its
-  opening pair, re-described.
 
 A later stage chains as a flag, so `vc-x1 cycle close main -s b --land --push` closes, lands, and
 publishes in one invocation.
@@ -2489,11 +2488,16 @@ publishes in one invocation.
 `vc-x1 rung` runs a rung's acts, beside [`vc-x1 cycle`](#cycle)'s stages, each defined by its
 `--help`:
 
-- `vc-x1 rung next`: start the next rung, marked `(current)`, `--ver` bumping the version first.
+- `vc-x1 rung next`: start the next rung, marked `(current)`, its title put on the work `@`, `--ver`
+  bumping the version first.
 - `vc-x1 rung stop`: leave it, the marker cleared and the edits kept.
 - `vc-x1 rung commit`: its review commit, the rung kept `(current)`, and with no cycle in progress,
   `--title` a commit with no record on a bookmark of its own.
 - `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
+- `vc-x1 rung describe`: change any rung's title or body: its heading, every reference to it, and
+  both commits of its pair. It also renames the cycle. With neither `--title` nor `--body` it opens
+  your editor on both, the one `jj desc` opens. A rung not committed yet has its text on the work
+  `@`, and its commit uses it when no `--body` is given.
 
 A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit,
 so the build tested names it: a `cargo xtask` build's version carries `@-`'s commit id, which each

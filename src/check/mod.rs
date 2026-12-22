@@ -51,7 +51,8 @@ pub enum CheckCommand {
           err  : ochid has issues (wrong prefix, wrong length, ID not found), or\n         \
           an orepo names the wrong repo\n  \
           note : ok, with something worth saying, an agent commit not yet pushed\n  \
-          miss : no ochid trailer; shows match from other repo if found")]
+          miss : no ochid trailer; shows match from other repo if found\n  \
+          @    : the working copy, whose commit adds the trailer")]
     Desc(desc::CheckDescArgs),
 
     /// Check a markdown record's links, citations, and code spans

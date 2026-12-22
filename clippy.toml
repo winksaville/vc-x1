@@ -5,7 +5,7 @@
 # `#[allow(clippy::disallowed_methods)]` naming it.
 #
 # The register, closed (wink, 2026-08-19), reopened for entries 5,
-# 6, 7, and 8:
+# 6, 7, 8, and 9:
 #
 # 1. Version gate: the `jj -V` probe (src/version.rs). The gate
 #    exists to compare the user's jj CLI against our jj-lib, so the
@@ -73,6 +73,11 @@
 #    `{ver}` filled, so the project's own tool sets its version and
 #    vc-x1 never writes it, which is that flag's whole job. Opened
 #    2026-11-20 (wink) by "feat: one cycle flow, plan, rungs, close".
+#
+# 9. The user's editor (src/editor.rs): `rung describe` with neither
+#    `--title` nor `--body` opens it on both, as `jj desc` does, and
+#    running the user's own program is that form's whole job. Opened
+#    2026-12-21 (wink) by "feat: change any rung's description".
 #
 # jj-lib's own git children (fetch/push/clone network legs, the
 # default-branch query) are jj-lib's implementation detail, not

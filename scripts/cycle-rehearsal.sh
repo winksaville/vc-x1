@@ -16,10 +16,10 @@
 #      --squash`
 #   7. a ladder made one commit by `cycle close --squash`, its agent commits
 #      re-pointed to it
-#   8. a pushed cycle retitled whole, its rungs retitled, its opening pair
-#      re-described, the draft push forced, closed and landed under the new
+#   8. a pushed cycle renamed whole, its rungs renamed, one of them
+#      committed and below the tip, its opening pair re-described, the draft push forced, closed and landed under the new
 #      title
-#   9. `cycle retitle -s w` and then `-s a`, the first warned about, the
+#   9. `rung describe -s w` and then `-s a`, the first warned about, the
 #      pair then carrying one title
 #  10. an unopened cycle retitled whole, then opened under the new title
 #  11. a fix folded into a closed draft's closing by `rung squash`, refused
@@ -245,7 +245,7 @@ run "$VC" commit -s b --title "chore: the record's skeleton" --body "The skeleto
 check "the skeleton is on main" "$(title main)" "chore: the record's skeleton"
 
 step "Cycle 1: single-step, nothing committed before the closing"
-run "$VC" cycle plan start "feat: one commit"
+run "$VC" cycle plan start --title "feat: one commit"
 check "open made both bookmarks" "$(bookmarks)" "feat-one-commit feat-one-commit.opening main "
 check_has "open wrote the scaffold" "$(cat TODO.md)" "### feat: one commit"
 check "open wrote the ladder" "$(ladder | head -1)" \
@@ -261,7 +261,12 @@ check_landed "cycle 1" feat-one-commit
 
 step "Cycle 2: single-step, its opening committed first"
 base=$(cid main)
-run "$VC" cycle plan start "fix: opened first"
+run "$VC" cycle plan start --title "fix: opened first"
+check "the work @ is described as the opening" "$(title @)" "fix: opened first (opening)"
+check "the agent @ is described the same" \
+    "$(jja log -r @ --no-graph -T 'description.first_line()')" \
+    "fix: opened first (opening)"
+refuses "the push of a plan not committed" "$VC" cycle push -s b
 tries "rung next before the plan is committed" "$VC" rung next
 run "$VC" cycle plan commit -s b
 check "the opening is committed" "$(title @-)" "fix: opened first (opening)"
@@ -279,7 +284,7 @@ check_landed "cycle 2" fix-opened-first
 
 step "Cycle 3: a ladder, closed as a trapezoid"
 base=$(cid main)
-run "$VC" cycle plan start "feat: a ladder cycle"
+run "$VC" cycle plan start --title "feat: a ladder cycle"
 check_has "open moved the Todo entry" "$(sed -n '/^## In Progress$/,/^## Todo$/p' TODO.md)" \
     "The ladder's problem, moved into the record by the open."
 # Plan two work rungs: a heading each, above the closing's.
@@ -288,12 +293,16 @@ run "$VC" cycle ladder
 check "the ladder has the rungs planned" "$(ladder | wc -l | tr -d ' ')" "4"
 run "$VC" cycle plan commit -s b
 run "$VC" rung next
+check "rung next titled the work @" "$(title @)" "feat: the first rung"
 check "rung next marked the first rung current" "$(ladder | sed -n 2p)" \
     "- 1 (current) [feat: the first rung](TODO.md#feat-the-first-rung)"
 echo "first" >first.txt
-run "$VC" rung commit -s b --body "Why.
+run "$VC" rung describe --body "Why.
 
 Solution: how."
+run "$VC" rung commit -s b
+check_has "the commit has the body written before it" "$(jjw log -r @- --no-graph -T description)" \
+    "Solution: how."
 check "the review commit keeps the first rung current, the second unmarked" \
     "$(ladder | sed -n 2,3p)" \
     "- 1 (current) [feat: the first rung](TODO.md#feat-the-first-rung)
@@ -358,7 +367,7 @@ check_landed "cycle 3" feat-a-ladder-cycle
 
 step "Cycle 4: a single-step, the plan, one rung, and close --squash"
 base=$(cid main)
-run "$VC" cycle plan start "fix: one rung"
+run "$VC" cycle plan start --title "fix: one rung"
 sed -i 's/^##### fix: one rung (closing)$/##### fix: the one rung\n\nThe rung.\n\n&/' TODO.md
 run "$VC" cycle plan commit -s b
 run "$VC" rung next
@@ -395,7 +404,7 @@ check_landed "cycle 5" feat-no-cycle
 
 step "Cycle 6: a trapezoid closed, then converted by close --squash"
 base=$(cid main)
-run "$VC" cycle plan start "feat: converted"
+run "$VC" cycle plan start --title "feat: converted"
 sed -i 's/^##### feat: converted (closing)$/##### feat: the converted rung\n\nThe rung.\n\n&/' TODO.md
 run "$VC" cycle plan commit -s b
 run "$VC" rung next
@@ -415,7 +424,7 @@ check_landed "cycle 6" feat-converted
 
 step "Cycle 7: a ladder made one commit by cycle close --squash"
 base=$(cid main)
-run "$VC" cycle plan start "feat: squashed ladder"
+run "$VC" cycle plan start --title "feat: squashed ladder"
 sed -i 's/^##### feat: squashed ladder (closing)$/##### feat: its rung\n\nIts intent.\n\n&/' TODO.md
 run "$VC" cycle plan commit -s b
 opening=$(jjw log -r @- --no-graph -T 'change_id.short(12)')
@@ -444,7 +453,7 @@ run "$VC" cycle land main -s b --push
 check_landed "cycle 7" feat-squashed-ladder
 
 step "Cycle 8: a pushed cycle retitled whole, its rungs retitled, the draft push forced"
-run "$VC" cycle plan start "feat: alpha"
+run "$VC" cycle plan start --title "feat: alpha"
 heading "##### feat: alpha (closing)" "##### feat: one\n\nIntent, for **feat: alpha**, [here](TODO.md#feat-alpha).\n\n##### feat: two\n\nIntent.\n\n##### feat: alpha (closing)"
 run "$VC" cycle plan commit -s b --push
 run "$VC" rung next
@@ -453,6 +462,8 @@ run "$VC" cycle ladder
 check "a current rung retitled keeps its marker" "$(ladder | sed -n 2p)" \
     "- 1 (current) [feat: one renamed](TODO.md#feat-one-renamed)"
 echo one >one.txt
+refuses "a commit whose title on @ is not its heading" "$VC" rung commit -s b --body "Why."
+run "$VC" rung describe --title "feat: one renamed"
 run "$VC" rung commit -s b --body "Why.
 
 Solution: how."
@@ -470,8 +481,23 @@ run "$VC" rung commit -s b --body "Why.
 
 Solution: how."
 run "$VC" cycle push -s b
+partner=$(jjw log -r '@--' --no-graph -T description | sed -n 's/^ochid: //p')
+run "$VC" rung describe "one again" --title "feat: one at last" --body "A new why."
+for desc in "$(jjw log -r '@--' --no-graph -T description)" \
+    "$(jja log -r "$partner" --no-graph -T description)"; do
+    check "a committed rung below the tip takes its new title, in both repos" \
+        "$(printf '%s\n' "$desc" | head -1)" "feat: one at last"
+    check_has "and its new body, the pointer following" "$desc" "A new why.
+
+See details in TODO.md:
+##### feat: one at last"
+done
+check "its partner is still named" \
+    "$(jjw log -r '@--' --no-graph -T description | sed -n 's/^ochid: //p')" "$partner"
+check "its ladder line follows, still done" "$(ladder | sed -n 2p)" \
+    "- 1 (done) [feat: one at last](TODO.md#feat-one-at-last)"
 partner=$(jjw log -r 'roots(main..@-)' --no-graph -T description | sed -n 's/^ochid: //p')
-run "$VC" cycle retitle "feat: alpha renamed"
+run "$VC" rung describe "feat: alpha" --title "feat: alpha renamed"
 check_has "the record's heading follows" "$(cat TODO.md)" "### feat: alpha renamed"
 check_has "every reference follows" "$(cat TODO.md)" \
     "Intent, for **feat: alpha renamed**, [here](TODO.md#feat-alpha-renamed)."
@@ -484,7 +510,7 @@ check "its agent partner carries it too" \
 check "the opening still names its partner" \
     "$(jjw log -r 'roots(main..@-)' --no-graph -T description | sed -n 's/^ochid: //p')" "$partner"
 check "the rungs keep their titles" "$(above_main main @- | sed -n 2,3p | tr '\n' '|')" \
-    "feat: one again|feat: two|"
+    "feat: one at last|feat: two|"
 check "the bookmark keeps its name" "$(bookmarks)" "feat-alpha feat-alpha.opening main "
 refuses "the draft push of the rewritten pair without --force" "$VC" cycle push -s b
 run "$VC" cycle push -s b --force
@@ -498,25 +524,25 @@ check "landed at the closing" "$(title main)" "feat: alpha renamed (closing)"
 check_landed "cycle 8" feat-alpha
 
 step "Cycle 9: one side retitled at a time, the first warned about"
-run "$VC" cycle plan start "feat: gamma"
+run "$VC" cycle plan start --title "feat: gamma"
 heading "##### feat: gamma (closing)" "##### feat: three\n\nIntent.\n\n##### feat: gamma (closing)"
 run "$VC" cycle plan commit -s b --push
 partner=$(jjw log -r 'roots(main..@)' --no-graph -T description | sed -n 's/^ochid: //p')
 partner_title() { jja log -r "$partner" --no-graph -T 'description.first_line()'; }
-say "  \$ $VC cycle retitle \"feat: delta\" -s w" | tee -a "$LOG"
-out=$("$VC" cycle retitle "feat: delta" -s w 2>&1)
+say "  \$ $VC rung describe \"feat: gamma\" --title \"feat: delta\" -s w" | tee -a "$LOG"
+out=$("$VC" rung describe "feat: gamma" --title "feat: delta" -s w 2>&1)
 printf '%s\n' "$out" >>"$LOG"
-check_has "the work side alone is warned about" "$out" "the opening pair's titles differ"
-check_has "the warning names -s b" "$out" 'cycle retitle "feat: delta" -s b'
+check_has "the work side alone is warned about" "$out" "the pair's descriptions differ"
+check_has "the warning names -s b" "$out" 'rung describe "feat: delta" --title "feat: delta" -s b'
 check "the opening carries the new title" "$(title 'roots(main..@)')" "feat: delta (opening)"
 check "its agent partner keeps the old one" "$(partner_title)" "feat: gamma (opening)"
-say "  \$ $VC cycle retitle \"feat: delta\" -s a" | tee -a "$LOG"
-out=$("$VC" cycle retitle "feat: delta" -s a 2>&1)
+say "  \$ $VC rung describe \"feat: delta\" --title \"feat: delta\" -s a" | tee -a "$LOG"
+out=$("$VC" rung describe "feat: delta" --title "feat: delta" -s a 2>&1)
 printf '%s\n' "$out" >>"$LOG"
 check "the agent side after it is not warned about" \
-    "$(printf '%s\n' "$out" | grep -c "titles differ")" "0"
+    "$(printf '%s\n' "$out" | grep -c "descriptions differ")" "0"
 check "its agent partner carries the new title" "$(partner_title)" "feat: delta (opening)"
-refuses "the same title once the pair carries it" "$VC" cycle retitle "feat: delta"
+refuses "the same title once the pair carries it" "$VC" rung describe "feat: delta" --title "feat: delta"
 check_has "its body names the new title" \
     "$(jjw log -r 'roots(main..@)' --no-graph -T description)" 'Opens the cycle "feat: delta".'
 check "its trailers are kept" \
@@ -540,8 +566,8 @@ check_landed "cycle 9" feat-gamma
 
 step "Cycle 10: an unopened cycle retitled whole, then opened under the new title"
 base=$(cid main)
-run "$VC" cycle plan start "feat: before"
-run "$VC" cycle retitle "feat: after"
+run "$VC" cycle plan start --title "feat: before"
+run "$VC" rung describe "feat: before" --title "feat: after"
 check_has "the record's heading follows" "$(cat TODO.md)" "### feat: after"
 check_has "the opening's heading follows" "$(cat TODO.md)" "##### feat: after (opening)"
 check_has "the closing's heading follows" "$(cat TODO.md)" "##### feat: after (closing)"
@@ -555,7 +581,7 @@ run "$VC" cycle land main -s b --push
 check_landed "cycle 10" feat-after
 
 step "Cycle 11: a fix folded into a closed draft's closing by rung squash"
-run "$VC" cycle plan start "fix: folded"
+run "$VC" cycle plan start --title "fix: folded"
 heading "##### fix: folded (closing)" "##### fix: the folded rung\n\nIntent.\n\n##### fix: folded (closing)"
 run "$VC" cycle plan commit -s b
 run "$VC" rung next
@@ -579,7 +605,7 @@ check_landed "cycle 11" fix-folded
 
 step "Cycle 12: work parked on a side branch mid-cycle"
 base=$(cid main)
-run "$VC" cycle plan start "feat: parks"
+run "$VC" cycle plan start --title "feat: parks"
 heading "##### feat: parks (closing)" "##### feat: before parking\n\nIntent.\n\n##### feat: after parking\n\nIntent.\n\n##### feat: parks (closing)"
 run "$VC" cycle plan commit -s b
 run "$VC" rung next

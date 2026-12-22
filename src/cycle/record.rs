@@ -359,12 +359,6 @@ fn unsuffixed(
         .find_map(|form| title.strip_suffix(which(form)).map(|stem| (stem, form)))
 }
 
-/// `title` less its opening suffix, in either form. `None` when `title`
-/// is not an opening's.
-pub(crate) fn opening_stem(title: &str) -> Option<&str> {
-    unsuffixed(title, |f| f.opening).map(|(stem, _)| stem)
-}
-
 /// A cycle's bookends, its opening and its closing: the first and the
 /// last heading under its `#### Rungs`, read and never derived from the
 /// cycle title, so a retitled cycle keeps the names its commits carry.
@@ -404,12 +398,6 @@ impl Bookends {
         let closing = unsuffixed(&self.closing, |f| f.closing);
         let paired = opening.is_some() && opening == closing;
         [opening, closing].map(|p| p.filter(|(_, form)| paired || **form == WRITTEN))
-    }
-
-    /// The title the opening was made under, `None` when it has no
-    /// suffix, its words then its own.
-    pub(crate) fn opening_made(&self) -> Option<&str> {
-        self.parts()[0].map(|(stem, _)| stem)
     }
 
     /// The closing of a cycle abandoned, the closing's heading with its
@@ -464,76 +452,128 @@ pub(crate) fn landmarks(text: &str) -> Vec<String> {
     titles
 }
 
-/// `text` with the cycle `old` retitled `new`, outside fenced code, and
-/// how many references were rewritten: a `### old` heading, each anchor
-/// `#<old's slug>` whole, so a bookend's anchor that only begins with it
-/// is kept, and each bold `**old**`.
-pub(crate) fn retitled(text: &str, old: &str, new: &str) -> (String, usize) {
-    rewritten(text, "### ", old, new)
-}
-
-/// `text` with the rung `old` retitled `new`, as [`retitled`] does for
-/// a cycle, its heading a `##### ` one.
-pub(crate) fn rung_retitled(text: &str, old: &str, new: &str) -> (String, usize) {
-    rewritten(text, "##### ", old, new)
-}
-
 /// `text` with the heading `level` + `old` made `new`, and each whole
 /// anchor and bold reference to it, outside fenced code, and how many.
-fn rewritten(text: &str, level: &str, old: &str, new: &str) -> (String, usize) {
-    let (old_anchor, new_anchor) = (
-        format!("#{}", anchor_slug(old)),
-        format!("#{}", anchor_slug(new)),
-    );
-    let (old_bold, new_bold) = (format!("**{old}**"), format!("**{new}**"));
+///
+/// - An anchor that only begins with `old`'s, a bookend's for one, is kept.
+/// - A bold reference that wraps onto a second line is one too. The new
+///   title is written on one line, and the line break is kept beside it.
+pub(crate) fn rewritten(text: &str, level: &str, old: &str, new: &str) -> (String, usize) {
     let heading = format!("{level}{old}");
     let mut out = String::with_capacity(text.len());
     let mut count = 0;
     let mut fenced = false;
+    // The lines since the last heading or fence, scanned together so that
+    // a reference may wrap.
+    let mut prose = String::new();
     for line in text.split_inclusive('\n') {
         let bare = line.trim_end_matches(['\n', '\r']);
-        if bare.starts_with("```") {
+        let fence = bare.starts_with("```");
+        if fence {
             fenced = !fenced;
         }
-        if fenced || bare.starts_with("```") {
-            out.push_str(line);
+        let renamed = !fence && !fenced && bare.trim_end() == heading;
+        if !fence && !fenced && !renamed {
+            prose.push_str(line);
             continue;
         }
-        if bare.trim_end() == heading {
+        count += refer(&mut out, &prose, old, new);
+        prose.clear();
+        if renamed {
             out.push_str(&format!("{level}{new}{}", &line[bare.len()..]));
             count += 1;
+        } else {
+            out.push_str(line);
+        }
+    }
+    count += refer(&mut out, &prose, old, new);
+    (out, count)
+}
+
+/// Append `prose` to `out`, each reference to the title `old` made one to
+/// `new`, and say how many.
+fn refer(out: &mut String, prose: &str, old: &str, new: &str) -> usize {
+    let old_anchor = format!("#{}", anchor_slug(old));
+    let new_anchor = format!("#{}", anchor_slug(new));
+    let new_bold = format!("**{new}**");
+    let mut count = 0;
+    let mut rest = prose;
+    while let Some(at) = [rest.find(&old_anchor), rest.find("**")]
+        .into_iter()
+        .flatten()
+        .min()
+    {
+        let (before, from) = rest.split_at(at);
+        out.push_str(before);
+        if let Some(inside) = from.strip_prefix("**") {
+            let Some((len, wrap)) = bold_len(from, old) else {
+                out.push_str("**");
+                rest = inside;
+                continue;
+            };
+            count += 1;
+            rest = &from[len..];
+            let Some(wrap) = wrap else {
+                out.push_str(&new_bold);
+                continue;
+            };
+            // The break goes before the title, or after it when the title
+            // is the first thing on its line.
+            let line = out.rsplit('\n').next().unwrap_or_default(); // OK: rsplit gives one at least
+            let first = line.chars().all(|c| " -*+.0123456789".contains(c));
+            if !first && out.ends_with(' ') {
+                out.truncate(out.trim_end_matches(' ').len());
+                out.push_str(wrap);
+                out.push_str(&new_bold);
+            } else {
+                out.push_str(&new_bold);
+                if let Some(after) = rest.strip_prefix(' ') {
+                    out.push_str(wrap);
+                    rest = after;
+                }
+            }
             continue;
         }
-        let mut rest = line;
-        while let Some(at) = [rest.find(&old_anchor), rest.find(&old_bold)]
-            .into_iter()
-            .flatten()
-            .min()
-        {
-            let (before, from) = rest.split_at(at);
-            out.push_str(before);
-            if let Some(after) = from.strip_prefix(&old_bold) {
-                out.push_str(&new_bold);
-                count += 1;
-                rest = after;
-                continue;
-            }
-            let after = &from[old_anchor.len()..];
-            let whole = !after
-                .chars()
-                .next()
-                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-            if whole {
-                out.push_str(&new_anchor);
-                count += 1;
-            } else {
-                out.push_str(&old_anchor);
-            }
-            rest = after;
-        }
-        out.push_str(rest);
+        let after = &from[old_anchor.len()..];
+        let whole = !after
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        out.push_str(if whole { &new_anchor } else { &old_anchor });
+        count += usize::from(whole);
+        rest = after;
     }
-    (out, count)
+    out.push_str(rest);
+    count
+}
+
+/// The length of the bold `title` that `text` begins with, and the line
+/// break inside it when it wraps, its indent included. `None` when `text`
+/// begins with something else.
+fn bold_len<'a>(text: &'a str, title: &str) -> Option<(usize, Option<&'a str>)> {
+    let bold = format!("**{title}**");
+    let mut wrap = None;
+    let mut at = 0;
+    for (n, word) in bold.split(' ').enumerate() {
+        if n > 0 {
+            let gap = text[at..].len() - text[at..].trim_start_matches([' ', '\n']).len();
+            let space = &text[at..at + gap];
+            match space.matches('\n').count() {
+                0 if space == " " => {}
+                1 => wrap = Some(space.trim_start_matches(' ')),
+                _ => return None,
+            }
+            at += gap;
+        }
+        at += text[at..].strip_prefix(word).map(|_| word.len())?;
+    }
+    Some((at, wrap))
+}
+
+/// The cycle title an opening titled `title` was made under: `title` less
+/// the default suffix, or all of it when it has none.
+pub(crate) fn opening_stem(title: &str) -> &str {
+    title.strip_suffix(" (opening)").unwrap_or(title) // OK: a title of the user's own is its own stem
 }
 
 /// The bookends of the cycle `## Closed` holds, a ladder's, read from
@@ -597,9 +637,9 @@ pub(crate) fn ladder_of(
     if !strays.is_empty() {
         return Err(format!(
             "{} on the cycle's branch {} no rung under `#### Rungs`, and every commit of a \
-             cycle is a rung's: {}. A rung retitled after its commit takes the new heading when \
-             the commit is re-described to it, `vc-x1 squash -s <SCOPE> --title --body` for \
-             the work @-",
+             cycle is a rung's: {}. To rename a committed rung, put its heading back and run `vc-x1 \
+             rung describe`, which changes both, or re-describe the work @- to the new \
+             heading, `vc-x1 squash -s <SCOPE> --title --body`",
             if strays.len() == 1 {
                 "a commit's title".to_string()
             } else {
@@ -1353,7 +1393,6 @@ The last cycle's record.
         let ends = Bookends::of(&free).expect("bookends");
         assert_eq!(ends.opening, "docs: plan the opening");
         assert_eq!(ends.closing, "docs: wrap up");
-        assert_eq!(ends.opening_made(), None);
         assert_eq!(ends.retitled("feat: new"), ends);
         assert_eq!(ends.dead_end(), "docs: wrap up (dead-end closing)");
         ladder_of("feat: c", &free, &free[..1], None).expect("a ladder");
@@ -1403,7 +1442,7 @@ The last cycle's record.
                     [it](TODO.md#feat-old), not [o](TODO.md#feat-old-opening) or #feat-older.\n\n\
                     ```\n### feat: old\n**feat: old**\n```\n\n#### Rungs\n\n\
                     ##### feat: old (opening)\n\n##### feat: old (closing)\n";
-        let (new, count) = retitled(text, "feat: old", "feat: new");
+        let (new, count) = rewritten(text, "### ", "feat: old", "feat: new");
         assert_eq!(count, 3);
         assert!(new.contains("### feat: new\n\nSee **feat: new** and [it](TODO.md#feat-new)"));
         assert!(new.contains("[o](TODO.md#feat-old-opening) or #feat-older."));
@@ -1413,6 +1452,32 @@ The last cycle's record.
         );
         assert!(new.contains("##### feat: old (opening)\n\n##### feat: old (closing)\n"));
         assert_eq!(cycle_title(&new).unwrap(), "feat: new");
+    }
+
+    /// A bold reference that wraps is renamed, its break kept beside the
+    /// title, and one across a blank line is no reference.
+    #[test]
+    fn a_wrapped_reference_is_renamed() {
+        let to = |text: &str| rewritten(text, "##### ", "docs: a long one", "feat: new");
+        assert_eq!(
+            to("- Up to **docs:\n  a long one**. More.\n"),
+            ("- Up to\n  **feat: new**. More.\n".to_string(), 1)
+        );
+        assert_eq!(
+            to("- **docs: a\n  long one** is it.\n"),
+            ("- **feat: new**\n  is it.\n".to_string(), 1)
+        );
+        assert_eq!(
+            to("- **docs: a\n  long one**: it.\n"),
+            ("- **feat: new**: it.\n".to_string(), 1)
+        );
+        for kept in [
+            "**docs:\n\na long one**\n",
+            "**docs: a long one more**\n",
+            "a ** b\n",
+        ] {
+            assert_eq!(to(kept), (kept.to_string(), 0));
+        }
     }
 
     /// A marker is carried only when one rung is retitled, at its own

@@ -154,10 +154,11 @@ backup among them, and refuses one in jj's `immutable()`, `main@origin`, tags, a
 without coordinating with everyone involved first**
 ([why](rationale.md#re-describing-coordinate-first-and-keep-the-trailer)). It is a history rewrite,
 and by hand it silently drops the cross-repo link. `vc-x1 squash --title --body` is the sanctioned
-re-describe of `@-`, keeping the trailers. Describing a fresh local commit that has never been
-described and carries no trailers is authoring a message rather than rewriting one, and is not
-covered. That is a [local ladder](../AGENTS.md#local-ladders)'s scratch describe. `vc-x1 fix-desc`
-repairs a dropped trailer by title match.
+re-describe of `@-`, keeping the trailers, and in a cycle in progress `vc-x1 rung describe` is that
+of any of its commits, the heading and the agent partner following. Describing a fresh local commit
+that has never been described and carries no trailers is authoring a message rather than rewriting
+one, and is not covered. That is a [local ladder](../AGENTS.md#local-ladders)'s scratch describe.
+`vc-x1 fix-desc` repairs a dropped trailer by title match.
 
 ## Cycle bookmarks: create and land
 
@@ -165,16 +166,19 @@ The mechanics behind [Cycles run on a bookmark](../AGENTS.md#cycles-run-on-a-boo
 holds the rule and when it applies, and this one holds the commands
 ([why](rationale.md#cycle-bookmarks-create-and-land)).
 
-**Create**, first at the cycle's plan: `vc-x1 cycle plan start "<bare cycle title>"` makes
+**Create**, first at the cycle's plan: `vc-x1 cycle plan start --title "<bare cycle title>"` makes
 the cycle's two bookmarks on the work `@`, locally, the opening's draft push taking them to
-`origin`, then writes the cycle's record. It refuses a name in use, locally or on `origin`, and a
-cycle already in progress, `@` holding edits or not.
+`origin`, then writes the cycle's record and describes the work `@` as the opening. It refuses a
+name in use, locally or on `origin`, and a cycle already in progress, `@` holding edits or not.
 
 - The CBM is `<name>`, the title's slug (the anchor algorithm in
   [Markdown anchor links](notes.md#markdown-anchor-links)), or `--bookmark <NAME>`. Each commit of
   the cycle advances it.
 - The OBM is `<name>.opening`. It follows the opening's change, so `vc-x1 cycle plan commit` commits
   the opening on it, and it stays there.
+- While both are on the work `@`, the plan is still being written: it is not pushed, and no rung is
+  started. An opening that `jj edit` makes the work `@` again, and that has its agent partner, is
+  refused by the cycle's commands until `jj new` puts a new `@` above it.
 - The cycle's commits are `<name>.opening::<name>`, a revset `jj log -r` and `vc-x1 list -r` take.
 - The cycle in hand is the pair whose commits hold the work `@`, or else `@-`. When two pairs fit,
   the command is refused, and `--bookmark <NAME>` says which.

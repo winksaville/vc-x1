@@ -77,6 +77,7 @@ since its note is prose.
 | 2026-12-18 | feat: breaking config changes | 9 | 2305 | still `v0.3.4`, changed locally: Plain English, an experiment, 35 lines in prose.md, vc-x1's config compatibility, 28 in code.md, and the `repos` keys renamed in AGENTS.md and jj.md |
 | 2026-12-21 | fix: retitle re-describes the agent partner too | 9 | 2354 | still `v0.3.4`, changed locally: Plain English gains eight bullets, 29 lines in prose.md, the `--yes` and `--force` rule, 8 in code.md, and Pair, Partner, and one description per pair, 12 in AGENTS.md, with the retitle's wording in Close-out |
 | 2026-12-21 | feat: a bookmark marks a cycle's opening | 9 | 2384 | still `v0.3.4`, changed locally: a cycle's two bookmarks, OBM and CBM, 12 lines in AGENTS.md and 15 in jj.md, and a bookend's suffix a convention, 2 in prose.md and 1 in notes.md |
+| 2026-12-22 | feat: change any rung's description | 9 | 2401 | still `v0.3.4`, changed locally: `rung describe` and a work `@` described from its rung's start, 10 lines in AGENTS.md, 4 in jj.md, and 3 in code.md for a description's `--title` and `--body` |
 
 Per file for the three most recent rows, newest on the left, the window sliding at each close-out
 so the earlier history is in the commits. A column is labeled by the set version it carries, the
@@ -87,14 +88,14 @@ reader sees what it costs, and an empty cell is a file that was not in the set t
 
 | File | v0.3.4 | v0.3.3 | v0.3.2 |
 |---|---:|---:|---:|
-| AGENTS.md | 728 | 701 | 701 |
-| agent-data/code.md | 142 | 107 | 107 |
+| AGENTS.md | 738 | 701 | 701 |
+| agent-data/code.md | 145 | 107 | 107 |
 | agent-data/commit-model.md | 64 | 64 | 64 |
 | agent-data/cycle-model.md | 146 | 146 | 146 |
-| agent-data/jj.md | 386 | 368 | 368 |
+| agent-data/jj.md | 390 | 368 | 368 |
 | agent-data/notes.md | 195 | 194 | 194 |
 | agent-data/prose.md | 472 | 415 | 415 |
-| agent-data/rationale.md | <1064> | <1015> | <1010> |
+| agent-data/rationale.md | <1078> | <1015> | <1010> |
 | agent-data/session-lock.md | 43 | 43 | 43 |
 | agent-data/versioning.md | 208 | 208 | 208 |
-| total | 2384 | 2246 | 2246 |
+| total | 2401 | 2246 | 2246 |

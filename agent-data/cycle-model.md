@@ -7,9 +7,9 @@ the words. The rules are in [The In Progress block](notes.md#the-in-progress-blo
 
 Who writes what:
 
-- `vc-x1 cycle plan start TITLE` writes the scaffold: the title, the five item headings, the `##
-  Todo` entry's text under Problem, the opening and closing rung subsections, and the ladder of
-  the two in `zTOC.md`.
+- `vc-x1 cycle plan start --title TITLE` describes the work `@` as the opening, and writes the
+  scaffold: the title, the five item headings, the `## Todo` entry's text under Problem, the opening
+  and closing rung subsections, and the ladder of the two in `zTOC.md`.
 - The user and the agent write the rest, the planning being theirs: the items, and each work rung
   as a `#####` heading under `#### Rungs` with its intent, between the bookends.
 - The tool makes the ladder from those headings, `cycle ladder` and every cycle commit, each

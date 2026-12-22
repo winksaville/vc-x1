@@ -164,9 +164,9 @@ silently.
   comments in plain English, an experiment ([Prose form](agent-data/prose.md#prose-form),
   [Plain English](agent-data/prose.md#plain-english)).
 - One title per step: the ladder rung and the commit title are verbatim identical
+  ([Conventional-commit shape](agent-data/prose.md#conventional-commit-shape-ladder--commit)).
 - One description per pair: the two commits of a one-to-one pair carry the same description, their
   trailers aside ([Commit description](#commit-description)).
-  ([Conventional-commit shape](agent-data/prose.md#conventional-commit-shape-ladder--commit)).
 - Alert on unwrap: say so when introducing an `unwrap` / `expect` / `unwrap_or*` site, with its
   `// OK: ...` comment ([`// OK` comments](agent-data/code.md#-ok--comments-on-unwrap-calls-rust)).
 - Dogfood: a cycle that changes the tool it runs runs its own dev build for its stages, rungs, and
@@ -290,8 +290,8 @@ install, by [CONTRIBUTING.md > Tasks](CONTRIBUTING.md#tasks), and a step's when 
 ([why](agent-data/rationale.md#recipes)).
 
 - Multi-step, a ladder closed as a trapezoid:
-  1. `vc-x1 sync -s b`, then `vc-x1 cycle plan start "<title>" --ver <X.Y.Z-0>`, the plan written,
-     and `vc-x1 cycle ladder`.
+  1. `vc-x1 sync -s b`, then `vc-x1 cycle plan start --title "<title>" --ver <X.Y.Z-0>`, the plan
+     written, and `vc-x1 cycle ladder`.
   2. The plan read as a rung's diff is, then `vc-x1 cycle plan commit -s b`, validate, and install.
   3. Each work rung: `vc-x1 rung next --ver <X.Y.Z-N>`, the work, format, validate fast, and install
      review, and the diff read in `@`. On its approval `vc-x1 rung commit -s b --body "..."`,
@@ -304,8 +304,8 @@ install, by [CONTRIBUTING.md > Tasks](CONTRIBUTING.md#tasks), and a step's when 
      release on their word.
 - Single-step: the multi-step through one work rung, `vc-x1 cycle close --squash -s b --body "..."`
   in place of the closing, and the Land.
-- One-off: `vc-x1 sync -s b`, `vc-x1 cycle plan start "<title>"`, the work, `vc-x1 cycle close
-  --squash -s b --body "..."`, and the Land.
+- One-off: `vc-x1 sync -s b`, `vc-x1 cycle plan start --title "<title>"`, the work, `vc-x1 cycle
+  close --squash -s b --body "..."`, and the Land.
 - Dead end: the closing made by `vc-x1 cycle close <target> --dead-end -s b`, what is worth keeping
   kept.
 - A rung stopped or inserted: `vc-x1 rung stop`, the inserted rung's heading written, `vc-x1 cycle
@@ -370,13 +370,15 @@ commit, `cycle close --squash` after `plan start` ([Cycle shape](#cycle-shape)).
 commit ([why](agent-data/rationale.md#opening)):
 
 1. Sync: sync both repos ([Sync](#sync)), whatever the cycle's form.
-2. Open: `vc-x1 cycle plan start "<bare cycle title>"` makes the two bookmarks on the work `@`,
-   first, so every edit of the cycle is on its branch, and they reach `origin` with the opening's
-   draft push. It then writes the record: what
-   `## Closed` holds is deleted, the `## Todo` entry of that title is moved into the `## In
-   Progress` scaffold ([The In Progress block](agent-data/notes.md#the-in-progress-block), the
-   specimen in [cycle-model.md](agent-data/cycle-model.md)), and `zTOC.md`'s ladder is replaced
-   with the opening and the closing.
+2. Open: `vc-x1 cycle plan start --title "<bare cycle title>"` makes the two bookmarks on the work
+   `@`, first, so every edit of the cycle is on its branch, and they reach `origin` with the
+   opening's draft push. It describes the work `@` as the opening, `--body` or `[opening] body` its
+   body, so `jj st` shows the cycle at once ([Commit description](#commit-description)). It then
+   writes the record: what `## Closed` holds is deleted, the `## Todo` entry of that title is moved
+   into the `## In Progress` scaffold ([The In Progress
+   block](agent-data/notes.md#the-in-progress-block), the specimen in
+   [cycle-model.md](agent-data/cycle-model.md)), and `zTOC.md`'s ladder is replaced with the opening
+   and the closing.
 3. Waiting: check each `## Waiting` entry's condition, and promote what is met into `## Todo` at
    the rank it names.
 4. Deliberate and plan: write the problem, the solution, the acceptance check, and the
@@ -403,12 +405,12 @@ status` says where the cycle stands and which rung is next:
 0. Sync: sync both repos ([Sync](#sync)), required at the opening and the closing, optional
    between, the agent's or the user's call.
 1. Start and bump: a work rung is started by `vc-x1 rung next --ver <version>`, which marks it
-   `(current)` and bumps the version-of-record to this commit's version
-   ([Suffix scheme](agent-data/versioning.md#suffix-scheme)) by the config's `[version] bump`, the
-   project's own tool, the agent-files version beside it in an `agent-files` proposal cycle, and the
-   opening's is the plan's start, [Opening](#opening). The version is the project's and `vc-x1`
-   never writes it. With `[version]` in the config it refuses a commit that leaves the version
-   unchanged, and `--same-version`, which commits anyway, is the user's to allow.
+   `(current)`, puts its title on the work `@`, and bumps the version-of-record to this commit's
+   version ([Suffix scheme](agent-data/versioning.md#suffix-scheme)) by the config's `[version]
+   bump`, the project's own tool, the agent-files version beside it in an `agent-files` proposal
+   cycle, and the opening's is the plan's start, [Opening](#opening). The version is the project's
+   and `vc-x1` never writes it. With `[version]` in the config it refuses a commit that leaves the
+   version unchanged, and `--same-version`, which commits anyway, is the user's to allow.
 2. Work: do the work. On any deviation from the agreed plan, or any question, stop
    ([Stop and ask](#stop-and-ask)).
 3. Rung subsection: write what this rung changed, conceptually, into its subsection under `####
@@ -420,7 +422,8 @@ status` says where the cycle stands and which rung is next:
    its own message, "please review the diff", of `jj diff`, and what the read asks for is changed
    in `@` and read the same way, install review run again after it.
 5. Review commit, validate, install: on the diff's approval, `vc-x1 rung commit -s b --body "..."`
-   makes the rung's review commit, its description written in
+   makes the rung's review commit, `--body` left out when `vc-x1 rung describe` has written the body
+   on the work `@`, its description written in
    [Commit-body form](agent-data/prose.md#commit-body-form), read from the file first with its
    specimen, [commit-model.md](agent-data/commit-model.md)
    ([Commit description](#commit-description)), the rung kept `(current)`, and nothing pushed. A
@@ -523,6 +526,13 @@ The title is a Conventional Commit, distinct within its cycle
 solution's list of what the commit does when it does several things: no version, file list, or
 deliberation ([why](agent-data/rationale.md#commit-description)).
 
+The work `@` has the description of the rung it is for, from the rung's start, and the agent `@` a
+copy, which no commit reads. `vc-x1 rung describe` changes the title, the body, or both, of any rung
+of the cycle in progress, on the work `@` or on the rung's commit, and its heading and every
+reference with it. A rung's commit takes its title and body from the work `@`, a `--body` given in
+place of the body, and is refused when that title is not its heading's, so a heading edited by hand
+is followed by `rung describe --title`.
+
 The two commits of a one-to-one [pair](#terminology) carry the same description. Only their
 trailers differ, since each names the other repo. A command that re-describes one commit of a pair
 re-describes its partner too, or says that it did not.
@@ -581,11 +591,11 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
    pass or fail. A rung may run it and the closing record the result, since some checks run only
    mid-ladder. A failure is a finding, and why it failed is determined.
 2. Finalize the cycle-record in place ([Cycle-record](#cycle-record)):
-   - sync the title if the scope shifted, by `vc-x1 cycle retitle -s b`. It renames the cycle
-     whole: the block's text and every anchor back-reference, the bookends' headings, and the
-     opening pair, re-described. A draft-pushed opening then makes the next push a forced one,
-     asked about as any is. A rung's title is its heading's and is not the retitle's to change,
-     and an unopened cycle's retitle takes its two bookmarks too
+   - sync the title if the scope shifted, by `vc-x1 rung describe "<cycle title>" --title "<new>"
+     -s b`. It renames the cycle whole: the block's text and every anchor back-reference, the
+     bookends' headings, and the opening pair, re-described. A draft-pushed opening then makes the
+     next push a forced one, asked about as any is. A rung is renamed by the same command, given
+     its own title, and renaming a cycle whose plan is the work `@` takes its two bookmarks too
    - replace the provisional solution statement with what was done
    - add the design subsections the deliberation grew
    - complete the closing rung's subsection

@@ -313,6 +313,8 @@ fn validate_side(
     let mut none = 0;
     let mut issues_count = 0;
     let mut missing = 0;
+    let mut work = 0;
+    let wc = common::working_copy_id(&workspace, &repo);
 
     let col_header = "STAT CHANGEID      TITLE";
     info!("{col_header}");
@@ -333,6 +335,12 @@ fn validate_side(
         };
 
         let current_ochid = common::extract_ochid(&commit);
+
+        if current_ochid.is_none() && wc.as_ref() == Some(commit_id) {
+            work += 1;
+            info!("@    {change_short}  {display_title}  [the working copy, no trailer yet]");
+            continue;
+        }
 
         let status = if let Some(ref ochid_val) = current_ochid {
             let bare = extract_bare_id(ochid_val);
@@ -426,14 +434,15 @@ fn validate_side(
         }
     }
 
-    let total = valid + lost + none + issues_count + missing;
+    let total = valid + lost + none + issues_count + missing + work;
     if total > 10 {
         info!("{col_header}");
     }
     info!("");
     info!(
-        "{valid} valid, {lost} lost, {none} none, {issues_count} issues, {missing} missing \
+        "{valid} valid, {lost} lost, {none} none, {issues_count} issues, {missing} missing{} \
          (of {} total)",
+        if work > 0 { ", 1 working copy" } else { "" },
         ids.len()
     );
     Ok(issues_count)
