@@ -76,6 +76,8 @@ In a throwaway workspace, with this cycle's dev build:
   approval covers the build, the commit, and the draft push of each.
 - **And a last one** (wink, 2026-12-22), from testing `cycle close --squash` in t1: **fix: list and
   check desc count every partner**. The approval covers its build, its commit, and its draft push.
+- **And one more** (wink, 2026-12-22), from the same test: **feat: status says what is not pushed**.
+  The approval covers the same.
 
 #### Rungs
 
@@ -239,6 +241,19 @@ last of them alone, so the agent repo's others look like they have no partner, a
 - `list` shows the last and how many more, `zsxpysxomoon +2`.
 - `check desc` says `[note: 3 agent commits are not pushed]`, and names the one when it is one.
 - The total of `check desc` leaves out jj's root commit, which it does not list.
+
+##### feat: status says what is not pushed
+
+`vc-x1 status` says "clean" in a workspace whose commits are on one machine alone, since it asks
+only whether each `@` is empty. `check desc` notes them, but `status` is where a user looks (wink,
+2026-12-22).
+
+- Each repo's block counts the commits below `@` that no remote bookmark reaches, and the verdict
+  ends with them: `status: clean, UNPUSHED commits: work 1, .agent-session 3`.
+- They are not dirt. At rest's "clean" is an empty `@`, and a local cycle has unpushed commits by
+  choice.
+- With everything pushed, or in a repo with no `origin`, nothing is added.
+- No remote is asked, so the count is as last fetched.
 
 ##### feat: cleanups before agent-files v0.3.4 (closing)
 

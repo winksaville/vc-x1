@@ -616,6 +616,15 @@ and one `Parent commit (@-)` line per parent. One verdict line ends the output:
 - `status: dirty: <label> @ has changes, ...` naming each repo that is not, and why: `@ has
   changes` or `@ is described`, since an empty described `@` is an intent nothing has published
 
+Commits that are on this machine alone are counted, under their repo and at the end of the verdict:
+
+```
+status: clean, UNPUSHED commits: work 1, .agent-session 3
+```
+
+They are the commits below `@` that no remote bookmark reaches, as last fetched, since `status` asks
+no remote. They are not dirt, a local cycle having them by choice. A repo with no `origin` has none.
+
 The scope is `-s`/`--scope`, the write commands' four, `w|work`, `a|agent`, `b|both`, or `p|por`,
 `work` by default. `both` is the At rest check, both repos' `@` empty. `por` reports a plain repo
 as itself, labeled `por`, resolved as the write commands resolve it, so it is refused on either

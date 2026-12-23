@@ -603,6 +603,10 @@ pub struct WcStatus {
     pub empty: bool,
     /// `@` carries a description.
     pub described: bool,
+    /// How many commits below `@` no remote bookmark reaches, as last
+    /// fetched, jj's root commit left out. 0 with no `origin`, since
+    /// there is nowhere to push them.
+    pub unpushed: usize,
 }
 
 /// The `chid cid [bookmarks |] [(empty) ]title` line for `commit`,
@@ -663,7 +667,15 @@ pub fn wc_status(repo: &Path) -> Result<WcStatus> {
         let parent = repo_at_head.store().get_commit(pid)?;
         parent_lines.push(status_line(&repo_at_head, &parent)?);
     }
+    let unpushed = match remote_url(repo, "origin")? {
+        Some(_) => {
+            let revset = "::@- ~ ::remote_bookmarks() ~ root()";
+            common::resolve_revset(&workspace, &repo_at_head, revset)?.len()
+        }
+        None => 0,
+    };
     Ok(WcStatus {
+        unpushed,
         empty: commit.is_empty(repo_at_head.index()).block_on()?,
         described: !commit.description().trim().is_empty(),
         wc_line: status_line(&repo_at_head, &commit)?,

@@ -10,6 +10,9 @@
 //!   them, then one verdict line: `clean` when every scoped `@` is
 //!   empty and undescribed, `dirty` naming the repos that are not.
 //!   `work` needs no config, so a plain jj repo answers for it.
+//! - Commits below `@` on no remote bookmark are counted, under their
+//!   repo and at the end of the verdict. They are not dirt, since a
+//!   local cycle has them, but they are on this machine alone.
 //! - `repo_verdict(repo, bookmark)` / `RepoVerdict`: one repo's
 //!   verdict, the working-copy status with the named bookmark's
 //!   publish state composed in. `status` asks about the working copy
@@ -204,7 +207,8 @@ pub fn repo_verdict(
     Ok(RepoVerdict { st, publish })
 }
 
-/// Render one repo's block, `jj st`'s shape under a label line.
+/// Render one repo's block, `jj st`'s shape under a label line, and the
+/// count of its unpushed commits when it has any.
 fn render(label: &str, path: &Path, st: &jj::WcStatus) -> String {
     let mut out = format!("{label} ({}):\n", path.display());
     if st.changes.is_empty() {
@@ -218,6 +222,9 @@ fn render(label: &str, path: &Path, st: &jj::WcStatus) -> String {
     out.push_str(&format!("Working copy  (@) : {}\n", st.wc_line));
     for p in &st.parent_lines {
         out.push_str(&format!("Parent commit (@-): {p}\n"));
+    }
+    if st.unpushed > 0 {
+        out.push_str(&format!("UNPUSHED commits  : {}\n", st.unpushed));
     }
     out
 }
@@ -251,17 +258,27 @@ fn labeled_repos(
         .collect()
 }
 
-/// The verdict line over the labeled statuses.
+/// The verdict line over the labeled statuses, the unpushed commits of
+/// each at its end.
 fn verdict(reports: &[(String, jj::WcStatus)]) -> String {
     let dirty: Vec<String> = reports
         .iter()
         .filter_map(|(label, st)| dirt(st).map(|why| format!("{label} {why}")))
         .collect();
-    if dirty.is_empty() {
+    let unpushed: Vec<String> = reports
+        .iter()
+        .filter(|(_, st)| st.unpushed > 0)
+        .map(|(label, st)| format!("{label} {}", st.unpushed))
+        .collect();
+    let mut line = if dirty.is_empty() {
         "status: clean".to_string()
     } else {
         format!("status: dirty: {}", dirty.join(", "))
+    };
+    if !unpushed.is_empty() {
+        line.push_str(&format!(", UNPUSHED commits: {}", unpushed.join(", ")));
     }
+    line
 }
 
 /// Print every scoped repo's status and the verdict.
@@ -485,6 +502,46 @@ mod tests {
         let bot = jj::wc_status(&fx.bot).unwrap();
         let reports = vec![("work".to_string(), st), (".claude".to_string(), bot)];
         assert_eq!(verdict(&reports), "status: dirty: work @ has changes");
+    }
+
+    /// Commits on no remote are counted per repo and in the verdict, clean
+    /// or dirty. Pushed they are gone from both, and a repo with no
+    /// `origin` has none.
+    #[test]
+    fn unpushed_commits_are_counted() {
+        use crate::test_helpers::jj_ok;
+        let fx = Fixture::new("status-unpushed");
+        let read = || {
+            vec![
+                ("work".to_string(), jj::wc_status(&fx.work).unwrap()),
+                ("agent".to_string(), jj::wc_status(&fx.bot).unwrap()),
+            ]
+        };
+        jj_ok(&fx.work, &["commit", "-m", "one"]);
+        for title in ["a", "b", "c"] {
+            jj_ok(&fx.bot, &["commit", "-m", title]);
+        }
+        let reports = read();
+        assert_eq!(
+            verdict(&reports),
+            "status: clean, UNPUSHED commits: work 1, agent 3"
+        );
+        let block = render("agent", &fx.bot, &reports[1].1);
+        assert!(block.ends_with("\nUNPUSHED commits  : 3\n"), "{block}");
+
+        std::fs::write(fx.work.join("a.txt"), "one\n").unwrap();
+        assert_eq!(
+            verdict(&read()),
+            "status: dirty: work @ has changes, UNPUSHED commits: work 1, agent 3"
+        );
+
+        jj_ok(&fx.bot, &["git", "push", "--named", "topic=@-"]);
+        let reports = read();
+        assert!(verdict(&reports).ends_with("UNPUSHED commits: work 1"));
+        assert!(!render("agent", &fx.bot, &reports[1].1).contains("UNPUSHED"));
+
+        jj_ok(&fx.work, &["git", "remote", "remove", "origin"]);
+        assert_eq!(jj::wc_status(&fx.work).unwrap().unpushed, 0);
     }
 
     /// An edit and a delete carry their letters, and a described
