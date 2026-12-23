@@ -71,6 +71,9 @@ In a throwaway workspace, with this cycle's dev build:
   that a pushed rung is not rewritten, and **fix: list sees the working copy as it is**, a fault
   that testing `list` turned up. The approval covers the build, the commit, and the draft push of
   each.
+- **And two more** (wink, 2026-12-22), faults that testing `cycle plan start` in t1 turned up:
+  **fix: a cycle in progress says how to end it** and **fix: squash-push moves no bookmark**. The
+  approval covers the build, the commit, and the draft push of each.
 
 #### Rungs
 
@@ -193,6 +196,34 @@ anyway.
   last saw, since it only reads.
 * `check desc` still takes no snapshot, since it reads descriptions alone.
 
+##### fix: a cycle in progress says how to end it
+
+`cycle plan start` in a workspace with a cycle in progress says "it closes first", which gives the
+user nothing to do (wink, 2026-12-22). In t1 the next step failed too. Two plain `commit`s had been
+made in the cycle, and `cycle close` named `rung stop`, which was refused because the titles of the
+two match no rung.
+
+- The message names the cycle and where it is recorded, and the commands that finish it, give it up,
+  and show it. `cycle delete` joins them when there is one.
+- `rung stop` clears the marker when the ladder cannot be made, and warns with the reason.
+- `## Todo`: **feat: bookmark list says each bookmark's standing and role** comes before v0.3.4, and
+  what the test showed is in the entries it concerns.
+
+* After `rung stop`, `cycle close --squash` closes a cycle whose commits match no rung, since it
+  makes them one. A trapezoid still needs a heading for each, and its error says so.
+
+##### fix: squash-push moves no bookmark
+
+In t1 the bookmarks of an unfinished cycle were deleted, and `squash-push -s b` then moved `main`
+over the cycle's three commits and published them, without asking (wink, 2026-12-22). To land is
+`cycle land`'s, and `squash-push` should do what it says.
+
+- `squash-push` squashes and pushes, and moves no bookmark. The one it pushes is at the squash
+  target, `@-`, before it starts, and follows the commit that the squash rewrites.
+- With no bookmark there it is refused, and the message names the ways on. `--bookmark` says which
+  of several, and is refused when the one it names is elsewhere.
+- With `-s b` both repos are checked before either is changed.
+
 ##### feat: cleanups before agent-files v0.3.4 (closing)
 
 Closing out the cycle.
@@ -262,8 +293,8 @@ Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 ### feat: rung commit replaces commit
 
 `vc-x1 commit` and `vc-x1 rung commit` both make a commit, and a user has to know which one to use
-(wink, 2026-12-22). From reading the code, nothing seems to stop a plain `commit` in a cycle, where
-it skips the ladder and the title check. That was not tried, so try it first.
+(wink, 2026-12-22). A plain `commit` in a cycle skips the ladder and the title check. In t1 it made
+two commits that match no rung, and the cycle then could not close until each had its heading.
 
 - `vc-x1 commit` is retired. It is refused, and the message names `rung commit`. The code under it
   stays, since `rung commit` uses it.
@@ -285,6 +316,19 @@ it skips the ladder and the title check. That was not tried, so try it first.
   the README, and the tests name `commit`, and change with it. That is why it comes before the
   proposal.
 
+### feat: bookmark list says each bookmark's standing and role
+
+`bookmark` can create, move, rename, and delete, but it cannot list. `jj bookmark list` does not
+say whether a push would add commits or be forced, or what a bookmark is to the cycle.
+
+- To see every bookmark and where it stands, the user runs `vc-x1 bookmark list`. Each line has
+  the bookmark's name, change id, standing against `origin`, role in the cycle, and commit title.
+  `-s b` lists both repos.
+- It comes before the v0.3.4 proposal (wink, 2026-12-22). `bookmarks` is taken for `bookmark`, since
+  that is what wink typed.
+- Its default scope: `b`, we think, since it only reads. The other `bookmark` verbs have `w`.
+- The detail is in `TODO.md` at commit `4e59832ad490`.
+
 ### chore(agent-files): propose v0.3.4
 
 This cycle proposes every change made to the agent-files since `v0.3.3`. Each adopter takes the
@@ -292,7 +336,8 @@ changes in a cycle of its own, **chore(agent-files): adopt v0.3.4**.
 
 - It starts when the cycles before it have landed on `main`: **feat: change any rung's
   description**, then **feat: cleanups before agent-files v0.3.4**, and then **feat: rung commit
-  replaces commit**. This is wink's order of 2026-12-22, short so that the proposal is soon.
+  replaces commit** and **feat: bookmark list says each bookmark's standing and role**. This is
+  wink's order of 2026-12-22, short so that the proposal is soon.
 - Every entry below this one comes after the proposal. Three of them change an agent-file, so
   the proposed set goes without them:
   - `code.md` states the flag rule, and `cycle close --squash` still breaks it.
@@ -394,17 +439,6 @@ raw `jj new`, and the rules say a raw jj write is a gap in vc-x1.
   not move the cycle's bookmark.
 - The detail is in `TODO.md` at commit `4e59832ad490`.
 
-### feat: bookmark list says each bookmark's standing and role
-
-`bookmark` can create, move, rename, and delete, but it cannot list. `jj bookmark list` does not
-say whether a push would add commits or be forced, or what a bookmark is to the cycle.
-
-- To see every bookmark and where it stands, the user runs `vc-x1 bookmark list`. Each line has
-  the bookmark's name, change id, standing against `origin`, role in the cycle, and commit title.
-  `-s b` lists both repos.
-- Open: whether its default scope is `w`, as the other `bookmark` verbs have, or `b`.
-- The detail is in `TODO.md` at commit `4e59832ad490`.
-
 ### feat: a draft cycle is free, and cycle check says if it is well formed
 
 vc-x1 holds a draft cycle to its finished shape at every step. So when the user changes their
@@ -456,7 +490,8 @@ close` names, and no command drops a cycle whole (wink, 2026-12-21).
   deletes nothing. `cycle abandon` is no name for either, since `jj abandon` discards commits.
 - Open: the agent commits stay, the session's journal, and their `ochid:` then names work commits
   that are gone. Accept that, or mark them.
-- Until then a cycle is dropped by two `bookmark delete`s.
+- Until then a cycle is dropped by hand: two `bookmark delete`s, and `## In Progress` emptied, since
+  that block and no bookmark is what says a cycle is in progress. Its commits stay below `@`.
 
 ### feat: agent-files names the copy a project follows
 

@@ -139,7 +139,12 @@ pub(crate) fn opened_record(text: &str, title: &str) -> Result<(String, Vec<Stri
         .ok_or_else(|| format!("{RECORD} has no `## In Progress` to open the cycle in"))?;
     if let Some((_, running)) = prose_lines(&text[progress.0..progress.1]).find(|(_, l)| entry(l)) {
         return Err(format!(
-            "{RECORD} has a cycle in progress, '{}': it closes first",
+            "the cycle '{}' is in progress, in {RECORD} > ## In Progress\n  \
+             to finish it: `vc-x1 cycle close <TARGET>`, or `vc-x1 cycle close --squash` for one \
+             commit\n  \
+             to give it up: `vc-x1 cycle close <TARGET> --dead-end`, which keeps its commits and \
+             its record\n  \
+             to see it: `vc-x1 cycle status`",
             running.trim_start_matches("### ")
         ));
     }
@@ -780,6 +785,27 @@ pub(crate) fn current_of(text: &str) -> Option<String> {
         .find_map(|(marker, title)| (marker == Some("current")).then(|| title.to_string()))
 }
 
+/// `zTOC.md`'s `text` with the `(current)` marker gone from its ladder and
+/// every other line as it was, for a ladder that cannot be made again.
+pub(crate) fn without_current(text: &str) -> String {
+    let Some((start, end)) = section(text, LADDER) else {
+        return text.to_string();
+    };
+    let ladder: String = text[start..end]
+        .split_inclusive('\n')
+        .map(|line| match rung_parts(line.trim_end_matches('\n')) {
+            Some((Some("current"), _)) => {
+                let rung = line
+                    .split_once(" (current) ")
+                    .map_or(line, |(_, rung)| rung);
+                format!("- {rung}")
+            }
+            _ => line.to_string(),
+        })
+        .collect();
+    format!("{}{ladder}{}", &text[..start], &text[end..])
+}
+
 /// Whether the ladder in `zTOC.md`'s `text` has a rung marked `(done)`.
 pub(crate) fn has_done(text: &str) -> bool {
     section(text, LADDER).is_some_and(|(start, end)| {
@@ -1155,10 +1181,15 @@ The last cycle's record.
     fn open_refuses_a_cycle_in_progress() {
         let (running, _) = opened_record(TODO, "feat: a cycle").expect("opened");
         let err = opened_record(&running, "fix: another").unwrap_err();
-        assert!(
-            err.contains("in progress") && err.contains("feat: a cycle"),
-            "{err}"
-        );
+        assert!(err.contains("'feat: a cycle' is in progress"), "{err}");
+        for way in [
+            "cycle close <TARGET>`",
+            "--squash`",
+            "--dead-end`",
+            "cycle status`",
+        ] {
+            assert!(err.contains(way), "{way} is not named: {err}");
+        }
         let err = opened_record("# Todo list\n\n## Todo\n", "feat: x").unwrap_err();
         assert!(err.contains("no `## In Progress`"), "{err}");
     }

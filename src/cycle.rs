@@ -4324,6 +4324,33 @@ mod tests {
         );
     }
 
+    /// Commits of a cycle that match no rung stop neither `rung stop` nor
+    /// the `cycle close --squash` that names it.
+    #[test]
+    fn a_cycle_with_stray_commits_stops_its_rung_and_closes() {
+        let fx = planned("cycle-stray");
+        run(&fx.work, &["ladder"]).expect("laddered");
+        run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the plan committed");
+        rung(&fx.work, &["next"]).expect("the work rung started");
+        fs::write(fx.work.join("abc.txt"), "abc\n").expect("write");
+        for repo in [&fx.work, &fx.bot] {
+            crate::test_helpers::jj_ok(repo, &["commit", "-m", "a stray commit"]);
+        }
+        crate::test_helpers::jj_ok(&fx.work, &["bookmark", "set", "feat-a-cycle", "-r", "@-"]);
+        let close = ["close", "--squash", "-s", "b", "--body", "Why."];
+        let err = run(&fx.work, &close).unwrap_err();
+        assert!(err.contains("`rung stop` leaves it"), "{err}");
+        rung(&fx.work, &["stop"]).expect("stopped all the same");
+        assert!(
+            !ladder_lines(&fx.work)
+                .iter()
+                .any(|l| l.contains("(current)"))
+        );
+        run(&fx.work, &close).expect("closed");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle");
+        assert_eq!(file_at(&fx.work, "@-", "abc.txt"), "abc");
+    }
+
     /// `cycle land` alone lands a cycle already closed, found by the title
     /// `## Closed` holds, and a cycle in progress is refused.
     #[test]

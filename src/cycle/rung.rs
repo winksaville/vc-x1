@@ -897,6 +897,25 @@ fn next(
     Ok(())
 }
 
+/// Write the ladder with no rung `(current)`. A ladder that cannot be made,
+/// a commit of the cycle matching no rung for one, only loses its marker:
+/// `cycle close` sends the user here, so this may not be refused for what
+/// else is wrong with the cycle.
+fn clear_marker(r: &Running, s: &State) -> Result<(), Box<dyn std::error::Error>> {
+    let Err(why) = record::plan_ladder(&r.work, &s.commits, None) else {
+        return write_ladder(r, s, None, "stop");
+    };
+    log::warn!("rung stop: the marker is cleared, and the ladder is not made again: {why}");
+    if r.dry_run {
+        return Ok(());
+    }
+    let path = r.work.join(record::LADDER_FILE);
+    let failed = |e: std::io::Error| format!("rung stop: {}: {e}", path.display());
+    let text = std::fs::read_to_string(&path).map_err(failed)?;
+    std::fs::write(&path, record::without_current(&text)).map_err(failed)?;
+    Ok(())
+}
+
 /// `rung stop`: clear the `(current)` marker, the edits left alone.
 fn stop(
     ctx: &mut Context,
@@ -907,7 +926,7 @@ fn stop(
     let Some(current) = s.current.clone() else {
         return Err("rung stop: no rung is current, so there is no marker to clear".into());
     };
-    write_ladder(r, &s, None, "stop")?;
+    clear_marker(r, &s)?;
     let on = pending::read(&r.work)?;
     if on.title == current && s.started().is_some() {
         match on.body.is_empty() {
