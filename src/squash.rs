@@ -311,7 +311,7 @@ fn squash_pair(
     let Some(work) = work_commit(pair)? else {
         return Err(
             "squash: the work repo's @- carries no `ochid:` trailer, so it is not a \
-                    pair's commit. `vc-x1 rung commit -r @-` makes it one"
+                    pair's commit. `vc-x1 rung link -r w=@- -r a=<REVSET>` makes it one"
                 .into(),
         );
     };
@@ -564,9 +564,6 @@ mod tests {
             advance: crate::commit::Advance::Line,
             push: false,
             dry_run: false,
-            rev: None,
-            covers: None,
-            partners: None,
             allow_empty: false,
             same_version: false,
             land_follows: false,

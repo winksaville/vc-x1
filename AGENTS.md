@@ -503,7 +503,7 @@ taking its own approval ([why](agent-data/rationale.md#a-cycle-is-pushed-by-defa
   forced one, asked about and answered by the user, as the routine `squash-push -s a` after a
   session rewrites the agent's `main`.
 - Any mix of work and agent commits is valid, 1:1, N:1, 1:M, or N:M, and vc-x1 makes the links.
-  `rung commit --help` says how each scope links, and how `-r` lets the user choose.
+  `rung commit --help` says how each scope links, and `rung link` links commits made already.
 - The rule is the links: a work commit's `ochid:` names each agent change it pairs with, an agent
   commit's names each work commit it covers, each below an `orepo:` naming the other repo, and a
   squash folds into a commit an `ochid:` names, never that commit away, since jj keeps the change id

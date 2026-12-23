@@ -60,7 +60,7 @@ How commits are addressed in `-r` arguments, condensed. jj's own semantics are t
   `NAME` is on.
 
 REV: in vc-x1's help, a revset naming one commit, refused when it names more.
-REVSET: in vc-x1's help, a revset naming any number of commits, as `push -r` and `rung commit -r`
+REVSET: in vc-x1's help, a revset naming any number of commits, as `push -r` and `rung link -r`
 take one.
 
 - Neighbors: `@-` parent, `@--` grandparent, `@+` child. A step past the end of the chain is the

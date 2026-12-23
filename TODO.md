@@ -46,8 +46,8 @@ match no rung, and the cycle then could not close until each had its heading.
     the work `@`.
   - `-s w` and `-s b` name the agent `@`, as now, and every earlier agent commit that names this
     work `@`.
-- `-r SCOPE=REVSET` names the commits to link, in place of the automatic choice, for a user who
-  wants control.
+- Each command does one thing. `rung commit` commits an `@`, `rung describe` changes the text of a
+  commit made already, and `rung link -r w=REVSET -r a=REVSET` links commits made already.
 - `-s p` is `jj commit`: it commits `@` of any one repo and writes no trailer.
 - One helper asks for a description in the editor, in place of the three copies in `rung describe`,
   `cycle plan start`, and `commit`. It refuses with no terminal or in a dry run, offers the text,
@@ -63,8 +63,8 @@ match no rung, and the cycle then could not close until each had its heading.
 - By hand in a test workspace:
   - `rung commit` with no text opens the editor and commits what is saved, with no cycle and in one.
   - Mixes of `-s w`, `-s a`, and `-s b` give all four shapes, and `check desc` finds nothing wrong.
-  - `-r` makes each shape from commits that exist already, and `check desc` finds nothing wrong
-    there either.
+  - `rung link` makes each shape from commits that exist already, and `check desc` finds nothing
+    wrong there either.
   - `-s p` leaves the same commit that `jj commit` would.
   - `rung commit --bookmark --land main` does what a commit made straight onto `main` did.
 - `rg 'vc-x1 commit'` over the agent-files, `README.md`, `CONTRIBUTING.md`, `scripts/`, and
@@ -94,21 +94,19 @@ match no rung, and the cycle then could not close until each had its heading.
 - An agent commit made by `-s a` is not a rung.
   - It may be made while a cycle is in progress, and it leaves the ladder alone.
   - It takes `--title` and `--body` there, where a rung's commit takes its title from the ladder.
-- `-r SCOPE=REVSET` keeps the user in control of the links when they want to be.
-  - `SCOPE` is `w|work` or `a|agent`. A plain `-r REV` is `-r w=REV`. `b` and `p` are refused, since
-    a revset is read in one repo, and a plain repo has no partner to link.
-  - It is given once for each scope, and the order has no meaning. A scope that it does not name is
-    that repo's `@`, which is committed.
+- `rung link` keeps the user in control of the links when they want to be.
+  - It needs both `w=REVSET` and `a=REVSET`. A revset is read in one repo, and a side left out would
+    be a guess.
   - Every work commit named links to every agent commit named, and each of those links back. A link
     is added, and none is removed.
-  - A single work commit with no link yet, one made by `jj commit` for example, also takes the title
-    and the body. In a cycle its title is the current rung's, since any other would match no rung.
-  - It can rewrite existing commits. vc-x1 asks before it rewrites an agent commit that is
-    pushed, since the next push is then a forced one. `--yes` answers, and with no terminal it is
-    refused.
+  - It rewrites commits that exist. vc-x1 asks before it rewrites an agent commit that is pushed,
+    since the next push is then a forced one. `--yes` answers, and with no terminal it is refused.
   - A work commit that a remote bookmark other than the cycle's reaches is never rewritten.
-  - Braces around a `-s` and its `-r` were weighed. The shell splits them into words, so vc-x1 would
-    need a parser of its own in place of clap's.
+  - It was `rung commit -r` first. That one command committed, linked, and described, so it needed a
+    rule for where `--title` and `--body` go, and another for which bookmark to move. With a command
+    for each, neither question comes up.
+  - `rung trailer` was weighed as the name. `vc-x1 trailers` exists already and does something else.
+  - One thing is lost: a commit made now cannot be kept from the links that it finds by itself.
 - `-s p` stands in for `jj commit`.
   - It works in any one repo, by `-R`, a side of a dual workspace included, which is refused today.
   - It moves no bookmark unless `--bookmark` is given, as `jj commit` moves none.
@@ -203,8 +201,8 @@ trailers of commits that exist already.
 - A commit made by hand in a cycle is the repair that t1 needed.
   - `jj commit` leaves the cycle's bookmark below the commit, so `-r` looks for it from the commit
     and moves it there.
-  - When no rung is started, the commit becomes the next one's. `rung next` cannot help there, since
-    it refuses a branch that has a commit with no heading.
+  - When no rung is started, the user says which one the commit is. `rung next` cannot help there,
+    since it refuses a branch that has a commit with no heading.
 - A commit named keeps its own text when it has a title and a body. The editor opens only for what
   is missing.
 - `-r` takes the pair, `-s b`. It refuses `--push` and `--land`, so the new links can be looked at
@@ -274,6 +272,27 @@ both places. `Ids:` is the commit on one line, in the form that `Parent:` and `C
 
 A cycle that edits a source file takes the semicolons out of its comments, in one rung of its own.
 There are eight in three files, and five in `TODO.md`. Only text changes.
+
+##### feat: rung link links commits already made
+
+The acceptance check found that `rung commit -r` refuses to link an older commit when a bookmark is
+above it. The cause is that `-r` does three jobs, and it guesses at two of them: which commit takes
+the text, and which bookmark moves. So linking has a command of its own, and `rung commit` has no
+`-r`.
+
+- `rung link` changes trailers only. It makes no commit, changes no text, and moves no bookmark.
+- `@` is refused, since `rung commit` commits it and links it.
+- The code that described a commit made by hand goes, with three inputs of the commit code that only
+  it used.
+- A commit made by `jj commit` in a cycle has no command for its text until the next rung. Its
+  bookmark is moved by `bookmark move`.
+- The rule is in `code.md`: a command that lacks the information to act refuses, suggests, and lets
+  the user decide. When one answer alone is possible, it acts and says so.
+
+##### feat: rung describe changes any commit
+
+`rung describe -r` takes a rung's work commit only, and is refused outside a cycle. So a commit made
+by `jj commit`, and an agent commit with no single partner, have no command for their text.
 
 ##### feat: rung commit replaces commit (closing)
 
@@ -390,6 +409,32 @@ or a file too, where a script reads them as text.
 - `list` marks that commit with `@` already, so its bold goes.
 - `desc` has no mark, so it gets the `@` that `show` has.
 - The header between two repos, in `src/common.rs`, is bold too, and is looked at with them.
+
+### feat: cycle close takes any shape and can change it
+
+A trapezoid's first parent is the target, so `cycle close` has to be told a target, and a target
+that moves afterwards stops `cycle close --squash`. The opening as the first parent needs no target.
+The user picks the shape, and can pick another until the cycle lands.
+
+- The three ladder shapes are one closing commit with different parents:
+  - `cycle close`: the opening and the last rung.
+  - `cycle close main`: `main` and the last rung, as now.
+  - `cycle close --linear`: the last rung alone, as now.
+- `cycle close` run again on a closed cycle changes the shape.
+  - The closing keeps its text and its change id, so the agent commit's link still holds.
+  - Not pushed, it is changed at once. Pushed as a draft, it is changed, and the next `cycle push`
+    asks about the forced push. Landed, it is refused.
+  - `--squash` is one-way, since the rungs are folded away.
+  - When `main` has moved, `cycle close main` takes in its new work and another shape leaves it out.
+    The tree is then not the one that was tested, so the command says to validate again.
+- A cycle with no rungs cannot have the opening as first parent, since both parents would be the
+  opening.
+- To weigh: with the opening as first parent, `git log --first-parent main` shows each opening as
+  well as each closing, and `git revert -m 1` of the closing leaves the opening's plan and version.
+- A wrong message: `cycle close <name>.opening` says that the opening is on a commit that
+  `<name>.opening` "holds already", and to move it to where it is. `refuse_reached` in
+  `src/cycle/marks.rs` takes the opening for a target that has the cycle already. It should say that
+  a cycle's own opening is not a target.
 
 ### chore(agent-files): propose v0.3.4
 

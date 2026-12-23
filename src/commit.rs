@@ -16,8 +16,6 @@
 //!   leaves both right.
 //! - The work side's `@` must hold a change. The agent side's `@` is the
 //!   session's journal, and a pair commits it as it stands.
-//! - A `rev` is a draft that is described in place, with no new commit. It
-//!   must be unpublished, have no trailer yet, and hold a change.
 //! - The commit advances a local bookmark, as [`Advance`] says. jj moves a
 //!   bookmark with its commit through a later squash, so the advance holds
 //!   through a review's fixes.
@@ -32,8 +30,8 @@ use log::{debug, info};
 
 use crate::context::Context;
 use crate::desc_helpers::{
-    Trailers, extract_bare_id, extract_ochid_from_desc, extract_ochids, repo_url_for, with_ochids,
-    with_trailers, without_trailer_lines,
+    Trailers, extract_bare_id, extract_ochids, repo_url_for, with_ochids, with_trailers,
+    without_trailer_lines,
 };
 use crate::editor::{Ask, Editor};
 use crate::jj;
@@ -65,15 +63,6 @@ pub struct CommitParams {
     pub push: bool,
     /// Print the descriptions and commit nothing.
     pub dry_run: bool,
-    /// The commit the description is for, when it is not `@`: a draft
-    /// described in place.
-    pub rev: Option<String>,
-    /// With `-s a`, the work commits it covers, a revset in the work
-    /// repo, each linked by an `ochid:`.
-    pub covers: Option<String>,
-    /// The agent commits a pair's work commit names, in place of the ones
-    /// it finds and the agent `@`. Each then names it back.
-    pub partners: Option<Vec<String>>,
     /// Commit a work `@` that holds no change, a merge whose parents
     /// are its content, which `cycle land --merge` makes.
     pub allow_empty: bool,
@@ -168,22 +157,14 @@ fn ask_in(
     editor: &Editor,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let repo = params.target.described();
-    let rev = match &params.target {
-        Target::Agent(_) => {
-            preflight(repo, "agent", true)?;
-            "@".to_string()
-        }
+    match &params.target {
+        Target::Agent(_) => preflight(repo, "agent", true)?,
         Target::Pair { .. } | Target::Por(_) => {
-            let draft = plan_draft(repo, params)?;
-            if draft.is_none() {
-                preflight(repo, "work", !params.allow_empty)?;
-            }
-            let rev = draft.map_or("@".to_string(), |d| d.rev);
-            check_version(repo, &rev, params.same_version, "commit")?;
-            rev
+            preflight(repo, "work", !params.allow_empty)?;
+            check_version(repo, "@", params.same_version, "commit")?;
         }
-    };
-    let desc = jj::desc_of(repo, &rev)?;
+    }
+    let desc = jj::desc_of(repo, "@")?;
     let desc = without_trailer_lines(&desc).collect::<Vec<_>>().join("\n");
     let (title, body) = match desc.split_once('\n') {
         Some((title, body)) => (title, body.trim()),
@@ -219,66 +200,6 @@ pub fn commit(ctx: &mut Context, params: &CommitParams) -> Result<(), Box<dyn st
         Target::Por(repo) => commit_por(ctx, repo, params),
         Target::Agent(pair) => commit_agent(ctx, pair, params),
     }
-}
-
-/// The draft `REV` names, described in place: the revision as given.
-#[derive(Debug)]
-struct Draft {
-    rev: String,
-}
-
-/// Resolve `REV` to the draft it names, `None` for `@` or when no
-/// REV was given, refusing before anything is made: a revset that is
-/// not one commit, a published commit, whose describe would be a
-/// remote rewrite, one that carries a trailer already, so is a pair's
-/// commit and `squash --title --body` re-describes it, a conflicted
-/// one, and an empty one, since a rung changes the repo.
-fn plan_draft(
-    repo: &Path,
-    params: &CommitParams,
-) -> Result<Option<Draft>, Box<dyn std::error::Error>> {
-    let Some(rev) = &params.rev else {
-        return Ok(None);
-    };
-    let cids = jj::cids_of(repo, rev)
-        .map_err(|e| format!("commit -r: '{rev}' in {}: {e}", repo.display()))?;
-    if cids.len() != 1 {
-        return Err(format!(
-            "commit -r: '{rev}' names {} commits in {}, and the description is one commit's",
-            cids.len(),
-            repo.display()
-        )
-        .into());
-    }
-    if jj::matches(repo, &format!("({rev}) & @"))? {
-        return Ok(None);
-    }
-    if crate::pair::is_published(repo, rev)? {
-        return Err(format!(
-            "commit -r: '{rev}' is published, an ancestor of a remote bookmark in {}, so \
-             describing it is a remote rewrite",
-            repo.display()
-        )
-        .into());
-    }
-    if crate::desc_helpers::extract_ochid_from_desc(&jj::desc_of(repo, rev)?).is_some() {
-        return Err(format!(
-            "commit -r: '{rev}' carries an `ochid:` trailer already, so it is a pair's commit: \
-             `vc-x1 squash --title --body` re-describes it"
-        )
-        .into());
-    }
-    if jj::matches(repo, &format!("({rev}) & conflicts()"))? {
-        return Err(format!("commit -r: '{rev}' is conflicted, so it is not described").into());
-    }
-    if jj::is_empty(repo, rev)? {
-        return Err(format!(
-            "commit -r: nothing to describe, '{rev}' is empty in {}",
-            repo.display()
-        )
-        .into());
-    }
-    Ok(Some(Draft { rev: rev.clone() }))
 }
 
 /// Refuse a repo that cannot take the commit: a conflicted one, or
@@ -381,41 +302,28 @@ fn commit_pair(
     params: &CommitParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let (work, agent) = (pair.work.as_path(), pair.agent.as_path());
-    let draft = plan_draft(work, params)?;
-    match &draft {
-        None => preflight(work, "work", !params.allow_empty)?,
-        Some(_) => crate::pair::refuse_conflicts(work, "commit", "work")?,
-    }
+    preflight(work, "work", !params.allow_empty)?;
     preflight(agent, "agent", false)?;
-    check_version(
-        work,
-        draft.as_ref().map_or("@", |d| d.rev.as_str()),
-        params.same_version,
-        "commit",
-    )?;
+    check_version(work, "@", params.same_version, "commit")?;
     let text = description(params)?;
-    let plan = plan_bookmarks(work, params, draft.as_ref())?;
+    let plan = plan_bookmarks(work, params)?;
     let agent_plan = match agent_now {
         true => plan_agent_bookmark(agent, params, None)?,
         false => None,
     };
-    let work_at = draft.as_ref().map_or("@", |d| d.rev.as_str());
-    let work_chid = jj::chid_of(work, work_at)?;
+    let work_chid = jj::chid_of(work, "@")?;
     let agent_chid = jj::chid_of(agent, "@")?;
     // Each half names the other's repo by `orepo:`. Neither trailer holds a SHA, so either half may be made
     // first and neither is restamped once the other is.
     // The agent commits made alone, `-s a`, ahead of this work commit name
     // it already, so it names each of them, and the agent `@` last.
     let waiting = crate::pair::agents_naming(agent, &work_chid)?;
-    let partners = match &params.partners {
-        Some(chosen) => crate::pair::with_more(chosen, &waiting, ""),
-        None => crate::pair::with_more(&waiting, std::slice::from_ref(&agent_chid), ""),
-    };
+    let partners = crate::pair::with_more(&waiting, std::slice::from_ref(&agent_chid), "");
     let work_desc = with_trailers(&text, &Trailers::new(repo_url_for(agent)?, partners));
     // The agent commit covers the work commits below that name the agent
     // `@` already, `-s w` rungs, so each link resolves both ways.
     let mut covered = match agent_now {
-        true => pending_partners(work, work_at, &agent_chid)?,
+        true => pending_partners(work, "@", &agent_chid)?,
         false => Vec::new(),
     };
     covered.push(work_chid.clone());
@@ -423,18 +331,10 @@ fn commit_pair(
 
     if params.dry_run {
         dry_run_bookmarks(&plan);
-        if let Some(d) = &draft {
-            info!(
-                "commit: [dry-run] describe {} {work_chid} in place, in {}:\n{work_desc}",
-                d.rev,
-                work.display()
-            );
-        } else {
-            info!(
-                "commit: [dry-run] the work commit {work_chid}, in {}:\n{work_desc}",
-                work.display()
-            );
-        }
+        info!(
+            "commit: [dry-run] the work commit {work_chid}, in {}:\n{work_desc}",
+            work.display()
+        );
         if agent_now {
             info!(
                 "commit: [dry-run] the agent commit {agent_chid}, in {}:\n{agent_desc}",
@@ -443,11 +343,6 @@ fn commit_pair(
             if let Some(name) = &agent_plan {
                 info!("commit: [dry-run] advance the agent '{name}' to it, locally");
             }
-        } else if let Some(chosen) = &params.partners {
-            info!(
-                "commit: [dry-run] the agent commits {} name it back",
-                chosen.join(", ")
-            );
         } else {
             info!(
                 "commit: [dry-run] the agent @ {agent_chid} is left as it is, for `rung commit -s \
@@ -470,49 +365,20 @@ fn commit_pair(
             return Err(e);
         }
     }
-    let made = match &draft {
-        None => {
-            info!("commit work: {} -> @- {work_chid}", work.display());
-            ctx.session(work)?.commit(&work_desc)
-        }
-        Some(d) => {
-            info!(
-                "commit work: describe {} {work_chid} in place, in {}",
-                d.rev,
-                work.display()
-            );
-            ctx.session(work)?.describe(&d.rev, &work_desc)
-        }
-    };
-    let made = made.and_then(|()| match &params.partners {
-        Some(chosen) => {
-            let to = [work_chid.clone()];
-            crate::cycle::link::add_links(ctx, agent, chosen, &to, work, "", false)
-        }
-        None => Ok(()),
-    });
-    if let Err(e) = made {
+    info!("commit work: {} -> @- {work_chid}", work.display());
+    if let Err(e) = ctx.session(work)?.commit(&work_desc) {
         snapshots.restore(pair, "commit", e.as_ref());
         return Err(e);
     }
     finish_bookmarks(ctx, work, &plan)?;
-    if params.partners.is_some() {
-        info!(
-            "commit: the work commit {work_chid} is made and linked, the agent @ left as it is. \
-             Review it with `vc-x1 show -r {work_chid} -R {}`",
-            work.display()
-        );
-    } else if agent_now {
+    if agent_now {
         // Each commit advances its repo's bookmark, with `--push` or
         // without: the work-repo's above, the agent-repo's here.
         if let Some(name) = &agent_plan {
             crate::pair::set_agent_bookmark(ctx, agent, name, &agent_chid)?;
         }
-        // The commit made is `@-` once `@` is committed, a new empty `@`
-        // on it, and the revision `-r` named when one was described.
-        let made_at = draft.as_ref().map_or("@-", |d| d.rev.as_str());
         info!(
-            "commit: the pair is made, review it with `vc-x1 show -s b -r {made_at} -R {}`",
+            "commit: the pair is made, review it with `vc-x1 show -s b -r @- -R {}`",
             work.display()
         );
     } else {
@@ -721,9 +587,7 @@ impl Publish {
 
 /// Push what was committed when the commit asks, by the function
 /// `vc-x1 push` sends with: the bookmark advanced, or the nearest when
-/// none was, and with `dry` its dry run, so a dry run shows it too. A
-/// draft below `@-` is kept local, since the bookmark sent is the one
-/// at or below `@-`.
+/// none was, and with `dry` its dry run, so a dry run shows it too.
 fn push_after(
     ctx: &mut Context,
     publish: Publish,
@@ -732,15 +596,6 @@ fn push_after(
     dry: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let repo = publish.work();
-    if let Some(rev) = &params.rev
-        && !jj::matches(repo, &format!("({rev}) & (@ | @-)"))?
-    {
-        info!(
-            "commit: '{rev}' is below @-, whose bookmark a push sends, so it is kept local: \
-             `vc-x1 push -r` sends the bookmark at a commit"
-        );
-        return Ok(());
-    }
     if !params.push {
         if params.advance == Advance::Off {
             info!("commit: kept local, on no bookmark");
@@ -789,7 +644,6 @@ fn push_after(
 ///   link resolves both ways.
 /// - With none waiting it names the work `@`, whose commit then names it.
 ///   jj keeps the change id when `@` is committed, so the link holds.
-/// - With `covers` it names the work commits given.
 fn commit_agent(
     ctx: &mut Context,
     pair: &Pair,
@@ -799,10 +653,7 @@ fn commit_agent(
     preflight(agent, "agent", true)?;
     let text = description(params)?;
     let chid = jj::chid_of(agent, "@")?;
-    let covered = match &params.covers {
-        Some(revset) => covered_chids(pair, revset, &chid)?,
-        None => pending_partners(&pair.work, "@", &chid)?,
-    };
+    let covered = pending_partners(&pair.work, "@", &chid)?;
     let (named, what) = match covered.is_empty() {
         true => {
             let at = jj::chid_of(&pair.work, "@")?;
@@ -922,43 +773,6 @@ pub(crate) fn pending_partners(
     Ok(chids)
 }
 
-/// The change ids of the work commits `revset` names, oldest first,
-/// each refused unless its `ochid:` names `agent_at`, the change the
-/// agent commit is made from, so every link is one both sides agree on.
-fn covered_chids(
-    pair: &Pair,
-    revset: &str,
-    agent_at: &str,
-) -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    let work = pair.work.as_path();
-    let cids = jj::cids_of(work, revset)?;
-    if cids.is_empty() {
-        return Err(format!("commit -r: '{revset}' names no work commit").into());
-    }
-    let mut chids = Vec::new();
-    let mut strays = Vec::new();
-    for cid in &cids {
-        let chid = jj::chid_of(work, cid)?;
-        let names = extract_ochid_from_desc(&jj::desc_of(work, cid)?)
-            .is_some_and(|ochid| extract_bare_id(&ochid) == agent_at);
-        if names {
-            chids.push(chid);
-        } else {
-            strays.push(chid);
-        }
-    }
-    if !strays.is_empty() {
-        return Err(format!(
-            "commit -r: {} in '{revset}' do not name the agent @ {agent_at}, so the agent \
-             commit cannot cover them: {}",
-            strays.len(),
-            strays.join(", ")
-        )
-        .into());
-    }
-    Ok(chids)
-}
-
 /// The commit's description, its title and its body.
 fn description(params: &CommitParams) -> Result<String, Box<dyn std::error::Error>> {
     match (&params.title, &params.body) {
@@ -1045,9 +859,6 @@ pub(crate) fn finalize(
 #[derive(Debug)]
 struct BookmarkPlan {
     advance: Option<String>,
-    /// Where the advance goes: the work `@-` once `@` is committed,
-    /// or a draft's change id, which its describe keeps.
-    target: String,
 }
 
 /// Resolve the bookmark plan, refusing before anything is made: the
@@ -1058,23 +869,17 @@ struct BookmarkPlan {
 fn plan_bookmarks(
     repo: &Path,
     params: &CommitParams,
-    draft: Option<&Draft>,
 ) -> Result<BookmarkPlan, Box<dyn std::error::Error>> {
-    // The work commit's line, the commit included: `@` when `@` is
-    // committed, whose bookmark, `cycle plan`'s, follows it to `@-`,
-    // so `main` below it is not the nearest, or the draft itself.
-    let (below, target) = match draft {
-        None => ("@".to_string(), "@-".to_string()),
-        Some(d) => (d.rev.clone(), jj::chid_of(repo, &d.rev)?),
-    };
+    // The work commit's line, `@` included, whose bookmark, `cycle
+    // plan`'s, follows it to `@-`, so `main` below it is not the nearest.
     let advance = match &params.advance {
         Advance::Off => None,
         Advance::Named(b) => {
-            let on_line = jj::local_bookmarks_at(repo, &format!("::({below}) & bookmarks()"))?;
+            let on_line = jj::local_bookmarks_at(repo, "::@ & bookmarks()")?;
             if !on_line.contains(b) {
                 return Err(format!(
                     "commit --bookmark: '{b}' is not on the work commit's line in {}, at or below \
-                     '{below}', whose bookmarks are {}",
+                     '@', whose bookmarks are {}",
                     repo.display(),
                     if on_line.is_empty() {
                         "none".to_string()
@@ -1087,11 +892,11 @@ fn plan_bookmarks(
             Some(b.clone())
         }
         Advance::Line => Some(
-            crate::squash_push::current_bookmark(repo, &below)
+            crate::squash_push::current_bookmark(repo, "@")
                 .map_err(|e| format!("commit: {e} with --bookmark <NAME>"))?,
         ),
     };
-    Ok(BookmarkPlan { advance, target })
+    Ok(BookmarkPlan { advance })
 }
 
 /// What the bookmark plan would do, for a dry run.
@@ -1103,7 +908,7 @@ fn dry_run_bookmarks(plan: &BookmarkPlan) {
 
 /// Carry out the bookmark plan once the commits are made, so a failed
 /// commit moves no bookmark: the advance to the work commit, the work
-/// `@-` now, or the draft described in place. An opening's bookmark is
+/// `@-` now. An opening's bookmark is
 /// there already, having followed its change.
 fn finish_bookmarks(
     ctx: &mut Context,
@@ -1112,7 +917,7 @@ fn finish_bookmarks(
 ) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(name) = &plan.advance {
         info!("commit: advance '{name}' to the work commit, locally");
-        ctx.session(repo)?.bookmark_set(name, &plan.target)?;
+        ctx.session(repo)?.bookmark_set(name, "@-")?;
     }
     Ok(())
 }
@@ -1123,34 +928,17 @@ fn commit_por(
     repo: &Path,
     params: &CommitParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let draft = plan_draft(repo, params)?;
-    match &draft {
-        None => preflight(repo, "plain", !params.allow_empty)?,
-        Some(_) => crate::pair::refuse_conflicts(repo, "commit", "plain")?,
-    }
-    check_version(
-        repo,
-        draft.as_ref().map_or("@", |d| d.rev.as_str()),
-        params.same_version,
-        "commit",
-    )?;
+    preflight(repo, "plain", !params.allow_empty)?;
+    check_version(repo, "@", params.same_version, "commit")?;
     let desc = description(params)?;
-    let plan = plan_bookmarks(repo, params, draft.as_ref())?;
-    let at = draft.as_ref().map_or("@", |d| d.rev.as_str());
-    let chid = jj::chid_of(repo, at)?;
+    let plan = plan_bookmarks(repo, params)?;
+    let chid = jj::chid_of(repo, "@")?;
     if params.dry_run {
         dry_run_bookmarks(&plan);
-        match &draft {
-            Some(d) => info!(
-                "commit: [dry-run] describe {} {chid} in place, in {}:\n{desc}",
-                d.rev,
-                repo.display()
-            ),
-            None => info!(
-                "commit: [dry-run] the commit {chid}, in {}:\n{desc}",
-                repo.display()
-            ),
-        }
+        info!(
+            "commit: [dry-run] the commit {chid}, in {}:\n{desc}",
+            repo.display()
+        );
         return push_after(
             ctx,
             Publish::Por(repo.to_path_buf()),
@@ -1160,21 +948,8 @@ fn commit_por(
         );
     }
     let snapshot = crate::pair::Snapshot::take(repo)?;
-    let made = match &draft {
-        None => {
-            info!("commit: {} -> @- {chid}", repo.display());
-            ctx.session(repo)?.commit(&desc)
-        }
-        Some(d) => {
-            info!(
-                "commit: describe {} {chid} in place, in {}",
-                d.rev,
-                repo.display()
-            );
-            ctx.session(repo)?.describe(&d.rev, &desc)
-        }
-    };
-    if let Err(e) = made {
+    info!("commit: {} -> @- {chid}", repo.display());
+    if let Err(e) = ctx.session(repo)?.commit(&desc) {
         snapshot.restore("commit", e.as_ref());
         return Err(e);
     }
@@ -1207,9 +982,6 @@ pub(crate) fn params_for(scope: &str, repo: &Path, title: &str, body: &str) -> C
         advance: Advance::Line,
         push: false,
         dry_run: false,
-        rev: None,
-        covers: None,
-        partners: None,
         allow_empty: false,
         same_version: false,
         land_follows: false,
@@ -1239,14 +1011,12 @@ mod tests {
         jj_ok(repo, &["log", "-r", rev, "--no-graph", "-T", "commit_id"])
     }
 
-    /// A commit of `scope` with no title and no body, of the draft `rev`
-    /// when one is given, `script` a shell command that edits the text,
-    /// `$1` its file.
-    fn commit_ask(scope: &str, repo: &Path, rev: Option<&str>, script: &str) -> Result<(), String> {
+    /// A commit of `scope` with no title and no body, `script` a shell
+    /// command that edits the text, `$1` its file.
+    fn commit_ask(scope: &str, repo: &Path, script: &str) -> Result<(), String> {
         let params = CommitParams {
             title: None,
             body: None,
-            rev: rev.map(str::to_string),
             ..args(scope, repo)
         };
         let mut ctx = test_ctx();
@@ -1263,19 +1033,19 @@ mod tests {
     fn commit_asks_in_the_editor() {
         let fx = Fixture::new("commit-ask");
         let before = chid(&fx.work, "@");
-        let err = commit_ask("b", &fx.work, None, "echo opened >&2; exit 1").unwrap_err();
+        let err = commit_ask("b", &fx.work, "echo opened >&2; exit 1").unwrap_err();
         assert!(err.contains("nothing to commit"), "before it opens: {err}");
 
         std::fs::write(fx.work.join("a.txt"), "a\n").expect("write");
         jj_ok(&fx.work, &["describe", "-m", "feat: by hand"]);
         let seen = fx.base.join("seen");
         let empty = format!("cp \"$1\" '{}'; : > \"$1\"", seen.display());
-        commit_ask("b", &fx.work, None, &empty).expect("emptied");
+        commit_ask("b", &fx.work, &empty).expect("emptied");
         assert_eq!(chid(&fx.work, "@"), before, "nothing is committed");
         let seen = std::fs::read_to_string(&seen).expect("seen");
         assert!(seen.starts_with("feat: by hand\n\nJJ: "), "{seen}");
 
-        let err = commit_ask("b", &fx.work, None, "true").unwrap_err();
+        let err = commit_ask("b", &fx.work, "true").unwrap_err();
         let (why, file) = err
             .split_once("\nThe edited text is in ")
             .expect("its file");
@@ -1284,7 +1054,7 @@ mod tests {
         assert_eq!(chid(&fx.work, "@"), before);
 
         let write = "printf 'feat: asked\\n\\nWhy.\\n' > \"$1\"";
-        commit_ask("b", &fx.work, None, write).expect("committed");
+        commit_ask("b", &fx.work, write).expect("committed");
         assert_eq!(chid(&fx.work, "@-"), before);
         for repo in [&fx.work, &fx.bot] {
             let desc = description(repo, "@-");
@@ -1292,25 +1062,18 @@ mod tests {
         }
     }
 
-    /// A text saved as it is makes the commit, the agent repo's alone and
-    /// a draft's named by `-r` too. With no terminal it is refused.
+    /// A text saved as it is makes the commit, the agent repo's alone
+    /// too. With no terminal it is refused.
     #[test]
     fn a_description_saved_as_it_is_commits() {
         let fx = Fixture::new("commit-ask-kept");
         std::fs::write(fx.bot.join("j.jsonl"), "{}\n").expect("write");
         jj_ok(&fx.bot, &["describe", "-m", "docs: journal\n\nWhy."]);
-        commit_ask("a", &fx.work, None, "true").expect("the agent's alone");
+        commit_ask("a", &fx.work, "true").expect("the agent's alone");
         let desc = description(&fx.bot, "@-");
         assert!(desc.starts_with("docs: journal\n\nWhy.\n\n"), "{desc}");
 
         std::fs::write(fx.work.join("a.txt"), "a\n").expect("write");
-        jj_ok(&fx.work, &["commit", "-m", "feat: draft\n\nWhy."]);
-        let draft = chid(&fx.work, "@-");
-        commit_ask("w", &fx.work, Some("@-"), "true").expect("described in place");
-        assert_eq!(chid(&fx.work, "@-"), draft);
-        let desc = description(&fx.work, "@-");
-        assert!(desc.starts_with("feat: draft\n\nWhy.\n\norepo: "), "{desc}");
-
         for dry_run in [false, true] {
             let params = CommitParams {
                 title: None,
@@ -1383,47 +1146,6 @@ mod tests {
         let named = agent_commit(&fx, &|a| a.advance = Advance::Named("main".to_string()));
         assert_eq!(chid(&fx.bot, "main"), named, "--bookmark names it");
         assert_eq!(chid(&fx.bot, "marker"), above);
-    }
-
-    /// `covers` links every work commit its revset names, one
-    /// `ochid:` each, oldest first, under the title given. A commit in
-    /// the revset that does not name the agent `@` refuses it before
-    /// anything is made.
-    #[test]
-    fn an_agent_commit_covers_the_work_commits_named() {
-        let fx = Fixture::new("commit-covers");
-        let agent_at = chid(&fx.bot, "@");
-        for rung in ["one", "two"] {
-            fs::write(fx.work.join(format!("{rung}.txt")), "work\n").expect("write");
-            let mut a = args("w", &fx.work);
-            a.title = Some(format!("feat: rung {rung}"));
-            let params = a.clone();
-            commit(&mut test_ctx(), &params).expect("the work half is made");
-        }
-        let one = chid(&fx.work, "@--");
-        let two = chid(&fx.work, "@-");
-        fs::write(fx.bot.join("session.jsonl"), "{\"line\":1}\n").expect("write");
-
-        let mut a = args("a", &fx.work);
-        a.title = Some("feat: the cycle".to_string());
-        a.covers = Some("@---::@-".to_string());
-        let params = a.clone();
-        let err = commit(&mut test_ctx(), &params).unwrap_err().to_string();
-        assert!(err.contains("do not name the agent @"), "{err}");
-        assert_eq!(chid(&fx.bot, "@"), agent_at, "nothing is committed");
-
-        a.covers = Some("@--::@-".to_string());
-        let params = a.clone();
-        commit(&mut test_ctx(), &params).expect("the agent commit is made");
-        assert_eq!(chid(&fx.bot, "@-"), agent_at);
-        let desc = description(&fx.bot, "@-");
-        assert!(
-            desc.starts_with("feat: the cycle\n\n")
-                && desc
-                    .trim_end()
-                    .ends_with(&format!("ochid: {one}\nochid: {two}")),
-            "{desc}"
-        );
     }
 
     /// A commit stays local by default, and `--push` publishes the pair, its bookmark advanced and
@@ -1878,130 +1600,6 @@ mod tests {
         commit(&mut test_ctx(), &params).expect("the plain commit is made");
         let desc = description(&fx.work, "@-");
         assert!(desc.starts_with("feat: a rung\n\nThe problem."), "{desc}");
-        assert!(!desc.contains("ochid:"), "{desc}");
-    }
-
-    /// A draft below `@`, a commit made by hand with no description,
-    /// is described in place by REV: the title, body, and trailer
-    /// written onto it, its change id kept, the agent commit made as
-    /// its partner, `@` left as it is, and the line's bookmark
-    /// advanced to it.
-    #[test]
-    fn a_draft_named_by_rev_is_described_in_place() {
-        let fx = Fixture::new("commit-rev");
-        fs::write(fx.work.join("draft.md"), "a draft\n").expect("write");
-        jj_ok(&fx.work, &["new"]);
-        fs::write(fx.work.join("next.md"), "next work\n").expect("write");
-        fs::write(fx.bot.join("session.jsonl"), "{\"line\":1}\n").expect("write");
-        let draft = chid(&fx.work, "@-");
-        let at = chid(&fx.work, "@");
-        let agent_at = chid(&fx.bot, "@");
-        let mut a = args("b", &fx.work);
-        a.rev = Some("@-".to_string());
-        let params = a.clone();
-        commit(&mut test_ctx(), &params).expect("described in place");
-        assert_eq!(chid(&fx.work, "@-"), draft, "the draft keeps its change id");
-        let desc = description(&fx.work, "@-");
-        assert!(desc.starts_with("feat: a rung\n"), "{desc}");
-        assert!(desc.contains(&format!("ochid: {agent_at}")), "{desc}");
-        assert_eq!(chid(&fx.work, "@"), at, "@ is left as it is");
-        assert!(
-            !jj::is_empty(&fx.work, "@").expect("empty?"),
-            "@ keeps its work"
-        );
-        assert_eq!(
-            chid(&fx.bot, "@-"),
-            agent_at,
-            "the agent @ became the partner"
-        );
-        let agent_desc = description(&fx.bot, "@-");
-        assert!(
-            agent_desc.contains(&format!("ochid: {draft}")),
-            "{agent_desc}"
-        );
-        assert_eq!(
-            commit_id(&fx.work, "main"),
-            commit_id(&fx.work, "@-"),
-            "main, the line's bookmark, advanced to the draft"
-        );
-    }
-
-    /// REV is refused for what is not a draft, before anything is
-    /// made: a published commit, a pair's commit that carries a
-    /// trailer already, and an empty one.
-    #[test]
-    fn rev_refuses_what_is_not_a_draft() {
-        let fx = Fixture::new("commit-rev-refused");
-        let mut a = args("b", &fx.work);
-        a.rev = Some("@-".to_string());
-        let params = a.clone();
-        let err = commit(&mut test_ctx(), &params).unwrap_err().to_string();
-        assert!(err.contains("is published"), "{err}");
-
-        fs::write(fx.work.join("a.md"), "a\n").expect("write");
-        let params = args("b", &fx.work);
-        commit(&mut test_ctx(), &params).expect("the pair");
-        let before = description(&fx.work, "@-");
-        let mut a = args("b", &fx.work);
-        a.rev = Some("@-".to_string());
-        a.title = Some("feat: again".to_string());
-        let params = a.clone();
-        let err = commit(&mut test_ctx(), &params).unwrap_err().to_string();
-        assert!(err.contains("carries an `ochid:` trailer already"), "{err}");
-        assert_eq!(
-            description(&fx.work, "@-"),
-            before,
-            "the pair's commit is untouched"
-        );
-
-        jj_ok(&fx.work, &["new", "-m", "an empty draft"]);
-        jj_ok(&fx.work, &["new"]);
-        let mut a = args("b", &fx.work);
-        a.rev = Some("@-".to_string());
-        let params = a.clone();
-        let err = commit(&mut test_ctx(), &params).unwrap_err().to_string();
-        assert!(err.contains("nothing to describe"), "{err}");
-    }
-
-    /// A draft below `@-` is described and paired but kept local,
-    /// since push publishes `@-`: the remote is as it was.
-    #[test]
-    fn a_draft_below_at_minus_is_kept_local() {
-        let fx = Fixture::new("commit-rev-deep");
-        fs::write(fx.work.join("a.md"), "a\n").expect("write");
-        jj_ok(&fx.work, &["new"]);
-        fs::write(fx.work.join("b.md"), "b\n").expect("write");
-        jj_ok(&fx.work, &["new"]);
-        let deep = chid(&fx.work, "@--");
-        let remote_before = jj::remote_bookmark_targets(&fx.work, "origin").expect("remote");
-        let mut a = args("b", &fx.work);
-        a.push = true;
-        a.rev = Some("@--".to_string());
-        let params = a.clone();
-        commit(&mut test_ctx(), &params).expect("described in place");
-        assert_eq!(chid(&fx.work, "@--"), deep);
-        assert!(description(&fx.work, "@--").contains("ochid: "));
-        assert_eq!(
-            jj::remote_bookmark_targets(&fx.work, "origin").expect("remote"),
-            remote_before,
-            "nothing was pushed"
-        );
-    }
-
-    /// `-s p` describes a plain repo's draft in place, no trailer.
-    #[test]
-    fn a_plain_repos_draft_is_described_in_place() {
-        let fx = FixturePor::new("commit-rev-por");
-        fs::write(fx.work.join("a.md"), "a\n").expect("write");
-        jj_ok(&fx.work, &["new"]);
-        let draft = chid(&fx.work, "@-");
-        let mut a = args("p", &fx.work);
-        a.rev = Some("@-".to_string());
-        let params = a.clone();
-        commit(&mut test_ctx(), &params).expect("described in place");
-        assert_eq!(chid(&fx.work, "@-"), draft);
-        let desc = description(&fx.work, "@-");
-        assert!(desc.starts_with("feat: a rung\n"), "{desc}");
         assert!(!desc.contains("ochid:"), "{desc}");
     }
 }

@@ -595,7 +595,7 @@ Scopes: `w`=work, `a`=agent, `b`=both, `p`=por.
 |---|---|---|
 | `sync`, `squash`, `squash-push`, `push`, `status`, `bookmark` | `w a b p` | |
 | `check desc` | `w a b` | a plain repo has no other repo to check its descriptions against |
-| `rung commit` | `w a b p` | `-r` takes `b` alone, and `a` is no rung |
+| `rung commit` | `w a b p` | `a` is no rung |
 | `cycle` | `w b p` | taken with `close`, `land`, and `push` and by no other stage, `w` refused with `land` and `push`, which could publish trailers naming agent commits left unpublished |
 | `merge` | `w p` | the agent repo never holds a merge |
 | `repo delete`, `rename`, `move` | `b` | each writes a dual workspace whole, `rename`'s side said by CURRENT, and a plain repo is read by vc-x1, not written. `-s` is hidden, one value telling the reader nothing |
@@ -2444,6 +2444,7 @@ publishes in one invocation.
 - `vc-x1 rung stop`: leave it, the marker cleared and the edits kept.
 - `vc-x1 rung commit`: its review commit, the rung kept `(current)`. It also makes every commit
   outside a cycle.
+- `vc-x1 rung link`: link work and agent commits made already to each other, their text kept.
 - `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
 - `vc-x1 rung describe`: change any rung's title or body: its heading, every reference to it, and
   both commits of its pair. It also renames the cycle. With neither `--title` nor `--body` it opens

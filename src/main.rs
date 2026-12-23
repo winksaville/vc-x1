@@ -592,7 +592,7 @@ pub(crate) enum Commands {
              The terms: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#terminology"))]
     Cycle(cycle::CycleArgs),
 
-    /// Run a rung's acts: start the next, leave it, commit it, or fold a fix into it
+    /// Run a rung's acts: start the next, leave it, commit it, link it, or fold a fix into it
     #[command(long_about = concat!("\
         A rung is one step of a cycle, one commit on its ladder, between the\n\
         opening and the closing. Its title is a `##### ` heading under\n\
@@ -602,7 +602,8 @@ pub(crate) enum Commands {
         rung, the first not done, marking it `(current)` in zTOC.md, with\n\
         --ver setting the version by the config's `[version] bump`,\n\
         `commit` makes its review commit, the rung kept `(current)`, and\n\
-        `squash` folds each fix of the review into it. The draft push,\n\
+        `squash` folds each fix of the review into it. `describe` changes a\n\
+        rung's text, and `link` links commits made already. The draft push,\n\
         `cycle push`, is the approval, and the next `rung next` marks it\n\
         `(done)`, so no commit's tree claims a rung not yet begun or not yet\n\
         approved. `stop` clears the marker, the edits left alone.\n\n\
