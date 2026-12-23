@@ -9,11 +9,12 @@
 //!
 //! - `-s b` squashes both sides, `-s w` the work side, `-s a` the agent
 //!   side, and `-s p` a plain repo's `@` into its `@-`.
-//! - The agent side goes by where the partner stands: committed
-//!   (`rung commit -s b`), so the journal squashes into it; pending (`commit
-//!   -s w`), so the journal already is the partner, which `rung commit
-//!   -s a` or a Land commits; or changed since the commit. Only
-//!   the first has anything to squash.
+//! - The agent side goes by where the partner stands. Only the first of
+//!   these has anything to squash:
+//!   - committed, by `rung commit -s b`, so the journal squashes into it
+//!   - pending, after `rung commit -s w`, so the journal already is the
+//!     partner, which `rung commit -s a` or a Land commits
+//!   - changed since the commit
 //! - A published side is a draft or history. A draft, a commit jj
 //!   counts mutable, a cycle's bookmark pushed for a backup among them,
 //!   is rewritten with a warning, the next push moving its bookmark.

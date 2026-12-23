@@ -13,7 +13,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 6 (done) [docs: rung help names the next command](TODO.md#docs-rung-help-names-the-next-command)
 - 7 (done) [feat: show puts the title in Description](TODO.md#feat-show-puts-the-title-in-description)
 - 8 (done) [feat: vc-x1 commit is retired](TODO.md#feat-vc-x1-commit-is-retired)
-- 9 (current) [fix: show has the title in Ids too](TODO.md#fix-show-has-the-title-in-ids-too)
+- 9 (done) [fix: show has the title in Ids too](TODO.md#fix-show-has-the-title-in-ids-too)
+- 10 (current) [docs: no semicolons in the comments touched](TODO.md#docs-no-semicolons-in-the-comments-touched)
 - [feat: rung commit replaces commit (closing)](TODO.md#feat-rung-commit-replaces-commit-closing)
 
 ## The TOC

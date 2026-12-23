@@ -270,6 +270,11 @@ both places. `Ids:` is the commit on one line, in the form that `Parent:` and `C
 - The line of `@` was in bold, which nothing explained, and the codes for it went into a pipe or a
   file too. It has an `@` before the ids now, as `list` marks it.
 
+##### docs: no semicolons in the comments touched
+
+A cycle that edits a source file takes the semicolons out of its comments, in one rung of its own.
+There are eight in three files, and five in `TODO.md`. Only text changes.
+
 ##### feat: rung commit replaces commit (closing)
 
 Closing out the cycle.
@@ -404,8 +409,9 @@ changes in a cycle of its own, **chore(agent-files): adopt v0.3.4**.
   adopter took the set under that number.
 - Install release comes first, because the set names the `vc-x1` that holds these cycles.
 - Raise the minimum `vc-x1` the set names from 0.87.5 to 0.87.13, in `AGENTS.md` under Acquaint and
-  in `CONTRIBUTING.md`. The set names `rung commit -s a`, which 0.87.12 does not have. It also describes a cycle's two bookmarks, and a `vc-x1` older than 0.87.10 makes
-  one of them and leaves the opening out of its count.
+  in `CONTRIBUTING.md`. The set names `rung commit -s a`, which 0.87.12 does not have. It
+  also describes a cycle's two bookmarks, and a `vc-x1` older than 0.87.10 makes one of them and
+  leaves the opening out of its count.
 - Each adopter also updates its config in the same visit. The proposal's message carries the
   steps.
 - The detail is in `TODO.md` at commit `4e59832ad490`.
@@ -1064,7 +1070,7 @@ since `commit`, `push`, and `squash-push` log at `info!` as the commands they al
   changed and what is the user's to decide, and under `-v` how it did it. A failure names its step
   whatever the level.
 - **Acceptance check**: `repo rename` and `cycle land` with no `-v` print their plan and one line
-  per outcome, no nested command's lines; with `-v` they print as today.
+  per outcome, no nested command's lines. With `-v` they print as today.
 
 ### feat: status and list print @ and @- alike
 
@@ -1131,9 +1137,11 @@ reaches every writing command, which carries most of the 54 `RepoScope::Por` arm
   [One spelling per term](agent-data/prose.md#one-spelling-per-term) forbids. With a plain repo and
   a dual workspace the only shapes, the cycle picks one spelling for each and the code's names
   follow.
-- **Acceptance check**: a read with no config defaults to `p` and runs; every writing command
-  refuses `-s p` and a plain repo, naming why; a work-only config is refused by every command but a
-  read under `-s p`; and `init --scope por` is refused as retired.
+- **Acceptance check**:
+  - A read with no config defaults to `p` and runs.
+  - Every writing command refuses `-s p` and a plain repo, naming why.
+  - A work-only config is refused by every command but a read under `-s p`.
+  - `init --scope por` is refused as retired.
 
 ### The code says agent where it still says bot
 
@@ -1947,7 +1955,7 @@ Claude Code appends each session's transcript through
 - **First**, an experiment, so the guard is designed from facts: a session in a throwaway
   workspace, renamed whole and agent-side from another shell, and where its next lines land.
 - **Solution**, open: `rename`, and `move` with it, refuses while a transcript under the agent
-  directory changed in the last minute or so, a heuristic, `--force` its override and `--yes` not;
+  directory changed in the last minute or so, a heuristic, `--force` its override and `--yes` not,
   or the session lock, [session-lock.md](agent-data/session-lock.md), when it is adopted.
 - Until then the rule is a person's: close every session in a workspace before renaming it.
 
