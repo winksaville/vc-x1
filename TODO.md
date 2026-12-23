@@ -168,6 +168,10 @@ start` ask for both in the user's editor (wink, 2026-12-22). It asks too:
 * A title with no body is refused, as the flags are.
 * `-s a` asks for the agent `@`'s description.
 
+##### docs: file rung commit replaces commit
+
+The Todo entry for retiring `vc-x1 commit` is filed ahead of the v0.3.4 proposal (wink, 2026-12-22).
+
 ##### feat: cleanups before agent-files v0.3.4 (closing)
 
 Closing out the cycle.
@@ -234,14 +238,40 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
+### feat: rung commit replaces commit
+
+`vc-x1 commit` and `vc-x1 rung commit` both make a commit, and a user has to know which one to use
+(wink, 2026-12-22). From reading the code, nothing seems to stop a plain `commit` in a cycle, where
+it skips the ladder and the title check. That was not tried, so try it first.
+
+- `vc-x1 commit` is retired. It is refused, and the message names `rung commit`. The code under it
+  stays, since `rung commit` uses it.
+- `rung commit` takes over what only `commit` does:
+  - With no cycle and no flags it opens the editor, as `commit` does now.
+  - In a cycle it opens the editor when `@` has no body, and offers the rung's title.
+  - It takes `-s a`, with `--covers REVSET`, and `-r REV`.
+- A commit made straight onto `main` is dropped. `rung commit --bookmark --land main` does it.
+- One helper asks for a description in the editor, in place of the three copies in `rung describe`,
+  `cycle plan start`, and `commit`. It refuses with no terminal or in a dry run, offers the text,
+  stops when the text is emptied, and keeps the file when the text is refused.
+- The rule: a command opens the editor only when it needs text that it does not have. `rung
+  describe` is the exception, since editing is what it is for.
+- The last rung, which can be dropped for an earlier proposal: `cycle close --squash` and `cycle
+  squash` with no `--body` open the editor and offer the rungs' bodies.
+- No editor for `cycle close`, `cycle plan commit`, `cycle land`, `squash`, or `fix-desc`. Each has
+  its text already, or gives "no flags" another meaning.
+- `AGENTS.md` (**Committing vs pushing** and **A cycle is pushed by default**), `agent-data/jj.md`,
+  the README, and the tests name `commit`, and change with it. That is why it comes before the
+  proposal.
+
 ### chore(agent-files): propose v0.3.4
 
 This cycle proposes every change made to the agent-files since `v0.3.3`. Each adopter takes the
 changes in a cycle of its own, **chore(agent-files): adopt v0.3.4**.
 
 - It starts when the cycles before it have landed on `main`: **feat: change any rung's
-  description**, and then **feat: cleanups before agent-files v0.3.4**. This is wink's order of 2026-12-22, short
-  so that the proposal is soon.
+  description**, then **feat: cleanups before agent-files v0.3.4**, and then **feat: rung commit
+  replaces commit**. This is wink's order of 2026-12-22, short so that the proposal is soon.
 - Every entry below this one comes after the proposal. Three of them change an agent-file, so
   the proposed set goes without them:
   - `code.md` states the flag rule, and `cycle close --squash` still breaks it.

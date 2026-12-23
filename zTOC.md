@@ -9,7 +9,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 2 (done) [feat: check desc starts at the newest commit](TODO.md#feat-check-desc-starts-at-the-newest-commit)
 - 3 (done) [feat: list marks @ and names its columns](TODO.md#feat-list-marks--and-names-its-columns)
 - 4 (done) [fix: messages name the node, not its state](TODO.md#fix-messages-name-the-node-not-its-state)
-- 5 (current) [feat: commit opens an editor](TODO.md#feat-commit-opens-an-editor)
+- 5 (done) [feat: commit opens an editor](TODO.md#feat-commit-opens-an-editor)
+- 6 (current) [docs: file rung commit replaces commit](TODO.md#docs-file-rung-commit-replaces-commit)
 - [feat: cleanups before agent-files v0.3.4 (closing)](TODO.md#feat-cleanups-before-agent-files-v034-closing)
 
 ## The TOC
