@@ -225,6 +225,19 @@ it.
 - `rung commit --help` was one block for each thing it does, added to by every rung before this. It
   is written anew, in lists, with what comes after it first.
 
+##### feat: show puts the title in Description
+
+`vc-x1 show` prints a commit's title on its `Ids:` line, after the ids and the bookmarks, and
+`Description:` has the body alone. A reader looks for the title in the description.
+
+- The title is beside the label, `Description: <title>`, and the body is below it. With no title
+  nothing follows the label, and with no body `Changed files:` is next.
+- `Ids:` has the two ids and the bookmarks on the commit. `Branches:` has those too, among all the
+  bookmarks that reach the commit. `Parent:` and `Child:` keep their titles.
+- The other labels are padded to the width of `Description:`, so the values line up.
+- It is a part of the Todo **feat: show prints a commit and its partner**, done now because every
+  review reads `show`. The rest of that entry stays.
+
 ##### feat: vc-x1 commit is retired
 
 With nothing left that only `commit` does, it is refused, and the message names `rung commit`.
@@ -375,10 +388,6 @@ error in the one that does not have it, and `@-` prints two commits that may not
   workspace, `-s p` in a plain repo. An id of the agent-repo leads to its work commit.
 - `@` prints both working copies, which have no `ochid:` yet.
 - A commit with no partner, or with several, is printed with a line that says so, and is no error.
-- The title moves from `Ids:` to `Description: <title>`, the body below it. With no title nothing
-  follows the label, and with no body `Changed files:` is next. `Ids:` loses the bookmarks too,
-  since `Branches:` has them. `Parent:` keeps its title.
-- To check: whether a script or a test reads the title from `Ids:`.
 
 ### refactor: vc-x1 is built of library packages, md_fence first
 

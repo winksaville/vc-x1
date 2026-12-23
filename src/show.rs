@@ -1,6 +1,7 @@
 //! `show` subcommand: for each commit in a revision range, print
 //! author / committer / ids / parents / children / branches /
-//! follows / precedes / description body / a changed-files summary.
+//! follows / precedes / description, its title beside the label / a
+//! changed-files summary.
 //!
 //! - `ShowArgs`: the clap surface. It flattens
 //!   `options_flags::common_args::CommonArgs` plus a `-f`/`--files`
@@ -144,7 +145,7 @@ fn show_one_commit(
     // Author
     let author = commit.author();
     info!(
-        "Author:    {} <{}> ({})",
+        "Author:      {} <{}> ({})",
         author.name,
         author.email,
         format_timestamp(&author.timestamp)
@@ -153,19 +154,18 @@ fn show_one_commit(
     // Committer
     let committer = commit.committer();
     info!(
-        "Committer: {} <{}> ({})",
+        "Committer:   {} <{}> ({})",
         committer.name,
         committer.email,
         format_timestamp(&committer.timestamp)
     );
 
     // Ids
-    let bookmarks = common::format_bookmarks_at(repo, commit.id());
-    let ids_line = common::format_commit_short(commit, &bookmarks);
+    let ids_line = ids_line(commit, &common::format_bookmarks_at(repo, commit.id()));
     if is_primary {
-        info!("Ids:       {}", common::bold(&ids_line));
+        info!("Ids:         {}", common::bold(&ids_line));
     } else {
-        info!("Ids:       {ids_line}");
+        info!("Ids:         {ids_line}");
     }
 
     // Parents
@@ -176,7 +176,7 @@ fn show_one_commit(
         }
         let parent = repo.store().get_commit(parent_id)?;
         let bm = common::format_bookmarks_at(repo, parent.id());
-        info!("Parent:    {}", common::format_commit_short(&parent, &bm));
+        info!("Parent:      {}", common::format_commit_short(&parent, &bm));
     }
 
     // Children
@@ -188,23 +188,25 @@ fn show_one_commit(
         }
         let child = repo.store().get_commit(child_id)?;
         let bm = common::format_bookmarks_at(repo, child.id());
-        info!("Child:     {}", common::format_commit_short(&child, &bm));
+        info!("Child:       {}", common::format_commit_short(&child, &bm));
     }
 
     // Branches
     let branches_str = format_branches(commit, workspace, repo)?;
-    info!("Branches:  {branches_str}");
+    info!("Branches:    {branches_str}");
 
     // Follows
     let follows = find_nearest_tag(commit, workspace, repo, true)?;
-    info!("Follows:   {}", follows.as_deref().unwrap_or("")); // OK: obvious
+    info!("Follows:     {}", follows.as_deref().unwrap_or("")); // OK: obvious
 
     // Precedes
     let precedes = find_nearest_tag(commit, workspace, repo, false)?;
-    info!("Precedes:  {}", precedes.as_deref().unwrap_or("")); // OK: obvious
+    info!("Precedes:    {}", precedes.as_deref().unwrap_or("")); // OK: obvious
 
-    // Description (body only: title is on the Ids line)
-    print_description(commit);
+    // Description
+    for line in description_lines(commit.description()) {
+        info!("{line}");
+    }
 
     // Changed files
     if file_limit != FileLimit::None {
@@ -301,19 +303,27 @@ fn format_timestamp(ts: &jj_lib::backend::Timestamp) -> String {
     dt.format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
-fn print_description(commit: &Commit) {
-    let desc = commit.description();
-    let body: String = desc
-        .lines()
-        .skip(1)
-        .skip_while(|l| l.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n");
+/// A commit's change id and commit id, 12 characters each, and the
+/// `bookmarks` on it. `Branches:` has every bookmark that reaches it, and
+/// `Description:` has its title.
+fn ids_line(commit: &Commit, bookmarks: &str) -> String {
+    let commit_id: String = commit.id().hex().chars().take(12).collect();
+    format!("{} {commit_id} {bookmarks}", common::format_chid(commit))
+        .trim_end()
+        .to_string()
+}
 
-    info!("Description:");
-    for line in body.lines() {
-        info!("    {line}");
-    }
+/// The lines of a commit's description `desc`: the label with the title
+/// beside it, and then the body, indented. A description with no title has
+/// the label alone, and one with no body has no line after it.
+fn description_lines(desc: &str) -> Vec<String> {
+    let mut lines = desc.lines();
+    let title = lines.next().unwrap_or_default(); // OK: no description, so no title
+    let label = format!("Description: {title}");
+    let body = lines.skip_while(|l| l.is_empty());
+    std::iter::once(label.trim_end().to_string())
+        .chain(body.map(|l| format!("    {l}")))
+        .collect()
 }
 
 fn print_diff(
@@ -415,6 +425,46 @@ mod tests {
             Some(Commands::Show(a)) => a,
             _ => panic!("expected Show"),
         }
+    }
+
+    /// The title is beside the label and the body under it, and what a
+    /// description lacks adds nothing.
+    #[test]
+    fn the_title_is_beside_the_description_label() {
+        for (desc, lines) in [
+            ("", &["Description:"][..]),
+            ("feat: a\n", &["Description: feat: a"]),
+            (
+                "feat: a\n\nWhy.\n\nHow.\n",
+                &["Description: feat: a", "    Why.", "    ", "    How."],
+            ),
+        ] {
+            assert_eq!(super::description_lines(desc), lines);
+        }
+    }
+
+    /// `Ids:` has the change id, the commit id, and the bookmarks on the
+    /// commit, and no title.
+    #[test]
+    fn the_ids_line_has_no_title() {
+        let fx = crate::test_helpers::Fixture::new("show-ids");
+        let (_, repo) = crate::common::load_repo(&fx.work).expect("loads");
+        let id = crate::jj::cid_of(&fx.work, "@-").expect("a commit");
+        let id = jj_lib::backend::CommitId::try_from_hex(&id).expect("an id");
+        let commit = jj_lib::repo::Repo::store(&*repo)
+            .get_commit(&id)
+            .expect("a commit");
+        let ids = [
+            crate::jj::chid_of(&fx.work, "@-").expect("a change"),
+            crate::jj::cid_short_of(&fx.work, "@-").expect("an id"),
+        ];
+        assert_eq!(super::ids_line(&commit, ""), ids.join(" "));
+        let on = crate::common::format_bookmarks_at(&repo, commit.id());
+        assert_eq!(on, "main");
+        assert_eq!(
+            super::ids_line(&commit, &on),
+            format!("{} main", ids.join(" "))
+        );
     }
 
     #[test]
