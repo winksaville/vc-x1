@@ -345,7 +345,7 @@ vc-x1 init T [OPTS]                        # Create a project, dual or with -s p
 vc-x1 symlink [--target P] [OPTS]         # Create Claude Code project symlink
 vc-x1 repo delete|rename|move ...         # Remove, rename, or move a workspace whole
 vc-x1 sync [OPTS]                          # Fetch + sync a repo, or both, to its remote
-vc-x1 squash-push [-s a] [--bookmark NAME]  # Squash @ into @-, advance a bookmark, push
+vc-x1 squash-push [-s a] [--bookmark NAME]  # Squash @ into @-, push the bookmark there
 vc-x1 commit [--title T --body B]          # Commit both working copies as a rung's pair
 vc-x1 cycle plan start|commit, ladder|status|close|squash|land|push  # Run a cycle's stages
 vc-x1 rung next|stop|commit|squash         # Start, leave, commit, or fold a fix into a rung
@@ -2258,10 +2258,10 @@ untracked bookmarks and edge configs where auto-advance is disabled.
 
 ### squash-push
 
-Squash `@` into `@-`, advance a bookmark, and push, capturing a repo's trailing working-copy writes
-and publish them in one step. Folding into a commit already on the remote would rewrite published
-history and force the push, so it asks first, and the `--yes` flag answers, while a fold into an
-unpublished commit pushes as a fast-forward.
+Squash `@` into `@-` and push the bookmark there, capturing a repo's trailing working-copy writes
+and publishing them in one step. It moves no bookmark, so it never lands work. Folding into a
+commit already on the remote would rewrite published history and force the push, so it asks first,
+and the `--yes` flag answers, while a fold into an unpublished commit pushes as a fast-forward.
 
 The primary use case is folding the bot repo's session tail: session data keeps landing in `@` after
 the last commit (including the record of the push itself), and only the user, acting after the bot
@@ -2270,13 +2270,21 @@ repo's last commit is not yet published, so `vc-x1 squash-push -s a` folds the t
 pushes a fast-forward, and both repos end clean. After a Land the agent already published, it
 refuses, and the tail rides the next agent commit, the next cycle's opening. Zero ceremony by design:
 
-`--bookmark` defaults to the bookmark of the line you are on, the nearest one at or above the squash
-target. There is no literal default: on the agent repo the line's bookmark is `main`, and on a work
-repo running a cycle it is the topic bookmark, so a bare run publishes the line you are working and
-never advances `main`. Several candidates, or none, is an error asking you to name one, since a
-wrong guess publishes something. A literal `main` default used to sit here, and on 2026-09-17 a bare
-run on the work repo mid-cycle advanced `main` onto the cycle tip and pushed it, which is Land's
-fast-forward step performed by accident.
+The bookmark it pushes is the one at the squash target, `@-`, before it starts, and follows the
+commit that the squash rewrites. On the agent repo that is `main`, and on a work repo running a
+cycle the cycle's bookmark. With several there, `--bookmark` says which. With none there it changes
+nothing and names the ways on:
+
+```
+error: squash-push: no bookmark is at '@-' in '/w/t1', and squash-push moves none, so nothing is changed
+  the nearest is 'main', 3 commits below
+  to push the work as a draft: `vc-x1 bookmark create <NAME> @-`, then squash-push again
+  to land a cycle: `vc-x1 cycle close <TARGET>`, then `vc-x1 cycle land <TARGET>`
+```
+
+Through 0.87.11 it moved the nearest bookmark there. In a cycle whose own bookmarks had been
+deleted that was `main`, which it moved over commits that had never landed and then published. With
+`-s b` both repos are checked before either is changed.
 
 Every run begins by asking whether it has work, and ends by saying what it left. A run with nothing
 to do prints `<label>: clean` and exits 0 having touched nothing, so the command is safe to call
@@ -2285,7 +2293,7 @@ acts without asking, which is what `squash-push.yes` defaults to, and `--ask` tu
 prompt on. The details of each are in the behavior notes below.
 
 ```
-# The agent repo: squash @ -> @-, advance main, push, from anywhere in the workspace
+# The agent repo: squash @ -> @-, push main, from anywhere in the workspace
 vc-x1 squash-push -s a
 
 # Both repos, work first: the fold-and-publish that asks nothing
@@ -2316,7 +2324,6 @@ A run that folds into an unpublished commit, as after a local Land, pushes a fas
 ```
 .claude: dirty: @ has changes. squash-push? [y/N] y
 squash-push: squashing @ -> @-...
-squash-push: setting bookmark 'main' to @-...
 squash-push: pushing 'main' to origin...
 squash-push: done
 .claude: clean
@@ -2332,9 +2339,8 @@ Every at-rest run prints the verdict line before it acts as well as after, so a 
 to do something says what it found first:
 
 ```
-vc-x1: dirty: bookmark behind the squash target
+vc-x1: dirty: bookmark not at origin
 squash-push: @ is empty, skipping squash, still pushing
-squash-push: setting bookmark 'topic' to @-...
 squash-push: pushing 'topic' to origin...
 squash-push: done
 vc-x1: clean
@@ -2342,7 +2348,7 @@ vc-x1: clean
 
 | Flag | Description |
 |------|-------------|
-| `--bookmark <NAME>` | Bookmark to advance and push [default: the line's own, see above]. |
+| `--bookmark <NAME>` | Bookmark to push, one at the squash target [default: the one there]. |
 | `-R, --repo <PATH>` | Path to jj repo [default: .] |
 | `--squash [<SOURCE,TARGET>]` | Squash pair [default: @,@-] |
 | `-y, --yes` | Act without asking, once the precheck found work, and confirm a forced push |
@@ -2353,9 +2359,7 @@ Behavior notes:
 - Runs synchronously, so a failure is a visible non-zero exit. (Replaces the `finalize`
   subcommand, whose detached background child could be killed silently at command exit.)
 - A precheck asks whether the run has work, reading the verdict `status` computes (the working copy
-  at rest, the bookmark at its origin) plus this command's own question of whether the bookmark has
-  reached the squash target. A bookmark behind its target has a commit to publish even when it
-  matches origin, which is why the third condition is there. Nothing to do prints `<label>: clean`
+  at rest, the bookmark at its origin). Nothing to do prints `<label>: clean`
   and exits 0 having touched nothing, `<label>` being the repo's directory name since the command
   takes a path rather than a scope.
 - Every other run prints the same line after the push, so the state it left is reported rather than
@@ -2387,7 +2391,8 @@ Behavior notes:
   remote yet is never asked about.
 - Preflight refuses bad states before rewriting anything: unresolvable squash revsets, an
   ochid-dropping squash (see [Testing the ochid-trailer guard](CONTRIBUTING.md#testing-the-ochid-trailer-guard)),
-  conflicts, a missing / untracked / non-forward bookmark, an undescribed push target.
+  conflicts, a missing or untracked bookmark or one that is not at the target, an undescribed push
+  target.
 
 See [inline session push + squash-push
 (0.69.0)](./notes/chores/chores-13.md#feat-inline-session-push--squash-push-0690) for design

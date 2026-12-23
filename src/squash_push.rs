@@ -1,7 +1,11 @@
 //! The `squash-push` subcommand: squash the working copy into its
-//! parent, advance a bookmark, and push: capture a repo's trailing
+//! parent, and push the bookmark there: capture a repo's trailing
 //! writes and publish them in one step.
 //!
+//! - Moves no bookmark. The one it pushes is at the squash target
+//!   before it starts, and follows the commit the squash rewrites. With
+//!   none there it is refused, so no commit is landed by accident, which
+//!   is `cycle land`'s to do ([`bookmark_at`]).
 //! - Built for the agent repo, whose working copy accumulates session
 //!   data continuously (the session tail): after a session it folds
 //!   the tail into the last agent commit and publishes it, so both
@@ -13,15 +17,13 @@
 //!   `--yes` flag answers in advance, a configured `squash-push.yes`
 //!   never does, and without a tty and the flag it is an error
 //!   ([`ForcedPush`]).
-//! - Runs synchronously: preflight validations, then squash +
-//!   bookmark-set + push. A failure is a visible non-zero exit
+//! - Runs synchronously: preflight validations, of every repo before
+//!   any is changed, then squash + push. A failure is a visible non-zero exit
 //!   (the retired 0.69.0-2 predecessor delegated to a detached
 //!   child that a sandboxed run silently killed: the loss
 //!   diagnosed in 0.68.1).
 //! - Prechecks and after-checks with one verdict: the working copy
-//!   and the bookmark's publish state from `status`, plus this
-//!   command's own question of whether the bookmark has reached the
-//!   squash target. A run with nothing to do prints `<label>: clean`
+//!   and the bookmark's publish state from `status`. A run with nothing to do prints `<label>: clean`
 //!   and stops, and every other run prints the line again after the
 //!   push. The after-check reports only, since the exit code is the
 //!   push's.
@@ -52,7 +54,7 @@ use crate::options_flags::squash::{SquashOption, SquashSpec};
 use crate::status;
 use crate::subcommand::SubcommandRunner;
 
-/// Squash `@` into `@-`, advance BOOKMARK, and push, in each
+/// Squash `@` into `@-` and push the bookmark there, in each
 /// scoped repo.
 ///
 /// Captures a repo's trailing working-copy writes into the last
@@ -63,9 +65,8 @@ use crate::subcommand::SubcommandRunner;
 /// the fold-and-publish that asks nothing, and `-s p` a plain repo.
 #[derive(Args, Debug)]
 pub struct SquashPushArgs {
-    /// Bookmark to advance and push [default: the bookmark of the
-    /// line you are on, the nearest one at or above the squash
-    /// target]
+    /// Bookmark to push, one at the squash target, since none is
+    /// moved [default: the one there]
     #[arg(long, value_name = "NAME")]
     pub bookmark: Option<String>,
 
@@ -177,7 +178,7 @@ fn params_for(a: &SquashPushArgs, repo: PathBuf) -> Result<SquashPushParams, Str
         }); // OK: --squash absent -> the command's default @,@- pair
         let bookmark = match &a.bookmark {
             Some(b) => b.clone(),
-            None => current_bookmark(&repo, &squash.target).map_err(|e| e.to_string())?,
+            None => bookmark_at(&repo, &squash.target).map_err(|e| e.to_string())?,
         };
         Ok(SquashPushParams {
             repo,
@@ -214,8 +215,12 @@ impl SubcommandRunner for SquashPushArgs {
     }
 
     /// Run the `squash-push` op on each repo, stopping at the first
-    /// failure.
+    /// failure. Every repo is checked first, so one that is refused
+    /// leaves the other as it was.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
+        for p in params {
+            preflight(p)?;
+        }
         for p in params {
             squash_push(ctx, p)?;
         }
@@ -226,8 +231,9 @@ impl SubcommandRunner for SquashPushArgs {
 /// Validate inputs before mutating anything.
 ///
 /// Catches the common failure modes up front (unresolvable
-/// revsets, an ochid-dropping squash, conflicts, a missing /
-/// untracked / non-forward bookmark, an undescribed push target)
+/// revsets, an ochid-dropping squash, conflicts, a missing or
+/// untracked bookmark or one not at the target, an undescribed push
+/// target)
 /// so the run fails before the squash rewrites history.
 fn preflight(params: &SquashPushParams) -> Result<(), Box<dyn std::error::Error>> {
     debug!("preflight: checking params");
@@ -251,21 +257,20 @@ fn preflight(params: &SquashPushParams) -> Result<(), Box<dyn std::error::Error>
         return Err(format!("repo '{repo_str}' has conflicts: resolve before squash-push").into());
     }
 
-    // Bookmark: existence, tracking, forward-only move, push-target description.
+    // Bookmark: existence, place, tracking, push-target description.
     if !jj::local_bookmark_exists(repo, bookmark)? {
         return Err(format!("bookmark '{bookmark}' does not exist").into());
     }
 
-    crate::common::verify_tracking(&params.repo, bookmark)?;
-
-    if !jj::matches(repo, &format!("{bookmark}::({})", sq.target))? {
-        return Err(format!(
-            "bookmark '{bookmark}' move is not forward: current position is not an \
-             ancestor of '{}' (would diverge)",
-            sq.target
-        )
+    if jj::cid_of(repo, bookmark)? != jj::cid_of(repo, &sq.target)? {
+        return Err(not_there(
+            repo,
+            &sq.target,
+            &format!("the bookmark '{bookmark}' is not"),
+        )?
         .into());
     }
+    crate::common::verify_tracking(&params.repo, bookmark)?;
 
     if jj::desc_of(repo, &sq.target)?.is_empty() {
         return Err(format!(
@@ -349,17 +354,60 @@ fn check_squash_keeps_ochids(
     .into())
 }
 
-/// The bookmark a run defaults to: the one on the line it is on,
-/// meaning the nearest bookmarked ancestor of the squash target.
+/// The bookmark a run pushes: the one at the squash target.
 ///
-/// There is no literal default any more. `main` was one, and it was
-/// only ever right by coincidence. On the agent repo `main` is the
-/// working line, so it was correct there. On a work repo running a
-/// cycle `main` is deliberately behind, the cycle's commits living on
-/// a topic bookmark, so a defaulted run there meant "advance main to
-/// the cycle tip and publish it", which is Land's fast-forward step
-/// done by accident. Observed 2026-09-17, which cost a rewind of
-/// `main` on the remote.
+/// None is moved there. A literal `main` was the default once, and the
+/// nearest bookmark below was after it, and each moved `main` over a
+/// cycle's commits and published them, Land's step done by accident: on
+/// 2026-09-17, and on 2026-12-22 in a cycle whose bookmarks were deleted.
+fn bookmark_at(repo: &Path, target: &str) -> Result<String, Box<dyn std::error::Error>> {
+    let mut found = crate::cycle::marks::others_at(repo, target)?;
+    match found.len() {
+        1 => Ok(found.remove(0)), // OK: len() == 1 checked by this arm
+        0 => Err(not_there(repo, target, "no bookmark is")?.into()),
+        _ => Err(format!(
+            "squash-push: several bookmarks are at '{target}' in '{}': {}, so --bookmark <NAME> \
+             says which to push",
+            repo.display(),
+            found.join(", ")
+        )
+        .into()),
+    }
+}
+
+/// Why a run is refused for want of a bookmark at `target`, `what` saying
+/// which is not there, and the ways on. The agent repo's bookmark goes
+/// with its commits, so it is moved. In a work repo that may be a Land, so
+/// a bookmark is made instead, or the cycle is landed.
+fn not_there(repo: &Path, target: &str, what: &str) -> Result<String, Box<dyn std::error::Error>> {
+    let mut msg = format!(
+        "squash-push: {what} at '{target}' in '{}', and squash-push moves none, so nothing is \
+         changed",
+        repo.display()
+    );
+    let below = current_bookmark(repo, target).ok();
+    if let Some(near) = &below {
+        let over = jj::cids_short_of(repo, &format!("{near}..({target})"))?.len();
+        let commits = if over == 1 { "commit" } else { "commits" };
+        msg.push_str(&format!(
+            "\n  the nearest is '{near}', {over} {commits} below"
+        ));
+    }
+    match below {
+        Some(near) if crate::common::is_bot_dir(repo) => msg.push_str(&format!(
+            "\n  to move it there: `vc-x1 bookmark move {near} {target} -s a --yes`"
+        )),
+        _ => msg.push_str(&format!(
+            "\n  to push the work as a draft: `vc-x1 bookmark create <NAME> {target}`, then \
+             squash-push again\n  \
+             to land a cycle: `vc-x1 cycle close <TARGET>`, then `vc-x1 cycle land <TARGET>`"
+        )),
+    }
+    Ok(msg)
+}
+
+/// The bookmark of the line `target` is on, its nearest bookmarked
+/// ancestor, which a commit advances.
 ///
 /// The nearest bookmarked ancestor is "the branch you are on" in the
 /// only sense jj affords, and it is right on both repos: the agent
@@ -368,9 +416,7 @@ fn check_squash_keeps_ochids(
 /// resolve past themselves to the topic bookmark rather than to
 /// `main`.
 ///
-/// Two cases are decided by the caller rather than guessed, since a
-/// wrong guess here publishes something: several candidates, and
-/// none.
+/// Several candidates, and none, are errors for the caller to decide.
 pub(crate) fn current_bookmark(
     repo: &Path,
     target: &str,
@@ -404,22 +450,14 @@ fn label(repo: &Path) -> String {
         .unwrap_or_else(|| repo.display().to_string())
 }
 
-/// One reading of the repo: the verdict `status` shares, plus
-/// whether the bookmark has reached the squash target.
-///
-/// The third condition is this command's own. A bookmark behind its
-/// squash target has a commit to publish even when it matches
-/// origin, so a verdict-only test would skip exactly the work the
-/// command exists to do.
+/// One reading of the repo: the verdict `status` shares.
 #[derive(Debug)]
 struct RunState {
     verdict: status::RepoVerdict,
-    bookmark_at_target: bool,
 }
 
 impl RunState {
-    /// Nothing for this run to do: at rest, published, and the
-    /// bookmark already where the squash would leave it.
+    /// Nothing for this run to do: at rest and published.
     fn nothing_to_do(&self) -> bool {
         self.why().is_none()
     }
@@ -428,18 +466,9 @@ impl RunState {
     fn why(&self) -> Option<String> {
         // An empty @ has nothing to squash, described or not: a cycle
         // describes the agent @ before its work is there.
-        let why = match self.verdict.st.empty {
+        match self.verdict.st.empty {
             true => self.verdict.publish_dirt().map(String::from),
             false => self.verdict.why(),
-        };
-        let mut parts: Vec<String> = why.into_iter().collect();
-        if !self.bookmark_at_target {
-            parts.push("bookmark behind the squash target".to_string());
-        }
-        if parts.is_empty() {
-            None
-        } else {
-            Some(parts.join(", "))
         }
     }
 
@@ -452,16 +481,10 @@ impl RunState {
     }
 }
 
-/// Read the repo's state: the shared verdict over the bookmark, and
-/// the bookmark against the squash target.
+/// Read the repo's state: the shared verdict over the bookmark.
 fn read_state(params: &SquashPushParams) -> Result<RunState, Box<dyn std::error::Error>> {
     let verdict = status::repo_verdict(&params.repo, Some(&params.bookmark))?;
-    let bookmark_at_target = jj::cid_of(&params.repo, &params.bookmark)?
-        == jj::cid_of(&params.repo, &params.squash.target)?;
-    Ok(RunState {
-        verdict,
-        bookmark_at_target,
-    })
+    Ok(RunState { verdict })
 }
 
 /// Ask whether to act, when asking is on.
@@ -497,12 +520,12 @@ fn confirm(
 }
 
 /// Run the `squash-push` op: preflight, the precheck, the prompt,
-/// then squash (skipped when the source is empty) +
-/// bookmark-set + push, then the after-check.
+/// then squash (skipped when the source is empty) + push, then the
+/// after-check.
 ///
 /// - The precheck stops a run with no work: the working copy at
-///   rest, the bookmark at its origin, and the bookmark already at
-///   the squash target. It prints `<label>: clean` and exits 0.
+///   rest and the bookmark at its origin. It prints `<label>: clean`
+///   and exits 0.
 /// - With an empty source but work still to do, skips the squash
 ///   and still pushes.
 /// - The after-check prints the state the run left and never fails,
@@ -540,10 +563,8 @@ pub fn squash_push(
         }
     }
 
-    // The precheck: nothing at rest, published, and already at the
-    // squash target is a run with no work, so it says so and stops.
-    // It subsumes the narrower "already sync'd" test this replaced,
-    // whose three comparisons are the three the verdict now carries.
+    // The precheck: at rest and published is a run with no work, so it
+    // says so and stops.
     let label = label(&params.repo);
     let before = read_state(params)?;
     info!("{}", before.line(&label));
@@ -565,10 +586,6 @@ pub fn squash_push(
                 sq.source, sq.target
             );
         }
-        info!(
-            "squash-push: [dry-run] would set bookmark '{bookmark}' to {}",
-            sq.target
-        );
         if forced.is_some() {
             info!(
                 "squash-push: [dry-run] would force-push '{bookmark}' to origin, asking first \
@@ -608,15 +625,9 @@ pub fn squash_push(
             .squash_into(&sq.source, &sq.target)?;
     }
 
-    info!(
-        "squash-push: setting bookmark '{bookmark}' to {}...",
-        sq.target
-    );
-    ctx.session(&params.repo)?
-        .bookmark_set(bookmark, &sq.target)?;
-
-    // The squash and the bookmark are this command's own work, and
-    // the sending is `push_bookmarks`'s. A forced push was warned of
+    // The squash took the bookmark with it, jj moving one with the commit
+    // it is on. The squash is this command's own work, and the sending is
+    // `push_bookmarks`'s. A forced push was warned of
     // and asked about above, before the squash, so here it is answered
     // and not said again, and one that turns forced only now is
     // refused.
@@ -940,51 +951,82 @@ mod tests {
         );
     }
 
-    /// The third condition is this command's own: a bookmark behind
-    /// its squash target has a commit to publish even though the
-    /// working copy is at rest and the bookmark matches origin, so
-    /// the precheck must not call that clean.
+    /// A cycle whose bookmarks are gone leaves `main` the nearest, and a
+    /// run does not move it over the cycle's commits: it is refused, the
+    /// edit still in `@`, whether `main` is named or not. A bookmark made
+    /// at `@-` is pushed, and `main` stays.
     #[test]
-    fn a_bookmark_behind_the_target_is_not_clean() {
+    fn main_is_not_moved_over_commits_never_landed() {
+        use crate::test_helpers::{Fixture, cid, jj_ok};
+
+        let fx = Fixture::new("sp-never-lands");
+        for n in ["one", "two"] {
+            std::fs::write(fx.work.join(n), n).expect("write");
+            jj_ok(&fx.work, &["commit", "-m", n]);
+        }
+        std::fs::write(fx.work.join("tail.txt"), "an edit\n").expect("write");
+        let main_before = cid(&fx.work, "main");
+        let mut args = parse(&["vc-x1", "squash-push", "-s", "b"]);
+        args.repo = Some(fx.work.clone());
+        let err = params_for_args(&args).expect_err("no bookmark at @-");
+        for part in [
+            "no bookmark is at '@-'",
+            "'main', 2 commits below",
+            "bookmark create <NAME> @-",
+            "cycle land <TARGET>",
+        ] {
+            assert!(err.contains(part), "{part} is not said: {err}");
+        }
+
+        args.bookmark = Some("main".to_string());
+        let mut ctx = crate::test_helpers::test_ctx();
+        let named = params_for_args(&args).expect("a named bookmark is checked by the run");
+        let err = SquashPushArgs::run(&mut ctx, &named)
+            .expect_err("main is not at @-")
+            .to_string();
+        assert!(err.contains("'main' is not at '@-'"), "{err}");
+        assert_eq!(cid(&fx.work, "main"), main_before, "main did not move");
+        assert_eq!(cid(&fx.work, "main@origin"), main_before);
+        assert!(
+            !jj::is_empty(&fx.work, "@").expect("read"),
+            "the edit stays"
+        );
+
+        jj_ok(&fx.work, &["git", "push", "--named", "draft=@-"]);
+        args.scope = Some(RepoScope::Sides(Scope(vec![Side::Work])));
+        args.bookmark = None;
+        args.yes = true;
+        let params = params_for_args(&args).expect("draft is at @-");
+        assert_eq!(params[0].bookmark, "draft");
+        SquashPushArgs::run(&mut ctx, &params).expect("pushed");
+        assert_eq!(cid(&fx.work, "draft"), cid(&fx.work, "@-"));
+        assert_eq!(cid(&fx.work, "draft"), cid(&fx.work, "draft@origin"));
+        assert_eq!(cid(&fx.work, "main"), main_before, "main did not move");
+    }
+
+    /// With `-s b` a refusal in the agent repo leaves the work repo as it
+    /// was, though the work repo is first.
+    #[test]
+    fn both_repos_are_checked_before_either_is_changed() {
         use crate::test_helpers::{Fixture, jj_ok};
 
-        let fx = Fixture::new("sp-behind-target");
-        std::fs::write(fx.bot.join("session.txt"), "data\n").expect("write");
-        jj_ok(
-            &fx.bot,
-            &["commit", "-m", "a commit the bookmark has not reached"],
-        );
-
-        let params = SquashPushParams {
-            repo: fx.bot.clone(),
-            squash: squash_at(),
-            bookmark: "main".to_string(),
-            yes: true,
-            dry_run: false,
-            forced: ForcedPush::Ask,
-        };
-        let state = read_state(&params).expect("read state");
-        // `@` is empty and undescribed and `main` matches origin, so
-        // the shared verdict alone would read clean.
-        assert_eq!(state.verdict.why(), None);
-        assert!(!state.bookmark_at_target);
-        assert!(!state.nothing_to_do());
-        assert_eq!(
-            state.line("bot"),
-            "bot: dirty: bookmark behind the squash target"
-        );
-
-        squash_push(&mut crate::test_helpers::test_ctx(), &params).expect("publishes the commit");
-        let cid = |rev: &str| {
-            jj_ok(
-                &fx.bot,
-                &["log", "-r", rev, "--no-graph", "-T", "commit_id"],
-            )
-        };
-        assert_eq!(cid("main"), cid("main@origin"), "the commit is published");
+        let fx = Fixture::new("sp-both-checked");
+        std::fs::write(fx.bot.join("journal.txt"), "data\n").expect("write");
+        jj_ok(&fx.bot, &["commit", "-m", "main has not reached this"]);
+        std::fs::write(fx.work.join("tail.txt"), "an edit\n").expect("write");
+        let mut args = parse(&["vc-x1", "squash-push", "-s", "b", "--yes"]);
+        args.repo = Some(fx.work.clone());
+        let err = params_for_args(&args).expect_err("the agent main is behind");
         assert!(
-            read_state(&params).expect("after").nothing_to_do(),
-            "and the repo is left with nothing to do"
+            err.contains("bookmark move main @- -s a --yes"),
+            "the agent repo's way on: {err}"
+        );
+        args.bookmark = Some("main".to_string());
+        let named = params_for_args(&args).expect("a named bookmark is checked by the run");
+        SquashPushArgs::run(&mut crate::test_helpers::test_ctx(), &named).expect_err("refused");
+        assert!(
+            !jj::is_empty(&fx.work, "@").expect("read"),
+            "the edit stays"
         );
     }
 
@@ -1032,7 +1074,7 @@ mod tests {
         let before = read_state(&params).expect("read state");
         assert_eq!(
             before.line("bot"),
-            "bot: dirty: @ has changes, bookmark behind the squash target"
+            "bot: dirty: @ has changes, bookmark not at origin"
         );
 
         squash_push(&mut crate::test_helpers::test_ctx(), &params).expect("squash and push");
@@ -1051,6 +1093,7 @@ mod tests {
     fn land_locally(fx: &crate::test_helpers::Fixture) {
         std::fs::write(fx.bot.join("land.txt"), "the Land's journal\n").expect("write");
         crate::test_helpers::jj_ok(&fx.bot, &["commit", "-m", "chore: a Land's agent commit"]);
+        crate::test_helpers::jj_ok(&fx.bot, &["bookmark", "set", "main", "-r", "@-"]);
     }
 
     /// A fold into a commit already on the remote would force the push,

@@ -430,10 +430,10 @@ pub(crate) enum Commands {
           - --quiet:        no output; exit code signals success", sync::UP_TO_DATE_MSG))]
     Sync(sync::SyncArgs),
 
-    /// Squash SOURCE into TARGET, advance a bookmark, and push
+    /// Squash SOURCE into TARGET, and push the bookmark there
     #[command(
         long_about = "Squash SOURCE into TARGET (defaults: SOURCE=@, TARGET=@-),\n\
-        advance a bookmark, and push.\n\n\
+        and push the bookmark there.\n\n\
         Captures a repo's trailing working-copy writes into the last\n\
         commit and publishes it. Built for the agent repo, the session\n\
         tail folded into the last agent commit after a session, so both\n\
@@ -446,23 +446,17 @@ pub(crate) enum Commands {
         squash-push.yes never does, and without a tty and --yes it is\n\
         an error.\n\n\
         Zero-ceremony default: bare `vc-x1 squash-push` squashes\n\
-        @ -> @- in `.` and pushes the bookmark of the line you are\n\
-        on. With an empty `@` but work still to do, the squash is\n\
-        skipped and the push still runs.\n\n\
-        --bookmark defaults to the line's own bookmark, the nearest one\n\
-        at or above the squash target, and there is no literal\n\
-        default. On the agent repo that is `main`. On a work repo\n\
-        running a cycle it is the topic bookmark, so a bare run\n\
-        publishes the line you are working and never advances `main`.\n\
-        Several candidates, or none, is an error asking you to name\n\
-        one, since a wrong guess here publishes something. Every\n\
-        argument is a flag.\n\n\
+        @ -> @- and pushes the bookmark at @-, in both repos of a\n\
+        dual workspace. With an empty `@` but work still to do, the\n\
+        squash is skipped and the push still runs.\n\n\
+        No bookmark is moved, so a run never lands work: the one it\n\
+        pushes is at TARGET before it starts, and follows the commit\n\
+        that the squash rewrites. With none there it is an error that\n\
+        names the ways on, and with several --bookmark says which.\n\
+        With -s b both repos are checked before either is changed.\n\n\
         A precheck asks whether the run has work at all: the working\n\
-        copy at rest, the bookmark at its origin, and the bookmark\n\
-        already at the squash target. That third condition is there\n\
-        because a bookmark behind its target has a commit to publish\n\
-        even when it matches origin. A run with no work prints\n\
-        `<label>: clean` and exits 0 having touched nothing, <label>\n\
+        copy at rest and the bookmark at its origin. A run with no\n\
+        work prints `<label>: clean` and exits 0, <label>\n\
         being the repo's directory name. Every other run prints the\n\
         same line after the push, as a report only: the exit code\n\
         says whether the push completed, not what that line found.\n\n\

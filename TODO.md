@@ -224,6 +224,10 @@ over the cycle's three commits and published them, without asking (wink, 2026-12
   of several, and is refused when the one it names is elsewhere.
 - With `-s b` both repos are checked before either is changed.
 
+* The agent repo's message names `bookmark move main @- -s a --yes`, since that `main` goes with its
+  commits. A work repo's names a draft bookmark and `cycle land`.
+* A bookmark behind `@-` was work to do for `squash-push`, and is now a refusal.
+
 ##### feat: cleanups before agent-files v0.3.4 (closing)
 
 Closing out the cycle.
