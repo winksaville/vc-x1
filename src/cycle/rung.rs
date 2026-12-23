@@ -30,6 +30,11 @@
 //! when bare: made when absent, moved forward when behind `@-`, asked
 //! about when sideways or ahead, `--yes` answering, and never a target.
 //!
+//! `commit -s p` is `jj commit`: it commits the `@` of one repo, a side of
+//! a dual workspace too, with no trailer, and moves no bookmark unless
+//! `--bookmark` is given. A cycle in a plain repo is the exception. Its
+//! commits are rungs as any cycle's are.
+//!
 //! `(current)` marks a rung from `rung next` until the next `rung
 //! next`, its review commit included, so no commit's tree claims work
 //! not yet begun or not yet approved, and approving changes nothing in
@@ -113,7 +118,7 @@ pub enum RungCommand {
         With no --body the body on the work @ is used. When there is none\n\
         your editor asks for it, and an empty text commits nothing.\n\n\
         -s, `b` with an agent repo and `p` without by default: `b` the\n\
-        pair, `w` the work half alone, `p` a plain repo's commit. --push\n\
+        pair, `w` the work half alone, `p` one repo's commit. --push\n\
         publishes the rung on the cycle's bookmark, a draft. With `[version]\n\
         file` and `pattern` in the config, a commit that changes no line of\n\
         the file starting with the pattern is refused, and --same-version\n\
@@ -132,7 +137,11 @@ pub enum RungCommand {
         said when behind @-, and asked about when sideways or ahead, `[y/N]`,\n\
         --yes answering and no terminal refused. `main` is never moved.\n\
         --land <TARGET> lands the commit in the same invocation, as `cycle\n\
-        land` does, and with it --push publishes the target.",
+        land` does, and with it --push publishes the target.\n\n\
+        -s p is `jj commit`: it commits the @ of the one repo -R names,\n\
+        either side of a dual workspace too, with no trailer, and moves no\n\
+        bookmark unless --bookmark is given. In a plain repo with a cycle in\n\
+        progress it commits the current rung.",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
              An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
@@ -369,6 +378,8 @@ pub struct RungCommit {
     pub land: Option<LandCycle>,
     pub bookmark: bool,
     pub yes: bool,
+    /// `-s p` on a side of a dual workspace, whose commit is no rung.
+    pub side: bool,
 }
 
 /// Inputs to the rung op, clap-free.
@@ -466,7 +477,16 @@ impl TryFrom<&RungArgs> for RungParams {
                 })
             }
             RungCommand::Commit(c) => {
-                let (running, agent) = c.at.running_bare()?;
+                let (running, agent, side) = match &c.scope {
+                    Some(RepoScope::Por) => {
+                        let (running, side) = c.at.one_repo()?;
+                        (running, None, side)
+                    }
+                    _ => {
+                        let (running, agent) = c.at.running_bare()?;
+                        (running, agent, false)
+                    }
+                };
                 if c.yes && c.at.bookmark.is_none() && !c.push {
                     return Err("rung commit --yes: it answers --bookmark's move and, with \
                          --push, a forced draft push"
@@ -507,6 +527,7 @@ impl TryFrom<&RungArgs> for RungParams {
                     land,
                     bookmark: c.at.bookmark.is_some(),
                     yes: c.yes,
+                    side,
                 })))
             }
         }
@@ -1154,6 +1175,16 @@ fn commit(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std::error::
         true => record::cycle_title(&std::fs::read_to_string(&path)?).ok(),
         false => None,
     };
+    let in_progress = match in_progress {
+        Some(cycle) if rc.side => {
+            log::warn!(
+                "{ALONE} -s p: the cycle '{cycle}' is in progress, and this commit is no rung of \
+                 it: squash it into a rung before the cycle closes"
+            );
+            None
+        }
+        other => other,
+    };
     match (in_progress, &c.title, &c.body) {
         (Some(cycle), Some(_), _) => Err(format!(
             "rung commit --title: the cycle '{cycle}' is in progress, and a rung's title is the \
@@ -1247,7 +1278,8 @@ fn is_target(rc: &RungCommit, name: &str) -> bool {
 
 /// The checks of a commit with no cycle in progress that need no title:
 /// the work `@`, its version, the Land, and, with no `--bookmark`, the
-/// bookmark on `@-`, which is returned.
+/// bookmark on `@-`, which is returned. A plain commit moves none, so it
+/// has nothing to land or to push.
 fn check_alone(rc: &RungCommit) -> Result<Option<String>, Box<dyn std::error::Error>> {
     let c = &rc.rung;
     let label = ALONE;
@@ -1256,10 +1288,27 @@ fn check_alone(rc: &RungCommit) -> Result<Option<String>, Box<dyn std::error::Er
         return Err(format!("{label}: the work @ is empty, so there is nothing to commit").into());
     }
     crate::commit::check_version(work, "@", c.same_version, label)?;
+    if rc.side && rc.land.is_some() {
+        return Err(format!(
+            "{label} -s p --land: this is a side of a dual workspace, and what lands there is a \
+             pair: -s b"
+        )
+        .into());
+    }
     if let Some(l) = &rc.land {
         land_checks(work, &l.dest, Some("@-"), l.agent.is_none())?;
     }
     if rc.bookmark {
+        return Ok(None);
+    }
+    if c.agent.is_none() {
+        if rc.land.is_some() || c.push {
+            return Err(format!(
+                "{label} -s p: the commit is on no bookmark, so there is none to land or to push: \
+                 --bookmark makes one, the title's slug, or --bookmark <NAME>"
+            )
+            .into());
+        }
         return Ok(None);
     }
     let on = super::marks::others_at(work, "@-")?;
@@ -1290,6 +1339,19 @@ fn check_alone(rc: &RungCommit) -> Result<Option<String>, Box<dyn std::error::Er
     Ok(Some(name))
 }
 
+/// Commit `@` as `jj commit` does: one repo, no trailer, and no bookmark
+/// moved.
+fn commit_plain(
+    ctx: &mut Context,
+    c: &CommitRung,
+    title: &str,
+    body: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut params = commit_params(c, title.to_string(), body.to_string(), String::new());
+    params.advance = crate::commit::Advance::Off;
+    crate::commit::commit(ctx, &params)
+}
+
 /// `rung commit` with no cycle in progress: the work `@`
 /// committed verbatim onto a bookmark, the record untouched: the one
 /// `--bookmark` names, made or moved first, else the one on `@-`. Every
@@ -1306,6 +1368,7 @@ fn commit_alone(
     let dry_run = c.running.dry_run;
     let (bookmark, place) = match check_alone(rc)? {
         Some(on) => (on, Place::On),
+        None if !rc.bookmark => return commit_plain(ctx, c, title, body),
         None => {
             let name = crate::open::bookmark_name(c.running.bookmark.as_deref(), Some(title))?;
             if is_target(rc, &name) {

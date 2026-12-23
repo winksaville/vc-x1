@@ -249,6 +249,33 @@ impl Where {
             agent,
         ))
     }
+
+    /// The one repo that `-R`, or the current directory, is in, for
+    /// `rung commit -s p`: a side of a dual workspace too, and `true` when
+    /// it is one. A bare `--bookmark` is taken as none.
+    pub(crate) fn one_repo(&self) -> Result<(Running, bool), String> {
+        let start = match &self.repo {
+            Some(p) => p
+                .canonicalize()
+                .map_err(|e| format!("-R '{}': {e}", p.display()))?,
+            None => std::env::current_dir().map_err(|e| e.to_string())?,
+        };
+        let work = start
+            .ancestors()
+            .find(|d| d.join(".jj").is_dir())
+            .ok_or_else(|| format!("-s p: '{}' is in no jj repo", start.display()))?
+            .to_path_buf();
+        let is_side = crate::pair::resolve_pair(Some(&work))
+            .is_ok_and(|pair| pair.work == work || pair.agent == work);
+        Ok((
+            Running {
+                work,
+                bookmark: self.bookmark.clone().filter(|b| !b.is_empty()),
+                dry_run: self.dry_run.value,
+            },
+            is_side,
+        ))
+    }
 }
 
 /// Which repos a stage that writes takes, `b` by default in a dual workspace.
@@ -3019,6 +3046,65 @@ mod tests {
         assert!(description(&fx.work, "@-").starts_with("feat: given\n\nHow.\n"));
     }
 
+    /// `rung commit -s p` leaves what `jj commit` would: the description
+    /// alone, no bookmark moved, and the other repo of a dual workspace as
+    /// it was. A subdirectory finds its repo, and what needs a bookmark is
+    /// refused without one.
+    #[test]
+    fn rung_commit_of_one_repo_is_jj_commit() {
+        let fx = Fixture::new("plain-side");
+        let sub = fx.work.join("sub");
+        fs::create_dir_all(&sub).expect("a directory");
+        fs::write(sub.join("a.txt"), "a\n").expect("write");
+        fs::write(fx.bot.join("j.jsonl"), "{}\n").expect("write");
+        let plain = ["commit", "-s", "p", "--title", "feat: x", "--body", "Why."];
+        for more in [&["--push"][..], &["--land", "main"]] {
+            let err = rung(&fx.work, &[&plain[..], more].concat()).unwrap_err();
+            assert!(err.contains("-s p"), "{err}");
+        }
+        for (at, repo, other) in [(&sub, &fx.work, &fx.bot), (&fx.bot, &fx.bot, &fx.work)] {
+            let (main, there) = (cid(repo, "main"), cid(other, "@-"));
+            rung(at, &plain).expect("committed");
+            assert_eq!(description(repo, "@-").trim_end(), "feat: x\n\nWhy.");
+            assert_eq!(cid(repo, "main"), main, "no bookmark moved");
+            assert_eq!(
+                jj_ok(repo, &["log", "-r", "@-", "--no-graph", "-T", "bookmarks"]),
+                ""
+            );
+            assert_eq!(cid(other, "@-"), there, "the other repo is as it was");
+        }
+
+        fs::write(fx.work.join("b.txt"), "b\n").expect("write");
+        rung(&fx.work, &[&plain[..], &["--bookmark", "wip"]].concat()).expect("on a bookmark");
+        assert_eq!(cid(&fx.work, "wip"), cid(&fx.work, "@-"));
+        assert!(!description(&fx.work, "@-").contains("ochid:"));
+    }
+
+    /// During a cycle `-s p` commits a side's `@` as no rung, the ladder
+    /// as it was, and in a plain repo it commits the current rung.
+    #[test]
+    fn rung_commit_of_one_repo_during_a_cycle() {
+        let fx = planned("plain-in-cycle");
+        run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the opening");
+        fs::write(fx.work.join("a.txt"), "a\n").expect("write");
+        let ladder = ladder_lines(&fx.work);
+        let plain = ["commit", "-s", "p", "--title", "wip: x", "--body", "Why."];
+        rung(&fx.work, &plain).expect("a local save");
+        assert_eq!(title_of(&fx.work, "@-"), "wip: x");
+        assert_eq!(ladder_lines(&fx.work), ladder);
+        assert_eq!(
+            title_of(&fx.work, "feat-a-cycle"),
+            "feat: a cycle (opening)"
+        );
+
+        let por = crate::test_helpers::FixturePor::new("plain-in-cycle-por");
+        fs::write(por.work.join("TODO.md"), TODO).expect("write");
+        fs::write(por.work.join("zTOC.md"), ZTOC).expect("write");
+        run(&por.work, &["plan", "start", "--title", "feat: a cycle"]).expect("opened");
+        let err = rung(&por.work, &plain).unwrap_err();
+        assert!(err.contains("is in progress"), "{err}");
+    }
+
     /// In a cycle `rung commit` asks for the body that `@` lacks, the
     /// rung's title offered. A changed title is refused, the text kept,
     /// and a body on `@` opens no editor.
@@ -3581,7 +3667,7 @@ mod tests {
         assert!(err.contains("unexpected argument '-s'"), "{err}");
         let err = params(&fx.work, &["land", "main", "-s", "p"]).unwrap_err();
         assert!(err.contains("dual workspace"), "{err}");
-        let err = commit(&fx.work, &["-s", "p"]).unwrap_err();
+        let err = params(&fx.work, &["plan", "commit", "-s", "p"]).unwrap_err();
         assert!(err.contains("dual workspace"), "{err}");
         let agent_at = jj_ok(
             &fx.bot,

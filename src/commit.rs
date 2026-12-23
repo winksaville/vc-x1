@@ -947,7 +947,9 @@ fn push_after(
         return Ok(());
     }
     if !params.push {
-        if params.land_follows {
+        if params.advance == Advance::Off {
+            info!("commit: kept local, on no bookmark");
+        } else if params.land_follows {
             info!("commit: kept local until the Land that follows publishes it");
         } else {
             info!("commit: kept local, `vc-x1 push` sends it");

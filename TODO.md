@@ -164,6 +164,15 @@ A user reaches for `jj commit` to make a plain commit, since `rung commit -s p` 
 workspace and wants a bookmark in a plain repo. `-s p` commits `@` of any one repo, with no trailer
 and no bookmark moved.
 
+- `-R`, or the current directory, says which repo. A subdirectory finds its repo.
+- `--push` and `--land` need a bookmark, so they are refused without `--bookmark`. `--land` is
+  refused on a side of a dual workspace, since what lands there is a pair.
+- During a cycle, a side's `-s p` commit is not a rung. It is for a local save, so it is made, with a
+  warning to squash it into a rung before the cycle closes.
+- Two checks that `jj commit` does not have are kept: an empty `@` is refused, and so is a version
+  that is not bumped when the config asks for it, which `--same-version` allows.
+- In a plain repo with no cycle, a run of commits on one bookmark now needs `--bookmark` each time.
+
 ##### feat: rung commit links every shape
 
 `rung commit` has no `-s a`, and `commit -s a` links nothing by itself. `rung commit` takes `-s a`,
