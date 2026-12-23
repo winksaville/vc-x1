@@ -136,7 +136,14 @@ plan showed what the rules lacked: how to write a deliberation, and to leave att
 ##### refactor: one helper asks for a description
 
 Three commands each have their own code to ask for text in the editor, and `rung commit` would be a
-fourth. One helper in `src/editor.rs` does it for all of them, and no command behaves differently.
+fourth. One helper in `src/editor.rs` does it for all of them.
+
+- The helper has two parts. One finds the user's editor, or refuses where none can be used. The
+  other asks for the text and gives it to the command.
+- Each command says only what is its own: the text it offers, its help lines, and what an emptied
+  text leaves undone.
+- One thing a user can see changed: the three refusals with no terminal now have the same words, and
+  each still names its own flags.
 
 ##### feat: rung commit opens an editor
 

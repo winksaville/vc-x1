@@ -4,16 +4,18 @@
 //! - The command is the first set of `$JJ_EDITOR`, jj's `ui.editor`,
 //!   `$VISUAL`, and `$EDITOR`, in jj's order, and `nano` when none is.
 //! - The text is edited in a file of its own in the temporary directory.
-//!   The caller deletes the file once the text is used, so a text that
-//!   is refused is not lost.
-//! - The caller checks for a terminal first, since an editor with none
-//!   may never end.
+//!   The file is deleted once the text is used, so a text that is
+//!   refused is not lost.
+//! - A command asks for a description by [`Editor::for_command`], which
+//!   refuses where no editor can be used, and then [`Editor::ask`].
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use jj_lib::config::{ConfigGetResultExt, ConfigValue};
 use jj_lib::settings::UserSettings;
+
+use crate::context::Context;
 
 /// The editor's command, its arguments, and what it adds to the
 /// environment.
@@ -23,17 +25,32 @@ pub struct Editor {
     env: Vec<(String, String)>,
 }
 
+/// What a command asks the user for: a title and a body, each offered
+/// as it is now.
+#[derive(Debug)]
+pub struct Ask<'a> {
+    /// The command, as its messages name it.
+    pub label: &'a str,
+    pub title: &'a str,
+    /// Empty when there is none to offer.
+    pub body: &'a str,
+    /// The lines under the text, each starting with "JJ:".
+    pub help: &'a str,
+    /// What an emptied text leaves undone: "nothing is committed".
+    pub undone: &'a str,
+}
+
 /// A text the user edited, and the file it is in.
 #[derive(Debug)]
-pub struct Edited {
-    pub text: String,
-    pub file: PathBuf,
+struct Edited {
+    text: String,
+    file: PathBuf,
 }
 
 impl Edited {
     /// The title and the body in the text, without the lines that start
     /// with "JJ:". The body is empty when there is none.
-    pub fn title_and_body(&self) -> (String, String) {
+    fn title_and_body(&self) -> (String, String) {
         let lines: Vec<&str> = self
             .text
             .lines()
@@ -49,17 +66,79 @@ impl Edited {
     }
 
     /// Delete the file, its text used. A failure is a warning by `label`.
-    pub fn forget(&self, label: &str) {
+    fn forget(&self, label: &str) {
         if let Err(e) = std::fs::remove_file(&self.file) {
             log::warn!("{label}: {} was not deleted: {e}", self.file.display());
         }
     }
 }
 
+/// Refuse to open an editor where it cannot be used. With no terminal it
+/// may never end, and a dry run would lose the edited text. `instead`
+/// says how to give the text without one.
+fn refuse(dry_run: bool, tty: bool, label: &str, instead: &str) -> Result<(), String> {
+    let why = match (dry_run, tty) {
+        (true, _) => "--dry-run opens no editor",
+        (false, false) => "stdin is no terminal, so no editor is opened",
+        (false, true) => return Ok(()),
+    };
+    Err(format!("{label}: {why}: {instead}"))
+}
+
 impl Editor {
+    /// The user's editor for the command `label`, by the jj settings of
+    /// `repo`. Refused in a dry run and with no terminal, and `instead`
+    /// then says how to give the text.
+    pub fn for_command(
+        ctx: &mut Context,
+        repo: &Path,
+        dry_run: bool,
+        label: &str,
+        instead: &str,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        refuse(dry_run, ctx.stdin_is_tty, label, instead)?;
+        let settings = &ctx.session(repo)?.settings;
+        Self::of(settings, |name| std::env::var(name).ok())
+    }
+
+    /// Ask for a title and a body, and give what the user saved to
+    /// `take`.
+    ///
+    /// - An emptied text is not given to `take`. A message says what is
+    ///   not done.
+    /// - The text's file is deleted once `take` has used it. When `take`
+    ///   fails, the file is kept, and the error names it.
+    pub fn ask(
+        &self,
+        ask: &Ask,
+        take: impl FnOnce(String, String) -> Result<(), Box<dyn std::error::Error>>,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let Ask {
+            label,
+            title,
+            body,
+            help,
+            undone,
+        } = ask;
+        let text = match body.is_empty() {
+            true => format!("{title}\n\n{help}"),
+            false => format!("{title}\n\n{body}\n\n{help}"),
+        };
+        let edited = self.edit(&text).map_err(|e| format!("{label}: {e}"))?;
+        let (title, body) = edited.title_and_body();
+        if title.is_empty() {
+            log::info!("{label}: the text is empty, so {undone}");
+        } else {
+            take(title, body)
+                .map_err(|e| format!("{e}\nThe edited text is in {}", edited.file.display()))?;
+        }
+        edited.forget(label);
+        Ok(())
+    }
+
     /// The user's editor, by jj's `settings` and the environment, which
     /// `var` reads.
-    pub fn of(
+    fn of(
         settings: &UserSettings,
         var: impl Fn(&str) -> Option<String>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
@@ -132,7 +211,7 @@ impl Editor {
 
     /// Open `text` in the editor and wait for it to end. When the editor
     /// fails, the error names the file, which is kept.
-    pub fn edit(&self, text: &str) -> Result<Edited, Box<dyn std::error::Error>> {
+    fn edit(&self, text: &str) -> Result<Edited, Box<dyn std::error::Error>> {
         let file = write_new(text)?;
         let kept = |e: String| format!("{e}. The text is in {}", file.display());
         let path = file.to_string_lossy();
@@ -201,6 +280,53 @@ mod tests {
     fn script(script: &str) -> Editor {
         let words = ["sh", "-c", script, "sh"].map(String::from).to_vec();
         Editor::new(words, Vec::new()).expect("an editor")
+    }
+
+    /// The editor opens at a terminal alone, and never in a dry run, and
+    /// the refusal says how to give the text without one.
+    #[test]
+    fn an_editor_needs_a_terminal() {
+        assert_eq!(refuse(false, true, "x", "give --title"), Ok(()));
+        for (dry_run, tty) in [(false, false), (true, true), (true, false)] {
+            let err = refuse(dry_run, tty, "x", "give --title").unwrap_err();
+            assert!(err.starts_with("x: "), "{err}");
+            assert!(err.ends_with(": give --title"), "{err}");
+        }
+    }
+
+    /// What is offered is saved as it is, an emptied text is not taken,
+    /// and a text that is refused is kept in its file.
+    #[test]
+    fn a_text_is_asked_for_and_taken() {
+        let ask = |body| Ask {
+            label: "x",
+            title: "feat: a",
+            body,
+            help: "JJ: Help.\n",
+            undone: "nothing is done",
+        };
+        for body in ["", "Why.\n\nHow."] {
+            let mut took = None;
+            script("true")
+                .ask(&ask(body), |t, b| {
+                    took = Some((t, b));
+                    Ok(())
+                })
+                .expect("asked");
+            assert_eq!(took, Some(("feat: a".to_string(), body.to_string())));
+        }
+        script(": >\"$1\"")
+            .ask(&ask(""), |t, _| panic!("took '{t}'"))
+            .expect("emptied");
+        let err = script("true")
+            .ask(&ask(""), |_, _| Err("no".into()))
+            .unwrap_err()
+            .to_string();
+        let (why, file) = err
+            .split_once("\nThe edited text is in ")
+            .expect("its file");
+        assert_eq!(why, "no");
+        std::fs::remove_file(file).expect("kept");
     }
 
     /// The editor is found in jj's order, and each form of `ui.editor` is

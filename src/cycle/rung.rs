@@ -42,7 +42,7 @@ use super::{
     rung_params,
 };
 use crate::context::Context;
-use crate::editor::Editor;
+use crate::editor::{Ask, Editor};
 use crate::jj;
 use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{RepoScope, Scope, Side, repo_scope_parser};
@@ -534,9 +534,13 @@ impl SubcommandRunner for RungArgs {
                 if change.title.is_some() || change.body.is_some() {
                     return describe::describe(ctx, &change);
                 }
-                refuse_editor(change.running.dry_run, crate::common::is_stdin_tty())?;
-                let settings = &ctx.session(&change.running.work)?.settings;
-                let editor = Editor::of(settings, |name| std::env::var(name).ok())?;
+                let editor = Editor::for_command(
+                    ctx,
+                    &change.running.work,
+                    change.running.dry_run,
+                    describe::LABEL,
+                    "give --title, --body, or both",
+                )?;
                 describe_edited(ctx, &change, &editor)
             }
         }
@@ -568,20 +572,6 @@ fn state(r: &Running, act: &str) -> Result<State, Box<dyn std::error::Error>> {
         commits,
         current,
     })
-}
-
-/// Refuse to open an editor where it cannot be used: with no terminal,
-/// where it may never end, and in a dry run, whose edited text would be
-/// lost.
-fn refuse_editor(dry_run: bool, tty: bool) -> Result<(), String> {
-    let why = match (dry_run, tty) {
-        (true, _) => "--dry-run changes nothing, so it opens no editor",
-        (false, false) => "stdin is no terminal, so no editor is opened",
-        (false, true) => return Ok(()),
-    };
-    Err(format!(
-        "rung describe: {why}: give --title, --body, or both"
-    ))
 }
 
 /// The lines under the text that the user edits. jj's marker begins each,
@@ -621,33 +611,25 @@ fn describe_edited(
         }
     };
     let old_body = shown.body.unwrap_or_default(); // OK: a heading not started has no body
-    let text = match old_body.is_empty() {
-        true => format!("{}\n\n{help}", shown.title),
-        false => format!("{}\n\n{old_body}\n\n{help}", shown.title),
+    let ask = Ask {
+        label,
+        title: &shown.title,
+        body: &old_body,
+        help: &help,
+        undone: "nothing is changed",
     };
-    let edited = editor.edit(&text).map_err(|e| format!("{label}: {e}"))?;
-    let (title, body) = edited.title_and_body();
-    if title.is_empty() || (title == shown.title && body == old_body) {
-        edited.forget(label);
-        info!(
-            "{label}: the text is {}, so nothing is changed",
-            if title.is_empty() {
-                "empty"
-            } else {
-                "as it was"
-            }
-        );
-        return Ok(());
-    }
-    let change = describe::Describe {
-        title: (title != shown.title).then_some(title),
-        body: (body != old_body).then(|| crate::desc_helpers::wrap_body(&body)),
-        ..d.clone()
-    };
-    describe::describe(ctx, &change)
-        .map_err(|e| format!("{e}\nThe edited text is in {}", edited.file.display()))?;
-    edited.forget(label);
-    Ok(())
+    editor.ask(&ask, |title, body| {
+        if title == shown.title && body == old_body {
+            info!("{label}: the text is as it was, so nothing is changed");
+            return Ok(());
+        }
+        let change = describe::Describe {
+            title: (title != shown.title).then_some(title),
+            body: (body != old_body).then(|| crate::desc_helpers::wrap_body(&body)),
+            ..d.clone()
+        };
+        describe::describe(ctx, &change)
+    })
 }
 
 /// Run `rung describe HEADING` in `repo` with the command `words` as the
@@ -1451,17 +1433,6 @@ pub(super) fn bump(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The editor opens at a terminal alone, and never in a dry run, and
-    /// the refusal names the options that need none.
-    #[test]
-    fn an_editor_needs_a_terminal() {
-        assert_eq!(refuse_editor(false, true), Ok(()));
-        for (dry_run, tty) in [(false, false), (true, true), (true, false)] {
-            let err = refuse_editor(dry_run, tty).unwrap_err();
-            assert!(err.contains("give --title, --body, or both"), "{err}");
-        }
-    }
 
     /// The command is split at whitespace and `{ver}` filled, and a
     /// config without `bump`, or one with no `{ver}`, is refused.

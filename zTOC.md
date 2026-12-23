@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [feat: rung commit replaces commit (opening)](TODO.md#feat-rung-commit-replaces-commit-opening)
-- [refactor: one helper asks for a description](TODO.md#refactor-one-helper-asks-for-a-description)
+- 0 (done) [feat: rung commit replaces commit (opening)](TODO.md#feat-rung-commit-replaces-commit-opening)
+- 1 (current) [refactor: one helper asks for a description](TODO.md#refactor-one-helper-asks-for-a-description)
 - [feat: rung commit opens an editor](TODO.md#feat-rung-commit-opens-an-editor)
 - [feat: rung commit -s p is jj commit](TODO.md#feat-rung-commit--s-p-is-jj-commit)
 - [feat: rung commit links every shape](TODO.md#feat-rung-commit-links-every-shape)

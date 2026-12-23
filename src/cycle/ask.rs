@@ -12,11 +12,9 @@
 
 use std::path::PathBuf;
 
-use log::info;
-
 use super::{OpenCycle, opening_template, pending, record, refuse_pair_at, rung};
 use crate::context::Context;
-use crate::editor::Editor;
+use crate::editor::{Ask, Editor};
 use crate::open::OpenParams;
 
 /// A plan's start that has no title yet, its other options read.
@@ -43,19 +41,13 @@ const HELP: &str = "JJ: The first line is the new cycle's title, offered from th
 /// Ask for the title and the body in the user's editor, then start the
 /// cycle. Refused with no terminal, and in a dry run.
 pub(super) fn ask(ctx: &mut Context, a: &AskCycle) -> Result<(), Box<dyn std::error::Error>> {
-    let why = match (a.dry_run, ctx.stdin_is_tty) {
-        (true, _) => "--dry-run opens no editor",
-        (false, false) => "stdin is no terminal, so no editor asks for the title",
-        (false, true) => "",
-    };
-    if !why.is_empty() {
-        return Err(format!(
-            "{LABEL}: {why}: --title gives it, or --bookmark makes the bookmarks alone"
-        )
-        .into());
-    }
-    let settings = &ctx.session(&a.work)?.settings;
-    let editor = Editor::of(settings, |name| std::env::var(name).ok())?;
+    let editor = Editor::for_command(
+        ctx,
+        &a.work,
+        a.dry_run,
+        LABEL,
+        "--title gives it, or --bookmark makes the bookmarks alone",
+    )?;
     ask_in(ctx, a, &editor)
 }
 
@@ -84,25 +76,21 @@ pub(super) fn ask_in(
         (true, false) => default(&title),
         (true, true) => String::new(),
     };
-    let text = match body.is_empty() {
-        true => format!("{title}\n\n{HELP}"),
-        false => format!("{title}\n\n{body}\n\n{HELP}"),
+    let ask = Ask {
+        label: LABEL,
+        title: &title,
+        body: &body,
+        help: HELP,
+        undone: "no cycle is started",
     };
-    let edited = editor.edit(&text).map_err(|e| format!("{LABEL}: {e}"))?;
-    let (new, new_body) = edited.title_and_body();
-    if new.is_empty() {
-        edited.forget(LABEL);
-        info!("{LABEL}: the text is empty, so no cycle is started");
-        return Ok(());
-    }
-    let is_default = new_body.is_empty() || pending::same_words(&new_body, &default(&title));
-    let new_body = match is_default {
-        true => default(&new),
-        false if new_body == body => new_body,
-        false => crate::desc_helpers::wrap_body(&new_body),
-    };
-    let start = || -> Result<OpenCycle, String> {
-        Ok(OpenCycle {
+    editor.ask(&ask, |new, new_body| {
+        let is_default = new_body.is_empty() || pending::same_words(&new_body, &default(&title));
+        let new_body = match is_default {
+            true => default(&new),
+            false if new_body == body => new_body,
+            false => crate::desc_helpers::wrap_body(&new_body),
+        };
+        let start = OpenCycle {
             open: OpenParams {
                 work: a.work.clone(),
                 agent: a.agent.clone(),
@@ -110,19 +98,12 @@ pub(super) fn ask_in(
                 dry_run: false,
                 label: "cycle plan",
             },
-            record: Some(new.clone()),
-            body: Some(new_body.clone()),
+            record: Some(new),
+            body: Some(new_body),
             copy_to: a.copy_to.clone(),
             hint: true,
             ver: a.ver.clone(),
-        })
-    };
-    start()
-        .map_err(Into::into)
-        .and_then(|o| super::open(ctx, &o))
-        .map_err(|e: Box<dyn std::error::Error>| {
-            format!("{e}\nThe edited text is in {}", edited.file.display())
-        })?;
-    edited.forget(LABEL);
-    Ok(())
+        };
+        super::open(ctx, &start)
+    })
 }

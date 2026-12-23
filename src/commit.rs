@@ -77,7 +77,7 @@ use crate::desc_helpers::{
     Trailers, extract_bare_id, extract_ochid_from_desc, extract_ochids, orepo_for, repo_url_for,
     with_ochids, with_trailers, without_trailer_lines,
 };
-use crate::editor::Editor;
+use crate::editor::{Ask, Editor};
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::{REPO_SCOPE_FORMS, RepoScope, SCOPE_DEFAULT, repo_scope_parser};
@@ -374,23 +374,19 @@ const EDIT_HELP: &str = "JJ: The first line is the commit's title, and the rest 
 /// `commit` with no --title and no --body: ask for both in the user's
 /// editor, then commit. Refused with no terminal, and in a dry run.
 fn ask(ctx: &mut Context, params: &CommitParams) -> Result<(), Box<dyn std::error::Error>> {
-    let why = match (params.dry_run, ctx.stdin_is_tty) {
-        (true, _) => "--dry-run opens no editor",
-        (false, false) => "stdin is no terminal, so no editor asks for the description",
-        (false, true) => "",
-    };
-    if !why.is_empty() {
-        return Err(format!("commit: {why}: give --title and --body").into());
-    }
-    let settings = &ctx.session(params.target.described())?.settings;
-    let editor = Editor::of(settings, |name| std::env::var(name).ok())?;
+    let editor = Editor::for_command(
+        ctx,
+        params.target.described(),
+        params.dry_run,
+        "commit",
+        "give --title and --body",
+    )?;
     ask_in(ctx, params, &editor)
 }
 
 /// [`ask`], in `editor`. It opens on the description the commit has, its
 /// trailers left out. What refuses the commit whatever its description
-/// is refuses before the editor opens, and a text that is refused after
-/// it is kept in its file.
+/// is refuses before the editor opens.
 fn ask_in(
     ctx: &mut Context,
     params: &CommitParams,
@@ -413,29 +409,31 @@ fn ask_in(
         }
     };
     let desc = jj::desc_of(repo, &rev)?;
-    let desc: Vec<&str> = without_trailer_lines(&desc).collect();
-    let text = format!("{}\n\n{EDIT_HELP}", desc.join("\n").trim_end());
-    let edited = editor.edit(&text).map_err(|e| format!("commit: {e}"))?;
-    let (title, body) = edited.title_and_body();
-    if title.is_empty() {
-        edited.forget("commit");
-        info!("commit: the text is empty, so nothing is committed");
-        return Ok(());
-    }
-    let made = match body.is_empty() {
-        true => Err("commit: the text has a title and no body, and a commit needs both".into()),
-        false => commit(
+    let desc = without_trailer_lines(&desc).collect::<Vec<_>>().join("\n");
+    let (title, body) = match desc.split_once('\n') {
+        Some((title, body)) => (title, body.trim()),
+        None => (desc.as_str(), ""),
+    };
+    let ask = Ask {
+        label: "commit",
+        title,
+        body,
+        help: EDIT_HELP,
+        undone: "nothing is committed",
+    };
+    editor.ask(&ask, |title, body| {
+        if body.is_empty() {
+            return Err("commit: the text has a title and no body, and a commit needs both".into());
+        }
+        commit(
             ctx,
             &CommitParams {
                 title: Some(title),
                 body: Some(crate::desc_helpers::wrap_body(&body)),
                 ..params.clone()
             },
-        ),
-    };
-    made.map_err(|e| format!("{e}\nThe edited text is in {}", edited.file.display()))?;
-    edited.forget("commit");
-    Ok(())
+        )
+    })
 }
 
 /// Entry point: the pair, the plain commit, or the agent's alone.
