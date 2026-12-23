@@ -95,7 +95,7 @@ They use one landed cycle, **fix: what adopting v0.3.3 found**, as `jj log` draw
 - `ykwnoouq` has two children, the opening `llwzpvpv` and the merge.
 - A line `vc-x1 list` prints is jj's symbol for the commit, `@`, `◆` immutable, or `○`, then the
   change id, the change id of the commit's partner in the agent-repo, and the title, a bookmark's
-  name before the title when one is on the commit.
+  name before the title when one is on the commit, and `(empty)` when the commit changes no file.
 
 ## Each operator, run
 
@@ -177,7 +177,7 @@ change id of all `z` and no description:
 ```
 $ vc-x1 list -r '::wyyszooo ~ ..wyyszooo'
   CHANGEID      OCHID                  TITLE
-◆ zzzzzzzzzzzz                         (no description set)
+◆ zzzzzzzzzzzz                         (empty) (no description set)
 ```
 
 The old both-sides form is jj's syntax error:

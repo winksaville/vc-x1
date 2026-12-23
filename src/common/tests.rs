@@ -893,3 +893,50 @@ fn a_revset_jj_refuses_is_refused() {
     let err = our_ids(&fx.work, "no-such-bookmark", None).unwrap_err();
     assert!(err.contains("no-such-bookmark"), "{err}");
 }
+
+/// The line `list` prints for `@` of the repo at `path`.
+fn at_line(path: &Path) -> String {
+    let mut line = String::new();
+    for_each_repo(&[path.to_path_buf()], &Header::None, |workspace, repo| {
+        let id = working_copy_id(workspace, repo).ok_or("no @")?;
+        let commit = repo.store().get_commit(&id)?;
+        line = format_commit_with_ochid(repo, &commit, 0, "")?;
+        Ok(())
+    })
+    .expect("reads the repo");
+    line
+}
+
+/// An edit is seen with no jj command between, and takes `(empty)` away.
+#[test]
+fn for_each_repo_sees_an_edit_made_since_the_last_jj_command() {
+    let fx = crate::test_helpers::Fixture::new("sees-an-edit");
+    crate::test_helpers::jj_ok(&fx.work, &["new"]);
+    let before = at_line(&fx.work);
+    assert!(before.ends_with("(empty) (no description set)"), "{before}");
+
+    std::fs::write(fx.work.join("abc.txt"), "abc\n").expect("writes");
+    let after = at_line(&fx.work);
+    assert!(after.ends_with("(no description set)"), "{after}");
+    assert!(!after.contains("(empty)"), "{after}");
+}
+
+/// A new file over jj's size limit does not stop a command that reads.
+#[test]
+fn for_each_repo_reads_on_when_the_snapshot_fails() {
+    let fx = crate::test_helpers::Fixture::new("reads-on");
+    crate::test_helpers::jj_ok(&fx.work, &["new"]);
+    let limit = [
+        "config",
+        "set",
+        "--repo",
+        "snapshot.max-new-file-size",
+        "1024",
+    ];
+    crate::test_helpers::jj_ok(&fx.work, &limit);
+    std::fs::write(fx.work.join("big.bin"), vec![0u8; 2048]).expect("writes");
+    let mut session = crate::jj::session::RepoSession::open(&fx.work).expect("opens");
+    assert!(session.snapshot().is_err(), "the file is over the limit");
+    let line = at_line(&fx.work);
+    assert!(line.ends_with("(empty) (no description set)"), "{line}");
+}

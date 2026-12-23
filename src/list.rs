@@ -1,6 +1,7 @@
 //! `list` subcommand: list commits in a jj repo, one per line:
-//! its symbol + changeID + ochid (padded) + bookmarks + title, the line
-//! of `@` bolded, under a line that names the columns.
+//! its symbol + changeID + ochid (padded) + bookmarks + `(empty)` when it
+//! changes no file + title, the line of `@` bolded, under a line that
+//! names the columns.
 //!
 //! - `ListArgs`: clap surface, and flattens
 //!   `options_flags::common_args::CommonArgs` plus a `-w`/`--width`
@@ -101,7 +102,7 @@ pub fn list(_ctx: &Context, params: &ListParams) -> Result<(), Box<dyn std::erro
         for commit_id in &ids {
             let commit = repo.store().get_commit(commit_id)?;
             let bookmarks = common::format_bookmarks_at(repo, commit_id);
-            let line = common::format_commit_with_ochid(&commit, params.width, &bookmarks);
+            let line = common::format_commit_with_ochid(repo, &commit, params.width, &bookmarks)?;
             let line = format!("{} {line}", nodes.symbol(commit_id));
             if nodes.is_at(commit_id) {
                 info!("{}", common::bold(&line));

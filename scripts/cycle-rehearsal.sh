@@ -325,6 +325,11 @@ check "list marks @ and the commits below it, under its columns" \
     " 
 @
 ○"
+at_line() { "$VC" list -s w -r @ | grep 'no description set'; }
+check "list says that @ is empty" "$(at_line | grep -c '(empty)')" "1"
+echo "seen" >seen.txt
+check "list sees an edit made since, and @ is empty no more" "$(at_line | grep -vc '(empty)')" "1"
+rm seen.txt
 # A bare push offers the cycle's bookmark, new on origin and below the
 # working copy, and the agent-repo's `main`, and `--yes` answers its one
 # question, there being no terminal here to ask at.

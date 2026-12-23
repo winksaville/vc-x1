@@ -439,8 +439,13 @@ scanned, is the revset's commits in jj's order, the newest first, as `jj log --n
 them. `list`, `show`, and `desc` print the line of `@` in bold.
 
 `list` begins each line with jj's own symbol, `@` for the work `@`, `◆` for a commit jj holds
-immutable, and `○` for any other. Its first line names the columns, and `-L` drops that line for a
-script.
+immutable, and `○` for any other. `(empty)` before the title says that the commit changes no file, so
+an edit makes it go from the line of `@`. The first line names the columns, and `-L` drops that line
+for a script.
+
+`list`, `show`, `desc`, and `chid` take jj's snapshot of the working copy first, as `jj log` does, so
+they see a file edited a moment ago. When jj refuses the snapshot, over a new file's size for one,
+they warn and print what jj last saw.
 
 ```
 vc-x1 list                     # @ and all its ancestors, the default `::@`
@@ -525,7 +530,7 @@ zzpksklxyrnw
 $ vc-x1 list -n 3 -s work,agent
 === . ===
   CHANGEID      OCHID                  TITLE
-@ kwoyvposvsmv                         (no description set)
+@ kwoyvposvsmv                         (empty) (no description set)
 ○ pqxtxxpnsmot  tzupykyyvnrp           Reorganize notes (0.19.1)
 ◆ ssokyszzwsxw  slmkmroqtqtp           Unify .. notation and CLI (0.19.0)
 

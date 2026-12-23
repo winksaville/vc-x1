@@ -612,13 +612,7 @@ fn status_line(
     commit: &Commit,
 ) -> Result<String> {
     let bookmarks = common::format_bookmarks_at(repo_at_head, commit.id());
-    let empty = commit.is_empty(repo_at_head.index()).block_on()?;
-    let first_line = commit.description().lines().next().unwrap_or(""); // OK: obvious
-    let title = if first_line.is_empty() {
-        "(no description set)"
-    } else {
-        first_line
-    };
+    let title = common::title_with_empty(repo_at_head, commit)?;
     let mut line = format!(
         "{} {}",
         common::format_chid(commit),
@@ -627,11 +621,8 @@ fn status_line(
     if !bookmarks.is_empty() {
         line.push_str(&format!(" {bookmarks} |"));
     }
-    if empty {
-        line.push_str(" (empty)");
-    }
     line.push(' ');
-    line.push_str(title);
+    line.push_str(&title);
     Ok(line)
 }
 

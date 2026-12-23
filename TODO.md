@@ -67,6 +67,10 @@ In a throwaway workspace, with this cycle's dev build:
 - **One rung is added to the closed list** (wink, 2026-12-22): **feat: commit opens an editor**. It
   is small, it uses the editor's code of the first rung, and wink wanted it while testing in t1. The
   approval covers its build, its commit, and its draft push.
+- **Two more rungs were added** (wink, 2026-12-22): **docs: file rung commit replaces commit**, so
+  that a pushed rung is not rewritten, and **fix: list sees the working copy as it is**, a fault
+  that testing `list` turned up. The approval covers the build, the commit, and the draft push of
+  each.
 
 #### Rungs
 
@@ -130,7 +134,8 @@ does](#vc-x1-list-shows-the-graph-as-jj-log-does), and this is the part that nee
 
 * The symbols are in `src/node.rs`, which asks jj once for a whole revset.
 * An empty revset names no columns, only its warning.
-* A conflicted commit is `○` or `◆`, although `jj log` has `×` for one. The graph's cycle may add it.
+* A conflicted commit is `○` or `◆`, although `jj log` has `×` for one. The graph's cycle may add
+  it.
 
 ##### fix: messages name the node, not its state
 
@@ -154,8 +159,8 @@ different things, so a reader cannot tell which one is meant.
 
 ##### feat: commit opens an editor
 
-`vc-x1 commit` is refused with no `--title` and no `--body`, although `rung describe` and `cycle plan
-start` ask for both in the user's editor (wink, 2026-12-22). It asks too:
+`vc-x1 commit` is refused with no `--title` and no `--body`, although `rung describe` and `cycle
+plan start` ask for both in the user's editor (wink, 2026-12-22). It asks too:
 
 - The text is the description that the commit has, `@`'s or that of `-r REV`, without its trailers.
 - Saving it makes the commit, unchanged text too. Emptying it commits nothing.
@@ -171,6 +176,22 @@ start` ask for both in the user's editor (wink, 2026-12-22). It asks too:
 ##### docs: file rung commit replaces commit
 
 The Todo entry for retiring `vc-x1 commit` is filed ahead of the v0.3.4 proposal (wink, 2026-12-22).
+
+##### fix: list sees the working copy as it is
+
+A file is edited, and `vc-x1 list` prints the same as before the edit (wink, 2026-12-22). `list`
+does not take jj's snapshot of the working copy, as `jj log` and `st` do, so it shows `@` as the
+last jj command left it. It also does not say whether a commit is empty, so the edit would not show
+anyway.
+
+- `list` takes the snapshot first. `show`, `desc`, and `chid` open a repo with the same code, so
+  they do too.
+- `list` prints `(empty)` before the title of a commit with no changes, as `jj log` and `st` do. An
+  edit makes it go from the line of `@`.
+
+* When jj refuses the snapshot, over a new file's size for one, the command warns and prints what jj
+  last saw, since it only reads.
+* `check desc` still takes no snapshot, since it reads descriptions alone.
 
 ##### feat: cleanups before agent-files v0.3.4 (closing)
 

@@ -31,7 +31,7 @@ use jj_lib::workspace::{
     DefaultWorkspaceLoaderFactory, WorkingCopyFactories, Workspace, WorkspaceLoadError,
     WorkspaceLoaderFactory,
 };
-use log::{debug, error, info};
+use log::{debug, error, info, warn};
 use pollster::FutureExt;
 
 /// Create a directory (and parents). Logs at debug level.
@@ -171,29 +171,48 @@ pub fn format_bookmarks_at(repo: &Arc<ReadonlyRepo>, commit_id: &CommitId) -> St
     names.join(" ")
 }
 
-/// Format: changeID ochid(padded) [bookmarks |] first-line.
-///
-/// ochid column is left-padded to `width` characters. If no ochid, a blank
-/// placeholder of that width is used. When `bookmarks` is non-empty it is
-/// inserted before the title with a `|` separator (mirroring jj's
-/// `Parent commit (@-): <chid> <hash> <bookmark> | <title>` style).
-pub fn format_commit_with_ochid(commit: &Commit, width: usize, bookmarks: &str) -> String {
-    let change_hex = encode_reverse_hex(commit.change_id().as_bytes());
-    let change_short = &change_hex[..change_hex.len().min(12)];
-    let ochid = extract_ochid(commit)
-        .map(|o| crate::desc_helpers::ochid_for_display(&o))
-        .unwrap_or_default(); // OK: no ochid trailer -> empty string
+/// The title of `commit` as jj prints it: `(empty)` when it changes no
+/// file, then the title or `(no description set)`.
+pub fn title_with_empty(
+    repo: &Arc<ReadonlyRepo>,
+    commit: &Commit,
+) -> Result<String, Box<dyn std::error::Error>> {
     let first_line = commit.description().lines().next().unwrap_or(""); // OK: obvious
     let title = if first_line.is_empty() {
         "(no description set)"
     } else {
         first_line
     };
-    if bookmarks.is_empty() {
+    Ok(if commit.is_empty(repo.index()).block_on()? {
+        format!("(empty) {title}")
+    } else {
+        title.to_string()
+    })
+}
+
+/// Format: changeID ochid(padded) [bookmarks |] [(empty)] first-line.
+///
+/// ochid column is left-padded to `width` characters. If no ochid, a blank
+/// placeholder of that width is used. When `bookmarks` is non-empty it is
+/// inserted before the title with a `|` separator (mirroring jj's
+/// `Parent commit (@-): <chid> <hash> <bookmark> | <title>` style).
+pub fn format_commit_with_ochid(
+    repo: &Arc<ReadonlyRepo>,
+    commit: &Commit,
+    width: usize,
+    bookmarks: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let change_hex = encode_reverse_hex(commit.change_id().as_bytes());
+    let change_short = &change_hex[..change_hex.len().min(12)];
+    let ochid = extract_ochid(commit)
+        .map(|o| crate::desc_helpers::ochid_for_display(&o))
+        .unwrap_or_default(); // OK: no ochid trailer -> empty string
+    let title = title_with_empty(repo, commit)?;
+    Ok(if bookmarks.is_empty() {
         format!("{change_short}  {ochid:<width$}  {title}")
     } else {
         format!("{change_short}  {ochid:<width$}  {bookmarks} | {title}")
-    }
+    })
 }
 
 /// Format: just the short changeID.
@@ -290,7 +309,8 @@ pub fn resolve_header(label: &str, suppress: bool) -> Header {
 /// Takes an already-resolved `&[PathBuf]`: the caller is responsible
 /// for any flag-driven expansion (see `resolve_repos`). Continues past
 /// errors, printing them to stderr, and returns an error if any
-/// repo's body failed.
+/// repo's body failed. Each repo is opened by `load_repo_now`, so a
+/// file edited a moment ago is seen.
 pub fn for_each_repo<F>(
     repos: &[PathBuf],
     header: &Header,
@@ -320,7 +340,7 @@ where
         }
         first = false;
 
-        match load_repo(repo_path) {
+        match load_repo_now(repo_path) {
             Ok((workspace, repo)) => {
                 if let Err(e) = body(&workspace, &repo) {
                     error!("({}): {e}", repo_path.display());
@@ -341,6 +361,23 @@ where
     }
 }
 
+/// Load the repo at `path` after jj's snapshot of the working copy, so
+/// `@` holds the files as they are now, as in `jj log`.
+///
+/// A snapshot that fails, on a new file over jj's size limit for one,
+/// is a warning and not an error: the caller only reads, and what jj
+/// last saw can still be read.
+pub fn load_repo_now(
+    path: &Path,
+) -> Result<(Workspace, Arc<ReadonlyRepo>), Box<dyn std::error::Error>> {
+    let mut session = crate::jj::session::RepoSession::open(path)?;
+    if let Err(e) = session.snapshot() {
+        warn!("{}: `@` may be out of date: {e}", path.display());
+    }
+    Ok((session.workspace, session.repo))
+}
+
+/// Load the repo at `path` as jj last saw it, with no snapshot.
 pub fn load_repo(
     path: &Path,
 ) -> Result<(Workspace, Arc<ReadonlyRepo>), Box<dyn std::error::Error>> {
