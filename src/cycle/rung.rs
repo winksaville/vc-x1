@@ -118,7 +118,11 @@ pub enum RungCommand {
         With no --body the body on the work @ is used. When there is none\n\
         your editor asks for it, and an empty text commits nothing.\n\n\
         -s, `b` with an agent repo and `p` without by default: `b` the\n\
-        pair, `w` the work half alone, `p` one repo's commit. --push\n\
+        pair, `w` the work half alone, `a` the agent half alone, `p` one\n\
+        repo's commit. Any mix of them is linked both ways: `w` names the\n\
+        agent @, `a` names each `w` commit waiting for it, else the work @,\n\
+        and the commit made next names what names it. An `a` commit is no\n\
+        rung, so in a cycle too it takes --title and --body. --push\n\
         publishes the rung on the cycle's bookmark, a draft. With `[version]\n\
         file` and `pattern` in the config, a commit that changes no line of\n\
         the file starting with the pattern is refused, and --same-version\n\
@@ -322,15 +326,15 @@ pub struct NextArgs {
 /// `rung commit`'s arguments.
 #[derive(Args, Debug)]
 pub struct CommitArgs {
-    /// Which repos: `b|both` a dual workspace's pair,
-    /// `w|work` the work half with the agent half left to push, and
-    /// `p|por` a plain repo
+    /// Which repos: `b|both` a dual workspace's pair, `w|work` or
+    /// `a|agent` one half alone, linked to the other's commits, and
+    /// `p|por` one repo, as `jj commit` does
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
-        value_parser = repo_scope_parser(&["work", "both", "por"]),
-        help = format!("Which repos: `w|work`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
+        value_parser = repo_scope_parser(crate::options_flags::scope::ALL_REPO_SCOPES),
+        help = format!("Which repos: `w|work`, `a|agent`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
     )]
     pub scope: Option<RepoScope>,
 
@@ -380,6 +384,8 @@ pub struct RungCommit {
     pub yes: bool,
     /// `-s p` on a side of a dual workspace, whose commit is no rung.
     pub side: bool,
+    /// `-s a`, the agent repo's commit alone, which is no rung.
+    pub agent_alone: bool,
 }
 
 /// Inputs to the rung op, clap-free.
@@ -477,6 +483,14 @@ impl TryFrom<&RungArgs> for RungParams {
                 })
             }
             RungCommand::Commit(c) => {
+                let agent_alone = matches!(&c.scope, Some(RepoScope::Sides(s)) if s.is_bot_only());
+                if agent_alone && (c.at.bookmark.is_some() || c.land.is_some()) {
+                    return Err(
+                        "rung commit -s a: the agent-repo's commits go onto its `main`, \
+                                so it takes no --bookmark and no --land"
+                            .into(),
+                    );
+                }
                 let (running, agent, side) = match &c.scope {
                     Some(RepoScope::Por) => {
                         let (running, side) = c.at.one_repo()?;
@@ -528,6 +542,7 @@ impl TryFrom<&RungArgs> for RungParams {
                     bookmark: c.at.bookmark.is_some(),
                     yes: c.yes,
                     side,
+                    agent_alone,
                 })))
             }
         }
@@ -1170,6 +1185,9 @@ fn check_pair(work: &Path, agent: &Path, label: &str) -> Result<(), Box<dyn std:
 /// none, `--title` commits the work `@` as a cycle of its own.
 fn commit(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std::error::Error>> {
     let c = &rc.rung;
+    if rc.agent_alone {
+        return commit_agent_alone(ctx, c);
+    }
     let path = c.running.work.join(crate::commit::RECORD);
     let in_progress = match path.is_file() {
         true => record::cycle_title(&std::fs::read_to_string(&path)?).ok(),
@@ -1337,6 +1355,24 @@ fn check_alone(rc: &RungCommit) -> Result<Option<String>, Box<dyn std::error::Er
         .into());
     }
     Ok(Some(name))
+}
+
+/// `rung commit -s a`: commit the agent `@` alone, with a cycle in
+/// progress or without. It is no rung, so its title is its own and the
+/// ladder is left as it is. The code of the commit links it.
+fn commit_agent_alone(ctx: &mut Context, c: &CommitRung) -> Result<(), Box<dyn std::error::Error>> {
+    let mut params = commit_params(c, String::new(), String::new(), String::new());
+    let Some((agent, _)) = &c.agent else {
+        return Err(format!("{ALONE} -s a: this is a plain repo, with no agent repo").into());
+    };
+    params.target = crate::commit::Target::Agent(crate::pair::Pair {
+        work: c.running.work.clone(),
+        agent: agent.clone(),
+    });
+    params.title = c.title.clone();
+    params.body = c.body.clone();
+    params.advance = crate::commit::Advance::Line;
+    crate::commit::commit_or_ask(ctx, &params)
 }
 
 /// Commit `@` as `jj commit` does: one repo, no trailer, and no bookmark

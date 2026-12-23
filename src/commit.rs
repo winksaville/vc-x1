@@ -70,7 +70,7 @@
 use std::path::{Path, PathBuf};
 
 use clap::Args;
-use log::{debug, info, warn};
+use log::{debug, info};
 
 use crate::context::Context;
 use crate::desc_helpers::{
@@ -358,10 +358,7 @@ impl SubcommandRunner for CommitArgs {
 
     /// Run the `commit` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        match &params.title {
-            Some(_) => commit(ctx, params),
-            None => ask(ctx, params),
-        }
+        commit_or_ask(ctx, params)
     }
 }
 
@@ -370,6 +367,18 @@ pub(crate) const EDIT_HELP: &str = "JJ: The first line is the commit's title, an
     JJ: both. vc-x1 writes the trailers itself.\n\
     JJ: Save it to make the commit, changed or not. Empty it to commit nothing.\n\
     JJ: Lines starting with \"JJ:\" are removed.\n";
+
+/// Commit with the title and the body given, or ask for them when either
+/// is missing.
+pub(crate) fn commit_or_ask(
+    ctx: &mut Context,
+    params: &CommitParams,
+) -> Result<(), Box<dyn std::error::Error>> {
+    match (&params.title, &params.body) {
+        (Some(_), Some(_)) => commit(ctx, params),
+        _ => ask(ctx, params),
+    }
+}
 
 /// `commit` with no --title and no --body: ask for both in the user's
 /// editor, then commit. Refused with no terminal, and in a dry run.
@@ -416,8 +425,8 @@ fn ask_in(
     };
     let ask = Ask {
         label: "commit",
-        title,
-        body,
+        title: params.title.as_deref().unwrap_or(title), // OK: none given, so what it has
+        body: params.body.as_deref().unwrap_or(body),    // OK: none given, so what it has
         help: EDIT_HELP,
         undone: "nothing is committed",
     };
@@ -631,10 +640,11 @@ fn commit_pair(
     // `orepo:`. Neither trailer holds a SHA, so either half may be made
     // first and neither is restamped once the other is.
     let links = !params.no_url_trailer;
-    let work_desc = with_trailers(
-        &text,
-        &Trailers::new(orepo_for(agent, links)?, vec![agent_chid.clone()]),
-    );
+    // The agent commits made alone, `-s a`, ahead of this work commit name
+    // it already, so it names each of them, and the agent `@` last.
+    let mut partners = crate::pair::agents_naming(agent, &work_chid)?;
+    partners.push(agent_chid.clone());
+    let work_desc = with_trailers(&text, &Trailers::new(orepo_for(agent, links)?, partners));
     // The agent commit covers the work commits below that name the agent
     // `@` already, `-s w` rungs, so each link resolves both ways.
     let mut covered = match agent_now {
@@ -989,11 +999,12 @@ fn push_after(
 /// Commit the agent repo alone: its `@` with the title and body, its
 /// bookmark advanced to the commit, pushed or not, as a work commit
 /// advances the work-repo's, and pushed when the commit pushes.
-/// Unpaired it carries no trailer, and an `@` that is a work commit's
-/// pending partner keeps its change id, so the work commit's trailer
-/// still resolves, and a warning says the back-trailer is missing.
-/// With `--covers` it carries one `ochid:` per work commit covered,
-/// the pair a cycle's rungs make with one agent commit.
+///
+/// - It names each `-s w` work commit that names the agent `@`, so each
+///   link resolves both ways.
+/// - With none waiting it names the work `@`, whose commit then names it.
+///   jj keeps the change id when `@` is committed, so the link holds.
+/// - With `--covers` it names the work commits given.
 fn commit_agent(
     ctx: &mut Context,
     pair: &Pair,
@@ -1004,23 +1015,25 @@ fn commit_agent(
     let text = description(params)?;
     let chid = jj::chid_of(agent, "@")?;
     let covered = match &params.covers {
-        Some(revset) => Some(covered_chids(pair, revset, &chid)?),
-        None => None,
+        Some(revset) => covered_chids(pair, revset, &chid)?,
+        None => pending_partners(&pair.work, "@", &chid)?,
     };
-    let text = match &covered {
-        Some(chids) => with_ochids(&text, orepo_for(&pair.work, !params.no_url_trailer)?, chids),
-        None => text,
+    let (named, what) = match covered.is_empty() {
+        true => {
+            let at = jj::chid_of(&pair.work, "@")?;
+            let what = format!("naming the work @ {at}, whose commit names it back");
+            (vec![at], what)
+        }
+        false => {
+            let what = format!("covering {} work commit(s)", covered.len());
+            (covered, what)
+        }
     };
-    if covered.is_none()
-        && let Some(work) = crate::pair::work_commit(pair)?
-        && let crate::pair::Partner::Pending(at) = crate::pair::partner(pair, &work)?
-    {
-        warn!(
-            "commit -s a: the agent @ {at} is the pending partner of the work commit {}, which \
-             names it, and this commit carries no trailer back to it",
-            work.chid
-        );
-    }
+    let text = with_ochids(
+        &text,
+        orepo_for(&pair.work, !params.no_url_trailer)?,
+        &named,
+    );
     let push = params.push;
     let bookmark = plan_agent_bookmark(agent, params, params.bookmark_named())?;
     if params.dry_run {
@@ -1037,14 +1050,7 @@ fn commit_agent(
         return Ok(());
     }
     let snapshot = crate::pair::Snapshot::take(agent)?;
-    match &covered {
-        Some(chids) => info!(
-            "commit agent: {} -> @- {chid}, covering {} work commit(s)",
-            agent.display(),
-            chids.len()
-        ),
-        None => info!("commit agent: {} -> @- {chid}, unpaired", agent.display()),
-    }
+    info!("commit agent: {} -> @- {chid}, {what}", agent.display());
     if let Err(e) = ctx.session(agent)?.commit(&text) {
         snapshot.restore("commit", e.as_ref());
         return Err(e);
@@ -1494,10 +1500,8 @@ mod tests {
         std::fs::write(fx.bot.join("j.jsonl"), "{}\n").expect("write");
         jj_ok(&fx.bot, &["describe", "-m", "docs: journal\n\nWhy."]);
         commit_ask("a", &fx.work, &[], "true").expect("the agent's alone");
-        assert_eq!(
-            description(&fx.bot, "@-").trim_end(),
-            "docs: journal\n\nWhy."
-        );
+        let desc = description(&fx.bot, "@-");
+        assert!(desc.starts_with("docs: journal\n\nWhy.\n\n"), "{desc}");
 
         std::fs::write(fx.work.join("a.txt"), "a\n").expect("write");
         jj_ok(&fx.work, &["commit", "-m", "feat: draft\n\nWhy."]);
@@ -1545,9 +1549,9 @@ mod tests {
         assert!(err.contains("`vc-x1 push -b <NAME>=<REV>`"), "{err}");
     }
 
-    /// `-s a` commits the agent repo alone, unpaired, with no trailer,
-    /// and pushes its `main` when the commit pushes, the work repo
-    /// untouched, and `-s p` on a side is still the resolver's refusal.
+    /// `-s a` commits the agent repo alone, naming the work `@`, and
+    /// pushes its `main` when the commit pushes, the work repo untouched,
+    /// and `-s p` on a side is still the resolver's refusal.
     #[test]
     fn the_agent_repo_is_committed_alone() {
         let fx = Fixture::new("commit-agent");
@@ -1564,10 +1568,8 @@ mod tests {
 
         assert_eq!(chid(&fx.bot, "@-"), agent_at);
         let desc = description(&fx.bot, "@-");
-        assert!(
-            desc.starts_with("feat: a rung\n\n") && !desc.contains("ochid:"),
-            "{desc}"
-        );
+        assert!(desc.starts_with("feat: a rung\n\n"), "{desc}");
+        assert_eq!(Trailers::of(&desc).ochids, std::slice::from_ref(&work_at));
         assert_eq!(
             chid(&fx.bot, "main@origin"),
             agent_at,

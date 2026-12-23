@@ -3046,6 +3046,147 @@ mod tests {
         assert!(description(&fx.work, "@-").starts_with("feat: given\n\nHow.\n"));
     }
 
+    /// Make a commit of each scope `mix` names, in order, on the bookmark
+    /// `topic`, and return each side's new commits, oldest first.
+    fn mixed(fx: &Fixture, mix: &[&str]) -> (Vec<String>, Vec<String>) {
+        for (n, scope) in mix.iter().enumerate() {
+            fs::write(fx.work.join(format!("{n}.txt")), "x\n").expect("write");
+            fs::write(fx.bot.join(format!("{n}.jsonl")), "{}\n").expect("write");
+            let title = format!("feat: {scope} {n}");
+            let mut all = vec!["commit", "-s", scope, "--title", &title, "--body", "Why."];
+            if *scope != "a" {
+                all.extend(["--bookmark", "topic"]);
+            }
+            rung(&fx.work, &all).unwrap_or_else(|e| panic!("{mix:?} at {n}: {e}"));
+        }
+        let made = |repo: &Path| {
+            let cids = jj::cids_of(repo, "main@origin..@-").expect("commits");
+            let chids = cids.iter().map(|c| jj::chid_of(repo, c).expect("a change"));
+            chids.collect()
+        };
+        (made(&fx.work), made(&fx.bot))
+    }
+
+    /// The changes each of `commits` names, by its place in `others`.
+    fn links(repo: &Path, commits: &[String], others: &[String]) -> Vec<Vec<usize>> {
+        let named = |c: &String| {
+            let ochids = crate::desc_helpers::extract_ochids(&description(repo, c));
+            let place = |o: &String| others.iter().position(|x| x == o);
+            ochids
+                .iter()
+                .map(|o| place(o).expect("one made here"))
+                .collect()
+        };
+        commits.iter().map(named).collect()
+    }
+
+    /// `check desc` over what is not on `origin`, both sides.
+    fn check_links(fx: &Fixture) -> Result<(), String> {
+        let check = crate::check::desc::CheckDescParams {
+            revision: "main@origin..@-".to_string(),
+            limit: None,
+            repos: vec![
+                ("work".to_string(), fx.work.clone()),
+                ("agent".to_string(), fx.bot.clone()),
+            ],
+            other_repo: None,
+            id_len: crate::desc_helpers::DEFAULT_ID_LEN,
+        };
+        crate::check::desc::check_desc(&test_ctx(), &check).map_err(|e| e.to_string())
+    }
+
+    /// Any mix of `-s w`, `-s a`, and `-s b` is linked both ways, with no
+    /// option: 1:1, N:1, 1:M, and N:M. Each list is the places of the
+    /// commits named on the other side.
+    #[test]
+    fn rung_commit_links_every_shape() {
+        type Links<'a> = &'a [&'a [usize]];
+        let shapes: [(&str, &[&str], Links, Links); 5] = [
+            ("1-1", &["b", "b"], &[&[0], &[1]], &[&[0], &[1]]),
+            ("n-1", &["w", "w", "a"], &[&[0], &[0]], &[&[0, 1]]),
+            ("n-1-b", &["w", "b"], &[&[0], &[0]], &[&[0, 1]]),
+            ("1-m", &["a", "a", "b"], &[&[0, 1, 2]], &[&[0], &[0], &[0]]),
+            (
+                "n-m",
+                &["a", "w", "w", "a"],
+                &[&[0, 1], &[1]],
+                &[&[0], &[0, 1]],
+            ),
+        ];
+        for (tag, mix, work_names, agent_names) in shapes {
+            let fx = Fixture::new(&format!("links-{tag}"));
+            let (work, agent) = mixed(&fx, mix);
+            assert_eq!(links(&fx.work, &work, &agent), work_names, "{tag}: work");
+            assert_eq!(links(&fx.bot, &agent, &work), agent_names, "{tag}: agent");
+            check_links(&fx).unwrap_or_else(|e| panic!("{tag}: {e}"));
+        }
+    }
+
+    /// `-s a` in a cycle is no rung: it takes its own title, the ladder is
+    /// as it was, and it goes onto the agent `main`. A `--bookmark` or a
+    /// `--land` is refused, and so is no text with no terminal.
+    #[test]
+    fn an_agent_commit_in_a_cycle_is_no_rung() {
+        let fx = planned("agent-alone");
+        run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the opening");
+        rung(&fx.work, &["next"]).expect("started");
+        let ladder = ladder_lines(&fx.work);
+        fs::write(fx.bot.join("j.jsonl"), "{}\n").expect("write");
+        let text = [
+            "commit",
+            "-s",
+            "a",
+            "--title",
+            "docs: so far",
+            "--body",
+            "Why.",
+        ];
+        let err = rung(&fx.work, &[&text[..], &["--bookmark", "x"]].concat()).unwrap_err();
+        assert!(err.contains("no --bookmark"), "{err}");
+        let err = rung(&fx.work, &text[..3]).unwrap_err();
+        assert!(err.contains("give --title and --body"), "{err}");
+        rung(&fx.work, &text).expect("the agent half alone");
+        assert_eq!(title_of(&fx.bot, "main"), "docs: so far");
+        assert_eq!(ladder_lines(&fx.work), ladder);
+
+        fs::write(fx.work.join("work.txt"), "work\n").expect("write");
+        rung(&fx.work, &["commit", "-s", "b", "--body", "Why."]).expect("the rung");
+        let named = crate::desc_helpers::extract_ochids(&description(&fx.work, "@-"));
+        assert_eq!(named.len(), 2, "both agent commits: {named:?}");
+        check_links(&fx).expect("linked both ways");
+    }
+
+    /// A squash folds the work `@` away, and an agent commit that names it
+    /// then names the commit it is folded into: a rung's, and the one that
+    /// `cycle close --squash` makes.
+    #[test]
+    fn a_squash_keeps_an_agent_commits_link() {
+        let fx = planned("agent-alone-squash");
+        run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the opening");
+        rung(&fx.work, &["next"]).expect("started");
+        fs::write(fx.work.join("work.txt"), "work\n").expect("write");
+        rung(&fx.work, &["commit", "-s", "b", "--body", "Why."]).expect("the rung");
+        let reviewed = jj::chid_of(&fx.work, "@-").expect("a change");
+        for n in ["1", "2"] {
+            fs::write(fx.work.join("work.txt"), n).expect("a fix");
+            fs::write(fx.bot.join(n), n).expect("the journal");
+            rung(
+                &fx.work,
+                &["commit", "-s", "a", "--title", "docs: x", "--body", "y"],
+            )
+            .expect("mid-review");
+            if n == "1" {
+                rung(&fx.work, &["squash", "-s", "w"]).expect("folded");
+                assert_eq!(jj::chid_of(&fx.work, "@-").expect("a change"), reviewed);
+                check_links(&fx).expect("re-pointed by the fold");
+            }
+        }
+        run(&fx.work, &["close", "--squash", "--body", "All of it."]).expect("one commit");
+        check_links(&fx).expect("re-pointed by the close");
+        let named = crate::desc_helpers::extract_ochids(&description(&fx.work, "@-"));
+        assert_eq!(named.len(), 4, "every agent commit: {named:?}");
+    }
+
     /// `rung commit -s p` leaves what `jj commit` would: the description
     /// alone, no bookmark moved, and the other repo of a dual workspace as
     /// it was. A subdirectory finds its repo, and what needs a bookmark is

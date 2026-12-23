@@ -36,7 +36,7 @@ use clap::Args;
 use log::{debug, info, warn};
 
 use crate::context::Context;
-use crate::desc_helpers::{read_bodies, repo_url_for, with_trailer, with_trailers};
+use crate::desc_helpers::{Trailers, read_bodies, repo_url_for, with_trailers};
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::SCOPE_DEFAULT;
@@ -354,6 +354,7 @@ fn squash_pair(
         return Ok(());
     }
 
+    let folded = jj::chid_of(&pair.work, "@")?;
     let snapshots = Snapshots::take(pair)?;
     let result = (|| -> Result<(), Box<dyn std::error::Error>> {
         if work_squash {
@@ -378,10 +379,17 @@ fn squash_pair(
             && agent == AgentStep::Squash
         {
             info!("squash agent: re-describe @-, its trailer kept");
-            ctx.session(&pair.agent)?.describe(
-                "@-",
-                &with_trailer(text, repo_url_for(&pair.work)?, &work.chid),
-            )?;
+            // Every trailer it carries, since it may cover several work
+            // commits.
+            let mut trailers = Trailers::of(&jj::desc_of(&pair.agent, "@-")?);
+            if trailers.orepo.is_none() {
+                trailers.orepo = repo_url_for(&pair.work)?;
+            }
+            ctx.session(&pair.agent)?
+                .describe("@-", &with_trailers(text, &trailers))?;
+        }
+        if work_squash {
+            crate::pair::follow_fold(ctx, pair, &folded, &work.chid, "squash")?;
         }
         Ok(())
     })();

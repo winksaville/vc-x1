@@ -121,7 +121,8 @@ match no rung, and the cycle then could not close until each had its heading.
 - The last rung can be dropped for an earlier v0.3.4 proposal, since nothing else needs it.
 - The rungs before **feat: vc-x1 commit is retired** are made without a stop for review.
   - The user's permission covers their commits and their draft pushes.
-  - It does not cover a forced push, the retirement and the rungs after it, the closing, or the Land.
+  - It does not cover a forced push, the retirement and the rungs after it, the closing, or the
+    Land.
 
 #### Rungs
 
@@ -167,8 +168,8 @@ and no bookmark moved.
 - `-R`, or the current directory, says which repo. A subdirectory finds its repo.
 - `--push` and `--land` need a bookmark, so they are refused without `--bookmark`. `--land` is
   refused on a side of a dual workspace, since what lands there is a pair.
-- During a cycle, a side's `-s p` commit is not a rung. It is for a local save, so it is made, with a
-  warning to squash it into a rung before the cycle closes.
+- During a cycle, a side's `-s p` commit is not a rung. It is for a local save, so it is made,
+  with a warning to squash it into a rung before the cycle closes.
 - Two checks that `jj commit` does not have are kept: an empty `@` is refused, and so is a version
   that is not bumped when the config asks for it, which `--same-version` allows.
 - In a plain repo with no cycle, a run of commits on one bookmark now needs `--bookmark` each time.
@@ -178,6 +179,18 @@ and no bookmark moved.
 `rung commit` has no `-s a`, and `commit -s a` links nothing by itself. `rung commit` takes `-s a`,
 and each scope links to the commits of the other repo that wait for it, so any mix of `-s w`,
 `-s a`, and `-s b` is linked both ways.
+
+- A work commit names the agent `@` last. The commands that ask where its partner stands read the
+  last `ochid:`, so they needed no change for that.
+- A squash folds the work `@` away, and an `-s a` commit may name that `@`. So `rung squash` and
+  `cycle close --squash` re-point the agent commit to the commit that `@` is folded into.
+  - `rung squash` leaves a pushed agent commit as it is, with a warning, since a rewrite would force
+    a push.
+- Two faults in squash showed up, and each lost a link:
+  - An `-s a` commit on the agent `@-` was taken for the partner while the agent `@` was still
+    waiting, so a squash would have folded away the change that the work commit names.
+  - `squash --title` gave an agent commit that covers several work commits one `ochid:` alone. It
+    keeps them all now.
 
 ##### feat: rung commit takes -r SCOPE=REVSET
 

@@ -525,8 +525,8 @@ pub(crate) enum Commands {
         makes its commits by this command's code.\n\n\
         -s, `b` in a dual workspace and `p` elsewhere by default: `b` makes\n\
         both commits now, `w` the work half with\n\
-        the agent half left to push, `a` the agent repo alone, unpaired, with\n\
-        no trailer, and `p` a plain repo with no trailer. -R is optional and\n\
+        the agent half left to push, `a` the agent repo alone, naming each\n\
+        work commit that waits for it, else the work @, and `p` a plain repo with no trailer. -R is optional and\n\
         says where. Each --body is a paragraph, or @PATH to read one from\n\
         a file, and the body is wrapped at 75 columns.\n\n\
         With no --title and no --body your editor, the one `jj desc` opens,\n\

@@ -2469,9 +2469,8 @@ is required: `b` makes both commits now, `w` makes the work commit now, its trai
 the agent `@` all the same, and leaves the agent half to `commit -s a --covers` or the next `-s b`
 commit, whose agent commit names every mutable work commit below that names its agent `@`, oldest
 first, and its own last, `a` commits the
-agent repo alone, unpaired, with no trailer, a fix-up that belongs to no rung, and `p` commits a
-plain repo. An agent `@` that is a work commit's pending partner is
-committed with a warning, its change id kept, so the work commit's trailer still resolves.
+agent repo alone, naming each `-s w` commit that waits for it, or the work `@` when none does, whose
+commit then names it back, and `p` commits a plain repo.
 
 `-s a --covers <REVSET>` makes the agent commit that a cycle's rungs share: one `ochid:` per work
 commit the revset names, oldest first, the revset taken as written in the work repo with no base
@@ -2534,7 +2533,8 @@ publishes in one invocation.
 - `vc-x1 rung stop`: leave it, the marker cleared and the edits kept.
 - `vc-x1 rung commit`: its review commit, the rung kept `(current)`. With no cycle in progress it
   makes a commit with no record, on a bookmark of its own. When it lacks a title or a body it opens
-  your editor to ask. `-s p` is `jj commit`: it commits the `@` of one repo, a side of a dual
+  your editor to ask. Any mix of `-s b`, `-s w`, and `-s a` is linked both ways, whatever the shape,
+  1:1, N:1, 1:M, or N:M, and an `-s a` commit is no rung. `-s p` is `jj commit`: it commits the `@` of one repo, a side of a dual
   workspace too, with no trailer and no bookmark moved unless `--bookmark` is given.
 - `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
 - `vc-x1 rung describe`: change any rung's title or body: its heading, every reference to it, and
