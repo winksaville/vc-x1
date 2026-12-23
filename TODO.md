@@ -53,8 +53,7 @@ match no rung, and the cycle then could not close until each had its heading.
   `cycle plan start`, and `commit`. It refuses with no terminal or in a dry run, offers the text,
   stops when the text is emptied, and keeps the file when the text is refused.
 - `rung commit --help` and `rung next --help` say how a rung goes from one command to the next.
-- `cycle close --squash` and `cycle squash` end with a line that says what they did, and with no
-  `--body` they open the editor.
+- `show` has a commit's title in its `Description:` as well as in its `Ids:`.
 - The agent-files, the README, the scripts, and the tests that name `commit` change with it.
 
 #### Acceptance check
@@ -119,7 +118,9 @@ match no rung, and the cycle then could not close until each had its heading.
   - `--local` only says the default aloud.
   - `--no-move` is what `-s p` does, and for a pair it makes a commit that no bookmark holds.
   - `--no-url-trailer` has no use in the scripts. `init` keeps its own.
-- The last rung can be dropped for an earlier v0.3.4 proposal, since nothing else needs it.
+- What `cycle squash` prints, and its editor, are a cycle of their own.
+  - They came with the entry that this cycle was made from, and nothing here depends on them.
+  - One subject for each cycle lets this one close and land soon.
 - The rungs before **feat: vc-x1 commit is retired** are made without a stop for review.
   - The user's permission covers their commits and their draft pushes.
   - It does not cover a forced push, the retirement and the rungs after it, the closing, or the
@@ -261,16 +262,13 @@ With nothing left that only `commit` does, it is refused, and the message names 
 - `lookup` skips a tool call that only quotes a commit body, and it knows `commit` but not
   `rung commit` or `cycle close`. It learns them, and keeps `commit` for the old sessions.
 
-##### feat: cycle squash says what it did
+##### fix: show has the title in Ids too
 
-`cycle close --squash` prints what it did first, and a dozen lines follow. In t1 a user missed
-it and was surprised by the result. It ends with a line such as `3 commits are now 1, 'feat: y'`,
-and so does `cycle squash`.
+**feat: show puts the title in Description** took the title off the `Ids:` line, and it is wanted in
+both places. `Ids:` is the commit on one line, in the form that `Parent:` and `Child:` have.
 
-##### feat: cycle squash opens an editor
-
-`cycle close --squash` and `cycle squash` are refused with no `--body`. They open the editor and
-offer the rungs' bodies.
+- The line of `@` was in bold, which nothing explained, and the codes for it went into a pipe or a
+  file too. It has an `@` before the ids now, as `list` marks it.
 
 ##### feat: rung commit replaces commit (closing)
 
@@ -338,10 +336,32 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
+### feat: bookmark list says each bookmark's standing and role
+
+`bookmark` can create, move, rename, and delete, but it cannot list. `jj bookmark list` does not
+say whether a push would add commits or be forced, or what a bookmark is to the cycle.
+
+- To see every bookmark and where it stands, the user runs `vc-x1 bookmark list`. Each line has
+  the bookmark's name, change id, standing against `origin`, role in the cycle, and commit title.
+  `-s b` lists both repos.
+- It comes before the v0.3.4 proposal. `bookmarks` is taken for `bookmark`, since a user typed that.
+- Its default scope: `b`, we think, since it only reads. The other `bookmark` verbs have `w`.
+- The detail is in `TODO.md` at commit `4e59832ad490`.
+
+### feat: cycle squash says what it did and asks for its text
+
+`cycle close --squash` prints what it did first, and a dozen lines follow, so a user missed it and
+was surprised by the result. With no `--body` it is refused, where `rung commit` asks in the editor.
+
+- `cycle close --squash` and `cycle squash` end with a line such as
+  `3 commits are now 1, 'feat: y'`.
+- With no `--body` they open the editor and offer the rungs' bodies. `Editor::for_command` and `ask`
+  in `src/editor.rs` do that for the other commands.
+
 ### refactor: the logger prints what it is given
 
-`vc-x1-dev show` misquotes a commit. A description that says `vc-x1 show` in backquotes is printed as
-`vc-x1-dev show`. The commit is right, and only the display is wrong.
+`vc-x1-dev show` misquotes a commit. A description that says `vc-x1 show` in backquotes is printed
+as `vc-x1-dev show`. The commit is right, and only the display is wrong.
 
 The logger does it. It puts the name of the program that runs into every backquoted `vc-x1` command,
 so a hint such as `vc-x1 push` names the right binary under `vc-x1-dev`. It cannot tell a hint from
@@ -357,18 +377,14 @@ text that is quoted.
 - About 90 lines in 44 files have such a command, tests among them.
 - The wrapping of long messages on stderr stays. It changes the layout and not the words.
 
-### feat: bookmark list says each bookmark's standing and role
+### fix: list and desc print no bold codes
 
-`bookmark` can create, move, rename, and delete, but it cannot list. `jj bookmark list` does not
-say whether a push would add commits or be forced, or what a bookmark is to the cycle.
+`vc-x1 list` and `vc-x1 desc` print the commit of `@` in bold, and the codes for it go into a pipe
+or a file too, where a script reads them as text.
 
-- To see every bookmark and where it stands, the user runs `vc-x1 bookmark list`. Each line has
-  the bookmark's name, change id, standing against `origin`, role in the cycle, and commit title.
-  `-s b` lists both repos.
-- It comes before the v0.3.4 proposal (wink, 2026-12-22). `bookmarks` is taken for `bookmark`, since
-  that is what wink typed.
-- Its default scope: `b`, we think, since it only reads. The other `bookmark` verbs have `w`.
-- The detail is in `TODO.md` at commit `4e59832ad490`.
+- `list` marks that commit with `@` already, so its bold goes.
+- `desc` has no mark, so it gets the `@` that `show` has.
+- The header between two repos, in `src/common.rs`, is bold too, and is looked at with them.
 
 ### chore(agent-files): propose v0.3.4
 
@@ -377,8 +393,8 @@ changes in a cycle of its own, **chore(agent-files): adopt v0.3.4**.
 
 - It starts when the cycles before it have landed on `main`: **feat: change any rung's
   description**, then **feat: cleanups before agent-files v0.3.4**, and then **feat: rung commit
-  replaces commit** and **feat: bookmark list says each bookmark's standing and role**. This is
-  wink's order of 2026-12-22, short so that the proposal is soon.
+  replaces commit**, **feat: bookmark list says each bookmark's standing and role**, and the entries
+  between that one and this. The list is short so that the proposal is soon.
 - Every entry below this one comes after the proposal. Three of them change an agent-file, so
   the proposed set goes without them:
   - `code.md` states the flag rule, and `cycle close --squash` still breaks it.
@@ -387,9 +403,8 @@ changes in a cycle of its own, **chore(agent-files): adopt v0.3.4**.
 - The number is not bumped, because `v0.3.4` was never proposed. The opening checks that no
   adopter took the set under that number.
 - Install release comes first, because the set names the `vc-x1` that holds these cycles.
-- Raise the minimum `vc-x1` the set names from 0.87.5 to 0.87.11, in `AGENTS.md` under Acquaint and
-  in `CONTRIBUTING.md`. The set names `rung describe` and `cycle plan start --title`, which 0.87.10
-  does not have. It also describes a cycle's two bookmarks, and a `vc-x1` older than 0.87.10 makes
+- Raise the minimum `vc-x1` the set names from 0.87.5 to 0.87.13, in `AGENTS.md` under Acquaint and
+  in `CONTRIBUTING.md`. The set names `rung commit -s a`, which 0.87.12 does not have. It also describes a cycle's two bookmarks, and a `vc-x1` older than 0.87.10 makes
   one of them and leaves the opening out of its count.
 - Each adopter also updates its config in the same visit. The proposal's message carries the
   steps.

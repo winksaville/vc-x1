@@ -12,9 +12,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 5 (done) [feat: rung commit takes -r SCOPE=REVSET](TODO.md#feat-rung-commit-takes--r-scoperevset)
 - 6 (done) [docs: rung help names the next command](TODO.md#docs-rung-help-names-the-next-command)
 - 7 (done) [feat: show puts the title in Description](TODO.md#feat-show-puts-the-title-in-description)
-- 8 (current) [feat: vc-x1 commit is retired](TODO.md#feat-vc-x1-commit-is-retired)
-- [feat: cycle squash says what it did](TODO.md#feat-cycle-squash-says-what-it-did)
-- [feat: cycle squash opens an editor](TODO.md#feat-cycle-squash-opens-an-editor)
+- 8 (done) [feat: vc-x1 commit is retired](TODO.md#feat-vc-x1-commit-is-retired)
+- 9 (current) [fix: show has the title in Ids too](TODO.md#fix-show-has-the-title-in-ids-too)
 - [feat: rung commit replaces commit (closing)](TODO.md#feat-rung-commit-replaces-commit-closing)
 
 ## The TOC

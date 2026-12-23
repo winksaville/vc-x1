@@ -1,7 +1,8 @@
 //! `show` subcommand: for each commit in a revision range, print
 //! author / committer / ids / parents / children / branches /
 //! follows / precedes / description, its title beside the label / a
-//! changed-files summary.
+//! changed-files summary. The ids line has the title too, as the parents'
+//! and the children's lines do, and an `@` first when the commit is `@`.
 //!
 //! - `ShowArgs`: the clap surface. It flattens
 //!   `options_flags::common_args::CommonArgs` plus a `-f`/`--files`
@@ -140,7 +141,7 @@ fn show_one_commit(
     workspace: &Workspace,
     repo: &Arc<ReadonlyRepo>,
     file_limit: FileLimit,
-    is_primary: bool,
+    is_at: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // Author
     let author = commit.author();
@@ -161,12 +162,10 @@ fn show_one_commit(
     );
 
     // Ids
-    let ids_line = ids_line(commit, &common::format_bookmarks_at(repo, commit.id()));
-    if is_primary {
-        info!("Ids:         {}", common::bold(&ids_line));
-    } else {
-        info!("Ids:         {ids_line}");
-    }
+    let bookmarks = common::format_bookmarks_at(repo, commit.id());
+    let ids_line = common::format_commit_short(commit, &bookmarks);
+    let mark = if is_at { "@ " } else { "" };
+    info!("Ids:         {mark}{ids_line}");
 
     // Parents
     let root_commit_id = repo.store().root_commit_id().clone();
@@ -303,16 +302,6 @@ fn format_timestamp(ts: &jj_lib::backend::Timestamp) -> String {
     dt.format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
-/// A commit's change id and commit id, 12 characters each, and the
-/// `bookmarks` on it. `Branches:` has every bookmark that reaches it, and
-/// `Description:` has its title.
-fn ids_line(commit: &Commit, bookmarks: &str) -> String {
-    let commit_id: String = commit.id().hex().chars().take(12).collect();
-    format!("{} {commit_id} {bookmarks}", common::format_chid(commit))
-        .trim_end()
-        .to_string()
-}
-
 /// The lines of a commit's description `desc`: the label with the title
 /// beside it, and then the body, indented. A description with no title has
 /// the label alone, and one with no body has no line after it.
@@ -441,30 +430,6 @@ mod tests {
         ] {
             assert_eq!(super::description_lines(desc), lines);
         }
-    }
-
-    /// `Ids:` has the change id, the commit id, and the bookmarks on the
-    /// commit, and no title.
-    #[test]
-    fn the_ids_line_has_no_title() {
-        let fx = crate::test_helpers::Fixture::new("show-ids");
-        let (_, repo) = crate::common::load_repo(&fx.work).expect("loads");
-        let id = crate::jj::cid_of(&fx.work, "@-").expect("a commit");
-        let id = jj_lib::backend::CommitId::try_from_hex(&id).expect("an id");
-        let commit = jj_lib::repo::Repo::store(&*repo)
-            .get_commit(&id)
-            .expect("a commit");
-        let ids = [
-            crate::jj::chid_of(&fx.work, "@-").expect("a change"),
-            crate::jj::cid_short_of(&fx.work, "@-").expect("an id"),
-        ];
-        assert_eq!(super::ids_line(&commit, ""), ids.join(" "));
-        let on = crate::common::format_bookmarks_at(&repo, commit.id());
-        assert_eq!(on, "main");
-        assert_eq!(
-            super::ids_line(&commit, &on),
-            format!("{} main", ids.join(" "))
-        );
     }
 
     #[test]
