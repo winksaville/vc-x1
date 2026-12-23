@@ -1,7 +1,7 @@
 //! The pair: a dual workspace's two repos as the commands that act
 //! on both see them, and the two-repo moves those commands share.
 //!
-//! `commit`, `push`, and `squash` resolve the same two paths from
+//! `rung commit`, `push`, and `squash` resolve the same two paths from
 //! `-s` and `-R`, whatever side the scope names, since a half still
 //! needs the other repo to find or name its partner, take the same
 //! `jj op` snapshots before their mutation window and restore both
@@ -90,15 +90,15 @@ pub fn work_commit(pair: &Pair) -> Result<Option<WorkCommit>, Box<dyn std::error
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Partner {
     /// The agent `@-` names the work commit, the pair made at once
-    /// (`commit -s b`): the journal in `@` folds into it. Its id.
+    /// (`rung commit -s b`): the journal in `@` folds into it. Its id.
     Committed(String),
     /// The agent `@-` names the work commit and is already published,
     /// so the journal in `@` stays out, since a fold would rewrite a
     /// published commit, and rides the next agent commit. Its id.
     Published(String),
-    /// The agent `@` is the change the work commit names (`commit
-    /// -s w`): the journal is the partner, still `@`, which
-    /// `commit -s a --covers` or a Land commits. Its id.
+    /// The agent `@` is the change the work commit names (`rung
+    /// commit -s w`): the journal is the partner, still `@`, which
+    /// `rung commit -s a` or a Land commits. Its id.
     Pending(String),
     /// Neither: the agent repo changed since the commit, so the work
     /// commit names a change that is no longer the partner.
@@ -213,7 +213,7 @@ pub fn follow_fold(
 
 /// The bookmark the cycle protocol keeps the agent-repo's history on.
 /// A cycle's commands name it, as they name the cycle's bookmark in the
-/// work-repo, and a plain `commit` takes the nearest in either repo.
+/// work-repo, and a commit outside a cycle takes the nearest in either repo.
 pub const AGENT_BOOKMARK: &str = "main";
 
 /// Where a cycle's push puts the agent `main` before it is sent, so

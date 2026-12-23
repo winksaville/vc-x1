@@ -76,8 +76,8 @@
 #
 # 9. The user's editor (src/editor.rs): `rung describe` with neither
 #    `--title` nor `--body` opens it on both, as `jj desc` does, and
-#    `cycle plan start`, `commit`, and `rung commit` ask in it for the
-#    text they lack.
+#    `cycle plan start` and `rung commit` ask in it for the text they
+#    lack.
 #    Running the user's own program is that form's whole job. Opened 2026-12-21 (wink) by
 #    "feat: change any rung's description".
 #

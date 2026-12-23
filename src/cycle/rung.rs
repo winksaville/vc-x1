@@ -30,7 +30,7 @@
 //! when bare: made when absent, moved forward when behind `@-`, asked
 //! about when sideways or ahead, `--yes` answering, and never a target.
 //!
-//! `commit -s p` is `jj commit`: it commits the `@` of one repo, a side of
+//! `rung commit -s p` is `jj commit`: it commits the `@` of one repo, a side of
 //! a dual workspace too, with no trailer, and moves no bookmark unless
 //! `--bookmark` is given. A cycle in a plain repo is the exception. Its
 //! commits are rungs as any cycle's are.

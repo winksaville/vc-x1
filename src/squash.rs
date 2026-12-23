@@ -1,5 +1,5 @@
 //! The `squash` subcommand: continue a rung by squashing the working
-//! copies into the pair `commit` made, before it is pushed.
+//! copies into the pair `rung commit` made, before it is pushed.
 //!
 //! A review's fix is edited in the work `@` and squashed into the work
 //! commit, and the journal the review wrote is squashed into the agent
@@ -10,9 +10,9 @@
 //! - `-s b` squashes both sides, `-s w` the work side, `-s a` the agent
 //!   side, and `-s p` a plain repo's `@` into its `@-`.
 //! - The agent side goes by where the partner stands: committed
-//!   (`commit -s b`), so the journal squashes into it; pending (`commit
-//!   -s w`), so the journal already is the partner, which `commit -s a
-//!   --covers` or a Land commits; or changed since the commit. Only
+//!   (`rung commit -s b`), so the journal squashes into it; pending (`commit
+//!   -s w`), so the journal already is the partner, which `rung commit
+//!   -s a` or a Land commits; or changed since the commit. Only
 //!   the first has anything to squash.
 //! - A published side is a draft or history. A draft, a commit jj
 //!   counts mutable, a cycle's bookmark pushed for a backup among them,
@@ -310,7 +310,7 @@ fn squash_pair(
     let Some(work) = work_commit(pair)? else {
         return Err(
             "squash: the work repo's @- carries no `ochid:` trailer, so it is not a \
-                    pair's commit. Make the pair with `vc-x1 commit` first"
+                    pair's commit. `vc-x1 rung commit -r @-` makes it one"
                 .into(),
         );
     };
@@ -450,7 +450,7 @@ fn agent_step(
         Partner::Pending(agent_at) => {
             info!(
                 "squash agent: the agent @ {agent_at} is the pending partner, \
-                 which `commit -s a --covers` or a Land commits"
+                 which `rung commit -s a` or a Land commits"
             );
             (AgentStep::Leave, None)
         }
@@ -551,11 +551,6 @@ mod tests {
 
     /// Make a pair the way a rung does, `-s b` or `-s w`.
     fn make_pair(fx: &Fixture, agent_now: bool) {
-        make_pair_with(fx, agent_now, false);
-    }
-
-    /// [`make_pair`], with `no_url_trailer` saying it has no links.
-    fn make_pair_with(fx: &Fixture, agent_now: bool, no_url_trailer: bool) {
         fs::write(fx.work.join("rung.txt"), "work\n").expect("write");
         fs::write(fx.bot.join("session.jsonl"), "{\"line\":1}\n").expect("write");
         let params = CommitParams {
@@ -576,7 +571,6 @@ mod tests {
             land_follows: false,
             forced: crate::common::ForcedPush::Refuse,
             agent_bookmark: None,
-            no_url_trailer,
         };
         commit(&mut test_ctx(), &params).expect("the pair is made");
     }
@@ -618,7 +612,7 @@ mod tests {
     #[test]
     fn both_squashes_each_side_into_its_commit() {
         let fx = Fixture::new("squash-both");
-        make_pair_with(&fx, true, true);
+        make_pair(&fx, true);
         let (work_id, agent_id) = (chid(&fx.work, "@-"), chid(&fx.bot, "@-"));
         let (work_desc, agent_desc) = (description(&fx.work, "@-"), description(&fx.bot, "@-"));
         fs::write(fx.work.join("fix.txt"), "a review fix\n").expect("write");
@@ -698,7 +692,7 @@ mod tests {
     #[test]
     fn a_new_description_keeps_the_trailers() {
         let fx = Fixture::new("squash-describe");
-        make_pair_with(&fx, true, true);
+        make_pair(&fx, true);
         let (work_id, agent_id) = (chid(&fx.work, "@-"), chid(&fx.bot, "@-"));
 
         run(

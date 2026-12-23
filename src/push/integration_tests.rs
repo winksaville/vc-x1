@@ -61,8 +61,8 @@ fn test_params() -> PushParams {
     }
 }
 
-/// Make a rung's pair in the fixture the way `commit` does: a work
-/// file and a session line, then `commit -s b` (`agent_now`) or
+/// Make a rung's pair in the fixture the way `rung commit` does: a work
+/// file and a session line, then `rung commit -s b` (`agent_now`) or
 /// `-s w`, each commit advancing its repo's nearest bookmark. Returns
 /// the work and agent `@` change ids read before the commit, which the
 /// commits keep.
@@ -99,7 +99,6 @@ fn make_pair_with(
         land_follows: false,
         forced: crate::common::ForcedPush::Refuse,
         agent_bookmark: None,
-        no_url_trailer: false,
     };
     commit(&mut test_ctx(), &params).expect("the pair is made");
     (work_at, agent_at)
@@ -151,8 +150,8 @@ fn push_changes_no_commit() {
     assert_eq!(desc_first_line(&fx.work, "main"), "feat: a rung");
 }
 
-/// A work commit whose agent commit is not made yet, `commit -s w`, is
-/// refused by a push of both repos, naming `commit -s a --covers`, and
+/// A work commit whose agent commit is not made yet, `rung commit -s w`, is
+/// refused by a push of both repos, naming `rung commit -s a`, and
 /// nothing is sent. A push of the work-repo alone has no links to
 /// check, and sends it.
 #[test]
@@ -165,7 +164,7 @@ fn push_of_both_refuses_a_work_commit_with_no_agent_commit() {
         .expect_err("the link is broken")
         .to_string();
     assert!(err.contains("would leave a link broken"), "{err}");
-    assert!(err.contains("`vc-x1 commit -s a --covers"), "{err}");
+    assert!(err.contains("`vc-x1 rung commit -s a`"), "{err}");
     assert_eq!(cid(&fx.work, "main@origin"), work_origin, "nothing is sent");
     assert_eq!(cid(&fx.bot, "main@origin"), agent_origin, "nothing is sent");
     assert!(
@@ -191,7 +190,7 @@ fn push_of_both_refuses_an_agent_commit_its_bookmark_does_not_reach() {
     let fx = Fixture::new("push-links-unreached");
     let (_, agent_at) = make_pair_with(&fx, "feat: unplaced", true, crate::commit::Advance::Off);
     jj_ok(&fx.work, &["bookmark", "set", "main", "-r", "@-"]);
-    assert_ne!(chid(&fx.bot, "main"), agent_at, "--no-move moved none");
+    assert_ne!(chid(&fx.bot, "main"), agent_at, "Off moved none");
 
     let names = |n: &str| vec![n.to_string()];
     let err = check_links(&pair(&fx), &names("main"), &names("main"), "push", None)
@@ -792,7 +791,6 @@ fn push_por_sends_the_bookmark() {
         land_follows: false,
         forced: crate::common::ForcedPush::Refuse,
         agent_bookmark: None,
-        no_url_trailer: false,
     };
     commit(&mut test_ctx(), &params).expect("plain commit");
     fs::write(fx.work.join("next.txt"), "the next rung").expect("write");

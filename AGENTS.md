@@ -481,11 +481,10 @@ published only by a push ([why](agent-data/rationale.md#committing-vs-pushing)).
   when sideways or ahead, `--yes` answering, and never a target, `main` among them.
 - `vc-x1 rung squash` continues a rung under review, folding the working copies into its review
   commit after checking `@-` is it, and `vc-x1 squash` is the same fold unchecked, for a commit
-  outside a cycle. `squash --title --body` is the sanctioned re-describe of `@-`. `vc-x1 commit` is the plain commit of a pair, for work outside a
-  cycle, and `commit -r REV --title --body` describes a commit made by hand.
+  outside a cycle. `squash --title --body` is the sanctioned re-describe of `@-`.
 - A bare `jj commit` is asked for by name and is for local saves and [local ladder](#local-ladders)
   intermediates, which collapse before the rung commits. What the commands do is in
-  [vc-x1 commit and push][vpush].
+  [vc-x1 rung commit and push][vpush].
 
 #### A cycle is pushed by default
 
@@ -503,18 +502,16 @@ taking its own approval ([why](agent-data/rationale.md#a-cycle-is-pushed-by-defa
 - A pushed rung rewritten, by `vc-x1 squash` or `cycle close --squash`, makes the next draft push a
   forced one, asked about and answered by the user, as the routine `squash-push -s a` after a
   session rewrites the agent's `main`.
-- Any mix of work and agent commits is valid. `rung commit -s b` makes a 1:1 pair, `rung commit -s
-  w` rungs then `commit -s a --covers <REVSET>`, the next `-s b` commit, or the Land make N:1, the
-  `-s b` commit's agent commit naming each work commit below that names it, and several agent
-  commits naming one work commit make 1:M, as `cycle close --squash` leaves a squashed ladder. The
-  rule is the links: a work commit's `ochid:` names each agent change it pairs with, an agent
+- Any mix of work and agent commits is valid, 1:1, N:1, 1:M, or N:M, and vc-x1 makes the links.
+  `rung commit --help` says how each scope links, and how `-r` lets the user choose.
+- The rule is the links: a work commit's `ochid:` names each agent change it pairs with, an agent
   commit's names each work commit it covers, each below an `orepo:` naming the other repo, and a
   squash folds into a commit an `ochid:` names, never that commit away, since jj keeps the change id
   of the commit squashed into
   ([Cross-repo linking](agent-data/jj.md#cross-repo-linking-ochid-trailers)).
 - A local cycle is draft-pushed by `push -s b <bookmark>`, for a backup, a move between machines,
-  or someone else to see it, and `-s w` rungs first get their agent commit, `commit -s a --covers
-  <REVSET>`.
+  or someone else to see it, and `-s w` rungs first get their agent commit,
+  `rung commit -s a`.
 - The Land commits the agent `@` first, one `ochid:` per work commit it has not yet covered, none
   when every rung is a pair or a `-s b` commit followed the `-s w` rungs, the agent `main` then
   moved to the tip's partner, and the trailers landed as made.
@@ -556,7 +553,7 @@ bookmark moves are `cycle land`'s and `bookmark delete`'s.
   a bare `vc-x1 push` with `--yes`, which answers a list the user never saw. `push --dry-run` shows
   that list.
 - A push that would be forced, a published commit rewritten, is asked about by `push`,
-  `squash-push`, and a stage's draft push, and refused by a Land's and by `commit`, and the `--yes`
+  `squash-push`, and a stage's draft push, and refused by a Land's, and the `--yes`
   flag answers, so the agent passes it only for a forced push the user approved, a commit's
   approval not covering it.
 - Validation ran, and passed, after the last edit.
@@ -581,7 +578,7 @@ item's tail ([why](agent-data/rationale.md#at-rest)):
 [Acquaint](#acquaint) says, since a session writes its last lines after the agent's last command:
 they go into the next agent commit, or the user's squash-push folds them after the session. A
 late work-repo tweak after a push is a remote rewrite and takes approval like any push
-([vc-x1 commit and push][vpush]).
+([vc-x1 rung commit and push][vpush]).
 
 ### Close-out
 
@@ -644,7 +641,7 @@ validate fast ([Local ladders](agent-data/jj.md#local-ladders),
 [cdd]: agent-data/prose.md#commit-titles-and-descriptions
 [llb]: agent-data/jj.md#long-lived-bookmarks-merge-only-by-default-deletable-once-merged
 [snn]: agent-data/prose.md#steps-are-named-not-numbered
-[vpush]: agent-data/jj.md#vc-x1-commit-and-push-what-they-do-and-do-not-do
+[vpush]: agent-data/jj.md#vc-x1-rung-commit-and-push-what-they-do-and-do-not-do
 
 ## Working practices
 

@@ -403,7 +403,7 @@ echo "--- agent repo"
 src_name=$(basename "$src")
 cat <<EOF
 Review both diffs, then commit, for example:
-  vc-x1 commit -s b -R $ws --title "chore: apply $src_name's rules" \\
+  vc-x1 rung commit -s b -R $ws --bookmark --title "chore: apply $src_name's rules" \\
     --body "A bare workspace has no rules to work by.
 
 Solution: $src_name's agent-files and agent files, from $src_name at $src_at and its agent repo at $agent_at."

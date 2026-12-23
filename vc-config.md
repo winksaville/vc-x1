@@ -461,7 +461,7 @@ default = true
 ## version.file
 
 The file that holds the project's version, relative to the config file's directory, for the check
-`vc-x1 commit` and `vc-x1 cycle` make of a work commit: one that changes no line of this file
+`vc-x1 rung` and `vc-x1 cycle` make of a work commit: one that changes no line of this file
 starting with `version.pattern` is refused, and `--same-version` commits it as it is. The tool
 reads the line and never writes it, the version and its bump being the project's, which
 `version.bump` names. Both keys or
@@ -473,7 +473,7 @@ artifact's.
 homes = ["workspace-code"]
 kind = "str"
 doc = "The file holding the version, whose change a work commit is checked for"
-used-by = "vc-x1 commit, vc-x1 rung commit, vc-x1 cycle close"
+used-by = "vc-x1 rung commit, vc-x1 cycle close"
 example = "Cargo.toml"
 ```
 
@@ -487,7 +487,7 @@ holds the text, a dependency's own `version = ` inside a table, is not taken for
 homes = ["workspace-code"]
 kind = "str"
 doc = "What the version's line starts with, in `version.file`"
-used-by = "vc-x1 commit, vc-x1 rung commit, vc-x1 cycle close"
+used-by = "vc-x1 rung commit, vc-x1 cycle close"
 example = "version = "
 ```
 

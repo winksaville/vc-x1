@@ -224,8 +224,8 @@ impl Editor {
             .map(|a| a.replace("$path", &path).replace("$line", "1"))
             .collect();
         // Register entry 9 (clippy.toml): the user's editor, which
-        // `rung describe`, `cycle plan start`, `rung commit`, and `commit`
-        // open. Its whole job is to be run by us.
+        // `rung describe`, `cycle plan start`, and `rung commit` open.
+        // Its whole job is to be run by us.
         #[allow(clippy::disallowed_methods)]
         let mut command = std::process::Command::new(&self.words[0]);
         command.args(args).envs(self.env.iter().cloned());

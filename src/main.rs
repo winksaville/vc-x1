@@ -507,50 +507,22 @@ pub(crate) enum Commands {
     )]
     Push(push::PushArgs),
 
-    /// Commit the working copies as a rung's pair, with -s and a title and body
-    #[command(long_about = "\
-        Commit the working copies as a rung's pair, one commit per repo of a\n\
-        dual workspace, each stamped with the other's change id, and with\n\
-        --push publish it in the same invocation, as `vc-x1 push` would.\n\n\
-        The diff and the description are reviewed before the commit, so the\n\
-        push publishes what was reviewed. It stays on the machine unless\n\
-        --push asks, for a look at it by `vc-x1 show -s b -r @-` before\n\
-        `vc-x1 push`. --local says so outright.\n\n\
-        -r REV is the commit the description is for: `@` by default,\n\
-        committed as the working copy, else `@-` or any draft below it,\n\
-        described in place with no new commit and its trailer stamped, so a\n\
-        commit made by hand becomes a rung's. A draft below `@-` is kept\n\
-        local, since push publishes `@-`.\n\n\
-        A cycle's opening, rungs, closing, and Land are `vc-x1 cycle`'s, which\n\
-        makes its commits by this command's code.\n\n\
-        -s, `b` in a dual workspace and `p` elsewhere by default: `b` makes\n\
-        both commits now, `w` the work half with\n\
-        the agent half left to push, `a` the agent repo alone, naming each\n\
-        work commit that waits for it, else the work @, and `p` a plain repo with no trailer. -R is optional and\n\
-        says where. Each --body is a paragraph, or @PATH to read one from\n\
-        a file, and the body is wrapped at 75 columns.\n\n\
-        With no --title and no --body your editor, the one `jj desc` opens,\n\
-        asks for both, the description the commit has offered. Saving the\n\
-        text commits, changed or not, and an empty text commits nothing.\n\n\
-        With `[version] file` and `pattern` in the config, a work commit that\n\
-        changes no line of the file starting with the pattern is refused, a\n\
-        rung bumping the version, and --same-version commits it as it is.\n\n\
-        -s a --covers REVSET makes the agent commit a cycle's rungs share:\n\
-        one `ochid:` per work commit REVSET names, oldest first, the revset\n\
-        taken as written, no base assumed, and each must name the agent @.")]
-    Commit(commit::CommitArgs),
+    /// Retired: `commit`, now `rung commit`, refused naming it
+    #[command(hide = true)]
+    Commit(check::RetiredArgs),
 
     /// Fold the working copies into the pair before it is pushed, with -s
     #[command(long_about = "\
-        Continue a rung: fold the working copies into the pair `commit`\n\
+        Continue a rung: fold the working copies into the pair\n\
+        `rung commit`\n\
         made. A review's fix in the work @ folds into\n\
         the work commit, and the journal into the agent commit, each\n\
         keeping its change id, so both trailers stay right.\n\n\
         -s, `b` in a dual workspace and `p` elsewhere by default: `b` both\n\
         sides, `w` the work side, `a` the agent side, `p` a plain repo's @\n\
         into its @-.\n\n\
-        A pending partner, made by `commit -s w`, has nothing to squash:\n\
-        the journal already is the partner, which `commit -s a --covers`\n\
+        A pending partner, made by `rung commit -s w`, has nothing to squash:\n\
+        the journal already is the partner, which `rung commit -s a`\n\
         or a Land commits. A published partner keeps its journal in @ for\n\
         the next agent commit, since a squash would rewrite it.\n\n\
         A draft, a published commit jj counts mutable, a cycle's bookmark\n\
@@ -728,6 +700,15 @@ fn retired(fixit: String) -> ExitCode {
 /// completions` suggests.
 fn retired_task(old: &str, task: &str) -> String {
     format!("Retired `vc-x1 {old}`: use `cargo xtask {task}` or `cx {task}` instead")
+}
+
+/// The fix-it for the retired `commit`: `rung commit` does all it did, in
+/// a cycle and without one.
+fn retired_commit() -> String {
+    "Retired `vc-x1 commit`: use `vc-x1 rung commit` instead. In a cycle it commits the current \
+     rung, and with no cycle it takes --title and --body, or asks in your editor. `vc-x1 rung \
+     commit --help` has every form"
+        .to_string()
 }
 
 /// What `-V` asks for, counted `n` times: the banner, or from `-VV`
@@ -936,7 +917,7 @@ fn run() -> ExitCode {
         Commands::SquashPush(args) => args.dispatch(&mut ctx),
         Commands::Config(args) => args.dispatch(&mut ctx),
         Commands::Push(args) => args.dispatch(&mut ctx),
-        Commands::Commit(args) => args.dispatch(&mut ctx),
+        Commands::Commit(_) => retired(retired_commit()),
         Commands::Squash(args) => args.dispatch(&mut ctx),
         Commands::Merge(args) => args.dispatch(&mut ctx),
         Commands::Bookmark(args) => args.dispatch(&mut ctx),
@@ -1143,6 +1124,26 @@ mod tests {
                 "{old}is hidden: {help}"
             );
         }
+    }
+
+    /// `commit` is retired: any arguments it took still parse, so each is
+    /// refused naming `rung commit`, and the help does not list it.
+    #[test]
+    fn commit_is_retired() {
+        for more in [
+            &[][..],
+            &["-s", "b", "--title", "t", "--body", "b"],
+            &["-s", "a", "--covers", "main..@-"],
+            &["-r", "@-", "--no-move", "--help"],
+        ] {
+            let cli = Cli::try_parse_from([&["vc-x1", "commit"], more].concat());
+            let cli = cli.unwrap_or_else(|e| panic!("{more:?}: {e}"));
+            assert!(matches!(cli.command, Some(Commands::Commit(_))), "{more:?}");
+        }
+        assert!(retired_commit().contains("use `vc-x1 rung commit` instead"));
+        let help = Cli::command().render_help().to_string();
+        let listed = help.lines().any(|l| l.trim_start().starts_with("commit "));
+        assert!(!listed, "{help}");
     }
 
     /// Every command of the tree the binary parses with, by its

@@ -295,11 +295,32 @@ class Agent:
             out[rel] = path.read_text().splitlines() if path.exists() else []
         self.snapshots.append(out)
 
+    def link(self, repo):
+        """The value of the `orepo:` that names `repo`, from its origin."""
+        got = subprocess.run(["git", "remote", "get-url", "origin"], cwd=repo, check=True, capture_output=True, text=True)
+        url = got.stdout.strip()
+        return f"file://{url}" if url.startswith("/") else url.removesuffix(".git")
+
+    def pair(self, bookmark, title, body):
+        """Make a pair and push it, each half naming the other. The
+        fixture's records have no rung headings, so `rung commit` refuses
+        these titles, and `check desc` says that the links are right."""
+        work_at, agent_at = self.j.chid(self.work, "@"), self.j.chid(self.agent, "@")
+        for repo, other, at, name in (
+            (self.agent, self.work, work_at, "main"),
+            (self.work, self.agent, agent_at, bookmark),
+        ):
+            trailers = f"orepo: {self.link(other)}\nochid: {at}"
+            self.j.jj(repo, "commit", "-m", f"{title}\n\n{body}\n\n{trailers}")
+            self.j.jj(repo, "bookmark", "set", name, "-r", "@-")
+        self.j.run([VC, "check", "desc", "-s", "b", "-r", "@-"], self.work)
+        self.j.run([VC, "push", "-s", "b", bookmark], self.work)
+
     def push(self, bookmark, title, body, case):
         self.clock.tick(30)
         before = self._snapshot()
         self._files()
-        self.j.run([VC, "commit", "-s", "b", "--push", "--bookmark", bookmark, "--title", title, "--body", body], self.work)
+        self.pair(bookmark, title, body)
         work_chid = self.j.chid(self.work, bookmark)
         agent_chid = self.j.chid(self.agent, "main")
         window = []

@@ -24,7 +24,7 @@
 //!   line.
 //!
 //! `vc-x1 land -s b|p --source <BM|REV> --onto <BOOKMARK>` lands a cycle
-//! whose last commit is already made, and `commit --closing ... --land`
+//! whose last commit is already made, and `cycle close ... --land`
 //! plans its Land before the closing is made and runs it after, both
 //! through these two.
 //!
@@ -33,7 +33,7 @@
 //!   CBM is on the revision ([`marks`]).
 //! - `--onto` is any local bookmark `--source` descends from, so a
 //!   bushy tree lands anywhere. Land only fast-forwards: a merge is
-//!   `commit --closing`'s to make.
+//!   `cycle close`'s to make.
 //! - `--delete-intermediate-bookmarks` deletes the bookmarks on the
 //!   commits strictly between `--onto` and `--source`, the earlier
 //!   cycles' of a stack landing together. Without it they are named as
@@ -270,7 +270,7 @@ fn not_at_origin(
 /// and the cycle's own bookmark, deleted after, `skip` keeping a side.
 #[derive(Debug)]
 pub(crate) struct LandPlan {
-    /// How messages name the command, e.g. `commit --land`.
+    /// How messages name the command, e.g. `cycle land`.
     pub label: &'static str,
     pub onto: String,
     pub onto_cid: String,
@@ -640,11 +640,9 @@ pub(crate) fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::commit::{CommitParams, commit};
+    use crate::commit::{CommitParams, commit, params_for};
     use crate::options_flags::scope::{Scope, Side};
     use crate::test_helpers::{Fixture, chid, jj_ok, test_ctx};
-    use crate::{Cli, Commands};
-    use clap::Parser;
     use std::fs;
 
     fn commit_id(repo: &Path, rev: &str) -> String {
@@ -657,19 +655,12 @@ mod tests {
             .contains_key(name)
     }
 
-    /// Run `vc-x1 commit <args>` in the fixture's work repo, pushed.
-    fn vc_commit(fx: &Fixture, args: &[&str]) {
-        let mut argv = vec!["vc-x1", "commit"];
-        argv.extend_from_slice(args);
-        let Ok(Cli {
-            command: Some(Commands::Commit(mut a)),
-            ..
-        }) = Cli::try_parse_from(&argv)
-        else {
-            panic!("expected Commit: {argv:?}");
+    /// Commit in the fixture's work repo, `scope` `w` or `b`.
+    fn vc_commit(fx: &Fixture, scope: &str, push: bool, title: &str, body: &str) {
+        let params = CommitParams {
+            push,
+            ..params_for(scope, &fx.work, title, body)
         };
-        a.repo = Some(fx.work.clone());
-        let params = CommitParams::try_from(&a).expect("commit params");
         commit(&mut test_ctx(), &params).expect("the commit is made");
     }
 
@@ -726,31 +717,9 @@ mod tests {
         fs::write(fx.work.join("opening.txt"), "opening\n").expect("write");
         // The bookmark `vc-x1 open` makes first, on the work `@`.
         jj_ok(&fx.work, &["bookmark", "create", "feat-a-cycle", "-r", "@"]);
-        vc_commit(
-            fx,
-            &[
-                "-s",
-                "b",
-                "--push",
-                "--title",
-                "feat: a cycle (opening)",
-                "--body",
-                "Why.",
-            ],
-        );
+        vc_commit(fx, "b", true, "feat: a cycle (opening)", "Why.");
         fs::write(fx.work.join("rung.txt"), "rung\n").expect("write");
-        vc_commit(
-            fx,
-            &[
-                "-s",
-                "b",
-                "--push",
-                "--title",
-                "feat: a rung",
-                "--body",
-                "The rung.",
-            ],
-        );
+        vc_commit(fx, "b", true, "feat: a rung", "The rung.");
         commit_id(&fx.work, "feat-a-cycle")
     }
 
@@ -761,23 +730,10 @@ mod tests {
         fs::write(fx.work.join("opening.txt"), "opening\n").expect("write");
         // The bookmark `vc-x1 open` makes first, on the work `@`.
         jj_ok(&fx.work, &["bookmark", "create", "feat-a-cycle", "-r", "@"]);
-        vc_commit(
-            fx,
-            &[
-                "-s",
-                "w",
-                "--title",
-                "feat: a cycle (opening)",
-                "--body",
-                "Why.",
-            ],
-        );
+        vc_commit(fx, "w", false, "feat: a cycle (opening)", "Why.");
         made.push(chid(&fx.work, "@-"));
         fs::write(fx.work.join("rung.txt"), "rung\n").expect("write");
-        vc_commit(
-            fx,
-            &["-s", "w", "--title", "feat: a rung", "--body", "The rung."],
-        );
+        vc_commit(fx, "w", false, "feat: a rung", "The rung.");
         made.push(chid(&fx.work, "@-"));
         made
     }
@@ -849,22 +805,9 @@ mod tests {
     fn local_pair_cycle(fx: &Fixture) -> String {
         fs::write(fx.work.join("opening.txt"), "opening\n").expect("write");
         jj_ok(&fx.work, &["bookmark", "create", "feat-a-cycle", "-r", "@"]);
-        vc_commit(
-            fx,
-            &[
-                "-s",
-                "b",
-                "--title",
-                "feat: a cycle (opening)",
-                "--body",
-                "Why.",
-            ],
-        );
+        vc_commit(fx, "b", false, "feat: a cycle (opening)", "Why.");
         fs::write(fx.work.join("rung.txt"), "rung\n").expect("write");
-        vc_commit(
-            fx,
-            &["-s", "b", "--title", "feat: a rung", "--body", "The rung."],
-        );
+        vc_commit(fx, "b", false, "feat: a rung", "The rung.");
         commit_id(&fx.bot, "@-")
     }
 
@@ -1425,7 +1368,7 @@ mod tests {
 
     /// A conflicted closing is not landed: `main` stays where it is
     /// and the error names the commands that land it after a resolve.
-    /// `commit` refuses a conflicted repo up front and a closing onto a
+    /// A commit refuses a conflicted repo up front and a closing onto a
     /// bookmark the branch descends from cannot conflict, so the guard is
     /// reached here directly, on a conflicted `@-` made by hand.
     #[test]

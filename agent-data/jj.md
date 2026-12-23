@@ -60,7 +60,7 @@ How commits are addressed in `-r` arguments, condensed. jj's own semantics are t
   `NAME` is on.
 
 REV: in vc-x1's help, a revset naming one commit, refused when it names more.
-REVSET: in vc-x1's help, a revset naming any number of commits, as `push -r` and `commit --covers`
+REVSET: in vc-x1's help, a revset naming any number of commits, as `push -r` and `rung commit -r`
 take one.
 
 - Neighbors: `@-` parent, `@--` grandparent, `@+` child. A step past the end of the chain is the
@@ -114,10 +114,10 @@ cycle.
 Use `vc-x1 chid -s work,agent -L` to capture the change IDs (first line work-repo, second agent
 repo).
 
-The trailers are **stamped by the tool**, `vc-x1 cycle`, `vc-x1 rung`, and `vc-x1 commit`. Never
+The trailers are **stamped by the tool**, `vc-x1 cycle` and `vc-x1 rung`. Never
 hand-write them into a commit body or `--title`/`--body`.
 
-## vc-x1 commit and push: what they do and do not do
+## vc-x1 rung commit and push: what they do and do not do
 
 `vc-x1 rung commit -s b --body "..."` commits both repos with the current rung's title and the body,
 the pair, stamps their trailers ([above](#cross-repo-linking-ochid-trailers)), rewrites the ladder
@@ -125,9 +125,8 @@ into the commit, and stays on this machine without `--push`, as `cycle plan comm
 opening. `-s` is `b` by default in a dual workspace, and `-s w` commits the work repo alone, its
 trailer naming the agent `@`. `--push`, a cycle's default, publishes what was committed, as `vc-x1
 push` does, a draft push, one that would be forced asked about and `--yes` answering, and `vc-x1
-show -s work -r @-` is the look at it before then. `vc-x1 commit -s b --title "..." --body "..."` is the same pair for work
-outside a cycle, where `-r` names a commit below `@`, described in place with its trailer stamped,
-and `--bookmark` the bookmark to advance. What to keep in mind:
+show -s work -r @-` is the look at it before then. Its other forms, a commit outside a cycle among
+them, are in `vc-x1 rung commit --help`. What to keep in mind:
 
 - **No checks of the project's own.** vc-x1 runs no build or tests. Validation is the per-rung
   flow's job, run *before* the commit.

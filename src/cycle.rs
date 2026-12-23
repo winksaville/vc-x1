@@ -12,7 +12,7 @@
 //!   `TODO.md`, each `(done)` computed from the commits on the cycle's
 //!   branch and a `(current)` kept, so a rung is written once and no
 //!   marker is typed. [`rung`] starts a rung and commits it.
-//! - `close` and `land` make the closing and the Land, by `commit`'s
+//! - `close` and `land` make the closing and the Land, by `rung commit`'s
 //!   and `land`'s own code, `close --land` chaining the two, and `push`
 //!   publishes. `status` reads where the cycle stands.
 //! - The record is the agent-files' shape and not the work's, so the
@@ -211,7 +211,13 @@ pub struct Where {
     /// The cycle's bookmark, in place of that of the cycle whose commits
     /// hold the work `@` or `@-`. Bare, for `rung commit` with no
     /// cycle in progress, the title's slug, made or moved for it
-    #[arg(long, value_name = "NAME", num_args = 0..=1, default_missing_value = "")]
+    #[arg(
+        long,
+        value_name = "NAME",
+        num_args = 0..=1,
+        default_missing_value = "",
+        add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names)
+    )]
     pub bookmark: Option<String>,
 
     /// Where: a path in the workspace, its root or either repo, or a
@@ -340,7 +346,7 @@ pub enum PlanCommand {
         from the rung headings under `#### Rungs` and rewritten into the\n\
         commit, the opening `(current)` while it is reviewed, and the\n\
         working copies committed by\n\
-        the code `vc-x1 commit` runs, the title the first heading under\n\
+        the code `rung commit` runs, the title the first heading under\n\
         `#### Rungs`, the cycle title plus \" (opening)\" as `plan start`\n\
         writes it, and the body\n\
         the one on the work @, `[opening] body` when none was written there,\n\
@@ -1249,7 +1255,7 @@ fn with_rung_pointer(body: &str, title: &str) -> String {
     )
 }
 
-/// The params of the commit a stage makes, `vc-x1 commit`'s: the pair
+/// The params of the commit a stage makes, `crate::commit`'s: the pair
 /// or the plain repo, the description, and the cycle's bookmark the
 /// one advanced.
 fn commit_params(
@@ -1274,7 +1280,6 @@ fn commit_params(
         body: Some(body),
         advance: crate::commit::Advance::Named(bookmark),
         push: c.push,
-        no_url_trailer: false,
         dry_run: c.running.dry_run,
         rev: None,
         covers: None,

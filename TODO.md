@@ -245,7 +245,19 @@ With nothing left that only `commit` does, it is refused, and the message names 
 - What names `commit` or its options changes here: `AGENTS.md` (**Committing vs pushing** and **A
   cycle is pushed by default**), `agent-data/jj.md`, the README, the messages other commands print,
   and the tests.
-- Two scripts run it or print it: `support/fixtures/build-dr-1.py` and `scripts/vc-dr-apply.sh`.
+- Two scripts run it or print it: `support/fixtures/build-dr-1.py` and `scripts/vc-dr-apply.sh`. The
+  rehearsal runs it too.
+  - The fixture builder makes its pairs by `jj commit` now. Its records have no rung headings, so
+    `rung commit` refuses their titles. `check desc` runs on each pair, so its links are right.
+- The struct of the command's options goes, and `src/commit.rs` keeps the code under it. The tests
+  of that code build its parameters, where they parsed a command line.
+- No doc has a table from the old command to the new. The refusal names `rung commit`, and vc-x1 has
+  no other users to move.
+- What `rung commit` does is written once, in its `--help`. The README and the agent-files say when
+  to use it, and point there, since two copies drift apart.
+- `rung commit --bookmark` completes a bookmark's name on tab, as `commit --bookmark` did.
+- `TODO.md` has older entries that name `commit`. They are not changed here. The closing looks for
+  the ones that this cycle has overtaken.
 - `lookup` skips a tool call that only quotes a commit body, and it knows `commit` but not
   `rung commit` or `cycle close`. It learns them, and keeps `commit` for the old sessions.
 
@@ -325,6 +337,25 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
+
+### refactor: the logger prints what it is given
+
+`vc-x1-dev show` misquotes a commit. A description that says `vc-x1 show` in backquotes is printed as
+`vc-x1-dev show`. The commit is right, and only the display is wrong.
+
+The logger does it. It puts the name of the program that runs into every backquoted `vc-x1` command,
+so a hint such as `vc-x1 push` names the right binary under `vc-x1-dev`. It cannot tell a hint from
+text that is quoted.
+
+- The logger prints what it is given. `named` and `rename_commands` in `src/logging.rs` go.
+- One function, `cmd("push -s b")` for example, builds a hint with the name of the program. The code
+  that writes the message decides to call it, since that code knows whether it gives a hint.
+- Stored text, a description for one, is printed as it is. A message that means the installed
+  `vc-x1` spells the name out.
+- A test fails on a hint that is spelled out by hand, since it would name the wrong binary and
+  nothing else would catch it. Comments and the literal names are left out of it.
+- About 90 lines in 44 files have such a command, tests among them.
+- The wrapping of long messages on stderr stays. It changes the layout and not the words.
 
 ### feat: bookmark list says each bookmark's standing and role
 
@@ -874,6 +905,10 @@ overview and the why.
   `--help` for the rest, since it is all a reader on GitHub sees before installing.
   `CONTRIBUTING.md` the why of working here. The cycle's why is `agent-data/rationale.md`'s, linked,
   not restated.
+- Each idea has one home, and the other files link to it, since two copies drift apart. How a command
+  behaves is in its `--help`, when and why to use it in the agent-files, and what vc-x1 is in the
+  README. The README and the agent-files explain some ideas twice now, once for users and once for
+  agents.
 - A test that every command and subcommand has a non-empty `--help` overview, beside the one that
   every command the docs name exists, so `--help` is never a dead end and no command lands without
   one.

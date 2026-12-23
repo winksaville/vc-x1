@@ -240,8 +240,8 @@ _None._
 
 - [TODO.md](TODO.md): the todo list.
 EOF
-run "$VC" commit -s b --title "chore: the record's skeleton" --body "The skeleton." \
-    --bookmark main --push
+run "$VC" rung commit -s b --title "chore: the record's skeleton" --body "The skeleton." \
+    --bookmark --land main --push
 check "the skeleton is on main" "$(title main)" "chore: the record's skeleton"
 
 step "Cycle 1: single-step, nothing committed before the closing"

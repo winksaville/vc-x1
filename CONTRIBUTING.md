@@ -226,7 +226,7 @@ pattern = 'version = '
 bump = "cargo xtask bump {ver}"
 ```
 
-`rung commit` and `cycle close`, and [`commit`](README.md#commit) for a work commit, then refuse a commit
+[`rung commit`](README.md#rung) and `cycle close` then refuse a commit
 that changes no line of the file starting with the pattern, before anything is written, and
 `--same-version` commits it as it is. The line is matched at its left margin, so a dependency's
 `version = ` inside a table is not the version's. Without the keys nothing is checked, and a project
