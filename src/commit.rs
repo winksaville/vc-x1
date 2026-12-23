@@ -75,8 +75,9 @@ use log::{debug, info, warn};
 use crate::context::Context;
 use crate::desc_helpers::{
     Trailers, extract_bare_id, extract_ochid_from_desc, extract_ochids, orepo_for, repo_url_for,
-    with_ochids, with_trailers,
+    with_ochids, with_trailers, without_trailer_lines,
 };
+use crate::editor::Editor;
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::{REPO_SCOPE_FORMS, RepoScope, SCOPE_DEFAULT, repo_scope_parser};
@@ -114,14 +115,15 @@ pub struct CommitArgs {
     )]
     pub scope: Option<RepoScope>,
 
-    /// Commit title, the Conventional Commit line
-    #[arg(long, value_name = "STR", required = true)]
+    /// Commit title, the Conventional Commit line, given with --body
+    /// [default: your editor asks for both]
+    #[arg(long, value_name = "STR", requires = "body")]
     pub title: Option<String>,
 
     /// Repeatable, each a paragraph: the commit body, the problem and
     /// its solutions, or @PATH to read it from a file, wrapped at 75
-    /// columns
-    #[arg(long, value_name = "STR|@PATH", required = true)]
+    /// columns. Given with --title
+    #[arg(long, value_name = "STR|@PATH", requires = "title")]
     pub body: Vec<String>,
 
     /// The bookmark to advance to the work commit, locally, any on the
@@ -177,7 +179,7 @@ pub struct CommitArgs {
 }
 
 /// Which local bookmark the commit advances to the work commit.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Advance {
     /// The line's: the nearest below the work `@-`.
     Line,
@@ -189,7 +191,7 @@ pub enum Advance {
 
 /// Inputs to the commit op, flat, owned, clap-free: the repos `-s`
 /// and `-R` resolved to, and the description.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct CommitParams {
     /// The pair, work then agent, or the one plain repo.
     pub target: Target,
@@ -239,11 +241,11 @@ impl CommitParams {
 }
 
 /// What `-s` resolved to.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Target {
     /// A dual workspace's two repos, work then agent. With
     /// `agent_now` the agent commit is made too, else the agent `@`
-    /// is left uncommitted, the work commit's trailer naming it either
+    /// is left as `@`, the work commit's trailer naming it either
     /// way.
     Pair { pair: Pair, agent_now: bool },
     /// A plain repo with no partner.
@@ -251,6 +253,17 @@ pub enum Target {
     /// The agent repo alone, an unpaired commit, the pair kept to
     /// tell whether its `@` is a work commit's pending partner.
     Agent(Pair),
+}
+
+impl Target {
+    /// The repo whose commit the description is for.
+    fn described(&self) -> &Path {
+        match self {
+            Target::Pair { pair, .. } => &pair.work,
+            Target::Por(repo) => repo,
+            Target::Agent(pair) => &pair.agent,
+        }
+    }
 }
 
 impl TryFrom<&CommitArgs> for CommitParams {
@@ -345,8 +358,84 @@ impl SubcommandRunner for CommitArgs {
 
     /// Run the `commit` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        commit(ctx, params)
+        match &params.title {
+            Some(_) => commit(ctx, params),
+            None => ask(ctx, params),
+        }
     }
+}
+
+/// The lines under the text that the user edits.
+const EDIT_HELP: &str = "JJ: The first line is the commit's title, and the rest is its body. It needs\n\
+    JJ: both. vc-x1 writes the trailers itself.\n\
+    JJ: Save it to make the commit, changed or not. Empty it to commit nothing.\n\
+    JJ: Lines starting with \"JJ:\" are removed.\n";
+
+/// `commit` with no --title and no --body: ask for both in the user's
+/// editor, then commit. Refused with no terminal, and in a dry run.
+fn ask(ctx: &mut Context, params: &CommitParams) -> Result<(), Box<dyn std::error::Error>> {
+    let why = match (params.dry_run, ctx.stdin_is_tty) {
+        (true, _) => "--dry-run opens no editor",
+        (false, false) => "stdin is no terminal, so no editor asks for the description",
+        (false, true) => "",
+    };
+    if !why.is_empty() {
+        return Err(format!("commit: {why}: give --title and --body").into());
+    }
+    let settings = &ctx.session(params.target.described())?.settings;
+    let editor = Editor::of(settings, |name| std::env::var(name).ok())?;
+    ask_in(ctx, params, &editor)
+}
+
+/// [`ask`], in `editor`. It opens on the description the commit has, its
+/// trailers left out. What refuses the commit whatever its description
+/// is refuses before the editor opens, and a text that is refused after
+/// it is kept in its file.
+fn ask_in(
+    ctx: &mut Context,
+    params: &CommitParams,
+    editor: &Editor,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let repo = params.target.described();
+    let rev = match &params.target {
+        Target::Agent(_) => {
+            preflight(repo, "agent", true)?;
+            "@".to_string()
+        }
+        Target::Pair { .. } | Target::Por(_) => {
+            let draft = plan_draft(repo, params)?;
+            if draft.is_none() {
+                preflight(repo, "work", !params.allow_empty)?;
+            }
+            let rev = draft.map_or("@".to_string(), |d| d.rev);
+            check_version(repo, &rev, params.same_version, "commit")?;
+            rev
+        }
+    };
+    let desc = jj::desc_of(repo, &rev)?;
+    let desc: Vec<&str> = without_trailer_lines(&desc).collect();
+    let text = format!("{}\n\n{EDIT_HELP}", desc.join("\n").trim_end());
+    let edited = editor.edit(&text).map_err(|e| format!("commit: {e}"))?;
+    let (title, body) = edited.title_and_body();
+    if title.is_empty() {
+        edited.forget("commit");
+        info!("commit: the text is empty, so nothing is committed");
+        return Ok(());
+    }
+    let made = match body.is_empty() {
+        true => Err("commit: the text has a title and no body, and a commit needs both".into()),
+        false => commit(
+            ctx,
+            &CommitParams {
+                title: Some(title),
+                body: Some(crate::desc_helpers::wrap_body(&body)),
+                ..params.clone()
+            },
+        ),
+    };
+    made.map_err(|e| format!("{e}\nThe edited text is in {}", edited.file.display()))?;
+    edited.forget("commit");
+    Ok(())
 }
 
 /// Entry point: the pair, the plain commit, or the agent's alone.
@@ -508,7 +597,7 @@ pub(crate) fn version_changed(
 /// Make the pair: both change ids read from the working copies
 /// first, then the work commit with the agent's id in its trailer
 /// and, with `agent_now`, the agent commit with the work's id in
-/// its own. Without it the agent `@` is left uncommitted, its id
+/// its own. Without it the agent `@` is left as it is, its id
 /// already in the work commit's trailer, for `commit -s a --covers` or
 /// a Land to commit. Each commit made advances its repo's bookmark,
 /// pushed or not.
@@ -581,7 +670,7 @@ fn commit_pair(
             }
         } else {
             info!(
-                "commit: [dry-run] the agent @ {agent_chid} is left uncommitted, for `commit -s \
+                "commit: [dry-run] the agent @ {agent_chid} is left as it is, for `commit -s \
                  a --covers` or a Land"
             );
         }
@@ -1351,10 +1440,88 @@ mod tests {
         jj_ok(repo, &["log", "-r", rev, "--no-graph", "-T", "commit_id"])
     }
 
-    /// `--title` and `--body` are required and `-s` is not, and a
-    /// blank description is refused at params time.
+    /// `commit -s SCOPE` with no description, `script` a shell command
+    /// that edits the text, `$1` its file.
+    fn commit_ask(scope: &str, repo: &Path, more: &[&str], script: &str) -> Result<(), String> {
+        let mut a = parse(&[&["vc-x1", "commit", "-s", scope], more].concat())?;
+        a.repo = Some(repo.to_path_buf());
+        let params = CommitParams::try_from(&a)?;
+        let editor = Editor::from_words(&["sh", "-c", script, "sh"]).map_err(|e| e.to_string())?;
+        ask_in(&mut test_ctx(), &params, &editor).map_err(|e| e.to_string())
+    }
+
+    /// The editor opens on what `@` is described as. An empty text commits
+    /// nothing, a title alone is refused and kept, and the text saved is
+    /// both commits' description.
     #[test]
-    fn title_and_body_are_required() {
+    fn commit_asks_in_the_editor() {
+        let fx = Fixture::new("commit-ask");
+        let before = chid(&fx.work, "@");
+        let err = commit_ask("b", &fx.work, &[], "echo opened >&2; exit 1").unwrap_err();
+        assert!(err.contains("nothing to commit"), "before it opens: {err}");
+
+        std::fs::write(fx.work.join("a.txt"), "a\n").expect("write");
+        jj_ok(&fx.work, &["describe", "-m", "feat: by hand"]);
+        let seen = fx.base.join("seen");
+        let empty = format!("cp \"$1\" '{}'; : > \"$1\"", seen.display());
+        commit_ask("b", &fx.work, &[], &empty).expect("emptied");
+        assert_eq!(chid(&fx.work, "@"), before, "nothing is committed");
+        let seen = std::fs::read_to_string(&seen).expect("seen");
+        assert!(seen.starts_with("feat: by hand\n\nJJ: "), "{seen}");
+
+        let err = commit_ask("b", &fx.work, &[], "true").unwrap_err();
+        let (why, file) = err
+            .split_once("\nThe edited text is in ")
+            .expect("its file");
+        assert!(why.contains("no body"), "{why}");
+        std::fs::remove_file(file).expect("ours");
+        assert_eq!(chid(&fx.work, "@"), before);
+
+        let write = "printf 'feat: asked\\n\\nWhy.\\n' > \"$1\"";
+        commit_ask("b", &fx.work, &[], write).expect("committed");
+        assert_eq!(chid(&fx.work, "@-"), before);
+        for repo in [&fx.work, &fx.bot] {
+            let desc = description(repo, "@-");
+            assert!(desc.starts_with("feat: asked\n\nWhy.\n\norepo: "), "{desc}");
+        }
+    }
+
+    /// A text saved as it is makes the commit, the agent repo's alone and
+    /// a draft's named by `-r` too. With no terminal it is refused.
+    #[test]
+    fn a_description_saved_as_it_is_commits() {
+        let fx = Fixture::new("commit-ask-kept");
+        std::fs::write(fx.bot.join("j.jsonl"), "{}\n").expect("write");
+        jj_ok(&fx.bot, &["describe", "-m", "docs: journal\n\nWhy."]);
+        commit_ask("a", &fx.work, &[], "true").expect("the agent's alone");
+        assert_eq!(
+            description(&fx.bot, "@-").trim_end(),
+            "docs: journal\n\nWhy."
+        );
+
+        std::fs::write(fx.work.join("a.txt"), "a\n").expect("write");
+        jj_ok(&fx.work, &["commit", "-m", "feat: draft\n\nWhy."]);
+        let draft = chid(&fx.work, "@-");
+        commit_ask("w", &fx.work, &["-r", "@-"], "true").expect("described in place");
+        assert_eq!(chid(&fx.work, "@-"), draft);
+        let desc = description(&fx.work, "@-");
+        assert!(desc.starts_with("feat: draft\n\nWhy.\n\norepo: "), "{desc}");
+
+        for more in [&[][..], &["--dry-run"]] {
+            let mut a = parse(&[&["vc-x1", "commit", "-s", "b"], more].concat()).expect("parses");
+            a.repo = Some(fx.work.clone());
+            let params = CommitParams::try_from(&a).expect("params");
+            let err = CommitArgs::run(&mut test_ctx(), &params)
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("give --title and --body"), "{err}");
+        }
+    }
+
+    /// `--title` and `--body` come together and `-s` is not required, and
+    /// a blank description is refused at params time.
+    #[test]
+    fn title_and_body_come_together() {
         let a = parse(&["vc-x1", "commit", "--title", "t", "--body", "b"]).expect("-s is optional");
         assert!(a.scope.is_none());
         let err = parse(&["vc-x1", "commit", "-s", "b", "--body", "b"]).unwrap_err();
@@ -1767,11 +1934,7 @@ mod tests {
                 && Trailers::of(&work_desc).orepo.is_some(),
             "{work_desc}"
         );
-        assert_eq!(
-            chid(&fx.bot, "@"),
-            agent_at,
-            "the agent @ is left uncommitted"
-        );
+        assert_eq!(chid(&fx.bot, "@"), agent_at, "the agent @ is left as it is");
         assert_eq!(
             jj_ok(&fx.bot, &["log", "-r", "@", "--no-graph", "-T", "empty"]),
             "false"

@@ -16,9 +16,9 @@ use log::{debug, info};
 use crate::common;
 use crate::context::Context;
 use crate::desc_helpers::{
-    DEFAULT_ID_LEN, OchidIssues, TitleMatch, append_ochid_trailer, extract_bare_id,
-    extract_ochid_from_desc, find_matching_commit, fix_ochid_in_description, is_url_form,
-    ochid_forms_for, ochid_prefix_for, resolve_full_change_id, validate_ochid,
+    DEFAULT_ID_LEN, OchidIssues, TitleMatch, extract_bare_id, extract_ochid_from_desc,
+    find_matching_commit, fix_ochid_in_description, is_url_form, ochid_forms_for, ochid_prefix_for,
+    repo_url_for, resolve_full_change_id, validate_ochid, with_trailer,
 };
 use crate::subcommand::SubcommandRunner;
 
@@ -26,18 +26,20 @@ use crate::subcommand::SubcommandRunner;
 #[derive(Args, Debug)]
 pub struct FixDescArgs {
     /// The commits to scan, a jj revset, as `jj log -r` takes it
+    /// [default: `::@-`, the commits below the work `@`]
     #[arg(
         short,
         long,
         value_name = "REVSET",
-        default_value = "@",
         long_help = concat!(
-            "The commits to scan, a jj revset, as `jj log -r` takes it\n\n\
+            "The commits to scan, a jj revset, as `jj log -r` takes it \
+             [default: `::@-`, the commits below the work `@`]\n\n\
              The language, with examples: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/notes/revsets.md"),
     )]
-    pub revision: String,
+    pub revision: Option<String>,
 
     /// The most commits to scan, the revset's first, the newest
+    /// [default: 1, and with -r all of them]
     #[arg(short = 'n', long = "commits", value_name = "COMMITS")]
     pub limit: Option<usize>,
 
@@ -77,7 +79,7 @@ pub struct FixDescArgs {
 /// Inputs to the fix-desc op, flat, owned, clap-free.
 ///
 /// Mirrors `FixDescArgs` field-for-field: `--revision` / `--commits`
-/// (`revision` / `limit`), `--max-fixes`, `--repo`, `--other-repo`,
+/// (`revision` / `limit`, by `common::scan_range`), `--max-fixes`, `--repo`, `--other-repo`,
 /// `--id-len`, `--title`, `--fallback`, `--no-dry-run`,
 /// `--add-missing`.
 pub struct FixDescParams {
@@ -95,11 +97,12 @@ pub struct FixDescParams {
 
 impl From<&FixDescArgs> for FixDescParams {
     /// Convert clap-derived `FixDescArgs` into the flat
-    /// `FixDescParams` (total: every field copies straight over).
+    /// `FixDescParams` (total: nothing is refused).
     fn from(a: &FixDescArgs) -> Self {
+        let (revision, limit) = common::scan_range(a.revision.as_deref(), a.limit);
         Self {
-            revision: a.revision.clone(),
-            limit: a.limit,
+            revision,
+            limit,
             max_fixes: a.max_fixes,
             repo: a.repo.clone(),
             other_repo: a.other_repo.clone(),
@@ -233,13 +236,17 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
                     continue;
                 }
                 TitleMatch::One(matched_id) => {
-                    let new_desc =
-                        append_ochid_trailer(desc, &other_prefix, &matched_id, params.id_len);
+                    // What a commit gets: the repo's link and the bare id.
                     let short_matched = &matched_id[..matched_id.len().min(params.id_len)];
+                    let orepo = repo_url_for(&other_repo_path)?;
                     if !params.no_dry_run {
                         info!("add  {change_short}  {display_title}  [missing]");
-                        info!("     -> ochid: {other_prefix}{short_matched}");
+                        if let Some(orepo) = &orepo {
+                            info!("     -> orepo: {orepo}");
+                        }
+                        info!("     -> ochid: {short_matched}");
                     } else {
+                        let new_desc = with_trailer(desc, orepo, short_matched);
                         jj_describe(commit_id, &new_desc, &params.repo, change_short)?;
                         info!("added {change_short}  {display_title}");
                     }
@@ -499,6 +506,11 @@ mod tests {
         assert_eq!(description(&fx.work, "@").trim_end(), "feat: x");
         jj_ok(&fx.work, &["new"]);
         fix_desc(&ctx, &params("@-")).expect("added");
-        assert!(description(&fx.work, "@-").contains("ochid:"));
+        let agent = repo_url_for(&fx.bot).expect("url").expect("url");
+        assert_eq!(
+            description(&fx.work, "@-").trim_end(),
+            format!("feat: x\n\norepo: {agent}\nochid: {}", chid(&fx.bot, "@")),
+            "what a commit gets"
+        );
     }
 }

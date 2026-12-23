@@ -13,7 +13,7 @@
 //! - `-s` picks the sides. `b`, the default in a dual workspace, writes
 //!   both. `w` writes the work repo alone: the record and the work
 //!   commit. `a` writes the agent repo alone: the partner.
-//! - A rung with no commit yet has its description on the work `@`, and a
+//! - A rung that is the work `@` has its description on the work `@`, and a
 //!   copy on the agent `@`, which is then what the agent side writes. An
 //!   agent `@` that has a description of its own keeps it.
 //! - One side written alone leaves the pair with two descriptions, and
@@ -198,7 +198,7 @@ enum Linked {
 }
 
 /// The agent partner of the work commit, or the agent `@` when the work
-/// is not committed yet.
+/// is the work `@`.
 struct Partner {
     /// Whether it is the agent `@`, which holds a copy of the text.
     waits: bool,
@@ -783,7 +783,7 @@ fn plan_subject(
     }))
 }
 
-/// The agent `@` as the partner of the work `@`, neither committed yet.
+/// The agent `@` as the partner of the work `@`, neither with a trailer yet.
 /// It is kept when it has a description of its own.
 fn waiting_partner(
     agent: &Path,

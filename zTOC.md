@@ -4,15 +4,20 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [feat: change any rung's description (opening)](TODO.md#feat-change-any-rungs-description-opening)
-- 1 (done) [fix: a title is replaced only where it is whole](TODO.md#fix-a-title-is-replaced-only-where-it-is-whole)
-- 2 (done) [feat: rung describe renames any heading](TODO.md#feat-rung-describe-renames-any-heading)
-- 3 (done) [feat: rung describe writes a commit's body](TODO.md#feat-rung-describe-writes-a-commits-body)
-- 4 (done) [feat: rung describe opens an editor](TODO.md#feat-rung-describe-opens-an-editor)
-- 5 (done) [feat: cycle retitle is removed](TODO.md#feat-cycle-retitle-is-removed)
-- 6 (done) [feat: rung describe works before the commit](TODO.md#feat-rung-describe-works-before-the-commit)
-- 7 (done) [docs: the agent-files name rung describe](TODO.md#docs-the-agent-files-name-rung-describe)
-- 8 (done) [feat: change any rung's description (closing)](TODO.md#feat-change-any-rungs-description-closing)
+- 0 (done) [feat: cleanups before agent-files v0.3.4 (opening)](TODO.md#feat-cleanups-before-agent-files-v034-opening)
+- 1 (done) [feat: cycle plan start opens an editor](TODO.md#feat-cycle-plan-start-opens-an-editor)
+- 2 (done) [feat: check desc starts at the newest commit](TODO.md#feat-check-desc-starts-at-the-newest-commit)
+- 3 (done) [feat: list marks @ and names its columns](TODO.md#feat-list-marks--and-names-its-columns)
+- 4 (done) [fix: messages name the node, not its state](TODO.md#fix-messages-name-the-node-not-its-state)
+- 5 (done) [feat: commit opens an editor](TODO.md#feat-commit-opens-an-editor)
+- 6 (done) [docs: file rung commit replaces commit](TODO.md#docs-file-rung-commit-replaces-commit)
+- 7 (done) [fix: list sees the working copy as it is](TODO.md#fix-list-sees-the-working-copy-as-it-is)
+- 8 (done) [fix: a cycle in progress says how to end it](TODO.md#fix-a-cycle-in-progress-says-how-to-end-it)
+- 9 (done) [fix: squash-push moves no bookmark](TODO.md#fix-squash-push-moves-no-bookmark)
+- 10 (done) [fix: list and check desc count every partner](TODO.md#fix-list-and-check-desc-count-every-partner)
+- 11 (done) [feat: status says what is not pushed](TODO.md#feat-status-says-what-is-not-pushed)
+- 12 (done) [feat: list marks what is not pushed](TODO.md#feat-list-marks-what-is-not-pushed)
+- 13 (done) [feat: cleanups before agent-files v0.3.4 (closing)](TODO.md#feat-cleanups-before-agent-files-v034-closing)
 
 ## The TOC
 

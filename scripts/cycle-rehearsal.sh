@@ -261,12 +261,14 @@ check_landed "cycle 1" feat-one-commit
 
 step "Cycle 2: single-step, its opening committed first"
 base=$(cid main)
+refuses "a plan with no title and no terminal to ask on" "$VC" cycle plan start </dev/null
+refuses "a commit with no description and no terminal to ask on" "$VC" commit </dev/null
 run "$VC" cycle plan start --title "fix: opened first"
 check "the work @ is described as the opening" "$(title @)" "fix: opened first (opening)"
 check "the agent @ is described the same" \
     "$(jja log -r @ --no-graph -T 'description.first_line()')" \
     "fix: opened first (opening)"
-refuses "the push of a plan not committed" "$VC" cycle push -s b
+refuses "the push of a plan that is still the work @" "$VC" cycle push -s b
 tries "rung next before the plan is committed" "$VC" rung next
 run "$VC" cycle plan commit -s b
 check "the opening is committed" "$(title @-)" "fix: opened first (opening)"
@@ -316,6 +318,18 @@ run "$VC" rung commit -s b --body "Why.
 
 Solution: how."
 check "main has not moved" "$(cid main)" "$base"
+check "check desc starts at the newest commit, a line each, its note in it" \
+    "$("$VC" check desc -s w -n 2 | grep -c '^ok .*\[note: agent commit [k-z]* is not pushed\]$')" "2"
+check "list marks @ and the commits below it, under its columns" \
+    "$("$VC" list -s w -n 2 | sed 's/\x1b\[[0-9;]*m//g' | sed -n '/CHANGEID/,$p' | cut -c1)" \
+    " 
+@
+○"
+at_line() { "$VC" list -s w -r @ | grep 'no description set'; }
+check "list says that @ is empty" "$(at_line | grep -c '(empty)')" "1"
+echo "seen" >seen.txt
+check "list sees an edit made since, and @ is empty no more" "$(at_line | grep -vc '(empty)')" "1"
+rm seen.txt
 # A bare push offers the cycle's bookmark, new on origin and below the
 # working copy, and the agent-repo's `main`, and `--yes` answers its one
 # question, there being no terminal here to ask at.

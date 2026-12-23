@@ -345,8 +345,8 @@ vc-x1 init T [OPTS]                        # Create a project, dual or with -s p
 vc-x1 symlink [--target P] [OPTS]         # Create Claude Code project symlink
 vc-x1 repo delete|rename|move ...         # Remove, rename, or move a workspace whole
 vc-x1 sync [OPTS]                          # Fetch + sync a repo, or both, to its remote
-vc-x1 squash-push [-s a] [--bookmark NAME]  # Squash @ into @-, advance a bookmark, push
-vc-x1 commit --title T --body B            # Commit both working copies as a rung's pair
+vc-x1 squash-push [-s a] [--bookmark NAME]  # Squash @ into @-, push the bookmark there
+vc-x1 commit [--title T --body B]          # Commit both working copies as a rung's pair
 vc-x1 cycle plan start|commit, ladder|status|close|squash|land|push  # Run a cycle's stages
 vc-x1 rung next|stop|commit|squash         # Start, leave, commit, or fold a fix into a rung
 vc-x1 trailers update RANGE                # Rewrite a range's trailers to what is stamped today
@@ -357,7 +357,7 @@ vc-x1 push [BOOKMARK...] [-r REVSET]       # Send bookmarks to origin, or list w
 vc-x1 version                              # Report vc-x1, agent-files, jj-lib, and jj versions
 vc-x1 agent-files version                  # Print the workspace's agent-files set version, bare
 vc-x1 agent-files diff A B                 # Name the set files that differ between two copies of the set
-vc-x1 agent-files copy SRC DST             # Make DST's set a copy of SRC's, uncommitted
+vc-x1 agent-files copy SRC DST             # Make DST's set a copy of SRC's, left in @
 vc-x1 agent-files size [--dir DIR]         # Count the set's lines, and slide the table that records them
 vc-x1 xtask diff [--from S] [--to D]       # Name what a copy of xtask/ would change
 vc-x1 xtask copy [--from S] [--to D]       # Copy xtask/ into a Rust workspace, or bring it up to date
@@ -437,6 +437,19 @@ On `list`, `show`, `desc`, `chid`, `check desc`, and `fix-desc`, `-r`/`--revisio
 handed to jj as written, and `-n`/`--commits` is the most commits taken. What is printed, or
 scanned, is the revset's commits in jj's order, the newest first, as `jj log --no-graph -r` prints
 them. `list`, `show`, and `desc` print the line of `@` in bold.
+
+`list` begins each line with jj's own symbol, `@` for the work `@`, `◆` for a commit jj holds
+immutable, and `○` for any other. `(empty)` before the title says that the commit changes no file, so
+an edit makes it go from the line of `@`. A commit with several partners, as `cycle close --squash`
+leaves one, shows the last and how many more, `zsxpysxomoon +2`. A `*` after the symbol, `○*`, marks
+a commit that no remote bookmark reaches, as last fetched, and the first line then says so. The work
+`@` has one when it has a change or a description. jj's own symbol does not say it, since a
+draft-pushed commit is still `○`. The first line names the columns, and `-L` drops that line
+for a script.
+
+`list`, `show`, `desc`, and `chid` take jj's snapshot of the working copy first, as `jj log` does, so
+they see a file edited a moment ago. When jj refuses the snapshot, over a new file's size for one,
+they warn and print what jj last saw.
 
 ```
 vc-x1 list                     # @ and all its ancestors, the default `::@`
@@ -520,14 +533,16 @@ zzpksklxyrnw
 
 $ vc-x1 list -n 3 -s work,agent
 === . ===
-kwoyvposvsmv eae175c3c1b5 (no description set)
-pqxtxxpnsmot b0c46930a640 Reorganize notes (0.19.1)
-ssokyszzwsxw eeb15bc6d839 Unify .. notation and CLI (0.19.0)
+  CHANGEID      OCHID                  TITLE
+@ kwoyvposvsmv                         (empty) (no description set)
+○ pqxtxxpnsmot  tzupykyyvnrp           Reorganize notes (0.19.1)
+◆ ssokyszzwsxw  slmkmroqtqtp           Unify .. notation and CLI (0.19.0)
 
 === .claude ===
-zzpksklxyrnw 2388185e42ee (no description set)
-tzupykyyvnrp 81ce22e34d41 Reorganize notes (0.19.1)
-slmkmroqtqtp 1c33ccaa567d Unify .. notation and CLI (0.19.0)
+  CHANGEID      OCHID                  TITLE
+@ zzpksklxyrnw                         (no description set)
+○ tzupykyyvnrp  pqxtxxpnsmot           Reorganize notes (0.19.1)
+◆ slmkmroqtqtp  ssokyszzwsxw           Unify .. notation and CLI (0.19.0)
 
 $ vc-x1 desc -r @- -s work,agent
 === . ===
@@ -603,6 +618,15 @@ and one `Parent commit (@-)` line per parent. One verdict line ends the output:
 - `status: clean` when every scoped `@` is empty and has no description
 - `status: dirty: <label> @ has changes, ...` naming each repo that is not, and why: `@ has
   changes` or `@ is described`, since an empty described `@` is an intent nothing has published
+
+Commits that are on this machine alone are counted, under their repo and at the end of the verdict:
+
+```
+status: clean, UNPUSHED commits: work 1, .agent-session 3
+```
+
+They are the commits below `@` that no remote bookmark reaches, as last fetched, since `status` asks
+no remote. They are not dirt, a local cycle having them by choice. A repo with no `origin` has none.
 
 The scope is `-s`/`--scope`, the write commands' four, `w|work`, `a|agent`, `b|both`, or `p|por`,
 `work` by default. `both` is the At rest check, both repos' `@` empty. `por` reports a plain repo
@@ -729,7 +753,7 @@ differs or exists only in `SRC`, deletes what exists only in `DST` under `agent-
 touches `TODO.md`, and copies `custom.md` only with `-c`/`--custom`. Both directories are
 required, as `diff`'s are: `copy ../x .` takes another adopter's set, and `copy . ../x` sends this
 one's. It prints its source and destination and each step first, refuses a `DST` whose jj working copy already changes a
-set file, so the copy's changes are the only ones there, and leaves the result uncommitted: `jj
+set file, so the copy's changes are the only ones there, and leaves the result in `@`: `jj
 diff` there is the review, and the commit is yours to make. A `DST` outside any jj repo gets no
 guard, and the run says so.
 
@@ -768,7 +792,7 @@ agent-files copy: from ../iiac-perf into .
 copy   AGENTS.md
 copy   agent-data/notes.md
 delete agent-data/agent-files-v0.1.0
-3 step(s) applied, left uncommitted for review
+3 step(s) applied, left in @ for review
 ```
 
 ```
@@ -804,7 +828,7 @@ change, exiting non-zero when that is anything. The source is `--from DIR`, a di
 ```bash
 vc-x1 xtask diff --from ../vc-x1           # what a copy would change here
 vc-x1 xtask copy --from ../vc-x1 --dry-run # the plan, nothing written
-vc-x1 xtask copy --from ../vc-x1           # copy, wire, and leave it uncommitted
+vc-x1 xtask copy --from ../vc-x1           # copy, wire, and leave it in @
 ```
 
 - The workspace's own files are edited in place, each keeping its comments and layout: `xtask`
@@ -991,14 +1015,17 @@ repo is the workspace's other side, or `--other-repo` for one side. Reports stat
 Every `ochid` on a commit is checked, in any form. An `orepo` is checked too, offline, from the two
 repos and what they know of their remotes, and one naming the wrong repo is an `err` that [`trailers
 update`](#trailers) repairs: it must name the other repo's `origin`. A work commit whose agent
-partner is committed but not yet on a remote is a `note`, not an error, since that is normal before
-a push. An older commit's `ocid` and `pcid` lines are not checked at all, since they name SHAs a
+partner is not pushed gets `[note: ...]` at the end of its line, which counts them when it has several.
+That is no error, since it is normal before a push. An older commit's `ocid` and `pcid` lines are not checked at all, since they name SHAs a
 squash may change and the `ochid` is the link.
 
 A commit with no `orepo` passes, an older or `--no-url-trailer` commit having none. It does not fetch
 the URLs, so a private repo's link is not told apart from a broken one.
 
 ```
+# The newest five commits of each side
+vc-x1 check desc -n 5
+
 # Both directions, all ancestors of @ on each side
 vc-x1 check desc -s b -r '::@'
 
@@ -1010,7 +1037,8 @@ vc-x1 check desc -s a -r '::@' -n 20
 ```
 
 `-r` is a jj revset and `-n` the most commits scanned, as on `list`
-([Revision and count](#revision-and-count)). With no `-r` it is `@`, one commit.
+([Revision and count](#revision-and-count)). With no `-r` it is the newest commit below `@`, and
+`-n 10` the newest ten.
 
 Use `--help` for the full status label legend.
 
@@ -1026,7 +1054,7 @@ vc-x1 fix-desc -r '::@'
 # Actually fix
 vc-x1 fix-desc -r '::@' --no-dry-run
 
-# Add missing ochid trailers by matching title
+# Add missing trailers, `orepo` and `ochid`, by matching title
 vc-x1 fix-desc -r '::@' --add-missing
 
 # Limit fixes
@@ -1037,13 +1065,14 @@ vc-x1 fix-desc -r '::@' --fallback /.claude/lost
 ```
 
 `-r` is a jj revset and `-n` the most commits scanned, as on `list`
-([Revision and count](#revision-and-count)). With no `-r` it is `@`, one commit.
+([Revision and count](#revision-and-count)). With no `-r` it is the newest commit below `@`, and
+`-n 10` the newest ten.
 
 | Flag | Description |
 |------|-------------|
 | `--other-repo <PATH>` | Override other repo from .vc-config.md |
 | `--no-dry-run` | Write fixes [default: dry-run] |
-| `--add-missing` | Infer and add ochid for commits without one |
+| `--add-missing` | Infer and add `orepo` and `ochid` for commits without one |
 | `-m, --max-fixes <N>` | Stop fixing after N commits changed [default: all] |
 | `--fallback <VALUE>` | Replacement for IDs not found in other repo |
 | `--id-len <N>` | Expected changeID length [default: 12] |
@@ -1845,8 +1874,8 @@ grows the target into a dual workspace:
   remote is derived beside it, `--repo` and `--account` are refused, and the work side pushes
   nothing: the commit is yours to land. An agent remote init cannot create, one on a host other
   than GitHub, must exist, and is checked before anything is written. With no origin, the remotes
-  come from `--repo` as for a fresh init, and both are pushed. A working copy with uncommitted work
-  is refused, and a git-only repo's colocation is then taken back. A repo with no commit yet, as
+  come from `--repo` as for a fresh init, and both are pushed. A working copy with changes
+  is refused, and a git-only repo's colocation is then taken back. A repo with no commits, as
   `cargo new` leaves one, has its content committed, as a plain directory has.
 - With `--local-remotes`, any of these is adopted with local remotes: its remotes are in DIR, and
   an `origin` it has, on GitHub, another host, or a path, is replaced, its history pushed to
@@ -1921,7 +1950,7 @@ vc-x1 repo delete ~/tmp/my-test --local-remotes ~/tmp/remotes --force
 
 What each does, `ws` a workspace with local remotes:
 
-| Command | Clean workspace | Unpushed or uncommitted work | Workspace gone |
+| Command | Clean workspace | Changes in `@`, or commits not pushed | Workspace gone |
 |---|---|---|---|
 | `repo delete ws` | deletes the workspace, keeps the remotes | refused, names `--force` | refused, no workspace |
 | `repo delete ws --force` | the same | deletes the workspace, keeps the remotes | refused, no workspace |
@@ -1936,7 +1965,7 @@ What each does, `ws` a workspace with local remotes:
 - `--local-remotes` adds the bare repos the two `origin`s are, when they are paths on this machine.
   A remote reached by a URL, GitHub's or any host's, is never touched, and `--local-remotes` over one
   is refused. It chooses what is removed and accepts no loss.
-- What removes the last copy of anything is refused, each loss named: uncommitted changes in the
+- What removes the last copy of anything is refused, each loss named: changes in the
   work `@`, commits no remote bookmark reaches, and, under `--local-remotes`, the remotes
   themselves, the pushed commits' other copy, so `--local-remotes` is refused without `--force`
   even when the workspace is clean. The agent `@` holds the session's data and is listed, never
@@ -1971,7 +2000,7 @@ What each does, `ws` a workspace with local remotes:
 |------|-------------|
 | `--local-remotes [DIR]` | Also remove the bare repos the `origin`s are, paths on this machine in DIR, refused without `--force` [default DIR: the user config's `[default] local-remotes`] |
 | `--only-local-remotes [DIR]` | Remove the bare repos alone, the workspace kept, refused without `--force`, DIR as above |
-| `--force` | Delete although work is lost: uncommitted or unpushed work, and with `--local-remotes` the pushed commits' other copy |
+| `--force` | Delete although work is lost: changes in `@`, commits not pushed, and with `--local-remotes` the pushed commits' other copy |
 | `--yes` | Remove without asking, a refusal still refusing |
 | `--dry-run` | Print the plan and remove nothing |
 | `-v` | Print each step as it runs |
@@ -2026,7 +2055,7 @@ vc-x1 repo rename ~/tmp/my-test --remote my-test.work
 - The edits are committed in the renamed workspace, `chore: rename the workspace to NEW`, or the
   agent directory, the work remote, or the agent remote, and pushed when there is an origin.
   `--local` commits and pushes nothing.
-- What stops it, before anything changes: uncommitted work or commits no remote bookmark reaches, a
+- What stops it, before anything changes: changes in `@` or commits no remote bookmark reaches, a
   new directory, bare repo, GitHub name, or symlink already taken, a name GitHub would change, and
   an `origin` it cannot rename.
 - The order is the remotes first, so a refusal there leaves the machine as it was, then the URLs,
@@ -2090,7 +2119,7 @@ So sync looks first, and fetches nothing to do it:
 2. For the bookmarks that moved, it downloads their commits into the git store with no ref
    moved, so jj sees nothing, and tells each move apart by ancestry: a **fast-forward** only
    added commits, a **rewrite** replaced some.
-3. It checks the repo for **local work**: uncommitted changes in `@` (not asked of the agent
+3. It checks the repo for **local work**: changes in `@` (not asked of the agent
    repo, whose `@` holds the running session's writes), an `@-` that is not on the remote, or a
    bookmark with commits the remote does not have.
 
@@ -2223,7 +2252,7 @@ workspace root and resolves both repos by absolute path.
 
 - **All up-to-date**: one-line summary, `sync: N repos are up to date, nothing to sync`. Nothing
   else (no-op reposition lines are debug-level). Makes "sprinkle sync everywhere" genuinely cheap.
-  Scope is bookmark-vs-remote tracking, `@` may have uncommitted working-copy changes, and sync
+  Scope is bookmark-vs-remote tracking, `@` may have changes, and sync
   intentionally doesn't speak to that (use `jj st` for working-copy state).
 - **Anything else** (`behind` / `rewritten` / `ahead` / `diverged`): per-repo fetch + state
   lines, then the actions run.
@@ -2242,10 +2271,10 @@ untracked bookmarks and edge configs where auto-advance is disabled.
 
 ### squash-push
 
-Squash `@` into `@-`, advance a bookmark, and push, capturing a repo's trailing working-copy writes
-and publish them in one step. Folding into a commit already on the remote would rewrite published
-history and force the push, so it asks first, and the `--yes` flag answers, while a fold into an
-unpublished commit pushes as a fast-forward.
+Squash `@` into `@-` and push the bookmark there, capturing a repo's trailing working-copy writes
+and publishing them in one step. It moves no bookmark, so it never lands work. Folding into a
+commit already on the remote would rewrite published history and force the push, so it asks first,
+and the `--yes` flag answers, while a fold into an unpublished commit pushes as a fast-forward.
 
 The primary use case is folding the bot repo's session tail: session data keeps landing in `@` after
 the last commit (including the record of the push itself), and only the user, acting after the bot
@@ -2254,13 +2283,21 @@ repo's last commit is not yet published, so `vc-x1 squash-push -s a` folds the t
 pushes a fast-forward, and both repos end clean. After a Land the agent already published, it
 refuses, and the tail rides the next agent commit, the next cycle's opening. Zero ceremony by design:
 
-`--bookmark` defaults to the bookmark of the line you are on, the nearest one at or above the squash
-target. There is no literal default: on the agent repo the line's bookmark is `main`, and on a work
-repo running a cycle it is the topic bookmark, so a bare run publishes the line you are working and
-never advances `main`. Several candidates, or none, is an error asking you to name one, since a
-wrong guess publishes something. A literal `main` default used to sit here, and on 2026-09-17 a bare
-run on the work repo mid-cycle advanced `main` onto the cycle tip and pushed it, which is Land's
-fast-forward step performed by accident.
+The bookmark it pushes is the one at the squash target, `@-`, before it starts, and follows the
+commit that the squash rewrites. On the agent repo that is `main`, and on a work repo running a
+cycle the cycle's bookmark. With several there, `--bookmark` says which. With none there it changes
+nothing and names the ways on:
+
+```
+error: squash-push: no bookmark is at '@-' in '/w/t1', and squash-push moves none, so nothing is changed
+  the nearest is 'main', 3 commits below
+  to push the work as a draft: `vc-x1 bookmark create <NAME> @-`, then squash-push again
+  to land a cycle: `vc-x1 cycle close <TARGET>`, then `vc-x1 cycle land <TARGET>`
+```
+
+Through 0.87.11 it moved the nearest bookmark there. In a cycle whose own bookmarks had been
+deleted that was `main`, which it moved over commits that had never landed and then published. With
+`-s b` both repos are checked before either is changed.
 
 Every run begins by asking whether it has work, and ends by saying what it left. A run with nothing
 to do prints `<label>: clean` and exits 0 having touched nothing, so the command is safe to call
@@ -2269,7 +2306,7 @@ acts without asking, which is what `squash-push.yes` defaults to, and `--ask` tu
 prompt on. The details of each are in the behavior notes below.
 
 ```
-# The agent repo: squash @ -> @-, advance main, push, from anywhere in the workspace
+# The agent repo: squash @ -> @-, push main, from anywhere in the workspace
 vc-x1 squash-push -s a
 
 # Both repos, work first: the fold-and-publish that asks nothing
@@ -2300,7 +2337,6 @@ A run that folds into an unpublished commit, as after a local Land, pushes a fas
 ```
 .claude: dirty: @ has changes. squash-push? [y/N] y
 squash-push: squashing @ -> @-...
-squash-push: setting bookmark 'main' to @-...
 squash-push: pushing 'main' to origin...
 squash-push: done
 .claude: clean
@@ -2316,9 +2352,8 @@ Every at-rest run prints the verdict line before it acts as well as after, so a 
 to do something says what it found first:
 
 ```
-vc-x1: dirty: bookmark behind the squash target
+vc-x1: dirty: bookmark not at origin
 squash-push: @ is empty, skipping squash, still pushing
-squash-push: setting bookmark 'topic' to @-...
 squash-push: pushing 'topic' to origin...
 squash-push: done
 vc-x1: clean
@@ -2326,7 +2361,7 @@ vc-x1: clean
 
 | Flag | Description |
 |------|-------------|
-| `--bookmark <NAME>` | Bookmark to advance and push [default: the line's own, see above]. |
+| `--bookmark <NAME>` | Bookmark to push, one at the squash target [default: the one there]. |
 | `-R, --repo <PATH>` | Path to jj repo [default: .] |
 | `--squash [<SOURCE,TARGET>]` | Squash pair [default: @,@-] |
 | `-y, --yes` | Act without asking, once the precheck found work, and confirm a forced push |
@@ -2337,9 +2372,7 @@ Behavior notes:
 - Runs synchronously, so a failure is a visible non-zero exit. (Replaces the `finalize`
   subcommand, whose detached background child could be killed silently at command exit.)
 - A precheck asks whether the run has work, reading the verdict `status` computes (the working copy
-  at rest, the bookmark at its origin) plus this command's own question of whether the bookmark has
-  reached the squash target. A bookmark behind its target has a commit to publish even when it
-  matches origin, which is why the third condition is there. Nothing to do prints `<label>: clean`
+  at rest, the bookmark at its origin). Nothing to do prints `<label>: clean`
   and exits 0 having touched nothing, `<label>` being the repo's directory name since the command
   takes a path rather than a scope.
 - Every other run prints the same line after the push, so the state it left is reported rather than
@@ -2371,7 +2404,8 @@ Behavior notes:
   remote yet is never asked about.
 - Preflight refuses bad states before rewriting anything: unresolvable squash revsets, an
   ochid-dropping squash (see [Testing the ochid-trailer guard](CONTRIBUTING.md#testing-the-ochid-trailer-guard)),
-  conflicts, a missing / untracked / non-forward bookmark, an undescribed push target.
+  conflicts, a missing or untracked bookmark or one that is not at the target, an undescribed push
+  target.
 
 See [inline session push + squash-push
 (0.69.0)](./notes/chores/chores-13.md#feat-inline-session-push--squash-push-0690) for design
@@ -2386,7 +2420,13 @@ on the machine unless `--push` asks, for a look at it by `vc-x1 show -s both @-`
 known before either commit is made, since a jj commit keeps the working copy's change id, so each
 trailer is written once.
 
+With no `--title` and no `--body` your editor asks for both, as `jj desc` does. It offers the
+description the commit has, and saving the text commits. An empty text commits nothing.
+
 ```
+# Both commits now, the description asked for in your editor
+vc-x1 commit
+
 # The work half now, the body from a file, the agent half later by `commit -s a --covers`
 vc-x1 commit -s w --title "feat: a rung" --body @tmp/body.md
 
@@ -2470,7 +2510,8 @@ The order they run in, for each shape of cycle, is a recipe in
 
 - `vc-x1 cycle plan start` and `vc-x1 cycle plan commit`: the cycle's two bookmarks and the record,
   then the plan committed, the opening. `plan start --title "..." [--body "..."]` also describes the
-  work `@`, so `jj st` shows the cycle before its first commit, and the agent `@` gets a copy. The bookmarks bound the cycle's commits
+  work `@`, so `jj st` shows the cycle before its first commit, and the agent `@` gets a copy. With no `--title` your editor asks for both,
+  the first `## Todo` entry's title offered. The bookmarks bound the cycle's commits
   ([A cycle's commits](notes/revsets.md#a-cycles-commits)).
 - `vc-x1 cycle ladder`: the ladder in `zTOC.md`, made from the rung headings.
 - `vc-x1 cycle status`: where the cycle stands, and what is next.
@@ -2496,8 +2537,8 @@ publishes in one invocation.
 - `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
 - `vc-x1 rung describe`: change any rung's title or body: its heading, every reference to it, and
   both commits of its pair. It also renames the cycle. With neither `--title` nor `--body` it opens
-  your editor on both, the one `jj desc` opens. A rung not committed yet has its text on the work
-  `@`, and its commit uses it when no `--body` is given.
+  your editor on both, the one `jj desc` opens. A rung that is still the work `@` has its
+  text there, and its commit uses it when no `--body` is given.
 
 A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit,
 so the build tested names it: a `cargo xtask` build's version carries `@-`'s commit id, which each

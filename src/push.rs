@@ -834,8 +834,8 @@ pub(crate) fn check_links(
             } else if jj::matches(agent, &format!("({id}) & @"))? {
                 faults.push(format!(
                     "the work commit {work} names the agent change {id}, which is the \
-                     agent-repo's working copy, not committed yet: `vc-x1 commit -s a --covers \
-                     <REVSET>` commits it"
+                     agent-repo's `@`, and a push sends what is below it: `vc-x1 commit -s a \
+                     --covers <REVSET>` commits it"
                 ));
             } else {
                 let on = jj::local_bookmarks_at(agent, &format!("bookmarks() & ({id})::"))?;

@@ -93,8 +93,10 @@ They use one landed cycle, **fix: what adopting v0.3.3 found**, as `jj log` draw
 - `wyyszooo` is the merge that closed the cycle. Its two parents are `ykwnoouq`, where the cycle
   started, and `vrpzsxpo`, the cycle's last rung.
 - `ykwnoouq` has two children, the opening `llwzpvpv` and the merge.
-- A line `vc-x1 list` prints is the change id, the change id of the commit's partner in the
-  agent-repo, and the title, a bookmark's name before the title when one is on the commit.
+- A line `vc-x1 list` prints is jj's symbol for the commit, `@`, `◆` immutable, or `○`, a `*` when it
+  is not pushed, then the
+  change id, the change id of the commit's partner in the agent-repo, and the title, a bookmark's
+  name before the title when one is on the commit, and `(empty)` when the commit changes no file.
 
 ## Each operator, run
 
@@ -102,43 +104,47 @@ One commit, and `-n` does not add to it:
 
 ```
 $ vc-x1 list -r wyyszooo -n 5
-wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
+  CHANGEID      OCHID                  TITLE
+◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
 ```
 
 `::X`, the ancestors, capped by `-n` at the newest three:
 
 ```
 $ vc-x1 list -r '::wyyszooo' -n 3
-wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
-vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
-pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
+  CHANGEID      OCHID                  TITLE
+◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
+◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
+◆ pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
 ```
 
 `X::Y`, both ends in. It is eight commits: where the cycle started, its six commits, and the merge:
 
 ```
 $ vc-x1 list -r 'ykwnoouq::wyyszooo'
-wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
-vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
-pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
-zmxustoykomn  rnmzlzmvmssl           fix: validate fast runs a library's tests
-qzmksuztpoxz  yztyslwmzzxx           fix: a refused push says what was refused
-qtppuwvxuxzo  nyktmxyxoulq           fix: a config key set twice is refused
-llwzpvpvwyuo  zvmozosknukn           fix: what adopting v0.3.3 found (opening)
-ykwnoouqlwnx  ztnmlppzoyvk           docs: the README links its update steps
+  CHANGEID      OCHID                  TITLE
+◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
+◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
+◆ pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
+◆ zmxustoykomn  rnmzlzmvmssl           fix: validate fast runs a library's tests
+◆ qzmksuztpoxz  yztyslwmzzxx           fix: a refused push says what was refused
+◆ qtppuwvxuxzo  nyktmxyxoulq           fix: a config key set twice is refused
+◆ llwzpvpvwyuo  zvmozosknukn           fix: what adopting v0.3.3 found (opening)
+◆ ykwnoouqlwnx  ztnmlppzoyvk           docs: the README links its update steps
 ```
 
 `X..Y`, the same with `X` left out, seven commits. This is the cycle and nothing else:
 
 ```
 $ vc-x1 list -r 'ykwnoouq..wyyszooo'
-wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
-vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
-pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
-zmxustoykomn  rnmzlzmvmssl           fix: validate fast runs a library's tests
-qzmksuztpoxz  yztyslwmzzxx           fix: a refused push says what was refused
-qtppuwvxuxzo  nyktmxyxoulq           fix: a config key set twice is refused
-llwzpvpvwyuo  zvmozosknukn           fix: what adopting v0.3.3 found (opening)
+  CHANGEID      OCHID                  TITLE
+◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
+◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
+◆ pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
+◆ zmxustoykomn  rnmzlzmvmssl           fix: validate fast runs a library's tests
+◆ qzmksuztpoxz  yztyslwmzzxx           fix: a refused push says what was refused
+◆ qtppuwvxuxzo  nyktmxyxoulq           fix: a config key set twice is refused
+◆ llwzpvpvwyuo  zvmozosknukn           fix: what adopting v0.3.3 found (opening)
 ```
 
 `X::Y` written the wrong way round, the newer commit first, is empty:
@@ -152,16 +158,18 @@ warn: list: the revset 'vrpzsxpo::ykwnoouq' has no commits
 
 ```
 $ vc-x1 list -r 'wyyszooo-'
-vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
-ykwnoouqlwnx  ztnmlppzoyvk           docs: the README links its update steps
+  CHANGEID      OCHID                  TITLE
+◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
+◆ ykwnoouqlwnx  ztnmlppzoyvk           docs: the README links its update steps
 ```
 
 `X+`, the children, two where the cycle forked from the line:
 
 ```
 $ vc-x1 list -r 'ykwnoouq+'
-wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
-llwzpvpvwyuo  zvmozosknukn           fix: what adopting v0.3.3 found (opening)
+  CHANGEID      OCHID                  TITLE
+◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
+◆ llwzpvpvwyuo  zvmozosknukn           fix: what adopting v0.3.3 found (opening)
 ```
 
 `..X` is `::X` without `root()`, so the difference of the two is the root commit, which has the
@@ -169,7 +177,8 @@ change id of all `z` and no description:
 
 ```
 $ vc-x1 list -r '::wyyszooo ~ ..wyyszooo'
-zzzzzzzzzzzz                         (no description set)
+  CHANGEID      OCHID                  TITLE
+◆ zzzzzzzzzzzz                         (empty) (no description set)
 ```
 
 The old both-sides form is jj's syntax error:
@@ -195,9 +204,10 @@ a child of `qvoqxksy`, and the cycle that wrote this file opened on the same com
 
 ```
 $ vc-x1 list -r 'descendants(qvoqxksy, 2)'
-vnvvurpnxqvx  rurzpmrmwryx           feat: vc-x1 accepts jj's revset language (opening)
-vrtlsxsmpoqs                         marker-plan | wip: the marker cycle's plan, set aside
-qvoqxksysnvy  mnzvyyuqsotw           main | docs: bookmark list joins the cycles before v0.3.4
+  CHANGEID      OCHID                  TITLE
+○ vnvvurpnxqvx  rurzpmrmwryx           feat: vc-x1 accepts jj's revset language (opening)
+○ vrtlsxsmpoqs                         marker-plan | wip: the marker cycle's plan, set aside
+◆ qvoqxksysnvy  mnzvyyuqsotw           main | docs: bookmark list joins the cycles before v0.3.4
 ```
 
 Neither child is an ancestor of the other, so there is no path between them and `::` is empty:
@@ -211,7 +221,8 @@ warn: list: the revset 'marker-plan::vnvvurpn' has no commits
 
 ```
 $ vc-x1 list -r 'marker-plan..vnvvurpn'
-vnvvurpnxqvx  rurzpmrmwryx           feat: vc-x1 accepts jj's revset language (opening)
+  CHANGEID      OCHID                  TITLE
+◆ vnvvurpnxqvx  rurzpmrmwryx           feat: vc-x1 accepts jj's revset language (opening)
 ```
 
 `X..` with no right end is every visible commit that is no ancestor of `X`. It holds the
@@ -221,7 +232,8 @@ is such a branch, older than `qvoqxksy` and not on `main`. It is in `qvoqxksy..`
 
 ```
 $ vc-x1 list -r '(qvoqxksy.. ~ qvoqxksy::) & ::config-corpus'
-wxymzymrxwwt  pquotusrvwzz           config-corpus | wip: config corpus, set aside
+   CHANGEID      OCHID                  TITLE  (* UNPUSHED)
+○* wxymzymrxwwt  pquotusrvwzz           config-corpus | wip: config corpus, set aside
 ```
 
 So `X::` is "built on `X`", and `X..` is "everything `X` does not hold". The two are the same only
@@ -241,16 +253,18 @@ merge and every child of a fork, so more than `n` commits can print:
 
 ```
 $ vc-x1 list -r 'ancestors(wyyszooo, 2)'
-wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
-vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
-ykwnoouqlwnx  ztnmlppzoyvk           docs: the README links its update steps
+  CHANGEID      OCHID                  TITLE
+◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
+◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
+◆ ykwnoouqlwnx  ztnmlppzoyvk           docs: the README links its update steps
 ```
 
 ```
 $ vc-x1 list -r 'descendants(ykwnoouq, 2)'
-wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
-llwzpvpvwyuo  zvmozosknukn           fix: what adopting v0.3.3 found (opening)
-ykwnoouqlwnx  ztnmlppzoyvk           docs: the README links its update steps
+  CHANGEID      OCHID                  TITLE
+◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
+◆ llwzpvpvwyuo  zvmozosknukn           fix: what adopting v0.3.3 found (opening)
+◆ ykwnoouqlwnx  ztnmlppzoyvk           docs: the README links its update steps
 ```
 
 `& ::@` keeps a depth to the line `@` is on, and `& ::main` to what has landed.
@@ -264,11 +278,12 @@ depths. Depth 3 is `X` and two generations each way:
 
 ```
 $ vc-x1 list -r 'ancestors(pvzlwuwp, 3) | descendants(pvzlwuwp, 3)'
-wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
-vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
-pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
-zmxustoykomn  rnmzlzmvmssl           fix: validate fast runs a library's tests
-qzmksuztpoxz  yztyslwmzzxx           fix: a refused push says what was refused
+  CHANGEID      OCHID                  TITLE
+◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
+◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
+◆ pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
+◆ zmxustoykomn  rnmzlzmvmssl           fix: validate fast runs a library's tests
+◆ qzmksuztpoxz  yztyslwmzzxx           fix: a refused push says what was refused
 ```
 
 - On one line, depth `n` prints `2n - 1` commits. The old `-r ..X.. -n 7` is depth 4.
@@ -289,11 +304,12 @@ config, the file `jj config path --user` prints:
 
 ```
 $ vc-x1 list -r 'around(pvzlwuwp, 3)'
-wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
-vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
-pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
-zmxustoykomn  rnmzlzmvmssl           fix: validate fast runs a library's tests
-qzmksuztpoxz  yztyslwmzzxx           fix: a refused push says what was refused
+  CHANGEID      OCHID                  TITLE
+◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
+◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
+◆ pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
+◆ zmxustoykomn  rnmzlzmvmssl           fix: validate fast runs a library's tests
+◆ qzmksuztpoxz  yztyslwmzzxx           fix: a refused push says what was refused
 ```
 
 - `around(@, 4) & ::@` keeps it to the line of `@`, when a fork above or below would add commits.

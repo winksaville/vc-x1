@@ -50,9 +50,12 @@ pub enum CheckCommand {
           ok   : ochid trailer is valid\n  \
           err  : ochid has issues (wrong prefix, wrong length, ID not found), or\n         \
           an orepo names the wrong repo\n  \
-          note : ok, with something worth saying, an agent commit not yet pushed\n  \
           miss : no ochid trailer; shows match from other repo if found\n  \
-          @    : the working copy, whose commit adds the trailer")]
+          @    : the work `@`, which has no trailer until its commit is made\n\n\
+        An ok line may end in [note: ...], an agent partner that is not\n\
+        pushed for one.\n\n\
+        With no -r the newest commit below the work `@` is checked, and\n\
+        with -n 10 the newest ten.")]
     Desc(desc::CheckDescArgs),
 
     /// Check a markdown record's links, citations, and code spans

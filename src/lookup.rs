@@ -664,7 +664,7 @@ pub fn lookup(ctx: &mut Context, params: &LookupParams) -> Result<(), Box<dyn st
         None => info!("    {}", found.text),
     }
     if wc_id.as_ref() == Some(found.commit.id()) {
-        info!("commit  the working copy, not committed yet, so no partner");
+        info!("commit  the work @, so it has no agent partner yet");
         return Ok(());
     }
     info!(

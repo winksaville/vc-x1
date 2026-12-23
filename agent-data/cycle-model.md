@@ -95,7 +95,7 @@ without a file on disk.
 ```
 
 The same cycle's ladder, `zTOC.md > ## Ladder`, made by the tool, linking across to the
-subsections, the work rung started by `rung next` and not yet committed:
+subsections, the work rung started by `rung next` and still the work `@`:
 
 ```
 ## Ladder

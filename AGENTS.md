@@ -194,7 +194,7 @@ in this order ([why](agent-data/rationale.md#acquaint)):
    - Not up to date: a repo whose `main` is behind, ahead of, or diverged from its remote's, as
      the look reports it ([Sync](#sync)), run again with `--bookmark <bookmark>` when a cycle is
      in flight. A look that fails is reported as the check not made.
-   - Uncommitted work: a work-repo `@` that is not empty, as `jj st` prints it. What the
+   - Work in `@`: a work-repo `@` that is not empty, as `jj st` prints it. What the
      continuation notes account for, the notes themselves or a rung in flight they describe, is
      theirs to direct at step 5, and any other change is a finding. The agent-repo's `@` holds the
      session's own data and is never one.
@@ -415,7 +415,7 @@ status` says where the cycle stands and which rung is next:
    ([Stop and ask](#stop-and-ask)).
 3. Rung subsection: write what this rung changed, conceptually, into its subsection under `####
    Rungs`.
-4. Diff review: the work stays in the work `@`, uncommitted, so an editor's list of changed files
+4. Diff review: the work stays in the work `@`, so an editor's list of changed files
    shows the rung's and any one of them is opened. The format task and validate fast run first, so
    the full validate rewrites nothing after the read, then install review when the rung changes the
    artifact, so the reviewer's dev build runs the diff's code, not the previous rung's. The ask is
@@ -456,7 +456,7 @@ status` says where the cycle stands and which rung is next:
    nothing. The next `rung next` marks the rung `(done)`, so no marker is typed or flipped. The end
    is `vc-x1 cycle close <target> -s b`, `--linear`, or `--squash` ([Cycle shape](#cycle-shape),
    [Close-out](#close-out)). Then, by step 6's word, the turn stops or the next rung begins at its
-   step 0, and a rung that changed the artifact runs the committed build, the cycle's own commands
+   step 0, and a rung that changed the artifact runs the build of its commit, the cycle's own commands
    `vc-x1-dev`, strongly recommended
    ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)).
 

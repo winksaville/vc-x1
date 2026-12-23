@@ -20,6 +20,7 @@
 //!   project's, and no stage bumps it, `rung next --ver` running the
 //!   project's own bump.
 
+mod ask;
 pub(crate) mod describe;
 pub(crate) mod ff;
 pub(crate) mod marks;
@@ -293,6 +294,10 @@ pub enum PlanCommand {
         without --title. The work @ is described at once with the opening's\n\
         title and --body, or the default body, so `jj st` shows the cycle.\n\
         `rung describe` changes them and `cycle plan commit` uses them.\n\
+        With no --title and no --bookmark your editor, the one `jj desc`\n\
+        opens, asks for both, the first `## Todo` entry's title offered.\n\
+        Saving the text starts the cycle, changed or not, and an empty text\n\
+        starts nothing. With no terminal it is refused.\n\
         -s picks whose @ is described: `b`, the default with an agent repo,\n\
         gives the agent @ a copy, which no commit reads, and `w` does not.\n\
         It is for this command alone, and each later one takes its own -s.\n\
@@ -311,7 +316,7 @@ pub enum PlanCommand {
         `#### Rungs`, the cycle title plus \" (opening)\" as `plan start`\n\
         writes it, and the body\n\
         the one on the work @, `[opening] body` when none was written there,\n\
-        a --body given taking its place. Refused when the plan is committed already. -s is\n\
+        a --body given taking its place. Refused when the opening is made already. -s is\n\
         required: `b` the pair, `w` the work half alone, `p` a plain repo's\n\
         commit. --push publishes the cycle's bookmark, a draft.")]
     Commit(PlanCommitArgs),
@@ -321,7 +326,8 @@ pub enum PlanCommand {
 #[derive(Args, Debug)]
 pub struct PlanStartArgs {
     /// The bare cycle title, a Conventional Commit: the bookmark is its
-    /// slug, and the record is written under it
+    /// slug, and the record is written under it [default: asked for in
+    /// your editor, the first `## Todo` entry's offered]
     #[arg(long, value_name = "STR")]
     pub title: Option<String>,
 
@@ -345,7 +351,6 @@ pub struct PlanStartArgs {
         short = 's',
         long,
         value_name = "SCOPE",
-        requires = "title",
         conflicts_with = "no_record",
         value_parser = repo_scope_parser(&["work", "both", "por"]),
         help = format!("Whose @ is described: `w|work`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
@@ -704,6 +709,7 @@ pub struct PushCycle {
 #[derive(Debug)]
 pub enum CycleParams {
     Open(OpenCycle),
+    Ask(ask::AskCycle),
     PlanCommit(CommitRung),
     Ladder(Running),
     Close(CloseCycle),
@@ -889,11 +895,31 @@ fn plan_params(a: &PlanArgs) -> Result<CycleParams, String> {
 /// `cycle plan start`'s params.
 fn plan_start_params(a: &PlanStartArgs) -> Result<CycleParams, String> {
     let (running, agent) = a.at.running()?;
-    if a.title.is_none() && a.at.bookmark.is_none() {
-        return Err("cycle plan start: --title or --bookmark names the bookmark".into());
-    }
     if a.ver.as_deref().is_some_and(|v| v.trim().is_empty()) {
         return Err("cycle plan start: --ver is blank".into());
+    }
+    let ver = a.ver.as_deref().map(|v| v.trim().to_string());
+    match (&a.title, &a.at.bookmark) {
+        (None, None) if a.no_record => {
+            return Err("cycle plan start: --title or --bookmark names the bookmark".into());
+        }
+        (None, None) => {
+            return Ok(CycleParams::Ask(ask::AskCycle {
+                copy_to: copy_scope(a.scope.as_ref(), agent.clone(), "cycle plan start")?,
+                work: running.work,
+                agent,
+                ver,
+                dry_run: running.dry_run,
+            }));
+        }
+        (None, Some(_)) if a.scope.is_some() => {
+            return Err(
+                "cycle plan start: -s picks whose @ is described, and with --bookmark and no \
+                 --title none is"
+                    .into(),
+            );
+        }
+        _ => {}
     }
     let bookmark = crate::open::bookmark_name(a.at.bookmark.as_deref(), a.title.as_deref())?;
     // With no record nothing is described, so a scope picks nothing.
@@ -916,7 +942,7 @@ fn plan_start_params(a: &PlanStartArgs) -> Result<CycleParams, String> {
         },
         body: crate::desc_helpers::read_bodies(&a.body, "cycle plan start")?,
         hint: true,
-        ver: a.ver.as_deref().map(|v| v.trim().to_string()),
+        ver,
     }))
 }
 
@@ -1130,6 +1156,7 @@ pub fn cycle(ctx: &mut Context, params: &CycleParams) -> Result<(), Box<dyn std:
     debug!("cycle: enter {params:?}");
     match params {
         CycleParams::Open(o) => open(ctx, o),
+        CycleParams::Ask(a) => ask::ask(ctx, a),
         CycleParams::PlanCommit(c) => plan_commit(ctx, c),
         CycleParams::Ladder(r) => ladder(r),
         CycleParams::Close(c) => close(ctx, c, "cycle close"),
@@ -1233,7 +1260,7 @@ fn commit_params(
 /// commit the working copies as a rung of the cycle in
 /// progress. The cycle's first commit is its opening, titled and
 /// bodied by default, and any other is a work rung, whose title is a
-/// rung heading not yet committed. The ladder is rewritten first, the
+/// rung heading that has no commit. The ladder is rewritten first, the
 /// rung done, so the commit carries it, and the cycle's bookmark is
 /// the one advanced. Every check is made before the ladder is written.
 fn commit_rung(
@@ -1259,7 +1286,7 @@ fn commit_rung(
         (Some(t), true) if *t == opening => opening.clone(),
         (Some(t), true) => {
             return Err(format!(
-                "{label}: the cycle has no commit yet, so this one is its opening, \
+                "{label}: the cycle's first commit is its opening, \
                  '{opening}', and not '{t}': leave --title out"
             )
             .into());
@@ -1281,7 +1308,7 @@ fn commit_rung(
     }
     if commits.contains(&title) {
         return Err(format!(
-            "{label}: the rung '{title}' is committed already: `vc-x1 squash` continues it"
+            "{label}: the rung '{title}' has its commit already: `vc-x1 squash` continues it"
         )
         .into());
     }
@@ -1656,11 +1683,23 @@ fn open(ctx: &mut Context, o: &OpenCycle) -> Result<(), Box<dyn std::error::Erro
     }
     if o.hint && !plan.edits.is_empty() {
         info!(
-            "cycle plan: the record is written and nothing is committed: plan the cycle in it, \
+            "cycle plan: the record is written in the work @: plan the cycle in it, \
              then `cycle plan commit -s <SCOPE>` commits the plan, the opening"
         );
     }
     Ok(())
+}
+
+/// Refuse to start a cycle on an `@` that is a pair's commit.
+fn refuse_pair_at(work: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
+    if crate::desc_helpers::extract_ochids(&jj::desc_of(work, "@")?).is_empty() {
+        return Ok(());
+    }
+    Err(
+        "cycle plan: the work @ is a commit that names its agent partner, and a cycle starts on \
+         new work: `jj new` makes a new @ on it"
+            .into(),
+    )
 }
 
 /// The description `cycle plan start` gives the work `@`: the opening's
@@ -1671,13 +1710,7 @@ fn plan_description(
     plan: &record::OpenRecord,
 ) -> Result<pending::Pending, Box<dyn std::error::Error>> {
     let work = o.open.work.as_path();
-    if !crate::desc_helpers::extract_ochids(&jj::desc_of(work, "@")?).is_empty() {
-        return Err(
-            "cycle plan: the work @ is a commit that names its agent partner, and a cycle starts \
-             on new work: `jj new` makes a new @ on it"
-                .into(),
-        );
-    }
+    refuse_pair_at(work)?;
     let todo = plan
         .edits
         .iter()
@@ -1711,7 +1744,7 @@ fn plan_commit(ctx: &mut Context, c: &CommitRung) -> Result<(), Box<dyn std::err
     let commits = branch_titles(&r.work, &bookmark)?;
     if let Some(first) = commits.first() {
         return Err(format!(
-            "{label}: the plan is committed already, '{first}': `rung next` starts the next rung"
+            "{label}: the opening is made already, '{first}': `rung next` starts the next rung"
         )
         .into());
     }
@@ -1800,7 +1833,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
         )
         .into());
     }
-    // A rung started and not committed holds the closing back, but for
+    // A rung started and still the work `@` holds the closing back, but for
     // the closing itself, and for a single-step cycle's opening or its
     // one rung, which its one commit is.
     if let Some(current) = record::current_rung(work).map_err(|e| format!("{label}: {e}"))?
@@ -1809,7 +1842,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
         && !(c.single_step && current == ends.opening)
     {
         return Err(format!(
-            "{label}: the rung '{current}' is started and not committed: `rung commit` \
+            "{label}: the rung '{current}' is started and is still the work @: `rung commit` \
              commits it, or `rung stop` leaves it"
         )
         .into());
@@ -2767,7 +2800,7 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
              makes the cycle one commit"
         ),
         (None, _, Some(c)) => format!("next: `rung next` starts '{c}'"),
-        (None, _, None) => "next: every rung is committed".to_string(),
+        (None, _, None) => "next: every rung is done".to_string(),
     });
     Ok(out)
 }
@@ -2910,11 +2943,17 @@ mod tests {
         let err = parse(&["vc-x1", "cycle", "--open"]).unwrap_err();
         assert!(err.contains("--open"), "the stage flags are gone: {err}");
         let fx = Fixture::new("cycle-stage");
-        let err = params(&fx.work, &["plan", "start"]).unwrap_err();
-        assert!(
-            err.contains("--title") && err.contains("--bookmark"),
-            "{err}"
-        );
+        for args in [&["plan", "start"][..], &["plan", "start", "--dry-run"]] {
+            let err = run(&fx.work, args).expect_err("no terminal, and no dry editor");
+            assert!(
+                err.contains("--title") && err.contains("--bookmark"),
+                "{err}"
+            );
+        }
+        let err = params(&fx.work, &["plan", "start", "--no-record"]).unwrap_err();
+        assert!(err.contains("names the bookmark"), "{err}");
+        let err = params(&fx.work, &["plan", "start", "--bookmark", "b", "-s", "b"]).unwrap_err();
+        assert!(err.contains("-s picks"), "{err}");
         let CycleParams::Open(o) =
             params(&fx.work, &["plan", "start", "--title", "feat: x (opening)"]).expect("params")
         else {
@@ -3347,7 +3386,7 @@ mod tests {
             &["--title", "feat: a cycle (opening)", "--body", "b"],
         )
         .unwrap_err();
-        assert!(err.contains("committed already"), "{err}");
+        assert!(err.contains("its commit already"), "{err}");
         assert_eq!(fs::read_to_string(fx.work.join("zTOC.md")).unwrap(), ladder);
         assert_eq!(
             description(&fx.work, "@-").lines().next(),
@@ -3389,7 +3428,7 @@ mod tests {
                 &["log", "-r", "@", "--no-graph", "-T", "change_id.short(12)"]
             ),
             agent_at,
-            "the agent @ is left uncommitted"
+            "the agent @ is left as it is"
         );
 
         let por = crate::test_helpers::FixturePor::new("cycle-commit-por");
@@ -4285,6 +4324,33 @@ mod tests {
         );
     }
 
+    /// Commits of a cycle that match no rung stop neither `rung stop` nor
+    /// the `cycle close --squash` that names it.
+    #[test]
+    fn a_cycle_with_stray_commits_stops_its_rung_and_closes() {
+        let fx = planned("cycle-stray");
+        run(&fx.work, &["ladder"]).expect("laddered");
+        run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the plan committed");
+        rung(&fx.work, &["next"]).expect("the work rung started");
+        fs::write(fx.work.join("abc.txt"), "abc\n").expect("write");
+        for repo in [&fx.work, &fx.bot] {
+            crate::test_helpers::jj_ok(repo, &["commit", "-m", "a stray commit"]);
+        }
+        crate::test_helpers::jj_ok(&fx.work, &["bookmark", "set", "feat-a-cycle", "-r", "@-"]);
+        let close = ["close", "--squash", "-s", "b", "--body", "Why."];
+        let err = run(&fx.work, &close).unwrap_err();
+        assert!(err.contains("`rung stop` leaves it"), "{err}");
+        rung(&fx.work, &["stop"]).expect("stopped all the same");
+        assert!(
+            !ladder_lines(&fx.work)
+                .iter()
+                .any(|l| l.contains("(current)"))
+        );
+        run(&fx.work, &close).expect("closed");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle");
+        assert_eq!(file_at(&fx.work, "@-", "abc.txt"), "abc");
+    }
+
     /// `cycle land` alone lands a cycle already closed, found by the title
     /// `## Closed` holds, and a cycle in progress is refused.
     #[test]
@@ -4368,7 +4434,7 @@ mod tests {
             "the opening is current while it is reviewed: {committed}"
         );
         let err = run(&fx.work, &["plan", "commit", "-s", "b"]).unwrap_err();
-        assert!(err.contains("committed already"), "{err}");
+        assert!(err.contains("made already"), "{err}");
 
         rung(&fx.work, &["next"]).expect("the work rung started");
         assert_eq!(
@@ -4679,7 +4745,7 @@ mod tests {
             "{err}"
         );
         fs::remove_file(err.rsplit(' ').next().expect("a path")).expect("delete");
-        edit("(closing)", "sed -i 's/^feat: a cycle/docs: the/' \"$1\"").expect("no commit yet");
+        edit("(closing)", "sed -i 's/^feat: a cycle/docs: the/' \"$1\"").expect("still the work @");
         run(&fx.work, &["ladder"]).expect("the ladder fits");
         assert!(ladder_lines(&fx.work)[3].contains("[docs: the (closing)]"));
     }
@@ -5070,6 +5136,77 @@ mod tests {
         );
     }
 
+    /// `plan start` with no title, `script` a shell command that edits the
+    /// text, `$1` its file.
+    fn plan_ask(repo: &Path, script: &str) -> Result<(), String> {
+        let CycleParams::Ask(a) = params(repo, &["plan", "start"])? else {
+            panic!("expected Ask");
+        };
+        let editor = crate::editor::Editor::from_words(&["sh", "-c", script, "sh"]).unwrap();
+        ask::ask_in(&mut test_ctx(), &a, &editor).map_err(|e| e.to_string())
+    }
+
+    /// The editor offers the first Todo's title and the default body. A
+    /// text saved as it is starts that cycle, and its entry moves.
+    #[test]
+    fn plan_start_asks_in_the_editor() {
+        let fx = Fixture::new("cycle-ask");
+        write_record(&fx);
+        let first = record::first_todo(TODO).expect("an entry");
+        let copy = fx.base.join("offered");
+        plan_ask(
+            &fx.work,
+            &format!("cp \"$1\" '{}'; : > \"$1\"", copy.display()),
+        )
+        .expect("emptied");
+        let offered = fs::read_to_string(&copy).unwrap();
+        assert!(
+            offered.starts_with(&format!("{first}\n\nOpens the cycle \"{first}\".\n\nJJ: ")),
+            "{offered}"
+        );
+        assert_eq!(bookmarks_at(&fx.work), "", "an empty text starts nothing");
+        assert_eq!(description(&fx.work, "@"), "");
+        assert_eq!(fs::read_to_string(fx.work.join("TODO.md")).unwrap(), TODO);
+
+        plan_ask(&fx.work, "true").expect("saved as it is");
+        for repo in [&fx.work, &fx.bot] {
+            assert_eq!(
+                description(repo, "@").trim_end(),
+                format!("{first} (opening)\n\nOpens the cycle \"{first}\".")
+            );
+        }
+        let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
+        assert_ne!(record::first_todo(&todo), Some(first), "the entry moved");
+        let err = plan_ask(&fx.work, "echo opened >&2; exit 1").unwrap_err();
+        assert!(!err.contains("editor"), "refused before it opens: {err}");
+    }
+
+    /// The default body follows a changed title, a changed body is the
+    /// user's, and a start refused after the edit keeps the text.
+    #[test]
+    fn a_title_changed_in_the_editor_is_the_cycles() {
+        let fx = Fixture::new("cycle-ask-changed");
+        write_record(&fx);
+        let err = plan_ask(&fx.work, "sed -i '1s/.*/!!!/' \"$1\"").unwrap_err();
+        let (_, file) = err.split_once("The edited text is in ").expect("its file");
+        assert!(fs::read_to_string(file).unwrap().starts_with("!!!\n"));
+        fs::remove_file(file).expect("ours");
+        assert_eq!(bookmarks_at(&fx.work), "");
+        plan_ask(&fx.work, "sed -i '1s/.*/fix: other/' \"$1\"").expect("another title");
+        assert_eq!(bookmarks_at(&fx.work), "fix-other fix-other.opening");
+        assert_eq!(
+            description(&fx.work, "@").trim_end(),
+            "fix: other (opening)\n\nOpens the cycle \"fix: other\"."
+        );
+
+        let fx = Fixture::new("cycle-ask-body");
+        plan_ask(&fx.work, "printf 'fix: new\\n\\nWhy.\\n' > \"$1\"").expect("no Todo at all");
+        assert_eq!(
+            description(&fx.work, "@").trim_end(),
+            "fix: new (opening)\n\nWhy."
+        );
+    }
+
     /// `plan start` on a pair's commit, where `jj edit` puts `@`, is
     /// refused, the commit's description kept.
     #[test]
@@ -5155,7 +5292,7 @@ mod tests {
         assert!(todo.contains("##### feat: b (closing)\n"), "{todo}");
     }
 
-    /// A rung started and not committed is renamed in the record alone,
+    /// A rung started and still the work `@` is renamed in the record alone,
     /// and keeps its marker.
     #[test]
     fn describe_renames_a_rung_not_committed() {

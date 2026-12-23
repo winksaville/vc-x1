@@ -23,8 +23,7 @@ use crate::common;
 use crate::context::Context;
 use crate::desc_helpers::{
     DEFAULT_ID_LEN, OchidIssues, TitleMatch, Trailers, extract_bare_id, extract_ochids,
-    find_matching_commit, is_change_id_form, ochid_forms_for, ochid_prefix_for, repo_url_for,
-    validate_ochid,
+    find_matching_commit, is_change_id_form, ochid_forms_for, repo_url_for, validate_ochid,
 };
 use crate::jj;
 use crate::options_flags::scope::SCOPE_DEFAULT;
@@ -34,18 +33,20 @@ use crate::subcommand::SubcommandRunner;
 #[derive(Args, Debug)]
 pub struct CheckDescArgs {
     /// The commits to scan, a jj revset, as `jj log -r` takes it
+    /// [default: `::@-`, the commits below the work `@`]
     #[arg(
         short,
         long,
         value_name = "REVSET",
-        default_value = "@",
         long_help = concat!(
-            "The commits to scan, a jj revset, as `jj log -r` takes it\n\n\
+            "The commits to scan, a jj revset, as `jj log -r` takes it \
+             [default: `::@-`, the commits below the work `@`]\n\n\
              The language, with examples: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/notes/revsets.md"),
     )]
-    pub revision: String,
+    pub revision: Option<String>,
 
     /// The most commits to scan, the revset's first, the newest
+    /// [default: 1, and with -r all of them]
     #[arg(short = 'n', long = "commits", value_name = "COMMITS")]
     pub limit: Option<usize>,
 
@@ -122,9 +123,10 @@ impl TryFrom<&CheckDescArgs> for CheckDescParams {
             .zip(paths)
             .map(|(side, path)| (side_keyword(*side).to_string(), path))
             .collect();
+        let (revision, limit) = common::scan_range(a.revision.as_deref(), a.limit);
         Ok(Self {
-            revision: a.revision.clone(),
-            limit: a.limit,
+            revision,
+            limit,
             repos,
             other_repo: a.other_repo.clone(),
             id_len: a.id_len,
@@ -134,7 +136,7 @@ impl TryFrom<&CheckDescArgs> for CheckDescParams {
 
 /// Status of a single commit's ochid validation.
 enum CommitStatus {
-    Ok,
+    Ok(Vec<String>),
     Lost,                     // ochid marked as "lost" (unrecoverable)
     None_,                    // ochid marked as "none" (no counterpart)
     NeedsFixed(String),       // summary of issues
@@ -208,8 +210,8 @@ struct LinkFindings {
 ///
 /// - `orepo:` names the other repo's `origin`, or a former URL the
 ///   work config records for it, a rename's, which is a note.
-/// - On a work commit, an agent partner committed and not yet on a
-///   remote is a note.
+/// - On a work commit, agent partners that are not pushed are one note,
+///   naming the one or counting several.
 fn link_findings(
     other: &Path,
     desc: &str,
@@ -237,17 +239,28 @@ fn link_findings(
                 .push(format!("orepo: names {orepo}, not {want}"));
         }
     }
-    let partner = trailers.ochids.last().map(|o| extract_bare_id(o));
-    if work_side
-        && let Some(partner) = partner
-        && is_change_id_form(partner)
-        && let Some(full) = jj::one_chid(other, partner)?
-        && jj::chid_of(other, "@")? != full
-        && !jj::matches(other, &format!("{full} & ::remote_bookmarks()"))?
-    {
-        found
-            .notes
-            .push(format!("the agent commit {full} is not on a remote yet"));
+    if work_side {
+        let mut unpushed = Vec::new();
+        for ochid in &trailers.ochids {
+            let partner = extract_bare_id(ochid);
+            if is_change_id_form(partner)
+                && let Some(full) = jj::one_chid(other, partner)?
+                && jj::chid_of(other, "@")? != full
+                && !jj::matches(other, &format!("{full} & ::remote_bookmarks()"))?
+                && !unpushed.contains(&partner)
+            {
+                unpushed.push(partner);
+            }
+        }
+        match unpushed.as_slice() {
+            [] => {}
+            [one] => found
+                .notes
+                .push(format!("agent commit {one} is not pushed")),
+            more => found
+                .notes
+                .push(format!("{} agent commits are not pushed", more.len())),
+        }
     }
     Ok(found)
 }
@@ -262,6 +275,15 @@ fn is_older_id(issues: &OchidIssues, other: &Path) -> Result<bool, Box<dyn std::
         && issues.wrong_length.is_some()
         && is_change_id_form(&issues.bare_id)
         && jj::one_chid(other, &issues.bare_id)?.is_some())
+}
+
+/// A commit's notes as the end of its line, `  [note: ...]`, and nothing
+/// when it has none.
+fn bracketed(notes: &[String]) -> String {
+    match notes.is_empty() {
+        true => String::new(),
+        false => format!("  [note: {}]", notes.join("; ")),
+    }
 }
 
 /// Scan one side's revision range against its other repo and print
@@ -292,7 +314,6 @@ fn validate_side(
     };
 
     let (other_workspace, other_repo) = common::load_repo(&other_repo_path)?;
-    let other_prefix = ochid_prefix_for(&other_repo_path)?;
     let other_forms = ochid_forms_for(&other_repo_path)?;
 
     let ids = common::revset_ids(&workspace, &repo, &params.revision, params.limit)?;
@@ -378,10 +399,7 @@ fn validate_side(
                 wrong.dedup();
                 notes.extend(links.notes);
                 if wrong.is_empty() {
-                    for note in &notes {
-                        info!("note {change_short}  {note}");
-                    }
-                    CommitStatus::Ok
+                    CommitStatus::Ok(notes)
                 } else {
                     CommitStatus::NeedsFixed(wrong.join("; "))
                 }
@@ -391,7 +409,7 @@ fn validate_side(
                 TitleMatch::NoTitle => CommitStatus::MissingNoTitle,
                 TitleMatch::One(id) => {
                     let short_id = &id[..id.len().min(params.id_len)];
-                    CommitStatus::MissingWithMatch(format!("{other_prefix}{short_id}"))
+                    CommitStatus::MissingWithMatch(short_id.to_string())
                 }
                 TitleMatch::Ambiguous(n) => CommitStatus::MissingAmbiguous(n),
                 TitleMatch::None => CommitStatus::MissingNoMatch,
@@ -399,9 +417,9 @@ fn validate_side(
         };
 
         match status {
-            CommitStatus::Ok => {
+            CommitStatus::Ok(notes) => {
                 valid += 1;
-                info!("ok   {change_short}  {display_title}");
+                info!("ok   {change_short}  {display_title}{}", bracketed(&notes));
             }
             CommitStatus::Lost => {
                 lost += 1;
@@ -434,6 +452,7 @@ fn validate_side(
         }
     }
 
+    // What is listed, so not jj's root commit, which has no description.
     let total = valid + lost + none + issues_count + missing + work;
     if total > 10 {
         info!("{col_header}");
@@ -441,9 +460,8 @@ fn validate_side(
     info!("");
     info!(
         "{valid} valid, {lost} lost, {none} none, {issues_count} issues, {missing} missing{} \
-         (of {} total)",
-        if work > 0 { ", 1 working copy" } else { "" },
-        ids.len()
+         (of {total} total)",
+        if work > 0 { ", 1 working copy" } else { "" }
     );
     Ok(issues_count)
 }
@@ -483,6 +501,23 @@ mod tests {
         let err = CheckDescParams::try_from(&a).unwrap_err();
         assert!(err.starts_with("-s p:"), "{err}");
         assert!(err.contains("`-s w|a|b`"), "{err}");
+    }
+
+    /// With no `-r` the newest commit below `@` is scanned, `-n` more of
+    /// them, and with `-r` all of the revset.
+    #[test]
+    fn the_scan_starts_at_the_newest_commit() {
+        let fx = Fixture::new("vdesc-range");
+        let range = |args: &[&str]| {
+            let mut a = parse(&[&["vc-x1", "check", "desc"], args].concat()).expect("parses");
+            a.repo = Some(fx.work.clone());
+            let p = CheckDescParams::try_from(&a).expect("params");
+            (p.revision, p.limit)
+        };
+        assert_eq!(range(&[]), ("::@-".to_string(), Some(1)));
+        assert_eq!(range(&["-n", "10"]), ("::@-".to_string(), Some(10)));
+        assert_eq!(range(&["-r", "::@"]), ("::@".to_string(), None));
+        assert_eq!(range(&["-r", "x", "-n", "3"]), ("x".to_string(), Some(3)));
     }
 
     /// `-s b` from either repo is both sides in work-then-agent
@@ -575,7 +610,19 @@ mod tests {
         let desc = format!("feat: x\n\norepo: {agent}\nochid: {made}");
         let found = link_findings(&fx.bot, &desc, true).expect("checked");
         assert_eq!(found.wrong, Vec::<String>::new());
-        assert_eq!(found.notes.len(), 1, "{:?}", found.notes);
+        assert_eq!(
+            bracketed(&found.notes),
+            format!("  [note: agent commit {made} is not pushed]")
+        );
+        assert_eq!(bracketed(&[]), "");
+
+        // A squashed cycle's commit has several, and they are counted.
+        fs::write(fx.bot.join("journal.jsonl"), "{}\n{}\n").expect("write");
+        jj_ok(&fx.bot, &["commit", "-m", "more journal"]);
+        let several = format!("{desc}\nochid: {}", chid(&fx.bot, "@-"));
+        let found = link_findings(&fx.bot, &several, true).expect("checked");
+        assert_eq!(found.notes, ["2 agent commits are not pushed"]);
+
         let agent_side = link_findings(&fx.bot, &desc, false).expect("checked");
         assert_eq!(agent_side.notes, Vec::<String>::new());
     }

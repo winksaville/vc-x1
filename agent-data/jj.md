@@ -32,9 +32,11 @@ fixed directory.
 - `jj git push --named <name>=<rev> -R <repo>`: create *and* publish in one step, for a line that is
   not a cycle's, whose bookmark `vc-x1 cycle plan start` makes
   ([Cycle bookmarks](#cycle-bookmarks-create-and-land))
-- In jj, the working copy (@) is always a mutable commit being edited. `jj commit` finalizes it and
-  creates a new empty working copy on top.
-- The agent-repo always has uncommitted changes during an active session because session data
+- In jj every commit is a node, and `@` is one too: it is the node that follows the files as they
+  change. `jj commit` describes it and puts a new, empty `@` on top. So a node is not "committed" or
+  "not committed". Say what is meant: it is `@`, it has no agent partner, or it is not pushed. Only
+  a push puts a copy off the machine ([why](rationale.md#jj-basics)).
+- The agent-repo's `@` always has changes during an active session because session data
   updates continuously.
 - `jj rebase` uses `--onto`/`-o` to name the destination(s).
 

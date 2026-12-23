@@ -592,11 +592,11 @@ fn sync_work_jj_new_when_behind() {
 
 /// Scenario 7: work repo behind by a fast-forward with a non-empty
 /// `@` and no `--force`. A fast-forward replaces nothing, so the
-/// uncommitted changes are safe and the repo is synced: `main` moves,
+/// changes in `@` are safe and the repo is synced: `main` moves,
 /// and `@` is left in place (off the new main) with its changes
 /// untouched.
 #[test]
-fn sync_fast_forward_leaves_uncommitted_changes_alone() {
+fn sync_fast_forward_leaves_the_changes_in_at_alone() {
     let fx = Fixture::new("work-ff-dirty");
     let remote_work = fx.base.join("remote-work.git");
     let pre_main = cid(&fx.work, "main");
@@ -608,7 +608,7 @@ fn sync_fast_forward_leaves_uncommitted_changes_alone() {
         "remote\n",
         "feat: remote only",
     );
-    // Uncommitted changes make @ non-empty.
+    // A change makes @ non-empty.
     fs::write(fx.work.join("wip.txt"), "wip\n").expect("write wip");
     sync_repos(&mut test_ctx(), &fx.repos(), &default_params()).expect("sync should succeed");
     assert_eq!(
@@ -993,7 +993,7 @@ fn dry_run_tells_a_rewrite() {
         l.state
     );
     assert_eq!(l.moves, vec![("main".to_string(), Move::Rewrite)]);
-    assert_eq!(l.work, vec!["@ has uncommitted changes".to_string()]);
+    assert_eq!(l.work, vec!["@ has changes".to_string()]);
     assert!(!l.holds.is_empty(), "a rewrite under local work holds");
     let held = verdict(&l, &dry_run_params());
     assert!(

@@ -5,7 +5,7 @@
 //! 0.41.1-6.5:
 //!
 //! - `prepare_local_repo`: mkdir and colocated jj init. Leaves the
-//!   working copy uncommitted.
+//!   working copy, in `@`.
 //! - `commit_initial`: jj commit of the prepared tree, returning
 //!   its chid.
 //! - `cross_ref_ochids`: rewrite both initial commits' placeholder
@@ -40,8 +40,8 @@ pub enum OchidStrategy {
 }
 
 /// Prepare a fresh local repo at `target`: directory + git/jj
-/// init. The working copy is left
-/// uncommitted so callers can drop role-specific files (e.g.
+/// init. What it writes is left in
+/// `@` so callers can drop role-specific files (e.g.
 /// `.vc-config.toml`, `.gitignore`) into the tree before
 /// `commit_initial` captures them in the initial commit.
 ///

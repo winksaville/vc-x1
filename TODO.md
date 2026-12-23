@@ -89,66 +89,52 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### feat: cleanups before agent-files v0.3.4
+### feat: rung commit replaces commit
 
-Testing **feat: change any rung's description** turned up four changes that v0.3.4 should have and
-that are not about a description (wink, 2026-12-22). They are one short cycle, run before the
-proposal, each a rung of it. The list is closed: what else testing turns up goes after v0.3.4, but
-for a fault in what these four change.
+`vc-x1 commit` and `vc-x1 rung commit` both make a commit, and a user has to know which one to use
+(wink, 2026-12-22). A plain `commit` in a cycle skips the ladder and the title check. In t1 it made
+two commits that match no rung, and the cycle then could not close until each had its heading.
 
-#### feat: cycle plan start opens an editor
+- `vc-x1 commit` is retired. It is refused, and the message names `rung commit`. The code under it
+  stays, since `rung commit` uses it.
+- `rung commit` takes over what only `commit` does:
+  - With no cycle and no flags it opens the editor, as `commit` does now.
+  - In a cycle it opens the editor when `@` has no body, and offers the rung's title.
+  - It takes `-s a`, with `--covers REVSET`, and `-r REV`.
+- A commit made straight onto `main` is dropped. `rung commit --bookmark --land main` does it.
+- One helper asks for a description in the editor, in place of the three copies in `rung describe`,
+  `cycle plan start`, and `commit`. It refuses with no terminal or in a dry run, offers the text,
+  stops when the text is emptied, and keeps the file when the text is refused.
+- The rule: a command opens the editor only when it needs text that it does not have. `rung
+  describe` is the exception, since editing is what it is for.
+- The last rung, which can be dropped for an earlier proposal: `cycle close --squash` and `cycle
+  squash` with no `--body` open the editor and offer the rungs' bodies.
+- `cycle close --squash` ends with a line that says what it did, `3 commits are now 1, 'feat: y'`,
+  since its first line is lost above a dozen others (wink was surprised by it in t1, 2026-12-22).
+- The help says how a rung goes from one command to the next (wink could not tell from it in t1,
+  2026-12-23):
+  - `rung commit --help` says now that `--body` is required. It should say that a body on `@` is
+    used when `--body` is left out, and that `rung describe` writes one.
+  - `rung next --help` says now only that it makes no commit. It should add that `rung commit`
+    comes first.
+- No editor for `cycle close`, `cycle plan commit`, `cycle land`, `squash`, or `fix-desc`. Each has
+  its text already, or gives "no flags" another meaning.
+- `AGENTS.md` (**Committing vs pushing** and **A cycle is pushed by default**), `agent-data/jj.md`,
+  the README, and the tests name `commit`, and change with it. That is why it comes before the
+  proposal.
 
-`cycle plan start` with no `--title` and no `--bookmark` is refused, although the next cycle is
-usually the first entry of `## Todo` (wink, 2026-12-22). It opens the editor instead, as `rung
-describe` does, so the user sees the title before anything starts:
+### feat: bookmark list says each bookmark's standing and role
 
-- The first line is the cycle's title, that of the first `## Todo` entry, or blank when there is no
-  entry. It has no " (opening)", since it also names the bookmarks and finds the entry.
-- The body is the default, `[opening] body`. It follows the title when the title is changed.
-- Saving the text starts the cycle, unchanged text too, since the user may want the title offered.
-  Emptying it starts nothing. The text in the editor says both.
-- With no terminal it is refused as now, and the message names `--title`.
-- With `--title` or `--bookmark` no editor opens. There is no `--describe`, since `rung describe`
-  after `plan start` does that.
+`bookmark` can create, move, rename, and delete, but it cannot list. `jj bookmark list` does not
+say whether a push would add commits or be forced, or what a bookmark is to the cycle.
 
-#### feat: check desc starts at the newest commit
-
-`vc-x1 check desc` and `vc-x1 fix-desc` scan `@` alone by default, so `-n 10` still scans one commit,
-and that one has no trailer yet (wink, 2026-12-22).
-
-- With no `-r` they scan `::@-`, and `-n` is 1, so `-n 10` is the newest ten.
-- With `-r` and no `-n` every commit of the revset is scanned, as now.
-- A commit is one line (wink, 2026-12-22). What a `note` line says goes at the end of the commit's
-  own line, in brackets as `[match: ...]` is: `[note: agent commit <id> is not pushed]`.
-- `fix-desc --add-missing` writes the old form, `ochid: /.claude/<id>`, and `check desc` suggests it.
-  Both give what a commit gets, an `orepo:` line and a bare id. See also
-  [validate-desc and fix-desc read every ochid trailer](#validate-desc-and-fix-desc-read-every-ochid-trailer).
-
-#### feat: list marks @ and names its columns
-
-`vc-x1 list` does not say which line is `@`, so a commit made by hand and the work itself look alike
-(wink, 2026-12-22). The graph is a later cycle, [vc-x1 list shows the graph as jj log
-does](#vc-x1-list-shows-the-graph-as-jj-log-does), and this is the part that needs no new library:
-
-- Each line starts with jj's own symbol: `@`, `◆` for a commit jj holds immutable, and `○` for any
-  other.
-- A first line names the columns, `CHANGEID OCHID TITLE`. To settle: whether it is printed when the
-  output is no terminal, since a script that reads `list` gets one more line.
-- The symbols are made by code that `check desc` and the graph can use too.
-
-#### fix: messages name the node, not its state
-
-jj has no "committed" state: `@` and `@-` are nodes alike, and neither is safer until it is pushed
-(wink, 2026-12-22). Older messages, help texts, and comments still say "not committed yet" for three
-different things, so a reader cannot tell which one is meant.
-
-- Each says what it means: it is the work `@`, it has no agent partner, or it is not pushed.
-- "Commit" stays, as jj's word for a node, and as the verb for the act that writes the trailers and
-  puts a new `@` above. Only "committed" as a state goes.
-- **feat: rung describe works before the commit** did this for the checks it changed alone.
-- `AGENTS.md` and the `agent-data` files stop calling a commit "committed" or "not committed" as a
-  state, as the messages do. `jj.md` says it once: every commit is a node, `@` is the one that
-  changes with the files, and only a push puts a copy off the machine.
+- To see every bookmark and where it stands, the user runs `vc-x1 bookmark list`. Each line has
+  the bookmark's name, change id, standing against `origin`, role in the cycle, and commit title.
+  `-s b` lists both repos.
+- It comes before the v0.3.4 proposal (wink, 2026-12-22). `bookmarks` is taken for `bookmark`, since
+  that is what wink typed.
+- Its default scope: `b`, we think, since it only reads. The other `bookmark` verbs have `w`.
+- The detail is in `TODO.md` at commit `4e59832ad490`.
 
 ### chore(agent-files): propose v0.3.4
 
@@ -156,8 +142,9 @@ This cycle proposes every change made to the agent-files since `v0.3.3`. Each ad
 changes in a cycle of its own, **chore(agent-files): adopt v0.3.4**.
 
 - It starts when the cycles before it have landed on `main`: **feat: change any rung's
-  description**, and then the entry above, the cleanups. This is wink's order of 2026-12-22, short
-  so that the proposal is soon.
+  description**, then **feat: cleanups before agent-files v0.3.4**, and then **feat: rung commit
+  replaces commit** and **feat: bookmark list says each bookmark's standing and role**. This is
+  wink's order of 2026-12-22, short so that the proposal is soon.
 - Every entry below this one comes after the proposal. Three of them change an agent-file, so
   the proposed set goes without them:
   - `code.md` states the flag rule, and `cycle close --squash` still breaks it.
@@ -259,17 +246,6 @@ raw `jj new`, and the rules say a raw jj write is a gap in vc-x1.
   not move the cycle's bookmark.
 - The detail is in `TODO.md` at commit `4e59832ad490`.
 
-### feat: bookmark list says each bookmark's standing and role
-
-`bookmark` can create, move, rename, and delete, but it cannot list. `jj bookmark list` does not
-say whether a push would add commits or be forced, or what a bookmark is to the cycle.
-
-- To see every bookmark and where it stands, the user runs `vc-x1 bookmark list`. Each line has
-  the bookmark's name, change id, standing against `origin`, role in the cycle, and commit title.
-  `-s b` lists both repos.
-- Open: whether its default scope is `w`, as the other `bookmark` verbs have, or `b`.
-- The detail is in `TODO.md` at commit `4e59832ad490`.
-
 ### feat: a draft cycle is free, and cycle check says if it is well formed
 
 vc-x1 holds a draft cycle to its finished shape at every step. So when the user changes their
@@ -321,7 +297,8 @@ close` names, and no command drops a cycle whole (wink, 2026-12-21).
   deletes nothing. `cycle abandon` is no name for either, since `jj abandon` discards commits.
 - Open: the agent commits stay, the session's journal, and their `ochid:` then names work commits
   that are gone. Accept that, or mark them.
-- Until then a cycle is dropped by two `bookmark delete`s.
+- Until then a cycle is dropped by hand: two `bookmark delete`s, and `## In Progress` emptied, since
+  that block and no bookmark is what says a cycle is in progress. Its commits stay below `@`.
 
 ### feat: agent-files names the copy a project follows
 
@@ -5231,281 +5208,271 @@ its own directory) are separate traversals over the same three values today, and
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### feat: change any rung's description
+### feat: cleanups before agent-files v0.3.4
 
 #### Problem
 
-No command renames a rung. To rename a committed rung, the user edits its heading in `TODO.md` and
-gives its whole body again to `squash --title --body`, and only the commit at `@-` can be changed
-so. `cycle retitle` renames the cycle and its opening pair, and nothing else.
+Testing **feat: change any rung's description** turned up four faults that are not about a
+description (wink, 2026-12-22), and the agent-files v0.3.4 should name a `vc-x1` without them:
 
-`cycle retitle` also has two faults that would do harm once rungs are renamed the same way:
-
-- It replaces the old title wherever the text occurs in a description. A title that is a piece of
-  another title would be changed there too.
-- It finds the opening's agent partner by the partner's title, and not by the links between the two
-  commits.
+- `cycle plan start` with no title is refused, although the next cycle is usually the first Todo.
+- `check desc -n 10` scans one commit, and prints two lines for a commit that has a note.
+- `list` does not show which line is `@`.
+- Messages say "not committed" for three different things.
 
 #### Solution
 
-`vc-x1 rung describe [HEADING] [--title TITLE] [--body BODY]` changes the title, the body, or both,
-of any rung of the cycle in progress, the opening and the closing among them. It also renames the
-cycle's own heading. `cycle retitle` is removed.
+One rung for each of the four, and eight more that testing turned up:
 
-- To say which heading, the user gives a piece of its title. An exact match wins. When the piece is
-  in several titles vc-x1 refuses, and lists them.
-  - `-r REV` names it by its commit instead, or by the work `@`.
-  - With neither, it is the current rung, or the opening until the plan is committed.
-- What is left out is kept. With neither `--title` nor `--body`, vc-x1 opens the user's editor on
-  both, as `jj desc` does. The pointer and the trailers are not in that text.
-- A new title is written in the heading, in every reference to it in `TODO.md` and `zTOC.md`, and in
-  the rung's commit. In a description it is replaced only where it is whole.
-- The commit's agent partner, found by the links of the two, gets the same description. `-s w` or
-  `-s a` writes one side, and vc-x1 warns when the two then differ.
-- The work `@` has its rung's description from the start: `cycle plan start --title [--body]` and
-  `rung next` write it, and `rung describe` changes it. The rung's commit uses it, and refuses a
-  title that is not its heading's. The agent `@` has a copy, which no commit reads.
-- Whether the plan is the work `@` is answered by the place of the cycle's two bookmarks, and by no
-  text.
+- `cycle plan start` and `commit` with no title ask for the text in the user's editor.
+- `check desc` and `fix-desc` start at the newest commit below `@`, and a commit is one line.
+- `list` marks `@`, what jj holds immutable, and what is not pushed. It takes jj's snapshot first,
+  and it counts every partner of a commit, as `check desc` does.
+- A message says which it means: the work `@`, no agent partner, or not pushed. The agent-files do
+  too.
+- A cycle in progress is refused with the commands that end it.
+- `squash-push` moves no bookmark, so only `cycle land` lands.
+- `status` counts the commits that are not pushed.
+- `## Todo` has the entry that retires `commit`, **feat: rung commit replaces commit**.
 
 #### Acceptance check
 
-In a throwaway workspace, with this cycle's dev build, on a pushed cycle with an opening and two
-committed rungs, where the first rung's title is a piece of the second's:
+In a throwaway workspace, with this cycle's dev build:
 
-- `rung describe` renames the first rung. Its heading, the references to it, its ladder line, and
-  both commits of its pair have the new title. The second rung, its commits, and its body are as
-  they were.
-- `rung describe -r REV --body` changes the body of the first rung's pair alone. The title, the
-  pointer, and the trailers are kept.
-- `rung describe` with no option opens the editor on the current rung's title and body. What is
-  saved is on both commits of the pair, and the trailers are kept.
-- `rung describe` renames the cycle. The bookends and the opening pair follow, and the rungs keep
-  their titles.
-- A piece that matches two headings is refused, and the refusal lists both. Nothing is changed.
-- The next draft push is refused without `--force`, and the cycle then closes and lands.
-- `cycle retitle` is clap's error, and only the frozen history, the closed records, and
-  `rationale.md` still name it.
+- `cycle plan start` opens the editor on the first Todo's title. Saved as it is, it starts that
+  cycle. Saved empty, it starts nothing. With no terminal it is refused, and names `--title`.
+- `check desc -n 5` prints the newest five commits below `@`, one line each, and a bare `check desc`
+  prints one. A missing trailer that `fix-desc` adds is an `orepo:` line and a bare `ochid:`.
+- `list` marks `@`, an immutable commit, and any other, under a line that names the columns.
+- `commit` opens the editor on `@`'s description. Saved, it commits. Emptied, it commits nothing.
+- No message of `vc-x1` and no agent-file calls a commit "not committed".
 - `cargo xtask rehearse` passes.
-
-Passed on 2026-12-22, by a script in a throwaway workspace with the build of `0.87.11-7`: each item
-above, 19 checks, and the rehearsal, 188.
 
 #### Deliberation
 
-- **The name is `rung describe`** (wink, 2026-12-21), the base command that changes any rung.
-  - `cycle retitle` was too limited, since it retitled only the opening and the closing. The intent
-    is general: the title, the body, or both, of any rung. The opening and the closing are rungs
-    like the others.
-  - The cycle's own heading is not a rung, but the same command renames it, since the bookends'
-    titles and pointers come from it. A second command for that one heading would do the same work.
-- **The partner is found by the links.** It is the agent commit that the work commit's `ochid:`
-  names and whose own `ochid:` names that work commit and no other.
-  - An agent commit that covers several work commits has a description of its own, so it is kept,
-    and vc-x1 says so.
-- **Only a cycle in progress.** A closed draft is refused, as `cycle retitle` refuses it now. That
-  case has a Todo entry of its own.
-- **A heading edited by hand after its commit** is still refused by `cycle ladder`. Its message will
-  name `rung describe`, with the heading put back first. `squash --title --body` still works for
-  `@-`.
-- **Why a cycle in progress is the limit** (wink, 2026-12-22): we assume that few can see it and
-  that it is in flux, so nothing about its commits is guaranteed, their commit ids included. A
-  commit that has landed is history that others may have, so `rung describe` never changes one.
-- **A pushed commit may be re-described**, and the next draft push is then a forced one, which the
-  user is asked about. A commit that a bookmark other than the cycle's has published is refused.
-- **`cycle retitle` leaves no alias**, as the other renamed commands left none. No adopter has a set
-  that names it, since `v0.3.4` is not yet proposed.
-- **The editor is a rung of this cycle** (wink, 2026-12-21), since it is easy: jj's settings, which
-  hold the editor, are loaded already, and so is the crate that splits its command.
-  - The editor is the one `jj desc` would open: `$JJ_EDITOR`, then jj's `ui.editor`, then `$VISUAL`,
-    then `$EDITOR`.
-  - It is a process spawn, so it gets an entry in the register in `clippy.toml`. Entry 2 was for an
-    editor too, and closed when `push` stopped asking for a message.
-  - With no terminal vc-x1 refuses and names `--title` and `--body`, so an agent does not hang in an
-    editor.
-  - When the editor fails, or the edited text is refused, vc-x1 keeps the text in its file and says
-    where the file is.
-- **The user delegated five rungs** (wink, 2026-12-21): every rung up to, and not including, **docs:
-  the agent-files name rung describe**. The waiver covers each rung's reviews, its commit, and its
-  draft push. It covers no forced push, not the docs rung, not the closing, and not the Land.
-- **The rest of the rungs were approved one at a time**, and wink's word on 2026-12-22 was to close
-  the cycle. It did not name the Land, so the closing is a draft until wink says so.
-- **The trailers wait for the commit** (wink + agent, 2026-12-22). They could be written when a rung
-  starts, but `squash-push` folds the agent `@` away, and the work `@` would then name nothing.
-- **There is no "committed" state** (wink, 2026-12-22). Each commit is a node, and vc-x1 asks if it
-  is the work `@`, if it has a partner, and if it is pushed.
-- **What testing turned up is a cycle of its own** (wink, 2026-12-22), **feat: cleanups before
-  agent-files v0.3.4**, so that this one keeps to descriptions.
-- **Not in this cycle**: a commit outside a cycle. It stays in the Todo entry that has **vc-x1 desc
-  describes a pair in an editor**, which can use this cycle's editor code.
+- **The user delegated the cycle up to its closing** (wink, 2026-12-22): "start the next cycle and
+  complete it except for closing". The waiver covers the reviews, the tests, the commits, and the
+  draft pushes of the opening and of each rung. It covers no forced push, not the closing, not the
+  Land, and no install of the release build.
+- **It starts on a cycle that has not landed.** **feat: change any rung's description** is closed
+  and draft-pushed, and its Land waits for wink's word. That one lands first, and then this one.
+- **The list of rungs is closed** (wink + agent, 2026-12-22). What else testing turns up is a Todo
+  after v0.3.4, but for a fault in what these four change.
+- **One rung is added to the closed list** (wink, 2026-12-22): **feat: commit opens an editor**. It
+  is small, it uses the editor's code of the first rung, and wink wanted it while testing in t1. The
+  approval covers its build, its commit, and its draft push.
+- **Two more rungs were added** (wink, 2026-12-22): **docs: file rung commit replaces commit**, so
+  that a pushed rung is not rewritten, and **fix: list sees the working copy as it is**, a fault
+  that testing `list` turned up. The approval covers the build, the commit, and the draft push of
+  each.
+- **And two more** (wink, 2026-12-22), faults that testing `cycle plan start` in t1 turned up:
+  **fix: a cycle in progress says how to end it** and **fix: squash-push moves no bookmark**. The
+  approval covers the build, the commit, and the draft push of each.
+- **And a last one** (wink, 2026-12-22), from testing `cycle close --squash` in t1: **fix: list and
+  check desc count every partner**. The approval covers its build, its commit, and its draft push.
+- **And one more** (wink, 2026-12-22), from the same test: **feat: status says what is not pushed**.
+  The approval covers the same.
+- **And its twin** (wink, 2026-12-22): **feat: list marks what is not pushed**. The approval covers
+  the same.
 
 #### Rungs
 
 The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
 
-##### feat: change any rung's description (opening)
+##### feat: cleanups before agent-files v0.3.4 (opening)
 
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
+The record is written and the four rungs are planned.
 
-##### fix: a title is replaced only where it is whole
+##### feat: cycle plan start opens an editor
 
-`cycle retitle` changes the old title wherever its text occurs in a description, and finds the agent
-partner by title. It replaces a title only where the title is whole, and finds the partner by the
-links both ways. The code that does this takes any heading and its commit, so the next rung uses it
-for a rung.
+`cycle plan start` with no `--title` and no `--bookmark` is refused, although the next cycle is
+usually the first entry of `## Todo` (wink, 2026-12-22). It opens the editor instead, as `rung
+describe` does, so the user sees the title before anything starts:
 
-* A description is read as its parts, the title, the body, the pointer to the record, and the
-  trailers, and is written back from them. So nothing searches the text for a title.
-  - A bookend's default body is known by its template, `[opening] body` or the built-in sentence. A
-    body that the user wrote is kept as it is.
-* The agent partner gets the work commit's description and keeps its own trailers. A partner whose
-  title was changed by hand is brought back to its pair.
-  - A work commit that names several agent commits, or an agent commit that names several work
-    commits, is not a pair of one and one. The agent commits keep their descriptions, and vc-x1 says
-    so.
-* Only a commit from the heading's own upward must be unpublished, since those are the ones that a
-  rewrite changes.
+- The first line is the cycle's title, that of the first `## Todo` entry, or blank when there is no
+  entry. It has no " (opening)", since it also names the bookmarks and finds the entry.
+- The body is the default, `[opening] body`. It follows the title when the title is changed.
+- Saving the text starts the cycle, unchanged text too, since the user may want the title offered.
+  Emptying it starts nothing. The text in the editor says both.
+- With no terminal it is refused as now, and the message names `--title`.
+- With `--title` or `--bookmark` no editor opens. There is no `--describe`, since `rung describe`
+  after `plan start` does that.
 
-##### feat: rung describe renames any heading
+* What refuses any title, a cycle in progress for one, refuses before the editor opens. When the
+  start is refused after the edit, the text is kept in its file, and the message says where.
+* A body on the work `@` is offered in place of the default one.
+* `-s` and `--ver` work with it. `--body` still needs `--title`.
 
-`rung describe HEADING --title TITLE` renames a rung, a bookend, or the cycle. This rung also has
-the rules for finding the heading: a piece of its title, `-r REV`, or the current rung.
+##### feat: check desc starts at the newest commit
 
-* The cycle's title is a piece of both default bookends' titles, so the cycle is named by its whole
-  title.
-* A bold reference that wraps onto a second line is renamed too. The new title is written on one
-  line, so a line of the record may need wrapping again by hand.
-* A rung that is started and not committed is renamed in the record, and keeps its marker.
+`vc-x1 check desc` and `vc-x1 fix-desc` scan `@` alone by default, so `-n 10` still scans one
+commit, and that one has no trailer yet (wink, 2026-12-22).
 
-##### feat: rung describe writes a commit's body
+- With no `-r` they scan `::@-`, and `-n` is 1, so `-n 10` is the newest ten.
+- With `-r` and no `-n` every commit of the revset is scanned, as now.
+- A commit is one line (wink, 2026-12-22). What a `note` line says goes at the end of the commit's
+  own line, in brackets as `[match: ...]` is: `[note: agent commit <id> is not pushed]`.
+- `fix-desc --add-missing` writes the old form, `ochid: /.claude/<id>`, and `check desc` suggests
+  it. Both give what a commit gets, an `orepo:` line and a bare id. See also [validate-desc and
+  fix-desc read every ochid trailer](#validate-desc-and-fix-desc-read-every-ochid-trailer).
 
-`--body` replaces the body of the heading's commit and of its agent partner. The pointer to the
-record and the trailers are the tool's, and are kept.
+* The note is `[note: agent commit <id> is not pushed]`, several notes in one bracket.
+* `append_ochid_trailer` is gone. `fix-desc` writes with `with_trailer`, as a commit does.
+* `check desc` suggests the id alone, `[match: <id>]`, since the `orepo:` line is the same for all.
+* `fix-desc` still writes an old `ochid:` that it repairs with the directory's prefix. That is the
+  Todo linked above, and it is not changed here.
 
-* The record's subsection is not the commit's body, so `--body` changes no file.
-* A body given with a pointer or trailers in it loses them, and the tool writes its own.
-* No commit is made under the cycle's own title in a ladder, so `--body` for it is refused, naming
-  the opening.
+##### feat: list marks @ and names its columns
 
-##### feat: rung describe opens an editor
+`vc-x1 list` does not say which line is `@`, so a commit made by hand and the work itself look alike
+(wink, 2026-12-22). The graph is a later cycle, [vc-x1 list shows the graph as jj log
+does](#vc-x1-list-shows-the-graph-as-jj-log-does), and this is the part that needs no new library.
+`list` prints the line of `@` in bold, which a pipe or a paste loses:
 
-With neither `--title` nor `--body`, vc-x1 opens the user's editor on the title and the body of the
-rung, and writes what is saved as the two options would. The spawn gets its entry in the register.
+- Each line starts with jj's own symbol: `@`, `◆` for a commit jj holds immutable, and `○` for any
+  other.
+- A first line names the columns, `CHANGEID OCHID TITLE`. It is printed for a pipe too, as `check
+  desc` prints its own, and `-L`, which drops the label of a repo, drops it for a script.
+- The symbols are made by code that `check desc` and the graph can use too.
 
-* The editor code is a module of its own, `src/editor.rs`, for the Todo entry that wants it outside
-  a cycle. It reads each form of `ui.editor` that jj reads.
-* For the cycle's own heading, and for a rung with no commit, the text is the title alone.
-* A commit that may not be rewritten is refused before the editor opens, so nobody edits a text
-  that cannot be used.
-* `--dry-run` opens no editor, since the edited text would be lost.
+* The symbols are in `src/node.rs`, which asks jj once for a whole revset.
+* An empty revset names no columns, only its warning.
+* A conflicted commit is `○` or `◆`, although `jj log` has `×` for one. The graph's cycle may add
+  it.
 
-##### feat: cycle retitle is removed
+##### fix: messages name the node, not its state
 
-`rung describe` does all that `cycle retitle` did, so the command goes, with its help and its
-place in `README.md`. The tests and the rehearsal use `rung describe`, and the rehearsal gains a
-committed rung renamed.
+jj has no "committed" state: `@` and `@-` are nodes alike, and neither is safer until it is pushed
+(wink, 2026-12-22). Older messages, help texts, and comments still say "not committed yet" for three
+different things, so a reader cannot tell which one is meant.
 
-* Each test of `cycle retitle` is kept, and runs `rung describe` on the cycle's title.
-* The passage of `AGENTS.md > Close-out` that named `cycle retitle` changes here and not in the next
-  rung (wink, 2026-12-21), since a test refuses a doc that names a command that does not exist.
-* The refusal of a published commit was the squash's, and told the user to run `cycle close`. Now
-  each command says what can be done instead.
-* The editor offered a body for the cycle's own title, and then refused the one wink wrote
-  (2026-12-22). Where there is no commit, the text now says that it is a title alone, and why.
-* That refusal named `--body`, which wink had not typed, so it read as an option left out. It now
-  names the title and the reason alone.
+- Each says what it means: it is the work `@`, it has no agent partner, or it is not pushed.
+- "Commit" stays, as jj's word for a node, and as the verb for the act that writes the trailers and
+  puts a new `@` above. Only "committed" as a state goes.
+- **feat: rung describe works before the commit** did this for the checks it changed alone.
+- `AGENTS.md` and the `agent-data` files stop calling a commit "committed" or "not committed" as a
+  state, as the messages do. `jj.md` says it once: every commit is a node, `@` is the one that
+  changes with the files, and only a push puts a copy off the machine.
 
-##### feat: rung describe works before the commit
+* A rung's list in an error says `(the work @)` for the one that is `@`, and `(not started)` for the
+  rest, which both read `(not committed)`.
+* "Uncommitted changes" is "changes in `@`", in every message, help text, and agent-file.
+* "Committed" stays where it means that git tracks a file, as for `CONTRIBUTING.md`.
+* `rationale.md` has the why, under **jj Basics**.
 
-`rung describe` refuses a body for a rung that is started and not committed, and `jj st` shows
-"(no description set)" for its work, so nothing on the change says which rung it is (wink,
-2026-12-22). The work `@` holds the description from the start, and the commit uses it:
+##### feat: commit opens an editor
 
-- `cycle plan start --title "<title>" [--body ...]` describes `@` at once (wink, 2026-12-22). The
-  title is the opening's, and the body is the one given, or else the default, `[opening] body`.
-- The title was a positional, and is now `--title`, as in every other command that takes one (wink,
-  2026-12-22). A positional says which thing a command acts on, and `--title` and `--body` are the
-  text it writes. The old form goes outright.
-- `--title` is required when a record is written. To check: whether `--no-record` with a bookmark
-  named needs one.
-- `README.md`, the tests, and the rehearsal change to `--title` here. The agent-files change in the
-  next rung.
-- `rung next` puts the rung's title on `@`. It takes no `--body`, since a rung's body says what was
-  done, and that is not known when it starts.
-- `rung describe` edits the title and the body on `@`. With no heading given, it takes the opening
-  until the plan is committed, and the current rung after that.
-- `cycle plan commit` and `rung commit` use the title and the body on `@`, and `--body` replaces the
-  body (wink, 2026-12-22). The title on `@` must be the heading in `TODO.md`, since the ladder finds
-  a commit by its title. When the two differ the commit is refused, and the message gives both. An
-  `@` with no description takes the heading, as before.
-- The agent `@` gets a copy of the description, so both repos say which rung the work is (wink,
-  2026-12-22). `cycle plan start` and `rung next` take `--scope`, `-s b` the default, and `-s w`
-  makes no copy. `rung describe` writes the copy, and `rung stop` clears it. An agent `@` that has a
-  description of its own keeps it.
-- `squash-push` does nothing for an empty `@` that is only described.
-- A one-off has no opening commit, so `cycle close --squash` gives its commit the cycle's own title.
-  It uses a body that the user wrote on `@`, and refuses the default one, which says only that the
-  cycle was opened.
-- A body is still refused for the cycle's own title, and for a rung that is not started.
-- When a piece of a title is in several, the message says that the titles are in `TODO.md`. It marks
-  the one that is the cycle, and each that is not committed.
-- To check: `rung stop`, `rung squash`, and the Land neither lose the text nor put it on another
-  commit.
+`vc-x1 commit` is refused with no `--title` and no `--body`, although `rung describe` and `cycle
+plan start` ask for both in the user's editor (wink, 2026-12-22). It asks too:
 
-* The code took "`@` has no description" to mean "not committed". jj has no such state, since every
-  commit is a node and `@` is one of them (wink, 2026-12-22). So the question is now "is the plan
-  the work `@`", and the place of the cycle's two bookmarks answers it. No text is read for it.
-* `jj edit` of the opening makes it the work `@` again. When it names an agent partner, the cycle's
-  commands refuse it and name `jj new`, since its commit would make a second agent commit. In a
-  plain repo it is committed again as the same change.
-* `check desc` lists an `@` with no trailer as the working copy, not as `miss`, and `fix-desc` skips
-  it. The two `@`s have one title now, so `fix-desc --add-missing` took them for a pair.
-* A push of a plan that is the work `@` was refused only because `@` had no description. It has a
-  refusal of its own now, for `cycle push` and `vc-x1 push`.
-* `rung stop` takes a title off `@`, and keeps a body. `rung next` then refuses to start another
-  rung there, and a commit refuses a body written for another rung.
-* `rung squash` and the Land start from the `@` that a commit leaves, which has no description.
-* `--bookmark` with no `--title` still makes the bookmarks alone, and a `--body` needs a `--title`.
-* `rung describe -r @` is the rung that the work is for.
-* No commit reads the agent's copy, since it can be lost: `squash-push` folds the agent `@` into the
-  commit below, and the new `@` has no description.
-* The agent `@`'s description is a copy when it is the text the work `@` had, or when its title is
-  one of the cycle's rungs.
-* An empty `@` was squashed when it had a description, which only dropped the description. It is not
-  squashed now.
-* The closing's title is checked too. A dead end's is not, since it can stop at any rung.
-* The closing uses a body on `@` too, once `rung next` has started it.
+- The text is the description that the commit has, `@`'s or that of `-r REV`, without its trailers.
+- Saving it makes the commit, unchanged text too. Emptying it commits nothing.
+- With one of the two flags it is refused as before, and so it is with no terminal or in a dry run.
+- `squash` is left alone, since no flags has a meaning there. `cycle close --squash` and `cycle
+  squash` may ask in the editor later.
 
-##### docs: the agent-files name rung describe
+* What refuses the commit whatever its description is, an empty `@` for one, refuses before the
+  editor opens. A text that is refused after it is kept in its file, and the message says where.
+* A title with no body is refused, as the flags are.
+* `-s a` asks for the agent `@`'s description.
 
-The Close-out section of `AGENTS.md` names `rung describe`, and says that a rung can be renamed.
-`rationale.md` has the why. The Todo entries that name `cycle retitle` are corrected, and the entry
-**chore(agent-files): propose v0.3.4** gets 0.87.11 as the lowest `vc-x1` the set needs, since the
-set will name a command that 0.87.10 does not have.
+##### docs: file rung commit replaces commit
 
-- `AGENTS.md` and the `agent-data` files give `cycle plan start` its `--title`, and say that the
-  work `@` is described from the start.
-- `code.md` says that a value a command cannot run without is a positional. It gets the exception:
-  the text of a description is always `--title` and `--body`. That also answers the Todo that asks
-  whether `commit --title --body` stays two flags, so that question goes.
+The Todo entry for retiring `vc-x1 commit` is filed ahead of the v0.3.4 proposal (wink, 2026-12-22).
 
-* A new passage under Commit description in `AGENTS.md` says that the work `@` has the rung's
-  description from its start, that a commit takes both parts from it, and that a title unlike its
-  heading is refused.
-* `jj.md` says what the cycle's two bookmarks on the work `@` mean, and that `rung describe` is the
-  way to re-describe a commit of a cycle in progress.
-* In the rules list of `AGENTS.md`, the bullet of one description per pair stood in the middle of
-  the one before it. Each is whole again.
-* The cleanups entry gets the `check desc` note on the commit's own line, and a rung for `list`.
-* The least `vc-x1` that the set names is still 0.87.5, and the proposal's cycle raises it.
+##### fix: list sees the working copy as it is
 
-##### feat: change any rung's description (closing)
+A file is edited, and `vc-x1 list` prints the same as before the edit (wink, 2026-12-22). `list`
+does not take jj's snapshot of the working copy, as `jj log` and `st` do, so it shows `@` as the
+last jj command left it. It also does not say whether a commit is empty, so the edit would not show
+anyway.
 
-The record says what was done, and the acceptance check is run. The cycle is closed as a trapezoid
-on `main`.
+- `list` takes the snapshot first. `show`, `desc`, and `chid` open a repo with the same code, so
+  they do too.
+- `list` prints `(empty)` before the title of a commit with no changes, as `jj log` and `st` do. An
+  edit makes it go from the line of `@`.
 
-* The size of the agent-files is in `notes/agent-files-size.md`.
+* When jj refuses the snapshot, over a new file's size for one, the command warns and prints what jj
+  last saw, since it only reads.
+* `check desc` still takes no snapshot, since it reads descriptions alone.
+
+##### fix: a cycle in progress says how to end it
+
+`cycle plan start` in a workspace with a cycle in progress says "it closes first", which gives the
+user nothing to do (wink, 2026-12-22). In t1 the next step failed too. Two plain `commit`s had been
+made in the cycle, and `cycle close` named `rung stop`, which was refused because the titles of the
+two match no rung.
+
+- The message names the cycle and where it is recorded, and the commands that finish it, give it up,
+  and show it. `cycle delete` joins them when there is one.
+- `rung stop` clears the marker when the ladder cannot be made, and warns with the reason.
+- `## Todo`: **feat: bookmark list says each bookmark's standing and role** comes before v0.3.4, and
+  what the test showed is in the entries it concerns.
+
+* After `rung stop`, `cycle close --squash` closes a cycle whose commits match no rung, since it
+  makes them one. A trapezoid still needs a heading for each, and its error says so.
+
+##### fix: squash-push moves no bookmark
+
+In t1 the bookmarks of an unfinished cycle were deleted, and `squash-push -s b` then moved `main`
+over the cycle's three commits and published them, without asking (wink, 2026-12-22). To land is
+`cycle land`'s, and `squash-push` should do what it says.
+
+- `squash-push` squashes and pushes, and moves no bookmark. The one it pushes is at the squash
+  target, `@-`, before it starts, and follows the commit that the squash rewrites.
+- With no bookmark there it is refused, and the message names the ways on. `--bookmark` says which
+  of several, and is refused when the one it names is elsewhere.
+- With `-s b` both repos are checked before either is changed.
+
+* The agent repo's message names `bookmark move main @- -s a --yes`, since that `main` goes with its
+  commits. A work repo's names a draft bookmark and `cycle land`.
+* A bookmark behind `@-` was work to do for `squash-push`, and is now a refusal.
+
+##### fix: list and check desc count every partner
+
+`cycle close --squash` leaves one work commit that names several agent commits. `list` shows the
+last of them alone, so the agent repo's others look like they have no partner, and the note of
+`check desc` says that one is not pushed when none is (wink, 2026-12-22).
+
+- `list` shows the last and how many more, `zsxpysxomoon +2`.
+- `check desc` says `[note: 3 agent commits are not pushed]`, and names the one when it is one.
+- The total of `check desc` leaves out jj's root commit, which it does not list.
+
+##### feat: status says what is not pushed
+
+`vc-x1 status` says "clean" in a workspace whose commits are on one machine alone, since it asks
+only whether each `@` is empty. `check desc` notes them, but `status` is where a user looks (wink,
+2026-12-22).
+
+- Each repo's block counts the commits below `@` that no remote bookmark reaches, and the verdict
+  ends with them: `status: clean, UNPUSHED commits: work 1, .agent-session 3`.
+- They are not dirt. At rest's "clean" is an empty `@`, and a local cycle has unpushed commits by
+  choice.
+- With everything pushed, or in a repo with no `origin`, nothing is added.
+- No remote is asked, so the count is as last fetched.
+
+##### feat: list marks what is not pushed
+
+`○` in `vc-x1 list` reads as "not pushed", and it means that jj lets the commit be rewritten, so a
+draft-pushed commit has it too (wink, 2026-12-22). `list` marks each commit that is not pushed:
+
+- A `*` follows the symbol, `○*`, and the first line says `(* UNPUSHED)`. With nothing to mark the
+  output is as before.
+- `@*` is an `@` with a change or a description. An empty one has nothing to push.
+- A line drawn under the unpushed commits was weighed and left. With a merge or a wide revset the
+  pushed and the unpushed mix, and no one line is right.
+- `-L` prints no `*`, so a script reads what it read.
+
+##### feat: cleanups before agent-files v0.3.4 (closing)
+
+Closing out the cycle. The acceptance check passed on 2026-12-23, with `vc-x1-dev` 0.87.12-12:
+
+- wink ran `cycle plan start` and `list` by hand in t1, with a real editor.
+- The agent ran every item in the rehearsal's throwaway workspace, with a script as the editor.
+- `cargo xtask rehearse` passed its 194 checks.
+
+* The Todo **feat: rung commit replaces commit** gains two faults in the help of `rung commit` and
+  `rung next`, and a closing line for `cycle close --squash`. Both are from t1.
 
 # References
 

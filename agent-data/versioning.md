@@ -109,7 +109,7 @@ clobbers the binary consumers are running. The package keeps its plain name thro
 - **Name**: `<name>-dev`, installed by the project's install task beside `<name>`, the task
   [CONTRIBUTING.md > ## Tasks](../CONTRIBUTING.md#tasks) names.
 - **When**: before a rung's review, from the working copy, so the review runs the code under review,
-  and again after its commit, so the next rung runs the committed tree
+  and again after its commit, so the next rung runs the build of its commit
   ([The per-rung flow](../AGENTS.md#the-per-rung-flow)).
 - **Which build runs**: for this project's artifact or another project's tool the session runs,
   `vc-x1` the common one, acquaint reports `<tool> -V` and `<tool>-dev -V`. A dev build newer than

@@ -93,7 +93,7 @@ work-repo's `ochid:` trailer names and no one else can reach. The look is not as
 nothing, and a check the agent must ask to make is one it skips.
 
 The other three findings (wink, 2026-10-09) are what a session inherits besides a stale clone.
-Uncommitted work is the previous session's unfinished act, and only its continuation notes say
+Work in `@` is the previous session's unfinished act, and only its continuation notes say
 which act, so a change they do not account for has no owner the agent can name and is the user's
 to place. Work off `main` gets a suggestion and not a rebase because rebasing a pushed bookmark
 is a remote rewrite at its next push, which takes approval like any push. Conflicts stop the
@@ -328,7 +328,7 @@ failure by a slower route, so a changed check is one of the things the deliberat
 justify.
 
 **Deliberation comes before the opening commit** (wink, 2026-11-11), so the opening carries the
-plan and its review is of the plan, before any work. The cost is a working copy uncommitted while
+plan and its review is of the plan, before any work. The cost is a plan that stays the work `@` while
 the plan is talked through, so the user is free to commit the setup first. `cycle plan start`
 writes the record's mechanical parts, whose shape the agent-files define, so the tool knows them
 without knowing the work.
@@ -351,7 +351,7 @@ running the validation is how that is verified. **The dev build is installed bef
 (wink, 2026-11-09) because a review that runs the previous rung's build tests code that is not the
 diff: installed only after the commit, the reviewer's `vc-x1-dev` was one rung behind, 0.85.21-1
 during the review of 0.85.21-2. The install after the commit stays, so the next rung runs a build
-of the committed tree rather than of a working copy. **No validation while a review iterates** because a
+of the commit rather than of a working copy. **No validation while a review iterates** because a
 formatter mutates files in ways that interact badly with the user's mid-review edits, so it runs
 once, on the settled state, after the last edit.
 
@@ -376,7 +376,7 @@ never lands in the wrong commit. Its description is written with it, a local one
 change before the Land, so the review of the work is not of the words.
 
 **A rung's diff is read before its commit** (wink, 2026-12-08) because an editor's list of changed
-files, Zed's Changes tab for one, shows the working copy alone: a committed rung is read as one long
+files, Zed's Changes tab for one, shows the working copy alone: a rung's commit is read as one long
 diff with no way to open a file of it. The commit was put first so the build tested names it, which
 the test needs and the read does not, so the read comes first, of `@`, and the commit, the
 validation, and the install follow its approval, before the test. The first read and a fix's are
@@ -567,7 +567,7 @@ reshape at Land made after it.
 
 The notes are empty at a closing by default (wink, 2026-12-07) because a section the writer only
 adds to grows into a log: a delegated run of six cycles left a status report, a deferred install, a
-stray typo, and a pointer at uncommitted edits, each of which had a better home, the closed records,
+stray typo, and a pointer at edits in `@`, each of which had a better home, the closed records,
 a Waiting entry, a Todo, and the next opening. A note's home is where the next session acts on it,
 and the notes keep only what has none.
 
@@ -822,6 +822,11 @@ a state the tool does not expect, a commit with no partner or a bookmark moved p
 reach for one is filed as a Todo, so the gap closes in the tool rather than living on as a
 workaround in the protocol. Read-only jj stays because it changes nothing and is how a state the
 tool did not expect gets seen and undone.
+
+**No commit is "not committed"** (wink, 2026-12-22) because jj has no such state: `@` and `@-` are
+nodes alike, and neither is safer than the other until it is pushed. The words stood for three
+different things, a node that is `@`, one with no agent partner, and one that is not pushed, so a
+reader could not tell which was meant. "Commit" stays, as jj's word for a node and as the verb.
 
 ### Revsets
 

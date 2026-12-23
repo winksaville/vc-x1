@@ -369,7 +369,7 @@ pub fn tree_of(repo: &Path, rev: &str) -> Result<String> {
 
 /// The files the one commit `rev` holds, each a path relative to the
 /// repo root, `@` snapshotting the working copy first, as jj's own
-/// `file list` does, so a new file not yet committed is listed and an
+/// `file list` does, so a file just written is listed and an
 /// ignored one is not.
 pub fn files_of(repo: &Path, rev: &str) -> Result<Vec<String>> {
     let commits = commits_of(repo, rev)?;
@@ -603,6 +603,10 @@ pub struct WcStatus {
     pub empty: bool,
     /// `@` carries a description.
     pub described: bool,
+    /// How many commits below `@` no remote bookmark reaches, as last
+    /// fetched, jj's root commit left out. 0 with no `origin`, since
+    /// there is nowhere to push them.
+    pub unpushed: usize,
 }
 
 /// The `chid cid [bookmarks |] [(empty) ]title` line for `commit`,
@@ -612,13 +616,7 @@ fn status_line(
     commit: &Commit,
 ) -> Result<String> {
     let bookmarks = common::format_bookmarks_at(repo_at_head, commit.id());
-    let empty = commit.is_empty(repo_at_head.index()).block_on()?;
-    let first_line = commit.description().lines().next().unwrap_or(""); // OK: obvious
-    let title = if first_line.is_empty() {
-        "(no description set)"
-    } else {
-        first_line
-    };
+    let title = common::title_with_empty(repo_at_head, commit)?;
     let mut line = format!(
         "{} {}",
         common::format_chid(commit),
@@ -627,13 +625,14 @@ fn status_line(
     if !bookmarks.is_empty() {
         line.push_str(&format!(" {bookmarks} |"));
     }
-    if empty {
-        line.push_str(" (empty)");
-    }
     line.push(' ');
-    line.push_str(title);
+    line.push_str(&title);
     Ok(line)
 }
+
+/// The commits a push would not send, as a revset: what a remote bookmark
+/// reaches, as last fetched, and jj's root commit.
+pub(crate) const PUSHED: &str = "(::remote_bookmarks() | root())";
 
 /// The working-copy status of `repo`, snapshotting first so the
 /// answer is about the filesystem now (the `@`-relative read in
@@ -672,7 +671,15 @@ pub fn wc_status(repo: &Path) -> Result<WcStatus> {
         let parent = repo_at_head.store().get_commit(pid)?;
         parent_lines.push(status_line(&repo_at_head, &parent)?);
     }
+    let unpushed = match remote_url(repo, "origin")? {
+        Some(_) => {
+            let revset = format!("::@- ~ {PUSHED}");
+            common::resolve_revset(&workspace, &repo_at_head, &revset)?.len()
+        }
+        None => 0,
+    };
     Ok(WcStatus {
+        unpushed,
         empty: commit.is_empty(repo_at_head.index()).block_on()?,
         described: !commit.description().trim().is_empty(),
         wc_line: status_line(&repo_at_head, &commit)?,

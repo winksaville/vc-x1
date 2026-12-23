@@ -36,7 +36,7 @@ command's `--help` says what it does, and the order they run in is a recipe in
 - The plan first: `vc-x1 cycle plan start` makes the bookmark and the record in `TODO.md`, the
   problem, the solution, the acceptance check, and the rungs, and `vc-x1 cycle plan commit` commits
   it as the opening, reviewed before any work.
-- Then each rung: its diff read while it is uncommitted, so an editor lists the changed files,
+- Then each rung: its diff read while it is the work `@`, so an editor lists the changed files,
   then committed, validated, installed, and tested, a fix read as its diff and folded in, and the
   rung approved before the next begins ([The per-rung flow](AGENTS.md#the-per-rung-flow)).
 - Then the closing, `vc-x1 cycle close`, and the Land, `vc-x1 cycle land`, on the reviewer's go.
@@ -574,7 +574,6 @@ passes `--yes`. The run is synchronous, no background child, so what you see is 
 ```
 $ vc-x1 squash-push -s a -R "$bot" --yes
 squash-push: squashing @ -> @-...
-squash-push: setting bookmark 'main' to @-...
 squash-push: pushing 'main' to origin...
 squash-push: done
 ```
@@ -636,7 +635,6 @@ Example 2 with the description cleared squashes and pushes, exit 0:
 ```
 $ vc-x1 squash-push -s a -R "$bot"
 squash-push: squashing @ -> @-...
-squash-push: setting bookmark 'main' to @-...
 squash-push: pushing 'main' to origin...
 squash-push: done
 ```

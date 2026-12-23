@@ -293,7 +293,7 @@ enum AgentStep {
     /// Squash the journal into the committed partner, and re-describe
     /// it when a description was given.
     Squash,
-    /// Nothing: the partner is pending or changed, not committed yet.
+    /// Nothing: the partner is pending, the agent `@`, or changed.
     Leave,
 }
 
@@ -441,7 +441,7 @@ fn agent_step(
         }
         Partner::Pending(agent_at) => {
             info!(
-                "squash agent: the agent @ {agent_at} is the pending partner, not committed yet, \
+                "squash agent: the agent @ {agent_at} is the pending partner, \
                  which `commit -s a --covers` or a Land commits"
             );
             (AgentStep::Leave, None)
@@ -665,9 +665,9 @@ mod tests {
     }
 
     /// A pair made in two steps: the fix squashes into the work commit
-    /// and the pending partner, the journal, is left uncommitted.
+    /// and the pending partner, the journal, stays the agent `@`.
     #[test]
-    fn a_pending_partner_is_left_uncommitted() {
+    fn a_pending_partner_stays_the_agent_at() {
         let fx = Fixture::new("squash-pending");
         make_pair(&fx, false);
         let agent_at = chid(&fx.bot, "@");

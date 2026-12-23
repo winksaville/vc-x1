@@ -181,8 +181,8 @@ pub enum RungCommand {
         To name the rung, give its title or a piece of it. An exact match\n\
         wins, and otherwise the piece must match one heading only. Or give\n\
         its commit, -r REV. With neither, it is the current rung, or the\n\
-        opening until the plan is committed. A rung that is started and has\n\
-        no commit yet has its text on the work @, and its commit uses it:\n\
+        opening until the plan is committed. A rung that is started and\n\
+        is still the work @ has its text there, and `rung commit` uses it:\n\
         \x20 vc-x1 rung describe \"one rung\" --title \"feat: a better name\"\n\n\
         --body replaces the body of the rung's commit and of its agent\n\
         partner, each --body a paragraph, or @PATH to read one from a file.\n\
@@ -626,14 +626,9 @@ fn describe_edited(
         false => format!("{}\n\n{old_body}\n\n{help}", shown.title),
     };
     let edited = editor.edit(&text).map_err(|e| format!("{label}: {e}"))?;
-    let (title, body) = read_edited(&edited.text);
-    let forget = || {
-        if let Err(e) = std::fs::remove_file(&edited.file) {
-            log::warn!("{label}: {} was not deleted: {e}", edited.file.display());
-        }
-    };
+    let (title, body) = edited.title_and_body();
     if title.is_empty() || (title == shown.title && body == old_body) {
-        forget();
+        edited.forget(label);
         info!(
             "{label}: the text is {}, so nothing is changed",
             if title.is_empty() {
@@ -651,7 +646,7 @@ fn describe_edited(
     };
     describe::describe(ctx, &change)
         .map_err(|e| format!("{e}\nThe edited text is in {}", edited.file.display()))?;
-    forget();
+    edited.forget(label);
     Ok(())
 }
 
@@ -678,21 +673,6 @@ pub(super) fn edit_with(repo: &Path, heading: &str, words: &[&str]) -> Result<()
         describe_edited(&mut ctx, &change, &Editor::from_words(words)?)
     };
     run().map_err(|e| e.to_string())
-}
-
-/// The title and the body in the text the user edited.
-fn read_edited(text: &str) -> (String, String) {
-    let lines: Vec<&str> = text
-        .lines()
-        .map(str::trim_end)
-        .filter(|l| !l.starts_with("JJ:"))
-        .collect();
-    let text = lines.join("\n");
-    let (title, body) = match text.trim().split_once('\n') {
-        Some((title, body)) => (title, body.trim()),
-        None => (text.trim(), ""),
-    };
-    (title.trim_end().to_string(), body.to_string())
 }
 
 /// The heading `rung describe` changes, found as `select` says.
@@ -744,7 +724,13 @@ fn selected(r: &Running, select: &Select) -> Result<describe::Heading, Box<dyn s
                             let note = match h {
                                 Heading::Cycle => "  (the cycle)",
                                 Heading::Rung(t) if s.commits.contains(t) => "",
-                                Heading::Rung(_) => "  (not committed)",
+                                Heading::Rung(t)
+                                    if s.current.as_ref() == Some(t)
+                                        || s.opening_waits().as_ref() == Some(t) =>
+                                {
+                                    "  (the work @)"
+                                }
+                                Heading::Rung(_) => "  (not started)",
                             };
                             format!("  {}{note}", title(h))
                         })
@@ -796,7 +782,7 @@ impl State {
         record::Bookends::of(&self.rungs).ok()
     }
 
-    /// The opening, while the plan is not committed.
+    /// The opening, while the plan is the work `@`.
     fn opening_waits(&self) -> Option<String> {
         match self.commits.is_empty() {
             true => self.ends().map(|b| b.opening),
@@ -863,13 +849,13 @@ fn next(
         .into());
     }
     let Some(rung) = s.rungs.iter().find(|r| !s.commits.contains(r)).cloned() else {
-        return Err("rung next: every rung is committed, so there is none to start".into());
+        return Err("rung next: every rung is done, so there is none to start".into());
     };
     // The opening is the plan's commit, `cycle plan commit`'s, and no
     // rung `rung next` starts.
     if s.ends().is_some_and(|b| b.opening == rung) {
         return Err(
-            "rung next: the plan is not committed: `cycle plan commit -s <SCOPE>` commits it, the \
+            "rung next: the plan is still the work @: `cycle plan commit -s <SCOPE>` makes it the \
              opening, and `rung next` then starts the first work rung, or for one commit the work \
              then `cycle close --squash -s <SCOPE> --body ...`"
                 .into(),
@@ -911,6 +897,25 @@ fn next(
     Ok(())
 }
 
+/// Write the ladder with no rung `(current)`. A ladder that cannot be made,
+/// a commit of the cycle matching no rung for one, only loses its marker:
+/// `cycle close` sends the user here, so this may not be refused for what
+/// else is wrong with the cycle.
+fn clear_marker(r: &Running, s: &State) -> Result<(), Box<dyn std::error::Error>> {
+    let Err(why) = record::plan_ladder(&r.work, &s.commits, None) else {
+        return write_ladder(r, s, None, "stop");
+    };
+    log::warn!("rung stop: the marker is cleared, and the ladder is not made again: {why}");
+    if r.dry_run {
+        return Ok(());
+    }
+    let path = r.work.join(record::LADDER_FILE);
+    let failed = |e: std::io::Error| format!("rung stop: {}: {e}", path.display());
+    let text = std::fs::read_to_string(&path).map_err(failed)?;
+    std::fs::write(&path, record::without_current(&text)).map_err(failed)?;
+    Ok(())
+}
+
 /// `rung stop`: clear the `(current)` marker, the edits left alone.
 fn stop(
     ctx: &mut Context,
@@ -921,7 +926,7 @@ fn stop(
     let Some(current) = s.current.clone() else {
         return Err("rung stop: no rung is current, so there is no marker to clear".into());
     };
-    write_ladder(r, &s, None, "stop")?;
+    clear_marker(r, &s)?;
     let on = pending::read(&r.work)?;
     if on.title == current && s.started().is_some() {
         match on.body.is_empty() {
@@ -1187,7 +1192,7 @@ fn commit_current(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std:
     let Some(rung) = s.started().map(String::from) else {
         return Err(match &s.current {
             Some(done) => format!(
-                "rung commit: the rung marked current, '{done}', is committed already: `rung \
+                "rung commit: the rung marked current, '{done}', has its commit already: `rung \
                  squash` folds a fix into it, and `rung next` starts the next"
             ),
             None => "rung commit: no rung is current: `rung next` starts the next".to_string(),

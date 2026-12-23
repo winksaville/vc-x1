@@ -58,7 +58,7 @@ pub enum RepoCommand {
         the agent repo's when it is outside, and the Claude Code symlink when it points at the \
         agent repo. --local-remotes also removes the bare repos the origins are when they are \
         paths here, and a remote reached by a URL is never touched. What removes the last copy is \
-        refused, work that is uncommitted or unpushed and, with --local-remotes, the remotes \
+        refused, changes in the work @, commits that are not pushed, and, with --local-remotes, the remotes \
         themselves, and --force deletes anyway, the refusal naming the command. \
         --only-local-remotes removes the bare repos alone and keeps the workspace. With the \
         workspace gone already, PATH where it was, either flag finds its remotes by name. Either \
@@ -76,7 +76,7 @@ pub enum RepoCommand {
         The names not given follow the work directory's name when they are it plus a suffix, and \
         are kept and listed otherwise. Both origin URLs, the config's names for them, and the \
         Claude Code symlink follow, and each URL left is recorded as a former name, which check \
-        desc reads in older commits. Uncommitted or unpushed work, a new name taken, a name GitHub \
+        desc reads in older commits. Changes in the work @, commits not pushed, a new name taken, a name GitHub \
         would change, and an origin neither GitHub nor a bare repo here refuse it before anything \
         changes. The plan is printed first, and --dry-run prints it alone."
     )]

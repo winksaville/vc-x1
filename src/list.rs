@@ -1,5 +1,8 @@
 //! `list` subcommand: list commits in a jj repo, one per line:
-//! changeID + ochid (padded) + bookmarks + title, the line of `@` bolded.
+//! its symbol + changeID + ochid (padded) + bookmarks + `(empty)` when it
+//! changes no file + title, the line of `@` bolded, under a line that
+//! names the columns. A `*` after the symbol marks a commit that is not
+//! pushed.
 //!
 //! - `ListArgs`: clap surface, and flattens
 //!   `options_flags::common_args::CommonArgs` plus a `-w`/`--width`
@@ -7,14 +10,15 @@
 //! - `ListParams`: clap-free, and embeds `common::CommonParams` + `width`.
 //!   Built via `TryFrom<&ListArgs>` at the binary edge.
 //! - `list(&Context, &ListParams)`: the op, `for_each_repo` +
-//!   `format_commit_with_ochid`.
+//!   `format_commit_with_ochid`, the symbol from `node`.
 
 use clap::Args;
 use jj_lib::repo::Repo;
 use log::{debug, info, trace, warn};
 
-use crate::common::{self, CommonParams};
+use crate::common::{self, CommonParams, Header};
 use crate::context::Context;
+use crate::node::Nodes;
 use crate::options_flags::common_args::CommonArgs;
 use crate::subcommand::SubcommandRunner;
 
@@ -68,7 +72,19 @@ impl SubcommandRunner for ListArgs {
     }
 }
 
-/// List commits in the resolved range with the ochid column.
+/// The line that names the columns, the ochid column `width` wide, saying
+/// what `*` means when a line below has one.
+fn columns(width: usize, marked: bool) -> String {
+    let names = format!("{:<12}  {:<width$}  TITLE", "CHANGEID", "OCHID");
+    match marked {
+        true => format!("   {names}  (* UNPUSHED)"),
+        false => format!("  {names}"),
+    }
+}
+
+/// List commits in the resolved range with the ochid column. `-L`, no
+/// label, drops the line that names the columns too, and the `*`, for a
+/// script.
 ///
 /// `_ctx` is unused (list has no user-config or `--log` consumer).
 /// It's present for the uniform subcommand-layer signature.
@@ -79,18 +95,30 @@ pub fn list(_ctx: &Context, params: &ListParams) -> Result<(), Box<dyn std::erro
 
     common::for_each_repo(&c.repos, &c.header, |workspace, repo| {
         let ids = common::revset_ids(workspace, repo, &c.revset, c.limit)?;
-        let at = common::working_copy_id(workspace, repo);
         debug!("list: {} commits", ids.len());
 
         if ids.is_empty() {
             warn!("list: the revset '{}' has no commits", c.revset);
+            return Ok(());
+        }
+        let nodes = Nodes::of(workspace, repo, &c.revset)?;
+        let labeled = matches!(c.header, Header::Label(_));
+        let marked = labeled && ids.iter().any(|id| nodes.is_unpushed(id));
+        if labeled {
+            info!("{}", columns(params.width, marked));
         }
 
         for commit_id in &ids {
             let commit = repo.store().get_commit(commit_id)?;
             let bookmarks = common::format_bookmarks_at(repo, commit_id);
-            let line = common::format_commit_with_ochid(&commit, params.width, &bookmarks);
-            if at.as_ref() == Some(commit_id) {
+            let line = common::format_commit_with_ochid(repo, &commit, params.width, &bookmarks)?;
+            let mark = match (marked, nodes.is_unpushed(commit_id)) {
+                (true, true) => "*",
+                (true, false) => " ",
+                (false, _) => "",
+            };
+            let line = format!("{}{mark} {line}", nodes.symbol(commit_id));
+            if nodes.is_at(commit_id) {
                 info!("{}", common::bold(&line));
             } else {
                 info!("{line}");
@@ -165,6 +193,19 @@ mod tests {
     #[test]
     fn positionals_are_errors() {
         assert!(Cli::try_parse_from(["vc-x1", "list", "main..@", "5"]).is_err());
+    }
+
+    /// The names start where their columns do.
+    #[test]
+    fn the_columns_are_named_where_they_start() {
+        assert_eq!(
+            super::columns(14, false),
+            "  CHANGEID      OCHID           TITLE"
+        );
+        assert_eq!(
+            super::columns(14, true),
+            "   CHANGEID      OCHID           TITLE  (* UNPUSHED)"
+        );
     }
 
     #[test]

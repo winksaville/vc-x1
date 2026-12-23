@@ -197,7 +197,7 @@ pub enum AgentFilesCommand {
     )]
     Diff(diff::DiffArgs),
 
-    /// Make DST's set a copy of SRC's, uncommitted
+    /// Make DST's set a copy of SRC's, left in @ for review
     #[command(
         long_about = "Copy the set in SRC over the one in DST: AGENTS.md and\n\
         agent-data/, deletions included, never TODO.md, and custom.md\n\
@@ -205,7 +205,7 @@ pub enum AgentFilesCommand {
         naming this one: `copy ../x .` copies from ../x into here, and\n\
         `copy . ../x` sends this set there. Prints both ends and\n\
         each step, refuses a DST whose jj working copy already changes\n\
-        the set, and leaves the result uncommitted for review."
+        the set, and leaves the result in @ for review."
     )]
     Copy(copy::CopyArgs),
 

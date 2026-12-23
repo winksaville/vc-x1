@@ -30,6 +30,32 @@ pub struct Edited {
     pub file: PathBuf,
 }
 
+impl Edited {
+    /// The title and the body in the text, without the lines that start
+    /// with "JJ:". The body is empty when there is none.
+    pub fn title_and_body(&self) -> (String, String) {
+        let lines: Vec<&str> = self
+            .text
+            .lines()
+            .map(str::trim_end)
+            .filter(|l| !l.starts_with("JJ:"))
+            .collect();
+        let text = lines.join("\n");
+        let (title, body) = match text.trim().split_once('\n') {
+            Some((title, body)) => (title, body.trim()),
+            None => (text.trim(), ""),
+        };
+        (title.trim_end().to_string(), body.to_string())
+    }
+
+    /// Delete the file, its text used. A failure is a warning by `label`.
+    pub fn forget(&self, label: &str) {
+        if let Err(e) = std::fs::remove_file(&self.file) {
+            log::warn!("{label}: {} was not deleted: {e}", self.file.display());
+        }
+    }
+}
+
 impl Editor {
     /// The user's editor, by jj's `settings` and the environment, which
     /// `var` reads.
@@ -115,7 +141,7 @@ impl Editor {
             .map(|a| a.replace("$path", &path).replace("$line", "1"))
             .collect();
         // Register entry 9 (clippy.toml): the user's editor, which
-        // `rung describe` opens. Its whole job is to be run by us.
+        // `rung describe`, `cycle plan start`, and `commit` open. Its whole job is to be run by us.
         #[allow(clippy::disallowed_methods)]
         let mut command = std::process::Command::new(&self.words[0]);
         command.args(args).envs(self.env.iter().cloned());
