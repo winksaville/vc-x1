@@ -142,6 +142,15 @@ pub enum RungCommand {
         --yes answering and no terminal refused. `main` is never moved.\n\
         --land <TARGET> lands the commit in the same invocation, as `cycle\n\
         land` does, and with it --push publishes the target.\n\n\
+        -r names the commits to link, in place of the ones found, each work\n\
+        commit to each agent commit and back. Links are added, none removed:\n\
+        \x20 vc-x1 rung commit -r @-                     # one made by `jj commit`\n\
+        \x20 vc-x1 rung commit -r w='main..@-'           # several, to the agent @\n\
+        \x20 vc-x1 rung commit -r a='@--::@-'            # the work @, to several\n\
+        \x20 vc-x1 rung commit -r w=@- -r a='@--::@-'    # only commits made already\n\
+        A commit that keeps its description takes no --title and no --body. A\n\
+        pushed agent commit is rewritten after `[y/N]`, --yes answering, and\n\
+        the next push is then a forced one.\n\n\
         -s p is `jj commit`: it commits the @ of the one repo -R names,\n\
         either side of a dual workspace too, with no trailer, and moves no\n\
         bookmark unless --bookmark is given. In a plain repo with a cycle in\n\
@@ -338,6 +347,13 @@ pub struct CommitArgs {
     )]
     pub scope: Option<RepoScope>,
 
+    /// Repeatable, once for each scope: the commits to link, `w=REVSET`
+    /// the work commits and `a=REVSET` the agent commits, a plain REVSET
+    /// being `w=`. A scope not named is its `@`, which is committed
+    /// [default: the commits waiting for this one]
+    #[arg(short = 'r', long = "revision", value_name = "SCOPE=REVSET")]
+    pub revisions: Vec<String>,
+
     /// Repeatable, a paragraph each or @PATH for a file: the commit's
     /// body, its problem and solution [default: the body on the work @,
     /// else your editor asks]
@@ -386,6 +402,8 @@ pub struct RungCommit {
     pub side: bool,
     /// `-s a`, the agent repo's commit alone, which is no rung.
     pub agent_alone: bool,
+    /// The commits `-r` names, `None` with no `-r`.
+    pub links: Option<super::link::Links>,
 }
 
 /// Inputs to the rung op, clap-free.
@@ -483,6 +501,7 @@ impl TryFrom<&RungArgs> for RungParams {
                 })
             }
             RungCommand::Commit(c) => {
+                let links = super::link::Links::parse(&c.revisions)?;
                 let agent_alone = matches!(&c.scope, Some(RepoScope::Sides(s)) if s.is_bot_only());
                 if agent_alone && (c.at.bookmark.is_some() || c.land.is_some()) {
                     return Err(
@@ -501,10 +520,12 @@ impl TryFrom<&RungArgs> for RungParams {
                         (running, agent, false)
                     }
                 };
-                if c.yes && c.at.bookmark.is_none() && !c.push {
-                    return Err("rung commit --yes: it answers --bookmark's move and, with \
-                         --push, a forced draft push"
-                        .into());
+                if c.yes && c.at.bookmark.is_none() && !c.push && links.is_none() {
+                    return Err(
+                        "rung commit --yes: it answers --bookmark's move, -r's rewrite of \
+                         a pushed agent commit, and, with --push, a forced draft push"
+                            .into(),
+                    );
                 }
                 let land = match &c.land {
                     Some(dest) => Some(LandCycle {
@@ -543,6 +564,7 @@ impl TryFrom<&RungArgs> for RungParams {
                     yes: c.yes,
                     side,
                     agent_alone,
+                    links,
                 })))
             }
         }
@@ -1184,15 +1206,30 @@ fn check_pair(work: &Path, agent: &Path, label: &str) -> Result<(), Box<dyn std:
 /// under its title, the closing refused for `cycle close`, and with
 /// none, `--title` commits the work `@` as a cycle of its own.
 fn commit(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(links) = &rc.links {
+        let partners = match super::link::link(ctx, rc, links)? {
+            super::link::Next::Done => return Ok(()),
+            super::link::Next::Commit(partners) => partners,
+        };
+        let agent_now = partners.is_none();
+        let agent = rc.rung.agent.clone().map(|(a, _)| (a, agent_now));
+        let rc = RungCommit {
+            rung: CommitRung {
+                partners,
+                agent,
+                ..rc.rung.clone()
+            },
+            land: None,
+            links: None,
+            ..*rc
+        };
+        return commit(ctx, &rc);
+    }
     let c = &rc.rung;
     if rc.agent_alone {
         return commit_agent_alone(ctx, c);
     }
-    let path = c.running.work.join(crate::commit::RECORD);
-    let in_progress = match path.is_file() {
-        true => record::cycle_title(&std::fs::read_to_string(&path)?).ok(),
-        false => None,
-    };
+    let in_progress = in_progress(&c.running.work)?;
     let in_progress = match in_progress {
         Some(cycle) if rc.side => {
             log::warn!(
@@ -1216,6 +1253,15 @@ fn commit(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std::error::
         (None, Some(title), Some(body)) => commit_alone(ctx, rc, title, body),
         (None, _, _) => ask_alone(ctx, rc),
     }
+}
+
+/// The title of the cycle in progress in `work`, `None` when there is none.
+pub(super) fn in_progress(work: &Path) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let path = work.join(crate::commit::RECORD);
+    Ok(match path.is_file() {
+        true => record::cycle_title(&std::fs::read_to_string(&path)?).ok(),
+        false => None,
+    })
 }
 
 /// `rung commit` with no cycle in progress and no title or no body: ask
@@ -1251,9 +1297,29 @@ fn ask_alone(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std::erro
     })
 }
 
-/// `rung commit` in a cycle: the current rung, under its title.
-fn commit_current(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std::error::Error>> {
-    let c = &rc.rung;
+/// The rung that a commit made by hand becomes: the current one, or, when
+/// none is started, the first one not done.
+pub(super) fn current_or_next(c: &CommitRung) -> Result<String, Box<dyn std::error::Error>> {
+    let s = state(&c.running, "commit")?;
+    if s.started().is_some() {
+        return current(c);
+    }
+    let next = s.rungs.iter().find(|r| !s.commits.contains(r));
+    match (next, s.ends()) {
+        (Some(next), Some(ends)) if *next != ends.opening && *next != ends.closing => {
+            Ok(next.clone())
+        }
+        _ => Err(
+            "rung commit -r: no rung is current, and none is left to start: write the commit's \
+             heading under `#### Rungs` first"
+                .into(),
+        ),
+    }
+}
+
+/// The rung that a commit made now is of: the current one, which is
+/// neither committed yet nor the closing.
+pub(super) fn current(c: &CommitRung) -> Result<String, Box<dyn std::error::Error>> {
     let s = state(&c.running, "commit")?;
     let Some(rung) = s.started().map(String::from) else {
         return Err(match &s.current {
@@ -1271,6 +1337,13 @@ fn commit_current(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std:
         )
         .into());
     }
+    Ok(rung)
+}
+
+/// `rung commit` in a cycle: the current rung, under its title.
+fn commit_current(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std::error::Error>> {
+    let c = &rc.rung;
+    let rung = current(c)?;
     if rc.land.is_some() {
         return Err(format!(
             "rung commit --land: '{rung}' is a rung of a ladder, and a Land is of a cycle closed: \
@@ -1286,11 +1359,11 @@ fn commit_current(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std:
 }
 
 /// `rung commit` with no cycle in progress, as its messages name it.
-const ALONE: &str = "rung commit";
+pub(super) const ALONE: &str = "rung commit";
 
 /// Whether `name` is a target, which no commit is made on: `main`, or the
 /// bookmark that `--land` names.
-fn is_target(rc: &RungCommit, name: &str) -> bool {
+pub(super) fn is_target(rc: &RungCommit, name: &str) -> bool {
     name == "main" || rc.land.as_ref().is_some_and(|l| l.dest == name)
 }
 

@@ -212,6 +212,9 @@ pub struct CommitParams {
     /// With `-s a`, the work commits it covers, a revset in the work
     /// repo, each linked by an `ochid:`.
     pub covers: Option<String>,
+    /// The agent commits a pair's work commit names, in place of the ones
+    /// it finds and the agent `@`. Each then names it back.
+    pub partners: Option<Vec<String>>,
     /// Commit a work `@` that holds no change, a merge whose parents
     /// are its content, which `cycle land --merge` makes.
     pub allow_empty: bool,
@@ -339,6 +342,7 @@ impl TryFrom<&CommitArgs> for CommitParams {
             dry_run: a.dry_run.value,
             rev: a.rev.clone(),
             covers: a.covers.clone(),
+            partners: None,
             allow_empty: false,
             same_version: a.same_version,
             land_follows: false,
@@ -642,8 +646,11 @@ fn commit_pair(
     let links = !params.no_url_trailer;
     // The agent commits made alone, `-s a`, ahead of this work commit name
     // it already, so it names each of them, and the agent `@` last.
-    let mut partners = crate::pair::agents_naming(agent, &work_chid)?;
-    partners.push(agent_chid.clone());
+    let waiting = crate::pair::agents_naming(agent, &work_chid)?;
+    let partners = match &params.partners {
+        Some(chosen) => crate::pair::with_more(chosen, &waiting, ""),
+        None => crate::pair::with_more(&waiting, std::slice::from_ref(&agent_chid), ""),
+    };
     let work_desc = with_trailers(&text, &Trailers::new(orepo_for(agent, links)?, partners));
     // The agent commit covers the work commits below that name the agent
     // `@` already, `-s w` rungs, so each link resolves both ways.
@@ -676,6 +683,11 @@ fn commit_pair(
             if let Some(name) = &agent_plan {
                 info!("commit: [dry-run] advance the agent '{name}' to it, locally");
             }
+        } else if let Some(chosen) = &params.partners {
+            info!(
+                "commit: [dry-run] the agent commits {} name it back",
+                chosen.join(", ")
+            );
         } else {
             info!(
                 "commit: [dry-run] the agent @ {agent_chid} is left as it is, for `commit -s \
@@ -712,12 +724,25 @@ fn commit_pair(
             ctx.session(work)?.describe(&d.rev, &work_desc)
         }
     };
+    let made = made.and_then(|()| match &params.partners {
+        Some(chosen) => {
+            let to = [work_chid.clone()];
+            crate::cycle::link::add_links(ctx, agent, chosen, &to, work, "", false)
+        }
+        None => Ok(()),
+    });
     if let Err(e) = made {
         snapshots.restore(pair, "commit", e.as_ref());
         return Err(e);
     }
     finish_bookmarks(ctx, work, &plan)?;
-    if agent_now {
+    if params.partners.is_some() {
+        info!(
+            "commit: the work commit {work_chid} is made and linked, the agent @ left as it is. \
+             Review it with `vc-x1 show -r {work_chid} -R {}`",
+            work.display()
+        );
+    } else if agent_now {
         // Each commit advances its repo's bookmark, with `--push` or
         // without: the work-repo's above, the agent-repo's here.
         if let Some(name) = &agent_plan {
@@ -1124,7 +1149,7 @@ fn plan_agent_bookmark(
 /// `ochid:` names `agent_at`, oldest first: the work halves committed
 /// alone, `-s w`, whose partner is the agent `@` a pair's commit now
 /// makes, so that agent commit names each of them as well as its own.
-fn pending_partners(
+pub(crate) fn pending_partners(
     work: &Path,
     work_at: &str,
     agent_at: &str,

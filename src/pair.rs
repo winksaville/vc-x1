@@ -110,10 +110,7 @@ pub enum Partner {
 /// caller here, before any mutation.
 pub fn partner(pair: &Pair, work: &WorkCommit) -> Result<Partner, Box<dyn std::error::Error>> {
     let agent_at = jj::chid_of(&pair.agent, "@")?;
-    let ochids = extract_ochids(&jj::desc_of(&pair.agent, "@-")?);
-    let names_work = ochids
-        .last()
-        .is_some_and(|o| extract_bare_id(o) == work.chid);
+    let names_work = names(&jj::desc_of(&pair.agent, "@-")?, &work.chid);
     // The agent `@` first: an agent commit made alone may name the work
     // commit too, and a fold into it would lose the change that the work
     // commit names.

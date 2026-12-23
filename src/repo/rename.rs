@@ -1329,6 +1329,7 @@ fn commit_edits(
         dry_run: false,
         rev: None,
         covers: None,
+        partners: None,
         allow_empty: false,
         same_version: true,
         land_follows: false,

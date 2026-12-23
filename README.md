@@ -2534,8 +2534,10 @@ publishes in one invocation.
 - `vc-x1 rung commit`: its review commit, the rung kept `(current)`. With no cycle in progress it
   makes a commit with no record, on a bookmark of its own. When it lacks a title or a body it opens
   your editor to ask. Any mix of `-s b`, `-s w`, and `-s a` is linked both ways, whatever the shape,
-  1:1, N:1, 1:M, or N:M, and an `-s a` commit is no rung. `-s p` is `jj commit`: it commits the `@` of one repo, a side of a dual
-  workspace too, with no trailer and no bookmark moved unless `--bookmark` is given.
+  1:1, N:1, 1:M, or N:M, and an `-s a` commit is no rung. To choose the links yourself, or to link
+  commits made already, name them with `-r w=REVSET`, `-r a=REVSET`, or both. `-s p` is `jj commit`:
+  it commits the `@` of one repo, a side of a dual workspace too, with no trailer and no bookmark
+  moved unless `--bookmark` is given.
 - `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
 - `vc-x1 rung describe`: change any rung's title or body: its heading, every reference to it, and
   both commits of its pair. It also renames the cycle. With neither `--title` nor `--body` it opens

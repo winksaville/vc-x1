@@ -23,6 +23,7 @@
 mod ask;
 pub(crate) mod describe;
 pub(crate) mod ff;
+pub(crate) mod link;
 pub(crate) mod marks;
 mod pending;
 pub(crate) mod record;
@@ -669,6 +670,9 @@ pub struct CommitRung {
     pub agent: Option<(PathBuf, bool)>,
     pub title: Option<String>,
     pub body: Option<String>,
+    /// The agent commits that the work commit names, which `-r` chose, in
+    /// place of the ones it finds.
+    pub partners: Option<Vec<String>>,
     pub push: bool,
     pub same_version: bool,
     /// Who answers a draft push that would be forced, a pushed rung
@@ -886,6 +890,7 @@ fn rung_params(
         running,
         title: title.map(|t| t.trim().to_string()),
         body,
+        partners: None,
         push,
         same_version,
         forced: if yes {
@@ -1273,6 +1278,7 @@ fn commit_params(
         dry_run: c.running.dry_run,
         rev: None,
         covers: None,
+        partners: c.partners.clone(),
         allow_empty: false,
         same_version: c.same_version,
         land_follows: false,
@@ -2386,6 +2392,7 @@ fn land_merge(
         agent: l.agent.clone().map(|a| (a, true)),
         title: None,
         body: None,
+        partners: None,
         push: false,
         // A merge at the Land is no rung, and bumps nothing.
         same_version: true,
@@ -3120,6 +3127,191 @@ mod tests {
             assert_eq!(links(&fx.bot, &agent, &work), agent_names, "{tag}: agent");
             check_links(&fx).unwrap_or_else(|e| panic!("{tag}: {e}"));
         }
+    }
+
+    /// `n` commits on each side with no links, as `jj commit` makes them.
+    fn unlinked(tag: &str, n: usize) -> Fixture {
+        let fx = Fixture::new(tag);
+        for repo in [&fx.work, &fx.bot] {
+            for i in 0..n {
+                fs::write(repo.join(format!("{i}.md")), "x\n").expect("write");
+                jj_ok(
+                    repo,
+                    &["commit", "-m", &format!("feat: by hand {i}\n\nWhy.")],
+                );
+            }
+        }
+        fx
+    }
+
+    /// The changes on a side that `origin` does not have, oldest first.
+    fn made(repo: &Path) -> Vec<String> {
+        let cids = jj::cids_of(repo, "main@origin..@-").expect("commits");
+        let chids = cids.iter().map(|c| jj::chid_of(repo, c).expect("a change"));
+        chids.collect()
+    }
+
+    /// `-r` makes each shape from commits that exist already, their
+    /// descriptions kept, and a second run changes nothing. A dry run
+    /// writes nothing.
+    #[test]
+    fn rung_commit_links_the_commits_named() {
+        for (tag, w, a) in [
+            ("1-1", "@-", "@-"),
+            ("n-1", "@--::@-", "@-"),
+            ("1-m", "@-", "@--::@-"),
+            ("n-m", "@--::@-", "@--::@-"),
+        ] {
+            let fx = unlinked(&format!("chosen-{tag}"), 2);
+            let (w, a) = (format!("w={w}"), format!("agent={a}"));
+            let named = ["commit", "-r", &w, "-r", &a, "--bookmark", "topic"];
+            let before = (cid(&fx.work, "@-"), cid(&fx.bot, "@-"));
+            rung(&fx.work, &[&named[..], &["--dry-run"]].concat()).expect("a dry run");
+            assert_eq!((cid(&fx.work, "@-"), cid(&fx.bot, "@-")), before, "{tag}");
+
+            rung(&fx.work, &named).unwrap_or_else(|e| panic!("{tag}: {e}"));
+            let (work, agent) = (made(&fx.work), made(&fx.bot));
+            let count = |v: Vec<Vec<usize>>| v.iter().filter(|l| !l.is_empty()).count();
+            let from_work = links(&fx.work, &work, &agent);
+            let from_agent = links(&fx.bot, &agent, &work);
+            let n = |r: &str| if r.ends_with("@--::@-") { 2 } else { 1 };
+            assert_eq!(count(from_work.clone()), n(&w), "{tag}: {from_work:?}");
+            assert_eq!(count(from_agent.clone()), n(&a), "{tag}: {from_agent:?}");
+            for (i, l) in from_work.iter().enumerate() {
+                assert!(
+                    l.iter().all(|j| from_agent[*j].contains(&i)),
+                    "{tag}: both ways"
+                );
+                assert!(l.is_empty() || l.len() == n(&a), "{tag}: {from_work:?}");
+            }
+            let desc = untrailered(&description(&fx.work, "@-"));
+            assert_eq!(desc.trim_end(), "feat: by hand 1\n\nWhy.");
+            let after = (cid(&fx.work, "@-"), cid(&fx.bot, "@-"));
+            rung(&fx.work, &named[..5]).expect("again");
+            assert_eq!(
+                (cid(&fx.work, "@-"), cid(&fx.bot, "@-")),
+                after,
+                "{tag}: no change"
+            );
+        }
+    }
+
+    /// A scope that `-r` does not name is its `@`, which is committed: the
+    /// agent `@` for `w=`, and the work `@` for `a=`.
+    #[test]
+    fn a_scope_not_named_is_its_working_copy() {
+        let text = ["--title", "feat: x", "--body", "Why."];
+        let fx = unlinked("chosen-agent-at", 2);
+        fs::write(fx.bot.join("j"), "x").expect("write");
+        let err = rung(&fx.work, &["commit", "-r", "@--::@-"]).unwrap_err();
+        assert!(err.contains("give --title and --body"), "{err}");
+        assert!(
+            !description(&fx.work, "@-").contains("ochid"),
+            "nothing is linked"
+        );
+        rung(
+            &fx.work,
+            &[&["commit", "-r", "@--::@-"], &text[..]].concat(),
+        )
+        .expect("the agent @");
+        assert_eq!(title_of(&fx.bot, "main"), "feat: x");
+        assert_eq!(
+            links(&fx.bot, &made(&fx.bot)[2..], &made(&fx.work)),
+            [[0, 1]]
+        );
+        assert_eq!(title_of(&fx.work, "@-"), "feat: by hand 1", "its own title");
+
+        let fx = unlinked("chosen-work-at", 2);
+        fs::write(fx.work.join("w"), "x").expect("write");
+        let agent_at = cid(&fx.bot, "@");
+        let named = ["commit", "-r", "a=@--::@-", "--bookmark", "topic"];
+        rung(&fx.work, &[&named[..], &text[..]].concat()).expect("the work @");
+        assert_eq!(title_of(&fx.work, "topic"), "feat: x");
+        assert_eq!(
+            links(&fx.work, &made(&fx.work)[2..], &made(&fx.bot)),
+            [[0, 1]]
+        );
+        assert_ne!(cid(&fx.bot, "@"), agent_at, "rebased on the linked commits");
+        assert_eq!(made(&fx.bot).len(), 2, "and not committed");
+    }
+
+    /// In a cycle, a commit made by `jj commit` becomes the current rung's
+    /// by `-r @-`, or the next one's when none is started: the rung's
+    /// title, the pointer, the pair, and the cycle's bookmark, wherever
+    /// `jj commit` left it. A title is refused, and so is a commit with no
+    /// rung left for it.
+    #[test]
+    fn a_commit_by_hand_becomes_the_current_rungs() {
+        for start in [true, false] {
+            let fx = planned(&format!("chosen-by-hand-{start}"));
+            run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the opening");
+            if start {
+                rung(&fx.work, &["next"]).expect("started");
+            }
+            fs::write(fx.work.join("work.txt"), "work\n").expect("write");
+            jj_ok(&fx.work, &["commit", "-m", "oops"]);
+            let named = ["commit", "-r", "@-", "--body", "Why."];
+            let err = rung(&fx.work, &[&named[..], &["--title", "feat: y"]].concat()).unwrap_err();
+            assert!(err.contains("leave --title out"), "{err}");
+            rung(&fx.work, &named).expect("the rung's");
+            assert_eq!(
+                untrailered(&description(&fx.work, "@-")).trim_end(),
+                "feat: one rung\n\nWhy.\n\nSee details in TODO.md:\n##### feat: one rung"
+            );
+            assert_eq!(cid(&fx.work, "feat-a-cycle"), cid(&fx.work, "@-"));
+            check_links(&fx).expect("a pair");
+            rung(&fx.work, &["next"]).expect("the cycle goes on, to its closing");
+            rung(&fx.work, &["stop"]).expect("stopped");
+
+            fs::write(fx.work.join("more.txt"), "more\n").expect("write");
+            jj_ok(&fx.work, &["commit", "-m", "oops again"]);
+            let err = rung(&fx.work, &named).unwrap_err();
+            assert!(err.contains("none is left"), "{err}");
+        }
+    }
+
+    /// `-r` is refused where it can do no good, and an agent commit that is
+    /// pushed is rewritten only with `--yes`.
+    #[test]
+    fn rung_commit_refuses_what_it_cannot_link() {
+        let fx = unlinked("chosen-refused", 2);
+        for (more, says) in [
+            (&["-r", "b=@-"][..], "not one repo"),
+            (&["-r", "w="], "blank"),
+            (&["-r", "@-", "-r", "work=@--"], "given twice"),
+            (&["-r", "a=none()"], "names no commit"),
+            (&["-r", "@-::@"], "names @ and other"),
+            (&["-r", "@-", "-s", "w"], "takes -s b"),
+            (&["-r", "@-", "-s", "p"], "takes -s b"),
+            (&["-r", "@-", "--push"], "stay on this machine"),
+            (&["-r", "@-", "--body", "x"], "'main', a target"),
+            (
+                &["-r", "@--::@-", "-r", "a=@-", "--title", "t", "--body", "b"],
+                "leave --title and --body out",
+            ),
+            (&["-r", "main::@-", "-r", "a=@-"], "never rewritten"),
+            (&["--covers", "@-"], "unexpected argument"),
+        ] {
+            let err = rung(&fx.work, &[&["commit"], more].concat()).unwrap_err();
+            let says = says.replace("'main', a target", "'main' is a target");
+            assert!(err.contains(&says), "{more:?}: {err}");
+        }
+        assert!(
+            !description(&fx.work, "@-").contains("ochid"),
+            "nothing is linked"
+        );
+
+        jj_ok(&fx.bot, &["bookmark", "set", "main", "-r", "@-"]);
+        jj_ok(&fx.bot, &["git", "push", "--bookmark", "main"]);
+        let named = ["commit", "-r", "@--::@-", "-r", "a=@--::@-"];
+        let err = rung(&fx.work, &named).unwrap_err();
+        assert!(err.contains("--yes answers"), "{err}");
+        assert!(
+            !description(&fx.work, "@-").contains("ochid"),
+            "nothing is linked"
+        );
+        rung(&fx.work, &[&named[..], &["--yes"]].concat()).expect("rewritten");
+        assert!(description(&fx.bot, "main").contains("ochid"));
     }
 
     /// `-s a` in a cycle is no rung: it takes its own title, the ladder is

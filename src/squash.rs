@@ -570,6 +570,7 @@ mod tests {
             dry_run: false,
             rev: None,
             covers: None,
+            partners: None,
             allow_empty: false,
             same_version: false,
             land_follows: false,

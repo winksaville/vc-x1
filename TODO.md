@@ -104,8 +104,9 @@ match no rung, and the cycle then could not close until each had its heading.
     is added, and none is removed.
   - A single work commit with no link yet, one made by `jj commit` for example, also takes the title
     and the body. In a cycle its title is the current rung's, since any other would match no rung.
-  - It can rewrite existing commits. An agent commit that `main@origin` reaches needs `--yes`, as in
-    `cycle close --squash`, and the next push is then a forced one, which vc-x1 asks about.
+  - It can rewrite existing commits. vc-x1 asks before it rewrites an agent commit that is
+    pushed, since the next push is then a forced one. `--yes` answers, and with no terminal it is
+    refused.
   - A work commit that a remote bookmark other than the cycle's reaches is never rewritten.
   - Braces around a `-s` and its `-r` were weighed. The shell splits them into words, so vc-x1 would
     need a parser of its own in place of clap's.
@@ -197,6 +198,19 @@ and each scope links to the commits of the other repo that wait for it, so any m
 The automatic links are not always the ones that the user wants, and commits made by hand have none.
 `-r` names the commits to link, on either side or both. This is new code, since it rewrites the
 trailers of commits that exist already.
+
+- A commit made by hand in a cycle is the repair that t1 needed.
+  - `jj commit` leaves the cycle's bookmark below the commit, so `-r` looks for it from the commit
+    and moves it there.
+  - When no rung is started, the commit becomes the next one's. `rung next` cannot help there, since
+    it refuses a branch that has a commit with no heading.
+- A commit named keeps its own text when it has a title and a body. The editor opens only for what
+  is missing.
+- `-r` takes the pair, `-s b`. It refuses `--push` and `--land`, so the new links can be looked at
+  first.
+- Work commits that wait for the agent `@` are linked back even when `-r` does not name them.
+  Without that their links would go one way.
+- A revset that names `@` and other commits is refused, since `@` has to be committed first.
 
 ##### docs: rung help names the next command
 
