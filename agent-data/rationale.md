@@ -987,10 +987,17 @@ keeping visible in the written record.
 
 ### Plain English
 
-**The shape rules say nothing about how a sentence reads** (wink, 2026-12-16), and followed alone
-they pack clauses together with commas and drop verbs, which keeps one fact per line and loses the
-reader. A doc comment is read by someone new to the code, so it is where plain English pays first,
-and it is tried here before it is proposed.
+**The shape rules say nothing about how a sentence reads**, and followed alone they pack clauses
+together with commas and drop verbs, which keeps one fact per line and loses the reader. A doc
+comment is read by someone new to the code, so it is where plain English pays first, and it is tried
+here before it is proposed.
+
+**An attribution interrupts the sentence** to say what most readers do not need. Its one use was to
+tell an agent that a choice is the user's and not to be reopened, and "provisional" on the open ones
+says that in fewer words.
+
+**A deliberation is where sentences pack worst**, because a decision, its reason, and its exception
+arrive together. One bullet for each lets a reader skim the decisions.
 
 ### Plain synopsis after technical explanations
 

@@ -50,8 +50,9 @@ Bullet *content* differs by surface:
 ### Plain English
 
 An experiment, local to this workspace and not yet proposed
-([why](rationale.md#plain-english)). File and doc comments are written in plain English. The shape
-above says how text is laid out, and plain English says how each sentence reads:
+([why](rationale.md#plain-english)). Three kinds of text are written in plain English: file and doc
+comments, `TODO.md` entries, and the cycle's record. The shape above says how text is laid out, and
+plain English says how each sentence reads:
 
 - The point comes first. The first sentence says what is wrong, or what the text is for, and the
   detail follows it. Splitting a packed sentence into short ones is not enough when none of them
@@ -83,11 +84,22 @@ above says how text is laid out, and plain English says how each sentence reads:
 - A defined term stays as it is. Rung, Land, trapezoid, and the other terms of `AGENTS.md >
   Terminology` are not replaced by everyday words. Everyday words replace a coined phrase, not a
   term.
+- A deliberation bullet states one decision, and nothing else. Each reason, exception, and cost is a
+  sub-bullet of its own: "With no terminal nothing changes for an agent: a commit that lacks its
+  text is refused, and the message names the flags" becomes the decision, "A command opens the
+  editor only when it needs text that it does not have", with "With no terminal, the commit is
+  refused, and the message names the flags" under it.
+- No attribution: "(wink, 2026-12-23)" is left out. Git has the date, and the `ochid:` trailer leads
+  to the conversation. A decision that is still open is marked "provisional", so one with no mark is
+  settled. An attribution already in the text is removed when its paragraph is edited, not in a
+  sweep.
+- A date stays when it is part of the fact, as in "measured on 2026-07-31 against jj 0.43.0", since
+  the fact may go stale.
 - The test: someone new to the code understands it on the first read.
 
 A practice run was made on 2026-12-20, on `TODO.md` entries, which only a project's own people
-read. The entries were rewritten by these bullets, and the first three bullets and the last five
-were added for that run. The scope above did not change.
+read. The entries were rewritten by these bullets, and the first three bullets and the five before
+the deliberation bullet were added for that run.
 
 Before, packed with commas and missing its verbs:
 
