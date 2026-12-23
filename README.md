@@ -441,7 +441,10 @@ them. `list`, `show`, and `desc` print the line of `@` in bold.
 `list` begins each line with jj's own symbol, `@` for the work `@`, `◆` for a commit jj holds
 immutable, and `○` for any other. `(empty)` before the title says that the commit changes no file, so
 an edit makes it go from the line of `@`. A commit with several partners, as `cycle close --squash`
-leaves one, shows the last and how many more, `zsxpysxomoon +2`. The first line names the columns, and `-L` drops that line
+leaves one, shows the last and how many more, `zsxpysxomoon +2`. A `*` after the symbol, `○*`, marks
+a commit that no remote bookmark reaches, as last fetched, and the first line then says so. The work
+`@` has one when it has a change or a description. jj's own symbol does not say it, since a
+draft-pushed commit is still `○`. The first line names the columns, and `-L` drops that line
 for a script.
 
 `list`, `show`, `desc`, and `chid` take jj's snapshot of the working copy first, as `jj log` does, so

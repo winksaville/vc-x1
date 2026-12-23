@@ -4,20 +4,24 @@
 //! - The symbols are found for a revset's commits at once, so a list
 //!   asks jj one time and not once for each line.
 //! - They are characters, not colors, so a pipe and a paste keep them.
+//! - Whether a commit is pushed is asked with them. jj's symbols do not
+//!   say it: a draft-pushed commit is on a remote and is still `○`.
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use jj_lib::backend::CommitId;
-use jj_lib::repo::ReadonlyRepo;
+use jj_lib::repo::{ReadonlyRepo, Repo};
 use jj_lib::workspace::Workspace;
+use pollster::FutureExt;
 
-use crate::common;
+use crate::{common, jj};
 
 /// What tells the commits of a list apart.
 pub struct Nodes {
     at: Option<CommitId>,
     immutable: HashSet<CommitId>,
+    unpushed: HashSet<CommitId>,
 }
 
 impl Nodes {
@@ -29,10 +33,38 @@ impl Nodes {
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let immutable =
             common::revset_ids(workspace, repo, &format!("({revset}) & immutable()"), None)?;
+        let at = common::working_copy_id(workspace, repo);
+        let mut unpushed = HashSet::new();
+        // With no `origin` there is nowhere to push, so nothing is marked.
+        if jj::remote_url(workspace.workspace_root(), "origin")?.is_some() {
+            let ids = common::revset_ids(
+                workspace,
+                repo,
+                &format!("({revset}) ~ {}", jj::PUSHED),
+                None,
+            )?;
+            unpushed.extend(ids);
+        }
+        // An `@` with no change and no description has nothing to push.
+        if let Some(id) = &at
+            && unpushed.contains(id)
+        {
+            let commit = repo.store().get_commit(id)?;
+            if commit.description().is_empty() && commit.is_empty(repo.index()).block_on()? {
+                unpushed.remove(id);
+            }
+        }
         Ok(Self {
-            at: common::working_copy_id(workspace, repo),
+            at,
             immutable: immutable.into_iter().collect(),
+            unpushed,
         })
+    }
+
+    /// Whether `id` is on this machine alone, no remote bookmark reaching
+    /// it as last fetched.
+    pub fn is_unpushed(&self, id: &CommitId) -> bool {
+        self.unpushed.contains(id)
     }
 
     /// Whether `id` is the work `@`.
@@ -69,5 +101,33 @@ mod tests {
         assert_eq!(symbols[..2], ["@", "○"], "{symbols:?}");
         assert_eq!(symbols.last(), Some(&"◆"), "{symbols:?}");
         assert!(nodes.is_at(&ids[0]) && !nodes.is_at(&ids[1]));
+    }
+
+    /// Which of `::@`, newest first, are unpushed.
+    fn unpushed(repo: &std::path::Path) -> Vec<bool> {
+        let (workspace, repo) = common::load_repo_now(repo).expect("loads");
+        let ids = common::revset_ids(&workspace, &repo, "::@", None).expect("ids");
+        let nodes = Nodes::of(&workspace, &repo, "::@").expect("nodes");
+        ids.iter().map(|id| nodes.is_unpushed(id)).collect()
+    }
+
+    /// A commit is unpushed until a remote bookmark reaches it, a draft's
+    /// too. The work `@` is when it has a change or a description, and an
+    /// empty one is not. With no `origin` none is.
+    #[test]
+    fn a_commit_is_unpushed_until_a_remote_bookmark_reaches_it() {
+        let fx = Fixture::new("node-unpushed");
+        assert!(!unpushed(&fx.work).contains(&true), "all is pushed");
+        jj_ok(&fx.work, &["commit", "-m", "feat: not pushed"]);
+        assert_eq!(unpushed(&fx.work)[..3], [false, true, false]);
+        jj_ok(&fx.work, &["describe", "-m", "wip"]);
+        assert_eq!(unpushed(&fx.work)[..3], [true, true, false]);
+        jj_ok(&fx.work, &["describe", "-m", ""]);
+        std::fs::write(fx.work.join("a.txt"), "a\n").expect("write");
+        assert_eq!(unpushed(&fx.work)[..3], [true, true, false]);
+        jj_ok(&fx.work, &["git", "push", "--named", "draft=@-"]);
+        assert_eq!(unpushed(&fx.work)[..3], [true, false, false]);
+        jj_ok(&fx.work, &["git", "remote", "remove", "origin"]);
+        assert!(!unpushed(&fx.work).contains(&true), "nowhere to push");
     }
 }

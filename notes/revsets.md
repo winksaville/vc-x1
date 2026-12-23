@@ -93,7 +93,8 @@ They use one landed cycle, **fix: what adopting v0.3.3 found**, as `jj log` draw
 - `wyyszooo` is the merge that closed the cycle. Its two parents are `ykwnoouq`, where the cycle
   started, and `vrpzsxpo`, the cycle's last rung.
 - `ykwnoouq` has two children, the opening `llwzpvpv` and the merge.
-- A line `vc-x1 list` prints is jj's symbol for the commit, `@`, `◆` immutable, or `○`, then the
+- A line `vc-x1 list` prints is jj's symbol for the commit, `@`, `◆` immutable, or `○`, a `*` when it
+  is not pushed, then the
   change id, the change id of the commit's partner in the agent-repo, and the title, a bookmark's
   name before the title when one is on the commit, and `(empty)` when the commit changes no file.
 
@@ -231,8 +232,8 @@ is such a branch, older than `qvoqxksy` and not on `main`. It is in `qvoqxksy..`
 
 ```
 $ vc-x1 list -r '(qvoqxksy.. ~ qvoqxksy::) & ::config-corpus'
-  CHANGEID      OCHID                  TITLE
-○ wxymzymrxwwt  pquotusrvwzz           config-corpus | wip: config corpus, set aside
+   CHANGEID      OCHID                  TITLE  (* UNPUSHED)
+○* wxymzymrxwwt  pquotusrvwzz           config-corpus | wip: config corpus, set aside
 ```
 
 So `X::` is "built on `X`", and `X..` is "everything `X` does not hold". The two are the same only

@@ -78,6 +78,8 @@ In a throwaway workspace, with this cycle's dev build:
   check desc count every partner**. The approval covers its build, its commit, and its draft push.
 - **And one more** (wink, 2026-12-22), from the same test: **feat: status says what is not pushed**.
   The approval covers the same.
+- **And its twin** (wink, 2026-12-22): **feat: list marks what is not pushed**. The approval covers
+  the same.
 
 #### Rungs
 
@@ -254,6 +256,18 @@ only whether each `@` is empty. `check desc` notes them, but `status` is where a
   choice.
 - With everything pushed, or in a repo with no `origin`, nothing is added.
 - No remote is asked, so the count is as last fetched.
+
+##### feat: list marks what is not pushed
+
+`○` in `vc-x1 list` reads as "not pushed", and it means that jj lets the commit be rewritten, so a
+draft-pushed commit has it too (wink, 2026-12-22). `list` marks each commit that is not pushed:
+
+- A `*` follows the symbol, `○*`, and the first line says `(* UNPUSHED)`. With nothing to mark the
+  output is as before.
+- `@*` is an `@` with a change or a description. An empty one has nothing to push.
+- A line drawn under the unpushed commits was weighed and left. With a merge or a wide revset the
+  pushed and the unpushed mix, and no one line is right.
+- `-L` prints no `*`, so a script reads what it read.
 
 ##### feat: cleanups before agent-files v0.3.4 (closing)
 

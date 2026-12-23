@@ -630,6 +630,10 @@ fn status_line(
     Ok(line)
 }
 
+/// The commits a push would not send, as a revset: what a remote bookmark
+/// reaches, as last fetched, and jj's root commit.
+pub(crate) const PUSHED: &str = "(::remote_bookmarks() | root())";
+
 /// The working-copy status of `repo`, snapshotting first so the
 /// answer is about the filesystem now (the `@`-relative read in
 /// `repo_for_read`).
@@ -669,8 +673,8 @@ pub fn wc_status(repo: &Path) -> Result<WcStatus> {
     }
     let unpushed = match remote_url(repo, "origin")? {
         Some(_) => {
-            let revset = "::@- ~ ::remote_bookmarks() ~ root()";
-            common::resolve_revset(&workspace, &repo_at_head, revset)?.len()
+            let revset = format!("::@- ~ {PUSHED}");
+            common::resolve_revset(&workspace, &repo_at_head, &revset)?.len()
         }
         None => 0,
     };
