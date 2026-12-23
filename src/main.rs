@@ -535,6 +535,9 @@ pub(crate) enum Commands {
         no trailer, and `p` a plain repo with no trailer. -R is optional and\n\
         says where. Each --body is a paragraph, or @PATH to read one from\n\
         a file, and the body is wrapped at 75 columns.\n\n\
+        With no --title and no --body your editor, the one `jj desc` opens,\n\
+        asks for both, the description the commit has offered. Saving the\n\
+        text commits, changed or not, and an empty text commits nothing.\n\n\
         With `[version] file` and `pattern` in the config, a work commit that\n\
         changes no line of the file starting with the pattern is refused, a\n\
         rung bumping the version, and --same-version commits it as it is.\n\n\

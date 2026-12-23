@@ -89,7 +89,7 @@ pub(super) fn ask_in(
         false => format!("{title}\n\n{body}\n\n{HELP}"),
     };
     let edited = editor.edit(&text).map_err(|e| format!("{LABEL}: {e}"))?;
-    let (new, new_body) = rung::read_edited(&edited.text);
+    let (new, new_body) = edited.title_and_body();
     if new.is_empty() {
         edited.forget(LABEL);
         info!("{LABEL}: the text is empty, so no cycle is started");

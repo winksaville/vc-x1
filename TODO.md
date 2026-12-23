@@ -50,6 +50,7 @@ In a throwaway workspace, with this cycle's dev build:
 - `check desc -n 5` prints the newest five commits below `@`, one line each, and a bare `check desc`
   prints one. A missing trailer that `fix-desc` adds is an `orepo:` line and a bare `ochid:`.
 - `list` marks `@`, an immutable commit, and any other, under a line that names the columns.
+- `commit` opens the editor on `@`'s description. Saved, it commits. Emptied, it commits nothing.
 - No message of `vc-x1` and no agent-file calls a commit "not committed".
 - `cargo xtask rehearse` passes.
 
@@ -63,6 +64,9 @@ In a throwaway workspace, with this cycle's dev build:
   and draft-pushed, and its Land waits for wink's word. That one lands first, and then this one.
 - **The list of rungs is closed** (wink + agent, 2026-12-22). What else testing turns up is a Todo
   after v0.3.4, but for a fault in what these four change.
+- **One rung is added to the closed list** (wink, 2026-12-22): **feat: commit opens an editor**. It
+  is small, it uses the editor's code of the first rung, and wink wanted it while testing in t1. The
+  approval covers its build, its commit, and its draft push.
 
 #### Rungs
 
@@ -147,6 +151,22 @@ different things, so a reader cannot tell which one is meant.
 * "Uncommitted changes" is "changes in `@`", in every message, help text, and agent-file.
 * "Committed" stays where it means that git tracks a file, as for `CONTRIBUTING.md`.
 * `rationale.md` has the why, under **jj Basics**.
+
+##### feat: commit opens an editor
+
+`vc-x1 commit` is refused with no `--title` and no `--body`, although `rung describe` and `cycle plan
+start` ask for both in the user's editor (wink, 2026-12-22). It asks too:
+
+- The text is the description that the commit has, `@`'s or that of `-r REV`, without its trailers.
+- Saving it makes the commit, unchanged text too. Emptying it commits nothing.
+- With one of the two flags it is refused as before, and so it is with no terminal or in a dry run.
+- `squash` is left alone, since no flags has a meaning there. `cycle close --squash` and `cycle
+  squash` may ask in the editor later.
+
+* What refuses the commit whatever its description is, an empty `@` for one, refuses before the
+  editor opens. A text that is refused after it is kept in its file, and the message says where.
+* A title with no body is refused, as the flags are.
+* `-s a` asks for the agent `@`'s description.
 
 ##### feat: cleanups before agent-files v0.3.4 (closing)
 

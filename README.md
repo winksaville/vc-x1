@@ -346,7 +346,7 @@ vc-x1 symlink [--target P] [OPTS]         # Create Claude Code project symlink
 vc-x1 repo delete|rename|move ...         # Remove, rename, or move a workspace whole
 vc-x1 sync [OPTS]                          # Fetch + sync a repo, or both, to its remote
 vc-x1 squash-push [-s a] [--bookmark NAME]  # Squash @ into @-, advance a bookmark, push
-vc-x1 commit --title T --body B            # Commit both working copies as a rung's pair
+vc-x1 commit [--title T --body B]          # Commit both working copies as a rung's pair
 vc-x1 cycle plan start|commit, ladder|status|close|squash|land|push  # Run a cycle's stages
 vc-x1 rung next|stop|commit|squash         # Start, leave, commit, or fold a fix into a rung
 vc-x1 trailers update RANGE                # Rewrite a range's trailers to what is stamped today
@@ -2397,7 +2397,13 @@ on the machine unless `--push` asks, for a look at it by `vc-x1 show -s both @-`
 known before either commit is made, since a jj commit keeps the working copy's change id, so each
 trailer is written once.
 
+With no `--title` and no `--body` your editor asks for both, as `jj desc` does. It offers the
+description the commit has, and saving the text commits. An empty text commits nothing.
+
 ```
+# Both commits now, the description asked for in your editor
+vc-x1 commit
+
 # The work half now, the body from a file, the agent half later by `commit -s a --covers`
 vc-x1 commit -s w --title "feat: a rung" --body @tmp/body.md
 

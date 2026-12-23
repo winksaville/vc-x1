@@ -626,7 +626,7 @@ fn describe_edited(
         false => format!("{}\n\n{old_body}\n\n{help}", shown.title),
     };
     let edited = editor.edit(&text).map_err(|e| format!("{label}: {e}"))?;
-    let (title, body) = read_edited(&edited.text);
+    let (title, body) = edited.title_and_body();
     if title.is_empty() || (title == shown.title && body == old_body) {
         edited.forget(label);
         info!(
@@ -673,21 +673,6 @@ pub(super) fn edit_with(repo: &Path, heading: &str, words: &[&str]) -> Result<()
         describe_edited(&mut ctx, &change, &Editor::from_words(words)?)
     };
     run().map_err(|e| e.to_string())
-}
-
-/// The title and the body in the text the user edited.
-pub(super) fn read_edited(text: &str) -> (String, String) {
-    let lines: Vec<&str> = text
-        .lines()
-        .map(str::trim_end)
-        .filter(|l| !l.starts_with("JJ:"))
-        .collect();
-    let text = lines.join("\n");
-    let (title, body) = match text.trim().split_once('\n') {
-        Some((title, body)) => (title, body.trim()),
-        None => (text.trim(), ""),
-    };
-    (title.trim_end().to_string(), body.to_string())
 }
 
 /// The heading `rung describe` changes, found as `select` says.
