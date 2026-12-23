@@ -210,7 +210,8 @@ struct LinkFindings {
 ///
 /// - `orepo:` names the other repo's `origin`, or a former URL the
 ///   work config records for it, a rename's, which is a note.
-/// - On a work commit, an agent partner that is not pushed is a note.
+/// - On a work commit, agent partners that are not pushed are one note,
+///   naming the one or counting several.
 fn link_findings(
     other: &Path,
     desc: &str,
@@ -238,17 +239,28 @@ fn link_findings(
                 .push(format!("orepo: names {orepo}, not {want}"));
         }
     }
-    let partner = trailers.ochids.last().map(|o| extract_bare_id(o));
-    if work_side
-        && let Some(partner) = partner
-        && is_change_id_form(partner)
-        && let Some(full) = jj::one_chid(other, partner)?
-        && jj::chid_of(other, "@")? != full
-        && !jj::matches(other, &format!("{full} & ::remote_bookmarks()"))?
-    {
-        found
-            .notes
-            .push(format!("agent commit {partner} is not pushed"));
+    if work_side {
+        let mut unpushed = Vec::new();
+        for ochid in &trailers.ochids {
+            let partner = extract_bare_id(ochid);
+            if is_change_id_form(partner)
+                && let Some(full) = jj::one_chid(other, partner)?
+                && jj::chid_of(other, "@")? != full
+                && !jj::matches(other, &format!("{full} & ::remote_bookmarks()"))?
+                && !unpushed.contains(&partner)
+            {
+                unpushed.push(partner);
+            }
+        }
+        match unpushed.as_slice() {
+            [] => {}
+            [one] => found
+                .notes
+                .push(format!("agent commit {one} is not pushed")),
+            more => found
+                .notes
+                .push(format!("{} agent commits are not pushed", more.len())),
+        }
     }
     Ok(found)
 }
@@ -440,6 +452,7 @@ fn validate_side(
         }
     }
 
+    // What is listed, so not jj's root commit, which has no description.
     let total = valid + lost + none + issues_count + missing + work;
     if total > 10 {
         info!("{col_header}");
@@ -447,9 +460,8 @@ fn validate_side(
     info!("");
     info!(
         "{valid} valid, {lost} lost, {none} none, {issues_count} issues, {missing} missing{} \
-         (of {} total)",
-        if work > 0 { ", 1 working copy" } else { "" },
-        ids.len()
+         (of {total} total)",
+        if work > 0 { ", 1 working copy" } else { "" }
     );
     Ok(issues_count)
 }
@@ -603,6 +615,14 @@ mod tests {
             format!("  [note: agent commit {made} is not pushed]")
         );
         assert_eq!(bracketed(&[]), "");
+
+        // A squashed cycle's commit has several, and they are counted.
+        fs::write(fx.bot.join("journal.jsonl"), "{}\n{}\n").expect("write");
+        jj_ok(&fx.bot, &["commit", "-m", "more journal"]);
+        let several = format!("{desc}\nochid: {}", chid(&fx.bot, "@-"));
+        let found = link_findings(&fx.bot, &several, true).expect("checked");
+        assert_eq!(found.notes, ["2 agent commits are not pushed"]);
+
         let agent_side = link_findings(&fx.bot, &desc, false).expect("checked");
         assert_eq!(agent_side.notes, Vec::<String>::new());
     }

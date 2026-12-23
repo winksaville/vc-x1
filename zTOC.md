@@ -13,7 +13,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 6 (done) [docs: file rung commit replaces commit](TODO.md#docs-file-rung-commit-replaces-commit)
 - 7 (done) [fix: list sees the working copy as it is](TODO.md#fix-list-sees-the-working-copy-as-it-is)
 - 8 (done) [fix: a cycle in progress says how to end it](TODO.md#fix-a-cycle-in-progress-says-how-to-end-it)
-- 9 (current) [fix: squash-push moves no bookmark](TODO.md#fix-squash-push-moves-no-bookmark)
+- 9 (done) [fix: squash-push moves no bookmark](TODO.md#fix-squash-push-moves-no-bookmark)
+- 10 (current) [fix: list and check desc count every partner](TODO.md#fix-list-and-check-desc-count-every-partner)
 - [feat: cleanups before agent-files v0.3.4 (closing)](TODO.md#feat-cleanups-before-agent-files-v034-closing)
 
 ## The TOC

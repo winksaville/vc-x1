@@ -74,6 +74,8 @@ In a throwaway workspace, with this cycle's dev build:
 - **And two more** (wink, 2026-12-22), faults that testing `cycle plan start` in t1 turned up:
   **fix: a cycle in progress says how to end it** and **fix: squash-push moves no bookmark**. The
   approval covers the build, the commit, and the draft push of each.
+- **And a last one** (wink, 2026-12-22), from testing `cycle close --squash` in t1: **fix: list and
+  check desc count every partner**. The approval covers its build, its commit, and its draft push.
 
 #### Rungs
 
@@ -227,6 +229,16 @@ over the cycle's three commits and published them, without asking (wink, 2026-12
 * The agent repo's message names `bookmark move main @- -s a --yes`, since that `main` goes with its
   commits. A work repo's names a draft bookmark and `cycle land`.
 * A bookmark behind `@-` was work to do for `squash-push`, and is now a refusal.
+
+##### fix: list and check desc count every partner
+
+`cycle close --squash` leaves one work commit that names several agent commits. `list` shows the
+last of them alone, so the agent repo's others look like they have no partner, and the note of
+`check desc` says that one is not pushed when none is (wink, 2026-12-22).
+
+- `list` shows the last and how many more, `zsxpysxomoon +2`.
+- `check desc` says `[note: 3 agent commits are not pushed]`, and names the one when it is one.
+- The total of `check desc` leaves out jj's root commit, which it does not list.
 
 ##### feat: cleanups before agent-files v0.3.4 (closing)
 

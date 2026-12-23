@@ -940,3 +940,19 @@ fn for_each_repo_reads_on_when_the_snapshot_fails() {
     let line = at_line(&fx.work);
     assert!(line.ends_with("(empty) (no description set)"), "{line}");
 }
+
+/// A commit with several partners shows the last and how many more.
+#[test]
+fn a_commit_with_several_partners_says_how_many() {
+    let fx = crate::test_helpers::Fixture::new("several-partners");
+    let describe = |desc: &str| crate::test_helpers::jj_ok(&fx.work, &["describe", "-m", desc]);
+    describe("feat: x\n\nochid: kkkkkkkkkkkk\n");
+    let one = at_line(&fx.work);
+    assert!(one.contains("kkkkkkkkkkkk  (empty) feat: x"), "{one}");
+    describe("feat: x\n\nochid: kkkkkkkkkkkk\nochid: llllllllllll\nochid: mmmmmmmmmmmm\n");
+    let three = at_line(&fx.work);
+    assert!(
+        three.contains("mmmmmmmmmmmm +2  (empty) feat: x"),
+        "{three}"
+    );
+}

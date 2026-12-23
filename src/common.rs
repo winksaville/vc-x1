@@ -193,7 +193,9 @@ pub fn title_with_empty(
 /// Format: changeID ochid(padded) [bookmarks |] [(empty)] first-line.
 ///
 /// ochid column is left-padded to `width` characters. If no ochid, a blank
-/// placeholder of that width is used. When `bookmarks` is non-empty it is
+/// placeholder of that width is used. A commit with several partners, a
+/// squashed cycle's, shows its last and how many more, `<id> +2`. When
+/// `bookmarks` is non-empty it is
 /// inserted before the title with a `|` separator (mirroring jj's
 /// `Parent commit (@-): <chid> <hash> <bookmark> | <title>` style).
 pub fn format_commit_with_ochid(
@@ -204,9 +206,16 @@ pub fn format_commit_with_ochid(
 ) -> Result<String, Box<dyn std::error::Error>> {
     let change_hex = encode_reverse_hex(commit.change_id().as_bytes());
     let change_short = &change_hex[..change_hex.len().min(12)];
-    let ochid = extract_ochid(commit)
-        .map(|o| crate::desc_helpers::ochid_for_display(&o))
-        .unwrap_or_default(); // OK: no ochid trailer -> empty string
+    let ochids = crate::desc_helpers::extract_ochids(commit.description());
+    let ochid = match ochids.as_slice() {
+        [] => String::new(),
+        [one] => crate::desc_helpers::ochid_for_display(one),
+        [more @ .., last] => format!(
+            "{} +{}",
+            crate::desc_helpers::ochid_for_display(last),
+            more.len()
+        ),
+    };
     let title = title_with_empty(repo, commit)?;
     Ok(if bookmarks.is_empty() {
         format!("{change_short}  {ochid:<width$}  {title}")

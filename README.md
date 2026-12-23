@@ -440,7 +440,8 @@ them. `list`, `show`, and `desc` print the line of `@` in bold.
 
 `list` begins each line with jj's own symbol, `@` for the work `@`, `◆` for a commit jj holds
 immutable, and `○` for any other. `(empty)` before the title says that the commit changes no file, so
-an edit makes it go from the line of `@`. The first line names the columns, and `-L` drops that line
+an edit makes it go from the line of `@`. A commit with several partners, as `cycle close --squash`
+leaves one, shows the last and how many more, `zsxpysxomoon +2`. The first line names the columns, and `-L` drops that line
 for a script.
 
 `list`, `show`, `desc`, and `chid` take jj's snapshot of the working copy first, as `jj log` does, so
@@ -1002,8 +1003,8 @@ repo is the workspace's other side, or `--other-repo` for one side. Reports stat
 Every `ochid` on a commit is checked, in any form. An `orepo` is checked too, offline, from the two
 repos and what they know of their remotes, and one naming the wrong repo is an `err` that [`trailers
 update`](#trailers) repairs: it must name the other repo's `origin`. A work commit whose agent
-partner is not pushed gets `[note: ...]` at the end of its line, not an error, since that is normal
-before a push. An older commit's `ocid` and `pcid` lines are not checked at all, since they name SHAs a
+partner is not pushed gets `[note: ...]` at the end of its line, which counts them when it has several.
+That is no error, since it is normal before a push. An older commit's `ocid` and `pcid` lines are not checked at all, since they name SHAs a
 squash may change and the `ochid` is the link.
 
 A commit with no `orepo` passes, an older or `--no-url-trailer` commit having none. It does not fetch
