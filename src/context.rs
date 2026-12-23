@@ -33,6 +33,9 @@ use crate::jj::session::RepoSession;
 pub struct Context {
     pub user_config: UserConfig,
     pub stdin_is_tty: bool,
+    /// The editor a test gives in place of the user's.
+    #[cfg(test)]
+    pub editor: Option<crate::editor::Editor>,
     sessions: HashMap<PathBuf, RepoSession>,
 }
 
@@ -43,6 +46,8 @@ impl Context {
         Self {
             user_config,
             stdin_is_tty: crate::common::is_stdin_tty(),
+            #[cfg(test)]
+            editor: None,
             sessions: HashMap::new(),
         }
     }

@@ -150,6 +150,14 @@ fourth. One helper in `src/editor.rs` does it for all of them.
 `rung commit` is refused when it has no text, although `commit` asks for it. It opens the editor
 with no cycle and no flags, and in a cycle when `@` has no body.
 
+- With no cycle, what is given is offered and what is missing is asked for. So `--title` alone opens
+  the editor on that title.
+- In a cycle the editor asks for the body only. A title changed there is refused and the text is
+  kept, since the heading in `TODO.md` would no longer match. `rung describe --title` changes both.
+- What refuses the commit whatever its text is refuses before the editor opens, so no text is
+  written for nothing.
+- A bare `--bookmark` is named after the title that the user saves.
+
 ##### feat: rung commit -s p is jj commit
 
 A user reaches for `jj commit` to make a plain commit, since `rung commit -s p` is refused in a dual

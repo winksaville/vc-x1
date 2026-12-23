@@ -208,8 +208,8 @@ pub enum CycleCommand {
 #[derive(Args, Debug)]
 pub struct Where {
     /// The cycle's bookmark, in place of that of the cycle whose commits
-    /// hold the work `@` or `@-`. Bare, with `rung commit --title`, the
-    /// title's slug made or moved for it
+    /// hold the work `@` or `@-`. Bare, for `rung commit` with no
+    /// cycle in progress, the title's slug, made or moved for it
     #[arg(long, value_name = "NAME", num_args = 0..=1, default_missing_value = "")]
     pub bookmark: Option<String>,
 
@@ -223,21 +223,21 @@ pub struct Where {
     pub dry_run: DryRunFlag,
 }
 
+/// The refusal of a `--bookmark` with no name where only a name will do.
+const BARE_BOOKMARK: &str = "--bookmark: a bare --bookmark is for `rung commit` with no cycle in \
+     progress, the title's slug: name the bookmark, --bookmark <NAME>";
+
 impl Where {
     /// The cycle this names, and the agent repo of a dual workspace.
     pub(crate) fn running(&self) -> Result<(Running, Option<PathBuf>), String> {
         if self.bookmark.as_deref() == Some("") {
-            return Err(
-                "--bookmark: a bare --bookmark is `rung commit --title`'s, the title's slug: name \
-                 the bookmark, --bookmark <NAME>"
-                    .into(),
-            );
+            return Err(BARE_BOOKMARK.into());
         }
         self.running_bare()
     }
 
     /// As [`Where::running`], a bare `--bookmark` taken as none, for the
-    /// one act that reads it, `rung commit --title`.
+    /// one act that reads it, `rung commit` with no cycle in progress.
     pub(crate) fn running_bare(&self) -> Result<(Running, Option<PathBuf>), String> {
         let (work, agent) = resolve_repos(self.repo.as_deref())?;
         Ok((
@@ -1321,6 +1321,7 @@ fn commit_rung(
         .into());
     }
     pending::check_title(work, &[&title], label)?;
+    refuse_work(work, c.same_version, label)?;
     let body = match (&c.body, first) {
         (Some(b), true) => b.clone(),
         (Some(b), false) => with_rung_pointer(b, &title),
@@ -1330,24 +1331,9 @@ fn commit_rung(
         },
         (None, false) => match pending::rung_body(work, &title, label)? {
             Some(b) => with_rung_pointer(&b, &title),
-            None => {
-                return Err(format!(
-                    "{label}: a work rung gives --body, its problem and solution, or `rung \
-                     describe` writes it on the work @ first"
-                )
-                .into());
-            }
+            None => return ask_rung(ctx, c, &title, label),
         },
     };
-    crate::pair::refuse_conflicts(work, label, "work")?;
-    if jj::is_empty(work, "@")? {
-        return Err(format!(
-            "{label}: nothing to commit, the work repo's @ is empty ('{}')",
-            work.display()
-        )
-        .into());
-    }
-    crate::commit::check_version(work, "@", c.same_version, label)?;
     let mut with = commits.clone();
     with.push(title.clone());
     // A commit is the rung's review, not its end, so the ladder it
@@ -1388,6 +1374,75 @@ fn commit_rung(
                 edit.path.display()
             );
         }
+    })
+}
+
+/// Refuse a work `@` that no description would make a commit of: one in
+/// conflict, an empty one, and one whose version is not bumped when the
+/// config asks for it.
+fn refuse_work(
+    work: &std::path::Path,
+    same_version: bool,
+    label: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    crate::pair::refuse_conflicts(work, label, "work")?;
+    if jj::is_empty(work, "@")? {
+        return Err(format!(
+            "{label}: nothing to commit, the work repo's @ is empty ('{}')",
+            work.display()
+        )
+        .into());
+    }
+    crate::commit::check_version(work, "@", same_version, label)
+}
+
+/// The lines under a rung's text in the editor.
+const RUNG_HELP: &str = "JJ: The first line is the rung's title, which is its heading, so leave it\n\
+    JJ: as it is. The rest is the body: the problem, and then the solution.\n\
+    JJ: vc-x1 writes the pointer to TODO.md and the trailers itself.\n\
+    JJ: Save it to make the commit. Empty it to commit nothing.\n\
+    JJ: Lines starting with \"JJ:\" are removed.\n";
+
+/// Ask in the user's editor for the body of the rung `title`, which has
+/// none, and then commit the rung. The title is the heading's, so one
+/// changed in the editor is refused.
+fn ask_rung(
+    ctx: &mut Context,
+    c: &CommitRung,
+    title: &str,
+    label: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let editor = crate::editor::Editor::for_command(
+        ctx,
+        &c.running.work,
+        c.running.dry_run,
+        label,
+        "a work rung gives --body, its problem and solution, or `rung describe` writes it on the \
+         work @ first",
+    )?;
+    let ask = crate::editor::Ask {
+        label,
+        title,
+        body: "",
+        help: RUNG_HELP,
+        undone: "nothing is committed",
+    };
+    editor.ask(&ask, |new, body| {
+        if new != title {
+            return Err(format!(
+                "{label}: the text is titled '{new}', and the rung's heading is '{title}': `rung \
+                 describe --title` changes both"
+            )
+            .into());
+        }
+        if body.is_empty() {
+            return Err(format!("{label}: the text has a title and no body").into());
+        }
+        let c = CommitRung {
+            body: Some(crate::desc_helpers::wrap_body(&body)),
+            ..c.clone()
+        };
+        commit_rung(ctx, &c, label)
     })
 }
 
@@ -2892,6 +2947,118 @@ mod tests {
         };
         let p = rung::RungParams::try_from(&a)?;
         <rung::RungArgs as SubcommandRunner>::run(&mut test_ctx(), &p).map_err(|e| e.to_string())
+    }
+
+    /// [`rung`] at a terminal, whose editor is the shell command `script`
+    /// that edits the text, `$1` its file.
+    fn rung_at_terminal(repo: &Path, args: &[&str], script: &str) -> Result<(), String> {
+        let mut all = vec!["vc-x1", "rung"];
+        all.extend_from_slice(args);
+        all.extend_from_slice(&["-R", repo.to_str().expect("a utf-8 path")]);
+        let cli = Cli::try_parse_from(all).map_err(|e| e.to_string())?;
+        let Some(Commands::Rung(a)) = cli.command else {
+            panic!("expected Rung");
+        };
+        let p = rung::RungParams::try_from(&a)?;
+        let mut ctx = test_ctx();
+        ctx.stdin_is_tty = true;
+        let words = ["sh", "-c", script, "sh"];
+        ctx.editor = Some(crate::editor::Editor::from_words(&words).expect("an editor"));
+        <rung::RungArgs as SubcommandRunner>::run(&mut ctx, &p).map_err(|e| e.to_string())
+    }
+
+    /// The path of the edited text that the refusal `err` names, and what
+    /// it says before that.
+    fn kept(err: &str) -> (&str, &str) {
+        err.split_once("\nThe edited text is in ")
+            .expect("its file")
+    }
+
+    /// With no cycle in progress and no text, `rung commit` asks for it in
+    /// the editor, `@`'s description offered, and a bare `--bookmark` is
+    /// named by the title saved. An emptied text commits nothing, and what
+    /// refuses any commit refuses before the editor opens.
+    #[test]
+    fn rung_commit_without_a_cycle_asks_in_the_editor() {
+        let fx = Fixture::new("alone-ask");
+        let bare = ["commit", "-s", "b", "--bookmark"];
+        let opened = "echo opened >&2; exit 1";
+        let err = rung_at_terminal(&fx.work, &bare, opened).unwrap_err();
+        assert!(err.contains("empty") && !err.contains("editor"), "{err}");
+
+        fs::write(fx.work.join("abc.txt"), "abc\n").expect("write");
+        jj_ok(&fx.work, &["describe", "-m", "feat: by hand"]);
+        let err = rung_at_terminal(&fx.work, &bare[..3], opened).unwrap_err();
+        assert!(err.contains("'main', a target"), "{err}");
+
+        let seen = fx.base.join("seen");
+        let empty = format!("cp \"$1\" '{}'; : >\"$1\"", seen.display());
+        rung_at_terminal(&fx.work, &bare, &empty).expect("emptied");
+        let offered = fs::read_to_string(&seen).expect("seen");
+        assert!(offered.starts_with("feat: by hand\n\nJJ: "), "{offered}");
+        assert_eq!(bookmarks_at(&fx.work), "", "nothing is made");
+
+        let err = rung_at_terminal(&fx.work, &bare, "true").unwrap_err();
+        let (why, file) = kept(&err);
+        assert!(why.contains("no body"), "{why}");
+        fs::remove_file(file).expect("ours");
+        assert_eq!(bookmarks_at(&fx.work), "", "nothing is made");
+
+        let write = "printf 'feat: asked\\n\\nWhy.\\n' >\"$1\"";
+        rung_at_terminal(&fx.work, &bare, write).expect("committed");
+        for repo in [&fx.work, &fx.bot] {
+            let desc = description(repo, "@-");
+            assert!(desc.starts_with("feat: asked\n\nWhy.\n\norepo: "), "{desc}");
+        }
+        assert_eq!(cid(&fx.work, "feat-asked"), cid(&fx.work, "@-"));
+
+        // What is given is offered, and what is not is asked for.
+        fs::write(fx.work.join("def.txt"), "def\n").expect("write");
+        let titled = ["commit", "-s", "b", "--title", "feat: given"];
+        rung_at_terminal(&fx.work, &titled, "printf 'How.\\n' >>\"$1\"").expect("a body added");
+        assert!(description(&fx.work, "@-").starts_with("feat: given\n\nHow.\n"));
+    }
+
+    /// In a cycle `rung commit` asks for the body that `@` lacks, the
+    /// rung's title offered. A changed title is refused, the text kept,
+    /// and a body on `@` opens no editor.
+    #[test]
+    fn a_rung_with_no_body_asks_in_the_editor() {
+        let fx = planned("rung-ask");
+        run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the opening");
+        rung(&fx.work, &["next"]).expect("started");
+        let commit = ["commit", "-s", "b"];
+        let opened = "echo opened >&2; exit 1";
+        let err = rung_at_terminal(&fx.work, &commit, "true; exit 1").unwrap_err();
+        assert!(
+            err.contains("editor"),
+            "zTOC.md is changed, so it opens: {err}"
+        );
+        fs::remove_file(err.rsplit(' ').next().expect("a path")).expect("ours");
+        fs::write(fx.work.join("work.txt"), "work\n").expect("write");
+        let err =
+            rung_at_terminal(&fx.work, &["commit", "-s", "b", "--bookmark"], opened).unwrap_err();
+        assert!(err.contains("name the bookmark"), "{err}");
+
+        let err = rung_at_terminal(&fx.work, &commit, "sed -i '1s/one/a new/' \"$1\"").unwrap_err();
+        let (why, file) = kept(&err);
+        assert!(why.contains("rung describe --title"), "{why}");
+        fs::remove_file(file).expect("ours");
+        rung_at_terminal(&fx.work, &commit, ": >\"$1\"").expect("emptied");
+        assert_eq!(title_of(&fx.work, "@-"), "feat: a cycle (opening)");
+
+        rung_at_terminal(&fx.work, &commit, "sed -i '2s/^/\\nWhy.\\n/' \"$1\"").expect("asked");
+        assert_eq!(
+            untrailered(&description(&fx.work, "@-")).trim_end(),
+            "feat: one rung\n\nWhy.\n\nSee details in TODO.md:\n##### feat: one rung"
+        );
+
+        let fx = planned("rung-ask-not");
+        run(&fx.work, &["plan", "commit", "-s", "b"]).expect("the opening");
+        rung(&fx.work, &["next"]).expect("started");
+        rung(&fx.work, &["describe", "--body", "On it."]).expect("described");
+        rung_at_terminal(&fx.work, &commit, opened).expect("no editor");
+        assert!(description(&fx.work, "@-").contains("\n\nOn it.\n"));
     }
 
     /// Rename the cycle in progress by `rung describe`, `args` the new
@@ -4460,7 +4627,7 @@ mod tests {
         fs::write(fx.work.join("work.txt"), "work\n").expect("write");
         let err = rung(&fx.work, &["commit", "-s", "b"]).unwrap_err();
         assert!(
-            err.starts_with("rung commit: a work rung gives --body"),
+            err.contains("no terminal") && err.contains("a work rung gives --body"),
             "{err}"
         );
         rung(&fx.work, &["commit", "-s", "b", "--body", "Why.\n\nHow."]).expect("the rung");
@@ -5442,20 +5609,13 @@ mod tests {
     /// `@` verbatim, the record untouched: the first of a run on the
     /// bookmark a bare `--bookmark` makes, the title's slug, the next
     /// advancing it with no flag, and `cycle land` lands the run once.
-    /// Refused: no `--body`, an empty `@`, no flag with `main` on `@-`,
-    /// and `--title` while a cycle is in progress.
+    /// Refused: an empty `@`, no flag with `main` on `@-`, no `--body`
+    /// with no terminal, and `--title` while a cycle is in progress.
     #[test]
     fn rung_commit_without_a_cycle_iterates_on_one_bookmark() {
         let fx = Fixture::new("cycle-alone");
         let todo = fs::read_to_string(fx.work.join("TODO.md")).unwrap();
-        let err = rung(&fx.work, &["commit", "-s", "b"]).unwrap_err();
-        assert!(
-            err.contains("no cycle is in progress") && err.contains("--title"),
-            "{err}"
-        );
         let alone = ["commit", "-s", "b", "--title", "feat: create abc"];
-        let err = rung(&fx.work, &alone).unwrap_err();
-        assert!(err.contains("--body"), "{err}");
         let mut with_body = alone.to_vec();
         with_body.extend(["--body", "Why.\n\nSolution: how."]);
         let err = rung(&fx.work, &with_body).unwrap_err();
@@ -5468,6 +5628,11 @@ mod tests {
             err.contains("'main', a target") && err.contains("--bookmark"),
             "{err}"
         );
+        for no_text in [&alone[..], &alone[..3]] {
+            let err = rung(&fx.work, &[no_text, &["--bookmark"]].concat()).unwrap_err();
+            assert!(err.contains("give --title and --body"), "{err}");
+        }
+        assert_eq!(bookmarks_at(&fx.work), "", "still nothing made");
         let mut first = with_body.clone();
         first.push("--bookmark");
         rung(&fx.work, &first).expect("committed");

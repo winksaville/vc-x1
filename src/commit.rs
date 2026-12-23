@@ -366,7 +366,7 @@ impl SubcommandRunner for CommitArgs {
 }
 
 /// The lines under the text that the user edits.
-const EDIT_HELP: &str = "JJ: The first line is the commit's title, and the rest is its body. It needs\n\
+pub(crate) const EDIT_HELP: &str = "JJ: The first line is the commit's title, and the rest is its body. It needs\n\
     JJ: both. vc-x1 writes the trailers itself.\n\
     JJ: Save it to make the commit, changed or not. Empty it to commit nothing.\n\
     JJ: Lines starting with \"JJ:\" are removed.\n";
