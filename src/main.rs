@@ -633,7 +633,13 @@ pub(crate) enum Commands {
         `squash` folds each fix of the review into it. The draft push,\n\
         `cycle push`, is the approval, and the next `rung next` marks it\n\
         `(done)`, so no commit's tree claims a rung not yet begun or not yet\n\
-        approved. `stop` clears the marker, the edits left alone."),
+        approved. `stop` clears the marker, the edits left alone.\n\n\
+        One rung, start to end:\n\n\
+        \x20 vc-x1 rung next                 # start it, then do the work\n\
+        \x20 vc-x1 rung commit --body \"...\"  # commit it for review\n\
+        \x20 vc-x1 rung squash               # fold in a fix, as often as needed\n\
+        \x20 vc-x1 cycle push                # approved: push the draft\n\
+        \x20 vc-x1 rung next                 # it is done, and the next starts"),
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
              An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"))]

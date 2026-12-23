@@ -221,6 +221,9 @@ it.
   `--body` is left out, and that `rung describe` writes one.
 - `rung next --help` says only that it makes no commit. It should add that `rung commit` comes
   first.
+- `rung --help` gets one rung from start to end, as the five commands in order.
+- `rung commit --help` was one block for each thing it does, added to by every rung before this. It
+  is written anew, in lists, with what comes after it first.
 
 ##### feat: vc-x1 commit is retired
 

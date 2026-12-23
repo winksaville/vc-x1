@@ -69,17 +69,23 @@ pub struct RungArgs {
 pub enum RungCommand {
     /// Start the next rung: mark the first rung not done `(current)` in zTOC.md
     #[command(
-        long_about = "Start the next rung: mark the first rung not done `(current)`\n\
-        in the working copy's zTOC.md, refused while a rung is current and\n\
-        before the plan is committed, `cycle plan commit` committing the\n\
-        opening, which is no rung started here.\n\
-        With --ver, set the version first, by the command the config's\n\
-        `[version] bump` names, `{ver}` the version given, so the dev\n\
-        build under review carries it. The work @ is described with the\n\
-        rung's title, so `jj st` shows it, and `rung describe` adds a body.\n\
-        A work @ that holds another rung's text is refused. No commit is\n\
-        made. -s picks whose @ gets the title: `b`, the default with an\n\
-        agent repo, gives the agent @ a copy, which no commit reads.",
+        long_about = "Start the next rung: mark the first rung not done `(current)` in the\n\
+        working copy's zTOC.md, and describe the work @ with the rung's\n\
+        title, so `jj st` shows it. No commit is made.\n\n\
+        The rung before it comes first: `rung commit` commits it, and then\n\
+        `rung next` marks it `(done)` and starts this one. After this:\n\n\
+        \x20 - do the work, in the work @\n\
+        \x20 - `rung describe` writes the commit's body, if you want it early\n\
+        \x20 - `rung commit` commits it\n\n\
+        With --ver the version is set first, by the command the config's\n\
+        `[version] bump` names, `{ver}` the version given, so the dev build\n\
+        under review carries it.\n\n\
+        -s picks whose @ gets the title: `b`, the default with an agent repo,\n\
+        gives the agent @ a copy, which no commit reads.\n\n\
+        Refused:\n\n\
+        \x20 - a rung is started and not committed. `rung stop` leaves it.\n\
+        \x20 - the plan is not committed. `cycle plan commit` does that.\n\
+        \x20 - the work @ holds the text of another rung",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
              An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
@@ -102,59 +108,56 @@ pub enum RungCommand {
 
     /// Commit the current rung: its heading is the commit's title
     #[command(
-        long_about = "Commit the working copies as the current rung, its title the\n\
-        rung's, by the code `vc-x1 commit` runs, so a dual workspace gets\n\
-        the pair, each half stamped with the other's change id. The ladder\n\
-        is rewritten into the commit, the rung kept `(current)`, since the\n\
-        commit is its review: each fix is folded in by `rung squash`, the\n\
-        draft push is the approval, and `rung next` marks it `(done)` and\n\
-        starts the next. The cycle's bookmark is the one advanced.\n\n\
-        A work rung gives --body, its problem and its solution, each\n\
-        --body a paragraph, or @PATH to read one from a file. The body is\n\
-        wrapped at 75 columns, and the pointer to the rung's record,\n\
-        `See details in TODO.md:` and the rung's heading, is added:\n\
-        \x20 vc-x1 rung commit -s b --push \\\n\
-        \x20   --body \"The problem.\" --body \"Solution: the fix.\"\n\
-        With no --body the body on the work @ is used. When there is none\n\
-        your editor asks for it, and an empty text commits nothing.\n\n\
-        -s, `b` with an agent repo and `p` without by default: `b` the\n\
-        pair, `w` the work half alone, `a` the agent half alone, `p` one\n\
-        repo's commit. Any mix of them is linked both ways: `w` names the\n\
-        agent @, `a` names each `w` commit waiting for it, else the work @,\n\
-        and the commit made next names what names it. An `a` commit is no\n\
-        rung, so in a cycle too it takes --title and --body. --push\n\
-        publishes the rung on the cycle's bookmark, a draft. With `[version]\n\
-        file` and `pattern` in the config, a commit that changes no line of\n\
-        the file starting with the pattern is refused, and --same-version\n\
-        commits it as it is. The closing is `cycle close`'s, and a\n\
-        single-step's one commit `cycle close --squash`'s. Refused with no\n\
-        rung current.\n\n\
-        With no cycle in progress it commits the work @ under --title and\n\
-        --body, verbatim, and your editor asks when either is left out, what\n\
-        the work @ is described as offered. TODO.md and zTOC.md are\n\
-        untouched and not needed. The commit goes onto\n\
-        the bookmark on @-, which it advances, so a run of them iterates on\n\
-        one bookmark and `cycle land <TARGET>` lands it once. Refused with no\n\
-        bookmark on @-, several, or `main`, development never done on a\n\
-        target. --bookmark [NAME] makes or moves one first, the title's slug\n\
-        when bare: made on @ when absent, used when on @-, moved forward and\n\
-        said when behind @-, and asked about when sideways or ahead, `[y/N]`,\n\
-        --yes answering and no terminal refused. `main` is never moved.\n\
-        --land <TARGET> lands the commit in the same invocation, as `cycle\n\
-        land` does, and with it --push publishes the target.\n\n\
-        -r names the commits to link, in place of the ones found, each work\n\
-        commit to each agent commit and back. Links are added, none removed:\n\
-        \x20 vc-x1 rung commit -r @-                     # one made by `jj commit`\n\
-        \x20 vc-x1 rung commit -r w='main..@-'           # several, to the agent @\n\
-        \x20 vc-x1 rung commit -r a='@--::@-'            # the work @, to several\n\
-        \x20 vc-x1 rung commit -r w=@- -r a='@--::@-'    # only commits made already\n\
-        A commit that keeps its description takes no --title and no --body. A\n\
-        pushed agent commit is rewritten after `[y/N]`, --yes answering, and\n\
-        the next push is then a forced one.\n\n\
-        -s p is `jj commit`: it commits the @ of the one repo -R names,\n\
-        either side of a dual workspace too, with no trailer, and moves no\n\
-        bookmark unless --bookmark is given. In a plain repo with a cycle in\n\
-        progress it commits the current rung.",
+        long_about = "Commit the working copies as the current rung, the one `rung next`\n\
+        started. The commit's title is the rung's heading in TODO.md. The\n\
+        commit is for review, so the rung stays `(current)`. After this:\n\n\
+        \x20 - `rung squash` folds each fix of the review into the commit\n\
+        \x20 - `cycle push` pushes it once it is approved, as a draft\n\
+        \x20 - `rung next` marks it `(done)` and starts the next\n\n\
+        The body is the problem and its solution. It is the first of these\n\
+        that there is:\n\n\
+        \x20 - --body, each a paragraph, or @PATH to read one from a file\n\
+        \x20 - the body on the work @, which `rung describe` writes\n\
+        \x20 - what you write in your editor, which opens to ask for it. An\n\
+        \x20   empty text commits nothing.\n\n\
+        The body is wrapped at 75 columns, and the pointer to the rung's\n\
+        record in TODO.md is added:\n\n\
+        \x20 vc-x1 rung commit --body \"The problem.\" --body \"Solution: the fix.\"\n\n\
+        -s says which repos are committed, `b` by default with an agent repo\n\
+        and `p` without:\n\n\
+        \x20 - `b`, both, as a pair\n\
+        \x20 - `w`, the work repo alone, naming the agent @\n\
+        \x20 - `a`, the agent repo alone, naming each `w` commit that waits for\n\
+        \x20   it, or else the work @. It is no rung, so it takes --title and\n\
+        \x20   --body in a cycle too.\n\
+        \x20 - `p`, one repo, as `jj commit` does: the one -R names, a side of a\n\
+        \x20   dual workspace too, with no trailer, and no bookmark moved unless\n\
+        \x20   --bookmark is given. In a plain repo with a cycle in progress it\n\
+        \x20   commits the current rung.\n\n\
+        Any mix of `b`, `w`, and `a` is linked both ways. To choose the links\n\
+        yourself, -r names the commits, each work commit linked to each agent\n\
+        commit and back. A link is added, and none is removed:\n\n\
+        \x20 vc-x1 rung commit -r @-                   # made by `jj commit`\n\
+        \x20 vc-x1 rung commit -r w='main..@-'         # several, to the agent @\n\
+        \x20 vc-x1 rung commit -r a='@--::@-'          # the work @, to several\n\
+        \x20 vc-x1 rung commit -r w=@- -r a='@--::@-'  # all made already\n\n\
+        A commit made by `jj commit` takes the current rung's title. A pushed\n\
+        agent commit is rewritten only when you say yes, or by --yes, and the\n\
+        next push is then a forced one.\n\n\
+        With no cycle in progress the work @ is committed under --title and\n\
+        --body, with no record, and your editor asks for what is left out. The\n\
+        commit goes onto the bookmark on @-, so a run of them is on one\n\
+        bookmark, and `cycle land <TARGET>` lands it once.\n\n\
+        \x20 - --bookmark [NAME] makes the bookmark, or moves it to @- first. Its\n\
+        \x20   name is the title's slug when none is given. A move sideways or\n\
+        \x20   back asks, and --yes answers.\n\
+        \x20 - --land <TARGET> lands the commit at once, and --push then\n\
+        \x20   publishes the target.\n\
+        \x20 - `main` is never the bookmark, since development is never done on\n\
+        \x20   a target.\n\n\
+        With `[version] file` and `pattern` in the config, a commit that does\n\
+        not change the version is refused, and --same-version commits it.\n\
+        The closing is made by `cycle close`.",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
              An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
