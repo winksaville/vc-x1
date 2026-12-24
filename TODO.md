@@ -294,6 +294,15 @@ the text, and which bookmark moves. So linking has a command of its own, and `ru
 `rung describe -r` takes a rung's work commit only, and is refused outside a cycle. So a commit made
 by `jj commit`, and an agent commit with no single partner, have no command for their text.
 
+- `-r w=REV` or `-r a=REV` names any one commit, in a cycle or not, and a plain `-r REV` is a work
+  commit.
+- The two commits of a 1:1 pair keep one description, so naming either changes both. In any other
+  shape only the commit named changes.
+- A commit made by `jj commit` in a cycle becomes a rung when it is given the title of a rung with no
+  commit yet. On the cycle's branch any other new title is refused, and the message lists those left.
+- The links are kept, and no bookmark moves to another commit. A work commit that is published is
+  refused, and `--bookmark` names a pushed draft as the user's own.
+
 ##### feat: rung commit replaces commit (closing)
 
 Closing out the cycle.
@@ -372,6 +381,14 @@ say whether a push would add commits or be forced, or what a bookmark is to the 
 - Its default scope: `b`, we think, since it only reads. The other `bookmark` verbs have `w`.
 - The detail is in `TODO.md` at commit `4e59832ad490`.
 
+### feat: check desc shows the OCHID column
+
+`check desc` prints each commit's change id and title, and not the links it checked, so a user runs
+`list` beside it to see them.
+
+- It prints the `OCHID` column that `list` does, a second link shown as `+1`.
+- One piece of code makes the column for both commands, so they cannot differ.
+
 ### feat: cycle squash says what it did and asks for its text
 
 `cycle close --squash` prints what it did first, and a dozen lines follow, so a user missed it and
@@ -381,6 +398,17 @@ was surprised by the result. With no `--body` it is refused, where `rung commit`
   `3 commits are now 1, 'feat: y'`.
 - With no `--body` they open the editor and offer the rungs' bodies. `Editor::for_command` and `ask`
   in `src/editor.rs` do that for the other commands.
+
+### fix: a rung heading with four # is caught
+
+A rung's heading typed with four `#` ends the list of rungs, so that rung and the closing leave the
+ladder. `cycle ladder` says that nothing is wrong, and the last rung left is taken for the closing.
+It happened in t1.
+
+- A `##### ` heading that comes after the list has ended is refused, and the message names the line
+  that ended it: "line 40 has four `#`, and a rung has five".
+- `cycle ladder`, `rung next`, and `cycle status` say it, and so does every command that reads the
+  rungs.
 
 ### refactor: the logger prints what it is given
 

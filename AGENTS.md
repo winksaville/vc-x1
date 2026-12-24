@@ -527,9 +527,9 @@ deliberation ([why](agent-data/rationale.md#commit-description)).
 The work `@` has the description of the rung it is for, from the rung's start, and the agent `@` a
 copy, which no commit reads. `vc-x1 rung describe` changes the title, the body, or both, of any rung
 of the cycle in progress, on the work `@` or on the rung's commit, and its heading and every
-reference with it. A rung's commit takes its title and body from the work `@`, a `--body` given in
-place of the body, and is refused when that title is not its heading's, so a heading edited by hand
-is followed by `rung describe --title`.
+reference with it, and with `-r` the text of any commit made already. A rung's commit takes its
+title and body from the work `@`, a `--body` given in place of the body, and is refused when that
+title is not its heading's, so a heading edited by hand is followed by `rung describe --title`.
 
 The two commits of a one-to-one [pair](#terminology) carry the same description. Only their
 trailers differ, since each names the other repo. A command that re-describes one commit of a pair

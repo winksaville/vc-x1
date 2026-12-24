@@ -81,9 +81,9 @@ pub(super) struct Parts {
     pub(super) body: String,
     /// The pointer's heading line, `##### feat: x` for one. `None` when
     /// the description has no pointer.
-    heading: Option<String>,
+    pub(super) heading: Option<String>,
     /// What follows the pointer: trailers that vc-x1 does not stamp.
-    rest: String,
+    pub(super) rest: String,
 }
 
 impl Parts {
@@ -116,7 +116,7 @@ impl Parts {
     }
 
     /// The description these parts make, with `trailers` stamped.
-    fn text(&self, trailers: &Trailers) -> String {
+    pub(super) fn text(&self, trailers: &Trailers) -> String {
         let pointer = self
             .heading
             .as_ref()
@@ -135,7 +135,7 @@ impl Parts {
 
     /// Whether the two say the same: the parts a pair shares, so not
     /// what follows the pointer.
-    fn says_as(&self, other: &Parts) -> bool {
+    pub(super) fn says_as(&self, other: &Parts) -> bool {
         self.title == other.title && self.body == other.body && self.heading == other.heading
     }
 }
@@ -152,7 +152,7 @@ fn opening_body(body: &str, template: &str, made: &str, new: &str) -> String {
 
 /// The body the user gave, less a pointer and trailers written in it,
 /// which are the tool's.
-fn given_body(body: &str) -> String {
+pub(super) fn given_body(body: &str) -> String {
     Parts::of(&format!("title\n\n{}", body.trim_matches('\n'))).body
 }
 

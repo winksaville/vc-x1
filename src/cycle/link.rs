@@ -101,7 +101,7 @@ pub(super) fn link(ctx: &mut Context, l: &RungLink) -> Outcome<()> {
     // command that asks where the partner stands reads the last.
     let agent_at = jj::chid_of(&pair.agent, "@")?;
     let dry_run = l.running.dry_run;
-    in_snapshots(ctx, &pair, dry_run, |ctx, dry_run| {
+    in_snapshots(ctx, &pair, dry_run, LABEL, |ctx, dry_run| {
         add_links(
             ctx,
             &pair.work,
@@ -166,20 +166,25 @@ fn unlinked(repo: &Path, commits: &[String], to: &[String]) -> Outcome<Vec<Strin
     Ok(found)
 }
 
-/// Refuse to rewrite the work commits `changed` when one is published: jj
-/// counts it immutable, or a remote bookmark other than the cycle's
-/// reaches it.
+/// Whether one of the work commits `commits` is published: jj counts it
+/// immutable, or a remote bookmark other than the cycle's reaches it.
+pub(super) fn is_history(r: &Running, commits: &[String], label: &str) -> Outcome<bool> {
+    let work = r.work.as_path();
+    let own = known_bookmark(r, label)?.unwrap_or_default(); // OK: no bookmark is ours
+    let mut published = published_by_other(work, &commits.join(" | "), &own)?;
+    for at in commits {
+        published |= jj::is_immutable(work, at)?;
+    }
+    Ok(published)
+}
+
+/// Refuse to rewrite the work commits `changed` when one is
+/// published, [`is_history`].
 fn may_rewrite_work(l: &RungLink, changed: &[String]) -> Outcome<()> {
     if changed.is_empty() {
         return Ok(());
     }
-    let work = l.running.work.as_path();
-    let own = known_bookmark(&l.running, LABEL)?.unwrap_or_default(); // OK: no bookmark is ours
-    let mut published = published_by_other(work, &changed.join(" | "), &own)?;
-    for at in changed {
-        published |= jj::is_immutable(work, at)?;
-    }
-    match published {
+    match is_history(&l.running, changed, LABEL)? {
         true => Err(format!(
             "{LABEL} -r w={}: a work commit named is reached by a remote bookmark other than the \
              cycle's, its history published, and is never rewritten",
@@ -225,17 +230,18 @@ fn may_rewrite_agent(ctx: &Context, l: &RungLink, changed: &[String]) -> Outcome
 }
 
 /// Run `steps`, and restore both repos when it fails.
-fn in_snapshots(
+pub(super) fn in_snapshots(
     ctx: &mut Context,
     pair: &Pair,
     dry_run: bool,
+    label: &str,
     steps: impl FnOnce(&mut Context, bool) -> Outcome<()>,
 ) -> Outcome<()> {
     if dry_run {
         return steps(ctx, true);
     }
     let snapshots = Snapshots::take(pair)?;
-    steps(ctx, false).inspect_err(|e| snapshots.restore(pair, LABEL, e.as_ref()))
+    steps(ctx, false).inspect_err(|e| snapshots.restore(pair, label, e.as_ref()))
 }
 
 /// Make each of `commits` in `repo` name each change of `to`, which are in

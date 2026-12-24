@@ -155,8 +155,8 @@ backup among them, and refuses one in jj's `immutable()`, `main@origin`, tags, a
 without coordinating with everyone involved first**
 ([why](rationale.md#re-describing-coordinate-first-and-keep-the-trailer)). It is a history rewrite,
 and by hand it silently drops the cross-repo link. `vc-x1 squash --title --body` is the sanctioned
-re-describe of `@-`, keeping the trailers, and in a cycle in progress `vc-x1 rung describe` is that
-of any of its commits, the heading and the agent partner following. Describing a fresh local commit
+re-describe of `@-`, keeping the trailers, and `vc-x1 rung describe -r` is that of any commit, in
+either repo, its partner following, and a rung's heading with it. Describing a fresh local commit
 that has never been described and carries no trailers is authoring a message rather than rewriting
 one, and is not covered. That is a [local ladder](../AGENTS.md#local-ladders)'s scratch describe.
 `vc-x1 fix-desc` repairs a dropped trailer by title match.

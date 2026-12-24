@@ -2447,7 +2447,8 @@ publishes in one invocation.
 - `vc-x1 rung link`: link work and agent commits made already to each other, their text kept.
 - `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
 - `vc-x1 rung describe`: change any rung's title or body: its heading, every reference to it, and
-  both commits of its pair. It also renames the cycle. With neither `--title` nor `--body` it opens
+  both commits of its pair. With `-r` it changes the text of any commit made already, in either repo,
+  in a cycle or not. It also renames the cycle. With neither `--title` nor `--body` it opens
   your editor on both, the one `jj desc` opens. A rung that is still the work `@` has its
   text there, and its commit uses it when no `--body` is given.
 
