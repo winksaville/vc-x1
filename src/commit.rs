@@ -35,6 +35,7 @@ use crate::desc_helpers::{
 };
 use crate::editor::{Ask, Editor};
 use crate::jj;
+use crate::logging::VC;
 use crate::pair::{Pair, Snapshots};
 
 /// Which local bookmark the commit advances to the work commit.
@@ -378,13 +379,13 @@ fn commit_pair(
             crate::pair::set_agent_bookmark(ctx, agent, name, &agent_chid)?;
         }
         info!(
-            "commit: the pair is made, review it with `vc-x1 show -s b -r @- -R {}`",
+            "commit: the pair is made, review it with `{VC} show -s b -r @- -R {}`",
             work.display()
         );
     } else {
         info!(
             "commit: the work half is made, its trailer naming the agent @ {agent_chid}, which \
-             `rung commit -s a` or a Land commits. Review it with `vc-x1 show -r @- -R {}`",
+             `rung commit -s a` or a Land commits. Review it with `{VC} show -r @- -R {}`",
             work.display()
         );
     }
@@ -602,7 +603,7 @@ fn push_after(
         } else if params.land_follows {
             info!("commit: kept local until the Land that follows publishes it");
         } else {
-            info!("commit: kept local, `vc-x1 push` sends it");
+            info!("commit: kept local, `{VC} push` sends it");
         }
         return Ok(());
     }
@@ -691,7 +692,7 @@ fn commit_agent(
         crate::pair::set_agent_bookmark(ctx, agent, name, &chid)?;
     }
     if !push {
-        info!("commit: kept local, `vc-x1 push -s a` sends it");
+        info!("commit: kept local, `{VC} push -s a` sends it");
         return Ok(());
     }
     info!("commit: push what was committed");
@@ -848,7 +849,7 @@ pub(crate) fn finalize(
     }
     info!(
         "commit: the single-step cycle's one commit is finalized, the agent @ left as it is. \
-         Review it with `vc-x1 show -r @- -R {}`",
+         Review it with `{VC} show -r @- -R {}`",
         repo.display()
     );
     Ok(())

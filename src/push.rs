@@ -55,6 +55,7 @@ use crate::context::Context;
 use crate::cycle::marks;
 use crate::desc_helpers::{extract_bare_id, extract_ochids};
 use crate::jj::{self, Force};
+use crate::logging::VC;
 use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, Scope, Side, repo_scope_parser,
@@ -404,7 +405,7 @@ pub(crate) fn send_pair(
         let work = &plan.work.item.send.bookmark;
         let agent = &plan.agent.item.send.bookmark;
         format!(
-            "{e}\n{}: '{work}' is {} and the agent '{agent}' is not: `vc-x1 push -s a {agent}{}` \
+            "{e}\n{}: '{work}' is {} and the agent '{agent}' is not: `{VC} push -s a {agent}{}` \
              pushes it",
             opts.cmd,
             match plan.work.standing {
@@ -553,7 +554,7 @@ fn check(
     if item.place.is_none() && !jj::local_bookmark_exists(repo, name)? {
         return Err(format!(
             "{cmd}: no bookmark '{name}' in {at}: a push sends a bookmark from the commit it is \
-             on, and `vc-x1 push -b {name}=<REV>` puts it on one first"
+             on, and `{VC} push -b {name}=<REV>` puts it on one first"
         )
         .into());
     }
@@ -789,7 +790,7 @@ pub(crate) fn check_links(
             } else if jj::matches(agent, &format!("({id}) & @"))? {
                 faults.push(format!(
                     "the work commit {work} names the agent change {id}, which is the \
-                     agent-repo's `@`, and a push sends what is below it: `vc-x1 rung commit -s a` commits it"
+                     agent-repo's `@`, and a push sends what is below it: `{VC} rung commit -s a` commits it"
                 ));
             } else {
                 let on = jj::local_bookmarks_at(agent, &format!("bookmarks() & ({id})::"))?;
@@ -799,7 +800,7 @@ pub(crate) fn check_links(
                 faults.push(if on.is_empty() {
                     format!(
                         "the work commit {work} names the agent commit {id}, which is on no \
-                         bookmark, so no push sends it: `vc-x1 bookmark move <NAME> {id}` in the \
+                         bookmark, so no push sends it: `{VC} bookmark move <NAME> {id}` in the \
                          agent-repo puts one on it"
                     )
                 } else {
@@ -913,7 +914,7 @@ fn push_repos(
         let retyped = |name: &str| {
             let mut bookmarks = params.bookmarks.clone();
             bookmarks.push(format!("a#{name}"));
-            let mut cmd = format!("vc-x1 push -b {}", bookmarks.join(","));
+            let mut cmd = format!("{VC} push -b {}", bookmarks.join(","));
             for r in &params.revisions {
                 cmd.push_str(&format!(" -r {r}"));
             }

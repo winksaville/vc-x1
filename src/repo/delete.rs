@@ -43,6 +43,7 @@ use log::{debug, info};
 
 use crate::context::Context;
 use crate::jj;
+use crate::logging::VC;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::{RepoScope, repo_scope_parser};
 use crate::subcommand::SubcommandRunner;
@@ -611,7 +612,7 @@ impl Plan {
             .map(|d| format!(" {}", d.display()))
             .unwrap_or_default(); // OK: no DIR given, none in the command
         Some(format!(
-            "vc-x1 repo delete {}{} --force",
+            "{VC} repo delete {}{} --force",
             self.root.display(),
             self.remotes_flag()
                 .map(|f| format!(" {f}{dir}"))
@@ -860,7 +861,7 @@ fn delete_gone(
             .unwrap_or_default(); // OK: none given, none in the command
         return Err(format!(
             "repo delete: nothing is removed:\n  {flag}: a remote is the pushed commits' other \
-             copy, so removing it takes --force\nto delete anyway: `vc-x1 repo delete {} \
+             copy, so removing it takes --force\nto delete anyway: `{VC} repo delete {} \
              {flag}{remotes_dir} --force`",
             gone.display()
         )

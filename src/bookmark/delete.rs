@@ -29,6 +29,7 @@ use log::{debug, info, warn};
 use super::{BOOKMARK_SCOPE_DEFAULT, bookmark_repos};
 use crate::context::Context;
 use crate::jj;
+use crate::logging::VC;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, repo_scope_parser,
@@ -250,7 +251,7 @@ pub fn delete_cycle(
 /// create` refuses.
 pub(crate) fn bring_back(repo: &Path, name: &str, at: &str) -> String {
     format!(
-        "`vc-x1 bookmark create {name} {at} -s p -R {}` would bring it back, locally",
+        "`{VC} bookmark create {name} {at} -s p -R {}` would bring it back, locally",
         repo.display()
     )
 }

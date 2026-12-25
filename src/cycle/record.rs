@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 
 use crate::check::markdown::anchor_slug;
 use crate::commit::{NONE_IN_PROGRESS, RECORD, section};
+use crate::logging::VC;
 
 /// The ladder's file, beside the record.
 pub(crate) const LADDER_FILE: &str = "zTOC.md";
@@ -140,11 +141,11 @@ pub(crate) fn opened_record(text: &str, title: &str) -> Result<(String, Vec<Stri
     if let Some((_, running)) = prose_lines(&text[progress.0..progress.1]).find(|(_, l)| entry(l)) {
         return Err(format!(
             "the cycle '{}' is in progress, in {RECORD} > ## In Progress\n  \
-             to finish it: `vc-x1 cycle close <TARGET>`, or `vc-x1 cycle close --squash` for one \
+             to finish it: `{VC} cycle close <TARGET>`, or `{VC} cycle close --squash` for one \
              commit\n  \
-             to give it up: `vc-x1 cycle close <TARGET> --dead-end`, which keeps its commits and \
+             to give it up: `{VC} cycle close <TARGET> --dead-end`, which keeps its commits and \
              its record\n  \
-             to see it: `vc-x1 cycle status`",
+             to see it: `{VC} cycle status`",
             running.trim_start_matches("### ")
         ));
     }
@@ -685,9 +686,9 @@ pub(crate) fn ladder_of(
     if !strays.is_empty() {
         return Err(format!(
             "{} on the cycle's branch {} no rung under `#### Rungs`, and every commit of a \
-             cycle is a rung's: {}. To rename a committed rung, put its heading back and run `vc-x1 \
+             cycle is a rung's: {}. To rename a committed rung, put its heading back and run `{VC} \
              rung describe`, which changes both, or re-describe the work @- to the new \
-             heading, `vc-x1 squash -s <SCOPE> --title --body`",
+             heading, `{VC} squash -s <SCOPE> --title --body`",
             if strays.len() == 1 {
                 "a commit's title".to_string()
             } else {

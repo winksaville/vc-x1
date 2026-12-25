@@ -25,6 +25,7 @@ use crate::common::PublishState;
 use crate::context::Context;
 use crate::cycle::marks;
 use crate::jj;
+use crate::logging::VC;
 
 /// Inputs to the open op, flat, owned, clap-free.
 #[derive(Debug)]
@@ -119,7 +120,7 @@ fn warn_if_behind(repo: &Path, label: &str) -> Result<(), Box<dyn std::error::Er
         crate::common::bookmark_publish_state(repo, "main")?
     {
         warn!(
-            "{label}: 'main' in {} is at {} and origin's at {} as last fetched: `vc-x1 sync -s b` \
+            "{label}: 'main' in {} is at {} and origin's at {} as last fetched: `{VC} sync -s b` \
              brings it up to date",
             repo.display(),
             short(&local),

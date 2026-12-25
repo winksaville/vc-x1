@@ -55,6 +55,7 @@ use super::{
 use crate::context::Context;
 use crate::editor::{Ask, Editor};
 use crate::jj;
+use crate::logging::VC;
 use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{RepoScope, Scope, Side, repo_scope_parser};
 use crate::subcommand::SubcommandRunner;
@@ -1180,7 +1181,7 @@ fn squash(
     if !jj::cids_of(work, "@- & ::remote_bookmarks()")?.is_empty() {
         return Err(format!(
             "{label}: the rung '{current}' is on origin, approved and pushed, so its review is \
-             over and a fold would force the next push: a fix is the next rung's, or `vc-x1 \
+             over and a fold would force the next push: a fix is the next rung's, or `{VC} \
              squash` folds it in anyway"
         )
         .into());
@@ -1238,7 +1239,7 @@ fn squash_closing(
     if !jj::cids_of(work, "@- & ::remote_bookmarks()")?.is_empty() {
         return Err(format!(
             "{label}: the closing '{closing}' is on origin, approved and pushed, so its review is \
-             over and a fold would force the next push: `vc-x1 squash` folds it in anyway"
+             over and a fold would force the next push: `{VC} squash` folds it in anyway"
         )
         .into());
     }

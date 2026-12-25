@@ -39,6 +39,7 @@ use log::{debug, info, warn};
 use crate::context::Context;
 use crate::desc_helpers::{Trailers, read_bodies, repo_url_for, with_trailers};
 use crate::jj;
+use crate::logging::VC;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
@@ -309,11 +310,11 @@ fn squash_pair(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let (text, dry_run) = (params.text.as_deref(), params.dry_run);
     let Some(work) = work_commit(pair)? else {
-        return Err(
-            "squash: the work repo's @- carries no `ochid:` trailer, so it is not a \
-                    pair's commit. `vc-x1 rung link -r w=@- -r a=<REVSET>` makes it one"
-                .into(),
-        );
+        return Err(format!(
+            "squash: the work repo's @- carries no `ochid:` trailer, so it is not a pair's commit. \
+             `{VC} rung link -r w=@- -r a=<REVSET>` makes it one"
+        )
+        .into());
     };
     let work_squash = sides.has_work() && !jj::is_empty(&pair.work, "@")?;
     let mut work_published = None;
@@ -400,7 +401,7 @@ fn squash_pair(
     }
     say_all(pair, &work_published, &agent_published, false)?;
     info!(
-        "squash: done, review it with `vc-x1 show{} -r @- -R {}`",
+        "squash: done, review it with `{VC} show{} -r @- -R {}`",
         if sides.has_bot() { " -s b" } else { "" },
         pair.work.display()
     );

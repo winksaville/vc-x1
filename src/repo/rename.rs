@@ -29,6 +29,7 @@ use log::{debug, info};
 
 use super::delete::{self, Link, Origin, Survey};
 use crate::context::Context;
+use crate::logging::VC;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::{RepoScope, repo_scope_parser};
 use crate::subcommand::SubcommandRunner;
@@ -1335,7 +1336,7 @@ fn commit_edits(
     crate::commit::commit(ctx, &cp).map_err(|e| {
         format!(
             "repo rename: renamed, but the edits' commit failed: {e}. They are in the working \
-             copy of {}, for `vc-x1 rung commit`",
+             copy of {}, for `{VC} rung commit`",
             plan.root_to.display()
         )
     })?;
@@ -1504,7 +1505,7 @@ pub fn apply(verb: &str, plan: &Plan, forge: &dyn Forge) -> Result<(), Box<dyn s
         step().map_err(|e| {
             let left: Vec<&str> = steps[i..].iter().map(|(n, _)| n.as_str()).collect();
             let how = if i + 1 == steps.len() {
-                format!("`vc-x1 symlink` in {} makes it", plan.root_to.display())
+                format!("`{VC} symlink` in {} makes it", plan.root_to.display())
             } else {
                 "each is the plan's, to finish by hand".to_string()
             };

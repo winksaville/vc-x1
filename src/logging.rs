@@ -4,8 +4,7 @@ use std::sync::Mutex;
 use log::{Level, LevelFilter, Log, Metadata, Record};
 
 /// The target of an info message that is a file's text, such as a
-/// config to paste: printed as it is, neither wrapped nor with the
-/// commands it names respelled to the invoked name.
+/// config to paste: printed as it is, and not wrapped.
 pub(crate) const VERBATIM: &str = "vc_x1::verbatim";
 
 /// Simple logger that routes by level:
@@ -83,10 +82,7 @@ impl Log for CliLogger {
         }
 
         let verbatim = record.target() == VERBATIM;
-        let msg = match verbatim {
-            true => record.args().to_string(),
-            false => named(&record.args().to_string()),
-        };
+        let msg = record.args().to_string();
 
         // Write to log file if configured: captures all levels
         if let Some(ref file) = self.log_file
@@ -151,22 +147,25 @@ pub(crate) fn invoked_name() -> &'static str {
     })
 }
 
-/// `msg` with each command it names run as the invocation was, so a
-/// hint read under `vc-x1-dev` says `vc-x1-dev`: every `` `vc-x1 ``,
-/// a command in backticks, takes the invoked name. One place rather
-/// than every message, the messages written with the binary's name.
-fn named(msg: &str) -> String {
-    rename_commands(msg, invoked_name())
-}
+/// The program, as a message that gives a hint names it, so that a hint
+/// read under `vc-x1-dev` says `vc-x1-dev`: `{VC} push` in a formatted
+/// string. The code that writes the message decides that it is a hint.
+/// Text that is quoted, a description for one, is printed as it is.
+///
+/// In a unit test it is the binary's own name, since the test's binary
+/// has a name of its own.
+pub(crate) const VC: Program = Program;
 
-/// `msg` with every `` `vc-x1 `` made `` `<name> ``, unchanged when
-/// `name` is the binary's own.
-fn rename_commands(msg: &str, name: &str) -> String {
-    let own = env!("CARGO_BIN_NAME");
-    if name == own {
-        return msg.to_string();
+/// What [`VC`] is, printed as [`invoked_name`].
+pub(crate) struct Program;
+
+impl std::fmt::Display for Program {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match cfg!(test) {
+            true => env!("CARGO_BIN_NAME"),
+            false => invoked_name(),
+        })
     }
-    msg.replace(&format!("`{own} "), &format!("`{name} "))
 }
 
 /// The indent of a wrapped message's later lines, so the first line,
@@ -341,19 +340,6 @@ mod tests {
 
     /// A long message breaks between words, its later lines indented,
     /// none wider than the width unless one word is.
-    /// A command a message names takes the invoked name, and only a
-    /// command, in backticks: a file named for the binary is left.
-    #[test]
-    fn a_hint_names_the_command_run() {
-        let own = env!("CARGO_BIN_NAME");
-        let msg = format!("`{own} push -s b` publishes it, as {own}.md says");
-        assert_eq!(rename_commands(&msg, own), msg);
-        assert_eq!(
-            rename_commands(&msg, "vc-x1-dev"),
-            format!("`vc-x1-dev push -s b` publishes it, as {own}.md says")
-        );
-    }
-
     #[test]
     fn a_long_message_wraps_between_words() {
         let msg = "error: cycle plan: /home/wink/tmp/t17 has no TODO.md or zTOC.md, and a \
@@ -370,6 +356,60 @@ mod tests {
             "{wrapped}"
         );
         assert_eq!(wrap("short", 40, true), "short", "a short one is as it was");
+    }
+
+    /// A hint that is spelled out would name the wrong program under
+    /// `vc-x1-dev`, and nothing else would catch it. So each `vc-x1`
+    /// command in a message is written with [`VC`].
+    ///
+    /// Comments, tests, and the help are left out, and so are the files
+    /// whose text vc-x1 writes into a config, which is read later under
+    /// any name.
+    #[test]
+    fn a_hint_is_not_spelled_out() {
+        fn sources(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(dir).expect("src") {
+                let path = entry.expect("an entry").path();
+                if path.is_dir() {
+                    sources(&path, out);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    out.push(path);
+                }
+            }
+        }
+        let own = env!("CARGO_BIN_NAME");
+        let hints = [format!("`{own} "), format!("\"{own} ")];
+        let mut files = Vec::new();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        sources(&root, &mut files);
+        let mut bad = Vec::new();
+        for path in files {
+            let name = path.file_name().expect("a file").to_string_lossy();
+            if name.contains("test") || name == "config_md.rs" || name == "config_cmd.rs" {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).expect("a source");
+            let code = text.split("#[cfg(test)]\nmod tests").next().expect("one");
+            let mut in_attribute = false;
+            for (n, line) in code.lines().enumerate() {
+                let line = line.trim();
+                in_attribute |= line.starts_with("#[");
+                let spelled = hints.iter().any(|h| {
+                    let next = |at: usize| line[at + h.len()..].chars().next();
+                    line.match_indices(h.as_str())
+                        .any(|(at, _)| next(at).is_none_or(|c| c.is_ascii_lowercase() || c == '\\'))
+                });
+                if spelled && !in_attribute && !line.starts_with("//") {
+                    bad.push(format!("{}:{}: {line}", path.display(), n + 1));
+                }
+                in_attribute &= !line.ends_with(")]");
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "write {{VC}} for the name:\n{}",
+            bad.join("\n")
+        );
     }
 
     /// A command in backticks is one word, moved whole to the next line,

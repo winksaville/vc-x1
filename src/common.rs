@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use crate::desc_helpers::VC_CONFIG_FILE;
 use crate::jj::session::home_dir;
+use crate::logging::VC;
 use crate::options_flags::common_args::CommonArgs;
 use crate::options_flags::scope::{RepoScope, Scope, Side};
 use crate::toml_simple;
@@ -631,7 +632,7 @@ pub fn confirm_forced_push(
             Ok(())
         }
         ForcedPush::Refuse => Err(format!(
-            "{refused}, so nothing is changed: `vc-x1 push` and `vc-x1 squash-push` ask, \
+            "{refused}, so nothing is changed: `{VC} push` and `{VC} squash-push` ask, \
              and their --yes rewrites it"
         )
         .into()),
@@ -710,12 +711,12 @@ pub fn verify_bot_published(
         PublishState::InSync => Ok(()),
         PublishState::NeverPushed => Err(format!(
             "bot repo '{repo_str}': bookmark '{bookmark}' has never been pushed to origin, \
-             publish it with `vc-x1 squash-push -s a -R {repo_str}`"
+             publish it with `{VC} squash-push -s a -R {repo_str}`"
         )
         .into()),
         PublishState::Mismatch { local, remote } => Err(format!(
             "bot repo '{repo_str}': '{bookmark}' is at {} here and {} on origin, so it is not \
-             published: publish it with `vc-x1 squash-push -s a -R {repo_str}`, then retry",
+             published: publish it with `{VC} squash-push -s a -R {repo_str}`, then retry",
             &local[..local.len().min(12)],
             &remote[..remote.len().min(12)]
         )

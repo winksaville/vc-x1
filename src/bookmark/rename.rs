@@ -27,6 +27,7 @@ use super::{BOOKMARK_SCOPE_DEFAULT, bookmark_repos, short, snapshot_all};
 use crate::context::Context;
 use crate::cycle::marks;
 use crate::jj;
+use crate::logging::VC;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, repo_scope_parser,
@@ -162,7 +163,7 @@ pub fn rename(ctx: &mut Context, params: &RenameParams) -> Result<(), Box<dyn st
                 if !params.push {
                     return Err(format!(
                         "{LABEL}: '{old}' is renamed to '{new}' locally in {}, and stays on \
-                         origin under its old name: `vc-x1 {LABEL} {old} {new} --push` renames \
+                         origin under its old name: `{VC} {LABEL} {old} {new} --push` renames \
                          it there",
                         repo.display()
                     )
@@ -225,7 +226,7 @@ pub fn rename(ctx: &mut Context, params: &RenameParams) -> Result<(), Box<dyn st
         );
         if p.published && !params.push {
             info!(
-                "{LABEL}: '{old}' stays on origin under its old name in {}: `vc-x1 {LABEL} {old} \
+                "{LABEL}: '{old}' stays on origin under its old name in {}: `{VC} {LABEL} {old} \
                  {new} --push` renames it there",
                 p.repo.display()
             );

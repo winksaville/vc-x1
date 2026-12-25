@@ -14,6 +14,7 @@
 use std::path::Path;
 
 use crate::jj;
+use crate::logging::VC;
 
 /// What an OBM's name adds to its CBM's.
 const OPENING: &str = ".opening";
@@ -148,7 +149,7 @@ pub(crate) fn check(work: &Path, cbm: &str, label: &str) -> Result<(), Box<dyn s
     if !jj::local_bookmark_exists(work, &name)? {
         return Err(format!(
             "{label}: the cycle on '{cbm}' has no bookmark '{name}', which marks its opening, so \
-             its commits are not known: `vc-x1 bookmark create {name} {}` makes it, on the opening",
+             its commits are not known: `{VC} bookmark create {name} {}` makes it, on the opening",
             likely_opening(work, cbm)?
         )
         .into());
@@ -156,7 +157,7 @@ pub(crate) fn check(work: &Path, cbm: &str, label: &str) -> Result<(), Box<dyn s
     if !jj::matches(work, &format!("{} & ::{}", at(&name), at(cbm)))? {
         return Err(format!(
             "{label}: '{name}', which marks the cycle's opening, is at {}, no ancestor of '{cbm}' \
-             at {}: `vc-x1 bookmark move` puts the one that is wrong right",
+             at {}: `{VC} bookmark move` puts the one that is wrong right",
             jj::cid_short_of(work, &at(&name))?,
             jj::cid_short_of(work, &at(cbm))?
         )
@@ -181,7 +182,7 @@ pub(crate) fn refuse_reached(
     if jj::matches(work, &format!("{} & ::({target})", at(&name)))? {
         return Err(format!(
             "{label}: '{name}', which marks the cycle's opening, is at {}, a commit '{what}' \
-             holds already: `vc-x1 bookmark move {name} <OPENING>` puts it on the opening",
+             holds already: `{VC} bookmark move {name} <OPENING>` puts it on the opening",
             jj::cid_short_of(work, &at(&name))?
         )
         .into());
@@ -202,7 +203,7 @@ pub(crate) fn refuse_off(
     }
     let way = match jj::matches(work, &format!("{} & ::@-", at(cbm)))? {
         true => format!(
-            "a commit above it is not the cycle's until `vc-x1 bookmark move {cbm} @-` moves the \
+            "a commit above it is not the cycle's until `{VC} bookmark move {cbm} @-` moves the \
              bookmark to it"
         ),
         false => format!("`jj new {cbm}` puts @ on the cycle's last commit"),

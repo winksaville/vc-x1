@@ -64,6 +64,7 @@ use clap_complete::CompleteEnv;
 use clap_complete::env::{Elvish, Fish, Powershell, Shells, Zsh};
 use log::error;
 
+use crate::logging::VC;
 use crate::subcommand::SubcommandRunner;
 
 /// Name this invocation was launched under, [`logging::invoked_name`].
@@ -716,16 +717,17 @@ fn retired(fixit: String) -> ExitCode {
 /// task `cargo xtask <task>` now, `cx` the alias `cargo xtask
 /// completions` suggests.
 fn retired_task(old: &str, task: &str) -> String {
-    format!("Retired `vc-x1 {old}`: use `cargo xtask {task}` or `cx {task}` instead")
+    format!("Retired `{VC} {old}`: use `cargo xtask {task}` or `cx {task}` instead")
 }
 
 /// The fix-it for the retired `commit`: `rung commit` does all it did, in
 /// a cycle and without one.
 fn retired_commit() -> String {
-    "Retired `vc-x1 commit`: use `vc-x1 rung commit` instead. In a cycle it commits the current \
-     rung, and with no cycle it takes --title and --body, or asks in your editor. `vc-x1 rung \
-     commit --help` has every form"
-        .to_string()
+    format!(
+        "Retired `{VC} commit`: use `{VC} rung commit` instead. In a cycle it commits the current \
+         rung, and with no cycle it takes --title and --body, or asks in your editor. `{VC} rung \
+         commit --help` has every form"
+    )
 }
 
 /// What `-V` asks for, counted `n` times: the banner, or from `-VV`

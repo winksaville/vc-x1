@@ -38,6 +38,7 @@ use log::{debug, info, warn};
 
 use crate::context::Context;
 use crate::jj;
+use crate::logging::VC;
 use crate::open::OpenParams;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::SCOPE_DEFAULT;
@@ -1377,7 +1378,7 @@ fn commit_rung(
     }
     if commits.contains(&title) {
         return Err(format!(
-            "{label}: the rung '{title}' has its commit already: `vc-x1 squash` continues it"
+            "{label}: the rung '{title}' has its commit already: `{VC} squash` continues it"
         )
         .into());
     }
@@ -2340,7 +2341,7 @@ fn finish_land(
         );
     }
     info!(
-        "cycle land: `vc-x1 cycle push -s {}` publishes it",
+        "cycle land: `{VC} cycle push -s {}` publishes it",
         if l.agent.is_some() { "b" } else { "p" }
     );
     Ok(())
@@ -2581,7 +2582,7 @@ pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std:
     let path = work.join(crate::commit::RECORD);
     let todo = std::fs::read_to_string(&path).map_err(|e| {
         format!(
-            "{label}: {}: {e}, and the cycle is read from its record: `vc-x1 push` publishes \
+            "{label}: {}: {e}, and the cycle is read from its record: `{VC} push` publishes \
              a bookmark named",
             path.display()
         )
@@ -2652,7 +2653,7 @@ pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std:
         several => {
             return Err(format!(
                 "{label}: '{cycle}' is landed on several bookmarks not yet published, {}, so \
-                 which is the target is not known: `vc-x1 push -s {} -r <target>` publishes one",
+                 which is the target is not known: `{VC} push -s {} -r <target>` publishes one",
                 several
                     .iter()
                     .map(|b| format!("'{b}'"))
@@ -2700,7 +2701,7 @@ fn push_checks(
         suggest_forced_push: None,
     };
     let scope = if p.agent.is_some() { "b" } else { "p" };
-    let draft_with = format!("`vc-x1 cycle push -s {scope} --force` pushes it, if you approve");
+    let draft_with = format!("`{VC} cycle push -s {scope} --force` pushes it, if you approve");
     // A target's own push is never forced, so its refusal names nothing.
     let opts = crate::push::PushOpts {
         suggest_forced_push: draft.then_some(draft_with.as_str()),
@@ -2724,11 +2725,11 @@ fn push_checks(
         true => crate::pair::agent_main_partner(&pair)?,
         false => None,
     };
+    let agent_with =
+        format!("`{VC} cycle push -s b --force` pushes it, the agent main forced, if you approve");
     let agent_opts = crate::push::PushOpts {
         forced: p.forced,
-        suggest_forced_push: Some(
-            "`vc-x1 cycle push -s b --force` pushes it, the agent main forced, if you approve",
-        ),
+        suggest_forced_push: Some(&agent_with),
         ..opts
     };
     Ok(Checks::Pair(Box::new(crate::push::check_pair(
@@ -2780,7 +2781,7 @@ pub fn push_run(
         .map_err(|e| {
             format!(
                 "{e}\n{label}: what was to be published is, and '{slug}' or its opening's is \
-                 left on origin: `vc-x1 {label}` again deletes it there"
+                 left on origin: `{VC} {label}` again deletes it there"
             )
         })?;
     }
