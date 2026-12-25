@@ -533,13 +533,13 @@ zzpksklxyrnw
 
 $ vc-x1 list -n 3 -s work,agent
 === . ===
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 @ kwoyvposvsmv                         (empty) (no description set)
 ○ pqxtxxpnsmot  tzupykyyvnrp           Reorganize notes (0.19.1)
 ◆ ssokyszzwsxw  slmkmroqtqtp           Unify .. notation and CLI (0.19.0)
 
 === .claude ===
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 @ zzpksklxyrnw                         (no description set)
 ○ tzupykyyvnrp  pqxtxxpnsmot           Reorganize notes (0.19.1)
 ◆ slmkmroqtqtp  ssokyszzwsxw           Unify .. notation and CLI (0.19.0)

@@ -73,7 +73,7 @@ impl SubcommandRunner for ListArgs {
 /// The line that names the columns, the ochid column `width` wide, saying
 /// what `*` means when a line below has one.
 fn columns(width: usize, marked: bool) -> String {
-    let names = format!("{:<12}  {:<width$}  TITLE", "CHANGEID", "OCHID");
+    let names = format!("{:<12}  {:<width$}  TITLE", "CHID", "OCHID");
     match marked {
         true => format!("   {names}  (* UNPUSHED)"),
         false => format!("  {names}"),
@@ -198,11 +198,11 @@ mod tests {
     fn the_columns_are_named_where_they_start() {
         assert_eq!(
             super::columns(14, false),
-            "  CHANGEID      OCHID           TITLE"
+            "  CHID          OCHID           TITLE"
         );
         assert_eq!(
             super::columns(14, true),
-            "   CHANGEID      OCHID           TITLE  (* UNPUSHED)"
+            "   CHID          OCHID           TITLE  (* UNPUSHED)"
         );
     }
 

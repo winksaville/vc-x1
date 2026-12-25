@@ -343,7 +343,7 @@ fn validate_side(
     let mut work = 0;
     let wc = common::working_copy_id(&workspace, &repo);
 
-    let col_header = line("STAT", "CHANGEID", "OCHID", "TITLE", "");
+    let col_header = line("STAT", "CHID", "OCHID", "TITLE", "");
     info!("{col_header}");
 
     for commit_id in &ids {
@@ -647,14 +647,14 @@ mod tests {
         assert_eq!(ochids, "pppppppppppp +1");
         assert_eq!(common::ochid_column("feat: x\n"), "");
         let lines = [
-            line("STAT", "CHANGEID", "OCHID", "TITLE", ""),
+            line("STAT", "CHID", "OCHID", "TITLE", ""),
             line("ok", "zzzzzzzzzzzz", &ochids, "feat: x", "  [note: n]"),
             line("miss", "yyyyyyyyyyyy", "", "feat: y", ""),
         ];
         assert_eq!(
             lines,
             [
-                "STAT CHANGEID      OCHID                  TITLE",
+                "STAT CHID          OCHID                  TITLE",
                 "ok   zzzzzzzzzzzz  pppppppppppp +1        feat: x  [note: n]",
                 "miss yyyyyyyyyyyy                         feat: y",
             ]

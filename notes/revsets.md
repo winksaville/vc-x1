@@ -104,7 +104,7 @@ One commit, and `-n` does not add to it:
 
 ```
 $ vc-x1 list -r wyyszooo -n 5
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
 ```
 
@@ -112,7 +112,7 @@ $ vc-x1 list -r wyyszooo -n 5
 
 ```
 $ vc-x1 list -r '::wyyszooo' -n 3
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
 ◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
 ◆ pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
@@ -122,7 +122,7 @@ $ vc-x1 list -r '::wyyszooo' -n 3
 
 ```
 $ vc-x1 list -r 'ykwnoouq::wyyszooo'
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
 ◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
 ◆ pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
@@ -137,7 +137,7 @@ $ vc-x1 list -r 'ykwnoouq::wyyszooo'
 
 ```
 $ vc-x1 list -r 'ykwnoouq..wyyszooo'
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
 ◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
 ◆ pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
@@ -158,7 +158,7 @@ warn: list: the revset 'vrpzsxpo::ykwnoouq' has no commits
 
 ```
 $ vc-x1 list -r 'wyyszooo-'
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
 ◆ ykwnoouqlwnx  ztnmlppzoyvk           docs: the README links its update steps
 ```
@@ -167,7 +167,7 @@ $ vc-x1 list -r 'wyyszooo-'
 
 ```
 $ vc-x1 list -r 'ykwnoouq+'
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
 ◆ llwzpvpvwyuo  zvmozosknukn           fix: what adopting v0.3.3 found (opening)
 ```
@@ -177,7 +177,7 @@ change id of all `z` and no description:
 
 ```
 $ vc-x1 list -r '::wyyszooo ~ ..wyyszooo'
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ◆ zzzzzzzzzzzz                         (empty) (no description set)
 ```
 
@@ -204,7 +204,7 @@ a child of `qvoqxksy`, and the cycle that wrote this file opened on the same com
 
 ```
 $ vc-x1 list -r 'descendants(qvoqxksy, 2)'
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ○ vnvvurpnxqvx  rurzpmrmwryx           feat: vc-x1 accepts jj's revset language (opening)
 ○ vrtlsxsmpoqs                         marker-plan | wip: the marker cycle's plan, set aside
 ◆ qvoqxksysnvy  mnzvyyuqsotw           main | docs: bookmark list joins the cycles before v0.3.4
@@ -221,7 +221,7 @@ warn: list: the revset 'marker-plan::vnvvurpn' has no commits
 
 ```
 $ vc-x1 list -r 'marker-plan..vnvvurpn'
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ◆ vnvvurpnxqvx  rurzpmrmwryx           feat: vc-x1 accepts jj's revset language (opening)
 ```
 
@@ -232,7 +232,7 @@ is such a branch, older than `qvoqxksy` and not on `main`. It is in `qvoqxksy..`
 
 ```
 $ vc-x1 list -r '(qvoqxksy.. ~ qvoqxksy::) & ::config-corpus'
-   CHANGEID      OCHID                  TITLE  (* UNPUSHED)
+   CHID          OCHID                  TITLE  (* UNPUSHED)
 ○* wxymzymrxwwt  pquotusrvwzz           config-corpus | wip: config corpus, set aside
 ```
 
@@ -253,7 +253,7 @@ merge and every child of a fork, so more than `n` commits can print:
 
 ```
 $ vc-x1 list -r 'ancestors(wyyszooo, 2)'
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
 ◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
 ◆ ykwnoouqlwnx  ztnmlppzoyvk           docs: the README links its update steps
@@ -261,7 +261,7 @@ $ vc-x1 list -r 'ancestors(wyyszooo, 2)'
 
 ```
 $ vc-x1 list -r 'descendants(ykwnoouq, 2)'
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
 ◆ llwzpvpvwyuo  zvmozosknukn           fix: what adopting v0.3.3 found (opening)
 ◆ ykwnoouqlwnx  ztnmlppzoyvk           docs: the README links its update steps
@@ -278,7 +278,7 @@ depths. Depth 3 is `X` and two generations each way:
 
 ```
 $ vc-x1 list -r 'ancestors(pvzlwuwp, 3) | descendants(pvzlwuwp, 3)'
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
 ◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
 ◆ pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count
@@ -304,7 +304,7 @@ config, the file `jj config path --user` prints:
 
 ```
 $ vc-x1 list -r 'around(pvzlwuwp, 3)'
-  CHANGEID      OCHID                  TITLE
+  CHID          OCHID                  TITLE
 ◆ wyyszooowsxq  wnpullrvutml           fix: what adopting v0.3.3 found (closing)
 ◆ vrpzsxpozpkt  lkyvywnmlsov           docs: the agent-files name the vc-x1 they need
 ◆ pvzlwuwpptor  zzkunryxumuk           fix: agent-files size keeps the last count

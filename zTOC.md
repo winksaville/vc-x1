@@ -5,7 +5,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 ## Ladder
 
 - 0 (done) [feat: check desc shows the OCHID column (opening)](TODO.md#feat-check-desc-shows-the-ochid-column-opening)
-- 1 (current) [feat: check desc prints what each commit links to](TODO.md#feat-check-desc-prints-what-each-commit-links-to)
+- 1 (done) [feat: check desc prints what each commit links to](TODO.md#feat-check-desc-prints-what-each-commit-links-to)
+- 2 (current) [feat: the column is CHID beside OCHID](TODO.md#feat-the-column-is-chid-beside-ochid)
 - [feat: check desc shows the OCHID column (closing)](TODO.md#feat-check-desc-shows-the-ochid-column-closing)
 
 ## The TOC

@@ -40,11 +40,13 @@ block](agent-data/notes.md#the-in-progress-block).
 - One piece of code makes the column's text for both commands, so they cannot differ. They share its
   width too.
 - What is checked, the notes, and the counts are as they were.
+- The column beside it is `CHID`, where it was `CHANGEID`, in every command that prints one.
 
 #### Acceptance check
 
 - By hand in a test workspace with a 1:1 pair and a 2:2, `check desc -s b` and `list -s b` show the
   same `OCHID` for each commit.
+- No command prints `CHANGEID`, and no help or doc shows it but the records of past work.
 - `cargo xtask validate full` and `cargo xtask rehearse` pass.
 
 #### Deliberation
@@ -68,6 +70,15 @@ Todo entry moved into this block.
 
 The column, as the solution has it. The code that `list` had for its text moves to a function that
 both commands call.
+
+##### feat: the column is CHID beside OCHID
+
+`CHANGEID` and `OCHID` name the same kind of thing, and the names do not show it. The heading is
+`CHID` now, in `list`, `check desc`, and `bookmark list`. It is vc-x1's own word already, in
+`vc-x1 chid` and in the `ochid:` trailer.
+
+- Sentences keep "change id", which is jj's term and what a reader finds in jj's docs.
+- The help of `list` and of `check desc` says what `CHID` and `OCHID` are.
 
 ##### feat: check desc shows the OCHID column (closing)
 
