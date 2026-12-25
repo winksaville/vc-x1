@@ -25,7 +25,82 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### fix: rung headings, hints, and bold codes
+
+#### Problem
+
+Three small faults, each a Todo of its own:
+
+- A rung's heading typed with four `#` ends the list of rungs, so that rung and the closing leave the
+  ladder. `cycle ladder` says that nothing is wrong, and the last rung left is taken for the closing.
+  It happened in t1.
+- `vc-x1-dev show` misquotes a commit: a description that says `vc-x1 show` in backquotes is printed
+  as `vc-x1-dev show`. The logger puts the name of the program that runs into every backquoted
+  `vc-x1` command, and it cannot tell a hint from text that is quoted.
+- `vc-x1 list` and `vc-x1 desc` print the commit of `@` in bold, and the codes for it go into a pipe
+  or a file too, where a script reads them as text.
+
+#### Solution
+
+- Every command that reads the rungs refuses a record whose list of rungs has ended too early, and
+  names the line that ended it: "line 40 has four `#`, and a rung has five".
+- The logger prints what it is given. A message that gives a hint names the program itself, by `VC`,
+  so that `` `{VC} push` `` in the source is `vc-x1-dev push` under `vc-x1-dev`. A test fails on a hint
+  that is spelled out by hand.
+- No command prints bold. `list` marks the commit of `@` with `@` already, and `desc` gets the `@` that
+  `show` has. The line between two repos has its `===`.
+
+#### Acceptance check
+
+- By hand in a test workspace:
+  - With four `#` on a rung's heading, and with four on the closing's, `cycle ladder`, `rung next`,
+    and `cycle status` name the line. With five they work.
+  - `vc-x1-dev show` prints a description that has a backquoted `vc-x1` command as it is stored, and
+    a hint of `vc-x1-dev` names `vc-x1-dev`.
+  - `list`, `desc`, and `show` of both repos have no escape code in them.
+- `cargo xtask validate full` and `cargo xtask rehearse` pass.
+
+#### Deliberation
+
+- The three are one cycle by the user's word.
+- The Todo had a function, `cmd("push -s b")`, to build a hint. `VC` does the same with less to write,
+  since most hints are in the middle of a formatted message with values of their own. As with the
+  function, the code that writes the message decides that it is a hint.
+- The text of a help, and of a file that vc-x1 writes, spells `vc-x1` out. The logger never changed
+  those that clap prints, and a file is read later under any name.
+- Bold could stay on a terminal alone, as other programs do it. Nothing explained it, and each place
+  that has it has a mark already.
+- This cycle is local, by the user's word. Nothing is pushed until the Land, and it is not closed
+  until the user says so.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### fix: rung headings, hints, and bold codes (opening)
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### fix: a rung heading with four # is caught
+
+The list of rungs ends at the next heading of its level or above. A heading that ends it is refused
+when a rung's heading comes after it, or when it is itself titled as a commit is. The second finds
+the closing's own heading with four `#`, which has nothing after it.
+
+##### refactor: the logger prints what it is given
+
+`named` and `rename_commands` go from `src/logging.rs`, and each message that gives a hint has `VC`
+in place of the name. The wrapping of long messages stays, since it changes the layout and not the
+words.
+
+##### fix: list and desc print no bold codes
+
+`bold` and `bold_first_line` go from `src/common.rs`, with the three places that used them.
+
+##### fix: rung headings, hints, and bold codes (closing)
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -88,45 +163,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### fix: a rung heading with four # is caught
-
-A rung's heading typed with four `#` ends the list of rungs, so that rung and the closing leave the
-ladder. `cycle ladder` says that nothing is wrong, and the last rung left is taken for the closing.
-It happened in t1.
-
-- A `##### ` heading that comes after the list has ended is refused, and the message names the line
-  that ended it: "line 40 has four `#`, and a rung has five".
-- `cycle ladder`, `rung next`, and `cycle status` say it, and so does every command that reads the
-  rungs.
-
-### refactor: the logger prints what it is given
-
-`vc-x1-dev show` misquotes a commit. A description that says `vc-x1 show` in backquotes is printed
-as `vc-x1-dev show`. The commit is right, and only the display is wrong.
-
-The logger does it. It puts the name of the program that runs into every backquoted `vc-x1` command,
-so a hint such as `vc-x1 push` names the right binary under `vc-x1-dev`. It cannot tell a hint from
-text that is quoted.
-
-- The logger prints what it is given. `named` and `rename_commands` in `src/logging.rs` go.
-- One function, `cmd("push -s b")` for example, builds a hint with the name of the program. The code
-  that writes the message decides to call it, since that code knows whether it gives a hint.
-- Stored text, a description for one, is printed as it is. A message that means the installed
-  `vc-x1` spells the name out.
-- A test fails on a hint that is spelled out by hand, since it would name the wrong binary and
-  nothing else would catch it. Comments and the literal names are left out of it.
-- About 90 lines in 44 files have such a command, tests among them.
-- The wrapping of long messages on stderr stays. It changes the layout and not the words.
-
-### fix: list and desc print no bold codes
-
-`vc-x1 list` and `vc-x1 desc` print the commit of `@` in bold, and the codes for it go into a pipe
-or a file too, where a script reads them as text.
-
-- `list` marks that commit with `@` already, so its bold goes.
-- `desc` has no mark, so it gets the `@` that `show` has.
-- The header between two repos, in `src/common.rs`, is bold too, and is looked at with them.
 
 ### docs: each cycle help is in short lists
 
@@ -5236,82 +5272,6 @@ its own directory) are separate traversals over the same three values today, and
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### feat: cycle squash reports, and asks for text
-
-#### Problem
-
-`cycle close --squash` prints what it did first, and a dozen lines follow, so a user missed it and
-was surprised by the result. With no `--body` it is refused, where `rung commit` asks in the editor.
-
-#### Solution
-
-`cycle close --squash` and `cycle squash`, which are the one squash, change in two ways:
-
-- The last line says what was done: `3 commits are now 1, 'feat: y'`. A dry run ends with
-  `3 commits would be 1, 'feat: y'`.
-- With no `--body` and no `--default-body` the editor opens. It offers the bodies of the rungs, each
-  under its title when there are several.
-
-#### Acceptance check
-
-- By hand in a test workspace, for a ladder, a closed trapezoid, a cycle of one commit, and a one-off:
-  - The last line of the output says how many commits became one, and its title.
-  - With no `--body` the editor has the rungs' bodies, and the text saved is the commit's.
-- A text that is emptied changes nothing in either repo.
-- `cargo xtask validate full` and `cargo xtask rehearse` pass.
-
-#### Deliberation
-
-- A text saved as it was offered makes the squash, as `rung commit` makes its commit. The rungs'
-  bodies may be just what the user wants. An emptied text changes nothing.
-- The title is the cycle's, so one changed in the editor is refused and the text is kept.
-  `rung describe` renames a cycle that is in progress.
-- The default sentence of the opening and of the closing is not offered. It says nothing of the work.
-- What refuses the squash whatever its text is refuses before the editor opens.
-- With no terminal, and in a dry run, a squash with no text is refused as it was.
-- This cycle is local, by the user's word. Nothing is pushed until the Land, and it is not closed
-  until the user says so.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: cycle squash reports, and asks for text (opening)
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### feat: cycle squash ends with what it did
-
-The line comes last, after the Land or the push that the squash may run. It counts the commits that
-were on the branch, a closing already made among them. With no commit, or the opening alone, it says
-that the work `@` is in the one commit.
-
-##### feat: cycle squash asks for its text
-
-A squash with no text opens the editor, by the helper that the other commands use. The checks of a
-closing move to a function of their own, so that they can run before the editor opens.
-
-- A closed cycle asks too, and its closing's default sentence is not offered.
-- A one-off whose work `@` has a body the user wrote uses that body, as it did, and does not ask.
-- The pointer to the record is added to a text written in the editor. A `--body` is still used as it
-  is given.
-- The help of `cycle squash` was one long paragraph. It is short lists now, with examples first.
-- The help of each `cycle` command ends with links to the README and to the recipes.
-- The help of `vc-x1`, `cycle`, and `rung` linked to a README heading that an earlier cleanup had
-  removed. The links go to headings that are there, and a test reads every link of every help.
-
-##### feat: cycle squash reports, and asks for text (closing)
-
-The cycle's last commit: this record finished, and the version.
-
-- The acceptance check passed, on the build of **feat: cycle squash asks for its text**:
-  - In test workspaces, 34 checks, for a ladder, a closed trapezoid, an opening alone, and a one-off:
-    the last line, the text offered and saved, and an emptied text that changes nothing.
-  - `validate full` and the rehearsal passed, the rehearsal with 194 checks.
-- The long paragraphs in the help of the other `cycle` commands are the Todo **docs: each cycle help
-  is in short lists**.
 
 # References
 

@@ -4,10 +4,11 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [feat: cycle squash reports, and asks for text (opening)](TODO.md#feat-cycle-squash-reports-and-asks-for-text-opening)
-- 1 (done) [feat: cycle squash ends with what it did](TODO.md#feat-cycle-squash-ends-with-what-it-did)
-- 2 (done) [feat: cycle squash asks for its text](TODO.md#feat-cycle-squash-asks-for-its-text)
-- 3 (done) [feat: cycle squash reports, and asks for text (closing)](TODO.md#feat-cycle-squash-reports-and-asks-for-text-closing)
+- 0 (current) [fix: rung headings, hints, and bold codes (opening)](TODO.md#fix-rung-headings-hints-and-bold-codes-opening)
+- [fix: a rung heading with four # is caught](TODO.md#fix-a-rung-heading-with-four--is-caught)
+- [refactor: the logger prints what it is given](TODO.md#refactor-the-logger-prints-what-it-is-given)
+- [fix: list and desc print no bold codes](TODO.md#fix-list-and-desc-print-no-bold-codes)
+- [fix: rung headings, hints, and bold codes (closing)](TODO.md#fix-rung-headings-hints-and-bold-codes-closing)
 
 ## The TOC
 
