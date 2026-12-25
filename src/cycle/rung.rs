@@ -166,14 +166,17 @@ pub enum RungCommand {
     )]
     Commit(CommitArgs),
 
-    /// Link work and agent commits made already to each other
+    /// Link work and agent commits made already to each other, and to no other
     #[command(
-        long_about = "Link commits made already, by adding an `ochid:` trailer to each for\n\
-        every commit it is linked to. Each work commit named is linked to\n\
-        each agent commit named, and back. A link is added, and none is\n\
-        removed. Only the trailers change: `rung describe` changes the text.\n\n\
+        long_about = "Link commits made already, by an `ochid:` trailer in each for every\n\
+        commit it is linked to. Each work commit named is linked to each agent\n\
+        commit named, and back, and to no other. Only the trailers change:\n\
+        `rung describe` changes the text.\n\n\
+        A link that one of them has to another commit is removed, on both\n\
+        sides, and each one removed is printed. So to add a link, name the\n\
+        whole set. A commit left with no link is warned of.\n\n\
         `rung commit` links what it commits, so this is for commits made\n\
-        another way, by `jj commit` for one, and for links you want besides:\n\n\
+        another way, by `jj commit` for one, and for links you want changed:\n\n\
         \x20 vc-x1 rung link -r w=@- -r a=@-              # 1:1\n\
         \x20 vc-x1 rung link -r w=@---::@- -r a=@-        # N:1\n\
         \x20 vc-x1 rung link -r w=@- -r a=@--::@-         # 1:M\n\
@@ -184,8 +187,9 @@ pub enum RungCommand {
         Refused, with nothing changed:\n\n\
         \x20 - an @, which `rung commit` commits and links\n\
         \x20 - a commit with no description\n\
-        \x20 - a work commit that a remote bookmark other than the cycle's\n\
-        \x20   reaches, its history published",
+        \x20 - a work commit whose links would change, named or not, that a\n\
+        \x20   remote bookmark other than the cycle's reaches, its history\n\
+        \x20   published. --bookmark names your own draft.",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
              An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),

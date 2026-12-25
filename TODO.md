@@ -97,8 +97,8 @@ match no rung, and the cycle then could not close until each had its heading.
 - `rung link` keeps the user in control of the links when they want to be.
   - It needs both `w=REVSET` and `a=REVSET`. A revset is read in one repo, and a side left out would
     be a guess.
-  - Every work commit named links to every agent commit named, and each of those links back. A link
-    is added, and none is removed.
+  - Every work commit named links to every agent commit named, and each of those links back. They
+    link to nothing else, so a link one of them has to another commit is removed, on both sides.
   - It rewrites commits that exist. vc-x1 asks before it rewrites an agent commit that is pushed,
     since the next push is then a forced one. `--yes` answers, and with no terminal it is refused.
   - A work commit that a remote bookmark other than the cycle's reaches is never rewritten.
@@ -302,6 +302,17 @@ by `jj commit`, and an agent commit with no single partner, have no command for 
   commit yet. On the cycle's branch any other new title is refused, and the message lists those left.
 - The links are kept, and no bookmark moves to another commit. A work commit that is published is
   refused, and `--bookmark` names a pushed draft as the user's own.
+
+##### fix: rung link replaces the links
+
+`rung link` only adds links, so commits linked wrongly cannot be linked right. In t1, two commands
+meant to swap the partners of two pairs made a 2:2 instead.
+
+- The commits named are linked to each other and to no other commit. To add a link, the user names
+  the whole set.
+- A commit that is not named loses its link to one that is, so no link is left that goes one way.
+- Each link removed is printed, and a commit left with no link is warned of.
+- A work commit that is published is refused when its links would change, named or not.
 
 ##### feat: rung commit replaces commit (closing)
 

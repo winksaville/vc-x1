@@ -16,7 +16,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 9 (done) [fix: show has the title in Ids too](TODO.md#fix-show-has-the-title-in-ids-too)
 - 10 (done) [docs: no semicolons in the comments touched](TODO.md#docs-no-semicolons-in-the-comments-touched)
 - 11 (done) [feat: rung link links commits already made](TODO.md#feat-rung-link-links-commits-already-made)
-- 12 (current) [feat: rung describe changes any commit](TODO.md#feat-rung-describe-changes-any-commit)
+- 12 (done) [feat: rung describe changes any commit](TODO.md#feat-rung-describe-changes-any-commit)
+- 13 (current) [fix: rung link replaces the links](TODO.md#fix-rung-link-replaces-the-links)
 - [feat: rung commit replaces commit (closing)](TODO.md#feat-rung-commit-replaces-commit-closing)
 
 ## The TOC

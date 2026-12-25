@@ -3197,6 +3197,63 @@ mod tests {
         }
     }
 
+    /// The commits named link to each other alone: the same command swaps
+    /// the partners of two pairs, and it mends a 2:2. A commit not named
+    /// loses its link to one that is, and its `orepo:` with the last one.
+    #[test]
+    fn rung_link_replaces_the_links() {
+        let fx = unlinked("link-replace", 2);
+        let link = |w: &str, a: &str| {
+            let (w, a) = (format!("w={w}"), format!("a={a}"));
+            rung(&fx.work, &["link", "-r", &w, "-r", &a]).expect("linked");
+        };
+        let names = || {
+            let (work, agent) = (made(&fx.work), made(&fx.bot));
+            (
+                links(&fx.work, &work, &agent),
+                links(&fx.bot, &agent, &work),
+            )
+        };
+        let one = |i: usize| vec![i];
+        link("@--", "@--");
+        link("@-", "@-");
+        assert_eq!(names(), (vec![one(0), one(1)], vec![one(0), one(1)]));
+
+        link("@-", "@--");
+        assert_eq!(names(), (vec![vec![], one(0)], vec![one(1), vec![]]));
+        for (repo, rev) in [(&fx.work, "@--"), (&fx.bot, "@-")] {
+            assert!(!description(repo, rev).contains("orepo:"), "{rev}");
+        }
+        link("@--", "@-");
+        let swapped = (vec![one(1), one(0)], vec![one(1), one(0)]);
+        assert_eq!(names(), swapped);
+        check_links(&fx).expect("two pairs");
+
+        link("@--::@-", "@--::@-");
+        assert_eq!(names().0.concat().len(), 4, "a 2:2");
+        link("@-", "@--");
+        assert_eq!(names(), swapped, "one command mends it");
+        check_links(&fx).expect("two pairs");
+    }
+
+    /// A published work commit that is not named is refused too, when a
+    /// link to it would be removed, and nothing is changed.
+    #[test]
+    fn rung_link_keeps_the_links_of_published_work() {
+        let fx = unlinked("link-published", 2);
+        rung(&fx.work, &["link", "-r", "w=@--", "-r", "a=@--"]).expect("a pair");
+        jj_ok(&fx.work, &["bookmark", "create", "topic", "-r", "@--"]);
+        jj_ok(&fx.work, &["git", "push", "--bookmark", "topic"]);
+        let before = (cid(&fx.work, "@-"), cid(&fx.bot, "@-"));
+        let named = ["link", "-r", "w=@-", "-r", "a=@--"];
+        let err = rung(&fx.work, &named).unwrap_err();
+        assert!(err.contains("never rewritten"), "{err}");
+        assert_eq!((cid(&fx.work, "@-"), cid(&fx.bot, "@-")), before);
+        rung(&fx.work, &[&named[..], &["--bookmark", "topic"]].concat()).expect("our draft");
+        assert!(!description(&fx.work, "@--").contains("ochid:"));
+        check_links(&fx).expect("the links left go both ways");
+    }
+
     /// A commit made by `jj commit` in a cycle is above the cycle's
     /// bookmark, and it is linked there.
     #[test]

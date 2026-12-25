@@ -3,7 +3,9 @@
 //! - `w=REVSET` names work commits, and `a=REVSET` agent commits. Both are
 //!   needed, since a side left out would be a guess.
 //! - Every work commit named links to every agent commit named, and each
-//!   of those links back. A link is added, and none is removed.
+//!   of those links back. They link to nothing else: a link that one has
+//!   to another commit is removed, on both sides.
+//! - Each link removed is said, and so is a commit left with none.
 //! - Only the trailers change. No commit is made, no text is changed, and
 //!   no bookmark is moved to another commit.
 //! - An `@` is refused, since `rung commit` commits it and links it.
@@ -12,11 +14,11 @@
 
 use std::path::Path;
 
-use log::info;
+use log::{info, warn};
 
 use super::{Running, known_bookmark, published_by_other};
 use crate::context::Context;
-use crate::desc_helpers::{Trailers, repo_url_for, with_trailers};
+use crate::desc_helpers::{Trailers, extract_bare_id, repo_url_for, with_trailers};
 use crate::jj;
 use crate::pair::{Pair, Snapshots, with_more};
 
@@ -89,37 +91,20 @@ pub(super) fn link(ctx: &mut Context, l: &RungLink) -> Outcome<()> {
     crate::pair::refuse_conflicts(&pair.agent, LABEL, "agent")?;
     let work = named(&pair.work, &l.links.work, "w")?;
     let agents = named(&pair.agent, &l.links.agent, "a")?;
-    let new_work = unlinked(&pair.work, &work, &agents)?;
-    let new_agents = unlinked(&pair.agent, &agents, &work)?;
+    let new_work = relinked(&pair.work, &work, &agents)?;
+    let new_agents = relinked(&pair.agent, &agents, &work)?;
     if new_work.is_empty() && new_agents.is_empty() {
-        info!("{LABEL}: the commits named are linked already, so nothing is changed");
+        info!(
+            "{LABEL}: the commits named are linked to each other already, and to no other, so \
+             nothing is changed"
+        );
         return Ok(());
     }
     may_rewrite_work(l, &new_work)?;
     may_rewrite_agent(ctx, l, &new_agents)?;
-    // The agent `@` stays the last one that a work commit names, since a
-    // command that asks where the partner stands reads the last.
-    let agent_at = jj::chid_of(&pair.agent, "@")?;
-    let dry_run = l.running.dry_run;
-    in_snapshots(ctx, &pair, dry_run, LABEL, |ctx, dry_run| {
-        add_links(
-            ctx,
-            &pair.work,
-            &new_work,
-            &agents,
-            &pair.agent,
-            &agent_at,
-            dry_run,
-        )?;
-        add_links(
-            ctx,
-            &pair.agent,
-            &new_agents,
-            &work,
-            &pair.work,
-            "",
-            dry_run,
-        )
+    in_snapshots(ctx, &pair, l.running.dry_run, LABEL, |ctx, dry_run| {
+        write_links(ctx, &pair.work, "work", &new_work, &pair.agent, dry_run)?;
+        write_links(ctx, &pair.agent, "agent", &new_agents, &pair.work, dry_run)
     })
 }
 
@@ -154,13 +139,51 @@ fn named(repo: &Path, revset: &str, side: &str) -> Outcome<Vec<String>> {
     Ok(chids)
 }
 
-/// The commits of `commits` that do not name each of `to` yet.
-fn unlinked(repo: &Path, commits: &[String], to: &[String]) -> Outcome<Vec<String>> {
+/// A commit whose links change.
+struct Relink {
+    chid: String,
+    desc: String,
+    /// The `ochid:` values it is to have.
+    ochids: Vec<String>,
+    /// The changes that it names no more.
+    removed: Vec<String>,
+}
+
+/// The commits of `repo` whose links change when `named` are linked to
+/// `to`, which are in the other repo, and to nothing else: those of
+/// `named` that name anything but `to`, and every other commit that names
+/// one of `to`.
+fn relinked(repo: &Path, named: &[String], to: &[String]) -> Outcome<Vec<Relink>> {
+    let is_to = |ochid: &String| to.iter().any(|id| extract_bare_id(ochid) == id);
     let mut found = Vec::new();
-    for at in commits {
-        let desc = jj::desc_of(repo, at)?;
-        if !to.iter().all(|id| crate::pair::names(&desc, id)) {
-            found.push(at.clone());
+    let mut add = |chid: &str, keep: &dyn Fn(&String) -> bool, more: &[String]| -> Outcome<()> {
+        let desc = jj::desc_of(repo, chid)?;
+        let old = Trailers::of(&desc).ochids;
+        let (kept, removed): (Vec<_>, Vec<_>) = old.iter().cloned().partition(keep);
+        let ochids = with_more(&kept, more, "");
+        if ochids != old {
+            found.push(Relink {
+                chid: chid.to_string(),
+                desc,
+                ochids,
+                removed,
+            });
+        }
+        Ok(())
+    };
+    for chid in named {
+        add(chid, &is_to, to)?;
+    }
+    let search: Vec<String> = to
+        .iter()
+        .map(|id| format!("description(substring:\"{id}\")"))
+        .collect();
+    let mut seen = named.to_vec();
+    for cid in jj::cids_of(repo, &search.join(" | "))? {
+        let chid = jj::chid_of(repo, &cid)?;
+        if !seen.contains(&chid) {
+            add(&chid, &|ochid| !is_to(ochid), &[])?;
+            seen.push(chid);
         }
     }
     Ok(found)
@@ -180,29 +203,29 @@ pub(super) fn is_history(r: &Running, commits: &[String], label: &str) -> Outcom
 
 /// Refuse to rewrite the work commits `changed` when one is
 /// published, [`is_history`].
-fn may_rewrite_work(l: &RungLink, changed: &[String]) -> Outcome<()> {
-    if changed.is_empty() {
-        return Ok(());
+fn may_rewrite_work(l: &RungLink, changed: &[Relink]) -> Outcome<()> {
+    for c in changed {
+        if is_history(&l.running, std::slice::from_ref(&c.chid), LABEL)? {
+            return Err(format!(
+                "{LABEL}: the links of the work commit {} would change, and it is reached by a \
+                 remote bookmark other than the cycle's, its history published, so it is never \
+                 rewritten. When that bookmark is your own draft, --bookmark <NAME> names it",
+                c.chid
+            )
+            .into());
+        }
     }
-    match is_history(&l.running, changed, LABEL)? {
-        true => Err(format!(
-            "{LABEL} -r w={}: a work commit named is reached by a remote bookmark other than the \
-             cycle's, its history published, and is never rewritten",
-            l.links.work
-        )
-        .into()),
-        false => Ok(()),
-    }
+    Ok(())
 }
 
-/// Ask before the agent commits that need a link are rewritten, when one
+/// Ask before the agent commits whose links change are rewritten, when one
 /// is on `origin`, since the next push is then a forced one. `--yes`
 /// answers, and with no terminal to ask it is refused.
-fn may_rewrite_agent(ctx: &Context, l: &RungLink, changed: &[String]) -> Outcome<()> {
+fn may_rewrite_agent(ctx: &Context, l: &RungLink, changed: &[Relink]) -> Outcome<()> {
     let mut pushed = Vec::new();
-    for at in changed {
-        if crate::pair::is_published(&l.agent, at)? {
-            pushed.push(at.clone());
+    for c in changed {
+        if crate::pair::is_published(&l.agent, &c.chid)? {
+            pushed.push(c.chid.clone());
         }
     }
     if pushed.is_empty() {
@@ -244,36 +267,44 @@ pub(super) fn in_snapshots(
     steps(ctx, false).inspect_err(|e| snapshots.restore(pair, label, e.as_ref()))
 }
 
-/// Make each of `commits` in `repo` name each change of `to`, which are in
-/// `other`. The change `last` stays the last one that a commit names.
-fn add_links(
+/// Give each of `commits`, which are in the `side` repo `repo`, its new
+/// links to the repo `other`.
+fn write_links(
     ctx: &mut Context,
     repo: &Path,
-    commits: &[String],
-    to: &[String],
+    side: &str,
+    commits: &[Relink],
     other: &Path,
-    last: &str,
     dry_run: bool,
 ) -> Outcome<()> {
-    for at in commits {
-        let desc = jj::desc_of(repo, at)?;
-        let old = Trailers::of(&desc);
-        let new = Trailers {
-            ochids: with_more(&old.ochids, to, last),
-            orepo: match old.orepo {
-                Some(orepo) => Some(orepo),
-                None => repo_url_for(other)?,
-            },
+    let dry = if dry_run { "[dry-run] " } else { "" };
+    let ids = |ochids: &[String]| -> String {
+        let bare: Vec<&str> = ochids.iter().map(|o| extract_bare_id(o)).collect();
+        bare.join(", ")
+    };
+    for c in commits {
+        let title = c.desc.lines().next().unwrap_or_default(); // OK: no description, so no title
+        let what = format!("{LABEL}: {dry}the {side} commit {} '{title}'", c.chid);
+        if !c.removed.is_empty() {
+            info!("{what} names {} no more", ids(&c.removed));
+        }
+        // The `orepo:` says which repo the links are to, so it goes with
+        // the last of them.
+        let orepo = match (c.ochids.is_empty(), Trailers::of(&c.desc).orepo) {
+            (true, _) => {
+                warn!("{what} has no link now");
+                None
+            }
+            (false, Some(orepo)) => Some(orepo),
+            (false, None) => repo_url_for(other)?,
         };
-        let title = desc.lines().next().unwrap_or_default(); // OK: no description, so no title
-        let dry = if dry_run { "[dry-run] " } else { "" };
-        info!(
-            "{LABEL}: {dry}{at} '{title}' names {}",
-            new.ochids.join(", ")
-        );
+        if !c.ochids.is_empty() {
+            info!("{what} names {}", ids(&c.ochids));
+        }
         if !dry_run {
+            let new = Trailers::new(orepo, c.ochids.clone());
             ctx.session(repo)?
-                .describe(at, &with_trailers(&desc, &new))?;
+                .describe(&c.chid, &with_trailers(&c.desc, &new))?;
         }
     }
     Ok(())

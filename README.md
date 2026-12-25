@@ -2444,7 +2444,8 @@ publishes in one invocation.
 - `vc-x1 rung stop`: leave it, the marker cleared and the edits kept.
 - `vc-x1 rung commit`: its review commit, the rung kept `(current)`. It also makes every commit
   outside a cycle.
-- `vc-x1 rung link`: link work and agent commits made already to each other, their text kept.
+- `vc-x1 rung link`: link work and agent commits made already to each other and to no other,
+  their text kept.
 - `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
 - `vc-x1 rung describe`: change any rung's title or body: its heading, every reference to it, and
   both commits of its pair. With `-r` it changes the text of any commit made already, in either repo,
