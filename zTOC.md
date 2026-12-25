@@ -4,11 +4,9 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [feat: bookmark list shows standing and role (opening)](TODO.md#feat-bookmark-list-shows-standing-and-role-opening)
-- 1 (done) [refactor: a bookmark's standing has its own file](TODO.md#refactor-a-bookmarks-standing-has-its-own-file)
-- 2 (done) [feat: bookmark list lists each bookmark](TODO.md#feat-bookmark-list-lists-each-bookmark)
-- 3 (done) [feat: bookmarks is taken for bookmark](TODO.md#feat-bookmarks-is-taken-for-bookmark)
-- 4 (done) [feat: bookmark list shows standing and role (closing)](TODO.md#feat-bookmark-list-shows-standing-and-role-closing)
+- 0 (current) [feat: check desc shows the OCHID column (opening)](TODO.md#feat-check-desc-shows-the-ochid-column-opening)
+- [feat: check desc prints what each commit links to](TODO.md#feat-check-desc-prints-what-each-commit-links-to)
+- [feat: check desc shows the OCHID column (closing)](TODO.md#feat-check-desc-shows-the-ochid-column-closing)
 
 ## The TOC
 

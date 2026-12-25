@@ -25,7 +25,53 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### feat: check desc shows the OCHID column
+
+#### Problem
+
+`check desc` prints each commit's change id and title, and not the links it checked, so a user runs
+`list` beside it to see them.
+
+#### Solution
+
+`check desc` prints the `OCHID` column that `list` does, between `CHANGEID` and `TITLE`.
+
+- The last link is shown, and `+1` says that there is one more. A commit with no link has a blank.
+- One piece of code makes the column's text for both commands, so they cannot differ. They share its
+  width too.
+- What is checked, the notes, and the counts are as they were.
+
+#### Acceptance check
+
+- By hand in a test workspace with a 1:1 pair and a 2:2, `check desc -s b` and `list -s b` show the
+  same `OCHID` for each commit.
+- `cargo xtask validate full` and `cargo xtask rehearse` pass.
+
+#### Deliberation
+
+- `check desc` has no option for the column's width. `list` has `-w`, and nobody has asked for it
+  here.
+- This cycle is local, by the user's word. Nothing is pushed until the Land.
+- By the user's word its rung is committed and the cycle stays open, so that it can still be changed.
+  It is not closed until the user says so.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: check desc shows the OCHID column (opening)
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### feat: check desc prints what each commit links to
+
+The column, as the solution has it. The code that `list` had for its text moves to a function that
+both commands call.
+
+##### feat: check desc shows the OCHID column (closing)
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -88,14 +134,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### feat: check desc shows the OCHID column
-
-`check desc` prints each commit's change id and title, and not the links it checked, so a user runs
-`list` beside it to see them.
-
-- It prints the `OCHID` column that `list` does, a second link shown as `+1`.
-- One piece of code makes the column for both commands, so they cannot differ.
 
 ### feat: cycle squash says what it did and asks for its text
 
@@ -5245,107 +5283,6 @@ its own directory) are separate traversals over the same three values today, and
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### feat: bookmark list shows standing and role
-
-#### Problem
-
-`bookmark` can create, move, rename, and delete, but it cannot list. `jj bookmark list` does not
-say whether a push would add commits or be forced, or what a bookmark is to the cycle.
-
-#### Solution
-
-`vc-x1 bookmark list [PATTERN]` prints one line for each local bookmark, for both repos by default:
-
-- `NAME`, `CHANGEID`, and `TITLE`: the bookmark, and the commit it is on.
-- `STATE`: where it stands against `origin`, so the user knows what a push would do.
-  - `new`: `origin` does not have it.
-  - `synced`: there is nothing to push.
-  - `ahead 2`: a push adds two commits.
-  - `behind 2` and `diverged 2`: a push is forced, and drops two commits from `origin`.
-  - `conflicted`: the bookmark is on several commits at once, and is not pushed.
-- `ROLE`: what it is to a cycle.
-  - `cycle` or `opening`: one of a cycle's two bookmarks. `current` before it marks the cycle in
-    hand.
-  - `trunk`: the bookmark that `origin`'s main line is on.
-- `PATTERN` is a name or a glob, and only the bookmarks that match are listed.
-- `--all` adds the bookmarks that are on `origin` alone, which `bookmark delete --push` removes.
-  Without it, the last line says how many there are.
-- `bookmarks` is taken for `bookmark`, since a user typed that.
-
-#### Acceptance check
-
-- By hand in a test workspace, `vc-x1-dev bookmark list` shows each `STATE` and each `ROLE`
-  as above, and what `push --dry-run` says of each bookmark agrees.
-- In this repo it lists `config-corpus`, `marker-plan`, the cycle's two bookmarks, and `main`, and it
-  changes nothing.
-- `vc-x1-dev bookmarks list` does the same as `bookmark list`.
-- `cargo xtask validate full` and `cargo xtask rehearse` pass.
-
-#### Deliberation
-
-- The default scope is `b`, where the other verbs of `bookmark` have `w`.
-  - They write, and a cycle's bookmarks are in the work-repo. A list only reads, and the agent-repo's
-    `main` has a standing worth seeing.
-  - A plain repo needs no `-R`. The other verbs require it so that a write names its repo.
-- One piece of code says where a bookmark stands, for `push` and for the list. Two would come to
-  disagree about what a push does.
-- The standing is against `origin` as last fetched or pushed, so the command works with no network.
-  `sync --dry-run` asks `origin` itself.
-- `trunk` is what jj's `trunk()` finds. A cycle's target is stored nowhere, so the list does not say
-  that a bookmark is one.
-- Defaults that a repo or a user sets are the Todo **feat: a command's defaults are configured per
-  repo and per user**.
-- This cycle is local. The user's word is that nothing is pushed until the Land.
-- The rungs and the closing are made without a stop for review, by the user's permission. The Land is
-  not covered.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: bookmark list shows standing and role (opening)
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### refactor: a bookmark's standing has its own file
-
-`push` has the code that says where a bookmark stands against `origin`, and the list needs the same
-answer. The code moves to a file that both use, and it counts the commits that a push adds.
-
-##### feat: bookmark list lists each bookmark
-
-`bookmark` has no verb to read with. This is the command as the solution has it, with its help and
-its section in the README.
-
-- A bookmark on several commits at once is listed as `conflicted`, so one bad bookmark does not stop
-  the list. `bookmark move --allow-backwards` puts it on one commit.
-- One on `origin` alone has the state `origin only`, its name as `NAME@origin`.
-
-##### feat: bookmarks is taken for bookmark
-
-A user typed `vc-x1 bookmarks`, which is refused. It is an alias now, as `st` is for `status`.
-
-- It works for each verb of `bookmark`, not for `list` alone.
-
-##### feat: bookmark list shows standing and role (closing)
-
-The cycle's last commit: this record finished, and the version.
-
-- The acceptance check passed, on the build of **feat: bookmarks is taken for bookmark**:
-  - In a test workspace, 17 checks: each `STATE`, each `ROLE`, and what `push --dry-run` says
-    of the bookmarks. It gives no count for one that is `ahead`, only a push that is not forced.
-  - In this repo the list has the five bookmarks named, and it changed nothing.
-  - `bookmarks list` does the same as `bookmark list`.
-  - `validate full` and the rehearsal passed, the rehearsal with 194 checks.
-- The column `STATE` was `ORIGIN` until the closing. It is about the bookmark, not about `origin`.
-  Two of its words changed with it: `same` to `synced`, and `alone` to `origin only`.
-- The review of the closing added three things to the help:
-  - An example comes before the words it explains, and a test holds it to what the command prints.
-  - Each help of `bookmark` ends with links to the README and to jj's page on bookmarks.
-  - The README's section says first what a bookmark is.
-- The v0.3.4 proposal can name `vc-x1 bookmark list` for the repo check of its acquaint.
 
 # References
 
