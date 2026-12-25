@@ -427,6 +427,10 @@ the rung's commit clearing it, and no commit's tree claims work not yet begun.
 A local commit can be reworked and a push cannot easily be taken back, so the safe act is the one done
 by doing nothing, and publishing has one place to gate.
 
+**One command commits**, `rung commit`, since there were two and a user had to know which one to use.
+The plain `commit` skipped the ladder, so in a cycle it made commits that match no rung, and the
+cycle could not close.
+
 **The scope has a default and the agent names it anyway** (wink, 2026-11-28, **feat: every required
 argument is a positional**) because typing `-s b` on nearly every write was the cost of a rule
 whose point, a write never landing on a repo nobody named, a default serves as well when it never
@@ -537,13 +541,13 @@ wants both repos clean. After a Land the agent published, the tail rides the nex
 "clean" at rest is the work `@` alone (wink, 2026-12-02), the agent `@` holding the tail until one
 of the two takes it, and a push needs neither clean, since it sends bookmarks and makes no commit.
 
-A forced push asks rather than refuses (wink, 2026-11-09). A topic bookmark has few readers or
+A forced push asks rather than refuses. A topic bookmark has few readers or
 none until it is published for merging, and even then a mistake found after the push wants an
 amend, so a rewrite is the user's choice, made each time. Only the `--yes` flag answers in
 advance, since a configured default is set once and then protects nothing. The agent-repo is
 personal but public, observed rather than cloned, so its forced update moves no one's history.
-`push` asks as `squash-push` does, one rule for a forced push, and `cycle` and `commit` refuse one,
-since theirs are fast-forwards and a forced one is a surprise (wink, 2026-11-09). jj-lib forces
+`push` asks as `squash-push` does, one rule for a forced push, and a Land refuses one, since it is a
+fast-forward and a forced one is a surprise. jj-lib forces
 every push, with a lease, so the bookmark push under them all refuses a forced push its caller did
 not ask about, and none is made silently.
 
@@ -987,10 +991,17 @@ keeping visible in the written record.
 
 ### Plain English
 
-**The shape rules say nothing about how a sentence reads** (wink, 2026-12-16), and followed alone
-they pack clauses together with commas and drop verbs, which keeps one fact per line and loses the
-reader. A doc comment is read by someone new to the code, so it is where plain English pays first,
-and it is tried here before it is proposed.
+**The shape rules say nothing about how a sentence reads**, and followed alone they pack clauses
+together with commas and drop verbs, which keeps one fact per line and loses the reader. A doc
+comment is read by someone new to the code, so it is where plain English pays first, and it is tried
+here before it is proposed.
+
+**An attribution interrupts the sentence** to say what most readers do not need. Its one use was to
+tell an agent that a choice is the user's and not to be reopened, and "provisional" on the open ones
+says that in fewer words.
+
+**A deliberation is where sentences pack worst**, because a decision, its reason, and its exception
+arrive together. One bullet for each lets a reader skim the decisions.
 
 ### Plain synopsis after technical explanations
 

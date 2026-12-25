@@ -7,24 +7,34 @@
 //! - `commit` makes the current rung's review commit, by the code
 //!   `cycle close` shares, its title the rung's, the ladder it carries
 //!   keeping it `(current)` until it is approved.
+//! - `link` links commits made already, by [`super::link`].
 //! - `squash` folds a review's fix into that commit, after checking
 //!   `@-` is it, so the version built names the commit reviewed. A
 //!   closed draft's closing is a rung as the opening is, and takes a
 //!   fold the same way until it is pushed or landed.
 //! - `describe` changes any rung's title, body, or both. The heading, the
 //!   references to it, and its commit's pair change together, by
-//!   [`super::describe`]. With neither given, the user's editor opens on
-//!   both.
+//!   [`super::describe`]. With `-r` it changes any commit made already, by
+//!   [`super::reword`]. With no text given, the user's editor opens on it.
 //!
 //! A single-step is the plan, one rung, and `cycle close --squash`, so
 //! a rung is always a ladder's.
 //!
-//! With no cycle in progress, `commit --title` commits the work `@`
+//! `commit` opens the user's editor when it has no text: in a cycle when
+//! the work `@` has no body, and with no cycle unless `--title` and
+//! `--body` are both given.
+//!
+//! With no cycle in progress, `commit` commits the work `@`
 //! verbatim, with no record, onto the bookmark on `@-`, advancing it, so
 //! a run of them iterates on one bookmark and `cycle land` lands it
 //! once. `--bookmark [NAME]` makes or moves one first, the title's slug
 //! when bare: made when absent, moved forward when behind `@-`, asked
 //! about when sideways or ahead, `--yes` answering, and never a target.
+//!
+//! `rung commit -s p` is `jj commit`: it commits the `@` of one repo, a side of
+//! a dual workspace too, with no trailer, and moves no bookmark unless
+//! `--bookmark` is given. A cycle in a plain repo is the exception. Its
+//! commits are rungs as any cycle's are.
 //!
 //! `(current)` marks a rung from `rung next` until the next `rung
 //! next`, its review commit included, so no commit's tree claims work
@@ -39,10 +49,11 @@ use log::info;
 use super::{
     CommitRung, LandCycle, Running, Where, branch_titles, commit_params, commit_rung, commit_scope,
     cycle_bookmark, describe, land_checks, land_closed, pending, publish_scope, record,
+    reword::{self, Found},
     rung_params,
 };
 use crate::context::Context;
-use crate::editor::Editor;
+use crate::editor::{Ask, Editor};
 use crate::jj;
 use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{RepoScope, Scope, Side, repo_scope_parser};
@@ -60,17 +71,23 @@ pub struct RungArgs {
 pub enum RungCommand {
     /// Start the next rung: mark the first rung not done `(current)` in zTOC.md
     #[command(
-        long_about = "Start the next rung: mark the first rung not done `(current)`\n\
-        in the working copy's zTOC.md, refused while a rung is current and\n\
-        before the plan is committed, `cycle plan commit` committing the\n\
-        opening, which is no rung started here.\n\
-        With --ver, set the version first, by the command the config's\n\
-        `[version] bump` names, `{ver}` the version given, so the dev\n\
-        build under review carries it. The work @ is described with the\n\
-        rung's title, so `jj st` shows it, and `rung describe` adds a body.\n\
-        A work @ that holds another rung's text is refused. No commit is\n\
-        made. -s picks whose @ gets the title: `b`, the default with an\n\
-        agent repo, gives the agent @ a copy, which no commit reads.",
+        long_about = "Start the next rung: mark the first rung not done `(current)` in the\n\
+        working copy's zTOC.md, and describe the work @ with the rung's\n\
+        title, so `jj st` shows it. No commit is made.\n\n\
+        The rung before it comes first: `rung commit` commits it, and then\n\
+        `rung next` marks it `(done)` and starts this one. After this:\n\n\
+        \x20 - do the work, in the work @\n\
+        \x20 - `rung describe` writes the commit's body, if you want it early\n\
+        \x20 - `rung commit` commits it\n\n\
+        With --ver the version is set first, by the command the config's\n\
+        `[version] bump` names, `{ver}` the version given, so the dev build\n\
+        under review carries it.\n\n\
+        -s picks whose @ gets the title: `b`, the default with an agent repo,\n\
+        gives the agent @ a copy, which no commit reads.\n\n\
+        Refused:\n\n\
+        \x20 - a rung is started and not committed. `rung stop` leaves it.\n\
+        \x20 - the plan is not committed. `cycle plan commit` does that.\n\
+        \x20 - the work @ holds the text of another rung",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
              An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
@@ -91,45 +108,93 @@ pub enum RungCommand {
     )]
     Stop(Where),
 
-    /// Commit the current rung: its heading is the commit's title
+    /// Commit @, titled in a cycle by the current rung. Your editor asks for any text not given
     #[command(
-        long_about = "Commit the working copies as the current rung, its title the\n\
-        rung's, by the code `vc-x1 commit` runs, so a dual workspace gets\n\
-        the pair, each half stamped with the other's change id. The ladder\n\
-        is rewritten into the commit, the rung kept `(current)`, since the\n\
-        commit is its review: each fix is folded in by `rung squash`, the\n\
-        draft push is the approval, and `rung next` marks it `(done)` and\n\
-        starts the next. The cycle's bookmark is the one advanced.\n\n\
-        A work rung gives --body, its problem and its solution, each\n\
-        --body a paragraph, or @PATH to read one from a file. The body is\n\
-        wrapped at 75 columns, and the pointer to the rung's record,\n\
-        `See details in TODO.md:` and the rung's heading, is added:\n\
-        \x20 vc-x1 rung commit -s b --push \\\n\
-        \x20   --body \"The problem.\" --body \"Solution: the fix.\"\n\n\
-        -s, `b` with an agent repo and `p` without by default: `b` the\n\
-        pair, `w` the work half alone, `p` a plain repo's commit. --push\n\
-        publishes the rung on the cycle's bookmark, a draft. With `[version]\n\
-        file` and `pattern` in the config, a commit that changes no line of\n\
-        the file starting with the pattern is refused, and --same-version\n\
-        commits it as it is. The closing is `cycle close`'s, and a\n\
-        single-step's one commit `cycle close --squash`'s. Refused with no\n\
-        rung current.\n\n\
-        With no cycle in progress, --title commits the work @ verbatim,\n\
-        --body required, TODO.md and zTOC.md untouched and not needed, onto\n\
-        the bookmark on @-, which it advances, so a run of them iterates on\n\
-        one bookmark and `cycle land <TARGET>` lands it once. Refused with no\n\
-        bookmark on @-, several, or `main`, development never done on a\n\
-        target. --bookmark [NAME] makes or moves one first, the title's slug\n\
-        when bare: made on @ when absent, used when on @-, moved forward and\n\
-        said when behind @-, and asked about when sideways or ahead, `[y/N]`,\n\
-        --yes answering and no terminal refused. `main` is never moved.\n\
-        --land <TARGET> lands the commit in the same invocation, as `cycle\n\
-        land` does, and with it --push publishes the target.",
+        long_about = "Commit @, by default the work @ and the agent @ as a pair with one\n\
+        description. Only an @ is committed. A commit made already is\n\
+        changed by others: `rung describe` its text, `rung link` its links,\n\
+        and `rung squash` folds @ into it.\n\n\
+        In a cycle the title is the current rung's heading in TODO.md, and you\n\
+        give the body. With no cycle you give both. Give them by --title and\n\
+        --body, or leave them out and your editor opens. In a cycle, a body\n\
+        already written by `rung describe` is used as it is.\n\n\
+        In a cycle the commit is the current rung, the one marked `(current)`\n\
+        in zTOC.md, which `rung next` marks. It stays `(current)` for the\n\
+        review. After this:\n\n\
+        \x20 - `rung squash` folds each fix of the review into the commit\n\
+        \x20 - `cycle push` pushes it once it is approved, as a draft\n\
+        \x20 - `rung next` marks it `(done)` and starts the next\n\n\
+        The body is the problem and its solution. It is the first of these\n\
+        that there is:\n\n\
+        \x20 - --body, each a paragraph, or @PATH to read one from a file\n\
+        \x20 - the body on the work @, which `rung describe` writes\n\
+        \x20 - what you write in your editor, which opens to ask for it. An\n\
+        \x20   empty text commits nothing.\n\n\
+        The body is wrapped at 75 columns, and the pointer to the rung's\n\
+        record in TODO.md is added:\n\n\
+        \x20 vc-x1 rung commit --body \"The problem.\" --body \"Solution: the fix.\"\n\n\
+        -s says whose @ is committed, `b` by default with an agent repo and\n\
+        `p` without:\n\n\
+        \x20 - `b`, both, as a pair\n\
+        \x20 - `w`, the work repo alone, naming the agent @\n\
+        \x20 - `a`, the agent repo alone, naming each `w` commit that waits for\n\
+        \x20   it, or else the work @. It is no rung, so it takes --title and\n\
+        \x20   --body in a cycle too.\n\
+        \x20 - `p`, one repo, as `jj commit` does: the one -R names, a side of a\n\
+        \x20   dual workspace too, with no trailer, and no bookmark moved unless\n\
+        \x20   --bookmark is given. In a plain repo with a cycle in progress it\n\
+        \x20   commits the current rung.\n\n\
+        Any mix of `b`, `w`, and `a` is linked both ways, by itself: 1:1, N:1,\n\
+        1:M, or N:M.\n\n\
+        With no cycle in progress the work @ is committed under --title and\n\
+        --body, with no record, and your editor asks for what is left out. The\n\
+        commit goes onto the bookmark on @-, so a run of them is on one\n\
+        bookmark, and `cycle land <TARGET>` lands it once.\n\n\
+        \x20 - --bookmark [NAME] makes the bookmark, or moves it to @- first. Its\n\
+        \x20   name is the title's slug when none is given. A move sideways or\n\
+        \x20   back asks, and --yes answers.\n\
+        \x20 - --land <TARGET> lands the commit at once, and --push then\n\
+        \x20   publishes the target.\n\
+        \x20 - `main` is never the bookmark, since development is never done on\n\
+        \x20   a target.\n\n\
+        With `[version] file` and `pattern` in the config, a commit that does\n\
+        not change the version is refused, and --same-version commits it.\n\
+        The closing is made by `cycle close`.",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
              An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
     )]
     Commit(CommitArgs),
+
+    /// Link work and agent commits made already to each other, and to no other
+    #[command(
+        long_about = "Link commits made already, by an `ochid:` trailer in each for every\n\
+        commit it is linked to. Each work commit named is linked to each agent\n\
+        commit named, and back, and to no other. Only the trailers change:\n\
+        `rung describe` changes the text.\n\n\
+        A link that one of them has to another commit is removed, on both\n\
+        sides, and each one removed is printed. So to add a link, name the\n\
+        whole set. A commit left with no link is warned of.\n\n\
+        `rung commit` links what it commits, so this is for commits made\n\
+        another way, by `jj commit` for one, and for links you want changed:\n\n\
+        \x20 vc-x1 rung link -r w=@- -r a=@-              # 1:1\n\
+        \x20 vc-x1 rung link -r w=@---::@- -r a=@-        # N:1\n\
+        \x20 vc-x1 rung link -r w=@- -r a=@--::@-         # 1:M\n\
+        \x20 vc-x1 rung link -r w=@---::@- -r a=@--::@-   # N:M\n\n\
+        Quote a revset that has a space or a `|` in it.\n\n\
+        A pushed agent commit is rewritten only when you say yes, or by\n\
+        --yes, and the next push is then a forced one.\n\n\
+        Refused, with nothing changed:\n\n\
+        \x20 - an @, which `rung commit` commits and links\n\
+        \x20 - a commit with no description\n\
+        \x20 - a work commit whose links would change, named or not, that a\n\
+        \x20   remote bookmark other than the cycle's reaches, its history\n\
+        \x20   published. --bookmark names your own draft.",
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
+             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
+    )]
+    Link(LinkArgs),
 
     /// Fold a review's fix into the current rung's commit, after checking it is that
     #[command(
@@ -160,19 +225,21 @@ pub enum RungCommand {
     )]
     Squash(SquashArgs),
 
-    /// Change a rung's title or body: its heading, the references to it, and its commit
+    /// Change the title or body of a rung, or of any commit
     #[command(
-        long_about = "Change the title, the body, or both, of any rung of the cycle in\n\
-        progress, the opening and the closing among them. What is left out\n\
-        is kept. It also renames the cycle itself.\n\n\
+        long_about = "Change the title, the body, or both, of a rung of the cycle in\n\
+        progress, or with -r of any commit made already, in a cycle or not.\n\
+        What is left out is kept. It also renames the cycle itself.\n\n\
+        \x20 vc-x1 rung describe             # the current rung\n\
+        \x20 vc-x1 rung describe -r @-       # a work commit\n\
+        \x20 vc-x1 rung describe -r a=@--    # an agent commit\n\n\
         With neither --title nor --body, your editor opens on the title and\n\
         the body, as `jj desc` opens it, by $JJ_EDITOR, jj's `ui.editor`,\n\
         $VISUAL, or $EDITOR. The pointer and the trailers are not in the\n\
         text. Text saved unchanged, or empty, changes nothing, and text that\n\
         is refused is kept in a file that the refusal names. With no\n\
-        terminal, or with --dry-run, no editor opens:\n\
-        \x20 vc-x1 rung describe\n\n\
-        With --title these change together:\n\
+        terminal, or with --dry-run, no editor opens.\n\n\
+        When a rung's title changes, these change together:\n\
         \x20 - the heading in TODO.md\n\
         \x20 - every anchor and bold reference to it in TODO.md and zTOC.md,\n\
         \x20   outside fenced code\n\
@@ -180,7 +247,7 @@ pub enum RungCommand {
         \x20   keeping its trailers\n\n\
         To name the rung, give its title or a piece of it. An exact match\n\
         wins, and otherwise the piece must match one heading only. Or give\n\
-        its commit, -r REV. With neither, it is the current rung, or the\n\
+        its commit to -r. With neither, it is the current rung, or the\n\
         opening until the plan is committed. A rung that is started and\n\
         is still the work @ has its text there, and `rung commit` uses it:\n\
         \x20 vc-x1 rung describe \"one rung\" --title \"feat: a better name\"\n\n\
@@ -196,19 +263,27 @@ pub enum RungCommand {
         bookmarks too, locally, and the next draft push sends them. Before\n\
         the opening is committed they follow with no flag, when they are\n\
         named for the old title.\n\n\
-        The agent partner is the agent commit that the work commit's\n\
-        `ochid:` names and whose own names the work commit, each naming no\n\
-        other. An agent commit of any other shape keeps its description.\n\n\
+        A commit that is no rung's changes in its text alone, and no file and\n\
+        no bookmark does. One made by `jj commit` in a cycle is made a rung by\n\
+        the title of a rung with no commit yet, and what to run next is said:\n\
+        \x20 vc-x1 rung describe -r @- --title \"feat: that rung\"\n\n\
+        Two commits linked to each other and to no other are a pair, with one\n\
+        description, so naming either changes both. In any other shape only\n\
+        the commit named changes.\n\n\
         -s, `b` with an agent repo and `p` without by default: `b` both\n\
         sides, `w` the record and the work commit, `a` the agent partner.\n\
         One side alone leaves the pair with two descriptions, and vc-x1\n\
         warns, naming the command that ends it.\n\n\
         A change is undone by another one. A commit that is pushed and then\n\
         re-described makes the next push a forced one, and the push asks.\n\n\
-        Refused: no cycle in progress, a commit that a remote bookmark other\n\
-        than the cycle's reaches, its history published, a title whose\n\
-        anchor another heading has, --body for a rung not started, and\n\
-        a change that changes nothing.",
+        Refused, with nothing changed:\n\n\
+        \x20 - a heading, or no -r, with no cycle in progress\n\
+        \x20 - a work commit that a remote bookmark other than the cycle's\n\
+        \x20   reaches, its history published. --bookmark names your own draft.\n\
+        \x20 - an @ that is no rung's, which `rung commit` commits\n\
+        \x20 - a title whose anchor another heading has\n\
+        \x20 - --body for a rung not started\n\
+        \x20 - a change that changes nothing",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
              An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
@@ -224,9 +299,14 @@ pub struct DescribeArgs {
     #[arg(value_name = "HEADING")]
     pub heading: Option<String>,
 
-    /// The rung, by its work commit: a revset that names one commit of
-    /// the cycle
-    #[arg(short = 'r', long, value_name = "REV", conflicts_with = "heading")]
+    /// Any one commit made already: `w=REV` a work commit, `a=REV` an
+    /// agent commit, and REV alone a work commit
+    #[arg(
+        short = 'r',
+        long,
+        value_name = "[SIDE=]REV",
+        conflicts_with = "heading"
+    )]
     pub revision: Option<String>,
 
     /// The new title, a Conventional Commit
@@ -302,23 +382,46 @@ pub struct NextArgs {
     pub at: Where,
 }
 
+/// `rung link`'s arguments.
+#[derive(Args, Debug)]
+pub struct LinkArgs {
+    /// Repeatable, once for each repo, both needed: `w=REVSET` names the
+    /// work commits, and `a=REVSET` the agent commits
+    #[arg(
+        short = 'r',
+        long = "revision",
+        value_name = "SIDE=REVSET",
+        required = true
+    )]
+    pub revisions: Vec<String>,
+
+    /// Rewrite agent commits that are pushed, without asking. The next
+    /// push is then a forced one
+    #[arg(long)]
+    pub yes: bool,
+
+    #[command(flatten)]
+    pub at: Where,
+}
+
 /// `rung commit`'s arguments.
 #[derive(Args, Debug)]
 pub struct CommitArgs {
-    /// Which repos: `b|both` a dual workspace's pair,
-    /// `w|work` the work half with the agent half left to push, and
-    /// `p|por` a plain repo
+    /// Which repos: `b|both` a dual workspace's pair, `w|work` or
+    /// `a|agent` one half alone, linked to the other's commits, and
+    /// `p|por` one repo, as `jj commit` does
     #[arg(
         short = 's',
         long,
         value_name = "SCOPE",
-        value_parser = repo_scope_parser(&["work", "both", "por"]),
-        help = format!("Which repos: `w|work`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
+        value_parser = repo_scope_parser(crate::options_flags::scope::ALL_REPO_SCOPES),
+        help = format!("Which repos: `w|work`, `a|agent`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
     )]
     pub scope: Option<RepoScope>,
 
     /// Repeatable, a paragraph each or @PATH for a file: the commit's
-    /// body, its problem and solution, required but for the opening
+    /// body, its problem and solution [default: the body on the work @,
+    /// else your editor asks]
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,
 
@@ -331,17 +434,17 @@ pub struct CommitArgs {
     pub same_version: bool,
 
     /// With no cycle in progress, commit the work @ under this title,
-    /// onto the bookmark on @- or the one --bookmark names
+    /// onto the bookmark on @- or the one --bookmark names [default:
+    /// your editor asks]
     #[arg(long, value_name = "STR")]
     pub title: Option<String>,
 
-    /// With --title, land the commit on TARGET in the same invocation,
+    /// With no cycle in progress, land the commit on TARGET in the same invocation,
     /// as `cycle land` does, --push then publishing the target
     #[arg(long, value_name = "TARGET")]
     pub land: Option<String>,
 
-    /// With --title, move the bookmark --bookmark names when it is
-    /// sideways or ahead of @-, without asking, and with --push,
+    /// Move the bookmark --bookmark names when it is sideways or ahead of @-, without asking, and with --push,
     /// rewrite a published rung, a draft push that would be forced
     #[arg(long)]
     pub yes: bool,
@@ -360,6 +463,10 @@ pub struct RungCommit {
     pub land: Option<LandCycle>,
     pub bookmark: bool,
     pub yes: bool,
+    /// `-s p` on a side of a dual workspace, whose commit is no rung.
+    pub side: bool,
+    /// `-s a`, the agent repo's commit alone, which is no rung.
+    pub agent_alone: bool,
 }
 
 /// Inputs to the rung op, clap-free.
@@ -378,6 +485,7 @@ pub enum RungParams {
         agent: Option<std::path::PathBuf>,
     },
     Commit(Box<RungCommit>),
+    Link(super::link::RungLink),
     Squash {
         running: Running,
         /// The agent repo, and whether its half is folded too, `None`
@@ -398,8 +506,8 @@ pub enum Select {
     Current,
     /// A heading's title, or a piece of it.
     Piece(String),
-    /// The work commit made under the heading.
-    Rev(String),
+    /// A commit, of either repo.
+    Rev(reword::Target),
 }
 
 impl TryFrom<&RungArgs> for RungParams {
@@ -437,7 +545,7 @@ impl TryFrom<&RungArgs> for RungParams {
                     super::describe_scope(d.scope.as_ref(), agent, label)?;
                 Ok(RungParams::Describe {
                     select: match (&d.revision, &d.heading) {
-                        (Some(rev), _) => Select::Rev(rev.clone()),
+                        (Some(rev), _) => Select::Rev(reword::Target::parse(rev)?),
                         (None, Some(piece)) if piece.trim().is_empty() => {
                             return Err(format!("{label}: the heading given is blank"));
                         }
@@ -456,15 +564,44 @@ impl TryFrom<&RungArgs> for RungParams {
                     }),
                 })
             }
-            RungCommand::Commit(c) => {
-                let (running, agent) = match &c.title {
-                    Some(_) => c.at.running_bare()?,
-                    None => c.at.running()?,
-                };
-                if c.yes && c.title.is_none() && !c.push {
+            RungCommand::Link(l) => {
+                let links = super::link::Links::parse(&l.revisions)?;
+                let (running, agent) = l.at.running()?;
+                let Some(agent) = agent else {
                     return Err(
-                        "rung commit --yes: it answers --bookmark's move, with --title, \
-                         and a forced draft push, with --push"
+                        "rung link: this is a plain repo, with no agent repo to link to".into(),
+                    );
+                };
+                Ok(RungParams::Link(super::link::RungLink {
+                    running,
+                    agent,
+                    links,
+                    yes: l.yes,
+                }))
+            }
+            RungCommand::Commit(c) => {
+                let agent_alone = matches!(&c.scope, Some(RepoScope::Sides(s)) if s.is_bot_only());
+                if agent_alone && (c.at.bookmark.is_some() || c.land.is_some()) {
+                    return Err(
+                        "rung commit -s a: the agent-repo's commits go onto its `main`, \
+                                so it takes no --bookmark and no --land"
+                            .into(),
+                    );
+                }
+                let (running, agent, side) = match &c.scope {
+                    Some(RepoScope::Por) => {
+                        let (running, side) = c.at.one_repo()?;
+                        (running, None, side)
+                    }
+                    _ => {
+                        let (running, agent) = c.at.running_bare()?;
+                        (running, agent, false)
+                    }
+                };
+                if c.yes && c.at.bookmark.is_none() && !c.push {
+                    return Err(
+                        "rung commit --yes: it answers --bookmark's move and, with --push, a forced \
+                         draft push"
                             .into(),
                     );
                 }
@@ -503,6 +640,8 @@ impl TryFrom<&RungArgs> for RungParams {
                     land,
                     bookmark: c.at.bookmark.is_some(),
                     yes: c.yes,
+                    side,
+                    agent_alone,
                 })))
             }
         }
@@ -525,18 +664,27 @@ impl SubcommandRunner for RungArgs {
             } => next(ctx, running, ver.as_deref(), copy_to.as_deref()),
             RungParams::Stop { running, agent } => stop(ctx, running, agent.as_deref()),
             RungParams::Commit(c) => commit(ctx, c),
+            RungParams::Link(l) => super::link::link(ctx, l),
             RungParams::Squash { running, agent } => squash(ctx, running, agent.as_ref()),
             RungParams::Describe { select, change } => {
+                let heading = match selected(change, select)? {
+                    Found::Heading(heading) => heading,
+                    Found::Commit(commit) => return reword(ctx, change, &commit),
+                };
                 let change = describe::Describe {
-                    heading: selected(&change.running, select)?,
+                    heading,
                     ..(**change).clone()
                 };
                 if change.title.is_some() || change.body.is_some() {
                     return describe::describe(ctx, &change);
                 }
-                refuse_editor(change.running.dry_run, crate::common::is_stdin_tty())?;
-                let settings = &ctx.session(&change.running.work)?.settings;
-                let editor = Editor::of(settings, |name| std::env::var(name).ok())?;
+                let editor = Editor::for_command(
+                    ctx,
+                    &change.running.work,
+                    change.running.dry_run,
+                    describe::LABEL,
+                    "give --title, --body, or both",
+                )?;
                 describe_edited(ctx, &change, &editor)
             }
         }
@@ -568,20 +716,6 @@ fn state(r: &Running, act: &str) -> Result<State, Box<dyn std::error::Error>> {
         commits,
         current,
     })
-}
-
-/// Refuse to open an editor where it cannot be used: with no terminal,
-/// where it may never end, and in a dry run, whose edited text would be
-/// lost.
-fn refuse_editor(dry_run: bool, tty: bool) -> Result<(), String> {
-    let why = match (dry_run, tty) {
-        (true, _) => "--dry-run changes nothing, so it opens no editor",
-        (false, false) => "stdin is no terminal, so no editor is opened",
-        (false, true) => return Ok(()),
-    };
-    Err(format!(
-        "rung describe: {why}: give --title, --body, or both"
-    ))
 }
 
 /// The lines under the text that the user edits. jj's marker begins each,
@@ -621,33 +755,70 @@ fn describe_edited(
         }
     };
     let old_body = shown.body.unwrap_or_default(); // OK: a heading not started has no body
-    let text = match old_body.is_empty() {
-        true => format!("{}\n\n{help}", shown.title),
-        false => format!("{}\n\n{old_body}\n\n{help}", shown.title),
+    let ask = Ask {
+        label,
+        title: &shown.title,
+        body: &old_body,
+        help: &help,
+        undone: "nothing is changed",
     };
-    let edited = editor.edit(&text).map_err(|e| format!("{label}: {e}"))?;
-    let (title, body) = edited.title_and_body();
-    if title.is_empty() || (title == shown.title && body == old_body) {
-        edited.forget(label);
-        info!(
-            "{label}: the text is {}, so nothing is changed",
-            if title.is_empty() {
-                "empty"
-            } else {
-                "as it was"
-            }
-        );
-        return Ok(());
+    editor.ask(&ask, |title, body| {
+        if title == shown.title && body == old_body {
+            info!("{label}: the text is as it was, so nothing is changed");
+            return Ok(());
+        }
+        let change = describe::Describe {
+            title: (title != shown.title).then_some(title),
+            body: (body != old_body).then(|| crate::desc_helpers::wrap_body(&body)),
+            ..d.clone()
+        };
+        describe::describe(ctx, &change)
+    })
+}
+
+/// `rung describe -r` of a commit that is no rung's: change its text to
+/// what `d` gives, or with neither a title nor a body, to what the user
+/// saves in the editor.
+fn reword(
+    ctx: &mut Context,
+    d: &describe::Describe,
+    commit: &reword::Commit,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let label = describe::LABEL;
+    let r = &d.running;
+    if d.rename_bookmark.is_some() {
+        return Err(format!(
+            "{label} --rename-bookmark: the bookmarks are named for the cycle, and -r names a \
+             commit: rename the cycle by its title"
+        )
+        .into());
     }
-    let change = describe::Describe {
-        title: (title != shown.title).then_some(title),
-        body: (body != old_body).then(|| crate::desc_helpers::wrap_body(&body)),
-        ..d.clone()
+    if d.title.is_some() || d.body.is_some() {
+        return commit.change(ctx, r, d.title.as_deref(), d.body.as_deref());
+    }
+    let editor = Editor::for_command(
+        ctx,
+        &r.work,
+        r.dry_run,
+        label,
+        "give --title, --body, or both",
+    )?;
+    let (old_title, old_body) = commit.text();
+    let ask = Ask {
+        label,
+        title: old_title,
+        body: old_body,
+        help: EDIT_HELP,
+        undone: "nothing is changed",
     };
-    describe::describe(ctx, &change)
-        .map_err(|e| format!("{e}\nThe edited text is in {}", edited.file.display()))?;
-    edited.forget(label);
-    Ok(())
+    editor.ask(&ask, |title, body| {
+        if title == old_title && body == old_body {
+            info!("{label}: the text is as it was, so nothing is changed");
+            return Ok(());
+        }
+        let body = (body != old_body).then(|| crate::desc_helpers::wrap_body(&body));
+        commit.change(ctx, r, Some(&title), body.as_deref())
+    })
 }
 
 /// Run `rung describe HEADING` in `repo` with the command `words` as the
@@ -665,10 +836,10 @@ pub(super) fn edit_with(repo: &Path, heading: &str, words: &[&str]) -> Result<()
         panic!("expected rung describe");
     };
     let run = || -> Result<(), Box<dyn std::error::Error>> {
-        let change = describe::Describe {
-            heading: selected(&change.running, &select)?,
-            ..*change
+        let Found::Heading(heading) = selected(&change, &select)? else {
+            panic!("expected a heading");
         };
+        let change = describe::Describe { heading, ..*change };
         let mut ctx = crate::test_helpers::test_ctx();
         describe_edited(&mut ctx, &change, &Editor::from_words(words)?)
     };
@@ -679,13 +850,43 @@ pub(super) fn edit_with(repo: &Path, heading: &str, words: &[&str]) -> Result<()
 ///
 /// - A piece matches the cycle's title and every rung's. An exact match
 ///   wins, and otherwise one heading only must have the piece in it.
-/// - A revset must name one commit of the cycle, made under a heading.
-fn selected(r: &Running, select: &Select) -> Result<describe::Heading, Box<dyn std::error::Error>> {
+/// - A commit, which `-r` names, is found by [`reword::find`].
+fn selected(d: &describe::Describe, select: &Select) -> Result<Found, Box<dyn std::error::Error>> {
+    let r = &d.running;
+    match select {
+        Select::Current => heading(r, None).map(Found::Heading),
+        Select::Piece(piece) => heading(r, Some(piece)).map(Found::Heading),
+        Select::Rev(target) => {
+            let sides = reword::Sides {
+                work: d.work_side,
+                agent: d.agent_side,
+                repo: d.agent.clone(),
+            };
+            reword::find(r, target, &sides)
+        }
+    }
+}
+
+/// The rung that the work `@` is described for, `None` when there is none.
+pub(super) fn waiting(r: &Running) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    if in_progress(&r.work)?.is_none() {
+        return Ok(None);
+    }
+    let s = state(r, "describe")?;
+    Ok(s.started().map(String::from).or_else(|| s.opening_waits()))
+}
+
+/// The heading that has `piece` in its title, or with none the current
+/// rung's.
+fn heading(
+    r: &Running,
+    piece: Option<&str>,
+) -> Result<describe::Heading, Box<dyn std::error::Error>> {
     use describe::Heading;
     let label = describe::LABEL;
     let s = state(r, "describe")?;
-    match select {
-        Select::Current => match s.current.clone().or_else(|| s.opening_waits()) {
+    match piece {
+        None => match s.current.clone().or_else(|| s.opening_waits()) {
             Some(current) => Ok(Heading::Rung(current)),
             None => Err(format!(
                 "{label}: no rung is current: name the rung, by its title or a piece of it, or by \
@@ -693,7 +894,7 @@ fn selected(r: &Running, select: &Select) -> Result<describe::Heading, Box<dyn s
             )
             .into()),
         },
-        Select::Piece(piece) => {
+        Some(piece) => {
             let headings: Vec<Heading> = std::iter::once(Heading::Cycle)
                 .chain(s.rungs.iter().cloned().map(Heading::Rung))
                 .collect();
@@ -701,12 +902,12 @@ fn selected(r: &Running, select: &Select) -> Result<describe::Heading, Box<dyn s
                 Heading::Cycle => s.cycle.clone(),
                 Heading::Rung(title) => title.clone(),
             };
-            if let Some(exact) = headings.iter().find(|h| title(h) == *piece) {
+            if let Some(exact) = headings.iter().find(|h| title(h) == piece) {
                 return Ok(exact.clone());
             }
             let matches: Vec<&Heading> = headings
                 .iter()
-                .filter(|h| title(h).contains(piece.as_str()))
+                .filter(|h| title(h).contains(piece))
                 .collect();
             match matches.as_slice() {
                 [one] => Ok((*one).clone()),
@@ -736,38 +937,6 @@ fn selected(r: &Running, select: &Select) -> Result<describe::Heading, Box<dyn s
                         })
                         .collect::<Vec<_>>()
                         .join("\n")
-                )
-                .into()),
-            }
-        }
-        Select::Rev(rev) => {
-            let cids = jj::cids_of(&r.work, rev)?;
-            let [cid] = cids.as_slice() else {
-                return Err(format!(
-                    "{label} -r: '{rev}' names {} commits, and one is needed",
-                    cids.len()
-                )
-                .into());
-            };
-            // The work @ is the commit of the rung it is described for.
-            let waiting = s.started().map(String::from).or_else(|| s.opening_waits());
-            if let Some(waiting) = waiting
-                && jj::matches(&r.work, &format!("{cid} & @"))?
-            {
-                return Ok(Heading::Rung(waiting));
-            }
-            let branch = super::marks::revset(&cycle_bookmark(r, label)?);
-            if !jj::matches(&r.work, &format!("{cid} & ({branch})"))? {
-                return Err(format!("{label} -r: '{rev}' is not a commit of the cycle").into());
-            }
-            let desc = jj::desc_of(&r.work, cid)?;
-            let title = desc.lines().next().unwrap_or_default().trim_end(); // OK: no description, no title
-            match s.rungs.iter().any(|r| r == title) {
-                true => Ok(Heading::Rung(title.to_string())),
-                false => Err(format!(
-                    "{label} -r: '{rev}' is titled '{title}', which is no rung's heading under \
-                     `#### Rungs` in {}",
-                    crate::commit::RECORD
                 )
                 .into()),
             }
@@ -1163,31 +1332,80 @@ fn check_pair(work: &Path, agent: &Path, label: &str) -> Result<(), Box<dyn std:
 /// none, `--title` commits the work `@` as a cycle of its own.
 fn commit(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std::error::Error>> {
     let c = &rc.rung;
-    let path = c.running.work.join(crate::commit::RECORD);
-    let in_progress = match path.is_file() {
-        true => record::cycle_title(&std::fs::read_to_string(&path)?).ok(),
-        false => None,
+    if rc.agent_alone {
+        return commit_agent_alone(ctx, c);
+    }
+    let in_progress = in_progress(&c.running.work)?;
+    let in_progress = match in_progress {
+        Some(cycle) if rc.side => {
+            log::warn!(
+                "{ALONE} -s p: the cycle '{cycle}' is in progress, and this commit is no rung of \
+                 it: squash it into a rung before the cycle closes"
+            );
+            None
+        }
+        other => other,
     };
-    match (in_progress, &c.title) {
-        (Some(cycle), Some(_)) => Err(format!(
+    match (in_progress, &c.title, &c.body) {
+        (Some(cycle), Some(_), _) => Err(format!(
             "rung commit --title: the cycle '{cycle}' is in progress, and a rung's title is the \
              ladder's: leave --title out"
         )
         .into()),
-        (Some(_), None) => commit_current(ctx, rc),
-        (None, Some(title)) => commit_alone(ctx, rc, title),
-        (None, None) => Err(format!(
-            "rung commit: no cycle is in progress in {}: `cycle plan` opens one, or --title \
-             commits the work @ as a cycle of its own",
-            crate::commit::RECORD
-        )
-        .into()),
+        (Some(_), None, _) if rc.bookmark && c.running.bookmark.is_none() => {
+            Err(super::BARE_BOOKMARK.into())
+        }
+        (Some(_), None, _) => commit_current(ctx, rc),
+        (None, Some(title), Some(body)) => commit_alone(ctx, rc, title, body),
+        (None, _, _) => ask_alone(ctx, rc),
     }
 }
 
-/// `rung commit` in a cycle: the current rung, under its title.
-fn commit_current(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std::error::Error>> {
+/// The title of the cycle in progress in `work`, `None` when there is none.
+pub(super) fn in_progress(work: &Path) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let path = work.join(crate::commit::RECORD);
+    Ok(match path.is_file() {
+        true => record::cycle_title(&std::fs::read_to_string(&path)?).ok(),
+        false => None,
+    })
+}
+
+/// `rung commit` with no cycle in progress and no title or no body: ask
+/// for both in the user's editor, then commit. What is given is offered,
+/// and what is not is the work `@`'s. What refuses the commit whatever
+/// its text is refuses before the editor opens.
+fn ask_alone(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std::error::Error>> {
     let c = &rc.rung;
+    check_alone(rc)?;
+    let editor = Editor::for_command(
+        ctx,
+        &c.running.work,
+        c.running.dry_run,
+        ALONE,
+        "give --title and --body",
+    )?;
+    let on = pending::read(&c.running.work)?;
+    let ask = Ask {
+        label: ALONE,
+        title: c.title.as_deref().unwrap_or(&on.title), // OK: none given, so `@`'s is offered
+        body: c.body.as_deref().unwrap_or(&on.body),    // OK: none given, so `@`'s is offered
+        help: crate::commit::EDIT_HELP,
+        undone: "nothing is committed",
+    };
+    editor.ask(&ask, |title, body| {
+        if body.is_empty() {
+            return Err(format!(
+                "{ALONE}: the text has a title and no body, and a commit needs both"
+            )
+            .into());
+        }
+        commit_alone(ctx, rc, &title, &crate::desc_helpers::wrap_body(&body))
+    })
+}
+
+/// The rung that a commit made now is of: the current one, which is
+/// neither committed yet nor the closing.
+fn current(c: &CommitRung) -> Result<String, Box<dyn std::error::Error>> {
     let s = state(&c.running, "commit")?;
     let Some(rung) = s.started().map(String::from) else {
         return Err(match &s.current {
@@ -1205,6 +1423,13 @@ fn commit_current(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std:
         )
         .into());
     }
+    Ok(rung)
+}
+
+/// `rung commit` in a cycle: the current rung, under its title.
+fn commit_current(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std::error::Error>> {
+    let c = &rc.rung;
+    let rung = current(c)?;
     if rc.land.is_some() {
         return Err(format!(
             "rung commit --land: '{rung}' is a rung of a ladder, and a Land is of a cycle closed: \
@@ -1219,7 +1444,110 @@ fn commit_current(ctx: &mut Context, rc: &RungCommit) -> Result<(), Box<dyn std:
     commit_rung(ctx, &c, "rung commit")
 }
 
-/// `rung commit --title` with no cycle in progress: the work `@`
+/// `rung commit` with no cycle in progress, as its messages name it.
+const ALONE: &str = "rung commit";
+
+/// Whether `name` is a target, which no commit is made on: `main`, or the
+/// bookmark that `--land` names.
+fn is_target(rc: &RungCommit, name: &str) -> bool {
+    name == "main" || rc.land.as_ref().is_some_and(|l| l.dest == name)
+}
+
+/// The checks of a commit with no cycle in progress that need no title:
+/// the work `@`, its version, the Land, and, with no `--bookmark`, the
+/// bookmark on `@-`, which is returned. A plain commit moves none, so it
+/// has nothing to land or to push.
+fn check_alone(rc: &RungCommit) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    let c = &rc.rung;
+    let label = ALONE;
+    let work = c.running.work.as_path();
+    if jj::is_empty(work, "@")? {
+        return Err(format!("{label}: the work @ is empty, so there is nothing to commit").into());
+    }
+    crate::commit::check_version(work, "@", c.same_version, label)?;
+    if rc.side && rc.land.is_some() {
+        return Err(format!(
+            "{label} -s p --land: this is a side of a dual workspace, and what lands there is a \
+             pair: -s b"
+        )
+        .into());
+    }
+    if let Some(l) = &rc.land {
+        land_checks(work, &l.dest, Some("@-"), l.agent.is_none())?;
+    }
+    if rc.bookmark {
+        return Ok(None);
+    }
+    if c.agent.is_none() {
+        if rc.land.is_some() || c.push {
+            return Err(format!(
+                "{label} -s p: the commit is on no bookmark, so there is none to land or to push: \
+                 --bookmark makes one, the title's slug, or --bookmark <NAME>"
+            )
+            .into());
+        }
+        return Ok(None);
+    }
+    let on = super::marks::others_at(work, "@-")?;
+    let name = match on.as_slice() {
+        [one] => one.clone(),
+        [] => {
+            return Err(format!(
+                "{label}: no bookmark is on @-, so the commit would advance none: --bookmark \
+                 makes one, the title's slug, or --bookmark <NAME>"
+            )
+            .into());
+        }
+        many => {
+            return Err(format!(
+                "{label}: several bookmarks are on @-, {}: --bookmark <NAME> says which",
+                many.join(", ")
+            )
+            .into());
+        }
+    };
+    if is_target(rc, &name) {
+        return Err(format!(
+            "{label}: the bookmark on @- is '{name}', a target, and development is never done on \
+             one: --bookmark makes one, the title's slug, or --bookmark <NAME>"
+        )
+        .into());
+    }
+    Ok(Some(name))
+}
+
+/// `rung commit -s a`: commit the agent `@` alone, with a cycle in
+/// progress or without. It is no rung, so its title is its own and the
+/// ladder is left as it is. The code of the commit links it.
+fn commit_agent_alone(ctx: &mut Context, c: &CommitRung) -> Result<(), Box<dyn std::error::Error>> {
+    let mut params = commit_params(c, String::new(), String::new(), String::new());
+    let Some((agent, _)) = &c.agent else {
+        return Err(format!("{ALONE} -s a: this is a plain repo, with no agent repo").into());
+    };
+    params.target = crate::commit::Target::Agent(crate::pair::Pair {
+        work: c.running.work.clone(),
+        agent: agent.clone(),
+    });
+    params.title = c.title.clone();
+    params.body = c.body.clone();
+    params.advance = crate::commit::Advance::Line;
+    crate::commit::commit_or_ask(ctx, &params)
+}
+
+/// Commit `@` as `jj commit` does: one repo, no trailer, and no bookmark
+/// moved.
+fn commit_plain(
+    ctx: &mut Context,
+    c: &CommitRung,
+    title: &str,
+    body: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut params = commit_params(c, title.to_string(), body.to_string(), String::new());
+    params.advance = crate::commit::Advance::Off;
+    crate::commit::commit(ctx, &params)
+}
+
+/// `rung commit` with no cycle in progress: the work `@`
 /// committed verbatim onto a bookmark, the record untouched: the one
 /// `--bookmark` names, made or moved first, else the one on `@-`. Every
 /// check is made before a bookmark is made or moved.
@@ -1227,60 +1555,27 @@ fn commit_alone(
     ctx: &mut Context,
     rc: &RungCommit,
     title: &str,
+    body: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let c = &rc.rung;
-    let label = "rung commit --title";
+    let label = ALONE;
     let work = c.running.work.as_path();
     let dry_run = c.running.dry_run;
-    let body = c.body.clone().ok_or_else(|| {
-        format!("{label}: the commit holds the work, so it gives --body, its problem and solution")
-    })?;
-    if jj::is_empty(work, "@")? {
-        return Err(format!("{label}: the work @ is empty, so there is nothing to commit").into());
-    }
-    crate::commit::check_version(work, "@", c.same_version, label)?;
-    if let Some(l) = &rc.land {
-        land_checks(work, &l.dest, Some("@-"), l.agent.is_none())?;
-    }
-    let target = |name: &str| name == "main" || rc.land.as_ref().is_some_and(|l| l.dest == name);
-    let (bookmark, place) = if rc.bookmark {
-        let name = crate::open::bookmark_name(c.running.bookmark.as_deref(), Some(title))?;
-        if target(&name) {
-            return Err(format!(
-                "{label} --bookmark: '{name}' is a target, and development is never done on one: \
-                 name another"
-            )
-            .into());
-        }
-        let place = placement(work, &name)?;
-        (name, place)
-    } else {
-        let on = super::marks::others_at(work, "@-")?;
-        let name = match on.as_slice() {
-            [one] => one.clone(),
-            [] => {
+    let (bookmark, place) = match check_alone(rc)? {
+        Some(on) => (on, Place::On),
+        None if !rc.bookmark => return commit_plain(ctx, c, title, body),
+        None => {
+            let name = crate::open::bookmark_name(c.running.bookmark.as_deref(), Some(title))?;
+            if is_target(rc, &name) {
                 return Err(format!(
-                    "{label}: no bookmark is on @-, so the commit would advance none: --bookmark \
-                     makes one, the title's slug, or --bookmark <NAME>"
+                    "{label} --bookmark: '{name}' is a target, and development is never done on \
+                     one: name another"
                 )
                 .into());
             }
-            many => {
-                return Err(format!(
-                    "{label}: several bookmarks are on @-, {}: --bookmark <NAME> says which",
-                    many.join(", ")
-                )
-                .into());
-            }
-        };
-        if target(&name) {
-            return Err(format!(
-                "{label}: the bookmark on @- is '{name}', a target, and development is never done \
-                 on one: --bookmark makes one, the title's slug, or --bookmark <NAME>"
-            )
-            .into());
+            let place = placement(work, &name)?;
+            (name, place)
         }
-        (name, Place::On)
     };
     if let Place::Sideways(at) = &place {
         info!(
@@ -1325,7 +1620,7 @@ fn commit_alone(
             ctx.session(work)?.bookmark_set(&opening, "@")?;
         }
     }
-    let mut params = commit_params(c, title.to_string(), body, bookmark.clone());
+    let mut params = commit_params(c, title.to_string(), body.to_string(), bookmark.clone());
     params.land_follows = rc.land.is_some();
     crate::commit::commit(ctx, &params)?;
     match &rc.land {
@@ -1367,7 +1662,7 @@ fn placement(work: &Path, name: &str) -> Result<Place, Box<dyn std::error::Error
 /// Ask before a sideways move, unless `--yes`. With no terminal to ask,
 /// it is refused rather than hung, and a declined answer is an error.
 fn confirm(yes: bool, stdin_is_tty: bool, name: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let label = "rung commit --title";
+    let label = ALONE;
     if yes {
         return Ok(());
     }
@@ -1451,17 +1746,6 @@ pub(super) fn bump(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// The editor opens at a terminal alone, and never in a dry run, and
-    /// the refusal names the options that need none.
-    #[test]
-    fn an_editor_needs_a_terminal() {
-        assert_eq!(refuse_editor(false, true), Ok(()));
-        for (dry_run, tty) in [(false, false), (true, true), (true, false)] {
-            let err = refuse_editor(dry_run, tty).unwrap_err();
-            assert!(err.contains("give --title, --body, or both"), "{err}");
-        }
-    }
 
     /// The command is split at whitespace and `{ver}` filled, and a
     /// config without `bump`, or one with no `{ver}`, is refused.

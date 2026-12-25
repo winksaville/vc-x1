@@ -196,7 +196,7 @@ fn check_agent_main(
     if named.is_empty() {
         return Err(format!(
             "{LABEL}: {} names no agent commit, so the agent repo's side of it is not known: \
-             `vc-x1 commit -s a --covers {}` makes one",
+             `vc-x1 rung link -r w={} -r a=<REVSET>` links it to one",
             short(tip),
             short(tip)
         )

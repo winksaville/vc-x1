@@ -304,15 +304,6 @@ pub fn repo_url_for(repo: &std::path::Path) -> Result<Option<String>, Box<dyn st
         .and_then(|url| crate::url::link_repo_url(url, repo)))
 }
 
-/// The `orepo:` a commit names `other` by, `None` with `links` off or
-/// with no `origin` for `other`, since the value is a link.
-pub fn orepo_for(
-    other: &std::path::Path,
-    links: bool,
-) -> Result<Option<String>, Box<dyn std::error::Error>> {
-    if links { repo_url_for(other) } else { Ok(None) }
-}
-
 /// A description without the trailer lines `vc-x1` stamps or once
 /// stamped, `orepo:`, `ochid:`, `ocid:`, and `pcid:`.
 pub fn without_trailer_lines(desc: &str) -> impl Iterator<Item = &str> {

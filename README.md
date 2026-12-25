@@ -153,7 +153,7 @@ vc-x1 provides tab completion for all subcommands and flags using clap's
 [unstable-dynamic](https://docs.rs/clap_complete/latest/clap_complete/env/struct.CompleteEnv.html)
 only feature. It is a "simple" implementation and does not complete revsets, but an argument that
 takes an existing bookmark completes its name: `push -b` and `-r`, the `bookmark` subcommands,
-`commit --bookmark`, and the target of `cycle close` and `cycle land`. The names are the
+`rung commit --bookmark`, and the target of `cycle close` and `cycle land`. The names are the
 work-repo's of the workspace the current directory is in, since a completion sees no `-s` or `-R`,
 and a `push` value opening with `a#` completes the agent-repo's.
 
@@ -346,7 +346,7 @@ vc-x1 symlink [--target P] [OPTS]         # Create Claude Code project symlink
 vc-x1 repo delete|rename|move ...         # Remove, rename, or move a workspace whole
 vc-x1 sync [OPTS]                          # Fetch + sync a repo, or both, to its remote
 vc-x1 squash-push [-s a] [--bookmark NAME]  # Squash @ into @-, push the bookmark there
-vc-x1 commit [--title T --body B]          # Commit both working copies as a rung's pair
+vc-x1 rung commit [--title T --body B]     # Commit both working copies as a linked pair
 vc-x1 cycle plan start|commit, ladder|status|close|squash|land|push  # Run a cycle's stages
 vc-x1 rung next|stop|commit|squash         # Start, leave, commit, or fold a fix into a rung
 vc-x1 trailers update RANGE                # Rewrite a range's trailers to what is stamped today
@@ -595,13 +595,13 @@ Scopes: `w`=work, `a`=agent, `b`=both, `p`=por.
 |---|---|---|
 | `sync`, `squash`, `squash-push`, `push`, `status`, `bookmark` | `w a b p` | |
 | `check desc` | `w a b` | a plain repo has no other repo to check its descriptions against |
-| `commit` | `w a b p` | `a` refused with a REV, and on an agent `@` paired to a work commit |
+| `rung commit` | `w a b p` | `a` is no rung |
 | `cycle` | `w b p` | taken with `close`, `land`, and `push` and by no other stage, `w` refused with `land` and `push`, which could publish trailers naming agent commits left unpublished |
 | `merge` | `w p` | the agent repo never holds a merge |
 | `repo delete`, `rename`, `move` | `b` | each writes a dual workspace whole, `rename`'s side said by CURRENT, and a plain repo is read by vc-x1, not written. `-s` is hidden, one value telling the reader nothing |
 
 The rule: a scope is valid when what it publishes names nothing it leaves unpublished. A commit made
-by `commit -s b` carries an `ochid:` trailer naming its partner in the other repo, so publishing
+by `rung commit -s b` carries an `ochid:` trailer naming its partner in the other repo, so publishing
 one side of a pair alone can leave a trailer naming a commit origin does not have. The repo
 commands act on the agent repo as a repo of its own and link nothing, so they take `a`. The cycle
 commands, which make or publish a cycle's commits, refuse it or hem it in, since a cycle runs on
@@ -2411,96 +2411,6 @@ See [inline session push + squash-push
 (0.69.0)](./notes/chores/chores-13.md#feat-inline-session-push--squash-push-0690) for design
 details.
 
-### commit
-
-Commit the working copies as a rung's pair, one commit per repo of a dual workspace, each stamped
-with the other's change id, and with `--push` publish it in the same invocation. The diff and the
-description are reviewed before the commit, so what is pushed is what was reviewed, and a commit stays
-on the machine unless `--push` asks, for a look at it by `vc-x1 show -s both @-` before `push`. Both change ids are
-known before either commit is made, since a jj commit keeps the working copy's change id, so each
-trailer is written once.
-
-With no `--title` and no `--body` your editor asks for both, as `jj desc` does. It offers the
-description the commit has, and saving the text commits. An empty text commits nothing.
-
-```
-# Both commits now, the description asked for in your editor
-vc-x1 commit
-
-# The work half now, the body from a file, the agent half later by `commit -s a --covers`
-vc-x1 commit -s w --title "feat: a rung" --body @tmp/body.md
-
-# Both commits now, from anywhere in the workspace, each --body a paragraph, wrapped at 75
-vc-x1 commit -s b --title "feat: a rung" --body "The problem." --body "Solution: the fix."
-
-# A plain repo, the description with no trailer
-vc-x1 commit -s p -R ../other --title "..." --body "..."
-
-# A draft made by hand, the undescribed @-, described in place as the rung, its trailer stamped
-vc-x1 commit -s b -r @- --title "feat: a rung" --body @tmp/body.md
-
-```
-
-`-r, --revision REV` is the commit the description is for: `@` by default, committed as the
-working copy, else `@-` or any draft below it, described in place with no new commit and its
-trailer stamped, so a commit made by hand becomes a rung's. The draft must be unpublished, no
-remote bookmark reaching it, carry no trailer yet, since a pair's commit is re-described by
-`squash --title --body`, and hold a change. `@` is left as it is, as `push` leaves new work, the
-line's bookmark advances to the draft, and a draft below `@-` is kept local, since push publishes
-`@-`.
-
-A cycle's opening, rungs, closing, and Land are [`cycle`](#cycle)'s, which makes its commits by
-this command's code, so `commit` is the plain commit of the pair, for work outside a cycle.
-
-The line's bookmark advances to the work commit, locally: the nearest bookmark below the work
-`@-`, as `push` resolves it, or the one `--bookmark` names. jj moves a bookmark with
-its commit through a later squash or amend, so the advance holds through the review's fixes, and
-the remote moves only at `push`. `--no-move` leaves the bookmark where it is, and a line with no
-bookmark or several is refused before anything is made. The agent commit advances the agent-repo's
-bookmark the same way, the nearest at or below the agent `@`, `main` in a cycle's commands.
-
-Each `--body` is a paragraph, joined with a blank line, and the body is wrapped at 75 columns: a
-paragraph or list item with a longer line is re-flowed, and a `#` line, code, and a word longer
-than the width are kept. One `--body` holding newlines is taken as written, wrapped the same way,
-and `@PATH` reads a value from a file.
-
-`--dry-run` prints the descriptions it would write, trailers included, and commits nothing. `-s`
-is required: `b` makes both commits now, `w` makes the work commit now, its trailer naming
-the agent `@` all the same, and leaves the agent half to `commit -s a --covers` or the next `-s b`
-commit, whose agent commit names every mutable work commit below that names its agent `@`, oldest
-first, and its own last, `a` commits the
-agent repo alone, unpaired, with no trailer, a fix-up that belongs to no rung, and `p` commits a
-plain repo. An agent `@` that is a work commit's pending partner is
-committed with a warning, its change id kept, so the work commit's trailer still resolves.
-
-`-s a --covers <REVSET>` makes the agent commit that a cycle's rungs share: one `ochid:` per work
-commit the revset names, oldest first, the revset taken as written in the work repo with no base
-assumed. Every commit it names must name the agent `@` already, or nothing is made. Then `vc-x1
-trailers update` stamps each rung's `orepo:` and the 12-character `ochid:` where an older form
-stood, and `vc-x1 push -s b` publishes both. No trailer holds a SHA, so the links stay valid through a
-rebase or a fold:
-
-```
-vc-x1 commit -s a --covers 'main..@-' --title "<cycle title>" --body "<body>"
-vc-x1 trailers update 'main..@-'
-vc-x1 push -s b
-```
-
-The commit is pushed in the same invocation, as `vc-x1 push` would after it: a pair by `push -s
-b`, a plain repo by `push -s p`, and an agent commit by publishing the agent repo's `main`. The diff
-and the description are reviewed before the commit, so what is pushed is what was reviewed.
-A commit stays on the machine unless `--push` asks, for a look at it
-before `vc-x1 push`, and `--local`, or its alias `--no-push`, says so outright. A commit with `--no-move` pushes only
-with `--push`, since its bookmark was left where it was.
-Both sides carry `orepo:` then `ochid:`, a work commit's `orepo:` naming the agent repo and an agent
-commit's the work repo ([Cross-repo Linking](#cross-repo-linking-with-git-trailers)). Nothing is a
-placeholder or waits for a push or a Land. `--no-url-trailer` leaves out `orepo:`, and with `-s p`,
-whose commit has no trailers, it changes nothing.
-`-R` is optional and says where. `--body` is the text, or `@PATH` to read it from a file, since a
-body in commit-body form has markers and blank lines a shell quote mangles. The work repo's `@`
-must hold a change, and with `b` the agent repo's `@`, the session's journal, is committed as it
-stands. A failure after the first commit restores both repos from `jj op` snapshots.
-
 ### cycle
 
 `vc-x1 cycle` runs a cycle's stages, and [`vc-x1 rung`](#rung) the acts of each rung between them.
@@ -2532,11 +2442,14 @@ publishes in one invocation.
 - `vc-x1 rung next`: start the next rung, marked `(current)`, its title put on the work `@`, `--ver`
   bumping the version first.
 - `vc-x1 rung stop`: leave it, the marker cleared and the edits kept.
-- `vc-x1 rung commit`: its review commit, the rung kept `(current)`, and with no cycle in progress,
-  `--title` a commit with no record on a bookmark of its own.
+- `vc-x1 rung commit`: its review commit, the rung kept `(current)`. It also makes every commit
+  outside a cycle.
+- `vc-x1 rung link`: link work and agent commits made already to each other and to no other,
+  their text kept.
 - `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
 - `vc-x1 rung describe`: change any rung's title or body: its heading, every reference to it, and
-  both commits of its pair. It also renames the cycle. With neither `--title` nor `--body` it opens
+  both commits of its pair. With `-r` it changes the text of any commit made already, in either repo,
+  in a cycle or not. It also renames the cycle. With neither `--title` nor `--body` it opens
   your editor on both, the one `jj desc` opens. A rung that is still the work `@` has its
   text there, and its commit uses it when no `--body` is given.
 
@@ -2571,7 +2484,7 @@ among them, is rewritten.
 
 ### squash
 
-Continue a rung: fold the working copies into the pair `commit` made. A review's fix in the work
+Continue a rung: fold the working copies into the pair `rung commit` made. A review's fix in the work
 `@` folds into the work commit, and the journal into the agent commit, each keeping its change id,
 so both trailers stay right without being touched.
 
@@ -2585,8 +2498,8 @@ vc-x1 squash -s p -R ../other                        # a plain repo's @ into its
 
 `-s` is `b` by default in a dual workspace and `p` elsewhere, and `-R` optional. The agent side goes
 by where the partner stands: committed by
-`commit -s b`, so the journal folds into it, or pending after `commit -s w`, so the journal already
-is the partner and `commit -s a --covers` commits it. A published side goes by where it was
+`rung commit -s b`, so the journal folds into it, or pending after `rung commit -s w`, so the journal already
+is the partner and `rung commit -s a` commits it. A published side goes by where it was
 published:
 
 - a draft, a published commit jj counts mutable, a cycle's bookmark pushed for a backup among them,
@@ -2726,13 +2639,13 @@ What a push checks before anything is sent:
   `NAME@origin` is refused naming `jj bookmark track`.
 - A push of both repos checks the links between them: each work commit going out names, in its
   `ochid:` trailer, agent commits that are on `origin` already or go out in the same push. When
-  one does not, nothing is sent, and the message names `commit -s a --covers` when the agent commit
+  one does not, nothing is sent, and the message names `rung commit -s a` when the agent commit
   is not made yet, or the command that sends the bookmark it is on.
 - A bookmark's standing is new, up to date, ahead, behind, or diverged. Up to date sends nothing,
   and new and ahead are sent. Behind and diverged would be forced, and the push asks first, saying
   which and how many commits `origin` would lose, `--yes` answering. A `<NAME>=<REV>` that moves a
   bookmark back or sideways is asked about in the same question. A stage's draft push asks the
-  same, and `commit --push` and a Land's push refuse one.
+  same, and a Land's push refuses one.
 
 Rerunning is safe: a bookmark already where `origin` has it is up to date and sends nothing.
 `--step` pauses between the work-repo's push and the agent-repo's.

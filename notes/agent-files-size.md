@@ -89,14 +89,14 @@ reader sees what it costs, and an empty cell is a file that was not in the set t
 
 | File | v0.3.4 | v0.3.3 | v0.3.2 |
 |---|---:|---:|---:|
-| AGENTS.md | 738 | 701 | 701 |
-| agent-data/code.md | 145 | 107 | 107 |
+| AGENTS.md | 736 | 701 | 701 |
+| agent-data/code.md | 151 | 107 | 107 |
 | agent-data/commit-model.md | 64 | 64 | 64 |
 | agent-data/cycle-model.md | 146 | 146 | 146 |
-| agent-data/jj.md | 392 | 368 | 368 |
+| agent-data/jj.md | 391 | 368 | 368 |
 | agent-data/notes.md | 195 | 194 | 194 |
-| agent-data/prose.md | 472 | 415 | 415 |
-| agent-data/rationale.md | <1083> | <1015> | <1010> |
+| agent-data/prose.md | 484 | 415 | 415 |
+| agent-data/rationale.md | <1094> | <1015> | <1010> |
 | agent-data/session-lock.md | 43 | 43 | 43 |
 | agent-data/versioning.md | 208 | 208 | 208 |
-| total | 2403 | 2246 | 2246 |
+| total | 2418 | 2246 | 2246 |

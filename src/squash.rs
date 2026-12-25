@@ -1,5 +1,5 @@
 //! The `squash` subcommand: continue a rung by squashing the working
-//! copies into the pair `commit` made, before it is pushed.
+//! copies into the pair `rung commit` made, before it is pushed.
 //!
 //! A review's fix is edited in the work `@` and squashed into the work
 //! commit, and the journal the review wrote is squashed into the agent
@@ -9,11 +9,12 @@
 //!
 //! - `-s b` squashes both sides, `-s w` the work side, `-s a` the agent
 //!   side, and `-s p` a plain repo's `@` into its `@-`.
-//! - The agent side goes by where the partner stands: committed
-//!   (`commit -s b`), so the journal squashes into it; pending (`commit
-//!   -s w`), so the journal already is the partner, which `commit -s a
-//!   --covers` or a Land commits; or changed since the commit. Only
-//!   the first has anything to squash.
+//! - The agent side goes by where the partner stands. Only the first of
+//!   these has anything to squash:
+//!   - committed, by `rung commit -s b`, so the journal squashes into it
+//!   - pending, after `rung commit -s w`, so the journal already is the
+//!     partner, which `rung commit -s a` or a Land commits
+//!   - changed since the commit
 //! - A published side is a draft or history. A draft, a commit jj
 //!   counts mutable, a cycle's bookmark pushed for a backup among them,
 //!   is rewritten with a warning, the next push moving its bookmark.
@@ -36,7 +37,7 @@ use clap::Args;
 use log::{debug, info, warn};
 
 use crate::context::Context;
-use crate::desc_helpers::{read_bodies, repo_url_for, with_trailer, with_trailers};
+use crate::desc_helpers::{Trailers, read_bodies, repo_url_for, with_trailers};
 use crate::jj;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::SCOPE_DEFAULT;
@@ -310,7 +311,7 @@ fn squash_pair(
     let Some(work) = work_commit(pair)? else {
         return Err(
             "squash: the work repo's @- carries no `ochid:` trailer, so it is not a \
-                    pair's commit. Make the pair with `vc-x1 commit` first"
+                    pair's commit. `vc-x1 rung link -r w=@- -r a=<REVSET>` makes it one"
                 .into(),
         );
     };
@@ -354,6 +355,7 @@ fn squash_pair(
         return Ok(());
     }
 
+    let folded = jj::chid_of(&pair.work, "@")?;
     let snapshots = Snapshots::take(pair)?;
     let result = (|| -> Result<(), Box<dyn std::error::Error>> {
         if work_squash {
@@ -378,10 +380,17 @@ fn squash_pair(
             && agent == AgentStep::Squash
         {
             info!("squash agent: re-describe @-, its trailer kept");
-            ctx.session(&pair.agent)?.describe(
-                "@-",
-                &with_trailer(text, repo_url_for(&pair.work)?, &work.chid),
-            )?;
+            // Every trailer it carries, since it may cover several work
+            // commits.
+            let mut trailers = Trailers::of(&jj::desc_of(&pair.agent, "@-")?);
+            if trailers.orepo.is_none() {
+                trailers.orepo = repo_url_for(&pair.work)?;
+            }
+            ctx.session(&pair.agent)?
+                .describe("@-", &with_trailers(text, &trailers))?;
+        }
+        if work_squash {
+            crate::pair::follow_fold(ctx, pair, &folded, &work.chid, "squash")?;
         }
         Ok(())
     })();
@@ -442,7 +451,7 @@ fn agent_step(
         Partner::Pending(agent_at) => {
             info!(
                 "squash agent: the agent @ {agent_at} is the pending partner, \
-                 which `commit -s a --covers` or a Land commits"
+                 which `rung commit -s a` or a Land commits"
             );
             (AgentStep::Leave, None)
         }
@@ -543,11 +552,6 @@ mod tests {
 
     /// Make a pair the way a rung does, `-s b` or `-s w`.
     fn make_pair(fx: &Fixture, agent_now: bool) {
-        make_pair_with(fx, agent_now, false);
-    }
-
-    /// [`make_pair`], with `no_url_trailer` saying it has no links.
-    fn make_pair_with(fx: &Fixture, agent_now: bool, no_url_trailer: bool) {
         fs::write(fx.work.join("rung.txt"), "work\n").expect("write");
         fs::write(fx.bot.join("session.jsonl"), "{\"line\":1}\n").expect("write");
         let params = CommitParams {
@@ -560,14 +564,11 @@ mod tests {
             advance: crate::commit::Advance::Line,
             push: false,
             dry_run: false,
-            rev: None,
-            covers: None,
             allow_empty: false,
             same_version: false,
             land_follows: false,
             forced: crate::common::ForcedPush::Refuse,
             agent_bookmark: None,
-            no_url_trailer,
         };
         commit(&mut test_ctx(), &params).expect("the pair is made");
     }
@@ -609,7 +610,7 @@ mod tests {
     #[test]
     fn both_squashes_each_side_into_its_commit() {
         let fx = Fixture::new("squash-both");
-        make_pair_with(&fx, true, true);
+        make_pair(&fx, true);
         let (work_id, agent_id) = (chid(&fx.work, "@-"), chid(&fx.bot, "@-"));
         let (work_desc, agent_desc) = (description(&fx.work, "@-"), description(&fx.bot, "@-"));
         fs::write(fx.work.join("fix.txt"), "a review fix\n").expect("write");
@@ -689,7 +690,7 @@ mod tests {
     #[test]
     fn a_new_description_keeps_the_trailers() {
         let fx = Fixture::new("squash-describe");
-        make_pair_with(&fx, true, true);
+        make_pair(&fx, true);
         let (work_id, agent_id) = (chid(&fx.work, "@-"), chid(&fx.bot, "@-"));
 
         run(

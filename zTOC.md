@@ -4,20 +4,21 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [feat: cleanups before agent-files v0.3.4 (opening)](TODO.md#feat-cleanups-before-agent-files-v034-opening)
-- 1 (done) [feat: cycle plan start opens an editor](TODO.md#feat-cycle-plan-start-opens-an-editor)
-- 2 (done) [feat: check desc starts at the newest commit](TODO.md#feat-check-desc-starts-at-the-newest-commit)
-- 3 (done) [feat: list marks @ and names its columns](TODO.md#feat-list-marks--and-names-its-columns)
-- 4 (done) [fix: messages name the node, not its state](TODO.md#fix-messages-name-the-node-not-its-state)
-- 5 (done) [feat: commit opens an editor](TODO.md#feat-commit-opens-an-editor)
-- 6 (done) [docs: file rung commit replaces commit](TODO.md#docs-file-rung-commit-replaces-commit)
-- 7 (done) [fix: list sees the working copy as it is](TODO.md#fix-list-sees-the-working-copy-as-it-is)
-- 8 (done) [fix: a cycle in progress says how to end it](TODO.md#fix-a-cycle-in-progress-says-how-to-end-it)
-- 9 (done) [fix: squash-push moves no bookmark](TODO.md#fix-squash-push-moves-no-bookmark)
-- 10 (done) [fix: list and check desc count every partner](TODO.md#fix-list-and-check-desc-count-every-partner)
-- 11 (done) [feat: status says what is not pushed](TODO.md#feat-status-says-what-is-not-pushed)
-- 12 (done) [feat: list marks what is not pushed](TODO.md#feat-list-marks-what-is-not-pushed)
-- 13 (done) [feat: cleanups before agent-files v0.3.4 (closing)](TODO.md#feat-cleanups-before-agent-files-v034-closing)
+- 0 (done) [feat: rung commit replaces commit (opening)](TODO.md#feat-rung-commit-replaces-commit-opening)
+- 1 (done) [refactor: one helper asks for a description](TODO.md#refactor-one-helper-asks-for-a-description)
+- 2 (done) [feat: rung commit opens an editor](TODO.md#feat-rung-commit-opens-an-editor)
+- 3 (done) [feat: rung commit -s p is jj commit](TODO.md#feat-rung-commit--s-p-is-jj-commit)
+- 4 (done) [feat: rung commit links every shape](TODO.md#feat-rung-commit-links-every-shape)
+- 5 (done) [feat: rung commit takes -r SCOPE=REVSET](TODO.md#feat-rung-commit-takes--r-scoperevset)
+- 6 (done) [docs: rung help names the next command](TODO.md#docs-rung-help-names-the-next-command)
+- 7 (done) [feat: show puts the title in Description](TODO.md#feat-show-puts-the-title-in-description)
+- 8 (done) [feat: vc-x1 commit is retired](TODO.md#feat-vc-x1-commit-is-retired)
+- 9 (done) [fix: show has the title in Ids too](TODO.md#fix-show-has-the-title-in-ids-too)
+- 10 (done) [docs: no semicolons in the comments touched](TODO.md#docs-no-semicolons-in-the-comments-touched)
+- 11 (done) [feat: rung link links commits already made](TODO.md#feat-rung-link-links-commits-already-made)
+- 12 (done) [feat: rung describe changes any commit](TODO.md#feat-rung-describe-changes-any-commit)
+- 13 (done) [fix: rung link replaces the links](TODO.md#fix-rung-link-replaces-the-links)
+- 14 (done) [feat: rung commit replaces commit (closing)](TODO.md#feat-rung-commit-replaces-commit-closing)
 
 ## The TOC
 

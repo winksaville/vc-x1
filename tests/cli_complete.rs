@@ -106,7 +106,7 @@ fn bookmark_arguments_complete() {
         (&["bookmark", "move", "wb-one", "ma"], "main"),
         (&["bookmark", "rename", "wb"], "wb-one"),
         (&["bookmark", "create", "new-one", "wb"], "wb-one"),
-        (&["commit", "--bookmark", "wb"], "wb-one"),
+        (&["rung", "commit", "--bookmark", "wb"], "wb-one"),
         (&["cycle", "close", "ma"], "main"),
         (&["cycle", "land", "ma"], "main"),
         // A new name completes the existing ones, to edit.

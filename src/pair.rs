@@ -1,7 +1,7 @@
 //! The pair: a dual workspace's two repos as the commands that act
 //! on both see them, and the two-repo moves those commands share.
 //!
-//! `commit`, `push`, and `squash` resolve the same two paths from
+//! `rung commit`, `push`, and `squash` resolve the same two paths from
 //! `-s` and `-R`, whatever side the scope names, since a half still
 //! needs the other repo to find or name its partner, take the same
 //! `jj op` snapshots before their mutation window and restore both
@@ -90,15 +90,15 @@ pub fn work_commit(pair: &Pair) -> Result<Option<WorkCommit>, Box<dyn std::error
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Partner {
     /// The agent `@-` names the work commit, the pair made at once
-    /// (`commit -s b`): the journal in `@` folds into it. Its id.
+    /// (`rung commit -s b`): the journal in `@` folds into it. Its id.
     Committed(String),
     /// The agent `@-` names the work commit and is already published,
     /// so the journal in `@` stays out, since a fold would rewrite a
     /// published commit, and rides the next agent commit. Its id.
     Published(String),
-    /// The agent `@` is the change the work commit names (`commit
-    /// -s w`): the journal is the partner, still `@`, which
-    /// `commit -s a --covers` or a Land commits. Its id.
+    /// The agent `@` is the change the work commit names (`rung
+    /// commit -s w`): the journal is the partner, still `@`, which
+    /// `rung commit -s a` or a Land commits. Its id.
     Pending(String),
     /// Neither: the agent repo changed since the commit, so the work
     /// commit names a change that is no longer the partner.
@@ -110,16 +110,16 @@ pub enum Partner {
 /// caller here, before any mutation.
 pub fn partner(pair: &Pair, work: &WorkCommit) -> Result<Partner, Box<dyn std::error::Error>> {
     let agent_at = jj::chid_of(&pair.agent, "@")?;
-    let ochids = extract_ochids(&jj::desc_of(&pair.agent, "@-")?);
-    let names_work = ochids
-        .last()
-        .is_some_and(|o| extract_bare_id(o) == work.chid);
-    Ok(if names_work && is_published(&pair.agent, "@-")? {
+    let names_work = names(&jj::desc_of(&pair.agent, "@-")?, &work.chid);
+    // The agent `@` first: an agent commit made alone may name the work
+    // commit too, and a fold into it would lose the change that the work
+    // commit names.
+    Ok(if agent_at == work.stamped {
+        Partner::Pending(agent_at)
+    } else if names_work && is_published(&pair.agent, "@-")? {
         Partner::Published(jj::chid_of(&pair.agent, "@-")?)
     } else if names_work {
         Partner::Committed(jj::chid_of(&pair.agent, "@-")?)
-    } else if agent_at == work.stamped {
-        Partner::Pending(agent_at)
     } else {
         Partner::Changed {
             stamped: work.stamped.clone(),
@@ -128,9 +128,92 @@ pub fn partner(pair: &Pair, work: &WorkCommit) -> Result<Partner, Box<dyn std::e
     })
 }
 
+/// The change ids of the commits below the agent `@` whose `ochid:` names
+/// the work change `work_at`, oldest first. They are the commits that
+/// `-s a` made ahead of the work commit they are for.
+pub fn agents_naming(
+    agent: &Path,
+    work_at: &str,
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let revset = format!("::@- & description(substring:\"{work_at}\")");
+    let mut chids = Vec::new();
+    for cid in jj::cids_of(agent, &revset)? {
+        if names(&jj::desc_of(agent, &cid)?, work_at) {
+            chids.push(jj::chid_of(agent, &cid)?);
+        }
+    }
+    Ok(chids)
+}
+
+/// Whether an `ochid:` of the description `desc` names the change `id`.
+pub fn names(desc: &str, id: &str) -> bool {
+    extract_ochids(desc)
+        .iter()
+        .any(|o| extract_bare_id(o) == id)
+}
+
+/// `ochids` with `more` added, none twice, the agent `@`, `agent_at`, kept
+/// last. The last one is where a work commit's pending partner is read.
+pub fn with_more(ochids: &[String], more: &[String], agent_at: &str) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    for id in ochids.iter().chain(more) {
+        if !all
+            .iter()
+            .any(|a| extract_bare_id(a) == extract_bare_id(id))
+        {
+            all.push(id.clone());
+        }
+    }
+    let (last, mut rest): (Vec<_>, Vec<_>) = all
+        .into_iter()
+        .partition(|o| extract_bare_id(o) == agent_at);
+    rest.extend(last);
+    rest
+}
+
+/// Keep the links of the agent commits that name the work change `from`,
+/// which a squash has folded into the work commit `to`: each names `to`
+/// in its place, and `to` names each. One in jj's `immutable()` is left as
+/// it is, with a warning, since its rewrite would force a push.
+pub fn follow_fold(
+    ctx: &mut crate::context::Context,
+    pair: &Pair,
+    from: &str,
+    to: &str,
+    who: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let agent = pair.agent.as_path();
+    let mut moved = Vec::new();
+    for at in agents_naming(agent, from)? {
+        if jj::mutable_cids_of(agent, &at)?.is_empty() {
+            warn!(
+                "{who}: the agent commit {at} is pushed and names the work change {from}, which \
+                 is folded into {to} and gone, so that link names nothing"
+            );
+            continue;
+        }
+        let desc = jj::desc_of(agent, &at)?;
+        let mut trailers = Trailers::of(&desc);
+        trailers.ochids.retain(|o| extract_bare_id(o) != from);
+        trailers.ochids = with_more(&trailers.ochids, &[to.to_string()], "");
+        info!("{who}: the agent commit {at} names {to}, which {from} is folded into");
+        ctx.session(agent)?
+            .describe(&at, &crate::desc_helpers::with_trailers(&desc, &trailers))?;
+        moved.push(at);
+    }
+    if moved.is_empty() {
+        return Ok(());
+    }
+    let desc = jj::desc_of(&pair.work, to)?;
+    let mut trailers = Trailers::of(&desc);
+    trailers.ochids = with_more(&trailers.ochids, &moved, &jj::chid_of(agent, "@")?);
+    ctx.session(&pair.work)?
+        .describe(to, &crate::desc_helpers::with_trailers(&desc, &trailers))
+}
+
 /// The bookmark the cycle protocol keeps the agent-repo's history on.
 /// A cycle's commands name it, as they name the cycle's bookmark in the
-/// work-repo, and a plain `commit` takes the nearest in either repo.
+/// work-repo, and a commit outside a cycle takes the nearest in either repo.
 pub const AGENT_BOOKMARK: &str = "main";
 
 /// Where a cycle's push puts the agent `main` before it is sent, so

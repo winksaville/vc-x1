@@ -1,4 +1,4 @@
-//! CLI subprocess tests for `vc-x1 commit` and `vc-x1 push`.
+//! CLI subprocess tests for `vc-x1 rung commit` and `vc-x1 push`.
 //!
 //! Each test drives the binary in a `CliFixture`, whose isolated
 //! home holds the jj config every `vc-x1` and `jj` child reads, so a
@@ -45,7 +45,7 @@ fn said(out: &std::process::Output) -> String {
 }
 
 /// A new file over `snapshot.max-new-file-size` in either repo stops
-/// `commit -s b` before either repo commits, naming the file. The
+/// `rung commit -s b` before either repo commits, naming the file. The
 /// pair's commit once committed both repos without a refused session
 /// transcript and said nothing (m-10-0 in the messages repo).
 #[test]
@@ -58,7 +58,10 @@ fn cli_commit_stops_on_a_file_the_size_limit_refused() {
         let agent_main = cid(&fx.home, &agent, "main");
 
         let out = run_err(fx.cmd().current_dir(&work).args([
+            "rung",
             "commit",
+            "--bookmark",
+            "topic",
             "-s",
             "b",
             "--title",
@@ -109,12 +112,15 @@ fn cli_commit_stops_on_a_file_the_size_limit_refused() {
 
 /// A refused file in the agent journal stops `push -s b` at its plan,
 /// naming the file, before anything is mutated: the work half, made
-/// by `commit -s w`, stays unpublished and no rollback runs.
+/// by `rung commit -s w`, stays unpublished and no rollback runs.
 #[test]
 fn cli_push_stops_on_a_journal_file_the_size_limit_refused() {
     let (fx, work, agent) = small_limit_workspace("push-too-large");
     run_ok(fx.cmd().current_dir(&work).args([
+        "rung",
         "commit",
+        "--bookmark",
+        "topic",
         "-s",
         "w",
         "--title",
@@ -192,7 +198,7 @@ fn attributes_after(home: &std::path::Path, repo: &std::path::Path, since: &str)
     panic!("{since} is not in {}'s op log:\n{log}", repo.display());
 }
 
-/// `commit -s b` records its run in both repos: every operation it
+/// `rung commit -s b` records its run in both repos: every operation it
 /// commits in either carries one `args` line, the program and its
 /// build, then the arguments, the title kept and the body left out.
 #[test]
@@ -212,14 +218,16 @@ fn cli_commit_records_its_run_in_both_repos() {
     let since = [op_head(&fx.home, &work), op_head(&fx.home, &agent)];
 
     run_ok(fx.cmd().current_dir(&work).args([
+        "rung",
         "commit",
+        "--bookmark",
+        "topic",
         "-s",
         "b",
         "--title",
         "feat: hello",
         "--body",
         "Says hello.",
-        "--no-push",
     ]));
 
     let program = format!("vc-x1 {}", env!("CARGO_PKG_VERSION"));
@@ -234,7 +242,7 @@ fn cli_commit_records_its_run_in_both_repos() {
                 .unwrap_or_else(|| panic!("no args line: {attributes}")); // OK: the assertion
             assert!(line.starts_with(&program), "the program first: {line}");
             assert!(
-                line.ends_with(" commit -s b --title 'feat: hello' --no-push"),
+                line.ends_with(" rung commit --bookmark topic -s b --title 'feat: hello'"),
                 "the title kept, the body left out: {line}"
             );
             lines.push(line.to_string());

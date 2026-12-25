@@ -1325,10 +1325,7 @@ fn commit_edits(
         body: Some(body),
         advance: crate::commit::Advance::Line,
         push,
-        no_url_trailer: false,
         dry_run: false,
-        rev: None,
-        covers: None,
         allow_empty: false,
         same_version: true,
         land_follows: false,
@@ -1338,7 +1335,7 @@ fn commit_edits(
     crate::commit::commit(ctx, &cp).map_err(|e| {
         format!(
             "repo rename: renamed, but the edits' commit failed: {e}. They are in the working \
-             copy of {}, for `vc-x1 commit`",
+             copy of {}, for `vc-x1 rung commit`",
             plan.root_to.display()
         )
     })?;

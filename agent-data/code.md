@@ -111,6 +111,12 @@ command as a noun and its verbs, is the Todo **A command is a noun and its verbs
   - The text of a description is the exception. It is always `--title` and `--body`, required or
     not, in every command that takes one: `cycle plan start --title`. A positional says which thing
     the command acts on, and these are what it writes there.
+- A command does not guess. When it lacks the information to act, it refuses, suggests what to type,
+  and lets the user decide. A wrong guess is found late, after work is built on it.
+  - The suggestion is an option the user can paste, `--title "feat: one rung"` for one. When there
+    are several choices, the refusal lists them.
+  - When only one answer is possible, the command acts and says what it did. Asking then is as wrong
+    as guessing.
 - `--yes` and `--force` do different jobs, and a command uses each for its own job only:
   - `--yes` is for a command that asks a y/n question. It answers the question, so the command
     does not stop to ask.

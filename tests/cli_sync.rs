@@ -51,11 +51,11 @@ struct PeerPush {
 }
 
 /// Shared setup: `vc-x1 init` with local bare remotes, `vc-x1
-/// clone` trB then trA, a change on trA made by `commit -s w` and
+/// clone` trB then trA, a change on trA made by `rung commit` and
 /// published by `push -s w`.
 ///
 /// Push notes: `-s w` publishes the work half only, the agent half
-/// being out of scope; PATH carries the binary under test.
+/// being out of scope. PATH carries the binary under test.
 fn setup_peer_push(tag: &str) -> PeerPush {
     let fx = CliFixture::new(tag);
 
@@ -89,9 +89,14 @@ fn setup_peer_push(tag: &str) -> PeerPush {
 
     fs::write(tr_a.join("from-a.txt"), "from clone A\n").expect("write trA change");
     run_ok(fx.cmd().current_dir(&tr_a).env("PATH", test_path()).args([
+        "rung",
         "commit",
+        "--bookmark",
+        "topic",
+        "--land",
+        "main",
         "-s",
-        "w",
+        "b",
         "--title",
         "feat: from clone A",
         "--body",
@@ -137,7 +142,8 @@ fn assert_trb_synced(p: &PeerPush) {
 /// must end fully synced: main at trA's pushed head, `@`
 /// repositioned in both repos. Encodes the t1A/t1B transcript
 /// (2026-07-02) where the pre-0.67.0 check-mode default left `@-`
-/// on the pre-fetch tip; red until 0.67.0-2 made sync single-mode.
+/// on the pre-fetch tip. It was red until 0.67.0-2 made sync
+/// single-mode.
 #[test]
 fn cli_sync_both_moves_main_and_at_after_peer_push() {
     let p = setup_peer_push("sync-default-peer-push");

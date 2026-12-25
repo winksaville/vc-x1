@@ -22,27 +22,32 @@ use crate::jj::session::RepoSession;
 /// - `user_config`: the loaded user config
 ///   (`~/.config/vc-x1/config.toml` or its discovered equivalent).
 /// - `sessions`: the invocation's open `RepoSession`s, keyed by
-///   canonicalized repo path; access via `session`.
+///   canonicalized repo path. `session` reads it.
 /// - `stdin_is_tty`: whether a prompt has a person to ask, read
 ///   once here so a test states it rather than inheriting whatever
 ///   stdin `cargo test` was started with.
 ///
 /// The `--log` path lived here while the retired detach machinery
-/// (0.69.0-2) needed to forward it to its re-exec'd child; logging
+/// (0.69.0-2) needed to forward it to its re-exec'd child. Logging
 /// is now fully handled at CLI startup and the field is gone.
 pub struct Context {
     pub user_config: UserConfig,
     pub stdin_is_tty: bool,
+    /// The editor a test gives in place of the user's.
+    #[cfg(test)]
+    pub editor: Option<crate::editor::Editor>,
     sessions: HashMap<PathBuf, RepoSession>,
 }
 
 impl Context {
     /// Build a `Context` around an already-loaded config (tests use
-    /// this with `UserConfig::default()`); no sessions open yet.
+    /// this with `UserConfig::default()`), with no sessions open yet.
     pub fn new(user_config: UserConfig) -> Self {
         Self {
             user_config,
             stdin_is_tty: crate::common::is_stdin_tty(),
+            #[cfg(test)]
+            editor: None,
             sessions: HashMap::new(),
         }
     }
@@ -57,8 +62,8 @@ impl Context {
     ///
     /// - Keyed by the canonicalized path, so two spellings of the
     ///   same repo share one session.
-    /// - Reuse skips only the open (settings + workspace load);
-    ///   every verb still snapshots at the op-store head and runs
+    /// - Reuse skips only the open (settings + workspace load).
+    ///   Every verb still snapshots at the op-store head and runs
     ///   its own operation, so a cached session is as fresh as a
     ///   newly opened one.
     pub fn session(&mut self, repo: &Path) -> Result<&mut RepoSession, Box<dyn std::error::Error>> {

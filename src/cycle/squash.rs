@@ -331,8 +331,23 @@ fn plan_fold(
     }
     let opening = chids[0].clone();
     let rungs = chids[1..].to_vec();
-    let is_rung = |id: &str| rungs.iter().any(|r| r.starts_with(id) || id.starts_with(r));
     let agent = c.rung.agent.as_ref().map(|(a, _)| a.clone());
+    // The work @ is folded in too, so an agent commit that names it, made
+    // alone by `-s a`, is re-pointed as a rung's is.
+    let mut folded = rungs.clone();
+    if let Some(agent) = &agent {
+        let at = jj::chid_of(work, "@")?;
+        if !chids.contains(&at) {
+            let waiting = crate::pair::agents_naming(agent, &at)?;
+            named = crate::pair::with_more(&named, &waiting, &jj::chid_of(agent, "@")?);
+            folded.push(at);
+        }
+    }
+    let is_rung = |id: &str| {
+        folded
+            .iter()
+            .any(|r| r.starts_with(id) || id.starts_with(r))
+    };
     let mut repoints: Vec<(String, String)> = Vec::new();
     if let Some(agent) = &agent {
         for id in &named {
