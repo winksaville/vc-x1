@@ -286,6 +286,12 @@ fn bracketed(notes: &[String]) -> String {
     }
 }
 
+/// A line of the table, its columns padded, `end` following the title.
+fn line(stat: &str, chid: &str, ochid: &str, title: &str, end: &str) -> String {
+    let width = common::OCHID_WIDTH;
+    format!("{stat:<4} {chid:<12}  {ochid:<width$}  {title}{end}")
+}
+
 /// Scan one side's revision range against its other repo and print
 /// the table, returning how many commits have issues. A side with
 /// no other repo, a single-repo workspace, prints a notice and
@@ -337,7 +343,7 @@ fn validate_side(
     let mut work = 0;
     let wc = common::working_copy_id(&workspace, &repo);
 
-    let col_header = "STAT CHANGEID      TITLE";
+    let col_header = line("STAT", "CHANGEID", "OCHID", "TITLE", "");
     info!("{col_header}");
 
     for commit_id in &ids {
@@ -355,11 +361,16 @@ fn validate_side(
             first_line
         };
 
+        let ochids = common::ochid_column(desc);
+        let say = |stat: &str, end: &str| {
+            info!("{}", line(stat, change_short, &ochids, display_title, end));
+        };
+
         let current_ochid = common::extract_ochid(&commit);
 
         if current_ochid.is_none() && wc.as_ref() == Some(commit_id) {
             work += 1;
-            info!("@    {change_short}  {display_title}  [the working copy, no trailer yet]");
+            say("@", "  [the working copy, no trailer yet]");
             continue;
         }
 
@@ -419,35 +430,35 @@ fn validate_side(
         match status {
             CommitStatus::Ok(notes) => {
                 valid += 1;
-                info!("ok   {change_short}  {display_title}{}", bracketed(&notes));
+                say("ok", &bracketed(&notes));
             }
             CommitStatus::Lost => {
                 lost += 1;
-                info!("lost {change_short}  {display_title}");
+                say("lost", "");
             }
             CommitStatus::None_ => {
                 none += 1;
-                info!("none {change_short}  {display_title}");
+                say("none", "");
             }
             CommitStatus::NeedsFixed(summary) => {
                 issues_count += 1;
-                info!("err  {change_short}  {display_title}  [{summary}]");
+                say("err", &format!("  [{summary}]"));
             }
             CommitStatus::MissingWithMatch(ochid) => {
                 missing += 1;
-                info!("miss {change_short}  {display_title}  [match: {ochid}]");
+                say("miss", &format!("  [match: {ochid}]"));
             }
             CommitStatus::MissingNoTitle => {
                 missing += 1;
-                info!("miss {change_short}  {display_title}");
+                say("miss", "");
             }
             CommitStatus::MissingAmbiguous(n) => {
                 missing += 1;
-                info!("miss {change_short}  {display_title}  [{n} title matches, ambiguous]");
+                say("miss", &format!("  [{n} title matches, ambiguous]"));
             }
             CommitStatus::MissingNoMatch => {
                 missing += 1;
-                info!("miss {change_short}  {display_title}  [no matching title in other repo]");
+                say("miss", "  [no matching title in other repo]");
             }
         }
     }
@@ -625,6 +636,29 @@ mod tests {
 
         let agent_side = link_findings(&fx.bot, &desc, false).expect("checked");
         assert_eq!(agent_side.notes, Vec::<String>::new());
+    }
+
+    /// The columns line up, whatever a commit links to, and the link's
+    /// text is the one that `list` has.
+    #[test]
+    fn the_links_have_a_column() {
+        let two = "feat: x\n\nochid: qqqqqqqqqqqq\nochid: pppppppppppp\n";
+        let ochids = common::ochid_column(two);
+        assert_eq!(ochids, "pppppppppppp +1");
+        assert_eq!(common::ochid_column("feat: x\n"), "");
+        let lines = [
+            line("STAT", "CHANGEID", "OCHID", "TITLE", ""),
+            line("ok", "zzzzzzzzzzzz", &ochids, "feat: x", "  [note: n]"),
+            line("miss", "yyyyyyyyyyyy", "", "feat: y", ""),
+        ];
+        assert_eq!(
+            lines,
+            [
+                "STAT CHANGEID      OCHID                  TITLE",
+                "ok   zzzzzzzzzzzz  pppppppppppp +1        feat: x  [note: n]",
+                "miss yyyyyyyyyyyy                         feat: y",
+            ]
+        );
     }
 
     /// Every `ochid:` is checked, not only the last, and a wrong link is

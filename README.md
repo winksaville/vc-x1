@@ -1010,7 +1010,7 @@ directions, one table per side under its label. `-R` is optional and says where,
 the workspace, the cwd without it. `-s p` is refused, a plain repo having no other repo. The other
 repo is the workspace's other side, or `--other-repo` for one side. Reports status per commit:
 `ok` (valid ochid), `lost` (ochid: lost), `none` (ochid: none), `err` (issues found), or `miss`
-(no ochid trailer).
+(no ochid trailer). The `OCHID` column is `list`'s: the last commit linked to, and `+1` for one more.
 
 Every `ochid` on a commit is checked, in any form. An `orepo` is checked too, offline, from the two
 repos and what they know of their remotes, and one naming the wrong repo is an `err` that [`trailers
