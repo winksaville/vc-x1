@@ -183,9 +183,10 @@ pub enum CycleCommand {
         the work, and `cycle squash`. A cycle closed and not landed is\n\
         converted from an empty @ on its closing. An agent commit\n\
         main@origin reaches is rewritten only with --yes. It pushes\n\
-        nothing, the next push of a rewritten rung a forced one, and it ends\n\
-        naming the validate and install to run again, since the build was\n\
-        made from a change the squash folded away.")]
+        nothing, the next push of a rewritten rung a forced one. It names\n\
+        the validate and install to run again, since the build was made from\n\
+        a change the squash folded away, and its last line says how many\n\
+        commits are now one.")]
     Squash(SquashArgs),
 
     /// Publish what the cycle's state calls for

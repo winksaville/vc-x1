@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [feat: cycle squash reports, and asks for text (opening)](TODO.md#feat-cycle-squash-reports-and-asks-for-text-opening)
-- [feat: cycle squash ends with what it did](TODO.md#feat-cycle-squash-ends-with-what-it-did)
+- 0 (done) [feat: cycle squash reports, and asks for text (opening)](TODO.md#feat-cycle-squash-reports-and-asks-for-text-opening)
+- 1 (current) [feat: cycle squash ends with what it did](TODO.md#feat-cycle-squash-ends-with-what-it-did)
 - [feat: cycle squash asks for its text](TODO.md#feat-cycle-squash-asks-for-its-text)
 - [feat: cycle squash reports, and asks for text (closing)](TODO.md#feat-cycle-squash-reports-and-asks-for-text-closing)
 

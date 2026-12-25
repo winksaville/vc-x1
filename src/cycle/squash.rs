@@ -47,8 +47,16 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
     let bookmark = cycle_bookmark(r, label)?;
     let branch = marks::revset(&bookmark);
     let cids = jj::cids_of(work, &branch)?;
+    let cycle = record::cycle_title(&todo).map_err(|e| format!("{label}: {e}"))?;
     if cids.len() <= 1 {
-        return close(ctx, c, label);
+        // A plan that is the work @ is no commit yet.
+        let made = match marks::plan_is_work(work, &bookmark)? {
+            true => 0,
+            false => cids.len(),
+        };
+        close(ctx, c, label)?;
+        info!("{label}: {}", outcome(made, &cycle, r.dry_run));
+        return Ok(());
     }
     if c.rung.body.is_none() && !c.default_body {
         return Err(format!(
@@ -57,7 +65,6 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
         )
         .into());
     }
-    let cycle = record::cycle_title(&todo).map_err(|e| format!("{label}: {e}"))?;
     let ends = record::bookends(&todo).map_err(|e| format!("{label}: {e}"))?;
     refuse_not_opening(work, &cids, &ends.opening, label)?;
     if !jj::local_bookmarks_at(work, "@ | @-")?.contains(&bookmark) {
@@ -91,6 +98,7 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
     plan.say(label, r.dry_run);
     if r.dry_run {
         info!("{label}: [dry-run] then fold the work @ into it as '{cycle}', the record closed");
+        info!("{label}: {}", outcome(cids.len(), &cycle, true));
         return Ok(());
     }
     // A rung committed for review stays `(current)` until `rung next`,
@@ -118,7 +126,24 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
     };
     plan.make(ctx, work, label, |ctx| close(ctx, &one, label))?;
     rebuild(work, label);
-    after(ctx, c, bookmark, plan.agent)
+    after(ctx, c, bookmark, plan.agent)?;
+    info!("{label}: {}", outcome(cids.len(), &cycle, false));
+    Ok(())
+}
+
+/// What the squash did, its last line: the `made` commits that were on the
+/// branch are the one commit `title`. With none or the opening alone, the
+/// work `@` is what went into it.
+fn outcome(made: usize, title: &str, dry_run: bool) -> String {
+    let (was, one, many) = match dry_run {
+        true => ("[dry-run] ", "would be", "would be"),
+        false => ("", "is now", "are now"),
+    };
+    match made {
+        0 => format!("{was}the work @ {one} 1 commit, '{title}'"),
+        1 => format!("{was}the opening and the work @ {many} 1 commit, '{title}'"),
+        n => format!("{was}{n} commits {many} 1, '{title}'"),
+    }
 }
 
 /// Convert the cycle `## Closed` holds, closed and not landed, to one
@@ -231,6 +256,7 @@ fn convert(
             "{label}: [dry-run] then the record made a single-step's, without `#### Rungs`, the \
              ladder one rung, and the opening finalized as '{cycle}'"
         );
+        info!("{label}: {}", outcome(cids.len(), cycle, true));
         return Ok(());
     }
     let opening = plan.opening.clone();
@@ -249,7 +275,9 @@ fn convert(
         crate::commit::finalize(ctx, work, pair.as_ref(), cycle, &body, false)
     })?;
     rebuild(work, label);
-    after(ctx, c, bookmark, plan.agent)
+    after(ctx, c, bookmark, plan.agent)?;
+    info!("{label}: {}", outcome(cids.len(), cycle, false));
+    Ok(())
 }
 
 /// Refuse a branch whose first commit is not the cycle's opening, the
@@ -516,5 +544,28 @@ fn after(
             },
         ),
         None => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The last line counts the commits, and names the work `@` when it is
+    /// what went into the one commit.
+    #[test]
+    fn the_outcome_is_said_in_a_line() {
+        let said = |n, dry| outcome(n, "feat: y", dry);
+        assert_eq!(said(3, false), "3 commits are now 1, 'feat: y'");
+        assert_eq!(said(3, true), "[dry-run] 3 commits would be 1, 'feat: y'");
+        assert_eq!(
+            said(1, false),
+            "the opening and the work @ are now 1 commit, 'feat: y'"
+        );
+        assert_eq!(said(0, false), "the work @ is now 1 commit, 'feat: y'");
+        assert_eq!(
+            said(0, true),
+            "[dry-run] the work @ would be 1 commit, 'feat: y'"
+        );
     }
 }
