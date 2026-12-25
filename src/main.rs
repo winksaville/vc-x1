@@ -553,16 +553,23 @@ pub(crate) enum Commands {
         Reported: a conflicted result.")]
     Merge(merge::MergeArgs),
 
-    /// Make, move, rename, or delete a bookmark, a verb per subcommand
-    #[command(long_about = "\
+    /// List, make, move, rename, or delete a bookmark, a verb each (alias bookmarks)
+    #[command(
+        alias = "bookmarks",
+        long_about = "\
         A bookmark's verbs, each a subcommand and each value a positional:\n\
-        `create NAME [REV]` makes one, `move NAME TARGET` points one at\n\
-        another commit, `rename OLD NEW` gives one a new name, and `delete\n\
-        NAME` removes one. Each is local, and `--push` on `rename` and\n\
-        `delete` reaches `origin` too.\n\n\
+        `list [PATTERN]` shows them, `create NAME [REV]` makes one, `move\n\
+        NAME TARGET` points one at another commit, `rename OLD NEW` gives one\n\
+        a new name, and `delete NAME` removes one. Each is local, and\n\
+        `--push` on `rename` and `delete` reaches `origin` too.\n\n\
         -s is optional, `w` in either side of a dual workspace, the work\n\
         repo being where a cycle's bookmarks live, and `p` elsewhere, -R\n\
-        naming the repo. A move or rename in the agent repo takes --yes.")]
+        naming the repo. `list` only reads, and defaults to `b`. A move or\n\
+        rename in the agent repo takes --yes.",
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#bookmark\n\
+             Bookmarks in jj: https://docs.jj-vcs.dev/latest/bookmarks/")
+    )]
     Bookmark(bookmark::BookmarkArgs),
 
     /// Run a cycle's stages: plan, ladder, status, close, squash, land, ff, and push

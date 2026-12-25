@@ -49,6 +49,7 @@ use std::path::{Path, PathBuf};
 use clap::Args;
 use log::{debug, info};
 
+use crate::bookmark::standing::{Standing, standing};
 use crate::common::{ForcedPush, prompt};
 use crate::context::Context;
 use crate::cycle::marks;
@@ -231,52 +232,6 @@ pub(crate) struct PushOpts<'a> {
     /// The command suggested when a push is refused because it is not
     /// append-only and so must be forced.
     pub suggest_forced_push: Option<&'a str>,
-}
-
-/// Where a bookmark stands against `origin`'s, which says what its push
-/// does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Standing {
-    /// `origin` has no such bookmark: the push makes it there.
-    New,
-    /// Both on one commit: nothing to send.
-    UpToDate,
-    /// `origin`'s is an ancestor: the push moves it forward.
-    Ahead,
-    /// An ancestor of `origin`'s: the push moves it back, dropping the
-    /// count of commits from it, and is forced.
-    Behind(usize),
-    /// Neither is the other's ancestor: the push drops the count of
-    /// commits only `origin`'s holds, and is forced.
-    Diverged(usize),
-}
-
-impl Standing {
-    /// The push is no forward move, so it is forced.
-    fn forced(self) -> bool {
-        matches!(self, Standing::Behind(_) | Standing::Diverged(_))
-    }
-}
-
-/// Where `rev`, the commit `name` is on or is to be put on, stands
-/// against `name@origin`.
-fn standing(repo: &Path, name: &str, rev: &str) -> Result<Standing, Box<dyn std::error::Error>> {
-    let remote = format!("{name}@origin");
-    if !jj::rev_exists(repo, &remote)? {
-        return Ok(Standing::New);
-    }
-    if jj::cid_of(repo, rev)? == jj::cid_of(repo, &remote)? {
-        return Ok(Standing::UpToDate);
-    }
-    if jj::matches(repo, &format!("{remote}::({rev})"))? {
-        return Ok(Standing::Ahead);
-    }
-    let dropped = jj::cids_of(repo, &format!("::{remote} ~ ::({rev})"))?.len();
-    Ok(if jj::matches(repo, &format!("({rev}) & ::{remote}"))? {
-        Standing::Behind(dropped)
-    } else {
-        Standing::Diverged(dropped)
-    })
 }
 
 /// `n` commits, for a line.
@@ -773,7 +728,7 @@ fn send_one(
             info!("{cmd}: {dry}push '{name}' to origin, new there, from {at}");
             Force::Refuse
         }
-        Standing::Ahead => {
+        Standing::Ahead(_) => {
             info!("{cmd}: {dry}push '{name}' to origin from {at}");
             Force::Refuse
         }
@@ -1232,7 +1187,7 @@ fn offer(repos: &[PathBuf]) -> Result<Vec<Item>, Box<dyn std::error::Error>> {
             };
             match standing(repo, &name, &name)? {
                 Standing::UpToDate => continue,
-                Standing::Ahead if jj::has_tracked_remote(repo, &name, "origin")? => {
+                Standing::Ahead(_) if jj::has_tracked_remote(repo, &name, "origin")? => {
                     info!(
                         "push:   '{name}' is ahead of origin by {}",
                         commits(ahead()?)
@@ -1262,7 +1217,7 @@ fn offer(repos: &[PathBuf]) -> Result<Vec<Item>, Box<dyn std::error::Error>> {
                      copy, {} to send: name it with `-b {name}`",
                     commits(ahead()?)
                 ),
-                Standing::Ahead => {
+                Standing::Ahead(_) => {
                     info!("push:   not offered: '{name}' is not tracked: name it with `-b {name}`")
                 }
                 Standing::Behind(n) => info!(

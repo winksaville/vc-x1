@@ -1,11 +1,12 @@
 //! `vc-x1 bookmark`: a bookmark's verbs, a noun and its verbs as
-//! `repo`, `cycle`, and `rung` are, each value a positional. `create`
-//! makes one, `move` points one at another commit, `rename` gives one a
+//! `repo`, `cycle`, and `rung` are, each value a positional. `list`
+//! shows them, `create` makes one, `move` points one at another commit, `rename` gives one a
 //! new name, and `delete` removes one.
 //!
 //! - The scope defaults to `w` in either side of a dual workspace, the
 //!   work repo being where a cycle's bookmarks live, the agent repo
-//!   needing none, and to `p` elsewhere, `-R` naming the repo.
+//!   needing none, and to `p` elsewhere, `-R` naming the repo. `list`
+//!   only reads, so it defaults to `b`, and it needs no `-R`.
 //! - A verb that moves or renames a bookmark in the agent repo takes
 //!   `--yes`, since its `main` is otherwise push's agent half's to set.
 //! - Each is local, and only `--push`, on `rename` and `delete`,
@@ -15,8 +16,10 @@
 
 pub mod create;
 pub mod delete;
+pub mod list;
 pub mod mv;
 pub mod rename;
+pub(crate) mod standing;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -51,7 +54,10 @@ pub enum BookmarkCommand {
         -s is optional: `w` the work repo, its default in a dual workspace,\n\
         `a` the agent repo, `b` both, the target resolved in each and every\n\
         repo checked before any is made, and `p` the repo -R names, as it\n\
-        is.")]
+        is.",
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#bookmark\n\
+             Bookmarks in jj: https://docs.jj-vcs.dev/latest/bookmarks/"))]
     Create(create::CreateArgs),
     /// Delete a bookmark locally, and on origin with --push
     #[command(long_about = "\
@@ -63,8 +69,47 @@ pub enum BookmarkCommand {
         the job, and a bookmark whose local is gone has its remote deleted\n\
         alone. The commits stay, and the commit it was at is printed.\n\n\
         -s is optional: `w` the work repo, its default in a dual workspace,\n\
-        `a` the agent repo, `b` both, and `p` the repo -R names, as it is.")]
+        `a` the agent repo, `b` both, and `p` the repo -R names, as it is.",
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#bookmark\n\
+             Bookmarks in jj: https://docs.jj-vcs.dev/latest/bookmarks/"))]
     Delete(delete::DeleteArgs),
+    /// List bookmarks: each one's state against origin, and its role in a cycle
+    #[command(long_about = "\
+        List the local bookmarks, one a line: its name, the commit it is on,\n\
+        its state against `origin` as last fetched or pushed, its role in a\n\
+        cycle, and the commit's title. Nothing is changed.\n\n\
+        \x20 vc-x1 bookmark list             # every bookmark, in both repos\n\
+        \x20 vc-x1 bookmark list 'feat-*'    # those that match a glob\n\n\
+        An example, of the work repo with a cycle in progress:\n\n\
+        \x20 NAME            CHANGEID      STATE    ROLE             TITLE\n\
+        \x20 feat-x          zpwlmtuxyzlr  ahead 2  current cycle    feat: add x\n\
+        \x20 feat-x.opening  xostmlkwsoxm  synced   current opening  feat: x (opening)\n\
+        \x20 main            orxropqwzuzx  synced   trunk            feat: w (closing)\n\
+        \x20 wip-y           wxymzymrxwwt  new                       wip: y, set aside\n\n\
+        STATE, here against `origin`:\n\n\
+        \x20 - `new`: `origin` does not have it, and a push makes it there\n\
+        \x20 - `synced`: a push sends nothing\n\
+        \x20 - `ahead N`: a push adds N commits\n\
+        \x20 - `behind N`: a push is forced, and drops N commits from `origin`\n\
+        \x20 - `diverged N`: a push is forced, and drops N commits that only\n\
+        \x20   `origin` has\n\
+        \x20 - `conflicted`: the bookmark is on several commits at once, and is\n\
+        \x20   not pushed until `bookmark move --allow-backwards` puts it on one\n\
+        \x20 - `origin only`: it is not here. --all lists these, as NAME@origin,\n\
+        \x20   and `bookmark delete NAME --push` deletes one there.\n\n\
+        ROLE, empty for most:\n\n\
+        \x20 - `cycle` and `opening`: a cycle's two bookmarks, on its last\n\
+        \x20   commit and on its opening. `current` before it marks those of the\n\
+        \x20   cycle that the work @ is in.\n\
+        \x20 - `trunk`: the one `origin`'s main line is on, jj's `trunk()`\n\n\
+        -s is optional: `b` both repos, its default in a dual workspace, `w`\n\
+        the work repo, `a` the agent repo, and `p` a plain repo, the one -R\n\
+        names or the current directory is in.",
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#bookmark\n\
+             Bookmarks in jj: https://docs.jj-vcs.dev/latest/bookmarks/"))]
+    List(list::ListArgs),
     /// Point an existing bookmark at one commit, locally
     #[command(long_about = "\
         Point one existing local bookmark at one commit, `jj bookmark set\n\
@@ -79,7 +124,10 @@ pub enum BookmarkCommand {
         `a` the agent repo or `b` both with --yes, the same name in each and\n\
         the target resolved in each, every repo checked before any moves.\n\
         `p` takes the repo from -R, required, as it is, with no workspace\n\
-        checks, so careful use is yours.")]
+        checks, so careful use is yours.",
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#bookmark\n\
+             Bookmarks in jj: https://docs.jj-vcs.dev/latest/bookmarks/"))]
     Move(mv::MoveArgs),
     /// Give a bookmark a new name, locally, and on origin with --push
     #[command(long_about = "\
@@ -92,7 +140,10 @@ pub enum BookmarkCommand {
         its own approval.\n\n\
         -s is optional: `w` the work repo, its default in a dual workspace,\n\
         `a` the agent repo or `b` both with --yes, every repo checked before\n\
-        any is renamed, and `p` the repo -R names, as it is.")]
+        any is renamed, and `p` the repo -R names, as it is.",
+        after_help = concat!(
+            "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#bookmark\n\
+             Bookmarks in jj: https://docs.jj-vcs.dev/latest/bookmarks/"))]
     Rename(rename::RenameArgs),
 }
 
@@ -102,6 +153,7 @@ impl BookmarkArgs {
         match &self.command {
             BookmarkCommand::Create(args) => args.dispatch(ctx),
             BookmarkCommand::Delete(args) => args.dispatch(ctx),
+            BookmarkCommand::List(args) => args.dispatch(ctx),
             BookmarkCommand::Move(args) => args.dispatch(ctx),
             BookmarkCommand::Rename(args) => args.dispatch(ctx),
         }
