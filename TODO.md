@@ -25,7 +25,65 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### feat: cycle squash reports, and asks for text
+
+#### Problem
+
+`cycle close --squash` prints what it did first, and a dozen lines follow, so a user missed it and
+was surprised by the result. With no `--body` it is refused, where `rung commit` asks in the editor.
+
+#### Solution
+
+`cycle close --squash` and `cycle squash`, which are the one squash, change in two ways:
+
+- The last line says what was done: `3 commits are now 1, 'feat: y'`. A dry run ends with
+  `3 commits would be 1, 'feat: y'`.
+- With no `--body` and no `--default-body` the editor opens. It offers the bodies of the rungs, each
+  under its title when there are several.
+
+#### Acceptance check
+
+- By hand in a test workspace, for a ladder, a closed trapezoid, a cycle of one commit, and a one-off:
+  - The last line of the output says how many commits became one, and its title.
+  - With no `--body` the editor has the rungs' bodies, and the text saved is the commit's.
+- A text that is emptied changes nothing in either repo.
+- `cargo xtask validate full` and `cargo xtask rehearse` pass.
+
+#### Deliberation
+
+- A text saved as it was offered makes the squash, as `rung commit` makes its commit. The rungs'
+  bodies may be just what the user wants. An emptied text changes nothing.
+- The title is the cycle's, so one changed in the editor is refused and the text is kept.
+  `rung describe` renames the cycle.
+- The default sentence of the opening and of the closing is not offered. It says nothing of the work.
+- What refuses the squash whatever its text is refuses before the editor opens.
+- With no terminal, and in a dry run, a squash with no text is refused as it was.
+- This cycle is local, by the user's word. Nothing is pushed until the Land, and it is not closed
+  until the user says so.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: cycle squash reports, and asks for text (opening)
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### feat: cycle squash ends with what it did
+
+The line comes last, after the Land or the push that the squash may run. It counts the commits that
+were on the branch, a closing already made among them. With no commit, or the opening alone, it says
+that the work `@` is in the one commit.
+
+##### feat: cycle squash asks for its text
+
+A squash with no text opens the editor, by the helper that the other commands use. The checks of a
+closing move to a function of their own, so that they can run before the editor opens.
+
+##### feat: cycle squash reports, and asks for text (closing)
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -88,16 +146,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### feat: cycle squash says what it did and asks for its text
-
-`cycle close --squash` prints what it did first, and a dozen lines follow, so a user missed it and
-was surprised by the result. With no `--body` it is refused, where `rung commit` asks in the editor.
-
-- `cycle close --squash` and `cycle squash` end with a line such as
-  `3 commits are now 1, 'feat: y'`.
-- With no `--body` they open the editor and offer the rungs' bodies. `Editor::for_command` and `ask`
-  in `src/editor.rs` do that for the other commands.
 
 ### fix: a rung heading with four # is caught
 
@@ -5237,74 +5285,6 @@ its own directory) are separate traversals over the same three values today, and
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### feat: CHID and OCHID columns match
-
-#### Problem
-
-`check desc` prints each commit's change id and title, and not the links it checked, so a user runs
-`list` beside it to see them. And the headings `CHANGEID` and `OCHID` do not show that both columns
-hold change ids.
-
-#### Solution
-
-`check desc` prints the `OCHID` column that `list` does, between `CHANGEID` and `TITLE`.
-
-- The last link is shown, and `+1` says that there is one more. A commit with no link has a blank.
-- One piece of code makes the column's text for both commands, so they cannot differ. They share its
-  width too.
-- What is checked, the notes, and the counts are as they were.
-- The column beside it is `CHID`, where it was `CHANGEID`, in every command that prints one.
-
-#### Acceptance check
-
-- By hand in a test workspace with a 1:1 pair and a 2:2, `check desc -s b` and `list -s b` show the
-  same `OCHID` for each commit.
-- No command prints `CHANGEID`, and no help or doc shows it but the records of past work.
-- `cargo xtask validate full` and `cargo xtask rehearse` pass.
-
-#### Deliberation
-
-- `check desc` has no option for the column's width. `list` has `-w`, and nobody has asked for it
-  here.
-- This cycle is local, by the user's word. Nothing is pushed until the Land.
-- By the user's word its rung is committed and the cycle stays open, so that it can still be changed.
-  It is not closed until the user says so.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: CHID and OCHID columns match (opening)
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### feat: check desc prints what each commit links to
-
-The column, as the solution has it. The code that `list` had for its text moves to a function that
-both commands call.
-
-##### feat: the column is CHID beside OCHID
-
-`CHANGEID` and `OCHID` name the same kind of thing, and the names do not show it. The heading is
-`CHID` now, in `list`, `check desc`, and `bookmark list`. It is vc-x1's own word already, in
-`vc-x1 chid` and in the `ochid:` trailer.
-
-- Sentences keep "change id", which is jj's term and what a reader finds in jj's docs.
-- The help of `list` and of `check desc` says what `CHID` and `OCHID` are.
-
-##### feat: CHID and OCHID columns match (closing)
-
-The cycle's last commit: this record finished, and the version.
-
-- The acceptance check passed, on the build of **feat: the column is CHID beside OCHID**:
-  - In a test workspace with a 1:1 pair and a 2:2, `check desc` and `list` show the same `OCHID` for
-    each commit, on both sides.
-  - The search for `CHANGEID` finds it only in this record and those of past work.
-  - `validate full` and the rehearsal passed, the rehearsal with 194 checks.
-- The cycle was **feat: check desc shows the OCHID column** until its closing. The title follows what
-  the second rung added.
 
 # References
 
