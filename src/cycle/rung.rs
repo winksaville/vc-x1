@@ -90,7 +90,7 @@ pub enum RungCommand {
         \x20 - the work @ holds the text of another rung",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
-             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
+             Recipes: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#recipes"),
     )]
     Next(NextArgs),
 
@@ -104,7 +104,7 @@ pub enum RungCommand {
         rung not done.",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
-             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
+             Recipes: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#recipes"),
     )]
     Stop(Where),
 
@@ -162,7 +162,7 @@ pub enum RungCommand {
         The closing is made by `cycle close`.",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
-             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
+             Recipes: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#recipes"),
     )]
     Commit(CommitArgs),
 
@@ -192,7 +192,7 @@ pub enum RungCommand {
         \x20   published. --bookmark names your own draft.",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
-             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
+             Recipes: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#recipes"),
     )]
     Link(LinkArgs),
 
@@ -221,7 +221,7 @@ pub enum RungCommand {
         `w` the work half alone, `p` a plain repo.",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
-             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
+             Recipes: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#recipes"),
     )]
     Squash(SquashArgs),
 
@@ -286,7 +286,7 @@ pub enum RungCommand {
         \x20 - a change that changes nothing",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
-             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"),
+             Recipes: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#recipes"),
     )]
     Describe(DescribeArgs),
 }

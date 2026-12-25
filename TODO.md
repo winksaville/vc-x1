@@ -54,7 +54,7 @@ was surprised by the result. With no `--body` it is refused, where `rung commit`
 - A text saved as it was offered makes the squash, as `rung commit` makes its commit. The rungs'
   bodies may be just what the user wants. An emptied text changes nothing.
 - The title is the cycle's, so one changed in the editor is refused and the text is kept.
-  `rung describe` renames the cycle.
+  `rung describe` renames a cycle that is in progress.
 - The default sentence of the opening and of the closing is not offered. It says nothing of the work.
 - What refuses the squash whatever its text is refuses before the editor opens.
 - With no terminal, and in a dry run, a squash with no text is refused as it was.
@@ -80,6 +80,15 @@ that the work `@` is in the one commit.
 
 A squash with no text opens the editor, by the helper that the other commands use. The checks of a
 closing move to a function of their own, so that they can run before the editor opens.
+
+- A closed cycle asks too, and its closing's default sentence is not offered.
+- A one-off whose work `@` has a body the user wrote uses that body, as it did, and does not ask.
+- The pointer to the record is added to a text written in the editor. A `--body` is still used as it
+  is given.
+- The help of `cycle squash` was one long paragraph. It is short lists now, with examples first.
+- The help of each `cycle` command ends with links to the README and to the recipes.
+- The help of `vc-x1`, `cycle`, and `rung` linked to a README heading that an earlier cleanup had
+  removed. The links go to headings that are there, and a test reads every link of every help.
 
 ##### feat: cycle squash reports, and asks for text (closing)
 
@@ -185,6 +194,15 @@ or a file too, where a script reads them as text.
 - `list` marks that commit with `@` already, so its bold goes.
 - `desc` has no mark, so it gets the `@` that `show` has.
 - The header between two repos, in `src/common.rs`, is bold too, and is looked at with them.
+
+### docs: each cycle help is in short lists
+
+The help of `cycle plan start`, `cycle land`, `cycle ff`, and `cycle push` is one long paragraph
+each, and that of `cycle close` and `cycle ladder` is mostly so. A user looks for one fact and has
+to read it all.
+
+- Each is written as that of `cycle squash` is: what it does in a sentence, examples, and then short
+  lists, what is refused among them.
 
 ### feat: cycle close takes any shape and can change it
 
