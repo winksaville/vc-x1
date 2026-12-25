@@ -1,11 +1,12 @@
 //! `vc-x1 bookmark`: a bookmark's verbs, a noun and its verbs as
-//! `repo`, `cycle`, and `rung` are, each value a positional. `create`
-//! makes one, `move` points one at another commit, `rename` gives one a
+//! `repo`, `cycle`, and `rung` are, each value a positional. `list`
+//! shows them, `create` makes one, `move` points one at another commit, `rename` gives one a
 //! new name, and `delete` removes one.
 //!
 //! - The scope defaults to `w` in either side of a dual workspace, the
 //!   work repo being where a cycle's bookmarks live, the agent repo
-//!   needing none, and to `p` elsewhere, `-R` naming the repo.
+//!   needing none, and to `p` elsewhere, `-R` naming the repo. `list`
+//!   only reads, so it defaults to `b`, and it needs no `-R`.
 //! - A verb that moves or renames a bookmark in the agent repo takes
 //!   `--yes`, since its `main` is otherwise push's agent half's to set.
 //! - Each is local, and only `--push`, on `rename` and `delete`,
@@ -15,6 +16,7 @@
 
 pub mod create;
 pub mod delete;
+pub mod list;
 pub mod mv;
 pub mod rename;
 pub(crate) mod standing;
@@ -66,6 +68,34 @@ pub enum BookmarkCommand {
         -s is optional: `w` the work repo, its default in a dual workspace,\n\
         `a` the agent repo, `b` both, and `p` the repo -R names, as it is.")]
     Delete(delete::DeleteArgs),
+    /// List bookmarks: where each stands against origin, and its role in a cycle
+    #[command(long_about = "\
+        List the local bookmarks, one a line: its name, the commit it is on,\n\
+        where it stands against `origin`, its role in a cycle, and the\n\
+        commit's title. Nothing is changed.\n\n\
+        \x20 vc-x1 bookmark list             # every bookmark, in both repos\n\
+        \x20 vc-x1 bookmark list 'feat-*'    # those that match a glob\n\n\
+        ORIGIN says what a push of the bookmark would do. It is `origin` as\n\
+        last fetched or pushed, and `sync --dry-run` asks `origin` itself:\n\n\
+        \x20 - `new`: `origin` does not have it, and gets it\n\
+        \x20 - `same`: nothing\n\
+        \x20 - `ahead N`: add N commits\n\
+        \x20 - `behind N`: drop N commits from `origin`, a forced push\n\
+        \x20 - `diverged N`: drop N commits that only `origin` has, and add\n\
+        \x20   others, a forced push\n\
+        \x20 - `conflicted`: the bookmark is on several commits at once, and is\n\
+        \x20   not pushed until `bookmark move --allow-backwards` puts it on one\n\
+        \x20 - `alone`: only `origin` has it. --all lists these, as NAME@origin,\n\
+        \x20   and `bookmark delete NAME --push` deletes one there.\n\n\
+        ROLE is empty, or one of these:\n\n\
+        \x20 - `cycle` and `opening`: a cycle's two bookmarks, on its last\n\
+        \x20   commit and on its opening. `current` before it marks those of the\n\
+        \x20   cycle that the work @ is in.\n\
+        \x20 - `trunk`: the one `origin`'s main line is on, jj's `trunk()`\n\n\
+        -s is optional: `b` both repos, its default in a dual workspace, `w`\n\
+        the work repo, `a` the agent repo, and `p` a plain repo, the one -R\n\
+        names or the current directory is in.")]
+    List(list::ListArgs),
     /// Point an existing bookmark at one commit, locally
     #[command(long_about = "\
         Point one existing local bookmark at one commit, `jj bookmark set\n\
@@ -103,6 +133,7 @@ impl BookmarkArgs {
         match &self.command {
             BookmarkCommand::Create(args) => args.dispatch(ctx),
             BookmarkCommand::Delete(args) => args.dispatch(ctx),
+            BookmarkCommand::List(args) => args.dispatch(ctx),
             BookmarkCommand::Move(args) => args.dispatch(ctx),
             BookmarkCommand::Rename(args) => args.dispatch(ctx),
         }

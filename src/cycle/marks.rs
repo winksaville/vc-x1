@@ -81,7 +81,7 @@ pub(crate) fn others_at(
 }
 
 /// The CBMs of `work`'s pairs, each a bookmark whose OBM is there too.
-fn cbms(work: &Path) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+pub(crate) fn cbms(work: &Path) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let all = jj::local_bookmarks_at(work, "bookmarks()")?;
     Ok(all
         .iter()

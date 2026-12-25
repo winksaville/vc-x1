@@ -94,7 +94,12 @@ answer. The code moves to a file that both use, and it counts the commits that a
 
 ##### feat: bookmark list lists each bookmark
 
-The command, as the solution has it, with its help and its section in the README.
+`bookmark` has no verb to read with. This is the command as the solution has it, with its help and
+its section in the README.
+
+- A bookmark on several commits at once is listed as `conflicted`, so one bad bookmark does not stop
+  the list. `bookmark move --allow-backwards` puts it on one commit.
+- One on `origin` alone is `alone` in the `ORIGIN` column, its name as `NAME@origin`.
 
 ##### feat: bookmarks is taken for bookmark
 

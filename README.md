@@ -2546,14 +2546,16 @@ rung, is the no-fast-forward shape a closing is, so it is neither refused nor re
 
 ### bookmark
 
-A bookmark's verbs, each a subcommand and each value a positional: `create`, `move`, `rename`, and
-`delete`. `-s` is `w` by default in either side of a dual workspace, the work repo being where a
+A bookmark's verbs, each a subcommand and each value a positional: `list`, `create`, `move`,
+`rename`, and `delete`. `list` only reads, and shows both repos by default. For the others `-s` is `w` by default in either side of a dual workspace, the work repo being where a
 cycle's bookmarks live and the agent repo needing none, and `p` elsewhere. `-s p` takes the repo
 from `-R`, required, as it is, with none of the workspace's checks, so it acts in either side of a
 dual workspace or in any jj repo, and careful use is yours. Each verb is local, and only `--push`,
 on `rename` and `delete`, reaches `origin`.
 
 ```bash
+vc-x1 bookmark list                           # each bookmark, in both repos
+vc-x1 bookmark list 'feat-*' -s w             # the work repo's that match
 vc-x1 bookmark create feature                 # a new bookmark at @
 vc-x1 bookmark create feature @-              # at @-, a revset of exactly one commit
 vc-x1 bookmark move feature @-                # forward to the last commit
@@ -2568,6 +2570,9 @@ vc-x1 bookmark delete feat-a-cycle --push     # and on origin
 vc-x1 bookmark delete old -s p -R ../other --dry-run  # print, delete nothing
 ```
 
+- `list [PATTERN]` shows where each bookmark stands against `origin`, so what a push of it would do,
+  and what it is to a cycle. `--help` says what each word means. `--all` adds the bookmarks that are
+  on `origin` alone.
 - `create NAME [REV]` makes a new local bookmark at REV, `@` by default, as `jj bookmark create`
   does, and also one deleted locally that `origin` still tracks, which `jj bookmark create` refuses.
   A name in use is refused, `move` being for that. Nothing is pushed.
