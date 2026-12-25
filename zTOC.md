@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [fix: rung headings, hints, and bold codes (opening)](TODO.md#fix-rung-headings-hints-and-bold-codes-opening)
-- [fix: a rung heading with four # is caught](TODO.md#fix-a-rung-heading-with-four--is-caught)
+- 0 (done) [fix: rung headings, hints, and bold codes (opening)](TODO.md#fix-rung-headings-hints-and-bold-codes-opening)
+- 1 (current) [fix: a rung heading with four # is caught](TODO.md#fix-a-rung-heading-with-four--is-caught)
 - [refactor: the logger prints what it is given](TODO.md#refactor-the-logger-prints-what-it-is-given)
 - [fix: list and desc print no bold codes](TODO.md#fix-list-and-desc-print-no-bold-codes)
 - [fix: rung headings, hints, and bold codes (closing)](TODO.md#fix-rung-headings-hints-and-bold-codes-closing)

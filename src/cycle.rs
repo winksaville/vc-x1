@@ -1684,13 +1684,10 @@ fn ladder(r: &Running) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// What is wrong with `title` as a cycle title, a line each: one that
-/// is no Conventional Commit, `<type>: <desc>` or `<type>(<scope>):
-/// <desc>`, and one over 50 characters, the bookends then longer still.
-/// Empty when it is right.
-pub(crate) fn title_problems(title: &str) -> Vec<String> {
-    let mut problems = Vec::new();
-    let conventional = title.split_once(": ").is_some_and(|(kind, desc)| {
+/// Whether `title` is a Conventional Commit, `<type>: <desc>` or
+/// `<type>(<scope>): <desc>`.
+pub(crate) fn is_conventional(title: &str) -> bool {
+    title.split_once(": ").is_some_and(|(kind, desc)| {
         let kind = kind.strip_suffix('!').unwrap_or(kind);
         let (kind, scope) = match kind.split_once('(') {
             Some((k, rest)) => (k, rest.strip_suffix(')')),
@@ -1700,8 +1697,16 @@ pub(crate) fn title_problems(title: &str) -> Vec<String> {
             && kind.chars().all(|c| c.is_ascii_lowercase())
             && scope.is_some_and(|s| !s.is_empty())
             && !desc.trim().is_empty()
-    });
-    if !conventional {
+    })
+}
+
+/// What is wrong with `title` as a cycle title, a line each: one that
+/// is no Conventional Commit, `<type>: <desc>` or `<type>(<scope>):
+/// <desc>`, and one over 50 characters, the bookends then longer still.
+/// Empty when it is right.
+pub(crate) fn title_problems(title: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    if !is_conventional(title) {
         problems.push(format!(
             "'{title}' is no Conventional Commit, `<type>: <desc>`, `feat: x` for one"
         ));

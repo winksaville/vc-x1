@@ -233,13 +233,8 @@ pub(crate) fn without_closed_rungs(text: &str) -> String {
     let Some((from, _)) = lines.next() else {
         return text.to_string();
     };
-    let above = |l: &str| {
-        ["# ", "## ", "### ", "#### "]
-            .iter()
-            .any(|h| l.starts_with(h))
-    };
     let to = lines
-        .find(|(_, l)| above(l))
+        .find(|(_, l)| ends_rungs(l))
         .map_or(body.len(), |(at, _)| at);
     let kept = format!("{}{}", body[..from].trim_end(), "\n\n");
     let tail = &body[to..];
@@ -298,10 +293,53 @@ pub(crate) fn closed_title(text: &str) -> Option<String> {
 
 /// The rung titles of the cycle in progress, in their order: the
 /// `##### ` headings under its `#### Rungs`, to the next heading of
-/// that level or above. Refused when there is no `#### Rungs` or it
-/// holds no rung.
+/// that level or above. Refused when there is no `#### Rungs`, when it
+/// holds no rung, and when a rung's heading typed with too few `#` has
+/// ended the list, [`refuse_short_heading`].
 pub(crate) fn rung_titles(text: &str) -> Result<Vec<String>, String> {
-    rungs_in(text, "## In Progress")
+    let rungs = rungs_in(text, "## In Progress")?;
+    refuse_short_heading(text)?;
+    Ok(rungs)
+}
+
+/// Refuse a cycle in progress whose list of rungs is ended by a heading
+/// that is likely a rung's with too few `#`: a rung's heading comes after
+/// it, or its own title is a commit's. The rungs from there on would
+/// leave the ladder with nothing said.
+fn refuse_short_heading(text: &str) -> Result<(), String> {
+    let Some((start, end)) = section(text, "## In Progress") else {
+        return Ok(());
+    };
+    let mut after = prose_lines(&text[start..end])
+        .skip_while(|(_, l)| l.trim_end() != "#### Rungs")
+        .skip(1)
+        .skip_while(|(_, l)| !ends_rungs(l));
+    let Some((at, line)) = after.next() else {
+        return Ok(());
+    };
+    let title = line.trim_start_matches('#').trim();
+    if !after.any(|(_, l)| l.starts_with("##### ")) && !super::is_conventional(title) {
+        return Ok(());
+    }
+    let number = text[..start + at].matches('\n').count() + 1;
+    let count = match line.len() - line.trim_start_matches('#').len() {
+        1 => "one",
+        2 => "two",
+        3 => "three",
+        _ => "four",
+    };
+    Err(format!(
+        "line {number} of {RECORD} ends the list of rungs, '{title}': it has {count} `#`, and a \
+         rung has five"
+    ))
+}
+
+/// Whether `line` is a heading that ends the list of rungs: one of the
+/// level of `#### Rungs`, or above.
+fn ends_rungs(line: &str) -> bool {
+    ["# ", "## ", "### ", "#### "]
+        .iter()
+        .any(|h| line.starts_with(h))
 }
 
 /// The rung headings of the cycle the section `heading` of `TODO.md`'s
@@ -316,13 +354,8 @@ fn rungs_in(text: &str, heading: &str) -> Result<Vec<String>, String> {
             "{RECORD}'s cycle has no `#### Rungs` heading to read its rungs from"
         ));
     }
-    let above = |l: &str| {
-        ["# ", "## ", "### ", "#### "]
-            .iter()
-            .any(|h| l.starts_with(h))
-    };
     let rungs: Vec<String> = lines
-        .take_while(|(_, l)| !above(l))
+        .take_while(|(_, l)| !ends_rungs(l))
         .filter_map(|(_, l)| l.strip_prefix("##### "))
         .map(|t| t.trim().to_string())
         .collect();
@@ -1256,6 +1289,31 @@ The last cycle's record.
         assert!(err.contains("no cycle in progress"), "{err}");
         let err = rung_titles(&opened.replace("#### Rungs", "#### Steps")).unwrap_err();
         assert!(err.contains("no `#### Rungs`"), "{err}");
+    }
+
+    /// A rung's heading with too few `#` ends the list, and its line is
+    /// named: with rungs after it, and at the end, the closing's own. An
+    /// item of the record that is no rung may follow the list.
+    #[test]
+    fn a_rung_heading_with_too_few_marks_is_refused() {
+        let (opened, _) = opened_record(TODO, "feat: x").expect("opened");
+        let closing = "##### feat: x (closing)";
+        let rung = |marks: &str| {
+            opened.replace(closing, &format!("{marks} feat: one\n\nIt.\n\n{closing}"))
+        };
+        assert_eq!(rung_titles(&rung("#####")).expect("three").len(), 3);
+        for (marks, count) in [("####", "four"), ("###", "three")] {
+            let text = rung(marks);
+            let heading = format!("{marks} feat: one");
+            let at = text.lines().position(|l| l == heading).expect("there") + 1;
+            let err = rung_titles(&text).unwrap_err();
+            assert!(err.starts_with(&format!("line {at} of TODO.md ")), "{err}");
+            assert!(err.contains(&format!("it has {count} `#`")), "{err}");
+        }
+        let err = rung_titles(&opened.replace(closing, &closing[1..])).unwrap_err();
+        assert!(err.contains("'feat: x (closing)'"), "{err}");
+        let more = opened.replace(closing, &format!("{closing}\n\nIt.\n\n#### Notes"));
+        assert_eq!(rung_titles(&more).expect("an item after").len(), 2);
     }
 
     fn rungs() -> Vec<String> {
