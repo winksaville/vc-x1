@@ -1,7 +1,6 @@
 //! `list` subcommand: list commits in a jj repo, one per line:
 //! its symbol + changeID + ochid (padded) + bookmarks + `(empty)` when it
-//! changes no file + title, the line of `@` bolded, under a line that
-//! names the columns. A `*` after the symbol marks a commit that is not
+//! changes no file + title, under a line that names the columns. A `*` after the symbol marks a commit that is not
 //! pushed.
 //!
 //! - `ListArgs`: clap surface, and flattens
@@ -116,11 +115,7 @@ pub fn list(_ctx: &Context, params: &ListParams) -> Result<(), Box<dyn std::erro
                 (false, _) => "",
             };
             let line = format!("{}{mark} {line}", nodes.symbol(commit_id));
-            if nodes.is_at(commit_id) {
-                info!("{}", common::bold(&line));
-            } else {
-                info!("{line}");
-            }
+            info!("{line}");
         }
         Ok(())
     })?;

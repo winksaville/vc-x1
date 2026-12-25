@@ -114,20 +114,6 @@ pub fn normalize_path(p: &Path) -> PathBuf {
     out.iter().collect()
 }
 
-/// Wrap text in ANSI bold escape codes.
-pub fn bold(s: &str) -> String {
-    format!("\x1b[1m{s}\x1b[0m")
-}
-
-/// Bold only the first line of a multi-line string.
-pub fn bold_first_line(s: &str) -> String {
-    if let Some(pos) = s.find('\n') {
-        format!("\x1b[1m{}\x1b[0m{}", &s[..pos], &s[pos..])
-    } else {
-        bold(s)
-    }
-}
-
 /// Indent all lines after the first by `n` spaces.
 ///
 /// Returns the string unchanged if `n == 0` or there is only one line.
@@ -344,10 +330,7 @@ where
                     if !first {
                         info!("");
                     }
-                    info!(
-                        "{}",
-                        bold(&format!("{deco} {} {deco}", repo_path.display()))
-                    );
+                    info!("{deco} {} {deco}", repo_path.display());
                 }
                 Header::None => {}
             }
