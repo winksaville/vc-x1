@@ -51,6 +51,19 @@ pub struct CycleArgs {
     pub command: CycleCommand,
 }
 
+/// The end of each stage's help: where to read more.
+const MORE: &str = concat!(
+    "See: ",
+    env!("VC_X1_REFERENCE_BASE"),
+    "/blob/HEAD/README.md#cycle\n\
+     Example: ",
+    env!("VC_X1_REFERENCE_BASE"),
+    "/blob/HEAD/README.md#a-first-cycle\n\
+     Recipes: ",
+    env!("VC_X1_REFERENCE_BASE"),
+    "/blob/HEAD/AGENTS.md#recipes"
+);
+
 /// The `cycle` subcommands, its stages.
 #[derive(Subcommand, Debug)]
 pub enum CycleCommand {
@@ -62,7 +75,7 @@ pub enum CycleCommand {
         headings. `rung next` and `rung commit` then run each work rung, and\n\
         `cycle close` ends the cycle, a trapezoid, linear, or one commit by\n\
         --squash. `start`, the work, and `cycle close --squash` is a\n\
-        one-off's path.")]
+        one-off's path.", after_help = MORE)]
     Plan(PlanArgs),
 
     /// Make zTOC.md's ladder from the rung headings in TODO.md
@@ -84,7 +97,7 @@ pub enum CycleCommand {
         whose commits hold the work @ or @-, and before the bookmark is made the ladder has no rung\n\
         done. A single-step cycle, its one commit under the bare cycle\n\
         title, is one unlinked rung, and a done rung below one not done is a\n\
-        warning.")]
+        warning.", after_help = MORE)]
     Ladder(Where),
 
     /// Say where the cycle stands, changing nothing
@@ -93,7 +106,7 @@ pub enum CycleCommand {
         bookmark and whether it is on the work @, the commits on the branch\n\
         and how many are not pushed, the ladder as the rungs and the commits\n\
         make it, a note when zTOC.md's differs, and the stage that comes\n\
-        next. What another stage would refuse, it says.")]
+        next. What another stage would refuse, it says.", after_help = MORE)]
     Status(Where),
 
     /// Close the cycle: a trapezoid on TARGET, --linear, or --squash one commit
@@ -111,10 +124,11 @@ pub enum CycleCommand {
         \x20   all. With no commit the work @ is committed now, a one-off. On a\n\
         \x20   cycle closed and not landed, the closing is squashed in with the\n\
         \x20   rungs, converting it, refused when the trapezoid's target has\n\
-        \x20   moved since. --body is required, each a paragraph, the commit\n\
-        \x20   holding the work, unless --default-body asks for the pointer\n\
-        \x20   at the record, and an agent commit `main@origin` reaches is\n\
-        \x20   rewritten only with --yes.\n\n\
+        \x20   moved since. The commit holds the work, so it needs a body:\n\
+        \x20   --body, each a paragraph, or --default-body, the pointer at the\n\
+        \x20   record. With neither your editor opens on the bodies of the\n\
+        \x20   rungs. An agent commit `main@origin` reaches is rewritten only\n\
+        \x20   with --yes.\n\n\
         A trapezoid's or a linear closing is titled the last heading under\n\
         `#### Rungs`, the cycle title plus \" (closing)\" as `plan start`\n\
         writes it, with `[closing] body`, unless --title or --body is given,\n\
@@ -134,7 +148,7 @@ pub enum CycleCommand {
         the work half alone, refused by --squash, `p` a plain repo's commit.\n\
         With `[version] file` and `pattern` in the config, a closing that\n\
         changes no line of the file starting with the pattern is refused, and\n\
-        --same-version commits it as it is.")]
+        --same-version commits it as it is.", after_help = MORE)]
     Close(CloseArgs),
 
     /// Land the closed cycle on TARGET
@@ -150,7 +164,7 @@ pub enum CycleCommand {
         the cycle's last commit, made from an empty @ and then landed, a\n\
         conflicted one undone and left to you, --title and --body its own.\n\
         --push publishes the target and deletes the cycle's bookmark on\n\
-        origin. -s is `b` or `p`, the workspace's by default.")]
+        origin. -s is `b` or `p`, the workspace's by default.", after_help = MORE)]
     Land(LandArgs),
 
     /// Fast-forward TARGET to the closed cycle, and delete its bookmark locally
@@ -168,24 +182,46 @@ pub enum CycleCommand {
         it. The cycle's bookmark is --bookmark's, else that of the cycle\n\
         whose commits hold the work @ or @-, and with REV given, the one\n\
         on it. -s is `b` or `p`,\n\
-        the workspace's by default.")]
+        the workspace's by default.", after_help = MORE)]
     Ff(FfArgs),
 
     /// Make the cycle one commit, under its bare title
     #[command(long_about = "\
-        The squash, a stage of its own, the one `cycle close --squash`\n\
-        makes: the cycle made one commit under its bare title, its rungs,\n\
-        and a closing already made, squashed into the opening, whose change\n\
-        id is kept. The agent side is re-pointed first, each agent commit\n\
-        naming a rung rewritten, its description alone, to name the one\n\
-        work commit, so every ochid: still resolves. With no commit on the\n\
-        branch the work @ is committed now, so a one-off is `plan start`,\n\
-        the work, and `cycle squash`. A cycle closed and not landed is\n\
-        converted from an empty @ on its closing. An agent commit\n\
-        main@origin reaches is rewritten only with --yes. It pushes\n\
-        nothing, the next push of a rewritten rung a forced one, and it ends\n\
-        naming the validate and install to run again, since the build was\n\
-        made from a change the squash folded away.")]
+        Squash a cycle into one commit, and close it if it is still open.\n\
+        `cycle close --squash` does the same.\n\n\
+        \x20 vc-x1 cycle squash                      # your editor asks for the body\n\
+        \x20 vc-x1 cycle squash --body \"The problem.\" --body \"Solution: the fix.\"\n\
+        \x20 vc-x1 cycle squash --dry-run --body x   # say what it would do\n\n\
+        Its last line says what was done:\n\n\
+        \x20 cycle squash: 3 commits are now 1, 'feat: y'\n\n\
+        What goes into the one commit, by where the cycle is:\n\n\
+        \x20 - with rungs: the opening, every rung, and the work @\n\
+        \x20 - closed and not landed: the same, and the closing. Run it from an\n\
+        \x20   empty @ on the closing.\n\
+        \x20 - with no commit yet, a one-off: the work @\n\n\
+        The body is the first of these that there is:\n\n\
+        \x20 - --body, each a paragraph, or @PATH to read one from a file\n\
+        \x20 - --default-body, a pointer at the record alone\n\
+        \x20 - for a one-off, the body on the work @\n\
+        \x20 - what you save in your editor, which opens on the bodies of the\n\
+        \x20   rungs. An emptied text changes nothing.\n\n\
+        The links are kept. The one commit has the opening's change id, and\n\
+        each agent commit that named a rung names it instead. Only the\n\
+        descriptions of the agent commits change, not their number.\n\n\
+        After it:\n\n\
+        \x20 - validate and install again, since the last build was made from a\n\
+        \x20   commit that is gone\n\
+        \x20 - `cycle land <TARGET>` lands it. Nothing is pushed by the squash,\n\
+        \x20   and if a rung was pushed, the next draft push is a forced one.\n\n\
+        Refused, with nothing changed:\n\n\
+        \x20 - a rung is started and not committed\n\
+        \x20 - a remote bookmark other than the cycle's reaches one of its work\n\
+        \x20   commits, its history published\n\
+        \x20 - an agent commit to rewrite is on main@origin. --yes rewrites it,\n\
+        \x20   and the next agent push is then a forced one.\n\
+        \x20 - it was closed as a trapezoid, and the target moved since\n\n\
+        -s is `b`, both repos, its default in a dual workspace, or `p`, a\n\
+        plain repo.", after_help = MORE)]
     Squash(SquashArgs),
 
     /// Publish what the cycle's state calls for
@@ -201,7 +237,7 @@ pub enum CycleCommand {
         what was left and the command that sends it. The bookmark on\n\
         the cycle's opening, <name>.opening, is sent and deleted with the\n\
         cycle's. -s is `b` or `p`, the\n\
-        workspace's by default.")]
+        workspace's by default.", after_help = MORE)]
     Push(PushArgs),
 }
 
@@ -338,7 +374,7 @@ pub enum PlanCommand {
         It is for this command alone, and each later one takes its own -s.\n\
         With --ver the opening's version is set last, by\n\
         the config's `[version] bump`, so the plan under review carries it.\n\
-        Nothing is committed or pushed.")]
+        Nothing is committed or pushed.", after_help = MORE)]
     Start(PlanStartArgs),
 
     /// Commit the plan: the ladder made from its headings, then the opening committed
@@ -353,7 +389,7 @@ pub enum PlanCommand {
         the one on the work @, `[opening] body` when none was written there,\n\
         a --body given taking its place. Refused when the opening is made already. -s is\n\
         required: `b` the pair, `w` the work half alone, `p` a plain repo's\n\
-        commit. --push publishes the cycle's bookmark, a draft.")]
+        commit. --push publishes the cycle's bookmark, a draft.", after_help = MORE)]
     Commit(PlanCommitArgs),
 }
 
@@ -466,7 +502,8 @@ pub struct CloseArgs {
 
     /// Repeatable, each a paragraph: the commit's body, the problem and
     /// its solution, or @PATH to read it from a file, wrapped at 75
-    /// columns [default: `[closing] body` for a ladder's closing]
+    /// columns [default: `[closing] body` for a ladder's closing, and with
+    /// --squash your editor asks]
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,
 
@@ -599,7 +636,7 @@ pub struct SquashArgs {
 
     /// Repeatable, each a paragraph: the one commit's body, the problem
     /// and its solution, or @PATH to read it from a file, wrapped at 75
-    /// columns
+    /// columns [default: your editor asks]
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,
 
@@ -704,7 +741,7 @@ pub struct CloseCycle {
 
 /// `cycle close --squash`'s inputs: the single-step commit it ends in,
 /// and whether agent commits `main@origin` reaches may be rewritten.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct SquashCycle {
     pub one: CloseCycle,
     pub yes: bool,
@@ -1894,16 +1931,19 @@ fn short(id: &str) -> String {
         .take(crate::desc_helpers::DEFAULT_ID_LEN)
         .collect()
 }
+/// What a closing is made from, once [`closable`] has checked it.
+struct Closable {
+    bookmark: String,
+    /// The titles of the commits on the cycle's branch.
+    commits: Vec<String>,
+    todo: String,
+    cycle: String,
+    ends: record::Bookends,
+}
 
-/// `cycle close`: close the cycle in progress from the work `@`, a
-/// ladder's closing commit, a merge when a target or another head is
-/// joined. With `single_step`, `close --squash`'s and a single-step's one
-/// rung's, the cycle is one commit instead: made now from `@` with no
-/// commit on the branch, or the opening with `@` folded in, under the
-/// bare cycle title. The ladder is rewritten, every rung done, and the
-/// record moved to `## Closed`, both in the commit. Every check is made
-/// before a file is written.
-fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn std::error::Error>> {
+/// The checks of a closing that need no text, so that a command can make
+/// them before it asks for one.
+fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error::Error>> {
     let r = &c.rung.running;
     let work = r.work.as_path();
     let bookmark = cycle_bookmark(r, label)?;
@@ -1949,8 +1989,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
     }
     // The shape is named, and the branch's commit count checks it: one
     // commit fits either, the opening, and the name decides.
-    let single = c.single_step;
-    match (single, commits.len()) {
+    match (c.single_step, commits.len()) {
         (true, n) if n >= 2 => {
             return Err(format!(
                 "{label}: the branch has {n} commits, a ladder, and the one commit takes its \
@@ -1968,6 +2007,35 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
         }
         _ => {}
     }
+    crate::commit::check_version(work, "@", c.rung.same_version, label)?;
+    Ok(Closable {
+        bookmark,
+        commits,
+        todo,
+        cycle,
+        ends,
+    })
+}
+
+/// `cycle close`: close the cycle in progress from the work `@`, a
+/// ladder's closing commit, a merge when a target or another head is
+/// joined. With `single_step`, `close --squash`'s and a single-step's one
+/// rung's, the cycle is one commit instead: made now from `@` with no
+/// commit on the branch, or the opening with `@` folded in, under the
+/// bare cycle title. The ladder is rewritten, every rung done, and the
+/// record moved to `## Closed`, both in the commit. Every check is made
+/// before a file is written.
+fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let Closable {
+        bookmark,
+        commits,
+        todo,
+        cycle,
+        ends,
+    } = closable(c, label)?;
+    let r = &c.rung.running;
+    let work = r.work.as_path();
+    let single = c.single_step;
     let closing = ends.closing.clone();
     let title = match (&c.rung.title, single, c.dead_end) {
         (Some(t), ..) => t.clone(),
@@ -2023,7 +2091,6 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
         done.push(closing);
         done
     };
-    crate::commit::check_version(work, "@", c.rung.same_version, label)?;
     let ladder = record::plan_ladder(work, &done, None).map_err(|e| format!("{label}: {e}"))?;
     let mut moved = crate::commit::RecordMove::plan(work)?;
     // A single-step cycle's one commit has no rungs, so the block goes to
@@ -7770,6 +7837,106 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("cannot be used with"), "{err}");
+    }
+
+    /// Run `vc-x1 cycle <args>` at a terminal, whose editor is the shell
+    /// command `script`, `$1` the file it edits.
+    fn run_at_terminal(repo: &Path, args: &[&str], script: &str) -> Result<(), String> {
+        let mut ctx = test_ctx();
+        ctx.stdin_is_tty = true;
+        let words = ["sh", "-c", script, "sh"];
+        ctx.editor = Some(crate::editor::Editor::from_words(&words).expect("an editor"));
+        cycle(&mut ctx, &params(repo, args)?).map_err(|e| e.to_string())
+    }
+
+    /// The help of each stage ends with where to read more.
+    #[test]
+    fn each_stages_help_links_to_more() {
+        use clap::CommandFactory;
+        let cli = Cli::command();
+        let noun = cli.find_subcommand("cycle").expect("cycle");
+        let plan = noun.find_subcommand("plan").expect("plan");
+        for cmd in noun.get_subcommands().chain(plan.get_subcommands()) {
+            let more = cmd.get_after_help().map(|h| h.to_string());
+            assert_eq!(more.as_deref(), Some(MORE), "{}", cmd.get_name());
+        }
+    }
+
+    /// With no body a squash opens the editor on the rungs' bodies, each
+    /// under its title, in a ladder and in a closed cycle alike. An emptied
+    /// text, one with a new title, and one with no body change nothing.
+    #[test]
+    fn a_squash_asks_for_its_text() {
+        for closed in [false, true] {
+            let fx = two_rungs(&format!("squash-asks-{closed}"));
+            if closed {
+                run(&fx.work, &["close", "main"]).expect("closed");
+            }
+            let seen = fx.base.join("seen");
+            let look = format!("cp \"$1\" '{}'; ", seen.display());
+            let squash = |script: &str| {
+                run_at_terminal(
+                    &fx.work,
+                    &["close", "--squash", "--yes"],
+                    &format!("{look}{script}"),
+                )
+            };
+            let before = above_main(&fx.work);
+            squash(": >\"$1\"").expect("emptied");
+            let offered = fs::read_to_string(&seen).expect("seen");
+            assert!(
+                offered.starts_with(
+                    "feat: a cycle\n\nfeat: one rung\n\nFirst.\n\nfeat: one rung more\n\nAs feat: \
+                     one rung did.\n\nJJ: "
+                ),
+                "{offered}"
+            );
+            for (script, says) in [
+                ("printf 'feat: b\\n\\nWhy.\\n' >\"$1\"", "does not rename"),
+                ("printf 'feat: a cycle\\n' >\"$1\"", "no body"),
+            ] {
+                let err = squash(script).unwrap_err();
+                let (why, file) = kept(&err);
+                assert!(why.contains(says), "{why}");
+                fs::remove_file(file).expect("ours");
+            }
+            assert_eq!(above_main(&fx.work), before, "nothing is squashed");
+
+            squash("printf 'feat: a cycle\\n\\nAsked.\\n' >\"$1\"").expect("squashed");
+            assert_eq!(above_main(&fx.work), ["feat: a cycle"]);
+            let desc = description(&fx.work, "@-");
+            let text = "feat: a cycle\n\nAsked.\n\nSee details in TODO.md:\n### feat: a cycle\n\n";
+            assert!(desc.starts_with(text), "{desc}");
+        }
+    }
+
+    /// One rung's body is offered as it is, and saved unchanged it is the
+    /// commit's. A one-off asks too, unless its work `@` has a body, and
+    /// what refuses any closing refuses before the editor opens.
+    #[test]
+    fn a_squash_of_one_rung_or_none_asks_too() {
+        let fx = laddered("squash-asks-one");
+        run_at_terminal(&fx.work, &["squash"], "true").expect("squashed");
+        let desc = description(&fx.work, "@-");
+        assert!(
+            desc.starts_with("feat: a cycle\n\nb\n\nSee details"),
+            "{desc}"
+        );
+
+        let opened = "echo opened >&2; exit 1";
+        let fx = planned("squash-asks-none");
+        let write = "printf 'feat: a cycle\\n\\nOne off.\\n' >\"$1\"";
+        run_at_terminal(&fx.work, &["squash"], write).expect("the one-off");
+        assert!(description(&fx.work, "@-").starts_with("feat: a cycle\n\nOne off.\n\nSee"));
+
+        let fx = planned("squash-asks-refused");
+        commit(&fx.work, &[]).expect("the opening");
+        rung(&fx.work, &["next"]).expect("started");
+        let err = run_at_terminal(&fx.work, &["squash"], opened).unwrap_err();
+        assert!(
+            err.contains("is started") && !err.contains("editor"),
+            "{err}"
+        );
     }
 
     /// `cycle squash` is the stage `cycle close --squash` runs: a ladder

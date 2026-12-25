@@ -15,6 +15,8 @@
 //!   its `#### Rungs` removed and the ladder one rung. A trapezoid whose
 //!   target moved since is refused, the one commit then a tree no rung
 //!   validated.
+//! - With no body given, the user's editor opens on the bodies of the
+//!   commits squashed, once the checks that need no text have passed.
 //! - Every check is made before anything is rewritten, and a failure
 //!   restores both repos.
 
@@ -22,12 +24,14 @@ use std::path::{Path, PathBuf};
 
 use log::info;
 
+use super::describe::Parts;
 use super::{
-    CloseCycle, PushCycle, SquashCycle, close, closing_body, cycle_bookmark, land_checks,
-    land_closed, marks, push, record,
+    CloseCycle, PushCycle, SquashCycle, closable, close, closing_body, cycle_bookmark, land_checks,
+    land_closed, marks, opening_template, pending, push, record, with_pointer,
 };
 use crate::context::Context;
 use crate::desc_helpers::{Trailers, extract_ochids, with_trailers};
+use crate::editor::{Ask, Editor};
 use crate::jj;
 
 /// `cycle close --squash`: make the cycle one commit.
@@ -47,17 +51,22 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
     let bookmark = cycle_bookmark(r, label)?;
     let branch = marks::revset(&bookmark);
     let cids = jj::cids_of(work, &branch)?;
-    if cids.len() <= 1 {
-        return close(ctx, c, label);
-    }
-    if c.rung.body.is_none() && !c.default_body {
-        return Err(format!(
-            "{label}: the one commit holds the work, so it gives --body, its problem and \
-             solution, or --default-body for the pointer at the record"
-        )
-        .into());
-    }
     let cycle = record::cycle_title(&todo).map_err(|e| format!("{label}: {e}"))?;
+    if cids.len() <= 1 {
+        // A plan that is the work @ is no commit yet.
+        let made = match marks::plan_is_work(work, &bookmark)? {
+            true => 0,
+            false => cids.len(),
+        };
+        // A one-off's work @ may have the body the user wrote for it.
+        if lacks_body(c) && (made == 1 || pending::opening_body(work, &cycle)?.is_none()) {
+            closable(c, label)?;
+            return ask(ctx, s, &cycle, &cids[..made]);
+        }
+        close(ctx, c, label)?;
+        info!("{label}: {}", outcome(made, &cycle, r.dry_run));
+        return Ok(());
+    }
     let ends = record::bookends(&todo).map_err(|e| format!("{label}: {e}"))?;
     refuse_not_opening(work, &cids, &ends.opening, label)?;
     if !jj::local_bookmarks_at(work, "@ | @-")?.contains(&bookmark) {
@@ -88,9 +97,13 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
         land_checks(work, &l.dest, Some("@-"), l.agent.is_none())?;
     }
     let plan = plan_fold(work, c, &cids, s.yes, label)?;
+    if lacks_body(c) {
+        return ask(ctx, s, &cycle, &cids);
+    }
     plan.say(label, r.dry_run);
     if r.dry_run {
         info!("{label}: [dry-run] then fold the work @ into it as '{cycle}', the record closed");
+        info!("{label}: {}", outcome(cids.len(), &cycle, true));
         return Ok(());
     }
     // A rung committed for review stays `(current)` until `rung next`,
@@ -118,7 +131,116 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
     };
     plan.make(ctx, work, label, |ctx| close(ctx, &one, label))?;
     rebuild(work, label);
-    after(ctx, c, bookmark, plan.agent)
+    after(ctx, c, bookmark, plan.agent)?;
+    info!("{label}: {}", outcome(cids.len(), &cycle, false));
+    Ok(())
+}
+
+/// Whether the one commit was given no text, neither a body nor the
+/// default one.
+fn lacks_body(c: &CloseCycle) -> bool {
+    c.rung.body.is_none() && !c.default_body
+}
+
+/// The lines under the text that the user edits.
+const HELP: &str = "JJ: The first line is the cycle's title, so leave it as it is. The rest is the\n\
+    JJ: body of its one commit: the problem, and then the solution. It is offered\n\
+    JJ: from the bodies of the commits squashed.\n\
+    JJ: vc-x1 writes the pointer to TODO.md and the trailers itself.\n\
+    JJ: Save it to make the one commit, changed or not. Empty it to change\n\
+    JJ: nothing. Lines starting with \"JJ:\" are removed.\n";
+
+/// Ask in the user's editor for the body of the one commit, offering those
+/// of the commits `cids`, and then squash with it. Its caller has made the
+/// checks that need no text.
+fn ask(
+    ctx: &mut Context,
+    s: &SquashCycle,
+    cycle: &str,
+    cids: &[String],
+) -> Result<(), Box<dyn std::error::Error>> {
+    let label = s.label;
+    let c = &s.one;
+    let r = &c.rung.running;
+    let editor = Editor::for_command(
+        ctx,
+        &r.work,
+        r.dry_run,
+        label,
+        "the one commit holds the work, so it gives --body, its problem and solution, or \
+         --default-body for the pointer at the record",
+    )?;
+    let offered = offered(&r.work, cycle, cids)?;
+    let ask = Ask {
+        label,
+        title: cycle,
+        body: &offered,
+        help: HELP,
+        undone: "nothing is squashed",
+    };
+    editor.ask(&ask, |title, body| {
+        if title != cycle {
+            return Err(format!(
+                "{label}: the text is titled '{title}', and the cycle is '{cycle}': a squash does \
+                 not rename the cycle, so its title stays as it was offered"
+            )
+            .into());
+        }
+        if body.is_empty() {
+            return Err(format!("{label}: the text has a title and no body").into());
+        }
+        let body = match body == offered {
+            true => body,
+            false => crate::desc_helpers::wrap_body(&body),
+        };
+        let mut given = s.clone();
+        given.one.rung.body = Some(with_pointer(&body, cycle));
+        squash(ctx, &given)
+    })
+}
+
+/// The body offered for the one commit: that of each of the commits
+/// `cids`, oldest first, under its title when there are several. The
+/// default sentence of an opening or a closing says nothing of the work,
+/// and is left out.
+fn offered(
+    work: &Path,
+    cycle: &str,
+    cids: &[String],
+) -> Result<String, Box<dyn std::error::Error>> {
+    let closing = Parts::of(&format!("title\n\n{}", closing_body(work, cycle)?)).body;
+    let opening = opening_template(work)?.replace("{title}", cycle);
+    let mut all = Vec::new();
+    for cid in cids {
+        let p = Parts::of(&jj::desc_of(work, cid)?);
+        let default = [&closing, &opening];
+        if !p.body.is_empty() && !default.iter().any(|d| pending::same_words(&p.body, d)) {
+            all.push(p);
+        }
+    }
+    Ok(match all.as_slice() {
+        [one] => one.body.clone(),
+        many => many
+            .iter()
+            .map(|p| format!("{}\n\n{}", p.title, p.body))
+            .collect::<Vec<_>>()
+            .join("\n\n"),
+    })
+}
+
+/// What the squash did, its last line: the `made` commits that were on the
+/// branch are the one commit `title`. With none or the opening alone, the
+/// work `@` is what went into it.
+fn outcome(made: usize, title: &str, dry_run: bool) -> String {
+    let (was, one, many) = match dry_run {
+        true => ("[dry-run] ", "would be", "would be"),
+        false => ("", "is now", "are now"),
+    };
+    match made {
+        0 => format!("{was}the work @ {one} 1 commit, '{title}'"),
+        1 => format!("{was}the opening and the work @ {many} 1 commit, '{title}'"),
+        n => format!("{was}{n} commits {many} 1, '{title}'"),
+    }
 }
 
 /// Convert the cycle `## Closed` holds, closed and not landed, to one
@@ -204,17 +326,6 @@ fn convert(
     if let Some(l) = &c.land {
         land_checks(work, &l.dest, Some(cids[0].as_str()), l.agent.is_none())?;
     }
-    let body = match (&c.rung.body, c.default_body) {
-        (Some(b), _) => b.clone(),
-        (None, true) => closing_body(work, cycle)?,
-        (None, false) => {
-            return Err(format!(
-                "{label}: the one commit holds the work, so it gives --body, its problem and \
-                 solution, or --default-body for the pointer at the record"
-            )
-            .into());
-        }
-    };
     let new_todo = record::without_closed_rungs(todo);
     let ladder_path = work.join(record::LADDER_FILE);
     let old_ladder = std::fs::read_to_string(&ladder_path)
@@ -222,6 +333,13 @@ fn convert(
     let new_ladder = record::written_ladder(&old_ladder, &[format!("- 0 (done) {cycle}")])
         .map_err(|e| format!("{label}: {e}"))?;
     let plan = plan_fold(work, c, &cids, s.yes, label)?;
+    if lacks_body(c) {
+        return ask(ctx, s, cycle, &cids);
+    }
+    let body = match &c.rung.body {
+        Some(b) => b.clone(),
+        None => closing_body(work, cycle)?,
+    };
     info!(
         "{label}: the closed cycle '{cycle}' converted to one commit, its closing among the rungs"
     );
@@ -231,6 +349,7 @@ fn convert(
             "{label}: [dry-run] then the record made a single-step's, without `#### Rungs`, the \
              ladder one rung, and the opening finalized as '{cycle}'"
         );
+        info!("{label}: {}", outcome(cids.len(), cycle, true));
         return Ok(());
     }
     let opening = plan.opening.clone();
@@ -249,7 +368,9 @@ fn convert(
         crate::commit::finalize(ctx, work, pair.as_ref(), cycle, &body, false)
     })?;
     rebuild(work, label);
-    after(ctx, c, bookmark, plan.agent)
+    after(ctx, c, bookmark, plan.agent)?;
+    info!("{label}: {}", outcome(cids.len(), cycle, false));
+    Ok(())
 }
 
 /// Refuse a branch whose first commit is not the cycle's opening, the
@@ -516,5 +637,28 @@ fn after(
             },
         ),
         None => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The last line counts the commits, and names the work `@` when it is
+    /// what went into the one commit.
+    #[test]
+    fn the_outcome_is_said_in_a_line() {
+        let said = |n, dry| outcome(n, "feat: y", dry);
+        assert_eq!(said(3, false), "3 commits are now 1, 'feat: y'");
+        assert_eq!(said(3, true), "[dry-run] 3 commits would be 1, 'feat: y'");
+        assert_eq!(
+            said(1, false),
+            "the opening and the work @ are now 1 commit, 'feat: y'"
+        );
+        assert_eq!(said(0, false), "the work @ is now 1 commit, 'feat: y'");
+        assert_eq!(
+            said(0, true),
+            "[dry-run] the work @ would be 1 commit, 'feat: y'"
+        );
     }
 }

@@ -2420,14 +2420,15 @@ The order they run in, for each shape of cycle, is a recipe in
 
 - `vc-x1 cycle plan start` and `vc-x1 cycle plan commit`: the cycle's two bookmarks and the record,
   then the plan committed, the opening. `plan start --title "..." [--body "..."]` also describes the
-  work `@`, so `jj st` shows the cycle before its first commit, and the agent `@` gets a copy. With no `--title` your editor asks for both,
-  the first `## Todo` entry's title offered. The bookmarks bound the cycle's commits
-  ([A cycle's commits](notes/revsets.md#a-cycles-commits)).
+  work `@`, so `jj st` shows the cycle before its first commit, and the agent `@` gets a copy. With
+  no `--title` your editor asks for both, the first `## Todo` entry's title offered. The bookmarks
+  bound the cycle's commits ([A cycle's commits](notes/revsets.md#a-cycles-commits)).
 - `vc-x1 cycle ladder`: the ladder in `zTOC.md`, made from the rung headings.
 - `vc-x1 cycle status`: where the cycle stands, and what is next.
 - `vc-x1 cycle close`: the end, its shape said here, a trapezoid, `--linear`, or `--squash` one
   commit.
-- `vc-x1 cycle squash`: `close --squash` as a stage of its own.
+- `vc-x1 cycle squash`: `close --squash` as a stage of its own. With no `--body` either one opens
+  your editor on the rungs' bodies.
 - `vc-x1 cycle land` and `vc-x1 cycle ff`: the Land, and its fast-forward alone.
 - `vc-x1 cycle push`: publish what the cycle's state calls for.
 

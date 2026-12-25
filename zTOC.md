@@ -4,10 +4,10 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [feat: CHID and OCHID columns match (opening)](TODO.md#feat-chid-and-ochid-columns-match-opening)
-- 1 (done) [feat: check desc prints what each commit links to](TODO.md#feat-check-desc-prints-what-each-commit-links-to)
-- 2 (done) [feat: the column is CHID beside OCHID](TODO.md#feat-the-column-is-chid-beside-ochid)
-- 3 (done) [feat: CHID and OCHID columns match (closing)](TODO.md#feat-chid-and-ochid-columns-match-closing)
+- 0 (done) [feat: cycle squash reports, and asks for text (opening)](TODO.md#feat-cycle-squash-reports-and-asks-for-text-opening)
+- 1 (done) [feat: cycle squash ends with what it did](TODO.md#feat-cycle-squash-ends-with-what-it-did)
+- 2 (done) [feat: cycle squash asks for its text](TODO.md#feat-cycle-squash-asks-for-its-text)
+- 3 (done) [feat: cycle squash reports, and asks for text (closing)](TODO.md#feat-cycle-squash-reports-and-asks-for-text-closing)
 
 ## The TOC
 

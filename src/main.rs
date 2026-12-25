@@ -187,7 +187,7 @@ fn help_order(mut cmd: clap::Command) -> clap::Command {
     max_term_width = 80,
     after_help = concat!(
         "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md\n\
-         A cycle, by example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step")
+         A cycle, by example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-first-cycle")
 )]
 pub struct Cli {
     /// Version detail on stdout: -V the banner, -VV the full
@@ -603,7 +603,8 @@ pub(crate) enum Commands {
         says where, a workspace or a plain repo."),
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#cycle\n\
-             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step\n\
+             Example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-first-cycle\n\
+             Recipes: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#recipes\n\
              The terms: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#terminology"))]
     Cycle(cycle::CycleArgs),
 
@@ -630,7 +631,7 @@ pub(crate) enum Commands {
         \x20 vc-x1 rung next                 # it is done, and the next starts"),
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
-             An example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-multi-step"))]
+             Recipes: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#recipes"))]
     Rung(cycle::rung::RungArgs),
 
     /// Work commits' trailers: `update RANGE` rewrites them to what is stamped today
@@ -1209,6 +1210,35 @@ mod tests {
         sorted.sort();
         assert_eq!(&names[..names.len() - 1], &sorted[..], "{help}");
         assert_eq!(names.last(), Some(&"help"), "{help}");
+    }
+
+    /// Each link that a help has into this repo is to a file that is
+    /// here, and to a heading in it.
+    #[test]
+    fn a_helps_links_are_to_headings_that_are_there() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let (mut bad, mut seen) = (Vec::new(), 0);
+        for (path, mut cmd) in every_command() {
+            let help = cmd.render_long_help().to_string();
+            for link in help
+                .split_whitespace()
+                .filter(|w| w.contains("/blob/HEAD/"))
+            {
+                seen += 1;
+                let (_, to) = link.split_once("/blob/HEAD/").expect("filtered");
+                let (file, anchor) = to.split_once('#').unwrap_or((to, ""));
+                let text = std::fs::read_to_string(root.join(file)).unwrap_or_default();
+                let found = text.lines().filter(|l| l.starts_with('#')).any(|l| {
+                    let heading = l.trim_start_matches('#').trim();
+                    crate::check::markdown::anchor_slug(heading) == anchor
+                });
+                if text.is_empty() || !(anchor.is_empty() || found) {
+                    bad.push(format!("{path:?}: {link}"));
+                }
+            }
+        }
+        assert!(seen > 20, "only {seen} links are read");
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
 
     /// A `--scope`'s help names its values, each with its short
