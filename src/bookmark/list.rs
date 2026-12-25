@@ -117,7 +117,7 @@ impl SubcommandRunner for ListArgs {
 type Row = [String; 5];
 
 /// The columns' names, in order.
-const COLUMNS: [&str; 5] = ["NAME", "CHANGEID", "STATE", "ROLE", "TITLE"];
+const COLUMNS: [&str; 5] = ["NAME", "CHID", "STATE", "ROLE", "TITLE"];
 
 /// List the bookmarks of each repo.
 pub fn list(params: &ListParams) -> Outcome<()> {
@@ -531,9 +531,9 @@ mod tests {
         assert_eq!(
             lines(&rows),
             [
-                "NAME         CHANGEID  STATE   ROLE   TITLE",
-                "main         abc       synced  trunk  feat: a",
-                "a-long-name  def       new            feat: b",
+                "NAME         CHID  STATE   ROLE   TITLE",
+                "main         abc   synced  trunk  feat: a",
+                "a-long-name  def   new            feat: b",
             ]
         );
         assert!(lines(&[]).is_empty());

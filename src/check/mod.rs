@@ -45,7 +45,10 @@ pub enum CheckCommand {
 
     /// Check commit descriptions against the other repo
     #[command(long_about = "Check commit descriptions against the other repo.\n\n\
-        Output columns: STATUS  CHANGEID  TITLE  [DETAILS]\n\n\
+        Output columns: STATUS  CHID  OCHID  TITLE  [DETAILS]\n\n\
+        CHID is the commit's change id, and OCHID the change id of the\n\
+        commit it links to in the other repo. +1 says it links to one more,\n\
+        the last being shown, as in `list`.\n\n\
         Status labels:\n  \
           ok   : ochid trailer is valid\n  \
           err  : ochid has issues (wrong prefix, wrong length, ID not found), or\n         \

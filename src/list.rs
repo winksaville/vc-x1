@@ -16,7 +16,7 @@ use clap::Args;
 use jj_lib::repo::Repo;
 use log::{debug, info, trace, warn};
 
-use crate::common::{self, CommonParams, Header};
+use crate::common::{self, CommonParams, Header, OCHID_WIDTH};
 use crate::context::Context;
 use crate::node::Nodes;
 use crate::options_flags::common_args::CommonArgs;
@@ -30,11 +30,9 @@ pub struct ListArgs {
     pub common: CommonArgs,
 
     /// ochid column width
-    #[arg(short = 'w', long = "width", default_value_t = DEFAULT_OCHID_WIDTH)]
+    #[arg(short = 'w', long = "width", default_value_t = OCHID_WIDTH)]
     pub width: usize,
 }
-
-const DEFAULT_OCHID_WIDTH: usize = 21;
 
 /// Clap-free params for `list`, and embeds `CommonParams` and the ochid
 /// column width.
@@ -75,7 +73,7 @@ impl SubcommandRunner for ListArgs {
 /// The line that names the columns, the ochid column `width` wide, saying
 /// what `*` means when a line below has one.
 fn columns(width: usize, marked: bool) -> String {
-    let names = format!("{:<12}  {:<width$}  TITLE", "CHANGEID", "OCHID");
+    let names = format!("{:<12}  {:<width$}  TITLE", "CHID", "OCHID");
     match marked {
         true => format!("   {names}  (* UNPUSHED)"),
         false => format!("  {names}"),
@@ -153,7 +151,7 @@ mod tests {
         assert_eq!(args.common.repo, None);
         assert_eq!(args.common.scope, None);
         assert!(args.common.limit.is_none());
-        assert_eq!(args.width, super::DEFAULT_OCHID_WIDTH);
+        assert_eq!(args.width, crate::common::OCHID_WIDTH);
     }
 
     #[test]
@@ -200,11 +198,11 @@ mod tests {
     fn the_columns_are_named_where_they_start() {
         assert_eq!(
             super::columns(14, false),
-            "  CHANGEID      OCHID           TITLE"
+            "  CHID          OCHID           TITLE"
         );
         assert_eq!(
             super::columns(14, true),
-            "   CHANGEID      OCHID           TITLE  (* UNPUSHED)"
+            "   CHID          OCHID           TITLE  (* UNPUSHED)"
         );
     }
 
@@ -218,12 +216,13 @@ mod tests {
     fn params_from_args_defaults() {
         // ListParams::try_from goes through the binary-edge resolution
         // and copies `width` straight over from the clap default.
-        use super::{DEFAULT_OCHID_WIDTH, ListParams};
+        use super::ListParams;
+        use crate::common::OCHID_WIDTH;
         let args = parse(&["vc-x1", "list"]);
         let params = ListParams::try_from(&args).unwrap();
         assert_eq!(params.common.repos, vec![PathBuf::from(".")]);
         assert_eq!(params.common.revset, "::@");
-        assert_eq!(params.width, DEFAULT_OCHID_WIDTH);
+        assert_eq!(params.width, OCHID_WIDTH);
     }
 
     #[test]

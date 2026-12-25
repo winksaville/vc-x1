@@ -253,6 +253,14 @@ pub(crate) enum Commands {
     Desc(desc::DescArgs),
 
     /// List commits in a jj repo
+    #[command(
+        long_about = "List commits in a jj repo, one a line, the newest first.\n\n\
+        Output columns: CHID  OCHID  TITLE\n\n\
+        CHID is the commit's change id, and OCHID the change id of the\n\
+        commit it links to in the other repo. +1 says it links to one more,\n\
+        the last being shown. The bookmarks on a commit are before its\n\
+        title. A * marks a commit that is not pushed."
+    )]
     List(list::ListArgs),
 
     /// Show commit details and diff summary
@@ -349,7 +357,7 @@ pub(crate) enum Commands {
     /// Fix commit descriptions against the other repo (dry-run by default)
     #[command(long_about = "Fix commit descriptions against the other repo.\n\n\
         Default is dry-run; use --no-dry-run to write changes.\n\n\
-        Output columns: STATUS  CHANGEID  TITLE  [DETAILS]\n\n\
+        Output columns: STATUS  CHID  TITLE  [DETAILS]\n\n\
         Status labels:\n  \
           ok    : ochid trailer is valid (no change)\n  \
           fix   : ochid has issues, shows proposed fix (dry-run)\n  \

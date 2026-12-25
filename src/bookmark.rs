@@ -82,7 +82,7 @@ pub enum BookmarkCommand {
         \x20 vc-x1 bookmark list             # every bookmark, in both repos\n\
         \x20 vc-x1 bookmark list 'feat-*'    # those that match a glob\n\n\
         An example, of the work repo with a cycle in progress:\n\n\
-        \x20 NAME            CHANGEID      STATE    ROLE             TITLE\n\
+        \x20 NAME            CHID          STATE    ROLE             TITLE\n\
         \x20 feat-x          zpwlmtuxyzlr  ahead 2  current cycle    feat: add x\n\
         \x20 feat-x.opening  xostmlkwsoxm  synced   current opening  feat: x (opening)\n\
         \x20 main            orxropqwzuzx  synced   trunk            feat: w (closing)\n\
