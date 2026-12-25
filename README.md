@@ -2570,6 +2570,7 @@ vc-x1 bookmark delete feat-a-cycle --push     # and on origin
 vc-x1 bookmark delete old -s p -R ../other --dry-run  # print, delete nothing
 ```
 
+- `bookmarks` is taken for `bookmark`, so `vc-x1 bookmarks list` is the same command.
 - `list [PATTERN]` shows where each bookmark stands against `origin`, so what a push of it would do,
   and what it is to a cycle. `--help` says what each word means. `--all` adds the bookmarks that are
   on `origin` alone.

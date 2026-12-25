@@ -553,8 +553,10 @@ pub(crate) enum Commands {
         Reported: a conflicted result.")]
     Merge(merge::MergeArgs),
 
-    /// List, make, move, rename, or delete a bookmark, a verb per subcommand
-    #[command(long_about = "\
+    /// List, make, move, rename, or delete a bookmark, a verb each (alias bookmarks)
+    #[command(
+        alias = "bookmarks",
+        long_about = "\
         A bookmark's verbs, each a subcommand and each value a positional:\n\
         `list [PATTERN]` shows them, `create NAME [REV]` makes one, `move NAME TARGET` points one at\n\
         another commit, `rename OLD NEW` gives one a new name, and `delete\n\
@@ -563,7 +565,8 @@ pub(crate) enum Commands {
         -s is optional, `w` in either side of a dual workspace, the work\n\
         repo being where a cycle's bookmarks live, and `p` elsewhere, -R\n\
         naming the repo. `list` only reads, and defaults to `b`. A move or\n\
-        rename in the agent repo takes --yes.")]
+        rename in the agent repo takes --yes."
+    )]
     Bookmark(bookmark::BookmarkArgs),
 
     /// Run a cycle's stages: plan, ladder, status, close, squash, land, ff, and push

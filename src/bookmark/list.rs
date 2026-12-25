@@ -439,6 +439,23 @@ mod tests {
         assert_eq!(rows[0][1], "conflicted");
     }
 
+    /// `bookmarks` is taken for `bookmark`, whatever the verb.
+    #[test]
+    fn bookmarks_is_taken_for_bookmark() {
+        use clap::Parser;
+        for noun in ["bookmark", "bookmarks"] {
+            let cli = crate::Cli::try_parse_from(["vc-x1", noun, "list", "feat-*"]);
+            let command = cli.expect("a command").command;
+            let Some(crate::Commands::Bookmark(args)) = command else {
+                panic!("{noun}: expected Bookmark");
+            };
+            assert!(matches!(
+                args.command,
+                crate::bookmark::BookmarkCommand::List(_)
+            ));
+        }
+    }
+
     /// The columns line up, and no line ends in a space.
     #[test]
     fn the_columns_line_up() {

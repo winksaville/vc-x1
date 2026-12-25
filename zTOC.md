@@ -6,8 +6,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 - 0 (done) [feat: bookmark list shows standing and role (opening)](TODO.md#feat-bookmark-list-shows-standing-and-role-opening)
 - 1 (done) [refactor: a bookmark's standing has its own file](TODO.md#refactor-a-bookmarks-standing-has-its-own-file)
-- 2 (current) [feat: bookmark list lists each bookmark](TODO.md#feat-bookmark-list-lists-each-bookmark)
-- [feat: bookmarks is taken for bookmark](TODO.md#feat-bookmarks-is-taken-for-bookmark)
+- 2 (done) [feat: bookmark list lists each bookmark](TODO.md#feat-bookmark-list-lists-each-bookmark)
+- 3 (current) [feat: bookmarks is taken for bookmark](TODO.md#feat-bookmarks-is-taken-for-bookmark)
 - [feat: bookmark list shows standing and role (closing)](TODO.md#feat-bookmark-list-shows-standing-and-role-closing)
 
 ## The TOC

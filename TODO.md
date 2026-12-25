@@ -105,6 +105,8 @@ its section in the README.
 
 A user typed `vc-x1 bookmarks`, which is refused. It is an alias now, as `st` is for `status`.
 
+- It works for each verb of `bookmark`, not for `list` alone.
+
 ##### feat: bookmark list shows standing and role (closing)
 
 Closing out the cycle.
