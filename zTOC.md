@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [feat: bookmark list shows standing and role (opening)](TODO.md#feat-bookmark-list-shows-standing-and-role-opening)
-- [refactor: a bookmark's standing has its own file](TODO.md#refactor-a-bookmarks-standing-has-its-own-file)
+- 0 (done) [feat: bookmark list shows standing and role (opening)](TODO.md#feat-bookmark-list-shows-standing-and-role-opening)
+- 1 (current) [refactor: a bookmark's standing has its own file](TODO.md#refactor-a-bookmarks-standing-has-its-own-file)
 - [feat: bookmark list lists each bookmark](TODO.md#feat-bookmark-list-lists-each-bookmark)
 - [feat: bookmarks is taken for bookmark](TODO.md#feat-bookmarks-is-taken-for-bookmark)
 - [feat: bookmark list shows standing and role (closing)](TODO.md#feat-bookmark-list-shows-standing-and-role-closing)

@@ -17,6 +17,7 @@ pub mod create;
 pub mod delete;
 pub mod mv;
 pub mod rename;
+pub(crate) mod standing;
 
 use std::path::PathBuf;
 use std::process::ExitCode;

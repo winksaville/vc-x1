@@ -699,8 +699,8 @@ fn push_asks_before_a_forced_push() {
 }
 
 /// A bookmark stands against origin's one of five ways: new there, up
-/// to date, ahead, behind, or diverged, the last two counting the
-/// commits the push would drop from origin.
+/// to date, ahead, behind, or diverged. Ahead counts the commits the push
+/// adds, and the last two those it would drop from origin.
 #[test]
 fn a_bookmarks_standing_tells_behind_from_diverged() {
     let fx = Fixture::new("push-standing");
@@ -726,7 +726,10 @@ fn a_bookmarks_standing_tells_behind_from_diverged() {
         standing(work, "main", &b).expect("same"),
         Standing::UpToDate
     );
-    assert_eq!(standing(work, "main", &d).expect("ahead"), Standing::Ahead);
+    assert_eq!(
+        standing(work, "main", &d).expect("ahead"),
+        Standing::Ahead(1)
+    );
     assert_eq!(
         standing(work, "main", &a).expect("behind"),
         Standing::Behind(1)
@@ -735,7 +738,7 @@ fn a_bookmarks_standing_tells_behind_from_diverged() {
         standing(work, "main", &c).expect("diverged"),
         Standing::Diverged(1)
     );
-    assert!(!Standing::Ahead.forced());
+    assert!(!Standing::Ahead(1).forced());
     assert!(Standing::Behind(1).forced() && Standing::Diverged(1).forced());
 }
 
