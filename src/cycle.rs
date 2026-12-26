@@ -58,9 +58,9 @@ const MORE: &str = concat!(
     "See: ",
     env!("VC_X1_REFERENCE_BASE"),
     "/blob/HEAD/README.md#cycle\n\
-     Example: ",
+     Examples: ",
     env!("VC_X1_REFERENCE_BASE"),
-    "/blob/HEAD/README.md#a-first-cycle\n\
+    "/blob/HEAD/README.md#cycle-examples\n\
      Recipes: ",
     env!("VC_X1_REFERENCE_BASE"),
     "/blob/HEAD/AGENTS.md#recipes"

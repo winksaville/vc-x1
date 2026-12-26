@@ -147,6 +147,18 @@ The help of `cycle` itself and of each of its commands but `squash`, which has i
 - The help of `cycle plan commit` said that `-s` is required. It has a default, and the help now names
   it.
 
+##### docs: examples of the ways to run a cycle
+
+The docs show a one-off alone, and the recipes in `AGENTS.md` have placeholders for the rest. No
+example has more than one work rung.
+
+- The README has a section, **Cycle examples**, after **A first cycle**. The usual ways come first: a
+  cycle of three rungs, a small one landed as one commit, and one with a copy on origin. Then come
+  eight that are less usual, such as a `main` that moved, a conflict, and a dead end.
+- Each example was run as it is written, in a workspace of its own, and its output is what was
+  printed.
+- The help of `cycle` and of each of its commands links to the section.
+
 ##### feat: cycle close takes and changes any shape (closing)
 
 Closing out the cycle.

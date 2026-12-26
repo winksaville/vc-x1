@@ -605,7 +605,7 @@ pub(crate) enum Commands {
         `[version] bump`."),
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#cycle\n\
-             Example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-first-cycle\n\
+             Examples: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#cycle-examples\n\
              Recipes: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#recipes\n\
              The terms: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#terminology"))]
     Cycle(cycle::CycleArgs),
