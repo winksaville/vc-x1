@@ -93,6 +93,7 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
         .into());
     }
     crate::pair::refuse_conflicts(work, label, "work")?;
+    super::aside::refuse(work, &bookmark, label)?;
     crate::commit::check_version(work, "@", c.rung.same_version, label)?;
     if let Some(l) = &c.land {
         land_checks(work, &l.dest, Some("@-"), l.agent.is_none())?;

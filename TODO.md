@@ -99,6 +99,12 @@ Todo entry moved into this block.
 
 `cycle status`, `cycle push`, and `bookmark list` name it, and what would lose it is refused.
 
+- `bookmark list` gives it the role `aside`.
+- Each closing refuses, a dead end and `cycle squash` too. `bookmark delete` is the way on for edits
+  that nobody wants, and their commit is still there after it.
+- `rung describe` refuses a new title for the rung, or a new name for the cycle's bookmarks. The
+  cycle's title alone can change.
+
 ##### docs: the examples and rules use rung stop --aside
 
 The README's example, and Unplanned work and Recipes in `AGENTS.md`.

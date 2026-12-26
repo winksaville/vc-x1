@@ -48,6 +48,74 @@ pub(super) fn of(
     Ok(jj::local_bookmark_exists(work, &name)?.then_some(name))
 }
 
+/// Whether the bookmark `name` holds edits set aside in the cycle on `cbm`.
+pub(crate) fn is_of(name: &str, cbm: &str) -> bool {
+    name.strip_prefix(cbm)
+        .is_some_and(|rest| rest.starts_with(ASIDE))
+}
+
+/// What is set aside in the cycle on `cbm`, each a sentence that names the
+/// rung and the bookmark.
+pub(super) fn said(work: &Path, cbm: &str) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    jj::local_bookmarks_at(work, REVSET)?
+        .iter()
+        .filter(|name| is_of(name, cbm))
+        .map(|name| {
+            let Parts { title, .. } = Parts::of(&jj::desc_of(work, &at(name))?);
+            Ok(format!("the edits of '{title}' are set aside in '{name}'"))
+        })
+        .collect()
+}
+
+/// Refuse to end a cycle while edits of a rung are set aside, since they
+/// would be left behind.
+pub(super) fn refuse(
+    work: &Path,
+    cbm: &str,
+    label: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    match said(work, cbm)?.as_slice() {
+        [] => Ok(()),
+        kept => Err(format!(
+            "{label}: {}, and the cycle would end without them: `rung next` brings them back when \
+             it starts that rung, or `bookmark delete <NAME>` lets go of them, their commit left \
+             where it is",
+            kept.join(", and ")
+        )
+        .into()),
+    }
+}
+
+/// Refuse a new title for the rung `old`, or a new name for the cycle's
+/// bookmarks, `None` for the rung: the bookmark of what is set aside is
+/// named for both, and `rung next` finds it by that name.
+pub(super) fn refuse_rename(
+    work: &Path,
+    cbm: &str,
+    old: Option<&str>,
+    label: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let kept = match old {
+        Some(rung) => of(work, cbm, rung)?.into_iter().collect(),
+        None => said(work, cbm)?,
+    };
+    if kept.is_empty() {
+        return Ok(());
+    }
+    let what = match old {
+        Some(rung) => format!(
+            "the edits of '{rung}' are set aside in '{}'",
+            kept.join(", ")
+        ),
+        None => kept.join(", and "),
+    };
+    Err(format!(
+        "{label}: {what}, a name that would no longer fit: `rung next` brings them back when it \
+         starts that rung, and then it can be renamed"
+    )
+    .into())
+}
+
 /// Refuse to set the edits of `rung` aside, before anything is changed.
 pub(super) fn check(
     r: &Running,

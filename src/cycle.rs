@@ -150,6 +150,7 @@ pub enum CycleCommand {
         \x20   bookmark, a draft\n\n\
         Refused, with nothing changed:\n\n\
         \x20 - a rung is started and not committed, or the opening is not made\n\
+        \x20 - edits of a rung are set aside, by `rung stop --aside`\n\
         \x20 - a TARGET that is one of the cycle's own two bookmarks\n\
         \x20 - the version is the one before, when the config has `[version]`.\n\
         \x20   --same-version allows it.\n\
@@ -2048,6 +2049,7 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
         .into());
     }
     crate::pair::refuse_conflicts(work, label, "work")?;
+    aside::refuse(work, &bookmark, label)?;
     let land = c.land.as_ref().map(|l| l.dest.as_str());
     for target in c.shape.target().into_iter().chain(land) {
         marks::refuse_own(&bookmark, target, label)?;
@@ -2686,8 +2688,13 @@ pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std:
         .filter(|b| jj::local_bookmark_exists(work, b).unwrap_or(false)),
     };
     if let Some(bookmark) = draft {
+        let mut said =
+            format!("{label}: the cycle is a draft, so its bookmark '{bookmark}' is pushed");
+        for kept in aside::said(work, &bookmark)? {
+            said.push_str(&format!("\n{label}: {kept}, which is not pushed"));
+        }
         return Ok(PushPlan {
-            said: format!("{label}: the cycle is a draft, so its bookmark '{bookmark}' is pushed"),
+            said,
             publish: Some(push_checks(ctx, p, &bookmark, true)?),
             stale: None,
         });
@@ -2974,6 +2981,11 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
             "holds changes"
         }
     ));
+    out.extend(
+        aside::said(work, &bookmark)?
+            .iter()
+            .map(|kept| format!("aside: {kept}")),
+    );
     let current = record::current_rung(work).ok().flatten();
     let rungs = record::rung_titles(&todo).and_then(|rungs| {
         let ladder = record::ladder_of(&cycle, &rungs, &commits, current.as_deref())?;
@@ -7077,6 +7089,75 @@ mod tests {
         assert!(err.contains("has conflicts"), "{err}");
         fs::write(fx.work.join("one.txt"), "one and more\n").expect("write");
         rung(&fx.work, &["commit", "-s", "b", "--body", "b"]).expect("resolved");
+    }
+
+    /// While edits are set aside, `cycle status` and `cycle push` say so, and
+    /// what would leave them behind is refused with nothing changed: the
+    /// closing in each shape, and a new name for the rung or the bookmarks.
+    #[test]
+    fn what_is_set_aside_is_said_and_kept() {
+        let fx = half_done("rung-aside-said");
+        let status = || {
+            let CycleParams::Status(r) = params(&fx.work, &["status"]).expect("params") else {
+                panic!("expected status");
+            };
+            super::status(&r).expect("status").join("\n")
+        };
+        assert!(!status().contains("aside:"), "{}", status());
+        rung(&fx.work, &["stop", "--aside"]).expect("set aside");
+        let kept = format!("the edits of 'feat: one rung' are set aside in '{ASIDE}'");
+        assert!(status().contains(&format!("aside: {kept}")), "{}", status());
+        let CycleParams::Push(p) = params(&fx.work, &["push", "-s", "b"]).expect("params") else {
+            panic!("expected push");
+        };
+        let plan = push_check(&test_ctx(), &p).expect("checked");
+        assert!(
+            plan.said.contains(&format!("{kept}, which is not pushed")),
+            "{}",
+            plan.said
+        );
+
+        let before = (
+            all_commits(&fx.work),
+            fs::read_to_string(fx.work.join("TODO.md")).unwrap(),
+        );
+        for args in [
+            &["close", "main"][..],
+            &["close", "--linear"],
+            &["close", "main", "--dead-end"],
+            &["close", "--squash", "--body", "b"],
+            &["squash", "--body", "b"],
+        ] {
+            let err = run(&fx.work, args).unwrap_err();
+            assert!(
+                err.contains(&kept) && err.contains("bookmark delete"),
+                "{args:?}: {err}"
+            );
+        }
+        for args in [
+            &["describe", "feat: one rung", "--title", "feat: other"][..],
+            &[
+                "describe",
+                "feat: a cycle",
+                "--title",
+                "feat: b",
+                "--rename-bookmark",
+            ],
+        ] {
+            let err = rung(&fx.work, args).unwrap_err();
+            assert!(err.contains("no longer fit"), "{args:?}: {err}");
+        }
+        let after = (
+            all_commits(&fx.work),
+            fs::read_to_string(fx.work.join("TODO.md")).unwrap(),
+        );
+        assert_eq!(before, after, "nothing is changed");
+        rung(
+            &fx.work,
+            &["describe", "feat: a cycle", "--title", "feat: b"],
+        )
+        .expect("the title");
+        rung(&fx.work, &["next"]).expect("back, the bookmarks keeping their names");
     }
 
     /// The commit set aside follows the commit under it. A conflict that

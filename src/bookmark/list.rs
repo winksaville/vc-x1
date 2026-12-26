@@ -5,8 +5,9 @@
 //! - The standing is [`super::standing`]'s, which `push` acts by, so it
 //!   says what a push would do. `origin` is as last fetched or pushed.
 //! - The role is a cycle's two bookmarks, `cycle` and `opening`, those of
-//!   the cycle in hand marked `current`, and `trunk`, the bookmark that
-//!   `origin`'s main line is on, as jj's `trunk()` finds it.
+//!   the cycle in hand marked `current`, `aside`, the edits that `rung
+//!   stop --aside` set aside, and `trunk`, the bookmark that `origin`'s
+//!   main line is on, as jj's `trunk()` finds it.
 //! - It only reads. So it takes both repos by default, where the verbs
 //!   that write take the work repo, and a plain repo needs no `-R`.
 //! - A bookmark on `origin` alone is counted, and `--all` lists it.
@@ -28,7 +29,7 @@ use super::bookmark_repos;
 use super::standing::{Standing, standing_in};
 use crate::common::{self, Header};
 use crate::context::Context;
-use crate::cycle::marks;
+use crate::cycle::{aside, marks};
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, SCOPE_DEFAULT, repo_scope_parser,
 };
@@ -281,6 +282,8 @@ impl Roles {
                 "cycle"
             } else if name == marks::obm(cbm) {
                 "opening"
+            } else if aside::is_of(name, cbm) {
+                "aside"
             } else {
                 continue;
             };
@@ -395,6 +398,7 @@ mod tests {
                 &["bookmark", "create", &format!("{name}.opening"), "-r", "@-"],
             );
         }
+        jj_ok(w, &["bookmark", "create", "one.aside.feat-x", "-r", "@-"]);
         let (rows, _) = listed(w, "*", false);
         let roles: Vec<(&str, &str)> = rows.iter().map(|r| (&*r[0], &*r[2])).collect();
         assert_eq!(
@@ -402,6 +406,7 @@ mod tests {
             [
                 ("main", "trunk"),
                 ("one", "cycle"),
+                ("one.aside.feat-x", "aside"),
                 ("one.opening", "opening"),
                 ("two", "current cycle"),
                 ("two.opening", "current opening"),
