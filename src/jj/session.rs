@@ -39,6 +39,7 @@
 //! hold `.git/index.lock` at the moment we reset the index, and gix
 //! gives the lock a single attempt (bugs.md #1).
 
+use crate::logging::VC;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -1760,7 +1761,7 @@ fn push_refusal(
     if stats.remote_rejected.is_empty() {
         return format!(
             "the {verb} of '{name}' was not made, since '{name}' on {at} is not where the \
-             last fetch saw it ({}): run `vc-x1 sync`, then look again before another {verb}",
+             last fetch saw it ({}): run `{VC} sync`, then look again before another {verb}",
             reason(&stats.rejected)
         );
     }

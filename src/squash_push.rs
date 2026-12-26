@@ -46,6 +46,7 @@ use crate::common::ForcedPush;
 use crate::context::Context;
 use crate::desc_helpers::extract_ochids;
 use crate::jj;
+use crate::logging::VC;
 use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{
     ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, repo_scope_parser,
@@ -395,12 +396,12 @@ fn not_there(repo: &Path, target: &str, what: &str) -> Result<String, Box<dyn st
     }
     match below {
         Some(near) if crate::common::is_bot_dir(repo) => msg.push_str(&format!(
-            "\n  to move it there: `vc-x1 bookmark move {near} {target} -s a --yes`"
+            "\n  to move it there: `{VC} bookmark move {near} {target} -s a --yes`"
         )),
         _ => msg.push_str(&format!(
-            "\n  to push the work as a draft: `vc-x1 bookmark create <NAME> {target}`, then \
+            "\n  to push the work as a draft: `{VC} bookmark create <NAME> {target}`, then \
              squash-push again\n  \
-             to land a cycle: `vc-x1 cycle close <TARGET>`, then `vc-x1 cycle land <TARGET>`"
+             to land a cycle: `{VC} cycle close <TARGET>`, then `{VC} cycle land <TARGET>`"
         )),
     }
     Ok(msg)

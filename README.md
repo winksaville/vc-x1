@@ -436,7 +436,7 @@ and with what:
 On `list`, `show`, `desc`, `chid`, `check desc`, and `fix-desc`, `-r`/`--revision` is a jj revset,
 handed to jj as written, and `-n`/`--commits` is the most commits taken. What is printed, or
 scanned, is the revset's commits in jj's order, the newest first, as `jj log --no-graph -r` prints
-them. `list`, `show`, and `desc` print the line of `@` in bold.
+them. `list`, `show`, and `desc` mark the commit of `@` with an `@`.
 
 `list` begins each line with jj's own symbol, `@` for the work `@`, `◆` for a commit jj holds
 immutable, and `○` for any other. `(empty)` before the title says that the commit changes no file, so
@@ -508,7 +508,7 @@ vc-x1 chid -R ../other -s work,agent   # both sides of ../other workspace
 ```
 
 Defaults preserve prior behavior: no flag -> `[.]`, `-R foo` alone -> `[foo]`. When multiple repos
-are resolved (any `-s` that names more than one role), output is labeled with bold `=== path ===`
+are resolved (any `-s` that names more than one role), output is labeled with `=== path ===`
 headers by default. Control the label with `-l`/`--label` and `-L`/`--no-label`:
 
 ```

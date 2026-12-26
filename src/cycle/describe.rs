@@ -31,6 +31,7 @@ use log::{info, warn};
 use super::{Running, record};
 use crate::context::Context;
 use crate::desc_helpers::{Trailers, extract_bare_id, with_trailers, without_trailer_lines};
+use crate::logging::VC;
 
 /// The heading to change.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -578,7 +579,7 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
         ] {
             if remote.contains_key(&from) {
                 info!(
-                    "{label}: '{from}' stays on origin until deleted there, `vc-x1 bookmark \
+                    "{label}: '{from}' stays on origin until deleted there, `{VC} bookmark \
                      delete {from}@origin --push`, a publish, and the next draft push sends '{to}'"
                 );
             }
@@ -610,7 +611,7 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
 /// to it, and otherwise the change is made again on both.
 fn again(d: &Describe, new: &str) -> String {
     match d.work_side {
-        true => format!("`vc-x1 {LABEL} \"{new}\" --title \"{new}\" -s b`"),
+        true => format!("`{VC} {LABEL} \"{new}\" --title \"{new}\" -s b`"),
         false => "The same change with `-s b`".to_string(),
     }
 }

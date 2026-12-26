@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use crate::desc_helpers::VC_CONFIG_FILE;
 use crate::jj::session::home_dir;
+use crate::logging::VC;
 use crate::options_flags::common_args::CommonArgs;
 use crate::options_flags::scope::{RepoScope, Scope, Side};
 use crate::toml_simple;
@@ -111,20 +112,6 @@ pub fn normalize_path(p: &Path) -> PathBuf {
         }
     }
     out.iter().collect()
-}
-
-/// Wrap text in ANSI bold escape codes.
-pub fn bold(s: &str) -> String {
-    format!("\x1b[1m{s}\x1b[0m")
-}
-
-/// Bold only the first line of a multi-line string.
-pub fn bold_first_line(s: &str) -> String {
-    if let Some(pos) = s.find('\n') {
-        format!("\x1b[1m{}\x1b[0m{}", &s[..pos], &s[pos..])
-    } else {
-        bold(s)
-    }
 }
 
 /// Indent all lines after the first by `n` spaces.
@@ -343,10 +330,7 @@ where
                     if !first {
                         info!("");
                     }
-                    info!(
-                        "{}",
-                        bold(&format!("{deco} {} {deco}", repo_path.display()))
-                    );
+                    info!("{deco} {} {deco}", repo_path.display());
                 }
                 Header::None => {}
             }
@@ -631,7 +615,7 @@ pub fn confirm_forced_push(
             Ok(())
         }
         ForcedPush::Refuse => Err(format!(
-            "{refused}, so nothing is changed: `vc-x1 push` and `vc-x1 squash-push` ask, \
+            "{refused}, so nothing is changed: `{VC} push` and `{VC} squash-push` ask, \
              and their --yes rewrites it"
         )
         .into()),
@@ -710,12 +694,12 @@ pub fn verify_bot_published(
         PublishState::InSync => Ok(()),
         PublishState::NeverPushed => Err(format!(
             "bot repo '{repo_str}': bookmark '{bookmark}' has never been pushed to origin, \
-             publish it with `vc-x1 squash-push -s a -R {repo_str}`"
+             publish it with `{VC} squash-push -s a -R {repo_str}`"
         )
         .into()),
         PublishState::Mismatch { local, remote } => Err(format!(
             "bot repo '{repo_str}': '{bookmark}' is at {} here and {} on origin, so it is not \
-             published: publish it with `vc-x1 squash-push -s a -R {repo_str}`, then retry",
+             published: publish it with `{VC} squash-push -s a -R {repo_str}`, then retry",
             &local[..local.len().min(12)],
             &remote[..remote.len().min(12)]
         )

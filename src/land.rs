@@ -54,6 +54,7 @@ use crate::desc_helpers::{
     extract_bare_id, extract_ochid_from_desc, repo_url_for, with_ochids, without_trailer_lines,
 };
 use crate::jj;
+use crate::logging::VC;
 use crate::options_flags::scope::RepoScope;
 
 /// Which side of the cycle's bookmark a Land keeps.
@@ -237,7 +238,7 @@ fn not_at_origin(
     // only when it sits at the work `@-`. A target not landed here is
     // the work-repo's alone, so its push leaves the agent-repo out.
     let push = format!(
-        "`vc-x1 cycle push -s {scope}` publishes it when it is a Land made here, and `vc-x1 push \
+        "`{VC} cycle push -s {scope}` publishes it when it is a Land made here, and `{VC} push \
          -s {} -r {onto}` when it is not",
         if plain { "p" } else { "w" }
     );
@@ -255,7 +256,7 @@ fn not_at_origin(
     );
     Ok(if jj::matches(repo, &format!("{local} & ::{remote}"))? {
         format!(
-            "{label}: {at}, behind with commits not yet fetched: `vc-x1 sync -s {scope}` brings it \
+            "{label}: {at}, behind with commits not yet fetched: `{VC} sync -s {scope}` brings it \
              up to date"
         )
     } else {
@@ -481,8 +482,8 @@ pub(crate) fn run(
     if jj::matches(repo, &format!("({tip}) & conflicts()"))? {
         return Err(format!(
             "{label}: {what} is conflicted, so it is not landed: resolve it, then \
-             land it with `vc-x1 bookmark move {onto} {tip}` and \
-             `vc-x1 push`"
+             land it with `{VC} bookmark move {onto} {tip}` and \
+             `{VC} push`"
         )
         .into());
     }
@@ -616,7 +617,7 @@ pub(crate) fn run(
         let flag = if pair.is_some() { "b" } else { "p" };
         // `cycle push` reads what the Land left and publishes it, the
         // target and the cycle's bookmark on origin, wherever @- is.
-        let publish = format!("`vc-x1 cycle push -s {flag}`");
+        let publish = format!("`{VC} cycle push -s {flag}`");
         info!(
             "{label}: landed on '{onto}' on this machine, '{onto}' having moved from \
              {}, and {publish} publishes it.{}",
@@ -627,7 +628,7 @@ pub(crate) fn run(
         for t in topic.iter().chain(&opening).chain(intermediate) {
             if jj::remote_bookmark_targets(repo, "origin")?.contains_key(t) && keep.is_some() {
                 info!(
-                    "{label}: '{t}' is still on origin, and `vc-x1 bookmark delete {t} -s {} \
+                    "{label}: '{t}' is still on origin, and `{VC} bookmark delete {t} -s {} \
                      --push` deletes it",
                     if pair.is_some() { "w" } else { "p" }
                 );

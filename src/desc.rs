@@ -1,6 +1,6 @@
 //! `desc` subcommand: print each commit in a revision range with
 //! its full description (changeID + commitID + bookmarks + title,
-//! then the body), the commit of `@` bolded.
+//! then the body), an `@` before the commit of `@`, as `show` has it.
 //!
 //! - `DescArgs`: clap surface, and flattens
 //!   `options_flags::common_args::CommonArgs`.
@@ -73,11 +73,12 @@ pub fn desc(_ctx: &Context, params: &DescParams) -> Result<(), Box<dyn std::erro
             let bookmarks = common::format_bookmarks_at(repo, commit_id);
             let line = common::format_commit_full(&commit, &bookmarks);
             let indented = common::indent_body(&line, 4);
-            if at.as_ref() == Some(commit_id) {
-                info!("{}", common::bold_first_line(&indented));
+            let mark = if at.as_ref() == Some(commit_id) {
+                "@ "
             } else {
-                info!("{indented}");
-            }
+                ""
+            };
+            info!("{mark}{indented}");
         }
         Ok(())
     })?;

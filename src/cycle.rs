@@ -38,6 +38,7 @@ use log::{debug, info, warn};
 
 use crate::context::Context;
 use crate::jj;
+use crate::logging::VC;
 use crate::open::OpenParams;
 use crate::options_flags::dry_run::DryRunFlag;
 use crate::options_flags::scope::SCOPE_DEFAULT;
@@ -1377,7 +1378,7 @@ fn commit_rung(
     }
     if commits.contains(&title) {
         return Err(format!(
-            "{label}: the rung '{title}' has its commit already: `vc-x1 squash` continues it"
+            "{label}: the rung '{title}' has its commit already: `{VC} squash` continues it"
         )
         .into());
     }
@@ -1684,13 +1685,10 @@ fn ladder(r: &Running) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// What is wrong with `title` as a cycle title, a line each: one that
-/// is no Conventional Commit, `<type>: <desc>` or `<type>(<scope>):
-/// <desc>`, and one over 50 characters, the bookends then longer still.
-/// Empty when it is right.
-pub(crate) fn title_problems(title: &str) -> Vec<String> {
-    let mut problems = Vec::new();
-    let conventional = title.split_once(": ").is_some_and(|(kind, desc)| {
+/// Whether `title` is a Conventional Commit, `<type>: <desc>` or
+/// `<type>(<scope>): <desc>`.
+pub(crate) fn is_conventional(title: &str) -> bool {
+    title.split_once(": ").is_some_and(|(kind, desc)| {
         let kind = kind.strip_suffix('!').unwrap_or(kind);
         let (kind, scope) = match kind.split_once('(') {
             Some((k, rest)) => (k, rest.strip_suffix(')')),
@@ -1700,8 +1698,16 @@ pub(crate) fn title_problems(title: &str) -> Vec<String> {
             && kind.chars().all(|c| c.is_ascii_lowercase())
             && scope.is_some_and(|s| !s.is_empty())
             && !desc.trim().is_empty()
-    });
-    if !conventional {
+    })
+}
+
+/// What is wrong with `title` as a cycle title, a line each: one that
+/// is no Conventional Commit, `<type>: <desc>` or `<type>(<scope>):
+/// <desc>`, and one over 50 characters, the bookends then longer still.
+/// Empty when it is right.
+pub(crate) fn title_problems(title: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    if !is_conventional(title) {
         problems.push(format!(
             "'{title}' is no Conventional Commit, `<type>: <desc>`, `feat: x` for one"
         ));
@@ -2335,7 +2341,7 @@ fn finish_land(
         );
     }
     info!(
-        "cycle land: `vc-x1 cycle push -s {}` publishes it",
+        "cycle land: `{VC} cycle push -s {}` publishes it",
         if l.agent.is_some() { "b" } else { "p" }
     );
     Ok(())
@@ -2576,7 +2582,7 @@ pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std:
     let path = work.join(crate::commit::RECORD);
     let todo = std::fs::read_to_string(&path).map_err(|e| {
         format!(
-            "{label}: {}: {e}, and the cycle is read from its record: `vc-x1 push` publishes \
+            "{label}: {}: {e}, and the cycle is read from its record: `{VC} push` publishes \
              a bookmark named",
             path.display()
         )
@@ -2647,7 +2653,7 @@ pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std:
         several => {
             return Err(format!(
                 "{label}: '{cycle}' is landed on several bookmarks not yet published, {}, so \
-                 which is the target is not known: `vc-x1 push -s {} -r <target>` publishes one",
+                 which is the target is not known: `{VC} push -s {} -r <target>` publishes one",
                 several
                     .iter()
                     .map(|b| format!("'{b}'"))
@@ -2695,7 +2701,7 @@ fn push_checks(
         suggest_forced_push: None,
     };
     let scope = if p.agent.is_some() { "b" } else { "p" };
-    let draft_with = format!("`vc-x1 cycle push -s {scope} --force` pushes it, if you approve");
+    let draft_with = format!("`{VC} cycle push -s {scope} --force` pushes it, if you approve");
     // A target's own push is never forced, so its refusal names nothing.
     let opts = crate::push::PushOpts {
         suggest_forced_push: draft.then_some(draft_with.as_str()),
@@ -2719,11 +2725,11 @@ fn push_checks(
         true => crate::pair::agent_main_partner(&pair)?,
         false => None,
     };
+    let agent_with =
+        format!("`{VC} cycle push -s b --force` pushes it, the agent main forced, if you approve");
     let agent_opts = crate::push::PushOpts {
         forced: p.forced,
-        suggest_forced_push: Some(
-            "`vc-x1 cycle push -s b --force` pushes it, the agent main forced, if you approve",
-        ),
+        suggest_forced_push: Some(&agent_with),
         ..opts
     };
     Ok(Checks::Pair(Box::new(crate::push::check_pair(
@@ -2775,7 +2781,7 @@ pub fn push_run(
         .map_err(|e| {
             format!(
                 "{e}\n{label}: what was to be published is, and '{slug}' or its opening's is \
-                 left on origin: `vc-x1 {label}` again deletes it there"
+                 left on origin: `{VC} {label}` again deletes it there"
             )
         })?;
     }

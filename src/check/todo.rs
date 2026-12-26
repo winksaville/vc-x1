@@ -13,6 +13,7 @@ use clap::Args;
 use log::{debug, info};
 
 use crate::context::Context;
+use crate::logging::VC;
 use crate::subcommand::SubcommandRunner;
 use crate::todo_helpers::{self, Section, TODO_FILE};
 
@@ -104,7 +105,7 @@ pub fn check_todo(
         );
         debug!("check todo: exit with issues");
         Err(format!(
-            "{n} todo {} to fix, run `vc-x1 fix-todo`",
+            "{n} todo {} to fix, run `{VC} fix-todo`",
             todo_helpers::entry_word(n)
         )
         .into())

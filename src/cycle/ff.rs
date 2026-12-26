@@ -18,6 +18,7 @@ use log::info;
 use super::{Running, record};
 use crate::context::Context;
 use crate::jj;
+use crate::logging::VC;
 
 const LABEL: &str = "cycle ff";
 
@@ -148,7 +149,7 @@ pub fn run(ctx: &mut Context, f: &FfCycle, p: &FfPlan) -> Result<(), Box<dyn std
         )?;
     }
     info!(
-        "{LABEL}: done, locally: `vc-x1 cycle push -s {}` publishes '{}'",
+        "{LABEL}: done, locally: `{VC} cycle push -s {}` publishes '{}'",
         if f.agent.is_some() { "b" } else { "p" },
         f.dest
     );
@@ -196,7 +197,7 @@ fn check_agent_main(
     if named.is_empty() {
         return Err(format!(
             "{LABEL}: {} names no agent commit, so the agent repo's side of it is not known: \
-             `vc-x1 rung link -r w={} -r a=<REVSET>` links it to one",
+             `{VC} rung link -r w={} -r a=<REVSET>` links it to one",
             short(tip),
             short(tip)
         )
@@ -225,7 +226,7 @@ fn check_agent_main(
     }
     Err(format!(
         "{LABEL}: the agent main is at {}, behind the partner {} of {}, and a fast-forward \
-         moves the work target alone: `vc-x1 bookmark move -s a --yes main {}` puts it there, \
+         moves the work target alone: `{VC} bookmark move -s a --yes main {}` puts it there, \
          when it descends from where it is",
         short(&main),
         short(partner),

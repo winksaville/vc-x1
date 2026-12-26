@@ -20,6 +20,7 @@ use super::describe::Parts;
 use super::{opening_template, record};
 use crate::context::Context;
 use crate::jj;
+use crate::logging::VC;
 
 /// What the work `@` is described as.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,7 +109,7 @@ pub(super) fn check_title(work: &Path, titles: &[&str], label: &str) -> Result<(
     }
     Err(format!(
         "{label}: the work @ and {} give this commit two titles, so nothing is committed:\n  \
-         on the work @:  {}\n  in {}:     {heading}\n`vc-x1 rung describe --title \"<the right \
+         on the work @:  {}\n  in {}:     {heading}\n`{VC} rung describe --title \"<the right \
          one>\"` gives both the one title",
         crate::commit::RECORD,
         on.title,

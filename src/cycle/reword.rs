@@ -23,6 +23,7 @@ use super::{Running, branch_titles, cycle_bookmark, known_bookmark, marks, recor
 use crate::context::Context;
 use crate::desc_helpers::{Trailers, extract_bare_id};
 use crate::jj;
+use crate::logging::VC;
 use crate::pair::Pair;
 
 type Outcome<T> = Result<T, Box<dyn std::error::Error>>;
@@ -501,12 +502,12 @@ impl Commit {
         let moved = match c.on_branch {
             true => String::new(),
             false => format!(
-                "it is above the cycle's bookmark, which `vc-x1 bookmark move {} <REV>` moves to \
+                "it is above the cycle's bookmark, which `{VC} bookmark move {} <REV>` moves to \
                  it, and then ",
                 c.cbm
             ),
         };
-        info!("{LABEL}: {dry}{moved}`vc-x1 cycle ladder` marks the rung done");
+        info!("{LABEL}: {dry}{moved}`{VC} cycle ladder` marks the rung done");
     }
 }
 

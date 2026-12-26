@@ -40,6 +40,7 @@ use crate::config_md::LoadedFile;
 use crate::config_schema::{Home, schema};
 use crate::context::Context;
 use crate::desc_helpers::VC_CONFIG_FILE;
+use crate::logging::VC;
 use crate::options_flags::scope::Side;
 use crate::subcommand::SubcommandRunner;
 
@@ -113,8 +114,7 @@ pub fn check_config(
     if c.unknown > 0 {
         info!(
             "config check: an unknown key or table may have been removed or renamed, \
-             `{} config merge` prints the history, last",
-            crate::logging::invoked_name()
+             `{VC} config merge` prints the history, last"
         );
     }
     // The counts are the summary's point: they separate a pass that
