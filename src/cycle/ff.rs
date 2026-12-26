@@ -86,6 +86,9 @@ pub fn check(f: &FfCycle) -> Result<FfPlan, Box<dyn std::error::Error>> {
         )
         .into());
     }
+    if let Some(source) = &source {
+        super::marks::refuse_own(source, dest, LABEL)?;
+    }
     let at = jj::cid_of(work, dest)?;
     if !jj::matches(work, &format!("{at} & ::{tip}"))? {
         return Err(moved(dest, &at).into());

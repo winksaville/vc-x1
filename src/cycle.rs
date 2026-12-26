@@ -1982,6 +1982,7 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
     }
     crate::pair::refuse_conflicts(work, label, "work")?;
     for target in c.trapezoid.iter().chain(c.land.iter().map(|l| &l.dest)) {
+        marks::refuse_own(&bookmark, target, label)?;
         if jj::local_bookmark_exists(work, target)? {
             let at = jj::cid_of(work, target)?;
             marks::refuse_reached(work, &bookmark, &at, target, label)?;
@@ -2377,6 +2378,7 @@ fn land_closed(
         Some(named) => named,
         None => marks::find(work, "cycle land")?.ok_or_else(|| marks::no_cycle("cycle land"))?,
     };
+    marks::refuse_own(&source, &l.dest, "cycle land")?;
     land_checks(work, &l.dest, None, l.agent.is_none())?;
     let dest_at = jj::cid_of(work, &l.dest)?;
     let descends = jj::matches(work, &format!("{dest_at} & ::({source})"))?;
@@ -4533,6 +4535,32 @@ mod tests {
             "the head's tree is merged"
         );
         assert_eq!(file_at(&fx.work, "@-", "work.txt"), "work");
+    }
+
+    /// The cycle's own two bookmarks are no target, of a closing, a Land,
+    /// or a fast-forward, and the refusal says which one was named.
+    #[test]
+    fn a_cycles_own_bookmarks_are_no_target() {
+        let fx = laddered("cycle-own-target");
+        let own = "marks this cycle's own opening";
+        let opening = "feat-a-cycle.opening";
+        let before = bookmark_list(&fx.work);
+        for args in [
+            vec!["close", opening],
+            vec!["close", "--linear", "--land", opening],
+        ] {
+            let err = run(&fx.work, &args).unwrap_err();
+            assert!(err.contains(own), "{args:?}: {err}");
+        }
+        let err = run(&fx.work, &["close", "feat-a-cycle"]).unwrap_err();
+        assert!(err.contains("is this cycle's own bookmark"), "{err}");
+        assert_eq!(bookmark_list(&fx.work), before, "nothing moved");
+
+        run(&fx.work, &["close", "--linear"]).expect("closed");
+        for args in [["land", opening], ["ff", opening]] {
+            let err = run(&fx.work, &args).unwrap_err();
+            assert!(err.contains(own), "{args:?}: {err}");
+        }
     }
 
     /// A dead end is always a closing commit, titled so, and a branch

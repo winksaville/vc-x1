@@ -119,8 +119,9 @@ in `rationale.md`. A script of more than two steps, or one that runs longer than
 
 ##### fix: a cycle's opening is no target of its close
 
-`refuse_reached` in `src/cycle/marks.rs` sees that the target named is the cycle's own bookmark, and
-says so.
+`refuse_own` in `src/cycle/marks.rs` sees that the target named is one of the cycle's own two
+bookmarks, and says so. `cycle land` and `cycle ff` call it too, since each of them would have moved
+the opening's bookmark to the closing.
 
 ##### feat: a bare cycle close needs no target
 
