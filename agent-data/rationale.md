@@ -230,9 +230,15 @@ wrong name into a refusal. Found testing in `~/tmp/wt-21-6`.
 
 **Linear is the user's to ask for**: a trapezoid joins a target that moved and keeps one commit per
 cycle on the first-parent line, so the rules close with one. It is the default with no flag, the
-target named as `cycle close <target>`, a bare `cycle close` refused since a target is never
-assumed, and `--linear` asks for the plain commit (wink, 2026-11-23), where `--trapezoid <target>`
-had asked for the merge and no flag made it linear (wink, 2026-11-10).
+target named as `cycle close <target>`, and `--linear` asks for the plain commit (2026-11-23),
+where `--trapezoid <target>` had asked for the merge and no flag made it linear (2026-11-10).
+
+**A bare `cycle close` starts at the opening** (2026-12-25). It was refused, since a target is never
+assumed, so a user who had picked no target could not close. The opening is a first parent that every
+cycle has. The recipes still name the target: with the opening as first parent, `git log
+--first-parent` shows two commits for each cycle, and a revert of the closing leaves the plan and the
+version of the opening. It takes in no target that moved, so the Land refuses one as it does for a
+linear closing.
 
 **A single-step is the plan, one rung, and `close --squash`** (wink, 2026-11-23): the one-heading
 plan, the bare `rung next --ver` that made it, and `rung commit --record` were three more ways to

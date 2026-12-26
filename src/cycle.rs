@@ -114,9 +114,10 @@ pub enum CycleCommand {
     #[command(long_about = "\
         Close the cycle from the work @, which is on the cycle's tip. Its\n\
         shape is said here, and only here:\n\n\
-        \x20 - a trapezoid, the default: `cycle close <TARGET>`, the closing a\n\
-        \x20   merge whose first parent is TARGET, read where it is now, named\n\
-        \x20   each time as a target always is;\n\
+        \x20 - a trapezoid from a target: `cycle close <TARGET>`, the closing a\n\
+        \x20   merge whose first parent is TARGET, read where it is now;\n\
+        \x20 - a trapezoid from the opening: `cycle close`, the first parent the\n\
+        \x20   cycle's own opening, for when no target is picked yet;\n\
         \x20 - --linear: the closing a plain commit on the ladder;\n\
         \x20 - --squash: the cycle one commit under the bare cycle title, its\n\
         \x20   rungs and the work @ squashed into the opening, whose change id\n\
@@ -141,7 +142,7 @@ pub enum CycleCommand {
         --squash: a work commit of the branch a remote bookmark other than\n\
         the cycle's reaches.\n\n\
         --land lands the closing in the same invocation, as `cycle land`\n\
-        does, on the trapezoid's TARGET when bare, `--land <TARGET>` for\n\
+        does, on TARGET when bare, `--land <TARGET>` with no TARGET, for\n\
         --linear and --squash, its checks made before the closing is, and\n\
         --push then publishes the target. Without --land, --push is the\n\
         draft push of the cycle's bookmark. -s, `b` with an agent repo and\n\
@@ -474,8 +475,8 @@ pub struct PlanCommitArgs {
 /// `cycle close`'s arguments.
 #[derive(Args, Debug)]
 pub struct CloseArgs {
-    /// The target, the trapezoid's first parent, read where it is now:
-    /// required for a trapezoid, the default shape
+    /// The target, the trapezoid's first parent, read where it is now
+    /// [default: the cycle's opening is the first parent]
     #[arg(value_name = "TARGET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
     pub target: Option<String>,
 
@@ -526,7 +527,7 @@ pub struct CloseArgs {
     pub dead_end: bool,
 
     /// Land the closing in the same invocation, as `cycle land` does:
-    /// bare, on the trapezoid's TARGET
+    /// bare, on TARGET
     #[arg(
         long,
         value_name = "TARGET",
@@ -723,6 +724,40 @@ pub struct CommitRung {
     pub forced: crate::common::ForcedPush,
 }
 
+/// The shape a cycle is closed in. The first three are one closing commit,
+/// each with other parents.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Shape {
+    /// A trapezoid from the target: the target, and the last rung.
+    Target(String),
+    /// A trapezoid from the opening: the opening, and the last rung.
+    Opening,
+    /// No merge: the last rung.
+    Linear,
+    /// The cycle made one commit.
+    One,
+}
+
+impl Shape {
+    /// The target of a trapezoid that has one.
+    fn target(&self) -> Option<&str> {
+        match self {
+            Shape::Target(t) => Some(t),
+            _ => None,
+        }
+    }
+
+    /// The shape as a message says it.
+    fn said(&self) -> String {
+        match self {
+            Shape::Target(t) => format!("a trapezoid from '{t}'"),
+            Shape::Opening => "a trapezoid from its opening".to_string(),
+            Shape::Linear => "linear".to_string(),
+            Shape::One => "one commit".to_string(),
+        }
+    }
+}
+
 /// `cycle close`'s inputs: the commit's, as a rung's, and the
 /// closing's shape.
 #[derive(Debug, Clone)]
@@ -730,12 +765,9 @@ pub struct CloseCycle {
     pub rung: CommitRung,
     /// The other heads joined, each a revision of one commit.
     pub heads: Vec<String>,
-    /// The target, the closing's first parent, for a trapezoid.
-    pub trapezoid: Option<String>,
+    pub shape: Shape,
     pub default_body: bool,
     pub dead_end: bool,
-    /// The shape named: one commit, or a ladder with its own closing.
-    pub single_step: bool,
     /// The Land that follows the closing, in the same invocation.
     pub land: Option<LandCycle>,
 }
@@ -1020,23 +1052,14 @@ fn plan_start_params(a: &PlanStartArgs) -> Result<CycleParams, String> {
 }
 
 /// `cycle close`'s params, its Land's with them when `--land` chains
-/// one. The shape is the trapezoid on TARGET unless `--linear` or
-/// `--squash` says otherwise, and a trapezoid with no TARGET is
-/// refused, a target never assumed.
+/// one. The shape is a trapezoid, from TARGET or with none from the
+/// opening, unless `--linear` or `--squash` says otherwise.
 fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
     let label = if a.squash {
         "cycle close --squash"
     } else {
         "cycle close"
     };
-    if !a.squash && !a.linear && a.target.is_none() {
-        return Err(
-            "cycle close: the closing is a trapezoid by default, its first parent the target, \
-             named each time: `cycle close <TARGET>`, or --linear for a plain closing, or \
-             --squash for one commit"
-                .into(),
-        );
-    }
     // clap counts a flag at its default as present, so `requires` cannot
     // say these need --squash.
     for (given, flag) in [(a.default_body, "--default-body"), (a.yes, "--yes")] {
@@ -1059,8 +1082,8 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
                 ("", Some(t)) => t.clone(),
                 ("", None) => {
                     return Err(format!(
-                        "{label} --land: a bare --land lands on the trapezoid's TARGET, and there \
-                         is none: --land <TARGET>"
+                        "{label} --land: a bare --land lands on the TARGET of `cycle close \
+                         <TARGET>`, and none is given: --land <TARGET>"
                     ));
                 }
                 (d, _) => d.to_string(),
@@ -1098,14 +1121,14 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
     let close = CloseCycle {
         rung,
         heads: a.join.clone(),
-        trapezoid: if a.squash || a.linear {
-            None
-        } else {
-            a.target.clone()
+        shape: match &a.target {
+            _ if a.squash => Shape::One,
+            _ if a.linear => Shape::Linear,
+            Some(target) => Shape::Target(target.clone()),
+            None => Shape::Opening,
         },
         default_body: a.default_body,
         dead_end: a.dead_end,
-        single_step: a.squash,
         land,
     };
     Ok(if a.squash {
@@ -1146,10 +1169,9 @@ fn squash_params(a: &SquashArgs) -> Result<CycleParams, String> {
         one: CloseCycle {
             rung,
             heads: Vec::new(),
-            trapezoid: None,
+            shape: Shape::One,
             default_body: a.default_body,
             dead_end: false,
-            single_step: true,
             land: None,
         },
         yes: a.yes,
@@ -1895,23 +1917,35 @@ fn closing_body(repo: &std::path::Path, cycle: &str) -> Result<String, Box<dyn s
 }
 
 /// The closing commit's parents when they are not the work `@`'s own:
-/// the destination first for a trapezoid, then the parents `@` has,
-/// then each other head listed, none twice. `None` for a linear
+/// the target or the opening first for a trapezoid, then the parents `@`
+/// has, then each other head listed, none twice. `None` for a linear
 /// closing of `@`'s line alone, which reparents nothing.
 fn closing_parents(
     work: &std::path::Path,
     c: &CloseCycle,
+    bookmark: &str,
 ) -> Result<Option<Vec<String>>, Box<dyn std::error::Error>> {
     let label = "cycle close";
     let own = jj::parent_cids_of(work, "@")?;
     let mut parents: Vec<String> = Vec::new();
-    if let Some(dest) = &c.trapezoid {
-        let cid = crate::land::resolve_tip(work, &format!("{label} {dest}"), dest)?;
-        info!(
-            "{label}: a trapezoid, '{dest}' at {} its first parent",
-            short(&cid)
-        );
-        parents.push(cid);
+    match &c.shape {
+        Shape::Target(dest) => {
+            let cid = crate::land::resolve_tip(work, &format!("{label} {dest}"), dest)?;
+            info!(
+                "{label}: a trapezoid, '{dest}' at {} its first parent",
+                short(&cid)
+            );
+            parents.push(cid);
+        }
+        Shape::Opening => {
+            let cid = jj::cid_of(work, &marks::opening(bookmark))?;
+            info!(
+                "{label}: a trapezoid, the cycle's opening at {} its first parent",
+                short(&cid)
+            );
+            parents.push(cid);
+        }
+        Shape::Linear | Shape::One => {}
     }
     for cid in &own {
         if !parents.contains(cid) {
@@ -1947,6 +1981,15 @@ struct Closable {
     ends: record::Bookends,
 }
 
+/// The refusal of a trapezoid from the opening of a cycle with no rungs.
+fn no_rungs(label: &str) -> String {
+    format!(
+        "{label}: the cycle has no rung, so a trapezoid from its opening would have the opening as \
+         both parents: `cycle close <TARGET>` makes a trapezoid from a target, --linear no merge, \
+         and --squash one commit"
+    )
+}
+
 /// The checks of a closing that need no text, so that a command can make
 /// them before it asks for one.
 fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error::Error>> {
@@ -1972,7 +2015,7 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
     if let Some(current) = record::current_rung(work).map_err(|e| format!("{label}: {e}"))?
         && !commits.contains(&current)
         && current != ends.closing
-        && !(c.single_step && current == ends.opening)
+        && !(c.shape == Shape::One && current == ends.opening)
     {
         return Err(format!(
             "{label}: the rung '{current}' is started and is still the work @: `rung commit` \
@@ -1981,7 +2024,8 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
         .into());
     }
     crate::pair::refuse_conflicts(work, label, "work")?;
-    for target in c.trapezoid.iter().chain(c.land.iter().map(|l| &l.dest)) {
+    let land = c.land.as_ref().map(|l| l.dest.as_str());
+    for target in c.shape.target().into_iter().chain(land) {
         marks::refuse_own(&bookmark, target, label)?;
         if jj::local_bookmark_exists(work, target)? {
             let at = jj::cid_of(work, target)?;
@@ -1991,12 +2035,12 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
     if let Some(l) = &c.land {
         // The Land's own checks, before the closing is made: a
         // trapezoid onto the destination joins one that moved.
-        let joined = c.trapezoid.as_deref() == Some(l.dest.as_str());
+        let joined = c.shape.target() == Some(l.dest.as_str());
         land_checks(work, &l.dest, (!joined).then_some("@-"), l.agent.is_none())?;
     }
     // The shape is named, and the branch's commit count checks it: one
     // commit fits either, the opening, and the name decides.
-    match (c.single_step, commits.len()) {
+    match (c.shape == Shape::One, commits.len()) {
         (true, n) if n >= 2 => {
             return Err(format!(
                 "{label}: the branch has {n} commits, a ladder, and the one commit takes its \
@@ -2012,6 +2056,7 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
             )
             .into());
         }
+        (false, 1) if c.shape == Shape::Opening => return Err(no_rungs(label).into()),
         _ => {}
     }
     crate::commit::check_version(work, "@", c.rung.same_version, label)?;
@@ -2025,8 +2070,8 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
 }
 
 /// `cycle close`: close the cycle in progress from the work `@`, a
-/// ladder's closing commit, a merge when a target or another head is
-/// joined. With `single_step`, `close --squash`'s and a single-step's one
+/// ladder's closing commit, a merge but for [`Shape::Linear`]. With
+/// [`Shape::One`], `close --squash`'s and a single-step's one
 /// rung's, the cycle is one commit instead: made now from `@` with no
 /// commit on the branch, or the opening with `@` folded in, under the
 /// bare cycle title. The ladder is rewritten, every rung done, and the
@@ -2042,7 +2087,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
     } = closable(c, label)?;
     let r = &c.rung.running;
     let work = r.work.as_path();
-    let single = c.single_step;
+    let single = c.shape == Shape::One;
     let closing = ends.closing.clone();
     let title = match (&c.rung.title, single, c.dead_end) {
         (Some(t), ..) => t.clone(),
@@ -2079,7 +2124,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
         },
     };
     let parents = match single {
-        true if c.trapezoid.is_some() || !c.heads.is_empty() => {
+        true if !c.heads.is_empty() => {
             return Err(format!(
                 "{label}: the cycle's one commit joins nothing, so it takes no head and no \
                  TARGET: `cycle close <TARGET>` makes a closing commit that can"
@@ -2087,7 +2132,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
             .into());
         }
         true => None,
-        false => closing_parents(work, c)?,
+        false => closing_parents(work, c, &bookmark)?,
     };
     // The ladder as the closing leaves it: one unlinked rung for a
     // single-step cycle, else every rung done, the closing among them.
@@ -2207,6 +2252,9 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
         }
     }
     made?;
+    if !single {
+        info!("{label}: '{cycle}' is closed, {}", c.shape.said());
+    }
     match &c.land {
         Some(l) => land_closed(ctx, l, Some(bookmark_of_closing)),
         None => Ok(()),
@@ -2943,9 +2991,9 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let next = rungs.iter().find(|r| !commits.contains(r));
     out.push(match (&started, commits.len(), next) {
         (Some(c), ..) if Some(c) == closing.as_ref() => format!(
-            "next: '{c}' is started: `cycle close <TARGET> -s <SCOPE>` makes it a trapezoid, \
-             `--linear` a plain closing, or `cycle close --squash -s <SCOPE> --body ...` makes \
-             the cycle one commit"
+            "next: '{c}' is started: `cycle close <TARGET> -s <SCOPE>` makes it a trapezoid from \
+             the target, with no TARGET one from the opening, `--linear` a plain closing, or \
+             `cycle close --squash -s <SCOPE> --body ...` makes the cycle one commit"
         ),
         (Some(c), 0, _) => format!(
             "next: '{c}' is started: `cycle plan commit -s <SCOPE>` commits the plan, the opening"
@@ -4535,6 +4583,47 @@ mod tests {
             "the head's tree is merged"
         );
         assert_eq!(file_at(&fx.work, "@-", "work.txt"), "work");
+    }
+
+    /// With no TARGET the closing's first parent is the opening, and it
+    /// lands on the target `--land` names. A bare `--land` has none, and a
+    /// cycle with no rung has one parent and not two.
+    #[test]
+    fn a_bare_close_is_a_trapezoid_from_the_opening() {
+        let err = params(&laddered("cycle-bare-land").work, &["close", "--land"]).unwrap_err();
+        assert!(err.contains("none is given: --land <TARGET>"), "{err}");
+
+        let fx = planned("cycle-bare-no-rung");
+        commit(&fx.work, &[]).expect("the opening");
+        let err = run(&fx.work, &["close"]).unwrap_err();
+        assert!(
+            err.contains("has no rung") && err.contains("--linear"),
+            "{err}"
+        );
+
+        let fx = laddered("cycle-bare-close");
+        let opening = cid(&fx.work, "feat-a-cycle.opening");
+        let tip = cid(&fx.work, "@-");
+        run(&fx.work, &["close", "--land", "main"]).expect("closed and landed");
+        assert_eq!(title_of(&fx.work, "main"), "feat: a cycle (closing)");
+        assert_eq!(parents(&fx.work, "main"), [opening, tip]);
+    }
+
+    /// A cycle closed from its opening is squashed as any closed one is,
+    /// though its first parent is a commit of the cycle.
+    #[test]
+    fn a_draft_closed_from_its_opening_squashes_into_one_commit() {
+        let fx = laddered("cycle-bare-squash");
+        let opening = jj::chid_of(&fx.work, "feat-a-cycle.opening").expect("the opening");
+        run(&fx.work, &["close"]).expect("closed");
+        run(&fx.work, &["close", "--squash", "--body", "b"]).expect("squashed");
+        assert_eq!(above_main(&fx.work), ["feat: a cycle"]);
+        assert_eq!(
+            jj::chid_of(&fx.work, "@-").expect("the commit"),
+            opening,
+            "the opening's change id is kept"
+        );
+        assert_eq!(parents(&fx.work, "@-"), [cid(&fx.work, "main")]);
     }
 
     /// The cycle's own two bookmarks are no target, of a closing, a Land,
@@ -6956,8 +7045,8 @@ mod tests {
         assert_eq!(title_of(&fx.work, "main"), "two");
     }
 
-    /// `cycle close` is a trapezoid by default, its target named, or
-    /// `--linear` or `--squash`: the old shape flags are errors,
+    /// `cycle close` is a trapezoid by default, from its target or its
+    /// opening, or `--linear` or `--squash`: the old shape flags are errors,
     /// `--squash` beside a trapezoid's, a dead end's, or a heading's flag
     /// too, `--default-body` needs `--squash`, and a ladder's closing is
     /// refused with no opening, naming `--squash`. Over the opening
@@ -6969,11 +7058,6 @@ mod tests {
             let err = parse(&["vc-x1", "cycle", "close", "-s", "b", gone]).unwrap_err();
             assert!(err.contains("unexpected argument"), "{gone}: {err}");
         }
-        let err = params(&fx.work, &["close"]).unwrap_err();
-        assert!(
-            err.contains("a trapezoid by default") && err.contains("cycle close <TARGET>"),
-            "{err}"
-        );
         for clash in [
             vec!["close", "--squash", "--body", "b", "--dead-end"],
             vec!["close", "main", "--squash", "--body", "b"],
@@ -6985,10 +7069,7 @@ mod tests {
         let err = params(&fx.work, &["close", "--linear", "--default-body"]).unwrap_err();
         assert!(err.contains("--squash"), "{err}");
         let err = params(&fx.work, &["close", "--linear", "--land"]).unwrap_err();
-        assert!(
-            err.contains("a bare --land lands on the trapezoid's TARGET"),
-            "{err}"
-        );
+        assert!(err.contains("a bare --land lands on the TARGET"), "{err}");
         let err = params(&fx.work, &["close", "--squash", "-s", "w", "--body", "b"]).unwrap_err();
         assert!(err.contains("-s b"), "{err}");
 

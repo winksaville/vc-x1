@@ -117,8 +117,8 @@ silently.
 - Bookmark per cycle: a cycle runs on one topic bookmark in the work-repo, a second marking its
   opening, and `main` advances only when the cycle lands
   ([Cycles run on a bookmark](#cycles-run-on-a-bookmark)).
-- One commit or a ladder: `cycle close <target>` makes a ladder's closing, a trapezoid by default,
-  `--linear` a plain one, and `--squash` the cycle one commit, its agent side re-pointed
+- One commit or a ladder: `cycle close <target>` makes a ladder's closing, a trapezoid, a bare
+  `cycle close` one from the opening, `--linear` a plain one, and `--squash` the cycle one commit
   ([Cycle shape](#cycle-shape)).
 - Recipes: each shape's commands in order, a command defined by its `--help`
   ([Recipes](#recipes)).
@@ -260,8 +260,10 @@ guessed at ([why](agent-data/rationale.md#cycle-shape)).
   cycle's opening, and `rung next` and `rung commit` then run each work rung.
 - A trapezoid, the default close-out: `cycle close <target>` makes the closing a merge of the
   target, its first parent, and the tip, `--join <REV,...>` another head joined, and `--land`, bare,
-  lands it on the target in the same invocation. The target is named each time, a bare `cycle
-  close` refused. `--linear` makes the closing a plain commit on the ladder, the user's to ask for.
+  lands it on the target in the same invocation. The target is named each time, never assumed.
+- With no target picked: a bare `cycle close` makes the opening the first parent, the user's to ask
+  for, and its last line names the shape made. `--linear` makes the closing a plain commit on the
+  ladder, the user's to ask for too.
 - One commit: `cycle close --squash --body "..."` makes the cycle one commit under the bare cycle
   title, its closing in it, whatever the branch holds. With no commit the work `@` is committed now,
   so a one-off is `plan start`, the work, and `close --squash`, and a single-step is the plan, one

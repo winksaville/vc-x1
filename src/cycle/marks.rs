@@ -34,6 +34,11 @@ fn at(name: &str) -> String {
     format!("bookmarks(exact:\"{name}\")")
 }
 
+/// The revset of the cycle's opening, where the OBM of `cbm` is.
+pub(crate) fn opening(cbm: &str) -> String {
+    at(&obm(cbm))
+}
+
 /// The revset of the cycle's commits, `OBM::CBM`.
 pub(crate) fn revset(cbm: &str) -> String {
     format!("({}::{})", at(&obm(cbm)), at(cbm))

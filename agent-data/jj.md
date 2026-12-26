@@ -271,6 +271,8 @@ is one commit and lands as it is:
 - **trapezoid**: a merge commit whose first parent is the target and whose second is the ladder, so
   `git log --first-parent` reads one commit per cycle while every rung stays reachable. It joins a
   target that moved. With one rung the figure is a triangle.
+- **trapezoid from the opening**, a bare `cycle close`: the first parent is the cycle's own opening,
+  for when no target is picked. A Land of it refuses a target that moved.
 - **linear**, one commit per rung on the target, the closing a plain commit on the ladder, is
   `cycle close --linear`, the user's to ask for. A Land of it refuses a
   target that moved, since joining one would rewrite the reviewed ladder or need a merge.

@@ -313,7 +313,10 @@ fn convert(
         )
         .into());
     }
-    if parents.len() == 2 && !jj::matches(work, &format!("{} & ::({}-)", parents[0], cids[0]))? {
+    if parents.len() == 2
+        && parents[0] != cids[0]
+        && !jj::matches(work, &format!("{} & ::({}-)", parents[0], cids[0]))?
+    {
         return Err(format!(
             "{label}: the trapezoid's target, its first parent {}, moved after the cycle opened, \
              and the one commit would be a tree no rung validated: land it as it is, or `jj \
