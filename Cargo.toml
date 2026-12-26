@@ -1,6 +1,6 @@
 [package]
 name = "vc-x1"
-version = "0.87.18-6"
+version = "0.87.18-7"
 edition = "2024"
 default-run = "vc-x1"
 
@@ -34,8 +34,8 @@ version-check = true
 
 # The workspace's own tasks, `cargo xtask <name> [ARGS]`, the arguments
 # appended to the last command. `rehearse` runs every cycle shape, plan
-# to Land, against an installed binary in a throwaway workspace and
-# home: `cargo xtask rehearse [--keep] [--bin NAME] [DIR]`. `clean` is
+# to Land, and the README's cycle examples, against an installed binary
+# in throwaway workspaces and homes: `cargo xtask rehearse [--keep] [--bin NAME] [DIR]`. `clean` is
 # `cargo clean`, so every task is reached by the one name.
 [workspace.metadata.xtask.tasks]
 rehearse = [["bash", "scripts/cycle-rehearsal.sh"]]

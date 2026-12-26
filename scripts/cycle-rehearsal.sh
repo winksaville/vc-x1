@@ -30,6 +30,9 @@
 #  13. a cycle closed with no target, from its opening, then given each
 #      other shape, then `main` moves and is taken in, and it lands
 #
+# Beside them it runs the README's cycle examples, as they are written,
+# by scripts/cycle-examples.sh, each in a workspace of its own.
+#
 # Usage: scripts/cycle-rehearsal.sh [--keep] [--bin NAME] [DIR]
 #   DIR     where the workspace and its remotes go, removed first
 #           [default: a fresh directory under $TMPDIR, else /tmp]
@@ -204,6 +207,11 @@ check_landed() {
         "$(jjw log -r main --no-graph -T description)" "ochid: "
     : "$slug"
 }
+
+# The README's examples run beside the cycles, and are read at the end.
+bash "$(dirname "$(realpath "$0")")/cycle-examples.sh" --bin "$VC" "$ROOT/examples" \
+    >"$ROOT/examples.log" 2>&1 &
+examples=$!
 
 step "Workspace: $WS, with $VC, in the home $HOME"
 : >"$LOG"
@@ -696,6 +704,12 @@ check "the closing keeps its change id" "$(jjw log -r @- --no-graph -T change_id
 run "$VC" cycle land main -s b --push
 check "landed at the closing" "$(title main)" "feat: shapes (closing)"
 check_landed "cycle 13" feat-shapes
+
+step "The README's cycle examples"
+rc=0
+wait "$examples" || rc=$?
+cat "$ROOT/examples.log"
+check "every example of the README works" "$rc" 0
 
 step "Result"
 say "  $checks checks, $failed failed"

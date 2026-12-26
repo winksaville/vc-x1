@@ -77,7 +77,7 @@ the agent-files use for it.
 | install | copies the dev binary the latest validation built, building nothing, into `~/.cargo/bin` as `vc-x1-dev`, beside the installed `vc-x1` | after the validation of a rung's commit, and of each squash | `cargo xtask install` |
 | install review | builds the working copy now and installs it as `vc-x1-dev`, untested, its version ending `.dirty` | before a diff is read, a rung's or a fix's, so the reviewer's `vc-x1-dev` runs the diff's code | `cargo xtask install --build` |
 | install release | copies the release binary validate closing kept into `~/.cargo/bin` as `vc-x1`, printing its version | after a Land, on the user's word | `cargo xtask install --release` |
-| rehearse | runs every cycle shape, plan to Land, against an installed binary in a throwaway workspace and home, removed on a pass, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] rehearse` | after an install, to try the cycle flow end to end, `--bin vc-x1` after install release | `cargo xtask rehearse [--keep] [--bin NAME] [DIR]` |
+| rehearse | runs every cycle shape, plan to Land, and the README's cycle examples, against an installed binary in a throwaway workspace and home, removed on a pass, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] rehearse` | after an install, to try the cycle flow end to end, `--bin vc-x1` after install release | `cargo xtask rehearse [--keep] [--bin NAME] [DIR]` |
 | clean | removes `target/`, every build and each binary a validation built, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] clean` | when the disk or a stale build asks, a validate or an `install --build` then needed before an install | `cargo xtask clean` |
 
 Each building task takes `--release` or `--profile NAME`, a `Cargo.toml` profile, dev by default,
@@ -344,13 +344,22 @@ whether the tree was clean, no time, so the build after the fast-forward is the 
 
 `cargo xtask rehearse [--keep] [--bin NAME] [DIR]` runs the flow end to end, by
 `scripts/cycle-rehearsal.sh`: it makes a throwaway dual workspace with local remotes and no cargo
-project, in a fresh temporary directory by default, runs twelve cycles through these subcommands,
-single-step, ladder, squashed ladder, commits with no cycle, renames, and a fix folded into a
-closing, plan to Land, checks what each command left, and tries each way back from a fault found
+project, in a fresh temporary directory by default, runs thirteen cycles through these subcommands,
+single-step, ladder, squashed ladder, commits with no cycle, renames, a fix folded into a closing,
+and a changed shape, plan to Land, checks what each command left, and tries each way back from a fault found
 after a closing, naming the ones the tool refuses. It runs in a home of its own under the directory,
 `HOME`, `XDG_CONFIG_HOME`, and `JJ_CONFIG`, your jj user carried in, so nothing outside it is
 written. The directory is removed on a pass unless `--keep`, and kept on a failure. `--bin` names
 the binary, `vc-x1-dev` by default and `vc-x1` after an install release.
+
+Beside the cycles it runs the [Cycle examples](README.md#cycle-examples) of the README, as they are
+written, each in a workspace of its own. `scripts/cycle-examples.sh [--bin NAME] [DIR]` runs them
+alone, and its first comment says how it reads them:
+
+- A new example needs nothing more when it starts on `main`. One that starts in the middle of a cycle
+  gets a line in the script's `before`, by its heading.
+- A command that has to fail has a comment that starts with `refused`.
+- Each line of a `text` block has to be printed by the example.
 
 ## Testing
 

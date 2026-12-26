@@ -159,6 +159,16 @@ example has more than one work rung.
   printed.
 - The help of `cycle` and of each of its commands links to the section.
 
+##### test: the rehearsal runs the README's examples
+
+The examples were run by hand, once. A later change to a command could make one of them wrong, and
+nothing would say so.
+
+- `scripts/cycle-examples.sh` reads the section out of the README and runs each example, four at a
+  time. It checks the output that the README shows, a command that has to be refused, and what the
+  example leaves.
+- The rehearsal runs it beside its own cycles, and fails when an example does.
+
 ##### feat: cycle close takes and changes any shape (closing)
 
 Closing out the cycle.
@@ -274,6 +284,23 @@ error in the one that does not have it, and `@-` prints two commits that may not
   workspace, `-s p` in a plain repo. An id of the agent-repo leads to its work commit.
 - `@` prints both working copies, which have no `ochid:` yet.
 - A commit with no partner, or with several, is printed with a line that says so, and is no error.
+
+### feat: rung stop can set the edits aside
+
+To leave a rung that is half done, a user runs `rung stop` and then four `jj` commands, and two more
+to bring the edits back. `AGENTS.md` calls a raw `jj` write in a cycle a gap in vc-x1. The README
+shows them under **An urgent fix in the middle of a rung**.
+
+- `vc-x1 rung stop --aside` puts the edits in a commit of their own with a bookmark, and leaves the
+  work `@` empty on the cycle's last commit. We think the bookmark's name is the cycle's, then
+  `.aside`, then the rung's slug.
+- `vc-x1 rung next` brings the edits back when it starts that rung, and deletes the bookmark.
+- The ladder in `zTOC.md` stays out of the commit. Both sides change it, so it conflicts when the
+  edits come back.
+- Edits that conflict with the rung made in between are the user's to resolve, and the command says
+  which files.
+- `cycle status` names what is set aside, and `cycle close` refuses while something is.
+- The README's example then uses the two commands.
 
 ### refactor: vc-x1 is built of library packages, md_fence first
 
