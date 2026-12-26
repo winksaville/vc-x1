@@ -51,7 +51,7 @@ overlap is met in real use.
   pair them, and two pushes to the remotes, and jj serializes each of those and not the run.
 - The overlap that is left: a user's run started beside the agent's, two of the user's own, or two
   sessions' runs, the session lock being off. [At
-  rest](../AGENTS.md#at-rest-push-stop-squash-push) has the agent stop before the user
+  rest](../AGENTS.md#at-rest) has the agent stop before the user
   squash-pushes, which keeps the first of them rare.
 - The lock is `.vc-x1-running` at the workspace root, wink's thought: `vc-x1` takes it itself,
   exclusive and without waiting, for as long as one run lasts, so two runs in one workspace
@@ -335,7 +335,7 @@ multi-contributor flow, ochids change at every merge until the change reaches th
 ### Refactor stage: por -> dual conversion
 
 Attach an agent companion plus `.vc-config.md` to an existing por workspace as a routine
-subcommand, described in [the stage](refactor-20260716.md#stage-por--dual-conversion). Last program
+subcommand, described in [the stage](refactor-20260716.md#stage-por---dual-conversion). Last program
 stage on purpose, since it leans on facade-owns-topology and the in-process init pieces.
 
 ### Warn on the legacy `[workspace]` schema from any command
@@ -412,7 +412,7 @@ which it does.
 [10]: /notes/chores/chores-06.md#generalize---scope-to-all-commands-design
 [11]: /notes/chores/chores-06.md#--scope-continuation-0410
 [12]: /notes/chores/chores-08.md#init--clone-redesign-0411
-[13]: /notes/chores/chores-08.md#user-config-0411-3
+[13]: /notes/chores/chores-08.md#user-config-0411-3-redesigned-in-0411-4
 [14]: /notes/chores/chores-05.md#open-sync-up-to-date-should-mention-working-copy-state
 [15]: /notes/chores/chores-05.md#capture---message-file-design-for-push-0375
 [17]: /notes/chores/chores-06.md#bm-track-silent-when-clean-design

@@ -91,7 +91,7 @@ pub struct Finding {
 /// A heading's GitHub anchor.
 ///
 /// The algorithm [Markdown anchor
-/// links](../agent-data/notes.md#markdown-anchor-links) documents:
+/// links](../../agent-data/notes.md#markdown-anchor-links) documents:
 /// lowercase, drop every character that is not alphanumeric, a
 /// hyphen, or an underscore, and map each remaining space to one
 /// hyphen. Adjacent spaces are not collapsed, so `a + b` slugs to
@@ -572,7 +572,7 @@ fn link_began_above(line: &str, idx: usize) -> bool {
 /// once, on the line its text ends.
 ///
 /// A style site, never a finding:
-/// [Line widths](../agent-data/prose.md#line-widths) asks a link to
+/// [Line widths](../../agent-data/prose.md#line-widths) asks a link to
 /// stay on one line as a style to strive for, not a requirement.
 fn spanning_links(lines: &[String]) -> Vec<usize> {
     let mut out = Vec::new();

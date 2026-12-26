@@ -123,6 +123,15 @@ A scan of the tracked files found them in `notes/todo-backlog.md`, `notes/transc
 `notes/refactor-20260716.md`, and `TODO.md`, and a comment in `src/desc_helpers.rs` names a file
 without its directory. Correct each one.
 
+- Ten links were dead, of 867. Most named a heading that has a new name. One named a heading that was
+  removed, and one a file that had moved. Three comments in the code named a file by a path that does
+  not reach it.
+- The links left are the starter files' in `scripts/`, 18 of them. They resolve in a new workspace
+  and not here, so they are right.
+- Frozen history was not scanned, since nothing corrects it.
+- Nothing keeps the links right. The bullet **validate-anchors resolves a cross-file link** in
+  `## Todo` is the check that would, and it stays there.
+
 ##### docs: the help and the docs match the code
 
 Some of the help and the docs describe what the code no longer does. Compare the help of each command
@@ -1882,12 +1891,8 @@ the agent-files, so the fix is to ship it, not to drop the link.
   - The rung's hand check, a script, found 40 bad cross-file links of 646 in vc-x1's own tree. The
     starter files' 14 are relative to the workspace they are written into, so bad only where they
     sit. The frozen history's 15, `notes/done.md` and `notes/chores/`, retire under **Retire the
-    frozen history**. The live 11 are anchors renamed since: `README.md:2500` and
-    `notes/todo-backlog.md:54`'s `#at-rest-push-stop-squash-push`, `TODO.md`'s
-    `jj.md#vc-x1-push-what-it-does-and-does-not-do`, and the rest in `notes/todo-backlog.md`,
-    `notes/refactor-20260716.md`, `notes/transcript-format.md`, and
-    `notes/design-cli/por-dual-parity-audit.md`. The script's slug is GitHub's rule by hand, so a
-    few may be its own mistake.
+    frozen history**. The live 11 were anchors renamed since, and **docs: the README lists every
+    command** corrected those that were left.
 - **The language skeletons are too narrow.** `--lang NAME` offers four, wink has used none, every
   project so far Rust and a test or toy, and what a real project starts from is likely more than a
   directory of files: cloning a template repo, or a project's own skeleton. Open, to be settled
@@ -4511,10 +4516,9 @@ file ([notes/README.md](notes/README.md)), say `notes/config-ownership.md`.
 (2026-08-25) The shapes the agent-files state in prose are missed at the point of action and
 invisible on reread, so each checkable one becomes a validate element and `vc-x1 push` refuses what
 fails. First set:
-- every ladder rung title is `<type>(<scope>)?: <desc>` with a type from the conventional-commit set
-  or a project-declared type per [Project-declared
-  types](agent-data/prose.md#project-declared-types) (nine untyped rungs went unnoticed through
-  five rereads on 2026-08-25)
+- every ladder rung title is `<type>(<scope>)?: <desc>` with a type from the
+  [conventional-commit set](agent-data/prose.md#conventional-commit-types) (nine untyped rungs went
+  unnoticed through five rereads on 2026-08-25)
 - a `--body` is an intro paragraph then `*` facets each with at least one `-` under it, or the intro
   alone for a bookend
 - an unfilled `[[N]]` whose commit is on `main` (the backlog entry **`validate`: fail on an unfilled
