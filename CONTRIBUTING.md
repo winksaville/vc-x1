@@ -382,6 +382,9 @@ cargo test --bins          # unit tests only, no binary spawned
 cargo test --test cli_init # one integration test crate
 ```
 
+A new command or subcommand needs a section in the README, under `## Commands`, and a line in its
+table of contents. `cargo test --test cli_readme` fails until it has both.
+
 ### Acceptance fixtures
 
 The lookup's tests run over pre-created dual workspaces with documented relationships, one per

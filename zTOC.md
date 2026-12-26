@@ -8,8 +8,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 1 (done) [docs: Commands holds only the commands](TODO.md#docs-commands-holds-only-the-commands)
 - 2 (done) [docs: links name headings that exist](TODO.md#docs-links-name-headings-that-exist)
 - 3 (done) [docs: the help and the docs match the code](TODO.md#docs-the-help-and-the-docs-match-the-code)
-- 4 (current) [docs: every command has a section](TODO.md#docs-every-command-has-a-section)
-- [test: the README lists every command](TODO.md#test-the-readme-lists-every-command)
+- 4 (done) [docs: every command has a section](TODO.md#docs-every-command-has-a-section)
+- 5 (current) [test: the README lists every command](TODO.md#test-the-readme-lists-every-command)
 - [docs: the README lists every command (closing)](TODO.md#docs-the-readme-lists-every-command-closing)
 
 ## The TOC

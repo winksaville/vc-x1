@@ -178,6 +178,15 @@ Nothing fails when a new command is left out of the README. Add a test that comp
 with the README's sections and its TOC. Provisional: the test also checks that each command and flag
 in the README's examples exists.
 
+- `tests/cli_readme.rs` reads the `--help` of every command, and the README, and fails when:
+  - a command has no section, or the sections are not in the order of `--help`
+  - the TOC and the headings differ
+  - an example names a command or a long flag that does not exist
+- It was seen to fail for a section removed, a TOC line removed, and `lookup --line` put back.
+- It does not check a command named in prose, a short flag, or what a section says. A reader still
+  has to compare the text with the code.
+- `validate full` runs it and `validate fast` does not, as for the other tests of the binary.
+
 ##### docs: the README lists every command (closing)
 
 Closing out the cycle.
