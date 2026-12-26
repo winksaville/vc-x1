@@ -27,6 +27,7 @@ pub(crate) mod link;
 pub(crate) mod marks;
 mod pending;
 pub(crate) mod record;
+mod reshape;
 pub(crate) mod reword;
 pub(crate) mod rung;
 mod squash;
@@ -141,6 +142,9 @@ pub enum CycleCommand {
         comes first, by hand, and again after. Refused, nothing rewritten, by\n\
         --squash: a work commit of the branch a remote bookmark other than\n\
         the cycle's reaches.\n\n\
+        Run again on a cycle closed and not landed, from an empty @ on the\n\
+        closing, it gives the closing the shape named, its text and its\n\
+        change id kept. A TARGET that moved is taken in.\n\n\
         --land lands the closing in the same invocation, as `cycle land`\n\
         does, on TARGET when bare, `--land <TARGET>` with no TARGET, for\n\
         --linear and --squash, its checks made before the closing is, and\n\
@@ -221,7 +225,8 @@ pub enum CycleCommand {
         \x20   commits, its history published\n\
         \x20 - an agent commit to rewrite is on main@origin. --yes rewrites it,\n\
         \x20   and the next agent push is then a forced one.\n\
-        \x20 - it was closed as a trapezoid, and the target moved since\n\n\
+        \x20 - it was closed as a trapezoid, and the target moved since:\n\
+        \x20   `cycle close` leaves the target's work out first\n\n\
         -s is `b`, both repos, its default in a dual workspace, or `p`, a\n\
         plain repo.", after_help = MORE)]
     Squash(SquashArgs),
@@ -1254,7 +1259,7 @@ pub fn cycle(ctx: &mut Context, params: &CycleParams) -> Result<(), Box<dyn std:
         CycleParams::Ask(a) => ask::ask(ctx, a),
         CycleParams::PlanCommit(c) => plan_commit(ctx, c),
         CycleParams::Ladder(r) => ladder(r),
-        CycleParams::Close(c) => close(ctx, c, "cycle close"),
+        CycleParams::Close(c) => close_or_reshape(ctx, c),
         CycleParams::Squash(c) => squash::squash(ctx, c),
         CycleParams::Land(l) => land(ctx, l),
         CycleParams::Ff(f) => ff::ff(ctx, f),
@@ -2069,6 +2074,20 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
     })
 }
 
+/// `cycle close`, by where the cycle is: one in progress is closed, and
+/// one closed already, whose record `## Closed` holds, gets the shape
+/// named.
+fn close_or_reshape(ctx: &mut Context, c: &CloseCycle) -> Result<(), Box<dyn std::error::Error>> {
+    let path = c.rung.running.work.join(crate::commit::RECORD);
+    if let Ok(todo) = std::fs::read_to_string(&path)
+        && record::cycle_title(&todo).is_err()
+        && let Some(cycle) = record::closed_title(&todo)
+    {
+        return reshape::reshape(ctx, c, &cycle, &todo);
+    }
+    close(ctx, c, "cycle close")
+}
+
 /// `cycle close`: close the cycle in progress from the work `@`, a
 /// ladder's closing commit, a merge but for [`Shape::Linear`]. With
 /// [`Shape::One`], `close --squash`'s and a single-step's one
@@ -2292,8 +2311,8 @@ fn moved(dest: &str, at: &str) -> String {
         "cycle land: the cycle does not descend from '{dest}' at {}, which moved after the \
          cycle forked, and a Land only fast-forwards. The ways on:\n\
          \x20 - a merge at the Land, `cycle land {dest} --merge`, a commit no rung validated\n\
-         \x20 - the closing made again as a trapezoid, `cycle close {dest}`, after `jj \
-         abandon` of the one made\n\
+         \x20 - a trapezoid from '{dest}' where it is now, `cycle close {dest}`, which a \
+         closed cycle takes too, then validated again\n\
          \x20 - a rebase, `jj rebase -b <cycle's bookmark> -d {dest}`, every rung then validated \
          again\n\
          \x20 - or your own",
@@ -2863,7 +2882,11 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
                 out.push(format!(
                     "closed: '{c}', its bookmark '{cbm}' not yet landed"
                 ));
-                out.push("next: `cycle land <TARGET> -s <SCOPE>` lands it".to_string());
+                out.push(
+                    "next: `cycle land <TARGET> -s <SCOPE>` lands it, or `cycle close` changes \
+                     its shape"
+                        .to_string(),
+                );
             }
             (Some(c), _) => {
                 out.push(match landed_on(work, &record::landmarks(&todo))? {
@@ -4624,6 +4647,137 @@ mod tests {
             "the opening's change id is kept"
         );
         assert_eq!(parents(&fx.work, "@-"), [cid(&fx.work, "main")]);
+    }
+
+    /// The change id, the text, and the agent partner's text of a closing,
+    /// which a new shape keeps.
+    fn closing_kept(fx: &Fixture) -> [String; 3] {
+        [
+            jj::chid_of(&fx.work, "@-").expect("the closing"),
+            description(&fx.work, "@-"),
+            description(&fx.bot, "main"),
+        ]
+    }
+
+    /// A closed cycle takes each ladder shape from each other one: the
+    /// parents change, and the text, the change id, and the partner stay.
+    /// The shape it has already changes nothing, nor does a dry run.
+    #[test]
+    fn a_closed_cycle_takes_each_shape_from_each_other() {
+        let fx = laddered("cycle-reshape");
+        let [main, opening, tip] = ["main", "feat-a-cycle.opening", "@-"].map(|r| cid(&fx.work, r));
+        run(&fx.work, &["close", "main"]).expect("closed");
+        let kept = closing_kept(&fx);
+        let target = (vec!["close", "main"], vec![main, tip.clone()]);
+        let bare = (vec!["close"], vec![opening, tip.clone()]);
+        let linear = (vec!["close", "--linear"], vec![tip]);
+        for (args, want) in [&bare, &linear, &target, &linear, &bare, &target] {
+            let before = parents(&fx.work, "@-");
+            let mut dry = args.clone();
+            dry.push("--dry-run");
+            run(&fx.work, &dry).expect("a dry run");
+            assert_eq!(parents(&fx.work, "@-"), before, "{dry:?} changes nothing");
+            run(&fx.work, args).unwrap_or_else(|e| panic!("{args:?}: {e}"));
+            assert_eq!(&parents(&fx.work, "@-"), want, "{args:?}");
+            assert_eq!(closing_kept(&fx), kept, "{args:?}");
+            assert_eq!(
+                cid(&fx.work, "feat-a-cycle"),
+                cid(&fx.work, "@-"),
+                "{args:?}: the bookmark follows"
+            );
+        }
+        let (at, commits) = (cid(&fx.work, "@-"), all_commits(&fx.work));
+        run(&fx.work, &["close", "main"]).expect("that shape already");
+        assert_eq!(cid(&fx.work, "@-"), at, "nothing changed");
+        assert_eq!(all_commits(&fx.work), commits);
+    }
+
+    /// Commit `file` on `main` as someone else's work, and put the work `@`
+    /// back on the cycle.
+    fn main_moves(fx: &Fixture, file: &str) {
+        jj_ok(&fx.work, &["new", "main", "-m", "feat: someone else's"]);
+        fs::write(fx.work.join(file), "theirs\n").expect("write");
+        jj_ok(&fx.work, &["bookmark", "set", "main", "-r", "@"]);
+        jj_ok(&fx.work, &["git", "push", "--bookmark", "main"]);
+        jj_ok(&fx.work, &["new", "feat-a-cycle"]);
+    }
+
+    /// A target that moved after the close is taken in by naming it again,
+    /// and then the Land works. Another shape leaves its work out, and then
+    /// the squash works.
+    #[test]
+    fn a_new_shape_takes_a_moved_target_in_or_leaves_it_out() {
+        let fx = laddered("cycle-reshape-moved");
+        run(&fx.work, &["close"]).expect("closed");
+        main_moves(&fx, "other.txt");
+        let err = run(&fx.work, &["land", "main"]).unwrap_err();
+        assert!(
+            err.contains("`cycle close main`") && !err.contains("abandon"),
+            "{err}"
+        );
+        run(&fx.work, &["close", "main"]).expect("taken in");
+        assert_eq!(parents(&fx.work, "@-")[0], cid(&fx.work, "main"));
+        assert_eq!(file_at(&fx.work, "@-", "other.txt"), "theirs");
+        assert!(fx.work.join("other.txt").is_file(), "in the working copy");
+
+        let err = run(&fx.work, &["close", "--squash", "--body", "b"]).unwrap_err();
+        assert!(err.contains("`cycle close` leaves the"), "{err}");
+        run(&fx.work, &["close"]).expect("left out");
+        assert!(!fx.work.join("other.txt").exists(), "out again");
+        run(&fx.work, &["close", "main", "--land"]).expect("taken in and landed");
+        assert_eq!(title_of(&fx.work, "main"), "feat: a cycle (closing)");
+        assert_eq!(file_at(&fx.work, "main", "other.txt"), "theirs");
+    }
+
+    /// What a new shape refuses, with nothing changed: a merge that
+    /// conflicts, a text, a joined head it would drop, an edit in `@`, a
+    /// cycle of one commit, and a landed one.
+    #[test]
+    fn a_new_shape_refuses_and_changes_nothing() {
+        let fx = laddered("cycle-reshape-refused");
+        run(&fx.work, &["close", "--linear"]).expect("closed");
+        main_moves(&fx, "work.txt");
+        let before = (cid(&fx.work, "@-"), bookmark_list(&fx.work));
+        let refused = |args: &[&str], want: &str| {
+            let err = run(&fx.work, args).unwrap_err();
+            assert!(err.contains(want), "{args:?}: {err}");
+            assert_eq!(
+                (cid(&fx.work, "@-"), bookmark_list(&fx.work)),
+                before,
+                "{args:?}: nothing changed"
+            );
+        };
+        refused(&["close", "main"], "has conflicts");
+        assert_eq!(
+            fs::read_to_string(fx.work.join("work.txt")).expect("read"),
+            file_at(&fx.work, "@-", "work.txt") + "\n",
+            "the working copy is as it was"
+        );
+        for text in [["--title", "t"], ["--body", "b"]] {
+            refused(&["close", text[0], text[1]], "rung describe -r @-");
+        }
+        refused(&["close", "--dead-end"], "rung describe -r @-");
+        fs::write(fx.work.join("edit.txt"), "x\n").expect("write");
+        refused(&["close"], "`rung squash` folds the edits");
+        fs::remove_file(fx.work.join("edit.txt")).expect("remove");
+
+        jj_ok(&fx.work, &["new", "main-", "-m", "feat: a head"]);
+        fs::write(fx.work.join("side.txt"), "side\n").expect("write");
+        jj_ok(&fx.work, &["bookmark", "create", "side", "-r", "@"]);
+        jj_ok(&fx.work, &["new", "feat-a-cycle"]);
+        run(&fx.work, &["close", "--join", "side"]).expect("the head joined");
+        let err = run(&fx.work, &["close", "--linear"]).unwrap_err();
+        assert!(err.contains("would drop it"), "{err}");
+        run(&fx.work, &["close", "--linear", "--join", "side"]).expect("the head kept");
+        assert_eq!(parents(&fx.work, "@-")[1], cid(&fx.work, "side"));
+
+        let fx = laddered("cycle-reshape-one");
+        run(&fx.work, &["close", "--squash", "--body", "b"]).expect("one commit");
+        let err = run(&fx.work, &["close", "main"]).unwrap_err();
+        assert!(err.contains("has no other shape"), "{err}");
+        run(&fx.work, &["land", "main"]).expect("landed");
+        let err = run(&fx.work, &["close", "main"]).unwrap_err();
+        assert!(err.contains("landed or gone"), "{err}");
     }
 
     /// The cycle's own two bookmarks are no target, of a closing, a Land,

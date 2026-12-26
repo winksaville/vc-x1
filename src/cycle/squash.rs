@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 use log::info;
 
 use super::describe::Parts;
+use super::reshape::{Draft, draft};
 use super::{
     CloseCycle, PushCycle, SquashCycle, closable, close, closing_body, cycle_bookmark, land_checks,
     land_closed, marks, opening_template, pending, push, record, with_pointer,
@@ -256,50 +257,7 @@ fn convert(
     let c = &s.one;
     let r = &c.rung.running;
     let work = r.work.as_path();
-    let known = super::known_bookmark(r, label)?;
-    let here = match &known {
-        Some(b) => jj::local_bookmark_exists(work, b)?,
-        None => false,
-    };
-    let Some(bookmark) = known.filter(|_| here) else {
-        return Err(format!(
-            "{label}: the cycle '{cycle}' `## Closed` holds has no two bookmarks that hold the \
-             work @ or @-, so it is landed or gone, and a landed cycle is never rewritten: \
-             `cycle plan start` opens the next one"
-        )
-        .into());
-    };
-    if !jj::local_bookmarks_at(work, "@-")?.contains(&bookmark) || !jj::is_empty(work, "@")? {
-        return Err(format!(
-            "{label}: the closed cycle '{cycle}' is converted from an empty work @ on its \
-             closing, which its bookmark '{bookmark}' is on: `jj new {bookmark}`"
-        )
-        .into());
-    }
-    let ends = record::closed_bookends(todo).map_err(|e| format!("{label}: {e}"))?;
-    let closing = ends.closing.clone();
-    let title = jj::desc_of(work, "@-")?
-        .lines()
-        .next()
-        .unwrap_or_default() // OK: a commit with no description has no title
-        .trim_end()
-        .to_string();
-    if title != closing {
-        return Err(format!(
-            "{label}: the commit '{bookmark}' is on is '{title}', not the closing '{closing}', \
-             and only a closing is converted"
-        )
-        .into());
-    }
-    let own = format!("bookmarks(exact:\"{bookmark}\")");
-    if jj::matches(work, &format!("@- & ::(bookmarks() ~ {own})"))? {
-        return Err(format!(
-            "{label}: the closing of '{cycle}' is reached by another bookmark, landed here, and a \
-             landed cycle is never rewritten"
-        )
-        .into());
-    }
-    marks::check(work, &bookmark, label)?;
+    let Draft { bookmark, ends } = draft(c, cycle, todo, label)?;
     let branch = marks::revset(&bookmark);
     let cids = jj::cids_of(work, &branch)?;
     refuse_not_opening(work, &cids, &ends.opening, label)?;
@@ -319,8 +277,8 @@ fn convert(
     {
         return Err(format!(
             "{label}: the trapezoid's target, its first parent {}, moved after the cycle opened, \
-             and the one commit would be a tree no rung validated: land it as it is, or `jj \
-             rebase -b {bookmark} -d <target>` and close again",
+             and the one commit would be a tree no rung validated: `cycle close` leaves the \
+             target's work out, and the cycle then squashes, or land it as it is",
             super::short(&parents[0])
         )
         .into());
@@ -620,8 +578,9 @@ fn rebuild(work: &Path, label: &str) {
     }
 }
 
-/// The Land or the draft push the squash chains, once it is made.
-fn after(
+/// The Land or the draft push that a squash or a new shape chains, once it
+/// is made.
+pub(super) fn after(
     ctx: &mut Context,
     c: &CloseCycle,
     bookmark: String,
@@ -634,7 +593,7 @@ fn after(
             &PushCycle {
                 running: c.rung.running.clone(),
                 agent,
-                // The squash rewrote pushed rungs, so its draft push is
+                // Pushed commits were rewritten, so the draft push is
                 // forced, asked about as the stage's --yes says.
                 forced: c.rung.forced,
             },

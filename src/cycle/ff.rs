@@ -240,12 +240,12 @@ fn check_agent_main(
 }
 
 /// The refusal of a target that moved: a fast-forward makes no commit,
-/// so the way on is the closing made again onto it.
+/// so the way on is a closing that takes it in.
 fn moved(dest: &str, at: &str) -> String {
     format!(
         "{LABEL}: the closing does not descend from '{dest}' at {}, which moved after the cycle \
-         forked, and a fast-forward makes no commit: make the closing again onto it, `cycle \
-         close {dest}`, after `jj abandon` of the one made, the merged tree then validated",
+         forked, and a fast-forward makes no commit: `cycle close {dest}` takes it into the \
+         closing, the merged tree then validated",
         short(at)
     )
 }

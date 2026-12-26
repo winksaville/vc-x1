@@ -133,6 +133,11 @@ target, as it does for `--linear`.
 `cycle close` on a closed cycle gives the closing new parents. The refusal of `cycle land` names it
 in place of `jj abandon`, and so does that of `cycle close --squash` when the target moved.
 
+- `src/cycle/reshape.rs` does it, and shares its first checks with `--squash` on a closed cycle.
+- It says whether the files are the ones that were tested. They change when a target that moved is
+  taken in or left out.
+- The rehearsal has a thirteenth cycle, closed from its opening and given each other shape.
+
 ##### docs: each cycle help is in short lists
 
 The help of `cycle` itself and of each of its commands but `squash`, which has it already.

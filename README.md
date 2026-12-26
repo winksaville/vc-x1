@@ -2426,7 +2426,8 @@ The order they run in, for each shape of cycle, is a recipe in
 - `vc-x1 cycle ladder`: the ladder in `zTOC.md`, made from the rung headings.
 - `vc-x1 cycle status`: where the cycle stands, and what is next.
 - `vc-x1 cycle close`: the end, its shape said here: `close main` a trapezoid from `main`, `close`
-  one from the cycle's opening, `--linear` no merge, or `--squash` one commit.
+  one from the cycle's opening, `--linear` no merge, or `--squash` one commit. Run again before the
+  Land, it changes the shape, and `close main` takes in a `main` that moved.
 - `vc-x1 cycle squash`: `close --squash` as a stage of its own. With no `--body` either one opens
   your editor on the rungs' bodies.
 - `vc-x1 cycle land` and `vc-x1 cycle ff`: the Land, and its fast-forward alone.

@@ -240,6 +240,11 @@ cycle has. The recipes still name the target: with the opening as first parent, 
 version of the opening. It takes in no target that moved, so the Land refuses one as it does for a
 linear closing.
 
+**A closed cycle changes its shape** (2026-12-25): the three ladder shapes are one commit with
+different parents, so a user can change their mind until the Land. A target that moved had meant a `jj
+abandon` of the closing by hand and a second close, and is now `cycle close <target>` again. A merge
+that conflicts is refused with nothing changed, since a conflict is resolved in a rung.
+
 **A single-step is the plan, one rung, and `close --squash`** (wink, 2026-11-23): the one-heading
 plan, the bare `rung next --ver` that made it, and `rung commit --record` were three more ways to
 one commit, each a shape the ladder's grammar, `rung next`, and `rung commit` carried. With `plan

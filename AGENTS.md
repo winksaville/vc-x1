@@ -274,9 +274,11 @@ guessed at ([why](agent-data/rationale.md#cycle-shape)).
   work commit a remote bookmark other than the cycle's reaches is never rewritten, and an agent
   commit `main@origin` reaches only with `--yes`. `cycle squash` is the same squash, a stage of its
   own.
-- A closed draft converts: `close --squash` on a cycle closed and not landed, from an empty `@` on
-  its closing, squashes the closing in with the rungs and makes the closed record a single-step's,
-  refused when the trapezoid's target moved since.
+- A closed draft changes shape: `cycle close` again on a cycle closed and not landed, from an empty
+  `@` on its closing, gives the closing the shape named, its text and change id kept, and a target
+  that moved is taken in, the tree then validated again. `--squash` is one-way: it squashes the
+  closing in with the rungs and makes the closed record a single-step's, refused when the trapezoid's
+  target moved since.
 - The titles and bodies default, the opening being the first heading under `#### Rungs` and the
   closing the last, whatever their words. The opening's is the cycle title plus " (opening)" and
   `[opening] body`, a ladder's closing the title plus " (closing)" and `[closing] body`, and the one
@@ -628,7 +630,7 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
 8. Land: on the user's go, the sequence in [Land](agent-data/jj.md#cycle-bookmarks-create-and-land).
    A Land is a fast-forward, and a target that moved is refused naming the ways on: a merge at the
    Land, `cycle land <target> -s b --merge`, which the user asks for and which lands a tree no
-   rung validated, the closing made again, or a rebase.
+   rung validated, `cycle close <target>` again, which takes it in, or a rebase.
 9. Install: on the user's word after the Land, the install release task places the build validate
    closing passed on as the plain name. It is not part of the Land, since landing the source and
    placing a binary on the machine are separate acts.
