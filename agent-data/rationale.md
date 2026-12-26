@@ -275,9 +275,11 @@ commits that went to `main` as interludes are the case against the exception
 the user's because it depends on what they want from the running cycle at that moment, which no rule
 can know.
 
-The set-aside sentence (2026-09-05, a patch then, a jj commit since a cleanup of `tmp/` lost two patches): a rename arrived while the working copy held the next rung's
-guide edit, and the inserted rung would have carried both. Setting the edit aside as a patch and
-re-applying it after the push is what was done, and it was invented on the spot.
+Edits are set aside so that the inserted rung does not carry them. The first time, on 2026-09-05, it
+was done with a patch file. A cleanup of `tmp/` then lost two patches, so it became a jj commit, made
+by six commands. `rung stop --aside` and `rung next` do the same in two. The record stays in the work
+`@`, because a new rung's heading beside the notes of the rung that was left conflicts when they come
+back, and no command can read a `TODO.md` with conflict markers in it.
 
 ### Cycle-record
 

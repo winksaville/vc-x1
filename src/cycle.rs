@@ -20,6 +20,7 @@
 //!   project's, and no stage bumps it, `rung next --ver` running the
 //!   project's own bump.
 
+pub(crate) mod aside;
 mod ask;
 pub(crate) mod describe;
 pub(crate) mod ff;
@@ -149,6 +150,7 @@ pub enum CycleCommand {
         \x20   bookmark, a draft\n\n\
         Refused, with nothing changed:\n\n\
         \x20 - a rung is started and not committed, or the opening is not made\n\
+        \x20 - edits of a rung are set aside, by `rung stop --aside`\n\
         \x20 - a TARGET that is one of the cycle's own two bookmarks\n\
         \x20 - the version is the one before, when the config has `[version]`.\n\
         \x20   --same-version allows it.\n\
@@ -2047,6 +2049,7 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
         .into());
     }
     crate::pair::refuse_conflicts(work, label, "work")?;
+    aside::refuse(work, &bookmark, label)?;
     let land = c.land.as_ref().map(|l| l.dest.as_str());
     for target in c.shape.target().into_iter().chain(land) {
         marks::refuse_own(&bookmark, target, label)?;
@@ -2685,8 +2688,13 @@ pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std:
         .filter(|b| jj::local_bookmark_exists(work, b).unwrap_or(false)),
     };
     if let Some(bookmark) = draft {
+        let mut said =
+            format!("{label}: the cycle is a draft, so its bookmark '{bookmark}' is pushed");
+        for kept in aside::said(work, &bookmark)? {
+            said.push_str(&format!("\n{label}: {kept}, which is not pushed"));
+        }
         return Ok(PushPlan {
-            said: format!("{label}: the cycle is a draft, so its bookmark '{bookmark}' is pushed"),
+            said,
             publish: Some(push_checks(ctx, p, &bookmark, true)?),
             stale: None,
         });
@@ -2973,6 +2981,11 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
             "holds changes"
         }
     ));
+    out.extend(
+        aside::said(work, &bookmark)?
+            .iter()
+            .map(|kept| format!("aside: {kept}")),
+    );
     let current = record::current_rung(work).ok().flatten();
     let rungs = record::rung_titles(&todo).and_then(|rungs| {
         let ladder = record::ladder_of(&cycle, &rungs, &commits, current.as_deref())?;
@@ -6949,6 +6962,260 @@ mod tests {
         assert_eq!(title_of(&fx.work, "main"), "feat: a cycle (closing)");
         let left = jj::local_bookmarks_at(&fx.work, "bookmarks()").expect("bookmarks");
         assert_eq!(left, ["main", "parked"], "the pair is deleted");
+    }
+
+    /// A cycle with two work rungs, `feat: one rung` started, and a bump
+    /// that writes `VERSION.md`, at 1.0.0-1. `one.txt` is changed, and
+    /// `new.txt` is new.
+    fn half_done(tag: &str) -> Fixture {
+        let fx = planned(tag);
+        let path = fx.work.join(".vc-config.md");
+        let mut cfg = fs::read_to_string(&path).expect("read the config");
+        cfg.push_str("\n```toml\n[version]\nbump = \"sh bump.sh {ver}\"\n```\n");
+        fs::write(&path, cfg).expect("write the config");
+        let bump = "[ \"$1\" != bad ] && printf '%s\\n' \"$1\" > VERSION.md\n";
+        fs::write(fx.work.join("bump.sh"), bump).expect("write");
+        fs::write(fx.work.join("one.txt"), "1\n").expect("write");
+        fs::write(fx.work.join("VERSION.md"), "1.0.0-0\n").expect("write");
+        commit(&fx.work, &[]).expect("the opening");
+        rung(&fx.work, &["next", "--ver", "1.0.0-1"]).expect("started");
+        fs::write(fx.work.join("one.txt"), "1 and more\n").expect("write");
+        fs::write(fx.work.join("new.txt"), "new\n").expect("write");
+        fx
+    }
+
+    const ASIDE: &str = "feat-a-cycle.aside.feat-one-rung";
+
+    /// Write the heading of a rung `fix: first` above `feat: one rung`.
+    fn insert_first(fx: &Fixture) {
+        let path = fx.work.join("TODO.md");
+        let todo = fs::read_to_string(&path).expect("read").replace(
+            "##### feat: one rung\n",
+            "##### fix: first\n\nIt cannot wait.\n\n##### feat: one rung\n",
+        );
+        fs::write(&path, todo).expect("write");
+    }
+
+    /// The files that the commit `rev` changes, their names alone.
+    fn changed(repo: &Path, rev: &str) -> String {
+        jj_ok(repo, &["diff", "-r", rev, "--name-only"])
+            .lines()
+            .filter_map(|l| l.rsplit('/').next())
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// `rung stop --aside` moves the edits, a new file, the version, and the
+    /// body into a commit of its own, and leaves the record in the work
+    /// `@`, a heading written before the stop too. `rung next` brings them
+    /// back after the rung made in between, and then sets the version.
+    #[test]
+    fn a_rung_is_set_aside_and_brought_back() {
+        let fx = half_done("rung-aside");
+        let read = |f: &str| fs::read_to_string(fx.work.join(f)).expect("read");
+        rung(&fx.work, &["describe", "--body", "Written early."]).expect("a body");
+        insert_first(&fx);
+        let (tip, before) = (cid(&fx.work, "@-"), changed(&fx.work, "@"));
+        rung(&fx.work, &["stop", "--aside", "--dry-run"]).expect("a dry run");
+        assert_eq!(changed(&fx.work, "@"), before, "a dry run changes nothing");
+
+        rung(&fx.work, &["stop", "--aside"]).expect("set aside");
+        assert_eq!(
+            changed(&fx.work, "@"),
+            "TODO.md\nzTOC.md",
+            "the record stays"
+        );
+        assert_eq!(changed(&fx.work, ASIDE), "VERSION.md\nnew.txt\none.txt");
+        assert_eq!(cid(&fx.work, &format!("{ASIDE}-")), tip);
+        assert_eq!(title_of(&fx.work, ASIDE), "feat: one rung");
+        assert_eq!(title_of(&fx.work, "@"), "", "its text went with the edits");
+        let agent = fx.work.join(".agent-session");
+        assert_eq!(title_of(&agent, "@"), "", "and the agent @'s copy is gone");
+        assert_eq!(
+            (read("one.txt"), fx.work.join("new.txt").exists()),
+            ("1\n".into(), false)
+        );
+        assert_eq!(commit_count(&fx), 1, "it is no commit of the cycle");
+
+        rung(&fx.work, &["next", "--ver", "1.0.0-1"]).expect("the inserted rung");
+        fs::write(fx.work.join("first.txt"), "first\n").expect("write");
+        rung(&fx.work, &["commit", "-s", "b", "--body", "b"]).expect("committed");
+        assert_eq!(title_of(&fx.work, "@-"), "fix: first");
+
+        rung(&fx.work, &["next", "--ver", "1.0.0-2"]).expect("the edits are back");
+        assert_eq!(
+            (read("one.txt"), read("new.txt")),
+            ("1 and more\n".into(), "new\n".into())
+        );
+        assert_eq!(read("VERSION.md"), "1.0.0-2\n");
+        assert_eq!(title_of(&fx.work, "@"), "feat: one rung");
+        assert!(!bookmark_list(&fx.work).contains(".aside."));
+        rung(&fx.work, &["commit", "-s", "b"]).expect("the body is used");
+        let said = jj::desc_of(&fx.work, "@-").expect("read");
+        assert!(said.contains("Written early."), "{said}");
+        run(&fx.work, &["close", "main", "--land"]).expect("closed and landed");
+    }
+
+    /// The cycle's count of commits.
+    fn commit_count(fx: &Fixture) -> usize {
+        branch_titles(&fx.work, "feat-a-cycle")
+            .expect("titles")
+            .len()
+    }
+
+    /// Edits that conflict with the rung made in between come back with
+    /// markers, the rung started, the version left for the user to set, and
+    /// the commit refused until they are resolved.
+    #[test]
+    fn edits_set_aside_may_come_back_with_a_conflict() {
+        let fx = half_done("rung-aside-conflict");
+        rung(&fx.work, &["stop", "--aside"]).expect("set aside");
+        insert_first(&fx);
+        rung(&fx.work, &["next", "--ver", "1.0.0-1"]).expect("the inserted rung");
+        fs::write(fx.work.join("one.txt"), "one\n").expect("write");
+        rung(&fx.work, &["commit", "-s", "b", "--body", "b"]).expect("committed");
+        rung(&fx.work, &["next", "--ver", "1.0.0-2"]).expect("started");
+        let one = fs::read_to_string(fx.work.join("one.txt")).expect("read");
+        assert!(
+            one.contains("<<<<<<<") && one.contains("1 and more"),
+            "{one}"
+        );
+        assert_eq!(
+            jj::conflicted_files(&fx.work, "@").expect("read"),
+            ["one.txt"]
+        );
+        assert!(ladder_lines(&fx.work)[2].contains("(current)"));
+        let err = rung(&fx.work, &["commit", "-s", "b", "--body", "b"]).unwrap_err();
+        assert!(err.contains("has conflicts"), "{err}");
+        fs::write(fx.work.join("one.txt"), "one and more\n").expect("write");
+        rung(&fx.work, &["commit", "-s", "b", "--body", "b"]).expect("resolved");
+    }
+
+    /// While edits are set aside, `cycle status` and `cycle push` say so, and
+    /// what would leave them behind is refused with nothing changed: the
+    /// closing in each shape, and a new name for the rung or the bookmarks.
+    #[test]
+    fn what_is_set_aside_is_said_and_kept() {
+        let fx = half_done("rung-aside-said");
+        let status = || {
+            let CycleParams::Status(r) = params(&fx.work, &["status"]).expect("params") else {
+                panic!("expected status");
+            };
+            super::status(&r).expect("status").join("\n")
+        };
+        assert!(!status().contains("aside:"), "{}", status());
+        rung(&fx.work, &["stop", "--aside"]).expect("set aside");
+        let kept = format!("the edits of 'feat: one rung' are set aside in '{ASIDE}'");
+        assert!(status().contains(&format!("aside: {kept}")), "{}", status());
+        let CycleParams::Push(p) = params(&fx.work, &["push", "-s", "b"]).expect("params") else {
+            panic!("expected push");
+        };
+        let plan = push_check(&test_ctx(), &p).expect("checked");
+        assert!(
+            plan.said.contains(&format!("{kept}, which is not pushed")),
+            "{}",
+            plan.said
+        );
+
+        let before = (
+            all_commits(&fx.work),
+            fs::read_to_string(fx.work.join("TODO.md")).unwrap(),
+        );
+        for args in [
+            &["close", "main"][..],
+            &["close", "--linear"],
+            &["close", "main", "--dead-end"],
+            &["close", "--squash", "--body", "b"],
+            &["squash", "--body", "b"],
+        ] {
+            let err = run(&fx.work, args).unwrap_err();
+            assert!(
+                err.contains(&kept) && err.contains("bookmark delete"),
+                "{args:?}: {err}"
+            );
+        }
+        for args in [
+            &["describe", "feat: one rung", "--title", "feat: other"][..],
+            &[
+                "describe",
+                "feat: a cycle",
+                "--title",
+                "feat: b",
+                "--rename-bookmark",
+            ],
+        ] {
+            let err = rung(&fx.work, args).unwrap_err();
+            assert!(err.contains("no longer fit"), "{args:?}: {err}");
+        }
+        let after = (
+            all_commits(&fx.work),
+            fs::read_to_string(fx.work.join("TODO.md")).unwrap(),
+        );
+        assert_eq!(before, after, "nothing is changed");
+        rung(
+            &fx.work,
+            &["describe", "feat: a cycle", "--title", "feat: b"],
+        )
+        .expect("the title");
+        rung(&fx.work, &["next"]).expect("back, the bookmarks keeping their names");
+    }
+
+    /// The commit set aside follows the commit under it. A conflict that
+    /// gives it stops no command.
+    #[test]
+    fn a_conflict_in_what_is_set_aside_stops_nothing() {
+        let fx = half_done("rung-aside-rebased");
+        rung(&fx.work, &["commit", "-s", "b", "--body", "b"]).expect("rung one");
+        let path = fx.work.join("TODO.md");
+        let todo = fs::read_to_string(&path).expect("read").replace(
+            "##### feat: a cycle (closing)",
+            "##### feat: two\n\nIt.\n\n##### feat: a cycle (closing)",
+        );
+        fs::write(&path, todo).expect("write");
+        rung(&fx.work, &["next"]).expect("a second rung");
+        fs::write(fx.work.join("one.txt"), "later\n").expect("write");
+        rung(&fx.work, &["stop", "--aside"]).expect("set aside");
+        fs::write(fx.work.join("one.txt"), "a fix\n").expect("write");
+        jj_ok(&fx.work, &["squash", "-u"]);
+        assert!(jj::matches(&fx.work, "conflicts()").expect("read"));
+        crate::pair::refuse_conflicts(&fx.work, "a test", "work").expect("not counted");
+    }
+
+    /// `--aside` with nothing to set aside, or for a rung committed, or on
+    /// top of what is there, is refused, and `rung next` puts all back when
+    /// the bump fails.
+    #[test]
+    fn setting_aside_refuses_and_changes_nothing() {
+        let fx = planned("rung-aside-none");
+        commit(&fx.work, &[]).expect("the opening");
+        rung(&fx.work, &["next"]).expect("started");
+        let ladder = ladder_lines(&fx.work);
+        let err = rung(&fx.work, &["stop", "--aside"]).unwrap_err();
+        assert!(err.contains("no edits but the record's"), "{err}");
+        assert_eq!(ladder_lines(&fx.work), ladder, "the rung is still current");
+        fs::write(fx.work.join("one.txt"), "1\n").expect("write");
+        rung(&fx.work, &["commit", "-s", "b", "--body", "b"]).expect("committed");
+        fs::write(fx.work.join("one.txt"), "a fix\n").expect("write");
+        let err = rung(&fx.work, &["stop", "--aside"]).unwrap_err();
+        assert!(err.contains("`rung squash` folds it in"), "{err}");
+
+        let fx = half_done("rung-aside-refused");
+        rung(&fx.work, &["stop", "--aside"]).expect("set aside");
+        let kept = cid(&fx.work, ASIDE);
+        let err = rung(&fx.work, &["next", "--ver", "bad"]).unwrap_err();
+        assert!(err.contains("so no rung is marked"), "{err}");
+        assert_eq!(cid(&fx.work, ASIDE), kept, "still set aside");
+        assert_eq!(fs::read_to_string(fx.work.join("one.txt")).unwrap(), "1\n");
+        // jj makes no commit twice, and a second try in the same second as the
+        // first would be the same commit.
+        fs::write(fx.work.join("two.txt"), "2\n").expect("write");
+        rung(&fx.work, &["next"]).expect("back again");
+        jj_ok(&fx.work, &["bookmark", "create", ASIDE, "-r", "@-"]);
+        let err = rung(&fx.work, &["stop", "--aside"]).unwrap_err();
+        assert!(
+            err.contains("holds edits of 'feat: one rung' already"),
+            "{err}"
+        );
     }
 
     /// `OBM::CBM` on a graph with a merge: `r3` merges `r2` and `r4`,

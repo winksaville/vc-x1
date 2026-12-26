@@ -4,15 +4,11 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [feat: cycle close takes and changes any shape (opening)](TODO.md#feat-cycle-close-takes-and-changes-any-shape-opening)
-- 1 (done) [docs(agent-files): a script says its progress](TODO.md#docsagent-files-a-script-says-its-progress)
-- 2 (done) [fix: a cycle's opening is no target of its close](TODO.md#fix-a-cycles-opening-is-no-target-of-its-close)
-- 3 (done) [feat: a bare cycle close needs no target](TODO.md#feat-a-bare-cycle-close-needs-no-target)
-- 4 (done) [feat: a closed cycle can change its shape](TODO.md#feat-a-closed-cycle-can-change-its-shape)
-- 5 (done) [docs: each cycle help is in short lists](TODO.md#docs-each-cycle-help-is-in-short-lists)
-- 6 (done) [docs: examples of the ways to run a cycle](TODO.md#docs-examples-of-the-ways-to-run-a-cycle)
-- 7 (done) [test: the rehearsal runs the README's examples](TODO.md#test-the-rehearsal-runs-the-readmes-examples)
-- 8 (done) [feat: cycle close takes and changes any shape (closing)](TODO.md#feat-cycle-close-takes-and-changes-any-shape-closing)
+- 0 (done) [feat: rung stop can set the edits aside (opening)](TODO.md#feat-rung-stop-can-set-the-edits-aside-opening)
+- 1 (done) [feat: rung next brings back what stop set aside](TODO.md#feat-rung-next-brings-back-what-stop-set-aside)
+- 2 (done) [feat: a cycle says what is set aside](TODO.md#feat-a-cycle-says-what-is-set-aside)
+- 3 (done) [docs: the examples and rules use rung stop --aside](TODO.md#docs-the-examples-and-rules-use-rung-stop---aside)
+- 4 (done) [feat: rung stop can set the edits aside (closing)](TODO.md#feat-rung-stop-can-set-the-edits-aside-closing)
 
 ## The TOC
 

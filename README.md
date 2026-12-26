@@ -272,6 +272,7 @@ The usual ways:
 The less usual:
 
 - [An urgent fix in the middle of a rung](#an-urgent-fix-in-the-middle-of-a-rung)
+- [Edits set aside that conflict](#edits-set-aside-that-conflict)
 - [A better title for a rung or the cycle](#a-better-title-for-a-rung-or-the-cycle)
 - [A fault found after the closing](#a-fault-found-after-the-closing)
 - [Another shape for a closed cycle](#another-shape-for-a-closed-cycle)
@@ -445,16 +446,12 @@ Without `--force` that push asks you first. The Land deletes the draft's bookmar
 
 #### An urgent fix in the middle of a rung
 
-You are in the middle of a rung, its edits in the work `@`, and something else has to go first. Leave
-the rung, and set its edits aside in a commit with a bookmark of its own. The ladder in `zTOC.md`
-stays out of that commit, since it is made again:
+You are in the middle of a rung, its edits in the work `@`, and something else has to go first.
+Leave the rung, and set its edits aside. They go into a commit of their own, on your machine alone,
+and the record stays where it is:
 
 ```bash
-vc-x1 rung stop                          # no rung is current, and the edits are kept
-jj restore zTOC.md
-jj commit -m "wip: by name"
-jj bookmark create wip-by-name -r @-
-jj new feat-hello-greets                 # the cycle's bookmark
+vc-x1 rung stop --aside
 $EDITOR TODO.md
 ```
 
@@ -471,11 +468,29 @@ vc-x1 cycle ladder
 vc-x1 rung next
 chmod +x hello.sh
 vc-x1 rung commit --body "It is not executable. Solution: chmod +x."
-vc-x1 rung next                          # the rung you left
-jj squash --from wip-by-name --into @ -u # its edits again
-vc-x1 bookmark delete wip-by-name -s w
+vc-x1 rung next                          # the rung you left, its edits back
 vc-x1 rung commit --body "Only the world is greeted. Solution: a name can be given."
 ```
+
+`vc-x1 cycle status` says what is set aside, and a cycle is not closed until it is back.
+
+#### Edits set aside that conflict
+
+The rung made in between changed a line that the edits change too. `rung next` still starts the rung,
+and names each file that has conflict markers:
+
+```bash
+vc-x1 rung next                          # it names hello.sh
+echo 'echo "hi, ${1:-all}"' > hello.sh   # resolved, in your editor or by `jj resolve`
+vc-x1 rung commit --body "Only the world is greeted. Solution: a name can be given."
+```
+
+With `--ver`, `rung next` leaves the version alone until the conflict is resolved, and prints the
+command that sets it.
+
+When you no longer want the edits, delete their bookmark in place of starting the rung,
+`vc-x1 bookmark delete <NAME>`, with the name that `cycle status` gives. Take the rung's heading out of
+`TODO.md` too, and the cycle can close.
 
 #### A better title for a rung or the cycle
 
@@ -663,6 +678,7 @@ vc-x1 squash-push [-s a] [--bookmark NAME]  # Squash @ into @-, push the bookmar
 vc-x1 rung commit [--title T --body B]     # Commit both working copies as a linked pair
 vc-x1 cycle plan start|commit, ladder|status|close|squash|land|push  # Run a cycle's stages
 vc-x1 rung next|stop|commit|squash         # Start, leave, commit, or fold a fix into a rung
+vc-x1 rung stop --aside                    # Leave it with its edits set aside, until `rung next`
 vc-x1 trailers update RANGE                # Rewrite a range's trailers to what is stamped today
 vc-x1 squash [--title T --body B]          # Fold the working copies into the pair
 vc-x1 merge TARGET FROM...                 # Add sources to a target's parents, keeping its change
@@ -2738,7 +2754,7 @@ details.
   no `--title` your editor asks for both, the first `## Todo` entry's title offered. The bookmarks
   bound the cycle's commits ([A cycle's commits](notes/revsets.md#a-cycles-commits)).
 - `vc-x1 cycle ladder`: the ladder in `zTOC.md`, made from the rung headings.
-- `vc-x1 cycle status`: where the cycle stands, and what is next.
+- `vc-x1 cycle status`: where the cycle stands, what is set aside, and what is next.
 - `vc-x1 cycle close`: the end, its shape said here: `close main` a trapezoid from `main`, `close`
   one from the cycle's opening, `--linear` no merge, or `--squash` one commit. Run again before the
   Land, it changes the shape, and `close main` takes in a `main` that moved.
@@ -2757,7 +2773,8 @@ publishes in one invocation.
 
 - `vc-x1 rung next`: start the next rung, marked `(current)`, its title put on the work `@`, `--ver`
   bumping the version first.
-- `vc-x1 rung stop`: leave it, the marker cleared and the edits kept.
+- `vc-x1 rung stop`: leave it, the marker cleared and the edits kept, or with `--aside` moved into a
+  commit of their own, which `rung next` brings back when it starts that rung again.
 - `vc-x1 rung commit`: its review commit, the rung kept `(current)`. It also makes every commit
   outside a cycle.
 - `vc-x1 rung link`: link work and agent commits made already to each other and to no other,

@@ -3,7 +3,9 @@
 //! - `next` starts the next rung, the first not done, marking it
 //!   `(current)` in the working copy's `zTOC.md`, and with `--ver`
 //!   sets the version by the config's `[version] bump`.
-//! - `stop` clears the marker, the edits in `@` left as they are.
+//! - `stop` clears the marker, the edits in `@` left as they are, or with
+//!   `--aside` moved into a commit of their own, by [`super::aside`], which
+//!   `next` brings back when it starts that rung.
 //! - `commit` makes the current rung's review commit, by the code
 //!   `cycle close` shares, its title the rung's, the ladder it carries
 //!   keeping it `(current)` until it is approved.
@@ -47,8 +49,9 @@ use clap::{Args, Subcommand};
 use log::info;
 
 use super::{
-    CommitRung, LandCycle, Running, Where, branch_titles, commit_params, commit_rung, commit_scope,
-    cycle_bookmark, describe, land_checks, land_closed, pending, publish_scope, record,
+    CommitRung, LandCycle, Running, Where, aside, branch_titles, commit_params, commit_rung,
+    commit_scope, cycle_bookmark, describe, land_checks, land_closed, pending, publish_scope,
+    record,
     reword::{self, Found},
     rung_params,
 };
@@ -83,6 +86,10 @@ pub enum RungCommand {
         With --ver the version is set first, by the command the config's\n\
         `[version] bump` names, `{ver}` the version given, so the dev build\n\
         under review carries it.\n\n\
+        Edits of this rung that `rung stop --aside` set aside are brought back\n\
+        into the work @ first, with the body written for it. When they conflict\n\
+        with what was committed since, each file is named, and has jj's markers\n\
+        for you to resolve. --ver then sets nothing, and its command is shown.\n\n\
         -s picks whose @ gets the title: `b`, the default with an agent repo,\n\
         gives the agent @ a copy, which no commit reads.\n\n\
         Refused:\n\n\
@@ -97,17 +104,30 @@ pub enum RungCommand {
 
     /// Leave the current rung: clear its `(current)` marker, the edits left alone
     #[command(
-        long_about = "Leave the current rung: clear its `(current)` marker in zTOC.md,\n\
-        the edits in @ left as they are, and its title taken off @ unless a\n\
-        body was written there too, as when other work must come\n\
-        first. A rung inserted ahead of it gets its `##### ` heading,\n\
-        `cycle ladder` rewrites the ladder, and `rung next` starts the first\n\
-        rung not done.",
+        long_about = "Leave the current rung, as when other work has to come first.\n\n\
+        \x20 vc-x1 rung stop           # the edits stay in the work @\n\
+        \x20 vc-x1 rung stop --aside   # the edits are set aside\n\n\
+        Its `(current)` marker in zTOC.md is cleared. Its title is taken off\n\
+        the work @, unless a body was written there and the edits stay.\n\n\
+        With --aside:\n\n\
+        \x20 - the edits, and the body with them, move into a commit of their own,\n\
+        \x20   with the bookmark `<cycle>.aside.<rung>`. It is not pushed.\n\
+        \x20 - TODO.md and zTOC.md stay in the work @, since the record is the\n\
+        \x20   cycle's\n\
+        \x20 - `rung next` brings the edits back when it starts that rung\n\n\
+        To put another rung before it:\n\n\
+        \x20 - write the `##### ` heading in TODO.md, above that of the rung you left\n\
+        \x20 - `cycle ladder` makes the ladder again\n\
+        \x20 - `rung next` starts the first rung that is not done\n\n\
+        --aside is refused, with nothing changed:\n\n\
+        \x20 - the work @ has no edits but the record's\n\
+        \x20 - the rung is committed. `rung squash` folds a fix into it.\n\
+        \x20 - edits of the rung are set aside already",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
              Recipes: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#recipes"),
     )]
-    Stop(Where),
+    Stop(StopArgs),
 
     /// Commit @, titled in a cycle by the current rung. Your editor asks for any text not given
     #[command(
@@ -383,6 +403,19 @@ pub struct NextArgs {
     pub at: Where,
 }
 
+/// `rung stop`'s arguments.
+#[derive(Args, Debug)]
+pub struct StopArgs {
+    /// Move the edits into a commit of their own, which `rung next`
+    /// brings back when it starts the rung again [default: the edits stay
+    /// in the work @]
+    #[arg(long)]
+    pub aside: bool,
+
+    #[command(flatten)]
+    pub at: Where,
+}
+
 /// `rung link`'s arguments.
 #[derive(Args, Debug)]
 pub struct LinkArgs {
@@ -484,6 +517,8 @@ pub enum RungParams {
         running: Running,
         /// The agent repo, whose `@` loses the title too.
         agent: Option<std::path::PathBuf>,
+        /// Whether the edits are set aside, in place of staying in `@`.
+        aside: bool,
     },
     Commit(Box<RungCommit>),
     Link(super::link::RungLink),
@@ -527,9 +562,13 @@ impl TryFrom<&RungArgs> for RungParams {
                     },
                 })
             }
-            RungCommand::Stop(w) => {
-                let (running, agent) = w.running()?;
-                Ok(RungParams::Stop { running, agent })
+            RungCommand::Stop(s) => {
+                let (running, agent) = s.at.running()?;
+                Ok(RungParams::Stop {
+                    running,
+                    agent,
+                    aside: s.aside,
+                })
             }
             RungCommand::Squash(q) => {
                 let (running, agent) = q.at.running()?;
@@ -663,7 +702,11 @@ impl SubcommandRunner for RungArgs {
                 ver,
                 copy_to,
             } => next(ctx, running, ver.as_deref(), copy_to.as_deref()),
-            RungParams::Stop { running, agent } => stop(ctx, running, agent.as_deref()),
+            RungParams::Stop {
+                running,
+                agent,
+                aside,
+            } => stop(ctx, running, agent.as_deref(), *aside),
             RungParams::Commit(c) => commit(ctx, c),
             RungParams::Link(l) => super::link::link(ctx, l),
             RungParams::Squash { running, agent } => squash(ctx, running, agent.as_ref()),
@@ -1045,18 +1088,65 @@ fn next(
     }
     let of_cycle = jj::local_bookmarks_at(&r.work, "@")?.contains(&cbm);
     let describes = on.title != rung && !of_cycle;
-    if let Some(ver) = ver {
-        bump(&r.work, ver, r.dry_run, "rung next --ver")
-            .map_err(|e| format!("{e}, so no rung is marked"))?;
+    let kept = aside::of(&r.work, &cbm, &rung)?;
+    if let Some(name) = kept.as_ref().filter(|_| of_cycle) {
+        return Err(format!(
+            "rung next: the edits of '{rung}' are set aside in '{name}', and the work @ is a \
+             commit of the cycle, so they are not put into it: `jj new {cbm}` puts a new @ above it"
+        )
+        .into());
     }
-    write_ladder(r, &s, Some(&rung), "next")?;
-    if describes && !r.dry_run {
-        pending::write(ctx, &r.work, &rung, "")?;
-    }
+    let snapshot = match kept.is_some() && !r.dry_run {
+        true => Some(crate::pair::Snapshot::take(&r.work)?),
+        false => None,
+    };
+    let started = (|| -> Result<String, Box<dyn std::error::Error>> {
+        // The edits come back before the version is set: the line that
+        // sets it is among them, as the rung had it when it was left.
+        let (body, conflicts) = match &kept {
+            None => (String::new(), Vec::new()),
+            Some(name) if r.dry_run => {
+                info!("rung next: [dry-run] bring back the edits that '{name}' holds");
+                (String::new(), Vec::new())
+            }
+            Some(name) => aside::bring_back(ctx, &r.work, name)?,
+        };
+        match ver {
+            Some(ver) if !conflicts.is_empty() => {
+                let words = bump_words(&r.work, ver, "rung next --ver")?;
+                log::warn!(
+                    "rung next --ver: the version is not set, since the edits conflict: `{}` sets \
+                     it once they are resolved",
+                    words.join(" ")
+                );
+            }
+            Some(ver) => bump(&r.work, ver, r.dry_run, "rung next --ver")
+                .map_err(|e| format!("{e}, so no rung is marked"))?,
+            None => {}
+        }
+        write_ladder(r, &s, Some(&rung), "next")?;
+        // A body on the work @ is newer than the one set aside.
+        let body = match on.body.is_empty() {
+            true => body,
+            false => on.body.clone(),
+        };
+        if (describes || body != on.body) && !r.dry_run {
+            pending::write(ctx, &r.work, &rung, &body)?;
+        }
+        Ok(body)
+    })();
+    let body = match (started, &snapshot) {
+        (Ok(body), _) => body,
+        (Err(e), None) => return Err(e),
+        (Err(e), Some(s)) => {
+            s.restore("rung next", e.as_ref());
+            return Err(e);
+        }
+    };
     if let Some(agent) = copy_to.filter(|_| !of_cycle) {
         let text = pending::Pending {
             title: rung.clone(),
-            body: on.body.clone(),
+            body,
         };
         pending::copy(ctx, agent, &on, &s.rungs, &text, r.dry_run, "rung next");
     }
@@ -1086,19 +1176,31 @@ fn clear_marker(r: &Running, s: &State) -> Result<(), Box<dyn std::error::Error>
     Ok(())
 }
 
-/// `rung stop`: clear the `(current)` marker, the edits left alone.
+/// `rung stop`: clear the `(current)` marker, the edits left alone, or
+/// with `aside` moved into a commit of their own.
 fn stop(
     ctx: &mut Context,
     r: &Running,
     agent: Option<&std::path::Path>,
+    aside: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let s = state(r, "stop")?;
     let Some(current) = s.current.clone() else {
         return Err("rung stop: no rung is current, so there is no marker to clear".into());
     };
+    let cbm = match aside {
+        true => {
+            let cbm = cycle_bookmark(r, "rung stop --aside")?;
+            aside::check(r, &cbm, &current, s.started().is_some())?;
+            Some(cbm)
+        }
+        false => None,
+    };
     clear_marker(r, &s)?;
     let on = pending::read(&r.work)?;
-    if on.title == current && s.started().is_some() {
+    if let Some(cbm) = &cbm {
+        aside::set(ctx, r, cbm, &current)?;
+    } else if on.title == current && s.started().is_some() {
         match on.body.is_empty() {
             true if r.dry_run => {}
             true => pending::write(ctx, &r.work, "", "")?,
@@ -1113,16 +1215,20 @@ fn stop(
     if let Some(agent) = agent
         && s.started().is_some()
         && !r.dry_run
-        && !(on.title == current && !on.body.is_empty())
+        && (aside || on.title != current || on.body.is_empty())
     {
         let copy = pending::read(agent)?;
-        if copy.title == current && copy.body.is_empty() {
+        if copy.title == current && (aside || copy.body.is_empty()) {
             pending::write(ctx, agent, "", "")?;
         }
     }
     info!(
-        "rung stop: {}'{current}' is no longer current, the work @ left as it is",
-        if r.dry_run { "[dry-run] " } else { "" }
+        "rung stop: {}'{current}' is no longer current{}",
+        if r.dry_run { "[dry-run] " } else { "" },
+        match aside {
+            true => "",
+            false => ", the work @ left as it is",
+        }
     );
     Ok(())
 }

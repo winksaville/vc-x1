@@ -102,6 +102,8 @@ pub enum BookmarkCommand {
         \x20 - `cycle` and `opening`: a cycle's two bookmarks, on its last\n\
         \x20   commit and on its opening. `current` before it marks those of the\n\
         \x20   cycle that the work @ is in.\n\
+        \x20 - `aside`: edits that `rung stop --aside` set aside, for a rung of\n\
+        \x20   that cycle\n\
         \x20 - `trunk`: the one `origin`'s main line is on, jj's `trunk()`\n\n\
         -s is optional: `b` both repos, its default in a dual workspace, `w`\n\
         the work repo, `a` the agent repo, and `p` a plain repo, the one -R\n\

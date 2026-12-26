@@ -40,13 +40,16 @@ pub fn resolve_pair(repo: Option<&Path>) -> Result<Pair, Box<dyn std::error::Err
     }
 }
 
-/// Refuse a conflicted repo, naming it by `label` under `who`.
+/// Refuse a conflicted repo, naming it by `label` under `who`. A commit of
+/// edits set aside does not count: it may conflict once the commit under it
+/// changes, and `rung next` says so when it brings them back.
 pub fn refuse_conflicts(
     repo: &Path,
     who: &str,
     label: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    if jj::matches(repo, "conflicts()")? {
+    let set_aside = crate::cycle::aside::REVSET;
+    if jj::matches(repo, &format!("conflicts() ~ {set_aside}"))? {
         return Err(format!(
             "{who}: the {label} repo '{}' has conflicts: resolve them first",
             repo.display()

@@ -315,8 +315,8 @@ install, by [CONTRIBUTING.md > Tasks](CONTRIBUTING.md#tasks), and a step's when 
   close --squash -s b --body "..."`, and the Land.
 - Dead end: the closing made by `vc-x1 cycle close <target> --dead-end -s b`, what is worth keeping
   kept.
-- A rung stopped or inserted: `vc-x1 rung stop`, the inserted rung's heading written, `vc-x1 cycle
-  ladder`, and `vc-x1 rung next --ver <X.Y.Z-N>`.
+- A rung stopped or inserted: `vc-x1 rung stop`, with `--aside` when the work `@` holds its edits, the
+  inserted rung's heading written, `vc-x1 cycle ladder`, and `vc-x1 rung next --ver <X.Y.Z-N>`.
 - Commits with no cycle: `vc-x1 rung commit -s b --title "..." --body "..." --bookmark`, more on
   that bookmark, and `vc-x1 cycle land <target> -s b`.
 
@@ -329,8 +329,8 @@ Work that arrives while a cycle runs goes one of two ways, and the user picks wh
 - A `## Todo` or `## Waiting` entry, run as its own cycle later.
 
 A rung inserted while the working copy already holds the next rung's edits sets those edits aside
-first, as a jj commit with a local bookmark, never a patch file, so the inserted rung's commit
-carries its own change alone, and they return once it is made.
+first, by `vc-x1 rung stop --aside`, never a patch file, so the inserted rung's commit carries its own
+change and the record alone. `vc-x1 rung next` brings them back when it starts that rung again.
 
 ### Cycle-record
 

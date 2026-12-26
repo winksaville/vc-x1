@@ -347,6 +347,15 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
     }
     let cbm = super::cycle_bookmark(r, label)?;
     let bookmark = plan_bookmark(d, &old, &new, &cbm)?;
+    match &d.heading {
+        Heading::Rung(rung) if d.work_side && old != new => {
+            super::aside::refuse_rename(work, &cbm, Some(rung), label)?;
+        }
+        Heading::Cycle if bookmark.is_some() => {
+            super::aside::refuse_rename(work, &cbm, None, label)?;
+        }
+        _ => {}
+    }
     let subject = plan_subject(d, &renames, &ends, &new_cycle, &cbm)?;
     if d.body.is_some() && subject.is_none() {
         return Err(format!(

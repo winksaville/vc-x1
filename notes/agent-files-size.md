@@ -80,6 +80,7 @@ since its note is prose.
 | 2026-12-22 | feat: change any rung's description | 9 | 2401 | still `v0.3.4`, changed locally: `rung describe` and a work `@` described from its rung's start, 10 lines in AGENTS.md, 4 in jj.md, and 3 in code.md for a description's `--title` and `--body` |
 | 2026-12-23 | feat: cleanups before agent-files v0.3.4 | 9 | 2403 | still `v0.3.4`, changed locally: every commit is a node and none is "not committed", 2 lines in jj.md, reworded in place in AGENTS.md, cycle-model.md, and versioning.md; the why 5 lines in `rationale.md`, out of the total |
 | 2026-12-25 | feat: cycle close takes and changes any shape | 9 | 2437 | still `v0.3.4`, changed locally: a script says its progress, a bare `cycle close`, and a closed draft that changes shape, 13 lines in AGENTS.md and 6 in jj.md; the why 17 lines in `rationale.md`, out of the total |
+| 2026-12-25 | feat: rung stop can set the edits aside | 9 | 2439 | still `v0.3.4`, changed locally: a rung's edits set aside by `rung stop --aside`, in Recipes and Unplanned work of AGENTS.md and in jj.md; the why in `rationale.md`, out of the total |
 
 Per file for the three most recent rows, newest on the left, the window sliding at each close-out
 so the earlier history is in the commits. A column is labeled by the set version it carries, the
@@ -94,10 +95,10 @@ reader sees what it costs, and an empty cell is a file that was not in the set t
 | agent-data/code.md | 151 | 107 | 107 |
 | agent-data/commit-model.md | 64 | 64 | 64 |
 | agent-data/cycle-model.md | 146 | 146 | 146 |
-| agent-data/jj.md | 397 | 368 | 368 |
+| agent-data/jj.md | 399 | 368 | 368 |
 | agent-data/notes.md | 195 | 194 | 194 |
 | agent-data/prose.md | 484 | 415 | 415 |
-| agent-data/rationale.md | <1111> | <1015> | <1010> |
+| agent-data/rationale.md | <1113> | <1015> | <1010> |
 | agent-data/session-lock.md | 43 | 43 | 43 |
 | agent-data/versioning.md | 208 | 208 | 208 |
-| total | 2437 | 2246 | 2246 |
+| total | 2439 | 2246 | 2246 |

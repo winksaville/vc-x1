@@ -1061,6 +1061,48 @@ impl RepoSession {
         )
     }
 
+    /// Snapshot, then move the edits of `@` into a new commit beside it,
+    /// on the same parents, with the description `desc` and the bookmark
+    /// `name` (`jj split`, its second half made a sibling). `@` keeps its
+    /// edits of the files `keep`, paths relative to the repo root, and
+    /// loses its description.
+    pub fn set_aside(&mut self, name: &str, desc: &str, keep: &[&str]) -> Result<()> {
+        use jj_lib::merged_tree_builder::MergedTreeBuilder;
+        use jj_lib::op_store::RefTarget;
+        self.snapshot()?;
+        let at = self.wc_commit()?;
+        let (old, new) = (at.parent_tree(self.repo.index()).block_on()?, at.tree());
+        let mut aside = MergedTreeBuilder::new(new.clone());
+        let mut left = MergedTreeBuilder::new(old.clone());
+        for file in keep {
+            let path = RepoPath::from_internal_string(file)?;
+            aside.set_or_remove_merge(path.to_owned(), old.path_value(path).block_on()?)?;
+            left.set_or_remove_merge(path.to_owned(), new.path_value(path).block_on()?)?;
+        }
+        let aside = aside.write_tree().block_on()?;
+        let left = left.write_tree().block_on()?;
+        let mut tx = self.start_tx();
+        let made = tx
+            .repo_mut()
+            .new_commit(at.parent_ids().to_vec(), aside)
+            .set_description(complete_newline(desc))
+            .write()
+            .block_on()?;
+        tx.repo_mut()
+            .rewrite_commit(&at)
+            .block_on()
+            .set_tree(left)
+            .set_description("")
+            .write()
+            .block_on()?;
+        tx.repo_mut()
+            .set_local_bookmark_target(name.as_ref(), RefTarget::normal(made.id().clone()));
+        self.finish_tx(
+            tx,
+            &format!("set the edits of commit {} aside", at.id().hex()),
+        )
+    }
+
     /// Snapshot, then give `rev` the `parents`, in order, keeping its
     /// own change, description, and change id, and rebase its
     /// descendants (`jj rebase -r <rev> -o <p1> -o <p2> ...`). The new
