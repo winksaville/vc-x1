@@ -81,6 +81,7 @@ since its note is prose.
 | 2026-12-23 | feat: cleanups before agent-files v0.3.4 | 9 | 2403 | still `v0.3.4`, changed locally: every commit is a node and none is "not committed", 2 lines in jj.md, reworded in place in AGENTS.md, cycle-model.md, and versioning.md; the why 5 lines in `rationale.md`, out of the total |
 | 2026-12-25 | feat: cycle close takes and changes any shape | 9 | 2437 | still `v0.3.4`, changed locally: a script says its progress, a bare `cycle close`, and a closed draft that changes shape, 13 lines in AGENTS.md and 6 in jj.md; the why 17 lines in `rationale.md`, out of the total |
 | 2026-12-25 | feat: rung stop can set the edits aside | 9 | 2439 | still `v0.3.4`, changed locally: a rung's edits set aside by `rung stop --aside`, in Recipes and Unplanned work of AGENTS.md and in jj.md; the why in `rationale.md`, out of the total |
+| 2026-12-25 | chore(agent-files): propose v0.3.4 | 9 | 2439 | the bare `v0.3.4`: the oldest `vc-x1` the set needs is 0.87.19, reworded in place in AGENTS.md, so no line moves |
 
 Per file for the three most recent rows, newest on the left, the window sliding at each close-out
 so the earlier history is in the commits. A column is labeled by the set version it carries, the

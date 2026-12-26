@@ -189,7 +189,7 @@ in this order ([why](agent-data/rationale.md#acquaint)):
 3. Tools: `vc-x1 -V` and `vc-x1-dev -V`, both reported, and a dev build newer than the plain one
    is the one the session runs, strongly recommended and the user's to decline
    ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). This set needs `vc-x1`
-   0.87.5 or later, and an older one is reported for the user to update
+   0.87.19 or later, and an older one is reported for the user to update
    ([why](agent-data/rationale.md#acquaint)).
 4. Repo check: look at each repo of the workspace for the four findings below, and report what is
    found before anything else. Nothing is opened, pushed, rebased, committed, or discarded until

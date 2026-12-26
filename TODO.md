@@ -89,33 +89,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### chore(agent-files): propose v0.3.4
-
-This cycle proposes every change made to the agent-files since `v0.3.3`. Each adopter takes the
-changes in a cycle of its own, **chore(agent-files): adopt v0.3.4**.
-
-- It starts when the cycles before it have landed on `main`: **feat: change any rung's
-  description**, then **feat: cleanups before agent-files v0.3.4**, and then **feat: rung commit
-  replaces commit**, **feat: bookmark list shows standing and role**, and the entries
-  between that one and this, **feat: rung stop can set the edits aside** the last. The list is short
-  so that the proposal is soon.
-- Every entry below this one comes after the proposal. Three of them change an agent-file, so
-  the proposed set goes without them:
-  - `code.md` states the flag rule, and `cycle close --squash` still breaks it.
-  - A draft cycle is held to its finished shape.
-  - Plain English is proposed as the experiment that `prose.md` calls it.
-- The number is not bumped, because `v0.3.4` was never proposed. The opening checks that no
-  adopter took the set under that number.
-- Install release comes first, because the set names the `vc-x1` that holds these cycles.
-- Raise the minimum `vc-x1` the set names from 0.87.5 to 0.87.19, which has `rung stop --aside`, in
-  `AGENTS.md` under Acquaint and in `CONTRIBUTING.md`. The set names `rung commit -s a`, which
-  0.87.12 does not have, and a bare `cycle close`, which 0.87.17 refuses. It
-  also describes a cycle's two bookmarks, and a `vc-x1` older than 0.87.10 makes one of them and
-  leaves the opening out of its count.
-- Each adopter also updates its config in the same visit. The proposal's message carries the
-  steps.
-- The detail is in `TODO.md` at commit `4e59832ad490`.
-
 ### fix: no warning names a config that is gone
 
 `vc-x1 repo delete` of a workspace whose `.vc-config.md` has old key names deletes the workspace,
@@ -466,16 +439,8 @@ another workspace.
 - The order is said: with no `Cargo.toml`, `xtask copy` makes one, a workspace of xtask alone, and
   `cargo init` then refuses the directory. When it makes one it says there is no package yet, and
   names `cargo new <name>` for a member, or `cargo init` before the copy for a package at the root.
-- The README shows a Rust hello-world from start to finish, the order that worked:
-
-  ```
-  vc-x1 init t2 --from vc-x1 --local-remotes
-  cd t2
-  cargo init --bin
-  vc-x1 xtask copy --from ../vc-x1
-  cargo xtask run
-  ```
-
+- The README's **Starting a new dual-repo project** has the steps in the order that worked, since
+  **chore(agent-files): propose v0.3.4**. What is left here is what the commands say themselves.
 - An installed xtask refuses to run: it finds its workspace by the path it was compiled in, `root`
   in `xtask/src/util.rs`, so one placed by `cargo install --path xtask` and typed in `t3` acts on
   vc-x1, `xtask bump next` changing vc-x1's version. One was found, 0.3.1 from 2026-12-08, and
@@ -5165,105 +5130,72 @@ its own directory) are separate traversals over the same three values today, and
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### feat: rung stop can set the edits aside
+### chore(agent-files): propose v0.3.4
 
 #### Problem
 
-- To leave a rung that is half done, a user runs `rung stop` and then four `jj` commands, and two more
-  to bring the edits back. The README shows them under **An urgent fix in the middle of a rung**.
-- `AGENTS.md` calls a raw `jj` write in a cycle a gap in vc-x1.
-- The other projects will adopt v0.3.4 soon, and would adopt the way by hand.
+The agent-files have changed in nine cycles since `v0.3.3`, and the other adopters have none of it.
+
+- `AGENTS.md` still names 0.87.5 as the oldest `vc-x1` that works with the set. The set now names
+  commands that 0.87.5 does not have, `rung stop --aside` of 0.87.19 the newest.
+- `main` has held the unfinished set as `v0.3.4`, with no suffix, since 2026-12-14. A copy taken at
+  any time since then has the same version and may have other text.
+- An adopter follows the README's guides, **Starting a new dual-repo project** with **A first cycle**,
+  and **Updating other repos**. The rehearsal runs the README's cycle examples and not these, so
+  nothing says that they work with this set.
 
 #### Solution
 
-- `vc-x1 rung stop --aside` moves the edits out of the work `@`, into a commit of their own.
-  - It has the bookmark `<cycle>.aside.<rung's slug>`, and stays on this machine.
-  - It keeps the text on the work `@`, a body that `rung describe` wrote too.
-  - `TODO.md` and `zTOC.md` stay in the work `@`, since the record is the cycle's and not the rung's.
-- `vc-x1 rung next` brings the edits back when it starts that rung, and deletes the bookmark. With
-  `--ver` it sets the version after that.
-- Edits that conflict with the rung made in between come back with jj's markers. The command names the
-  files, and the user resolves them.
-- `rung stop` alone leaves the edits as they are, as now.
-- While something is set aside:
-  - `cycle status` and `cycle push` say so.
-  - `cycle close` and `cycle squash` refuse, and name the way on.
-  - `rung describe` refuses to rename that rung, or the cycle's bookmarks, since the name would no
-    longer fit.
-- The README's example and the agent-files use the two commands.
+The set is finished as `v0.3.4`, and the README's guides for taking it work.
+
+- The guides for a new repo and for an existing one were followed as they were written, in throwaway
+  workspaces. Both reached a published Land, the update on a copy of io-uring-x1 at `v0.3.3`. What
+  they left out or had wrong is corrected:
+  - `config check` reads the work-repo's config alone, and the step after it is about both. The guide
+    now has `-s b`, and says that the command exits non-zero while there is something to fix.
+  - The first cycle never wrote its record, so its closing warned of three empty items.
+  - The steps for a Rust project were nowhere, and their order matters.
+  - A project's `CONTRIBUTING.md` may name `agent-files diff --from`, a form that is refused now.
+    io-uring-x1's does.
+  - `init` makes both repos on GitHub public, the conversations with them. The guide now says so.
+- The oldest `vc-x1` the set needs is 0.87.19, in `AGENTS.md > Acquaint` and `CONTRIBUTING.md`.
+- Nothing is proposed yet. A member of the family tries the set first, and then the user says when
+  the proposal's message goes out.
 
 #### Acceptance check
 
-- By hand in a test workspace with a `[version] bump`:
-  - A rung with edits, a new file, and a body is set aside. The work `@` then holds nothing but the
-    record, and `rung next` gives all of it back after another rung is made.
-  - The other rung changes the same line. `rung next` names the file, and the rung can be committed
-    once it is resolved.
-  - Each command that refuses while something is set aside changes nothing.
-- `cargo xtask validate full` and `cargo xtask rehearse` pass, the README's example among them.
+- `rg '0\.87\.5' AGENTS.md` finds nothing.
+- `vc-x1 check markdown` and `cargo xtask validate full` pass.
+- Each guide, as corrected, works from its first command to its last in throwaway workspaces with
+  local remotes:
+  - A new project is made, and its first cycle lands.
+  - A copy of a project that has `v0.3.3` is updated, and that cycle lands. `agent-files diff` and
+    `xtask diff` exit zero in it.
+- `vc-x1 init` makes a project on GitHub with this set.
+
+Passed 2026-12-25 at 0.87.20-1. The last run of each guide took its commands out of the corrected
+README. wink made `t1-v0.87.20-1` on GitHub, and `agent-files diff` finds its set the same as this
+one.
 
 #### Deliberation
 
-- The record stays, since it was tried the other way. A new rung's heading that is written before the
-  stop goes aside with the edits, and conflicts when they come back. Markers in `TODO.md` stop every
-  command that reads it. The cost is that notes on the rung that was left are in the next commit.
-- `--aside` is a flag, since `rung stop` says that it leaves the edits as they are.
-- The move is one operation in jj, so `jj undo` right after it gives what `rung stop` alone leaves.
-- What is refused, with nothing changed: no edits but the record's, a rung that is committed already,
-  and a rung that has something set aside already.
-- The version's line goes aside too. The rung made in between takes the same number, so it comes back
-  without a conflict, and `--ver` then sets the next.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: rung stop can set the edits aside (opening)
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### feat: rung next brings back what stop set aside
-
-`rung stop --aside` and `rung next`, the two halves of the move.
-
-- `src/cycle/aside.rs` holds both, and `set_aside` in `src/jj/session.rs` makes the commit and leaves
-  the record in the work `@`, in one operation.
-- When the bump of `rung next --ver` fails, all is as it was, the edits still set aside.
-- When the edits conflict, the version is not set, since its own line may be in the conflict. The
-  command that sets it is shown.
-- The commit set aside follows the one under it, so a fix that `rung squash` folds in may give it a
-  conflict. That stops no other command, and `rung next` names the files.
-
-##### feat: a cycle says what is set aside
-
-`cycle status`, `cycle push`, and `bookmark list` name it, and what would lose it is refused.
-
-- `bookmark list` gives it the role `aside`.
-- Each closing refuses, a dead end and `cycle squash` too. `bookmark delete` is the way on for edits
-  that nobody wants, and their commit is still there after it.
-- `rung describe` refuses a new title for the rung, or a new name for the cycle's bookmarks. The
-  cycle's title alone can change.
-
-##### docs: the examples and rules use rung stop --aside
-
-The README's example, and Unplanned work and Recipes in `AGENTS.md`.
-
-- The example has two commands in place of eight. A new one shows edits that conflict when they come
-  back, and how to let go of edits that nobody wants. The rehearsal runs both.
-- `jj.md` names the bookmark, and `rationale.md` says why the record stays in the work `@`.
-
-##### feat: rung stop can set the edits aside (closing)
-
-The cycle's last commit: this record finished, the version, and the row in
-`notes/agent-files-size.md`. **chore(agent-files): propose v0.3.4** now names 0.87.19 as the oldest
-`vc-x1` it needs.
-
-- The acceptance check passed, on the build of **docs: the examples and rules use rung stop --aside**:
-  - In a test workspace, 37 checks, for the way there and back, the version, a conflict, each refusal,
-    and edits that are let go of.
-  - `validate full` and the rehearsal passed, the rehearsal with 210 checks, one of them the README's
-    twelve examples.
+- The cycle closes before a member tries the set (wink, 2026-12-25). The plan had it stay open for
+  that, as `v0.3.3` did for t1.
+  - The member's test was in the acceptance check, and is now between this cycle and the proposal.
+  - What the test finds is a cycle of its own here. When it changes the set, the number is a question
+    again, since the member then has another `v0.3.4`.
+- The cycle is one commit, by `cycle close --squash` (wink, 2026-12-25).
+- One rung has the guides and the version, since a guide is tried with the set as an adopter gets it.
+- The guides were tried here before the member tries them, so that the member's time goes to the
+  rules. No real project was written to, only copies.
+- Nothing runs the guides again when the README changes, as the rehearsal does the cycle examples.
+- The number stays `v0.3.4`, since it was never proposed.
+  - Of the working copies beside this one, `t2` alone has the number. It is a scratch workspace with
+    one commit, of 2026-12-16, and a local remote.
+- The entries that change an agent-file and come after this one in `## Todo` stay there, as this
+  entry had it. Plain English is proposed as the experiment that `prose.md` calls it.
+- The message carries the steps for each adopter's config. It is written after the test, which shows
+  whether the README's steps are enough.
 
 # References
 

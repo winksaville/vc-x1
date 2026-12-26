@@ -199,6 +199,9 @@ cd my-project
 bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
 ```
 
+Both repos are created public, the agent-repo with its conversations too. `--private` makes both
+private, and `--dry-run` shows which it will be.
+
 With an account in vc-x1's user config, `~/.config/vc-x1/config.toml` ([init](#init)), the URL
 is not necessary: provide just the path to the project, and the file-name portion of the path,
 such as `my-project`, will be the remote and local name:
@@ -213,6 +216,8 @@ It is also possible to have the remotes local, bare repos on this machine, which
 testing and for a project with no host yet. Use the option `--local-remotes [DIR]`:
 ```bash
 vc-x1 init ./demo --from ~/src/vc-x1 --local-remotes ./remotes
+cd demo
+bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
 ```
 
 A bare `--local-remotes` takes its directory from vc-x1's user config,
@@ -237,14 +242,28 @@ The workspace then holds:
 - `.agent-session/`: the agent-repo, the conversation that makes the work, which Claude Code
   writes through the symlink `init` made.
 
+A Rust project then gets its package, and the `cargo xtask` tasks, in this order, since `cargo init`
+refuses a directory that `xtask copy` has already given a `Cargo.toml`:
+
+```bash
+cargo init --bin
+vc-x1 xtask copy --from ~/src/vc-x1
+cargo xtask run                                         # builds xtask first, saying nothing
+cargo xtask validate full
+```
+
+These files are not committed yet. They are the work of the project's first cycle, and so are the
+commands in the `## Tasks` of its `CONTRIBUTING.md`.
+
 ### A first cycle
 
 A change is a cycle, run on a bookmark and landed on `main`. The shortest, a one-off, is one
-commit:
+commit, made in the project's directory:
 
 ```bash
 vc-x1 sync -s b                                   # both repos up to date
 vc-x1 cycle plan start --title "docs: say hello"          # the bookmark and the cycle's record
+$EDITOR TODO.md                                   # the record: problem, solution, acceptance check
 echo hello > hello.md                             # the work
 vc-x1 cycle close --squash -s b --body "The project said nothing. It says hello."
 vc-x1 sync -s b
@@ -616,13 +635,16 @@ vc-x1 sync -s b
 vc-x1 cycle plan start --title "chore(agent-files): adopt vX.Y.Z"
 vc-x1 agent-files copy ~/src/vc-x1 .          # take the agent-files
 vc-x1 xtask copy --from ~/src/vc-x1           # a Rust project: take xtask/
-vc-x1 config check                            # what .vc-config.md must change
+vc-x1 config check -s b                       # what each .vc-config.md must change
 ```
 
-1. Fix by hand what `config check` reports, in both repos' `.vc-config.md`. `vc-x1 config merge -s
-   work` and `-s agent` print each config's values over today's defaults, to take an entry from.
+1. Fix by hand what `config check` reports, in both repos' `.vc-config.md`, until it exits zero. It
+   exits non-zero while there is anything to fix. `vc-x1 config merge -s both -o tmp/merge/` writes
+   `work.md` and `agent.md`, each config's values over today's defaults, to take an entry from or to
+   copy over the file whole ([Bringing a config up to date](#bringing-a-config-up-to-date)).
 2. Compare `CONTRIBUTING.md > ## Tasks` with `cargo xtask -h`, and write the file when the project
-   has none, vc-x1's being a model.
+   has none, vc-x1's being a model. Correct any `vc-x1` command it names in an old form: `vc-x1
+   agent-files diff` and `copy` take two directories, where they took `--from`.
 3. Write the cycle's record in `TODO.md > ## In Progress`, its problem, solution, and acceptance
    check, and set the project's version when its config has a `[version]` table.
 4. Check, and read the diff:
