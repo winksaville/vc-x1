@@ -40,6 +40,9 @@ starts from the README, and then looks a command up there.
 - Some subcommands have a section at the level of a command, `check desc` for one. Others have only
   a bullet, `cycle close` for one.
 - Nothing fails when a new command is left out.
+- Some of the help and the docs describe what the code no longer does. The help of `lookup` names a
+  flag, `--line`, that it does not have.
+- Some links in the notes name a heading that is gone.
 
 #### Solution
 
@@ -52,12 +55,17 @@ starts from the README, and then looks a command up there.
 - `## Configuration` has the config's schema and the workspace tables.
 - The TOC lists every command and every subcommand.
 - A test fails when a command of `vc-x1 --help` has no section or no line in the TOC.
+- The help of every command, and the docs, are compared with the code, and corrected.
+- The dead links are corrected.
 
 #### Acceptance check
 
 - The new test passes, and it fails when a command's section or TOC line is removed.
 - `vc-x1 check markdown` passes.
+- Every link from one file to a heading of another resolves. Frozen history and text that is an
+  example are left out.
 - Every `README.md#` link that a command's `--help` prints names a heading that exists.
+- Every command and flag that the docs and the help name exists.
 - `cargo xtask validate full` passes, and `cargo xtask rehearse` still runs the cycle examples.
 
 #### Deliberation
@@ -74,6 +82,15 @@ starts from the README, and then looks a command up there.
   - That cycle then has the long sections to shorten. It stays in `## Todo`.
 - The block of command lines at the top of `## Usage` is deleted, provisional.
   - It is a hand-made copy of `--help`, and the TOC does its job.
+- The help and the docs are corrected before the new sections are written.
+  - A new section is written from the command's help, so the help has to be right first.
+- When the help and the code differ, the help is corrected.
+  - If the code looks wrong and not the help, the agent asks the user.
+- The agent completes the work rungs without a review of each one, by the user's permission.
+  - The permission covers each rung's commit, from **docs: Commands holds only the commands** through
+    **test: the README lists every command**.
+  - It does not cover the closing, the Land, or any push. The commits after the opening stay on this
+    machine.
 - The text of the existing sections is moved and not rewritten.
   - **docs: plain English becomes a rule** is the cycle for that.
 
@@ -91,6 +108,31 @@ Todo entry moved into this block.
 `## Usage` mixes the commands with what they share. Split it into three sections, put each
 subcommand under its command, and make the TOC match.
 
+- The sections are moved and not rewritten. A comparison of the lines before and after finds only
+  the deleted block, and three lines reworded because they said "above" or began the wrong section.
+- `config` and `repo` had no section of their own, only their subcommands had. Each now has a short
+  one that names what the command is for.
+- `config` and its schema are in two places on purpose. `## Commands` says how to print and check a
+  config, and `## Configuration` says what a config holds.
+- The TOC stops at the subcommands. A heading below them is reached from its section.
+
+##### docs: links name headings that exist
+
+Links from one file to a heading of another are not checked, and some name a heading that is gone.
+A scan of the tracked files found them in `notes/todo-backlog.md`, `notes/transcript-format.md`,
+`notes/refactor-20260716.md`, and `TODO.md`, and a comment in `src/desc_helpers.rs` names a file
+without its directory. Correct each one.
+
+##### docs: the help and the docs match the code
+
+Some of the help and the docs describe what the code no longer does. Compare the help of each command
+with its code, and then the docs with the help, and correct what differs. A first scan found:
+
+- The help of `lookup`, and the README, name `--line`, which `lookup` does not have.
+- The help of `squash-push` names a stage of `push` that is gone.
+- The README's `check` names `anchors`, now `markdown`, and `config`, now `config check`.
+- `sync`, `check agent`, and others say "bot" for the agent-repo.
+
 ##### docs: every command has a section
 
 Five commands have no section, and the subcommands of `cycle`, `rung`, `bookmark`, and others have
@@ -99,7 +141,8 @@ only a bullet or nothing. Write a sentence or two for each one.
 ##### test: the README lists every command
 
 Nothing fails when a new command is left out of the README. Add a test that compares the commands
-with the README's sections and its TOC.
+with the README's sections and its TOC. Provisional: the test also checks that each command and flag
+in the README's examples exists.
 
 ##### docs: the README lists every command (closing)
 
@@ -166,6 +209,21 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
+
+### feat: the command is named vc
+
+`vc-x1` is slow to type, and a user types it all day. We rename the command before other people
+start to use it, since each new user makes a rename more expensive.
+
+- The installed command becomes `vc`, and the dev build becomes `vc-dev`.
+- Provisional: the repo, the package, and `.vc-config.md` keep their names, and `vc-x1` stays as an
+  alias for some versions.
+- The agent-files, the hooks, the completions, the help, the scripts, and the README all name
+  `vc-x1`, so the agent-files change. Provisional: that change is `v0.3.5-0`, the first draft of the
+  refinements that follow `v0.3.4`, which end at `v0.3.5`.
+- On crates.io the name `vc` belongs to another program, a Git in Rust at 0.0.1. That matters only if
+  we publish there.
+- It comes after **docs: the README lists every command**.
 
 ### fix: no warning names a config that is gone
 
@@ -4731,9 +4789,8 @@ not auditing it on a schedule.
   ships with the binary, so it always matches the binary being run.
 - README keeps workflows and concepts (the dual-repo model, the cycle, testing recipes, worked
   examples) and points at `--help` instead of restating flag tables. Delete the tables. That is the
-  drift source. The `## Usage` block is the same species: its trailing `#` comments have drifted
-  into three columns (40, 43, 44) as commands were added, because the alignment is hand-maintained
-  and invisible. Left unaligned at 0.77.2 deliberately, since this entry deletes the block.
+  drift source. The block of command lines under `## Usage` was another one, and **docs: the README
+  lists every command** deleted it.
 - Clap reflows prose and collapses bullets unless a field carries `verbatim_doc_comment`, so help
   owns the reference, not the explanations. `long_about` does preserve explicit newlines (0.77.0-3's
   push stage list renders as an aligned two-column list).
