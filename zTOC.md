@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [feat: cycle close takes and changes any shape (opening)](TODO.md#feat-cycle-close-takes-and-changes-any-shape-opening)
-- [docs(agent-files): a script says its progress](TODO.md#docsagent-files-a-script-says-its-progress)
+- 0 (done) [feat: cycle close takes and changes any shape (opening)](TODO.md#feat-cycle-close-takes-and-changes-any-shape-opening)
+- 1 (current) [docs(agent-files): a script says its progress](TODO.md#docsagent-files-a-script-says-its-progress)
 - [fix: a cycle's opening is no target of its close](TODO.md#fix-a-cycles-opening-is-no-target-of-its-close)
 - [feat: a bare cycle close needs no target](TODO.md#feat-a-bare-cycle-close-needs-no-target)
 - [feat: a closed cycle can change its shape](TODO.md#feat-a-closed-cycle-can-change-its-shape)

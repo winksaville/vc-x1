@@ -148,6 +148,8 @@ silently.
   `bash-guard.sh` denies the masks it can see ([Working practices](#working-practices)).
 - Long output: a command known to print more than the Bash tool returns keeps its output in a file
   and shows its tail, and a pass is its exit status ([Working practices](#working-practices)).
+- Progress: a script of several steps prints a numbered line before each, on the screen and in
+  `tmp/progress.log` ([Working practices](#working-practices)).
 - Stop and ask: on ambiguous input, on any deviation from the agreed plan, and when 5+ minutes
   on a simple task has produced no progress ([Stop and ask](#stop-and-ask)).
 - Changing the agent-files: a change to the rules is tried in the local copy, then proposed as one
@@ -658,6 +660,13 @@ validate fast ([Local ladders](agent-data/jj.md#local-ladders),
   names, and any command whose length is in doubt runs as
   `set -o pipefail; <command> 2>&1 | tee tmp/last.log | tail -25`. A pass is the exit status, so
   nothing runs again to see one, and a failure is read from the file, the slice it needs.
+- Progress: a script the agent writes prints a numbered line before each step, `18:21 2/7 validate
+  dev, about 1 min`, when it has more than two steps or runs longer than 30 seconds.
+  - The last line is `done`, or `FAILED at 2/7`.
+  - A step that cannot be undone is named in capitals, `LAND` for a push of `main`.
+  - The output of its commands goes to a log, and is shown only for a failure.
+  - Each line goes to `tmp/progress.log` too, which the user follows with `tail -F` while the script
+    runs in the background.
 - Hooks: the Claude Code hooks are in `agent-data/` and `bash agent-data/hooks.sh install`, the
   user's to run, puts them in `~/.claude/hooks/` and registers them in `~/.claude/settings.json`.
   `bash-guard.sh` denies the two masks it can see, an echo of `$?` or `PIPESTATUS` and a `cargo`

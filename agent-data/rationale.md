@@ -675,6 +675,12 @@ adds are in its `custom.md` because the set names no project. The file is what m
 enough: a tail alone shows the verdict and loses the failing test above it, so a failure would
 still be run twice.
 
+**A script says its progress** (2026-12-25): a script closed a cycle and then ran the release tests
+before its Land. The user saw a closed cycle that had not landed, and asked. The line comes before
+its step, so the last line is what runs now, and its time tells a slow step from a stuck one. Until
+the step in capitals starts, the script can be stopped and nothing has left the machine. The file is
+there because a script that runs in the background shows the user nothing.
+
 **Use https remotes, not ssh.** Unconditional rather than "when the agent is sandboxed" because the
 remote is chosen at clone time and whether a sandboxed agent will ever touch the repo is not
 knowable then. A sandbox denies ssh twice over: reads of `~/.ssh` are blocked except the signing key

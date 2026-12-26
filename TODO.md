@@ -111,7 +111,7 @@ two Todo entries moved into this block.
 A rule beside **Long output** in `AGENTS.md > Working practices`, its line in the index, and its why
 in `rationale.md`. A script of more than two steps, or one that runs longer than 30 seconds:
 
-- prints `2/7 18:21 validate dev, about 1 min` before each step, and `FAILED at 2/7` when one fails
+- prints `18:21 2/7 validate dev, about 1 min` before each step, and `FAILED at 2/7` when one fails
 - marks the step that cannot be undone, as `LAND` for a push of `main`
 - keeps the output of its commands in a log, and shows it only for a failure
 - writes the numbered lines to `tmp/progress.log` too, since a script that runs in the background
