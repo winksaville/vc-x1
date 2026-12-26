@@ -87,6 +87,14 @@ Todo entry moved into this block.
 
 `rung stop --aside` and `rung next`, the two halves of the move.
 
+- `src/cycle/aside.rs` holds both, and `set_aside` in `src/jj/session.rs` makes the commit and leaves
+  the record in the work `@`, in one operation.
+- When the bump of `rung next --ver` fails, all is as it was, the edits still set aside.
+- When the edits conflict, the version is not set, since its own line may be in the conflict. The
+  command that sets it is shown.
+- The commit set aside follows the one under it, so a fix that `rung squash` folds in may give it a
+  conflict. That stops no other command, and `rung next` names the files.
+
 ##### feat: a cycle says what is set aside
 
 `cycle status`, `cycle push`, and `bookmark list` name it, and what would lose it is refused.

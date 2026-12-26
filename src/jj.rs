@@ -384,6 +384,21 @@ pub fn files_of(repo: &Path, rev: &str) -> Result<Vec<String>> {
     Ok(out)
 }
 
+/// The files of the one commit `rev` that have conflicts, each a path
+/// relative to the repo root.
+pub fn conflicted_files(repo: &Path, rev: &str) -> Result<Vec<String>> {
+    let commits = commits_of(repo, rev)?;
+    let [commit] = commits.as_slice() else {
+        return Err(format!("'{rev}' names {} commits, and one is read", commits.len()).into());
+    };
+    let mut out = Vec::new();
+    for (path, value) in futures::executor::block_on_stream(commit.tree().conflicts()) {
+        value?;
+        out.push(path.as_internal_file_string().to_string());
+    }
+    Ok(out)
+}
+
 /// The full commit id of `rev`.
 pub fn cid_of(repo: &Path, rev: &str) -> Result<String> {
     Ok(commits_of(repo, rev)?
