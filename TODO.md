@@ -142,6 +142,11 @@ in place of `jj abandon`, and so does that of `cycle close --squash` when the ta
 
 The help of `cycle` itself and of each of its commands but `squash`, which has it already.
 
+- A test holds the form: no paragraph and no item of a list is over four lines, and no line is over 75
+  columns.
+- The help of `cycle plan commit` said that `-s` is required. It has a default, and the help now names
+  it.
+
 ##### feat: cycle close takes and changes any shape (closing)
 
 Closing out the cycle.
