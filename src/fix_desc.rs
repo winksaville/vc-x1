@@ -51,7 +51,7 @@ pub struct FixDescArgs {
     #[arg(short = 'R', long, default_value = ".")]
     pub repo: PathBuf,
 
-    /// Path to the other repo [default: from .vc-config.toml]
+    /// Path to the other repo [default: the workspace's other side]
     #[arg(long = "other-repo")]
     pub other_repo: Option<PathBuf>,
 
@@ -59,7 +59,8 @@ pub struct FixDescArgs {
     #[arg(long = "id-len", default_value_t = DEFAULT_ID_LEN)]
     pub id_len: usize,
 
-    /// New title to replace the first line (optional)
+    /// New title for each commit whose ochid is repaired, so for a
+    /// range of one commit (optional)
     #[arg(long)]
     pub title: Option<String>,
 
@@ -71,7 +72,7 @@ pub struct FixDescArgs {
     #[arg(long = "no-dry-run")]
     pub no_dry_run: bool,
 
-    /// Add missing ochid trailers by matching title and timestamp
+    /// Add missing orepo and ochid trailers by matching title
     #[arg(long = "add-missing")]
     pub add_missing: bool,
 }

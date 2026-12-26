@@ -8,7 +8,8 @@
 //!   needing none, and to `p` elsewhere, `-R` naming the repo. `list`
 //!   only reads, so it defaults to `b`, and it needs no `-R`.
 //! - A verb that moves or renames a bookmark in the agent repo takes
-//!   `--yes`, since its `main` is otherwise push's agent half's to set.
+//!   `--yes`, since its `main` is otherwise set by the commands that
+//!   commit there.
 //! - Each is local, and only `--push`, on `rename` and `delete`,
 //!   reaches `origin`, a publish being asked for on the line.
 //! - `create`, `move`, and `rename` snapshot the working copy before
@@ -116,8 +117,8 @@ pub enum BookmarkCommand {
     #[command(long_about = "\
         Point one existing local bookmark at one commit, `jj bookmark set\n\
         <NAME> -r <TARGET>`, the repositioning a bookmark needs before\n\
-        it is pushed, since push only sets the line's bookmark to @-.\n\
-        Nothing is pushed.\n\n\
+        it is pushed, since push sends a bookmark from the commit it is on,\n\
+        unless `push -b NAME=REV` puts it on one first. Nothing is pushed.\n\n\
         NAME must exist, none being created, and TARGET is a revset of\n\
         exactly one commit, a bookmark or a rev. A move backward or\n\
         sideways is refused unless --allow-backwards, as jj refuses it, and\n\
@@ -188,7 +189,7 @@ pub fn bookmark_repos(
             {
                 return Err(format!(
                     "{label}: -s a and -s b {why} in the agent repo, whose `main` is otherwise \
-                     push's agent half's to set. Pass --yes to do it"
+                     set by the commands that commit there. Pass --yes to do it"
                 ));
             }
             let pair = resolve_pair(repo).map_err(|e| e.to_string())?;

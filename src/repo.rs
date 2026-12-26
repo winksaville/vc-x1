@@ -86,8 +86,8 @@ pub enum RepoCommand {
         long_about = "Move a workspace into DIR, its name kept: the work repo's directory \
         with the agent repo inside it, an origin that is a relative path rewritten for the new \
         place, and the Claude Code symlink made for the new root. No remote is touched. DIR \
-        missing, the workspace there already, another filesystem, and an agent repo outside the \
-        work repo refuse it before anything moves. The plan is printed first, and --dry-run \
+        missing or inside the workspace, the workspace or its Claude Code symlink there already, \
+        another filesystem, and an agent repo outside the work repo refuse it before anything moves. The plan is printed first, and --dry-run \
         prints it alone."
     )]
     Move(relocate::MoveArgs),

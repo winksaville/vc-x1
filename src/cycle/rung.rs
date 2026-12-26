@@ -102,7 +102,7 @@ pub enum RungCommand {
     )]
     Next(NextArgs),
 
-    /// Leave the current rung: clear its `(current)` marker, the edits left alone
+    /// Leave the current rung: clear its `(current)` marker, its edits left alone or set aside
     #[command(
         long_about = "Leave the current rung, as when other work has to come first.\n\n\
         \x20 vc-x1 rung stop           # the edits stay in the work @\n\
@@ -168,9 +168,10 @@ pub enum RungCommand {
         Any mix of `b`, `w`, and `a` is linked both ways, by itself: 1:1, N:1,\n\
         1:M, or N:M.\n\n\
         With no cycle in progress the work @ is committed under --title and\n\
-        --body, with no record, and your editor asks for what is left out. The\n\
-        commit goes onto the bookmark on @-, so a run of them is on one\n\
-        bookmark, and `cycle land <TARGET>` lands it once.\n\n\
+        --body, with no record, and your editor asks for what is left out. In\n\
+        a dual workspace the commit goes onto the bookmark on @-, so a run of\n\
+        them is on one bookmark, and `cycle land <TARGET>` lands it once. In a\n\
+        plain repo, name the bookmark each time, --bookmark <NAME>.\n\n\
         \x20 - --bookmark [NAME] makes the bookmark, or moves it to @- first. Its\n\
         \x20   name is the title's slug when none is given. A move sideways or\n\
         \x20   back asks, and --yes answers.\n\
@@ -221,8 +222,8 @@ pub enum RungCommand {
     #[command(
         long_about = "Fold the working copies into the current rung's review commit,\n\
         the squash `vc-x1 squash` makes, after checking that `@-` is that\n\
-        commit, so a fix lands in the rung it is for. Checked first, and\n\
-        refused with nothing changed:\n\
+        commit, so a fix lands in the rung it is for. Refused, with nothing\n\
+        changed, unless:\n\
         \x20 - a rung is current and committed, `rung commit` having made its\n\
         \x20   review commit, and the work @- is titled as it\n\
         \x20 - the cycle's bookmark is on the work @-\n\
@@ -280,7 +281,7 @@ pub enum RungCommand {
         \x20   --body \"Solution: the fix.\"\n\n\
         To rename the cycle, give the cycle's whole title. The bookends that\n\
         have the default suffix, \" (opening)\" for one, follow it, and so does\n\
-        the opening's body. --rename-bookmark renames the cycle's two\n\
+        the opening's body when it is the default one. --rename-bookmark renames the cycle's two\n\
         bookmarks too, locally, and the next draft push sends them. Before\n\
         the opening is committed they follow with no flag, when they are\n\
         named for the old title.\n\n\
@@ -304,6 +305,9 @@ pub enum RungCommand {
         \x20 - an @ that is no rung's, which `rung commit` commits\n\
         \x20 - a title whose anchor another heading has\n\
         \x20 - --body for a rung not started\n\
+        \x20 - a new title for a commit whose text points at a heading of a cycle\n\
+        \x20   that is not in progress. Its --body can change.\n\
+        \x20 - a new title for a rung whose edits are set aside\n\
         \x20 - a change that changes nothing",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\

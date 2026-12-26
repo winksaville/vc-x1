@@ -188,9 +188,9 @@ pub enum AgentFilesCommand {
 
     /// Name the set files that differ between two copies of the set
     #[command(
-        long_about = "Compare two copies of the agent-files set, AGENTS.md and\n\
-        agent-data/, one line per file: same, differs, only in A, or\n\
-        only in B. custom.md is reported as the project layer unless\n\
+        long_about = "Compare two copies of the agent-files set, the files that A's\n\
+        file-set.toml lists, or with none AGENTS.md and agent-data/,\n\
+        one line per file: same, differs, only in A, or only in B. custom.md is reported as the project layer unless\n\
         -c/--custom compares it. Both directories are required, `.`\n\
         naming this one: `diff ../x .` compares ../x against here.\n\
         Exits non-zero when anything differs, as diff does."
@@ -199,9 +199,10 @@ pub enum AgentFilesCommand {
 
     /// Make DST's set a copy of SRC's, left in @ for review
     #[command(
-        long_about = "Copy the set in SRC over the one in DST: AGENTS.md and\n\
-        agent-data/, deletions included, never TODO.md, and custom.md\n\
-        only with -c/--custom. Both directories are required, `.`\n\
+        long_about = "Copy the set in SRC over the one in DST: the files that SRC's\n\
+        file-set.toml lists, or with none AGENTS.md and agent-data/,\n\
+        deletions included, never TODO.md, and custom.md only with\n\
+        -c/--custom. Both directories are required, `.`\n\
         naming this one: `copy ../x .` copies from ../x into here, and\n\
         `copy . ../x` sends this set there. Prints both ends and\n\
         each step, refuses a DST whose jj working copy already changes\n\
@@ -220,7 +221,7 @@ pub enum AgentFilesCommand {
         Then the per-file table in notes/agent-files-size.md, the one\n\
         headed `| File |`, gets a new leftmost column labelled by the\n\
         set's version file and loses its rightmost one, so the window\n\
-        keeps its width. A label already leftmost is that version\n\
+        keeps its width. A table of fewer than three columns grows. A label already leftmost is that version\n\
         counted again: its column is taken anew in place, and when it\n\
         holds the count already, nothing changes and the run says so.\n\
         Dry-run by default: --no-dry-run writes it.\n\

@@ -192,10 +192,10 @@ pub struct BotSessionArgs {
     ///   N    : first N lines (0 = summary only)
     ///   -N   : last N lines
     ///   I,C  : C lines starting at Index I
-    ///   I,-C : C lines ending at Index I
+    ///   I,-C : the C lines before Index I
     /// The conversation view renders the entries in the slice,
-    /// with elision markers at cut points. The summary always
-    /// prints.
+    /// with elision markers at cut points. The summary, when it is
+    /// one of the items, prints for any slice.
     #[arg(
         long,
         value_name = "SPEC",

@@ -28,7 +28,8 @@ pub fn parse_config_kind(s: &str, default: ConfigKind) -> ConfigKind {
 /// see [Consuming an OF](README.md#consuming-an-of).
 #[derive(Args, Debug, Clone, Default)]
 pub struct ConfigOption {
-    /// Override the canned workspace config write.
+    /// Override the canned workspace config write. Only with
+    /// `-s por`.
     ///
     /// - Absent: write the canned `.vc-config.md`.
     /// - `--config none`: skip writing entirely.

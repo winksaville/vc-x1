@@ -142,6 +142,25 @@ with its code, and then the docs with the help, and correct what differs. A firs
 - The README's `check` names `anchors`, now `markdown`, and `config`, now `config check`.
 - `sync`, `check agent`, and others say "bot" for the agent-repo.
 
+Each command's help and README section was compared with the code that decides what it says.
+
+- The help was wrong for most groups of commands. The worst were:
+  - `lookup` named a flag that it does not have.
+  - `sync` gave an old way to choose the repos, and the README said that `-s` is required.
+  - `cycle land` said that `vc-x1 sync` mends a target that has diverged, and `sync` refuses one.
+  - `cycle squash` refuses a target that moved before the closing, and said after it.
+  - `check agent` said that a mismatch means a push was lost. A commit not yet pushed is one too.
+- The README also described things that are gone: a stage of `push`, a pass that a Land made over
+  the trailers, and the `custom` keys of the config.
+- One cycle example in the README worked in a dual workspace alone, and all of them are said to work
+  in a plain repo. Its second commit there is on no bookmark, so the Land was refused. It now names
+  the bookmark.
+- Where the code looks wrong and not the help, the text says what the code does today, and the fault
+  is in **fix: what comparing the help with the code found**.
+- Most of this was found by reading the code. What was run is `lookup`, the README's 12 cycle
+  examples, and the plain-repo example, before and after its correction.
+- The agent-files were not compared. They are the set, and this cycle does not change it.
+
 ##### docs: every command has a section
 
 Five commands have no section, and the subcommands of `cycle`, `rung`, `bookmark`, and others have
@@ -233,6 +252,36 @@ start to use it, since each new user makes a rename more expensive.
 - On crates.io the name `vc` belongs to another program, a Git in Rust at 0.0.1. That matters only if
   we publish there.
 - It comes after **docs: the README lists every command**.
+
+### fix: what comparing the help with the code found
+
+The help of every command was compared with its code by **docs: the README lists every command**. In
+some places the code looks wrong and not the help. The help says what the code does today, so each
+fix here changes the help too. All but the one of the plain repo were found by reading the code, so
+reproduce each one first.
+
+- Can lose data: `fix-desc --no-dry-run` checks the last `ochid:` line of a commit and rewrites every
+  one to the same id. **validate-desc and fix-desc read every ochid trailer** has the fix. `fix-desc`
+  also repairs an `ochid: lost`, which `check desc` accepts.
+- `symlink` and `clone` keep the last part of `repos.agent-dir` alone. With an agent-repo beside the
+  work-repo, `symlink` makes an empty directory and links to it. **Every command finds the repos from
+  the configs, and none assumes nesting** has the fix.
+- `cycle close --push` asks before a forced push and names `--yes`, and `cycle close` refuses `--yes`
+  with no `--squash`.
+- `squash-push -s b` asks about a forced push of the agent-repo after it has pushed the work-repo.
+- `cycle push` after a Land finds the cycle's bookmarks on `origin` by the cycle's title. Ones with
+  another name stay there, and nothing says so.
+- `cycle land --skip remote`, run again to finish a Land, keeps the local bookmark.
+- In a plain repo `rung commit` with no cycle in progress moves no bookmark, so a second commit is
+  above the bookmark that the first one made. In a dual workspace the bookmark follows.
+- `config check` cannot report a key set twice in the user config, since loading that config stops
+  every command first.
+- `sync --quiet` with no `-s` still prints the scope that it chose.
+- `sync --dry-run --force` says "nothing to do" for a bookmark that an earlier fetch left diverged,
+  and `sync --force` rebases it.
+- A bare `push` offers the bookmark of a cycle whose plan is not committed, and then refuses it.
+- `check desc --other-repo` with `-s b` checks both repos against that one path.
+- Messages still say "bot repo", and `check agent` and `symlink` fall back to `.claude`.
 
 ### fix: no warning names a config that is gone
 

@@ -41,8 +41,9 @@ pub struct CloneArgs {
     /// - A slashed source with no path prefix (`owner/name`) is
     ///   refused: it reads equally as a path and as an
     ///   owner/name shorthand, so pass `./owner/name` or a URL.
-    /// - Local path: `./X`, `../X`, `/X`, `~/X`, `~`, `.`, `..`
-    ///   (passed directly to `git clone`)
+    /// - A bare name (`X`) is refused: pass `./X` or a URL.
+    /// - Local path: `./X`, `../X`, `/X`, and `.` or `..` with
+    ///   --name
     #[arg(value_name = "FROM", value_hint = ValueHint::AnyPath, verbatim_doc_comment)]
     pub target: String,
 
