@@ -4,7 +4,11 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) chore(agent-files): propose v0.3.4
+- 0 (current) [docs: the README lists every command (opening)](TODO.md#docs-the-readme-lists-every-command-opening)
+- [docs: Commands holds only the commands](TODO.md#docs-commands-holds-only-the-commands)
+- [docs: every command has a section](TODO.md#docs-every-command-has-a-section)
+- [test: the README lists every command](TODO.md#test-the-readme-lists-every-command)
+- [docs: the README lists every command (closing)](TODO.md#docs-the-readme-lists-every-command-closing)
 
 ## The TOC
 

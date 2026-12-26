@@ -25,7 +25,85 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### docs: the README lists every command
+
+#### Problem
+
+A reader of the README cannot find most of the commands. An adopter who tries the `v0.3.4` set
+starts from the README, and then looks a command up there.
+
+- The TOC leaves out eight commands that have a section: `cycle`, `rung`, `bookmark`, `squash`,
+  `merge`, `trailers`, `lookup`, and `agent-session`.
+- Five commands have no section: `list`, `show`, `desc`, `chid`, and `version`.
+- `## Usage` mixes the commands with what they share, such as the revisions, the scopes, and the
+  config's schema.
+- Some subcommands have a section at the level of a command, `check desc` for one. Others have only
+  a bullet, `cycle close` for one.
+- Nothing fails when a new command is left out.
+
+#### Solution
+
+`## Usage` becomes three sections, and the TOC names every command.
+
+- `## Commands` has a `###` section for each command, in the order that `vc-x1 --help` lists them.
+  Each subcommand has a `####` section under its command, headed by its full name, `cycle close`.
+- `## Common to all commands` has the flags, the revisions, the scopes, the jj version gate, jj's
+  config, and the op log.
+- `## Configuration` has the config's schema and the workspace tables.
+- The TOC lists every command and every subcommand.
+- A test fails when a command of `vc-x1 --help` has no section or no line in the TOC.
+
+#### Acceptance check
+
+- The new test passes, and it fails when a command's section or TOC line is removed.
+- `vc-x1 check markdown` passes.
+- Every `README.md#` link that a command's `--help` prints names a heading that exists.
+- `cargo xtask validate full` passes, and `cargo xtask rehearse` still runs the cycle examples.
+
+#### Deliberation
+
+- The agent-files stay at `v0.3.4`.
+  - No agent-file changes, and the set does not carry this README.
+- A subcommand's heading is its full name.
+  - `#### close` would not say which command it belongs to, and `status` would be two headings.
+  - The sections that move down a level keep their anchors, since an anchor comes from the words.
+- A new section is a sentence or two that say what the command is for, and it names `--help` for
+  the rest.
+  - **docs: the README names each command and its --help** makes the README a map of the commands,
+    a line each. A short section is already in that form, so that cycle has nothing to undo.
+  - That cycle then has the long sections to shorten. It stays in `## Todo`.
+- The block of command lines at the top of `## Usage` is deleted, provisional.
+  - It is a hand-made copy of `--help`, and the TOC does its job.
+- The text of the existing sections is moved and not rewritten.
+  - **docs: plain English becomes a rule** is the cycle for that.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### docs: the README lists every command (opening)
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### docs: Commands holds only the commands
+
+`## Usage` mixes the commands with what they share. Split it into three sections, put each
+subcommand under its command, and make the TOC match.
+
+##### docs: every command has a section
+
+Five commands have no section, and the subcommands of `cycle`, `rung`, `bookmark`, and others have
+only a bullet or nothing. Write a sentence or two for each one.
+
+##### test: the README lists every command
+
+Nothing fails when a new command is left out of the README. Add a test that compares the commands
+with the README's sections and its TOC.
+
+##### docs: the README lists every command (closing)
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -5129,73 +5207,6 @@ its own directory) are separate traversals over the same three values today, and
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### chore(agent-files): propose v0.3.4
-
-#### Problem
-
-The agent-files have changed in nine cycles since `v0.3.3`, and the other adopters have none of it.
-
-- `AGENTS.md` still names 0.87.5 as the oldest `vc-x1` that works with the set. The set now names
-  commands that 0.87.5 does not have, `rung stop --aside` of 0.87.19 the newest.
-- `main` has held the unfinished set as `v0.3.4`, with no suffix, since 2026-12-14. A copy taken at
-  any time since then has the same version and may have other text.
-- An adopter follows the README's guides, **Starting a new dual-repo project** with **A first cycle**,
-  and **Updating other repos**. The rehearsal runs the README's cycle examples and not these, so
-  nothing says that they work with this set.
-
-#### Solution
-
-The set is finished as `v0.3.4`, and the README's guides for taking it work.
-
-- The guides for a new repo and for an existing one were followed as they were written, in throwaway
-  workspaces. Both reached a published Land, the update on a copy of io-uring-x1 at `v0.3.3`. What
-  they left out or had wrong is corrected:
-  - `config check` reads the work-repo's config alone, and the step after it is about both. The guide
-    now has `-s b`, and says that the command exits non-zero while there is something to fix.
-  - The first cycle never wrote its record, so its closing warned of three empty items.
-  - The steps for a Rust project were nowhere, and their order matters.
-  - A project's `CONTRIBUTING.md` may name `agent-files diff --from`, a form that is refused now.
-    io-uring-x1's does.
-  - `init` makes both repos on GitHub public, the conversations with them. The guide now says so.
-- The oldest `vc-x1` the set needs is 0.87.19, in `AGENTS.md > Acquaint` and `CONTRIBUTING.md`.
-- Nothing is proposed yet. A member of the family tries the set first, and then the user says when
-  the proposal's message goes out.
-
-#### Acceptance check
-
-- `rg '0\.87\.5' AGENTS.md` finds nothing.
-- `vc-x1 check markdown` and `cargo xtask validate full` pass.
-- Each guide, as corrected, works from its first command to its last in throwaway workspaces with
-  local remotes:
-  - A new project is made, and its first cycle lands.
-  - A copy of a project that has `v0.3.3` is updated, and that cycle lands. `agent-files diff` and
-    `xtask diff` exit zero in it.
-- `vc-x1 init` makes a project on GitHub with this set.
-
-Passed 2026-12-25 at 0.87.20-1. The last run of each guide took its commands out of the corrected
-README. wink made `t1-v0.87.20-1` on GitHub, and `agent-files diff` finds its set the same as this
-one.
-
-#### Deliberation
-
-- The cycle closes before a member tries the set (wink, 2026-12-25). The plan had it stay open for
-  that, as `v0.3.3` did for t1.
-  - The member's test was in the acceptance check, and is now between this cycle and the proposal.
-  - What the test finds is a cycle of its own here. When it changes the set, the number is a question
-    again, since the member then has another `v0.3.4`.
-- The cycle is one commit, by `cycle close --squash` (wink, 2026-12-25).
-- One rung has the guides and the version, since a guide is tried with the set as an adopter gets it.
-- The guides were tried here before the member tries them, so that the member's time goes to the
-  rules. No real project was written to, only copies.
-- Nothing runs the guides again when the README changes, as the rehearsal does the cycle examples.
-- The number stays `v0.3.4`, since it was never proposed.
-  - Of the working copies beside this one, `t2` alone has the number. It is a scratch workspace with
-    one commit, of 2026-12-16, and a local remote.
-- The entries that change an agent-file and come after this one in `## Todo` stay there, as this
-  entry had it. Plain English is proposed as the experiment that `prose.md` calls it.
-- The message carries the steps for each adopter's config. It is written after the test, which shows
-  whether the README's steps are enough.
 
 # References
 
