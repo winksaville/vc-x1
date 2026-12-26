@@ -583,28 +583,29 @@ pub(crate) enum Commands {
 
     /// Run a cycle's stages: plan, ladder, status, close, squash, land, ff, and push
     #[command(long_about = concat!("\
-        A cycle is one change, run on a bookmark of its own from its plan\n\
-        to its Land: an opening that commits the plan, the work in rungs,\n\
-        each one commit, and a closing, the ladder of them landed on a\n\
-        target, `main` by convention, or squashed to one commit first. Its\n\
-        record is TODO.md's `## In Progress`, and its ladder, each rung\n\
-        with its marker, is zTOC.md's.\n\n\
-        Its stages, each a subcommand, beside `rung`'s acts: `plan start`\n\
-        makes the bookmark and writes the record, `plan commit` commits the\n\
-        plan, the opening, `rung next`, `rung commit`, and `rung squash` run\n\
-        each work rung, `close` makes the closing, `squash`, or `close\n\
-        --squash`, makes the cycle one commit instead, `land` lands it on a\n\
-        target, `ff` fast-forwards a target to it and nothing else, and\n\
-        `push` publishes what the cycle's state calls for. `ladder`\n\
-        rewrites zTOC.md's ladder from the rung headings, and `status` says\n\
-        where the cycle stands. A later stage chains as a flag, `cycle\n\
-        close --land main --push`.\n\n\
-        The version is the project's, and no stage writes it, `rung next\n\
-        --ver` running the config's `[version] bump`. -R is optional and\n\
-        says where, a workspace or a plain repo."),
+        A cycle is one change, from its plan to its Land. It runs on a bookmark\n\
+        of its own, so `main` moves only when the cycle lands.\n\n\
+        \x20 vc-x1 cycle plan start --title \"feat: y\"   # then write the plan\n\
+        \x20 vc-x1 cycle plan commit                    # the opening\n\
+        \x20 vc-x1 rung next                            # then do the work\n\
+        \x20 vc-x1 rung commit --body \"...\"             # one commit for each rung\n\
+        \x20 vc-x1 cycle close main                     # the closing\n\
+        \x20 vc-x1 cycle land main --push               # on `main`, published\n\n\
+        Its files:\n\n\
+        \x20 - TODO.md has its record, under `## In Progress`\n\
+        \x20 - zTOC.md has its ladder, a line for each rung with its state\n\n\
+        Beside the steps above:\n\n\
+        \x20 - `status` says where the cycle stands, and what comes next\n\
+        \x20 - `ladder` makes the ladder again from the rung headings\n\
+        \x20 - `squash` makes the cycle one commit\n\
+        \x20 - `push` pushes what is ready, a draft of the cycle or its Land\n\
+        \x20 - `ff` moves a target forward, one step of `land`\n\n\
+        A later step can be a flag of an earlier one, `cycle close main --land\n\
+        --push`. The version is yours: only --ver changes it, by the config's\n\
+        `[version] bump`."),
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#cycle\n\
-             Example: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#a-first-cycle\n\
+             Examples: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#cycle-examples\n\
              Recipes: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#recipes\n\
              The terms: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#terminology"))]
     Cycle(cycle::CycleArgs),

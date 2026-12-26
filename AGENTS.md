@@ -117,8 +117,8 @@ silently.
 - Bookmark per cycle: a cycle runs on one topic bookmark in the work-repo, a second marking its
   opening, and `main` advances only when the cycle lands
   ([Cycles run on a bookmark](#cycles-run-on-a-bookmark)).
-- One commit or a ladder: `cycle close <target>` makes a ladder's closing, a trapezoid by default,
-  `--linear` a plain one, and `--squash` the cycle one commit, its agent side re-pointed
+- One commit or a ladder: `cycle close <target>` makes a ladder's closing, a trapezoid, a bare
+  `cycle close` one from the opening, `--linear` a plain one, and `--squash` the cycle one commit
   ([Cycle shape](#cycle-shape)).
 - Recipes: each shape's commands in order, a command defined by its `--help`
   ([Recipes](#recipes)).
@@ -148,6 +148,8 @@ silently.
   `bash-guard.sh` denies the masks it can see ([Working practices](#working-practices)).
 - Long output: a command known to print more than the Bash tool returns keeps its output in a file
   and shows its tail, and a pass is its exit status ([Working practices](#working-practices)).
+- Progress: a script of several steps prints a numbered line before each, on the screen and in
+  `tmp/progress.log` ([Working practices](#working-practices)).
 - Stop and ask: on ambiguous input, on any deviation from the agreed plan, and when 5+ minutes
   on a simple task has produced no progress ([Stop and ask](#stop-and-ask)).
 - Changing the agent-files: a change to the rules is tried in the local copy, then proposed as one
@@ -258,8 +260,10 @@ guessed at ([why](agent-data/rationale.md#cycle-shape)).
   cycle's opening, and `rung next` and `rung commit` then run each work rung.
 - A trapezoid, the default close-out: `cycle close <target>` makes the closing a merge of the
   target, its first parent, and the tip, `--join <REV,...>` another head joined, and `--land`, bare,
-  lands it on the target in the same invocation. The target is named each time, a bare `cycle
-  close` refused. `--linear` makes the closing a plain commit on the ladder, the user's to ask for.
+  lands it on the target in the same invocation. The target is named each time, never assumed.
+- With no target picked: a bare `cycle close` makes the opening the first parent, the user's to ask
+  for, and its last line names the shape made. `--linear` makes the closing a plain commit on the
+  ladder, the user's to ask for too.
 - One commit: `cycle close --squash --body "..."` makes the cycle one commit under the bare cycle
   title, its closing in it, whatever the branch holds. With no commit the work `@` is committed now,
   so a one-off is `plan start`, the work, and `close --squash`, and a single-step is the plan, one
@@ -270,9 +274,11 @@ guessed at ([why](agent-data/rationale.md#cycle-shape)).
   work commit a remote bookmark other than the cycle's reaches is never rewritten, and an agent
   commit `main@origin` reaches only with `--yes`. `cycle squash` is the same squash, a stage of its
   own.
-- A closed draft converts: `close --squash` on a cycle closed and not landed, from an empty `@` on
-  its closing, squashes the closing in with the rungs and makes the closed record a single-step's,
-  refused when the trapezoid's target moved since.
+- A closed draft changes shape: `cycle close` again on a cycle closed and not landed, from an empty
+  `@` on its closing, gives the closing the shape named, its text and change id kept, and a target
+  that moved is taken in, the tree then validated again. `--squash` is one-way: it squashes the
+  closing in with the rungs and makes the closed record a single-step's, refused when the trapezoid's
+  target moved since.
 - The titles and bodies default, the opening being the first heading under `#### Rungs` and the
   closing the last, whatever their words. The opening's is the cycle title plus " (opening)" and
   `[opening] body`, a ladder's closing the title plus " (closing)" and `[closing] body`, and the one
@@ -624,7 +630,7 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
 8. Land: on the user's go, the sequence in [Land](agent-data/jj.md#cycle-bookmarks-create-and-land).
    A Land is a fast-forward, and a target that moved is refused naming the ways on: a merge at the
    Land, `cycle land <target> -s b --merge`, which the user asks for and which lands a tree no
-   rung validated, the closing made again, or a rebase.
+   rung validated, `cycle close <target>` again, which takes it in, or a rebase.
 9. Install: on the user's word after the Land, the install release task places the build validate
    closing passed on as the plain name. It is not part of the Land, since landing the source and
    placing a binary on the machine are separate acts.
@@ -658,6 +664,13 @@ validate fast ([Local ladders](agent-data/jj.md#local-ladders),
   names, and any command whose length is in doubt runs as
   `set -o pipefail; <command> 2>&1 | tee tmp/last.log | tail -25`. A pass is the exit status, so
   nothing runs again to see one, and a failure is read from the file, the slice it needs.
+- Progress: a script the agent writes prints a numbered line before each step, `18:21 2/7 validate
+  dev, about 1 min`, when it has more than two steps or runs longer than 30 seconds.
+  - The last line is `done`, or `FAILED at 2/7`.
+  - A step that cannot be undone is named in capitals, `LAND` for a push of `main`.
+  - The output of its commands goes to a log, and is shown only for a failure.
+  - Each line goes to `tmp/progress.log` too, which the user follows with `tail -F` while the script
+    runs in the background.
 - Hooks: the Claude Code hooks are in `agent-data/` and `bash agent-data/hooks.sh install`, the
   user's to run, puts them in `~/.claude/hooks/` and registers them in `~/.claude/settings.json`.
   `bash-guard.sh` denies the two masks it can see, an echo of `$?` or `PIPESTATUS` and a `cargo`

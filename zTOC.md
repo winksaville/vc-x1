@@ -4,11 +4,15 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [fix: rung headings, hints, and bold codes (opening)](TODO.md#fix-rung-headings-hints-and-bold-codes-opening)
-- 1 (done) [fix: a rung heading with four # is caught](TODO.md#fix-a-rung-heading-with-four--is-caught)
-- 2 (done) [refactor: the logger prints what it is given](TODO.md#refactor-the-logger-prints-what-it-is-given)
-- 3 (done) [fix: list and desc print no bold codes](TODO.md#fix-list-and-desc-print-no-bold-codes)
-- 4 (done) [fix: rung headings, hints, and bold codes (closing)](TODO.md#fix-rung-headings-hints-and-bold-codes-closing)
+- 0 (done) [feat: cycle close takes and changes any shape (opening)](TODO.md#feat-cycle-close-takes-and-changes-any-shape-opening)
+- 1 (done) [docs(agent-files): a script says its progress](TODO.md#docsagent-files-a-script-says-its-progress)
+- 2 (done) [fix: a cycle's opening is no target of its close](TODO.md#fix-a-cycles-opening-is-no-target-of-its-close)
+- 3 (done) [feat: a bare cycle close needs no target](TODO.md#feat-a-bare-cycle-close-needs-no-target)
+- 4 (done) [feat: a closed cycle can change its shape](TODO.md#feat-a-closed-cycle-can-change-its-shape)
+- 5 (done) [docs: each cycle help is in short lists](TODO.md#docs-each-cycle-help-is-in-short-lists)
+- 6 (done) [docs: examples of the ways to run a cycle](TODO.md#docs-examples-of-the-ways-to-run-a-cycle)
+- 7 (done) [test: the rehearsal runs the README's examples](TODO.md#test-the-rehearsal-runs-the-readmes-examples)
+- 8 (done) [feat: cycle close takes and changes any shape (closing)](TODO.md#feat-cycle-close-takes-and-changes-any-shape-closing)
 
 ## The TOC
 

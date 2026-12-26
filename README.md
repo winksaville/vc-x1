@@ -9,6 +9,7 @@
   - [Shell completion](#shell-completion)
   - [Starting a new dual-repo project](#starting-a-new-dual-repo-project)
   - [A first cycle](#a-first-cycle)
+  - [Cycle examples](#cycle-examples)
   - [Updating](#updating)
   - [Updating other repos](#updating-other-repos)
 - [Usage](#usage)
@@ -251,10 +252,323 @@ vc-x1 cycle land main -s b --push                 # main moves and is published
 vc-x1 st -s b                                     # both repos clean
 ```
 
-A larger change is a ladder of rungs, each reviewed before the next:
+A larger change is a ladder of rungs, each reviewed before the next. The next section has examples,
 [CONTRIBUTING.md](CONTRIBUTING.md#how-a-change-is-made) is the overview and
 [AGENTS.md > Recipes](AGENTS.md#recipes) each shape's commands. With an agent, start it in the
 project's directory and say "acquaint": `AGENTS.md` tells it the rest.
+
+### Cycle examples
+
+Each example starts on an up-to-date `main` with nothing in the work `@`, or says where it starts.
+In a dual workspace every command acts on both repos, and in a plain repo on that one, so none of
+them needs `-s`. The project here is one script, `hello.sh`.
+
+The usual ways:
+
+- [Three rungs](#three-rungs): a plain one, one with a fix, and one added on the way
+- [One rung, landed as one commit](#one-rung-landed-as-one-commit)
+- [A copy on origin after each step](#a-copy-on-origin-after-each-step)
+
+The less usual:
+
+- [An urgent fix in the middle of a rung](#an-urgent-fix-in-the-middle-of-a-rung)
+- [A better title for a rung or the cycle](#a-better-title-for-a-rung-or-the-cycle)
+- [A fault found after the closing](#a-fault-found-after-the-closing)
+- [Another shape for a closed cycle](#another-shape-for-a-closed-cycle)
+- [main moved before the Land](#main-moved-before-the-land)
+- [Their work conflicts with yours](#their-work-conflicts-with-yours)
+- [A cycle that did not work out](#a-cycle-that-did-not-work-out)
+- [Commits with no cycle](#commits-with-no-cycle)
+
+#### Three rungs
+
+Start the cycle, and write its plan in `TODO.md`:
+
+```bash
+vc-x1 sync
+vc-x1 cycle plan start --title "feat: hello greets"
+$EDITOR TODO.md                          # the problem, the solution, and the rungs
+```
+
+The rungs are headings under `#### Rungs`, between the opening's and the closing's, each with a
+sentence or two on what it is for. This plan has two:
+
+```markdown
+##### feat: hello greets the world
+
+A script that prints a greeting.
+
+##### feat: hello greets by name
+
+A name on the command line is greeted in place of the world.
+```
+
+Commit the plan, which is the opening:
+
+```bash
+vc-x1 cycle ladder                       # the ladder in zTOC.md, from the headings
+vc-x1 cycle plan commit
+```
+
+The first rung is a plain one. Start it, do the work, read the diff, and commit it:
+
+```bash
+vc-x1 rung next
+echo 'echo "hello, world"' > hello.sh
+jj diff
+vc-x1 rung commit --body "Nothing greets. Solution: a script that does."
+```
+
+The second has a fault that its test finds after the commit. The fix is folded into the rung, so the
+rung is still one commit:
+
+```bash
+vc-x1 rung next
+echo 'echo "hello, $1"' > hello.sh
+vc-x1 rung commit --body "Only the world is greeted. Solution: a name can be given."
+sh hello.sh                              # no name, and no world
+echo 'echo "hello, ${1:-world}"' > hello.sh
+vc-x1 rung squash
+```
+
+The third was not in the plan. Write its heading above the closing's, and start it:
+
+```bash
+$EDITOR TODO.md
+```
+
+```markdown
+##### docs: hello says how to run it
+
+Nothing says that a name can be given.
+```
+
+```bash
+vc-x1 cycle ladder
+vc-x1 rung next
+echo 'Run `sh hello.sh [NAME]`.' > hello.md
+vc-x1 rung commit --body "The name is a secret. Solution: a line that tells it."
+vc-x1 cycle status
+```
+
+`cycle status` says where the cycle is at any time, and here its ladder is:
+
+```text
+  - 0 (done) feat: hello greets (opening)
+  - 1 (done) feat: hello greets the world
+  - 2 (done) feat: hello greets by name
+  - 3 (current) docs: hello says how to run it
+  - feat: hello greets (closing)
+```
+
+Close it and land it. `--push` publishes `main`, so leave it out to look at the result first, and
+`vc-x1 cycle push` then publishes it:
+
+```bash
+vc-x1 cycle close main                   # test the closed cycle after this
+vc-x1 cycle land main --push
+jj log -r 'main | ancestors(main-, 5)' -T 'description.first_line() ++ "\n"'
+```
+
+The merge is the trapezoid. `git log --first-parent main` shows it as one commit for the cycle:
+
+```text
+◆    feat: hello greets (closing)
+├─╮
+│ ◆  docs: hello says how to run it
+│ ◆  feat: hello greets by name
+│ ◆  feat: hello greets the world
+│ ◆  feat: hello greets (opening)
+├─╯
+◆  Initial commit
+```
+
+#### One rung, landed as one commit
+
+A small change whose plan is still worth a look before the work. The opening, the rung, and the
+closing become one commit, with the title of the cycle:
+
+```bash
+vc-x1 cycle plan start --title "fix: hello ends with a mark"
+$EDITOR TODO.md
+```
+
+```markdown
+##### fix: the greeting gets its mark
+
+A greeting without a mark reads as unfinished.
+```
+
+```bash
+vc-x1 cycle ladder
+vc-x1 cycle plan commit
+vc-x1 rung next
+echo 'echo "hello, world!"' > hello.sh
+vc-x1 rung commit --body "The mark is missing. Solution: add it."
+vc-x1 cycle squash --body "The greeting had no mark. Solution: it has one."
+vc-x1 cycle land main --push
+```
+
+With no `--body`, `cycle squash` opens your editor on the bodies of the rungs. A change that needs
+no look at its plan is [A first cycle](#a-first-cycle).
+
+#### A copy on origin after each step
+
+Nothing leaves your machine until a push. `cycle push` sends the cycle's own bookmark, a draft, and
+`main` stays where it is:
+
+```bash
+vc-x1 cycle plan start --title "feat: hello waves"
+$EDITOR TODO.md
+```
+
+```markdown
+##### feat: a wave after the greeting
+
+The greeting is a bit cold.
+```
+
+```bash
+vc-x1 cycle ladder
+vc-x1 cycle plan commit --push           # commit, and push the draft
+vc-x1 rung next
+echo 'echo "hello, world o/"' > hello.sh
+vc-x1 rung commit --body "The greeting is cold. Solution: a wave."
+vc-x1 cycle push                         # or push it once you approve the rung
+echo 'echo "hello, world \o/"' > hello.sh
+vc-x1 squash                             # `rung squash` refuses a rung that is pushed
+vc-x1 cycle push --force                 # the rung that origin has was changed
+vc-x1 cycle close main --land --push     # close, land, and publish in one command
+```
+
+Without `--force` that push asks you first. The Land deletes the draft's bookmarks from origin.
+
+#### An urgent fix in the middle of a rung
+
+You are in the middle of a rung, its edits in the work `@`, and something else has to go first. Leave
+the rung, and set its edits aside in a commit with a bookmark of its own. The ladder in `zTOC.md`
+stays out of that commit, since it is made again:
+
+```bash
+vc-x1 rung stop                          # no rung is current, and the edits are kept
+jj restore zTOC.md
+jj commit -m "wip: by name"
+jj bookmark create wip-by-name -r @-
+jj new feat-hello-greets                 # the cycle's bookmark
+$EDITOR TODO.md
+```
+
+```markdown
+##### fix: hello.sh can be run by its name
+
+It is not executable.
+```
+
+The new heading goes above the rung that you left:
+
+```bash
+vc-x1 cycle ladder
+vc-x1 rung next
+chmod +x hello.sh
+vc-x1 rung commit --body "It is not executable. Solution: chmod +x."
+vc-x1 rung next                          # the rung you left
+jj squash --from wip-by-name --into @ -u # its edits again
+vc-x1 bookmark delete wip-by-name -s w
+vc-x1 rung commit --body "Only the world is greeted. Solution: a name can be given."
+```
+
+#### A better title for a rung or the cycle
+
+`rung describe` changes the title in the record, in the ladder, and on both commits. In the cycle of
+[Three rungs](#three-rungs):
+
+```bash
+vc-x1 rung describe "feat: hello greets the world" --title "feat: hello greets all"
+vc-x1 rung describe "feat: hello greets" --title "feat: hello is polite" --rename-bookmark
+```
+
+The second names the cycle itself, so its opening and its closing follow, and with
+`--rename-bookmark` its two bookmarks.
+
+#### A fault found after the closing
+
+A closed cycle that has not landed can still be fixed. Make the fix in the work `@`, and fold it into
+the closing:
+
+```bash
+echo 'echo "hello, ${1:-world}"' > hello.sh
+vc-x1 rung squash
+```
+
+#### Another shape for a closed cycle
+
+Close it again with the shape that you want instead. The closing keeps its text:
+
+```bash
+vc-x1 cycle close                        # from the opening, no target picked yet
+vc-x1 cycle close --linear               # no merge
+vc-x1 cycle close main                   # from main
+```
+
+One commit is the last shape a cycle can have, since its rungs are gone after it:
+
+```bash
+vc-x1 cycle squash --body "Nothing greets. Solution: a script that does."
+```
+
+#### main moved before the Land
+
+Someone else pushed to `main` while the cycle ran, so the Land is refused. Close the cycle again to
+take in their work, and test the result, since nobody has tested the two together:
+
+```bash
+vc-x1 sync
+vc-x1 cycle land main                    # refused, main has moved
+vc-x1 cycle close main
+sh hello.sh                              # your tests
+vc-x1 cycle land main --push
+```
+
+#### Their work conflicts with yours
+
+`cycle close main` is then refused, and changes nothing. Put the cycle on the new `main`, and resolve
+the conflict in the first commit that has it:
+
+```bash
+vc-x1 cycle close main                   # refused, a conflict
+jj rebase -b feat-hello-greets -d main
+jj new 'roots(conflicts())'
+echo 'echo "hello, all"' > hello.sh      # resolved, in your editor or by `jj resolve`
+jj squash
+jj new feat-hello-greets
+vc-x1 cycle close main                   # its first parent is now the new main
+sh hello.sh                              # your tests
+vc-x1 cycle land main --push
+```
+
+#### A cycle that did not work out
+
+It is still worth a record of what was tried, and why it stopped. Take the work out, write that into
+the record, and close it as a dead end:
+
+```bash
+rm hello.sh
+$EDITOR TODO.md                          # what was tried, and why it stopped
+vc-x1 cycle close main --dead-end
+vc-x1 cycle land main --push
+```
+
+#### Commits with no cycle
+
+For work that needs no record. The commits go on a bookmark, which lands like a cycle:
+
+```bash
+echo 'Say hello.' > hello.md
+vc-x1 rung commit --title "docs: hello has a page" --body "It had none." --bookmark
+echo 'Say it twice.' >> hello.md
+vc-x1 rung commit --title "docs: hello says it twice" --body "Once is not enough."
+vc-x1 cycle land main --push
+```
 
 ### Updating
 
@@ -2414,7 +2728,7 @@ details.
 ### cycle
 
 `vc-x1 cycle` runs a cycle's stages, and [`vc-x1 rung`](#rung) the acts of each rung between them.
-The order they run in, for each shape of cycle, is a recipe in
+[Cycle examples](#cycle-examples) shows them in use, the order they run in is a recipe in
 [AGENTS.md > Recipes](AGENTS.md#recipes), and how a change is made here is
 [CONTRIBUTING.md](CONTRIBUTING.md#how-a-change-is-made). Each stage is defined by its `--help`:
 
@@ -2425,8 +2739,9 @@ The order they run in, for each shape of cycle, is a recipe in
   bound the cycle's commits ([A cycle's commits](notes/revsets.md#a-cycles-commits)).
 - `vc-x1 cycle ladder`: the ladder in `zTOC.md`, made from the rung headings.
 - `vc-x1 cycle status`: where the cycle stands, and what is next.
-- `vc-x1 cycle close`: the end, its shape said here, a trapezoid, `--linear`, or `--squash` one
-  commit.
+- `vc-x1 cycle close`: the end, its shape said here: `close main` a trapezoid from `main`, `close`
+  one from the cycle's opening, `--linear` no merge, or `--squash` one commit. Run again before the
+  Land, it changes the shape, and `close main` takes in a `main` that moved.
 - `vc-x1 cycle squash`: `close --squash` as a stage of its own. With no `--body` either one opens
   your editor on the rungs' bodies.
 - `vc-x1 cycle land` and `vc-x1 cycle ff`: the Land, and its fast-forward alone.

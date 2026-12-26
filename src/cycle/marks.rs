@@ -34,6 +34,11 @@ fn at(name: &str) -> String {
     format!("bookmarks(exact:\"{name}\")")
 }
 
+/// The revset of the cycle's opening, where the OBM of `cbm` is.
+pub(crate) fn opening(cbm: &str) -> String {
+    at(&obm(cbm))
+}
+
 /// The revset of the cycle's commits, `OBM::CBM`.
 pub(crate) fn revset(cbm: &str) -> String {
     format!("({}::{})", at(&obm(cbm)), at(cbm))
@@ -167,6 +172,25 @@ pub(crate) fn check(work: &Path, cbm: &str, label: &str) -> Result<(), Box<dyn s
         Some(trunk) => refuse_reached(work, cbm, &trunk, "trunk()", label),
         None => Ok(()),
     }
+}
+
+/// Refuse a target that is one of the cycle's own two bookmarks. A target
+/// is what the cycle lands on, so it is never a part of the cycle.
+pub(crate) fn refuse_own(
+    cbm: &str,
+    target: &str,
+    label: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let what = match target {
+        t if t == obm(cbm) => "marks this cycle's own opening",
+        t if t == cbm => "is this cycle's own bookmark",
+        _ => return Ok(()),
+    };
+    Err(format!(
+        "{label}: '{target}' {what}, so it is no target: a target is the bookmark the cycle lands \
+         on, `main` for one"
+    )
+    .into())
 }
 
 /// Refuse an OBM the revset `target`, named `what`, reaches: the commit

@@ -27,6 +27,7 @@ pub(crate) mod link;
 pub(crate) mod marks;
 mod pending;
 pub(crate) mod record;
+mod reshape;
 pub(crate) mod reword;
 pub(crate) mod rung;
 mod squash;
@@ -57,9 +58,9 @@ const MORE: &str = concat!(
     "See: ",
     env!("VC_X1_REFERENCE_BASE"),
     "/blob/HEAD/README.md#cycle\n\
-     Example: ",
+     Examples: ",
     env!("VC_X1_REFERENCE_BASE"),
-    "/blob/HEAD/README.md#a-first-cycle\n\
+    "/blob/HEAD/README.md#cycle-examples\n\
      Recipes: ",
     env!("VC_X1_REFERENCE_BASE"),
     "/blob/HEAD/AGENTS.md#recipes"
@@ -70,120 +71,139 @@ const MORE: &str = concat!(
 pub enum CycleCommand {
     /// Plan a cycle: `start` makes the bookmark and the record, `commit` commits the plan
     #[command(long_about = "\
-        A cycle's plan, a phase of its own: `start` makes the bookmark and\n\
-        writes the record, the plan is deliberated and its rungs headed in\n\
-        it, and `commit` commits it, the opening, the ladder made from the\n\
-        headings. `rung next` and `rung commit` then run each work rung, and\n\
-        `cycle close` ends the cycle, a trapezoid, linear, or one commit by\n\
-        --squash. `start`, the work, and `cycle close --squash` is a\n\
-        one-off's path.", after_help = MORE)]
+        Plan a cycle, in two steps:\n\n\
+        \x20 - `start` makes the cycle's bookmarks and its record in TODO.md. You\n\
+        \x20   then write the plan there, with a heading for each rung.\n\
+        \x20 - `commit` commits the plan, the cycle's opening.\n\n\
+        After it:\n\n\
+        \x20 - `rung next` and `rung commit` run each rung, and `cycle close` ends\n\
+        \x20   the cycle\n\
+        \x20 - for a one-off, do the work after `start`, and `cycle squash` makes\n\
+        \x20   it the cycle's one commit", after_help = MORE)]
     Plan(PlanArgs),
 
     /// Make zTOC.md's ladder from the rung headings in TODO.md
     #[command(long_about = "\
-        Make the ladder in zTOC.md from the rung headings, the `##### `\n\
-        headings under `#### Rungs` of the cycle in progress in TODO.md, in\n\
-        their order, so a rung is written once. Each line is marked\n\
-        `(done)` and numbered by its position when a commit of the rung's\n\
-        title is on the cycle's branch, but the rung `(current)` in the\n\
-        working copy, `rung next` started and not yet followed by the next,\n\
-        which is kept, its review commit made or not. Every other rung is its\n\
-        link alone. No marker is made here. Refused, with nothing edited: a\n\
-        commit on the branch that is no rung's, a rung written twice, a\n\
-        ladder of one heading, since the first is the opening and the last\n\
-        the closing, a rung of the cycle's own title, and a line of the\n\
-        ladder there that is no rung by its grammar. The branch is the\n\
-        commits OBM::CBM, from the bookmark on its opening, <name>.opening,\n\
-        to the cycle's own, <name>. The cycle is --bookmark's, else the one\n\
-        whose commits hold the work @ or @-, and before the bookmark is made the ladder has no rung\n\
-        done. A single-step cycle, its one commit under the bare cycle\n\
-        title, is one unlinked rung, and a done rung below one not done is a\n\
-        warning.", after_help = MORE)]
+        Make the ladder in zTOC.md from the rung headings in TODO.md, so that a\n\
+        rung is written once. Run it after you change the headings.\n\n\
+        The headings are the `##### ` ones under `#### Rungs` of the cycle in\n\
+        progress. The first is the opening, and the last the closing.\n\n\
+        Each rung is a line, in the order of the headings:\n\n\
+        \x20 - `(done)`, with its number: a commit of the cycle has its title\n\
+        \x20 - `(current)`: `rung next` started it, and the next is not started\n\
+        \x20 - its link alone: not started\n\n\
+        A cycle of one commit is one line with no link.\n\n\
+        Refused, with nothing changed:\n\n\
+        \x20 - a commit of the cycle has a title that is no rung's\n\
+        \x20 - a rung is written twice, or has the cycle's own title\n\
+        \x20 - there is one heading alone, so no closing\n\
+        \x20 - a heading with too few `#` ends the list of rungs early\n\
+        \x20 - the ladder in zTOC.md has a line that is no rung\n\n\
+        A done rung below one that is not done is a warning.", after_help = MORE)]
     Ladder(Where),
 
     /// Say where the cycle stands, changing nothing
     #[command(long_about = "\
-        Say where the cycle stands and change nothing: the title, the\n\
-        bookmark and whether it is on the work @, the commits on the branch\n\
-        and how many are not pushed, the ladder as the rungs and the commits\n\
-        make it, a note when zTOC.md's differs, and the stage that comes\n\
-        next. What another stage would refuse, it says.", after_help = MORE)]
+        Say where the cycle stands. It changes nothing.\n\n\
+        \x20 - the title, and the bookmark and if it is on the work @\n\
+        \x20 - how many commits the cycle has, and how many are not pushed\n\
+        \x20 - the ladder, and a note when that of zTOC.md differs\n\
+        \x20 - the command that comes next\n\n\
+        What another command would refuse is said here too.", after_help = MORE)]
     Status(Where),
 
     /// Close the cycle: a trapezoid on TARGET, --linear, or --squash one commit
     #[command(long_about = "\
-        Close the cycle from the work @, which is on the cycle's tip. Its\n\
-        shape is said here, and only here:\n\n\
-        \x20 - a trapezoid, the default: `cycle close <TARGET>`, the closing a\n\
-        \x20   merge whose first parent is TARGET, read where it is now, named\n\
-        \x20   each time as a target always is;\n\
-        \x20 - --linear: the closing a plain commit on the ladder;\n\
-        \x20 - --squash: the cycle one commit under the bare cycle title, its\n\
-        \x20   rungs and the work @ squashed into the opening, whose change id\n\
-        \x20   jj keeps, and its agent side re-pointed, each agent commit naming\n\
-        \x20   a rung rewritten to name the one work commit, which names them\n\
-        \x20   all. With no commit the work @ is committed now, a one-off. On a\n\
-        \x20   cycle closed and not landed, the closing is squashed in with the\n\
-        \x20   rungs, converting it, refused when the trapezoid's target has\n\
-        \x20   moved since. The commit holds the work, so it needs a body:\n\
-        \x20   --body, each a paragraph, or --default-body, the pointer at the\n\
-        \x20   record. With neither your editor opens on the bodies of the\n\
-        \x20   rungs. An agent commit `main@origin` reaches is rewritten only\n\
-        \x20   with --yes.\n\n\
-        A trapezoid's or a linear closing is titled the last heading under\n\
-        `#### Rungs`, the cycle title plus \" (closing)\" as `plan start`\n\
-        writes it, with `[closing] body`, unless --title or --body is given,\n\
-        and refused with no opening committed. --join REV,... joins other\n\
-        heads, each a parent after @'s, and --dead-end makes the heading's\n\
-        \"(closing)\" \"(dead-end closing)\", added to one with no suffix. The ladder is rewritten, every\n\
-        rung done, and the record moved to `## Closed`, both in the commit. The acceptance check\n\
-        comes first, by hand, and again after. Refused, nothing rewritten, by\n\
-        --squash: a work commit of the branch a remote bookmark other than\n\
-        the cycle's reaches.\n\n\
-        --land lands the closing in the same invocation, as `cycle land`\n\
-        does, on the trapezoid's TARGET when bare, `--land <TARGET>` for\n\
-        --linear and --squash, its checks made before the closing is, and\n\
-        --push then publishes the target. Without --land, --push is the\n\
-        draft push of the cycle's bookmark. -s, `b` with an agent repo and\n\
-        `p` without by default: `b` the pair, `w`\n\
-        the work half alone, refused by --squash, `p` a plain repo's commit.\n\
-        With `[version] file` and `pattern` in the config, a closing that\n\
-        changes no line of the file starting with the pattern is refused, and\n\
-        --same-version commits it as it is.", after_help = MORE)]
+        Close the cycle: make its last commit, the closing, in the shape you\n\
+        pick.\n\n\
+        \x20 vc-x1 cycle close main       # a trapezoid from `main`\n\
+        \x20 vc-x1 cycle close            # a trapezoid from the opening\n\
+        \x20 vc-x1 cycle close --linear   # no merge\n\
+        \x20 vc-x1 cycle close --squash   # one commit\n\n\
+        Run the acceptance check first. The last line names the shape made:\n\n\
+        \x20 cycle close: 'feat: y' is closed, a trapezoid from 'main'\n\n\
+        The shapes:\n\n\
+        \x20 - a trapezoid from a target: the closing is a merge of the target,\n\
+        \x20   where it is now, and the last rung. `git log --first-parent` then\n\
+        \x20   shows one commit for each cycle.\n\
+        \x20 - a trapezoid from the opening: for when you have picked no target.\n\
+        \x20   The cycle needs a rung.\n\
+        \x20 - linear: the closing is a plain commit on the last rung\n\
+        \x20 - one commit: see `cycle squash --help`\n\n\
+        Run it again, from an empty @ on the closing, to change the shape of a\n\
+        closed cycle until it lands:\n\n\
+        \x20 - the closing keeps its text and its change id, so its partner still\n\
+        \x20   names it\n\
+        \x20 - `cycle close main` takes in the work of a `main` that moved, and\n\
+        \x20   another shape leaves it out. Then validate again.\n\
+        \x20 - one commit has no other shape, since its rungs are gone\n\n\
+        What goes into the closing:\n\n\
+        \x20 - what the work @ holds\n\
+        \x20 - the record, moved to `## Closed` in TODO.md, and the ladder, every\n\
+        \x20   rung done\n\
+        \x20 - its title is the last heading under `#### Rungs`, and its body\n\
+        \x20   `[closing] body` of the config, or --title and --body\n\n\
+        In the same command:\n\n\
+        \x20 - --land lands it, on TARGET, or on the one that --land names\n\
+        \x20 - --push publishes the target with --land, and without it the cycle's\n\
+        \x20   bookmark, a draft\n\n\
+        Refused, with nothing changed:\n\n\
+        \x20 - a rung is started and not committed, or the opening is not made\n\
+        \x20 - a TARGET that is one of the cycle's own two bookmarks\n\
+        \x20 - the version is the one before, when the config has `[version]`.\n\
+        \x20   --same-version allows it.\n\
+        \x20 - on a closed cycle: a merge that conflicts, a head of --join that\n\
+        \x20   the new shape would drop, and a cycle that is landed\n\n\
+        -s is `b`, both repos, its default in a dual workspace, `w`, the work\n\
+        repo alone, or `p`, a plain repo.", after_help = MORE)]
     Close(CloseArgs),
 
     /// Land the closed cycle on TARGET
     #[command(long_about = "\
-        Land a closed cycle on TARGET, any bookmark, none assumed: the agent\n\
-        @ committed when the cycle's commits name it, the target\n\
-        fast-forwarded to the cycle's last commit, and the cycle's bookmark\n\
-        deleted, --skip keeping a side. The cycle is the one `## Closed`\n\
-        holds, its bookmark --bookmark's, else that of the cycle whose\n\
-        commits hold the work @ or @-, and a cycle still in progress is\n\
-        refused. A target that moved is refused, naming\n\
-        the ways on, and --merge is one: a merge commit of the target and\n\
-        the cycle's last commit, made from an empty @ and then landed, a\n\
-        conflicted one undone and left to you, --title and --body its own.\n\
-        --push publishes the target and deletes the cycle's bookmark on\n\
-        origin. -s is `b` or `p`, the workspace's by default.", after_help = MORE)]
+        Land a closed cycle on TARGET: the target moves forward to the cycle's\n\
+        last commit.\n\n\
+        \x20 vc-x1 cycle land main            # on this machine alone\n\
+        \x20 vc-x1 cycle land main --push     # and publish it\n\
+        \x20 vc-x1 cycle land main --dry-run  # say what it would do\n\n\
+        What it does:\n\n\
+        \x20 - commits the agent @ first, when a commit of the cycle has no agent\n\
+        \x20   partner yet\n\
+        \x20 - moves the target forward, and never backward or sideways\n\
+        \x20 - deletes the cycle's two bookmarks. --skip keeps them, here, on\n\
+        \x20   origin, or both.\n\
+        \x20 - with --push, publishes the target, and deletes the cycle's\n\
+        \x20   bookmarks on origin\n\n\
+        When the target moved after the cycle started, it is refused. The ways\n\
+        on:\n\n\
+        \x20 - `cycle close <TARGET>` takes the target's new work into the closing.\n\
+        \x20   Validate it, and land again.\n\
+        \x20 - --merge makes a merge commit and lands that. No test ran on it. Its\n\
+        \x20   text is --title and --body, and a merge that conflicts is undone.\n\n\
+        Refused too:\n\n\
+        \x20 - a cycle that is still in progress\n\
+        \x20 - a target that is behind origin's, or has diverged from it.\n\
+        \x20   `vc-x1 sync` brings it up to date.\n\n\
+        -s is `b`, both repos, its default in a dual workspace, or `p`, a\n\
+        plain repo.", after_help = MORE)]
     Land(LandArgs),
 
     /// Fast-forward TARGET to the closed cycle, and delete its bookmark locally
     #[command(long_about = "\
-        The fast-forward of a Land, and nothing else: TARGET, a local\n\
-        bookmark, moved to REV, the closed cycle's closing by default, as\n\
-        `bookmark move` moves one, a move backward or sideways refused, then\n\
-        the cycle's bookmark deleted locally, as `bookmark delete` deletes\n\
-        one. No commit is made or rewritten, and nothing is pushed: the\n\
-        bookmark's delete on origin is `cycle push`'s. Refused before\n\
-        anything moves: a cycle in progress when REV is not given, a TARGET\n\
-        that is not an ancestor of REV, which a closing made again onto it\n\
-        puts right, a conflicted commit in the range moved, and with -s b\n\
-        an agent main behind REV's partner, since every agent commit moves\n\
-        it. The cycle's bookmark is --bookmark's, else that of the cycle\n\
-        whose commits hold the work @ or @-, and with REV given, the one\n\
-        on it. -s is `b` or `p`,\n\
-        the workspace's by default.", after_help = MORE)]
+        Move TARGET forward to a closed cycle, and delete the cycle's bookmarks\n\
+        here. It is the middle step of `cycle land`, for when you want each\n\
+        step on its own.\n\n\
+        \x20 vc-x1 cycle ff main         # to the cycle's closing\n\
+        \x20 vc-x1 cycle ff main <REV>   # to another commit\n\n\
+        It makes no commit and pushes nothing. `cycle push` publishes the\n\
+        target, and deletes the cycle's bookmarks on origin.\n\n\
+        Refused, with nothing moved:\n\n\
+        \x20 - a cycle in progress, when no REV is given\n\
+        \x20 - a TARGET that moved after the cycle started. `cycle close <TARGET>`\n\
+        \x20   takes its new work into the closing.\n\
+        \x20 - a commit with conflicts among those the target would move over\n\
+        \x20 - with -s b, an agent `main` that is behind the partner of REV\n\n\
+        -s is `b`, both repos, its default in a dual workspace, or `p`, a\n\
+        plain repo.", after_help = MORE)]
     Ff(FfArgs),
 
     /// Make the cycle one commit, under its bare title
@@ -220,25 +240,29 @@ pub enum CycleCommand {
         \x20   commits, its history published\n\
         \x20 - an agent commit to rewrite is on main@origin. --yes rewrites it,\n\
         \x20   and the next agent push is then a forced one.\n\
-        \x20 - it was closed as a trapezoid, and the target moved since\n\n\
+        \x20 - it was closed as a trapezoid, and the target moved since:\n\
+        \x20   `cycle close` leaves the target's work out first\n\n\
         -s is `b`, both repos, its default in a dual workspace, or `p`, a\n\
         plain repo.", after_help = MORE)]
     Squash(SquashArgs),
 
     /// Publish what the cycle's state calls for
     #[command(long_about = "\
-        Publish what the cycle's state calls for. A cycle in progress, or\n\
-        closed and not landed, is a draft, and its bookmark is pushed. A\n\
-        cycle landed here publishes the target its landmark is on and\n\
-        deletes the cycle's bookmark on origin, and with nothing to publish\n\
-        it says so. Every check is made before anything is sent. A draft\n\
-        push that would be forced, a pushed rung rewritten, is asked about,\n\
-        --force allowing it, and a target's is refused, the agent main's\n\
-        with it asked about. An agent push that fails after the work-repo's says\n\
-        what was left and the command that sends it. The bookmark on\n\
-        the cycle's opening, <name>.opening, is sent and deleted with the\n\
-        cycle's. -s is `b` or `p`, the\n\
-        workspace's by default.", after_help = MORE)]
+        Push what the cycle has ready, by where the cycle is:\n\n\
+        \x20 - in progress, or closed and not landed: the cycle's two bookmarks, a\n\
+        \x20   draft\n\
+        \x20 - landed here: the target, and the cycle's bookmarks on origin are\n\
+        \x20   deleted\n\
+        \x20 - nothing to push: it says so\n\n\
+        Every check is made before anything is sent. A push is forced when it\n\
+        drops commits that origin has, as after a pushed rung is rewritten:\n\n\
+        \x20 - a draft's: it asks you, or --force allows it\n\
+        \x20 - the agent `main`'s, sent with a target: the same\n\
+        \x20 - a target's: refused always\n\n\
+        When the work repo's push is made and the agent repo's fails, it says\n\
+        what is left and the command that sends it.\n\n\
+        -s is `b`, both repos, its default in a dual workspace, or `p`, a\n\
+        plain repo.", after_help = MORE)]
     Push(PushArgs),
 }
 
@@ -351,46 +375,46 @@ pub struct PlanArgs {
 pub enum PlanCommand {
     /// Start a plan: make its two bookmarks on the work `@`, then write its record
     #[command(long_about = "\
-        Start a cycle's plan: make its two bookmarks on the work @\n\
-        first, <name>, the slug of --title or --bookmark's name, which moves\n\
-        to each commit the cycle makes, and <name>.opening, which stays on\n\
-        the opening, both kept local, then write the cycle's record. In TODO.md what `## Closed` holds is deleted and the\n\
-        `## Todo` entry titled as --title is moved into an `## In Progress`\n\
-        scaffold, an empty one when no entry matches, and in zTOC.md the\n\
-        ladder is replaced with the opening and the closing. A workspace with\n\
-        no TODO.md or no zTOC.md gets a skeleton of the file first, the\n\
-        headings the record needs, and a file there is kept. Every check is\n\
-        made before anything changes: a cycle in progress is refused, as is\n\
-        a name in use. --no-record makes the bookmark alone, writing no\n\
-        file, a branch the later stages will not take, as does --bookmark\n\
-        without --title. The work @ is described at once with the opening's\n\
-        title and --body, or the default body, so `jj st` shows the cycle.\n\
-        `rung describe` changes them and `cycle plan commit` uses them.\n\
-        With no --title and no --bookmark your editor, the one `jj desc`\n\
-        opens, asks for both, the first `## Todo` entry's title offered.\n\
-        Saving the text starts the cycle, changed or not, and an empty text\n\
-        starts nothing. With no terminal it is refused.\n\
-        -s picks whose @ is described: `b`, the default with an agent repo,\n\
-        gives the agent @ a copy, which no commit reads, and `w` does not.\n\
-        It is for this command alone, and each later one takes its own -s.\n\
-        With --ver the opening's version is set last, by\n\
-        the config's `[version] bump`, so the plan under review carries it.\n\
-        Nothing is committed or pushed.", after_help = MORE)]
+        Start a cycle: make its two bookmarks on the work @, and its record.\n\n\
+        \x20 vc-x1 cycle plan start                      # your editor asks\n\
+        \x20 vc-x1 cycle plan start --title \"feat: y\"\n\
+        \x20 vc-x1 cycle plan start --title \"feat: y\" --ver 1.2.0-0\n\n\
+        The bookmarks, kept local:\n\n\
+        \x20 - <name>, from the title or --bookmark, moves to each commit that the\n\
+        \x20   cycle makes\n\
+        \x20 - <name>.opening stays on the opening\n\n\
+        The record:\n\n\
+        \x20 - in TODO.md, what `## Closed` holds is deleted, and the `## Todo`\n\
+        \x20   entry of that title is moved to `## In Progress`. With no such\n\
+        \x20   entry you get an empty record.\n\
+        \x20 - in zTOC.md, the ladder is the opening and the closing\n\
+        \x20 - either file is made when it is not there\n\n\
+        The work @ gets the opening's title and --body, so `jj st` shows the\n\
+        cycle. `rung describe` changes them. --ver sets the version last, by\n\
+        the config's `[version] bump`.\n\n\
+        With no --title, your editor asks for the title and the body, and\n\
+        offers the first `## Todo` entry. An emptied text starts nothing.\n\n\
+        Refused, with nothing changed: a cycle in progress, and a name in use.\n\n\
+        --no-record makes the bookmark alone, and so does --bookmark with no\n\
+        --title. The other `cycle` commands do not take such a branch.\n\n\
+        -s says whose @ gets the text: `b`, both repos, its default in a dual\n\
+        workspace, `w`, the work repo alone, or `p`, a plain repo. Nothing is\n\
+        committed or pushed.", after_help = MORE)]
     Start(PlanStartArgs),
 
     /// Commit the plan: the ladder made from its headings, then the opening committed
     #[command(long_about = "\
-        Commit the plan, the cycle's opening: the ladder in zTOC.md is made\n\
-        from the rung headings under `#### Rungs` and rewritten into the\n\
-        commit, the opening `(current)` while it is reviewed, and the\n\
-        working copies committed by\n\
-        the code `rung commit` runs, the title the first heading under\n\
-        `#### Rungs`, the cycle title plus \" (opening)\" as `plan start`\n\
-        writes it, and the body\n\
-        the one on the work @, `[opening] body` when none was written there,\n\
-        a --body given taking its place. Refused when the opening is made already. -s is\n\
-        required: `b` the pair, `w` the work half alone, `p` a plain repo's\n\
-        commit. --push publishes the cycle's bookmark, a draft.", after_help = MORE)]
+        Commit the plan, the cycle's opening.\n\n\
+        \x20 vc-x1 cycle plan commit\n\
+        \x20 vc-x1 cycle plan commit --push   # and push the cycle, a draft\n\n\
+        \x20 - The ladder in zTOC.md is made from the rung headings, as `cycle\n\
+        \x20   ladder` does, with the opening `(current)` until `rung next`.\n\
+        \x20 - The title is the first heading under `#### Rungs`.\n\
+        \x20 - The body is --body, or the one on the work @, or `[opening] body`\n\
+        \x20   of the config.\n\n\
+        Refused when the opening is made already.\n\n\
+        -s is `b`, both repos, its default in a dual workspace, `w`, the work\n\
+        repo alone, or `p`, a plain repo.", after_help = MORE)]
     Commit(PlanCommitArgs),
 }
 
@@ -474,8 +498,8 @@ pub struct PlanCommitArgs {
 /// `cycle close`'s arguments.
 #[derive(Args, Debug)]
 pub struct CloseArgs {
-    /// The target, the trapezoid's first parent, read where it is now:
-    /// required for a trapezoid, the default shape
+    /// The target, the trapezoid's first parent, read where it is now
+    /// [default: the cycle's opening is the first parent]
     #[arg(value_name = "TARGET", add = clap_complete::engine::ArgValueCompleter::new(crate::complete::bookmark_names))]
     pub target: Option<String>,
 
@@ -526,7 +550,7 @@ pub struct CloseArgs {
     pub dead_end: bool,
 
     /// Land the closing in the same invocation, as `cycle land` does:
-    /// bare, on the trapezoid's TARGET
+    /// bare, on TARGET
     #[arg(
         long,
         value_name = "TARGET",
@@ -723,6 +747,40 @@ pub struct CommitRung {
     pub forced: crate::common::ForcedPush,
 }
 
+/// The shape a cycle is closed in. The first three are one closing commit,
+/// each with other parents.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Shape {
+    /// A trapezoid from the target: the target, and the last rung.
+    Target(String),
+    /// A trapezoid from the opening: the opening, and the last rung.
+    Opening,
+    /// No merge: the last rung.
+    Linear,
+    /// The cycle made one commit.
+    One,
+}
+
+impl Shape {
+    /// The target of a trapezoid that has one.
+    fn target(&self) -> Option<&str> {
+        match self {
+            Shape::Target(t) => Some(t),
+            _ => None,
+        }
+    }
+
+    /// The shape as a message says it.
+    fn said(&self) -> String {
+        match self {
+            Shape::Target(t) => format!("a trapezoid from '{t}'"),
+            Shape::Opening => "a trapezoid from its opening".to_string(),
+            Shape::Linear => "linear".to_string(),
+            Shape::One => "one commit".to_string(),
+        }
+    }
+}
+
 /// `cycle close`'s inputs: the commit's, as a rung's, and the
 /// closing's shape.
 #[derive(Debug, Clone)]
@@ -730,12 +788,9 @@ pub struct CloseCycle {
     pub rung: CommitRung,
     /// The other heads joined, each a revision of one commit.
     pub heads: Vec<String>,
-    /// The target, the closing's first parent, for a trapezoid.
-    pub trapezoid: Option<String>,
+    pub shape: Shape,
     pub default_body: bool,
     pub dead_end: bool,
-    /// The shape named: one commit, or a ladder with its own closing.
-    pub single_step: bool,
     /// The Land that follows the closing, in the same invocation.
     pub land: Option<LandCycle>,
 }
@@ -1020,23 +1075,14 @@ fn plan_start_params(a: &PlanStartArgs) -> Result<CycleParams, String> {
 }
 
 /// `cycle close`'s params, its Land's with them when `--land` chains
-/// one. The shape is the trapezoid on TARGET unless `--linear` or
-/// `--squash` says otherwise, and a trapezoid with no TARGET is
-/// refused, a target never assumed.
+/// one. The shape is a trapezoid, from TARGET or with none from the
+/// opening, unless `--linear` or `--squash` says otherwise.
 fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
     let label = if a.squash {
         "cycle close --squash"
     } else {
         "cycle close"
     };
-    if !a.squash && !a.linear && a.target.is_none() {
-        return Err(
-            "cycle close: the closing is a trapezoid by default, its first parent the target, \
-             named each time: `cycle close <TARGET>`, or --linear for a plain closing, or \
-             --squash for one commit"
-                .into(),
-        );
-    }
     // clap counts a flag at its default as present, so `requires` cannot
     // say these need --squash.
     for (given, flag) in [(a.default_body, "--default-body"), (a.yes, "--yes")] {
@@ -1059,8 +1105,8 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
                 ("", Some(t)) => t.clone(),
                 ("", None) => {
                     return Err(format!(
-                        "{label} --land: a bare --land lands on the trapezoid's TARGET, and there \
-                         is none: --land <TARGET>"
+                        "{label} --land: a bare --land lands on the TARGET of `cycle close \
+                         <TARGET>`, and none is given: --land <TARGET>"
                     ));
                 }
                 (d, _) => d.to_string(),
@@ -1098,14 +1144,14 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
     let close = CloseCycle {
         rung,
         heads: a.join.clone(),
-        trapezoid: if a.squash || a.linear {
-            None
-        } else {
-            a.target.clone()
+        shape: match &a.target {
+            _ if a.squash => Shape::One,
+            _ if a.linear => Shape::Linear,
+            Some(target) => Shape::Target(target.clone()),
+            None => Shape::Opening,
         },
         default_body: a.default_body,
         dead_end: a.dead_end,
-        single_step: a.squash,
         land,
     };
     Ok(if a.squash {
@@ -1146,10 +1192,9 @@ fn squash_params(a: &SquashArgs) -> Result<CycleParams, String> {
         one: CloseCycle {
             rung,
             heads: Vec::new(),
-            trapezoid: None,
+            shape: Shape::One,
             default_body: a.default_body,
             dead_end: false,
-            single_step: true,
             land: None,
         },
         yes: a.yes,
@@ -1232,7 +1277,7 @@ pub fn cycle(ctx: &mut Context, params: &CycleParams) -> Result<(), Box<dyn std:
         CycleParams::Ask(a) => ask::ask(ctx, a),
         CycleParams::PlanCommit(c) => plan_commit(ctx, c),
         CycleParams::Ladder(r) => ladder(r),
-        CycleParams::Close(c) => close(ctx, c, "cycle close"),
+        CycleParams::Close(c) => close_or_reshape(ctx, c),
         CycleParams::Squash(c) => squash::squash(ctx, c),
         CycleParams::Land(l) => land(ctx, l),
         CycleParams::Ff(f) => ff::ff(ctx, f),
@@ -1895,23 +1940,35 @@ fn closing_body(repo: &std::path::Path, cycle: &str) -> Result<String, Box<dyn s
 }
 
 /// The closing commit's parents when they are not the work `@`'s own:
-/// the destination first for a trapezoid, then the parents `@` has,
-/// then each other head listed, none twice. `None` for a linear
+/// the target or the opening first for a trapezoid, then the parents `@`
+/// has, then each other head listed, none twice. `None` for a linear
 /// closing of `@`'s line alone, which reparents nothing.
 fn closing_parents(
     work: &std::path::Path,
     c: &CloseCycle,
+    bookmark: &str,
 ) -> Result<Option<Vec<String>>, Box<dyn std::error::Error>> {
     let label = "cycle close";
     let own = jj::parent_cids_of(work, "@")?;
     let mut parents: Vec<String> = Vec::new();
-    if let Some(dest) = &c.trapezoid {
-        let cid = crate::land::resolve_tip(work, &format!("{label} {dest}"), dest)?;
-        info!(
-            "{label}: a trapezoid, '{dest}' at {} its first parent",
-            short(&cid)
-        );
-        parents.push(cid);
+    match &c.shape {
+        Shape::Target(dest) => {
+            let cid = crate::land::resolve_tip(work, &format!("{label} {dest}"), dest)?;
+            info!(
+                "{label}: a trapezoid, '{dest}' at {} its first parent",
+                short(&cid)
+            );
+            parents.push(cid);
+        }
+        Shape::Opening => {
+            let cid = jj::cid_of(work, &marks::opening(bookmark))?;
+            info!(
+                "{label}: a trapezoid, the cycle's opening at {} its first parent",
+                short(&cid)
+            );
+            parents.push(cid);
+        }
+        Shape::Linear | Shape::One => {}
     }
     for cid in &own {
         if !parents.contains(cid) {
@@ -1947,6 +2004,15 @@ struct Closable {
     ends: record::Bookends,
 }
 
+/// The refusal of a trapezoid from the opening of a cycle with no rungs.
+fn no_rungs(label: &str) -> String {
+    format!(
+        "{label}: the cycle has no rung, so a trapezoid from its opening would have the opening as \
+         both parents: `cycle close <TARGET>` makes a trapezoid from a target, --linear no merge, \
+         and --squash one commit"
+    )
+}
+
 /// The checks of a closing that need no text, so that a command can make
 /// them before it asks for one.
 fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error::Error>> {
@@ -1972,7 +2038,7 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
     if let Some(current) = record::current_rung(work).map_err(|e| format!("{label}: {e}"))?
         && !commits.contains(&current)
         && current != ends.closing
-        && !(c.single_step && current == ends.opening)
+        && !(c.shape == Shape::One && current == ends.opening)
     {
         return Err(format!(
             "{label}: the rung '{current}' is started and is still the work @: `rung commit` \
@@ -1981,7 +2047,9 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
         .into());
     }
     crate::pair::refuse_conflicts(work, label, "work")?;
-    for target in c.trapezoid.iter().chain(c.land.iter().map(|l| &l.dest)) {
+    let land = c.land.as_ref().map(|l| l.dest.as_str());
+    for target in c.shape.target().into_iter().chain(land) {
+        marks::refuse_own(&bookmark, target, label)?;
         if jj::local_bookmark_exists(work, target)? {
             let at = jj::cid_of(work, target)?;
             marks::refuse_reached(work, &bookmark, &at, target, label)?;
@@ -1990,12 +2058,12 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
     if let Some(l) = &c.land {
         // The Land's own checks, before the closing is made: a
         // trapezoid onto the destination joins one that moved.
-        let joined = c.trapezoid.as_deref() == Some(l.dest.as_str());
+        let joined = c.shape.target() == Some(l.dest.as_str());
         land_checks(work, &l.dest, (!joined).then_some("@-"), l.agent.is_none())?;
     }
     // The shape is named, and the branch's commit count checks it: one
     // commit fits either, the opening, and the name decides.
-    match (c.single_step, commits.len()) {
+    match (c.shape == Shape::One, commits.len()) {
         (true, n) if n >= 2 => {
             return Err(format!(
                 "{label}: the branch has {n} commits, a ladder, and the one commit takes its \
@@ -2011,6 +2079,7 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
             )
             .into());
         }
+        (false, 1) if c.shape == Shape::Opening => return Err(no_rungs(label).into()),
         _ => {}
     }
     crate::commit::check_version(work, "@", c.rung.same_version, label)?;
@@ -2023,9 +2092,23 @@ fn closable(c: &CloseCycle, label: &str) -> Result<Closable, Box<dyn std::error:
     })
 }
 
+/// `cycle close`, by where the cycle is: one in progress is closed, and
+/// one closed already, whose record `## Closed` holds, gets the shape
+/// named.
+fn close_or_reshape(ctx: &mut Context, c: &CloseCycle) -> Result<(), Box<dyn std::error::Error>> {
+    let path = c.rung.running.work.join(crate::commit::RECORD);
+    if let Ok(todo) = std::fs::read_to_string(&path)
+        && record::cycle_title(&todo).is_err()
+        && let Some(cycle) = record::closed_title(&todo)
+    {
+        return reshape::reshape(ctx, c, &cycle, &todo);
+    }
+    close(ctx, c, "cycle close")
+}
+
 /// `cycle close`: close the cycle in progress from the work `@`, a
-/// ladder's closing commit, a merge when a target or another head is
-/// joined. With `single_step`, `close --squash`'s and a single-step's one
+/// ladder's closing commit, a merge but for [`Shape::Linear`]. With
+/// [`Shape::One`], `close --squash`'s and a single-step's one
 /// rung's, the cycle is one commit instead: made now from `@` with no
 /// commit on the branch, or the opening with `@` folded in, under the
 /// bare cycle title. The ladder is rewritten, every rung done, and the
@@ -2041,7 +2124,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
     } = closable(c, label)?;
     let r = &c.rung.running;
     let work = r.work.as_path();
-    let single = c.single_step;
+    let single = c.shape == Shape::One;
     let closing = ends.closing.clone();
     let title = match (&c.rung.title, single, c.dead_end) {
         (Some(t), ..) => t.clone(),
@@ -2078,7 +2161,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
         },
     };
     let parents = match single {
-        true if c.trapezoid.is_some() || !c.heads.is_empty() => {
+        true if !c.heads.is_empty() => {
             return Err(format!(
                 "{label}: the cycle's one commit joins nothing, so it takes no head and no \
                  TARGET: `cycle close <TARGET>` makes a closing commit that can"
@@ -2086,7 +2169,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
             .into());
         }
         true => None,
-        false => closing_parents(work, c)?,
+        false => closing_parents(work, c, &bookmark)?,
     };
     // The ladder as the closing leaves it: one unlinked rung for a
     // single-step cycle, else every rung done, the closing among them.
@@ -2206,6 +2289,9 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
         }
     }
     made?;
+    if !single {
+        info!("{label}: '{cycle}' is closed, {}", c.shape.said());
+    }
     match &c.land {
         Some(l) => land_closed(ctx, l, Some(bookmark_of_closing)),
         None => Ok(()),
@@ -2243,8 +2329,8 @@ fn moved(dest: &str, at: &str) -> String {
         "cycle land: the cycle does not descend from '{dest}' at {}, which moved after the \
          cycle forked, and a Land only fast-forwards. The ways on:\n\
          \x20 - a merge at the Land, `cycle land {dest} --merge`, a commit no rung validated\n\
-         \x20 - the closing made again as a trapezoid, `cycle close {dest}`, after `jj \
-         abandon` of the one made\n\
+         \x20 - a trapezoid from '{dest}' where it is now, `cycle close {dest}`, which a \
+         closed cycle takes too, then validated again\n\
          \x20 - a rebase, `jj rebase -b <cycle's bookmark> -d {dest}`, every rung then validated \
          again\n\
          \x20 - or your own",
@@ -2377,6 +2463,7 @@ fn land_closed(
         Some(named) => named,
         None => marks::find(work, "cycle land")?.ok_or_else(|| marks::no_cycle("cycle land"))?,
     };
+    marks::refuse_own(&source, &l.dest, "cycle land")?;
     land_checks(work, &l.dest, None, l.agent.is_none())?;
     let dest_at = jj::cid_of(work, &l.dest)?;
     let descends = jj::matches(work, &format!("{dest_at} & ::({source})"))?;
@@ -2813,7 +2900,11 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
                 out.push(format!(
                     "closed: '{c}', its bookmark '{cbm}' not yet landed"
                 ));
-                out.push("next: `cycle land <TARGET> -s <SCOPE>` lands it".to_string());
+                out.push(
+                    "next: `cycle land <TARGET> -s <SCOPE>` lands it, or `cycle close` changes \
+                     its shape"
+                        .to_string(),
+                );
             }
             (Some(c), _) => {
                 out.push(match landed_on(work, &record::landmarks(&todo))? {
@@ -2941,9 +3032,9 @@ fn status(r: &Running) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let next = rungs.iter().find(|r| !commits.contains(r));
     out.push(match (&started, commits.len(), next) {
         (Some(c), ..) if Some(c) == closing.as_ref() => format!(
-            "next: '{c}' is started: `cycle close <TARGET> -s <SCOPE>` makes it a trapezoid, \
-             `--linear` a plain closing, or `cycle close --squash -s <SCOPE> --body ...` makes \
-             the cycle one commit"
+            "next: '{c}' is started: `cycle close <TARGET> -s <SCOPE>` makes it a trapezoid from \
+             the target, with no TARGET one from the opening, `--linear` a plain closing, or \
+             `cycle close --squash -s <SCOPE> --body ...` makes the cycle one commit"
         ),
         (Some(c), 0, _) => format!(
             "next: '{c}' is started: `cycle plan commit -s <SCOPE>` commits the plan, the opening"
@@ -4533,6 +4624,204 @@ mod tests {
             "the head's tree is merged"
         );
         assert_eq!(file_at(&fx.work, "@-", "work.txt"), "work");
+    }
+
+    /// With no TARGET the closing's first parent is the opening, and it
+    /// lands on the target `--land` names. A bare `--land` has none, and a
+    /// cycle with no rung has one parent and not two.
+    #[test]
+    fn a_bare_close_is_a_trapezoid_from_the_opening() {
+        let err = params(&laddered("cycle-bare-land").work, &["close", "--land"]).unwrap_err();
+        assert!(err.contains("none is given: --land <TARGET>"), "{err}");
+
+        let fx = planned("cycle-bare-no-rung");
+        commit(&fx.work, &[]).expect("the opening");
+        let err = run(&fx.work, &["close"]).unwrap_err();
+        assert!(
+            err.contains("has no rung") && err.contains("--linear"),
+            "{err}"
+        );
+
+        let fx = laddered("cycle-bare-close");
+        let opening = cid(&fx.work, "feat-a-cycle.opening");
+        let tip = cid(&fx.work, "@-");
+        run(&fx.work, &["close", "--land", "main"]).expect("closed and landed");
+        assert_eq!(title_of(&fx.work, "main"), "feat: a cycle (closing)");
+        assert_eq!(parents(&fx.work, "main"), [opening, tip]);
+    }
+
+    /// A cycle closed from its opening is squashed as any closed one is,
+    /// though its first parent is a commit of the cycle.
+    #[test]
+    fn a_draft_closed_from_its_opening_squashes_into_one_commit() {
+        let fx = laddered("cycle-bare-squash");
+        let opening = jj::chid_of(&fx.work, "feat-a-cycle.opening").expect("the opening");
+        run(&fx.work, &["close"]).expect("closed");
+        run(&fx.work, &["close", "--squash", "--body", "b"]).expect("squashed");
+        assert_eq!(above_main(&fx.work), ["feat: a cycle"]);
+        assert_eq!(
+            jj::chid_of(&fx.work, "@-").expect("the commit"),
+            opening,
+            "the opening's change id is kept"
+        );
+        assert_eq!(parents(&fx.work, "@-"), [cid(&fx.work, "main")]);
+    }
+
+    /// The change id, the text, and the agent partner's text of a closing,
+    /// which a new shape keeps.
+    fn closing_kept(fx: &Fixture) -> [String; 3] {
+        [
+            jj::chid_of(&fx.work, "@-").expect("the closing"),
+            description(&fx.work, "@-"),
+            description(&fx.bot, "main"),
+        ]
+    }
+
+    /// A closed cycle takes each ladder shape from each other one: the
+    /// parents change, and the text, the change id, and the partner stay.
+    /// The shape it has already changes nothing, nor does a dry run.
+    #[test]
+    fn a_closed_cycle_takes_each_shape_from_each_other() {
+        let fx = laddered("cycle-reshape");
+        let [main, opening, tip] = ["main", "feat-a-cycle.opening", "@-"].map(|r| cid(&fx.work, r));
+        run(&fx.work, &["close", "main"]).expect("closed");
+        let kept = closing_kept(&fx);
+        let target = (vec!["close", "main"], vec![main, tip.clone()]);
+        let bare = (vec!["close"], vec![opening, tip.clone()]);
+        let linear = (vec!["close", "--linear"], vec![tip]);
+        for (args, want) in [&bare, &linear, &target, &linear, &bare, &target] {
+            let before = parents(&fx.work, "@-");
+            let mut dry = args.clone();
+            dry.push("--dry-run");
+            run(&fx.work, &dry).expect("a dry run");
+            assert_eq!(parents(&fx.work, "@-"), before, "{dry:?} changes nothing");
+            run(&fx.work, args).unwrap_or_else(|e| panic!("{args:?}: {e}"));
+            assert_eq!(&parents(&fx.work, "@-"), want, "{args:?}");
+            assert_eq!(closing_kept(&fx), kept, "{args:?}");
+            assert_eq!(
+                cid(&fx.work, "feat-a-cycle"),
+                cid(&fx.work, "@-"),
+                "{args:?}: the bookmark follows"
+            );
+        }
+        let (at, commits) = (cid(&fx.work, "@-"), all_commits(&fx.work));
+        run(&fx.work, &["close", "main"]).expect("that shape already");
+        assert_eq!(cid(&fx.work, "@-"), at, "nothing changed");
+        assert_eq!(all_commits(&fx.work), commits);
+    }
+
+    /// Commit `file` on `main` as someone else's work, and put the work `@`
+    /// back on the cycle.
+    fn main_moves(fx: &Fixture, file: &str) {
+        jj_ok(&fx.work, &["new", "main", "-m", "feat: someone else's"]);
+        fs::write(fx.work.join(file), "theirs\n").expect("write");
+        jj_ok(&fx.work, &["bookmark", "set", "main", "-r", "@"]);
+        jj_ok(&fx.work, &["git", "push", "--bookmark", "main"]);
+        jj_ok(&fx.work, &["new", "feat-a-cycle"]);
+    }
+
+    /// A target that moved after the close is taken in by naming it again,
+    /// and then the Land works. Another shape leaves its work out, and then
+    /// the squash works.
+    #[test]
+    fn a_new_shape_takes_a_moved_target_in_or_leaves_it_out() {
+        let fx = laddered("cycle-reshape-moved");
+        run(&fx.work, &["close"]).expect("closed");
+        main_moves(&fx, "other.txt");
+        let err = run(&fx.work, &["land", "main"]).unwrap_err();
+        assert!(
+            err.contains("`cycle close main`") && !err.contains("abandon"),
+            "{err}"
+        );
+        run(&fx.work, &["close", "main"]).expect("taken in");
+        assert_eq!(parents(&fx.work, "@-")[0], cid(&fx.work, "main"));
+        assert_eq!(file_at(&fx.work, "@-", "other.txt"), "theirs");
+        assert!(fx.work.join("other.txt").is_file(), "in the working copy");
+
+        let err = run(&fx.work, &["close", "--squash", "--body", "b"]).unwrap_err();
+        assert!(err.contains("`cycle close` leaves the"), "{err}");
+        run(&fx.work, &["close"]).expect("left out");
+        assert!(!fx.work.join("other.txt").exists(), "out again");
+        run(&fx.work, &["close", "main", "--land"]).expect("taken in and landed");
+        assert_eq!(title_of(&fx.work, "main"), "feat: a cycle (closing)");
+        assert_eq!(file_at(&fx.work, "main", "other.txt"), "theirs");
+    }
+
+    /// What a new shape refuses, with nothing changed: a merge that
+    /// conflicts, a text, a joined head it would drop, an edit in `@`, a
+    /// cycle of one commit, and a landed one.
+    #[test]
+    fn a_new_shape_refuses_and_changes_nothing() {
+        let fx = laddered("cycle-reshape-refused");
+        run(&fx.work, &["close", "--linear"]).expect("closed");
+        main_moves(&fx, "work.txt");
+        let before = (cid(&fx.work, "@-"), bookmark_list(&fx.work));
+        let refused = |args: &[&str], want: &str| {
+            let err = run(&fx.work, args).unwrap_err();
+            assert!(err.contains(want), "{args:?}: {err}");
+            assert_eq!(
+                (cid(&fx.work, "@-"), bookmark_list(&fx.work)),
+                before,
+                "{args:?}: nothing changed"
+            );
+        };
+        refused(&["close", "main"], "has conflicts");
+        assert_eq!(
+            fs::read_to_string(fx.work.join("work.txt")).expect("read"),
+            file_at(&fx.work, "@-", "work.txt") + "\n",
+            "the working copy is as it was"
+        );
+        for text in [["--title", "t"], ["--body", "b"]] {
+            refused(&["close", text[0], text[1]], "rung describe -r @-");
+        }
+        refused(&["close", "--dead-end"], "rung describe -r @-");
+        fs::write(fx.work.join("edit.txt"), "x\n").expect("write");
+        refused(&["close"], "`rung squash` folds the edits");
+        fs::remove_file(fx.work.join("edit.txt")).expect("remove");
+
+        jj_ok(&fx.work, &["new", "main-", "-m", "feat: a head"]);
+        fs::write(fx.work.join("side.txt"), "side\n").expect("write");
+        jj_ok(&fx.work, &["bookmark", "create", "side", "-r", "@"]);
+        jj_ok(&fx.work, &["new", "feat-a-cycle"]);
+        run(&fx.work, &["close", "--join", "side"]).expect("the head joined");
+        let err = run(&fx.work, &["close", "--linear"]).unwrap_err();
+        assert!(err.contains("would drop it"), "{err}");
+        run(&fx.work, &["close", "--linear", "--join", "side"]).expect("the head kept");
+        assert_eq!(parents(&fx.work, "@-")[1], cid(&fx.work, "side"));
+
+        let fx = laddered("cycle-reshape-one");
+        run(&fx.work, &["close", "--squash", "--body", "b"]).expect("one commit");
+        let err = run(&fx.work, &["close", "main"]).unwrap_err();
+        assert!(err.contains("has no other shape"), "{err}");
+        run(&fx.work, &["land", "main"]).expect("landed");
+        let err = run(&fx.work, &["close", "main"]).unwrap_err();
+        assert!(err.contains("landed or gone"), "{err}");
+    }
+
+    /// The cycle's own two bookmarks are no target, of a closing, a Land,
+    /// or a fast-forward, and the refusal says which one was named.
+    #[test]
+    fn a_cycles_own_bookmarks_are_no_target() {
+        let fx = laddered("cycle-own-target");
+        let own = "marks this cycle's own opening";
+        let opening = "feat-a-cycle.opening";
+        let before = bookmark_list(&fx.work);
+        for args in [
+            vec!["close", opening],
+            vec!["close", "--linear", "--land", opening],
+        ] {
+            let err = run(&fx.work, &args).unwrap_err();
+            assert!(err.contains(own), "{args:?}: {err}");
+        }
+        let err = run(&fx.work, &["close", "feat-a-cycle"]).unwrap_err();
+        assert!(err.contains("is this cycle's own bookmark"), "{err}");
+        assert_eq!(bookmark_list(&fx.work), before, "nothing moved");
+
+        run(&fx.work, &["close", "--linear"]).expect("closed");
+        for args in [["land", opening], ["ff", opening]] {
+            let err = run(&fx.work, &args).unwrap_err();
+            assert!(err.contains(own), "{args:?}: {err}");
+        }
     }
 
     /// A dead end is always a closing commit, titled so, and a branch
@@ -6928,8 +7217,8 @@ mod tests {
         assert_eq!(title_of(&fx.work, "main"), "two");
     }
 
-    /// `cycle close` is a trapezoid by default, its target named, or
-    /// `--linear` or `--squash`: the old shape flags are errors,
+    /// `cycle close` is a trapezoid by default, from its target or its
+    /// opening, or `--linear` or `--squash`: the old shape flags are errors,
     /// `--squash` beside a trapezoid's, a dead end's, or a heading's flag
     /// too, `--default-body` needs `--squash`, and a ladder's closing is
     /// refused with no opening, naming `--squash`. Over the opening
@@ -6941,11 +7230,6 @@ mod tests {
             let err = parse(&["vc-x1", "cycle", "close", "-s", "b", gone]).unwrap_err();
             assert!(err.contains("unexpected argument"), "{gone}: {err}");
         }
-        let err = params(&fx.work, &["close"]).unwrap_err();
-        assert!(
-            err.contains("a trapezoid by default") && err.contains("cycle close <TARGET>"),
-            "{err}"
-        );
         for clash in [
             vec!["close", "--squash", "--body", "b", "--dead-end"],
             vec!["close", "main", "--squash", "--body", "b"],
@@ -6957,10 +7241,7 @@ mod tests {
         let err = params(&fx.work, &["close", "--linear", "--default-body"]).unwrap_err();
         assert!(err.contains("--squash"), "{err}");
         let err = params(&fx.work, &["close", "--linear", "--land"]).unwrap_err();
-        assert!(
-            err.contains("a bare --land lands on the trapezoid's TARGET"),
-            "{err}"
-        );
+        assert!(err.contains("a bare --land lands on the TARGET"), "{err}");
         let err = params(&fx.work, &["close", "--squash", "-s", "w", "--body", "b"]).unwrap_err();
         assert!(err.contains("-s b"), "{err}");
 
@@ -7865,6 +8146,31 @@ mod tests {
         for cmd in noun.get_subcommands().chain(plan.get_subcommands()) {
             let more = cmd.get_after_help().map(|h| h.to_string());
             assert_eq!(more.as_deref(), Some(MORE), "{}", cmd.get_name());
+        }
+    }
+
+    /// The help of `cycle` and of each stage is in short parts: a paragraph
+    /// or an item of a list is four lines at most, and a line is 75 columns.
+    #[test]
+    fn each_stages_help_is_in_short_parts() {
+        use clap::CommandFactory;
+        let cli = Cli::command();
+        let noun = cli.find_subcommand("cycle").expect("cycle");
+        let plan = noun.find_subcommand("plan").expect("plan");
+        let all = std::iter::once(noun).chain(noun.get_subcommands());
+        for cmd in all.chain(plan.get_subcommands()) {
+            let name = cmd.get_name();
+            let help = cmd.get_long_about().expect("a long help").to_string();
+            let mut part = 0;
+            for line in help.lines() {
+                assert!(line.len() <= 75, "{name}: over 75 columns: {line}");
+                part = match line.trim_start() {
+                    "" => 0,
+                    l if l.starts_with("- ") || l.starts_with("vc-x1 ") => 1,
+                    _ => part + 1,
+                };
+                assert!(part <= 4, "{name}: a part over four lines, at: {line}");
+            }
         }
     }
 

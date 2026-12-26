@@ -79,6 +79,7 @@ since its note is prose.
 | 2026-12-21 | feat: a bookmark marks a cycle's opening | 9 | 2384 | still `v0.3.4`, changed locally: a cycle's two bookmarks, OBM and CBM, 12 lines in AGENTS.md and 15 in jj.md, and a bookend's suffix a convention, 2 in prose.md and 1 in notes.md |
 | 2026-12-22 | feat: change any rung's description | 9 | 2401 | still `v0.3.4`, changed locally: `rung describe` and a work `@` described from its rung's start, 10 lines in AGENTS.md, 4 in jj.md, and 3 in code.md for a description's `--title` and `--body` |
 | 2026-12-23 | feat: cleanups before agent-files v0.3.4 | 9 | 2403 | still `v0.3.4`, changed locally: every commit is a node and none is "not committed", 2 lines in jj.md, reworded in place in AGENTS.md, cycle-model.md, and versioning.md; the why 5 lines in `rationale.md`, out of the total |
+| 2026-12-25 | feat: cycle close takes and changes any shape | 9 | 2437 | still `v0.3.4`, changed locally: a script says its progress, a bare `cycle close`, and a closed draft that changes shape, 13 lines in AGENTS.md and 6 in jj.md; the why 17 lines in `rationale.md`, out of the total |
 
 Per file for the three most recent rows, newest on the left, the window sliding at each close-out
 so the earlier history is in the commits. A column is labeled by the set version it carries, the
@@ -89,14 +90,14 @@ reader sees what it costs, and an empty cell is a file that was not in the set t
 
 | File | v0.3.4 | v0.3.3 | v0.3.2 |
 |---|---:|---:|---:|
-| AGENTS.md | 736 | 701 | 701 |
+| AGENTS.md | 749 | 701 | 701 |
 | agent-data/code.md | 151 | 107 | 107 |
 | agent-data/commit-model.md | 64 | 64 | 64 |
 | agent-data/cycle-model.md | 146 | 146 | 146 |
-| agent-data/jj.md | 391 | 368 | 368 |
+| agent-data/jj.md | 397 | 368 | 368 |
 | agent-data/notes.md | 195 | 194 | 194 |
 | agent-data/prose.md | 484 | 415 | 415 |
-| agent-data/rationale.md | <1094> | <1015> | <1010> |
+| agent-data/rationale.md | <1111> | <1015> | <1010> |
 | agent-data/session-lock.md | 43 | 43 | 43 |
 | agent-data/versioning.md | 208 | 208 | 208 |
-| total | 2418 | 2246 | 2246 |
+| total | 2437 | 2246 | 2246 |

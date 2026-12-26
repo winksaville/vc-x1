@@ -227,8 +227,9 @@ before it and silence after ([At rest](../AGENTS.md#at-rest)):
   ([Cycle-record](../AGENTS.md#cycle-record)): the landed commits are the record.
 - A Land fast-forwards by default, so what lands is the tree the closed cycle was tested as. A
   target that moved is refused naming the ways on: `--merge`, a merge at the Land, which the user
-  asks for and which lands a tree no rung validated, the closing made again as a trapezoid, its
-  merge joining the target where it is, or a rebase by `jj rebase`, every rung then validated again.
+  asks for and which lands a tree no rung validated, `cycle close <target>` run again on the closed
+  cycle, which takes the target in where it is, the closing then validated again, or a rebase by `jj
+  rebase`, every rung then validated again.
 - A target only ahead of its `origin`, a Land made here and not yet published, is landed on, the
   Land saying how many commits the next publish carries, so a session without a connection lands
   cycle after cycle and one publish fast-forwards `origin` over them all. A target behind its
@@ -271,6 +272,8 @@ is one commit and lands as it is:
 - **trapezoid**: a merge commit whose first parent is the target and whose second is the ladder, so
   `git log --first-parent` reads one commit per cycle while every rung stays reachable. It joins a
   target that moved. With one rung the figure is a triangle.
+- **trapezoid from the opening**, a bare `cycle close`: the first parent is the cycle's own opening,
+  for when no target is picked. A Land of it refuses a target that moved.
 - **linear**, one commit per rung on the target, the closing a plain commit on the ladder, is
   `cycle close --linear`, the user's to ask for. A Land of it refuses a
   target that moved, since joining one would rewrite the reviewed ladder or need a merge.
@@ -281,6 +284,9 @@ is one commit and lands as it is:
   history, the user's to ask for, and is refused over a rung a remote bookmark other than the
   cycle's reaches. On a closed draft it converts the closing too, refused when the trapezoid's
   target moved since.
+
+A closed cycle changes its shape until it lands, by `cycle close` run again with the shape wanted.
+The closing keeps its text and its change id, so its partner still names it.
 
 **Preview before closing.** The cycle's net change is the tree diff from `<base>` to the tip,
 whatever shape the commits between are in: `jj diff --from <base> --to <tip>`, or the gitk range

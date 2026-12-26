@@ -27,6 +27,11 @@
 #  12. a cycle with work parked mid-cycle, on a child of its first rung with
 #      a bookmark of its own, which its count, its closing, and its Land
 #      leave alone
+#  13. a cycle closed with no target, from its opening, then given each
+#      other shape, then `main` moves and is taken in, and it lands
+#
+# Beside them it runs the README's cycle examples, as they are written,
+# by scripts/cycle-examples.sh, each in a workspace of its own.
 #
 # Usage: scripts/cycle-rehearsal.sh [--keep] [--bin NAME] [DIR]
 #   DIR     where the workspace and its remotes go, removed first
@@ -202,6 +207,11 @@ check_landed() {
         "$(jjw log -r main --no-graph -T description)" "ochid: "
     : "$slug"
 }
+
+# The README's examples run beside the cycles, and are read at the end.
+bash "$(dirname "$(realpath "$0")")/cycle-examples.sh" --bin "$VC" "$ROOT/examples" \
+    >"$ROOT/examples.log" 2>&1 &
+examples=$!
 
 step "Workspace: $WS, with $VC, in the home $HOME"
 : >"$LOG"
@@ -660,6 +670,46 @@ check "the pair is gone and the parked bookmark left" "$(bookmarks)" "main wip-p
 check "the parked commit is as it was" "$(cid wip-parked)" "$parked"
 run "$VC" bookmark delete wip-parked -s w
 check_landed "cycle 12" feat-parks
+
+step "Cycle 13: closed from its opening, and its shape changed"
+run "$VC" cycle plan start --title "feat: shapes"
+heading "##### feat: shapes (closing)" "##### feat: the shaped rung\n\nIntent.\n\n##### feat: shapes (closing)"
+run "$VC" cycle plan commit -s b
+run "$VC" rung next
+echo shaped >shaped.txt
+run "$VC" rung commit -s b --body "Why.
+
+Solution: how."
+tip=$(cid @-)
+opening=$(cid feat-shapes.opening)
+both() { jjw log -r @- --no-graph -T 'parents.map(|p| p.commit_id()).join(" ")'; }
+run "$VC" cycle close -s b
+check "closed from the opening" "$(both)" "$opening $tip"
+closing=$(jjw log -r @- --no-graph -T change_id)
+run "$VC" cycle close --linear -s b
+check "linear" "$(both)" "$tip"
+run "$VC" cycle close main -s b
+check "from main" "$(both)" "$(cid main) $tip"
+run jj new main -m "feat: someone else's"
+echo theirs >theirs.txt
+run jj bookmark set main -r @
+run jj git push --bookmark main
+run jj new feat-shapes
+"$VC" cycle land main -s b >>"$LOG" 2>&1 && landed=yes || landed=refused
+check "a main that moved is not landed on" "$landed" "refused"
+run "$VC" cycle close main -s b
+check "main is taken in" "$(both)" "$(cid main) $tip"
+check "its file is there" "$(cat theirs.txt)" "theirs"
+check "the closing keeps its change id" "$(jjw log -r @- --no-graph -T change_id)" "$closing"
+run "$VC" cycle land main -s b --push
+check "landed at the closing" "$(title main)" "feat: shapes (closing)"
+check_landed "cycle 13" feat-shapes
+
+step "The README's cycle examples"
+rc=0
+wait "$examples" || rc=$?
+cat "$ROOT/examples.log"
+check "every example of the README works" "$rc" 0
 
 step "Result"
 say "  $checks checks, $failed failed"
