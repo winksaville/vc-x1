@@ -25,7 +25,79 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### feat: rung stop can set the edits aside
+
+#### Problem
+
+- To leave a rung that is half done, a user runs `rung stop` and then four `jj` commands, and two more
+  to bring the edits back. The README shows them under **An urgent fix in the middle of a rung**.
+- `AGENTS.md` calls a raw `jj` write in a cycle a gap in vc-x1.
+- The other projects will adopt v0.3.4 soon, and would adopt the way by hand.
+
+#### Solution
+
+- `vc-x1 rung stop --aside` moves the edits out of the work `@`, into a commit of their own.
+  - It has the bookmark `<cycle>.aside.<rung's slug>`, and stays on this machine.
+  - It keeps the text on the work `@`, a body that `rung describe` wrote too.
+  - `TODO.md` and `zTOC.md` stay in the work `@`, since the record is the cycle's and not the rung's.
+- `vc-x1 rung next` brings the edits back when it starts that rung, and deletes the bookmark. With
+  `--ver` it sets the version after that.
+- Edits that conflict with the rung made in between come back with jj's markers. The command names the
+  files, and the user resolves them.
+- `rung stop` alone leaves the edits as they are, as now.
+- While something is set aside:
+  - `cycle status` and `cycle push` say so.
+  - `cycle close` and `cycle squash` refuse, and name the way on.
+  - `rung describe` refuses to rename that rung, or the cycle's bookmarks, since the name would no
+    longer fit.
+- The README's example and the agent-files use the two commands.
+
+#### Acceptance check
+
+- By hand in a test workspace with a `[version] bump`:
+  - A rung with edits, a new file, and a body is set aside. The work `@` then holds nothing but the
+    record, and `rung next` gives all of it back after another rung is made.
+  - The other rung changes the same line. `rung next` names the file, and the rung can be committed
+    once it is resolved.
+  - Each command that refuses while something is set aside changes nothing.
+- `cargo xtask validate full` and `cargo xtask rehearse` pass, the README's example among them.
+
+#### Deliberation
+
+- The record stays, since it was tried the other way. A new rung's heading that is written before the
+  stop goes aside with the edits, and conflicts when they come back. Markers in `TODO.md` stop every
+  command that reads it. The cost is that notes on the rung that was left are in the next commit.
+- `--aside` is a flag, since `rung stop` says that it leaves the edits as they are.
+- The move is one operation in jj, so `jj undo` right after it gives what `rung stop` alone leaves.
+- What is refused, with nothing changed: no edits but the record's, a rung that is committed already,
+  and a rung that has something set aside already.
+- The version's line goes aside too. The rung made in between takes the same number, so it comes back
+  without a conflict, and `--ver` then sets the next.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: rung stop can set the edits aside (opening)
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### feat: rung next brings back what stop set aside
+
+`rung stop --aside` and `rung next`, the two halves of the move.
+
+##### feat: a cycle says what is set aside
+
+`cycle status`, `cycle push`, and `bookmark list` name it, and what would lose it is refused.
+
+##### docs: the examples and rules use rung stop --aside
+
+The README's example, and Unplanned work and Recipes in `AGENTS.md`.
+
+##### feat: rung stop can set the edits aside (closing)
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -88,29 +160,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### feat: rung stop can set the edits aside
-
-To leave a rung that is half done, a user runs `rung stop` and then four `jj` commands, and two more
-to bring the edits back. `AGENTS.md` calls a raw `jj` write in a cycle a gap in vc-x1. The README
-shows them under **An urgent fix in the middle of a rung**.
-
-- `vc-x1 rung stop --aside` puts the edits in a commit of their own with a bookmark, and leaves the
-  work `@` empty on the cycle's last commit. We think the bookmark's name is the cycle's, then
-  `.aside`, then the rung's slug.
-- `vc-x1 rung next` brings the edits back when it starts that rung, and deletes the bookmark.
-- The ladder in `zTOC.md` stays out of the commit. Both sides change it, so it conflicts when the
-  edits come back.
-- Edits that conflict with the rung made in between are the user's to resolve, and the command says
-  which files.
-- `cycle status` names what is set aside, and `cycle close` refuses while something is.
-- The README's example then uses the two commands.
-- `rung stop` alone leaves the edits as they are, as now.
-- The commit stays local, and `cycle push` says that it is there.
-- Try first what the user wrote in `TODO.md` for the rung. It goes aside with the edits, and we think
-  a new rung's heading beside it conflicts when they come back.
-- `AGENTS.md` has the way by hand, under Unplanned work and in Recipes, so this cycle changes both. It
-  comes before v0.3.4, so that the other projects adopt the command alone.
 
 ### chore(agent-files): propose v0.3.4
 
@@ -5187,164 +5236,6 @@ its own directory) are separate traversals over the same three values today, and
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### feat: cycle close takes and changes any shape
-
-#### Problem
-
-- A trapezoid's first parent is the target, so `cycle close` has to be told a target, and refuses to
-  run without one. The user may not have picked it yet.
-- A closed cycle keeps the shape it was closed with. Only `cycle close --squash` changes it, and it
-  refuses when the target has moved. To pick another shape, or to take in a `main` that moved, the
-  user has to abandon the closing by hand and close again.
-- `cycle close <name>.opening` gives a wrong message. It takes the cycle's own opening for a target
-  that has the cycle already, and says to move the opening to where it is.
-- The help of `cycle plan start`, `plan commit`, `land`, `ff`, `push`, `ladder`, and `close` is in
-  long paragraphs. A user looks for one fact and has to read it all.
-- The docs have no example of a cycle with more than one work rung, or of the less usual ways.
-- A long script of the agent's prints nothing that says how far it is. The user saw a closed cycle
-  and no Land, and could not tell that the release tests were still running.
-
-#### Solution
-
-- The shapes are one short list, and the user picks one:
-
-  | Command | Shape | The closing's parents |
-  |---|---|---|
-  | `cycle close main` | a trapezoid from `main`, as now | `main`, and the last rung |
-  | `cycle close` | a trapezoid from the opening, new | the opening, and the last rung |
-  | `cycle close --linear` | no merge, as now | the last rung |
-  | `cycle close --squash` | one commit, as now | the opening's own |
-
-- `cycle close`, run again on a closed cycle, gives it the shape that is named. It works until the
-  cycle lands.
-  - The closing keeps its text and its change id, so the agent commit's link still holds.
-  - `cycle close main` takes in a `main` that moved, and another shape leaves its work out. When the
-    files are then not the ones that were tested, the command says to validate again.
-- The last line of `cycle close` names the shape it made, so a forgotten `main` is seen.
-- Each help says what the command does in a sentence, then gives examples and short lists, as the
-  help of `cycle squash` does.
-- The README has eleven examples of how to run a cycle, and the rehearsal runs each as it is written.
-- A rule in `AGENTS.md > Working practices` has a long script print a numbered line before each
-  step.
-
-#### Acceptance check
-
-- By hand in a test workspace:
-  - A cycle with a rung is closed in each of the three ladder shapes, then changed to each of the
-    others, and then squashed. After each, the parents are those of the table, the text and the
-    change id of the closing are the same, and `check desc` finds no lost link.
-  - `main` moves after the close. `cycle land main` refuses and names `cycle close main`, which
-    takes in the new work, and then the Land works.
-  - A `main` that conflicts is refused, and both repos are as they were.
-  - A landed cycle is refused, and so is `cycle close <name>.opening`, with a message that is right.
-- The help of each `cycle` command has no paragraph longer than four lines.
-- `cargo xtask validate full` and `cargo xtask rehearse` pass, and the rehearsal has a cycle that is
-  closed without a target and changes its shape.
-
-#### Deliberation
-
-- The cycle is two Todos and the progress rule, by the user's word. The help comes last, since the
-  rungs before it change what the help of `cycle close` has to say.
-- The recipes keep `cycle close main`. With the opening as the first parent, `git log --first-parent
-  main` shows two commits for each cycle, and `git revert -m 1` of the closing leaves the opening's
-  plan and version. The bare form is for when no target is picked.
-- A bare close does not make a `main` that moved go away. The Land still refuses, and the way on is
-  `cycle close main`, validate, and land.
-- `--squash` is one-way, since the rungs are folded away. A cycle that is one commit is refused
-  another shape.
-- What is refused, the user then deciding:
-  - A new shape whose merge conflicts. Nothing is changed.
-  - A cycle with no rungs closed without a target, since both parents would be the opening.
-  - A change that would drop a head that `--join` joined, unless `--join` names it again.
-  - `--title`, `--body`, and `--dead-end` on a closed cycle, whose text `rung describe` changes.
-- A closing pushed as a draft is changed too, and the next `cycle push` asks about the forced push.
-- `AGENTS.md` and `jj.md` say that a bare close is refused, so the rungs that change this edit them.
-  They go to the other projects with v0.3.4, the next Todo.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### feat: cycle close takes and changes any shape (opening)
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-two Todo entries moved into this block.
-
-##### docs(agent-files): a script says its progress
-
-A rule beside **Long output** in `AGENTS.md > Working practices`, its line in the index, and its why
-in `rationale.md`. A script of more than two steps, or one that runs longer than 30 seconds:
-
-- prints `18:21 2/7 validate dev, about 1 min` before each step, and `FAILED at 2/7` when one fails
-- marks the step that cannot be undone, as `LAND` for a push of `main`
-- keeps the output of its commands in a log, and shows it only for a failure
-- writes the numbered lines to `tmp/progress.log` too, since a script that runs in the background
-  shows the user nothing, and `tail -F` follows that file
-
-##### fix: a cycle's opening is no target of its close
-
-`refuse_own` in `src/cycle/marks.rs` sees that the target named is one of the cycle's own two
-bookmarks, and says so. `cycle land` and `cycle ff` call it too, since each of them would have moved
-the opening's bookmark to the closing.
-
-##### feat: a bare cycle close needs no target
-
-`cycle close` with no TARGET makes the opening the first parent. `--land` then has to name its
-target, as it does for `--linear`.
-
-##### feat: a closed cycle can change its shape
-
-`cycle close` on a closed cycle gives the closing new parents. The refusal of `cycle land` names it
-in place of `jj abandon`, and so does that of `cycle close --squash` when the target moved.
-
-- `src/cycle/reshape.rs` does it, and shares its first checks with `--squash` on a closed cycle.
-- It says whether the files are the ones that were tested. They change when a target that moved is
-  taken in or left out.
-- The rehearsal has a thirteenth cycle, closed from its opening and given each other shape.
-
-##### docs: each cycle help is in short lists
-
-The help of `cycle` itself and of each of its commands but `squash`, which has it already.
-
-- A test holds the form: no paragraph and no item of a list is over four lines, and no line is over 75
-  columns.
-- The help of `cycle plan commit` said that `-s` is required. It has a default, and the help now names
-  it.
-
-##### docs: examples of the ways to run a cycle
-
-The docs show a one-off alone, and the recipes in `AGENTS.md` have placeholders for the rest. No
-example has more than one work rung.
-
-- The README has a section, **Cycle examples**, after **A first cycle**. The usual ways come first: a
-  cycle of three rungs, a small one landed as one commit, and one with a copy on origin. Then come
-  eight that are less usual, such as a `main` that moved, a conflict, and a dead end.
-- Each example was run as it is written, in a workspace of its own, and its output is what was
-  printed.
-- The help of `cycle` and of each of its commands links to the section.
-
-##### test: the rehearsal runs the README's examples
-
-The examples were run by hand, once. A later change to a command could make one of them wrong, and
-nothing would say so.
-
-- `scripts/cycle-examples.sh` reads the section out of the README and runs each example, four at a
-  time. It checks the output that the README shows, a command that has to be refused, and what the
-  example leaves.
-- The rehearsal runs it beside its own cycles, and fails when an example does.
-
-##### feat: cycle close takes and changes any shape (closing)
-
-The cycle's last commit: this record finished, the version, and the row in
-`notes/agent-files-size.md`. **feat: rung stop can set the edits aside** is now the first Todo.
-
-- The acceptance check passed, on the build of **test: the rehearsal runs the README's examples**:
-  - In test workspaces, 30 checks, for each change of shape, a `main` that moved, a conflict, a
-    landed cycle, and the cycle's own opening.
-  - A test holds the length of the paragraphs in the help.
-  - `validate full` and the rehearsal passed, the rehearsal with 210 checks, one of them the README's
-    eleven examples.
 
 # References
 
