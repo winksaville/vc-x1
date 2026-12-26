@@ -185,7 +185,9 @@ name in use, locally or on `origin`, and a cycle already in progress, `@` holdin
   the command is refused, and `--bookmark <NAME>` says which.
 - A pair with its OBM missing or out of place is refused, a missing one with the `vc-x1 bookmark
   create` that makes it.
-- Work is set aside mid-cycle as a jj commit with a bookmark of its own, and `jj new <CBM>` returns
+- A rung's edits are set aside mid-cycle by `vc-x1 rung stop --aside`, in a commit at the local
+  bookmark `<name>.aside.<rung's slug>`, and `vc-x1 rung next` brings them back.
+- Any other work is set aside as a jj commit with a bookmark of its own, and `jj new <CBM>` returns
   to the cycle. A commit made by hand above the CBM is not the cycle's until `vc-x1 bookmark move`
   puts the CBM on it.
 - A push of the CBM sends the OBM, and `vc-x1 bookmark rename` renames both. `vc-x1 bookmark

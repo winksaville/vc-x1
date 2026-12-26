@@ -109,6 +109,10 @@ Todo entry moved into this block.
 
 The README's example, and Unplanned work and Recipes in `AGENTS.md`.
 
+- The example has two commands in place of eight. A new one shows edits that conflict when they come
+  back, and how to let go of edits that nobody wants. The rehearsal runs both.
+- `jj.md` names the bookmark, and `rationale.md` says why the record stays in the work `@`.
+
 ##### feat: rung stop can set the edits aside (closing)
 
 Closing out the cycle.

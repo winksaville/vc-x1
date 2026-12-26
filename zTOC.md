@@ -6,8 +6,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 - 0 (done) [feat: rung stop can set the edits aside (opening)](TODO.md#feat-rung-stop-can-set-the-edits-aside-opening)
 - 1 (done) [feat: rung next brings back what stop set aside](TODO.md#feat-rung-next-brings-back-what-stop-set-aside)
-- 2 (current) [feat: a cycle says what is set aside](TODO.md#feat-a-cycle-says-what-is-set-aside)
-- [docs: the examples and rules use rung stop --aside](TODO.md#docs-the-examples-and-rules-use-rung-stop---aside)
+- 2 (done) [feat: a cycle says what is set aside](TODO.md#feat-a-cycle-says-what-is-set-aside)
+- 3 (current) [docs: the examples and rules use rung stop --aside](TODO.md#docs-the-examples-and-rules-use-rung-stop---aside)
 - [feat: rung stop can set the edits aside (closing)](TODO.md#feat-rung-stop-can-set-the-edits-aside-closing)
 
 ## The TOC

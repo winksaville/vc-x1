@@ -102,6 +102,11 @@ before() {
     "An urgent fix in the middle of a rung")
         printf '%s\n' "$one_rung" "vc-x1 rung next" "echo wip >hello.sh"
         ;;
+    "Edits set aside that conflict")
+        printf '%s\n' "$one_rung" "vc-x1 rung next" "echo wip >hello.sh" \
+            "vc-x1 rung stop --aside" 'insert "##### fix: one that cannot wait"' \
+            "vc-x1 rung next" "echo fixed >hello.sh" "vc-x1 rung commit --body It."
+        ;;
     "A better title for a rung or the cycle" | "A cycle that did not work out") echo "$one_rung" ;;
     "A fault found after the closing" | "Another shape for a closed cycle") echo "$closed" ;;
     "main moved before the Land") theirs theirs.txt ;;
@@ -119,7 +124,11 @@ after() {
     "An urgent fix in the middle of a rung")
         echo 'grep -q wip hello.sh'
         echo 'test -x hello.sh'
-        echo 'test -z "$(jj bookmark list wip-by-name)"'
+        echo 'test "$(jj bookmark list -T "name ++ \" \"")" = "feat-hello-greets feat-hello-greets.opening main "'
+        ;;
+    "Edits set aside that conflict")
+        echo 'test "$(sh hello.sh)" = "hi, all"'
+        echo 'test -z "$(jj log -r "conflicts()" --no-graph -T commit_id)"'
         ;;
     "A better title for a rung or the cycle") echo 'jj log -r feat-hello-is-polite' ;;
     "A fault found after the closing")
@@ -173,7 +182,7 @@ edits=0
 # insert <text>: put rung headings into the record.
 insert() {
     local at='^##### .*[(]closing[)]$'
-    case "$1" in *"can be run by its name"*) at='^##### feat: hello greets by name$' ;; esac
+    case "$1" in *"can be run by its name"* | *"cannot wait"*) at='^##### feat: hello greets by name$' ;; esac
     TEXT=$1 awk -v at="$at" '
         /^#### Rungs$/ { rungs = 1 }
         rungs && !put && $0 ~ at { print ENVIRON["TEXT"] "\n"; put = 1 }
