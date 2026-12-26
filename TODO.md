@@ -166,6 +166,12 @@ Each command's help and README section was compared with the code that decides w
 Five commands have no section, and the subcommands of `cycle`, `rung`, `bookmark`, and others have
 only a bullet or nothing. Write a sentence or two for each one.
 
+- `list`, `show`, `desc`, `chid`, and `version` have a new section each, with examples that were run.
+- A subcommand that had a bullet or a paragraph has that text under its own heading, and its examples
+  with it. Little of it is new.
+- The subcommands of `cycle` and `rung` are in the order that a cycle runs them, and not in the
+  alphabetical order of `--help`.
+
 ##### test: the README lists every command
 
 Nothing fails when a new command is left out of the README. Add a test that compares the commands

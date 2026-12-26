@@ -14,13 +14,23 @@
   - [Updating other repos](#updating-other-repos)
 - [Commands](#commands)
   - [agent-files](#agent-files)
+    - [agent-files version](#agent-files-version)
+    - [agent-files diff](#agent-files-diff)
+    - [agent-files copy](#agent-files-copy)
+    - [agent-files size](#agent-files-size)
   - [agent-session](#agent-session)
   - [bookmark](#bookmark)
+    - [bookmark list](#bookmark-list)
+    - [bookmark create](#bookmark-create)
+    - [bookmark move](#bookmark-move)
+    - [bookmark rename](#bookmark-rename)
+    - [bookmark delete](#bookmark-delete)
   - [check](#check)
     - [check agent](#check-agent)
     - [check desc](#check-desc)
     - [check markdown](#check-markdown)
     - [check todo](#check-todo)
+  - [chid](#chid)
   - [clone](#clone)
   - [config](#config)
     - [config check](#config-check)
@@ -29,12 +39,24 @@
     - [config merge](#config-merge)
     - [config show](#config-show)
   - [cycle](#cycle)
+    - [cycle plan](#cycle-plan)
+    - [cycle plan start](#cycle-plan-start)
+    - [cycle plan commit](#cycle-plan-commit)
+    - [cycle ladder](#cycle-ladder)
+    - [cycle status](#cycle-status)
+    - [cycle close](#cycle-close)
+    - [cycle squash](#cycle-squash)
+    - [cycle land](#cycle-land)
+    - [cycle ff](#cycle-ff)
+    - [cycle push](#cycle-push)
+  - [desc](#desc)
   - [fix-desc](#fix-desc)
   - [fix-todo](#fix-todo)
   - [init](#init)
     - [The config init writes](#the-config-init-writes)
     - [The file set](#the-file-set)
     - [A directory a Claude Code session was started in](#a-directory-a-claude-code-session-was-started-in)
+  - [list](#list)
   - [lookup](#lookup)
   - [merge](#merge)
   - [push](#push)
@@ -43,13 +65,24 @@
     - [repo move](#repo-move)
     - [repo rename](#repo-rename)
   - [rung](#rung)
+    - [rung next](#rung-next)
+    - [rung stop](#rung-stop)
+    - [rung commit](#rung-commit)
+    - [rung link](#rung-link)
+    - [rung squash](#rung-squash)
+    - [rung describe](#rung-describe)
+  - [show](#show)
   - [squash](#squash)
   - [squash-push](#squash-push)
   - [status](#status)
   - [symlink](#symlink)
   - [sync](#sync)
   - [trailers](#trailers)
+    - [trailers update](#trailers-update)
+  - [version](#version)
   - [xtask](#xtask)
+    - [xtask diff](#xtask-diff)
+    - [xtask copy](#xtask-copy)
     - [Your own validation lists](#your-own-validation-lists)
   - [Retired: the task commands](#retired-the-task-commands)
 - [Common to all commands](#common-to-all-commands)
@@ -711,9 +744,13 @@ depth, and the optional ones with `-c`, each read at its own path on both sides.
 project's own and never compared or copied. A first side with no manifest is the built-in set above,
 and one whose manifest does not parse is an error. Each says which list it read.
 
+#### agent-files version
+
 `agent-files version` prints the set version, the name of the `agent-data/agent-files-vX.Y.Z`
 file with its prefix removed, bare, one per line when a bump left several, and fails outside a
 workspace or in one without the file.
+
+#### agent-files diff
 
 `agent-files diff A B` compares two copies of the set, one line per file, names only: `same`,
 `differs`, `only in A`, or `only in B`, then `N of M differ`. It answers whether a re-sync is a
@@ -725,6 +762,25 @@ Both directories are required, `.` naming the one you are in, so a run reads the
 anywhere. A missing or non-directory operand is an error. Until 0.87.7 each had a default, from the
 config's `agent-files.diff.dir` and this workspace, and one operand left the other to its default.
 
+```
+vc-x1 agent-files diff ../iiac-perf .              # a peer's copy against this workspace
+vc-x1 agent-files diff ../iiac-perf . -c           # custom.md too
+vc-x1 agent-files diff ../iiac-perf ../zc-ring-x1  # two peers, from anywhere
+```
+
+```
+agent-files diff: ../iiac-perf against .
+agent-files diff: the set by ../iiac-perf/file-set.toml
+AGENTS.md                       differs
+agent-data/agent-files-v0.1.0   only in .
+agent-data/code.md              same
+agent-data/notes.md             differs
+custom.md                       project layer, not compared (-c compares it)
+3 of 4 differ
+```
+
+#### agent-files copy
+
 `agent-files copy SRC DST` makes the set in `DST` a byte copy of the one in `SRC`: it copies what
 differs or exists only in `SRC`, deletes a file of the set that exists only in `DST`, never touches
 `TODO.md`, and copies `custom.md` only with `-c`/`--custom`. Both directories are required, as
@@ -733,6 +789,23 @@ prints its source and destination and each step first, refuses a `DST` whose jj 
 changes a set file, so the copy's changes are the only ones there, and leaves the result in `@`:
 `jj diff` there is the review, and the commit is yours to make. A `DST` outside any jj repo gets no
 guard, and the run says so.
+
+```
+vc-x1 agent-files copy ../iiac-perf .              # re-sync this workspace from a peer
+vc-x1 agent-files copy ../iiac-perf . -c           # take a peer's set, custom.md included
+vc-x1 agent-files copy . ../iiac-perf              # send this workspace's set to a peer
+```
+
+```
+agent-files copy: from ../iiac-perf into .
+agent-files copy: the set by ../iiac-perf/file-set.toml
+copy   AGENTS.md
+copy   agent-data/notes.md
+delete agent-data/agent-files-v0.1.0
+3 step(s) applied, left in @ for review
+```
+
+#### agent-files size
 
 `agent-files size [--dir DIR]` counts the set's markdown, `AGENTS.md` and `agent-data/*.md`, one
 line per file and a total. `custom.md` is left out, being one workspace's own. The version marker
@@ -754,23 +827,8 @@ with no table gets one at its end. The `## Counts` table above is left alone, si
 prose.
 
 ```
-vc-x1 agent-files diff ../iiac-perf .              # a peer's copy against this workspace
-vc-x1 agent-files diff ../iiac-perf . -c           # custom.md too
-vc-x1 agent-files diff ../iiac-perf ../zc-ring-x1  # two peers, from anywhere
-vc-x1 agent-files copy ../iiac-perf .              # re-sync this workspace from a peer
-vc-x1 agent-files copy ../iiac-perf . -c           # take a peer's set, custom.md included
-vc-x1 agent-files copy . ../iiac-perf              # send this workspace's set to a peer
 vc-x1 agent-files size                             # the count, and the slide it would make
 vc-x1 agent-files size --no-dry-run                # slide the table
-```
-
-```
-agent-files copy: from ../iiac-perf into .
-agent-files copy: the set by ../iiac-perf/file-set.toml
-copy   AGENTS.md
-copy   agent-data/notes.md
-delete agent-data/agent-files-v0.1.0
-3 step(s) applied, left in @ for review
 ```
 
 ```
@@ -784,17 +842,6 @@ total                        682      688
 3 files, 688 lines
 /home/me/proj/notes/agent-files-size.md: column v0.2.6 in, column v0.2.3 out
 re-run with --no-dry-run to add column v0.2.6
-```
-
-```
-agent-files diff: ../iiac-perf against .
-agent-files diff: the set by ../iiac-perf/file-set.toml
-AGENTS.md                       differs
-agent-data/agent-files-v0.1.0   only in .
-agent-data/code.md              same
-agent-data/notes.md             differs
-custom.md                       project layer, not compared (-c compares it)
-3 of 4 differ
 ```
 
 ### agent-session
@@ -922,51 +969,79 @@ and `delete`. `list` only reads, and shows both repos by default. For the others
   acts in either side of a dual workspace or in any jj repo, and careful use is yours.
 - Each is local, and only `--push`, on `rename` and `delete`, reaches `origin`.
 
+`bookmarks` is taken for `bookmark`, so `vc-x1 bookmarks list` is the same command.
+
+`move` and `rename` in the agent repo, `-s a` or `-s b`, take `--yes`, since the agent repo's `main`
+is otherwise set by the commands that commit there. With `-s b` each verb acts in both repos, the
+same name in each and the target resolved in each, and all but `delete` check every repo before any
+changes.
+
+#### bookmark list
+
+`list [PATTERN]` shows each bookmark's state against `origin`, so what a push of it would do, and
+what it is to a cycle. `--help` says what each word means. `--all` adds the bookmarks that are on
+`origin` alone.
+
 ```bash
 vc-x1 bookmark list                           # each bookmark, in both repos
 vc-x1 bookmark list 'feat-*' -s w             # the work repo's that match
+```
+
+#### bookmark create
+
+`create NAME [REV]` makes a new local bookmark at REV, `@` by default, as `jj bookmark create` does,
+and also one deleted locally that `origin` still tracks, which `jj bookmark create` refuses. A name
+in use is refused, `move` being for that. Nothing is pushed.
+
+```bash
 vc-x1 bookmark create feature                 # a new bookmark at @
 vc-x1 bookmark create feature @-              # at @-, a revset of exactly one commit
+```
+
+#### bookmark move
+
+`move NAME TARGET` points an existing local bookmark at one commit,
+`jj bookmark set NAME -r TARGET`, the repositioning a bookmark needs before it is pushed, since
+`push` sends a bookmark from the commit it is on, unless `-b NAME=REV` puts it on one first. The
+target is a revset of exactly one commit, a bookmark or a rev. A move backward or sideways, leaving
+commits off the bookmark's line, is refused unless `--allow-backwards`, as `jj` refuses it, and a
+bookmark already at the target is left as it is. Nothing is pushed.
+
+```bash
 vc-x1 bookmark move feature @-                # forward to the last commit
 vc-x1 bookmark move main feature              # main to where feature is
 vc-x1 bookmark move feature X --allow-backwards   # off its line
 vc-x1 bookmark move main @- -s b --yes        # main in both repos
 vc-x1 bookmark move main @- -s p -R ../other  # any repo, unchecked
+```
+
+#### bookmark rename
+
+`rename OLD NEW` gives a local bookmark a new name at the commit it is at, as `jj bookmark rename`
+does, OLD missing or NEW in use refused. A published OLD stays on `origin` under its old name, and
+is said so, unless `--push`, which pushes NEW and then deletes OLD there, a publish taking its own
+approval. A cycle's `OLD.opening` is renamed with it.
+
+```bash
 vc-x1 bookmark rename old new                 # locally, a published old left on origin
 vc-x1 bookmark rename old new --push          # and on origin, new pushed and old deleted there
+```
+
+#### bookmark delete
+
+`delete NAME` deletes one bookmark locally, as `jj bookmark delete` does, a published one staying on
+`origin`, and said so. `--push` deletes it on `origin` too, the disposal a cycle's bookmark gets at
+Land: the remote goes first, so a failed push leaves the local bookmark, and a side already gone is
+no error, so a rerun finishes the job, and a bookmark whose local is gone has its remote deleted
+alone. The commits stay, and the line it ends with names the command that recreates it,
+`bookmark create NAME COMMIT -s p -R REPO`, which makes it although `origin` still tracks it, where
+`jj bookmark create` refuses.
+
+```bash
 vc-x1 bookmark delete feat-a-cycle            # locally, a published one left on origin
 vc-x1 bookmark delete feat-a-cycle --push     # and on origin
 vc-x1 bookmark delete old -s p -R ../other --dry-run  # print, delete nothing
 ```
-
-- `bookmarks` is taken for `bookmark`, so `vc-x1 bookmarks list` is the same command.
-- `list [PATTERN]` shows each bookmark's state against `origin`, so what a push of it would do, and
-  what it is to a cycle. `--help` says what each word means. `--all` adds the bookmarks that are
-  on `origin` alone.
-- `create NAME [REV]` makes a new local bookmark at REV, `@` by default, as `jj bookmark create`
-  does, and also one deleted locally that `origin` still tracks, which `jj bookmark create` refuses.
-  A name in use is refused, `move` being for that. Nothing is pushed.
-- `move NAME TARGET` points an existing local bookmark at one commit,
-  `jj bookmark set NAME -r TARGET`, the repositioning a bookmark needs before it is pushed, since
-  `push` sends a bookmark from the commit it is on, unless `-b NAME=REV` puts it on one first. The
-  target is a revset of exactly one commit, a bookmark or a rev. A move backward or sideways,
-  leaving commits off the bookmark's line, is refused unless `--allow-backwards`, as `jj` refuses
-  it, and a bookmark already at the target is left as it is. Nothing is pushed.
-- `rename OLD NEW` gives a local bookmark a new name at the commit it is at, as `jj bookmark rename`
-  does, OLD missing or NEW in use refused. A published OLD stays on `origin` under its old name, and
-  is said so, unless `--push`, which pushes NEW and then deletes OLD there, a publish taking its own
-  approval. A cycle's `OLD.opening` is renamed with it.
-- `delete NAME` deletes one bookmark locally, as `jj bookmark delete` does, a published one staying
-  on `origin`, and said so. `--push` deletes it on `origin` too, the disposal a cycle's bookmark gets
-  at Land: the remote goes first, so a failed push leaves the local bookmark, and a side already
-  gone is no error, so a rerun finishes the job, and a bookmark whose local is gone has its remote
-  deleted alone. The commits stay, and the line it ends with names the command that recreates it,
-  `bookmark create NAME COMMIT -s p -R REPO`, which makes it although `origin` still tracks it,
-  where `jj bookmark create` refuses.
-- `move` and `rename` in the agent repo, `-s a` or `-s b`, take `--yes`, since the agent repo's
-  `main` is otherwise set by the commands that commit there. With `-s b` each verb acts in both
-  repos, the same name in each and the target resolved in each, and all but `delete` check every
-  repo before any changes.
 
 ### check
 
@@ -1124,6 +1199,16 @@ vc-x1 check todo --file path/to/todo.md
 
 Each flagged entry prints its corrected first line and a `[line: ...]` tag: the entry's line number
 and what is off (`was N`, `indent A -> B`). Use `fix-todo` to apply the fixes.
+
+### chid
+
+Print a commit's change id and nothing else, one a line, for a script. The commit is `@` unless `-r`
+says which ([Revision and count](#revision-and-count)).
+
+```
+vc-x1 chid                      # the work @'s
+vc-x1 chid -r @- -s both -L     # the last commit's in each repo, no labels
+```
 
 ### clone
 
@@ -1480,25 +1565,70 @@ vc-x1 config show -s all -o tmp/all/
 `vc-x1 cycle` runs a cycle's stages, and [`vc-x1 rung`](#rung) the acts of each rung between them.
 [Cycle examples](#cycle-examples) shows them in use, the order they run in is a recipe in
 [AGENTS.md > Recipes](AGENTS.md#recipes), and how a change is made here is
-[CONTRIBUTING.md](CONTRIBUTING.md#how-a-change-is-made). Each stage is defined by its `--help`:
-
-- `vc-x1 cycle plan start` and `vc-x1 cycle plan commit`: the cycle's two bookmarks and the record,
-  then the plan committed, the opening. `plan start --title "..." [--body "..."]` also describes the
-  work `@`, so `jj st` shows the cycle before its first commit, and the agent `@` gets a copy. With
-  no `--title` your editor asks for both, the first `## Todo` entry's title offered. The bookmarks
-  bound the cycle's commits ([A cycle's commits](notes/revsets.md#a-cycles-commits)).
-- `vc-x1 cycle ladder`: the ladder in `zTOC.md`, made from the rung headings.
-- `vc-x1 cycle status`: where the cycle stands, what is set aside, and what is next.
-- `vc-x1 cycle close`: the end, its shape said here: `close main` a trapezoid from `main`, `close`
-  one from the cycle's opening, `--linear` no merge, or `--squash` one commit. Run again before the
-  Land, it changes the shape, and `close main` takes in a `main` that moved.
-- `vc-x1 cycle squash`: `close --squash` as a stage of its own. With no `--body` and no
-  `--default-body` either one opens your editor on the rungs' bodies.
-- `vc-x1 cycle land` and `vc-x1 cycle ff`: the Land, and its fast-forward alone.
-- `vc-x1 cycle push`: publish what the cycle's state calls for.
+[CONTRIBUTING.md](CONTRIBUTING.md#how-a-change-is-made). Each stage is defined by its `--help`.
 
 A later stage chains as a flag, so `vc-x1 cycle close main -s b --land --push` closes, lands, and
 publishes in one invocation.
+
+#### cycle plan
+
+Plan a cycle, in two steps: `plan start` makes its bookmarks and its record, and `plan commit`
+commits the plan once it is written.
+
+#### cycle plan start
+
+Make the cycle's two bookmarks and its record. `--title "..." [--body "..."]` also describes the
+work `@`, so `jj st` shows the cycle before its first commit, and the agent `@` gets a copy. With no
+`--title` your editor asks for both, the first `## Todo` entry's title offered. The bookmarks bound
+the cycle's commits ([A cycle's commits](notes/revsets.md#a-cycles-commits)).
+
+#### cycle plan commit
+
+Commit the plan, which is the cycle's opening.
+
+#### cycle ladder
+
+Make the ladder in `zTOC.md` from the rung headings in `TODO.md`. Every commit of a cycle does it
+too, so run it to see the ladder while you plan.
+
+#### cycle status
+
+Say where the cycle stands, what is set aside, and what is next. It changes nothing.
+
+#### cycle close
+
+End the cycle. Its shape is said here: `close main` makes a trapezoid from `main`, `close` one from
+the cycle's opening, `--linear` no merge, and `--squash` one commit. Run again before the Land, it
+changes the shape, and `close main` takes in a `main` that moved.
+
+#### cycle squash
+
+Make the cycle one commit, as `close --squash` does. With no `--body` and no `--default-body` either
+one opens your editor on the rungs' bodies.
+
+#### cycle land
+
+Land the closed cycle on a target: the target moves forward to the cycle's last commit, and the
+cycle's bookmarks are deleted. `--push` publishes the target.
+
+#### cycle ff
+
+Move the target forward and delete the cycle's bookmarks here, one step of `cycle land`. It makes no
+commit and pushes nothing.
+
+#### cycle push
+
+Publish what the cycle's state calls for: a draft's bookmarks, or the target after a Land made here.
+
+### desc
+
+Print a commit's ids, bookmarks, and title on one line, and its body under it, trailers included.
+The commit is `@` unless `-r` says which ([Revision and count](#revision-and-count)).
+
+```
+vc-x1 desc -r @-                # the last commit
+vc-x1 desc -r '::@' -n 3        # the newest three
+```
 
 ### fix-desc
 
@@ -1775,6 +1905,18 @@ grows the target into a dual workspace:
 `--adopt` is refused with `-s por`, and on a target that does not exist.
 
 Requires `gh` (authenticated) and `jj` to be installed (`gh` only when a repo is made on GitHub).
+
+### list
+
+List commits, one a line, the newest first: a symbol, the change id, its partner's change id in the
+other repo, the bookmarks, and the title. What the symbols and marks mean, and what `-r` takes, is
+in [Revision and count](#revision-and-count).
+
+```
+vc-x1 list -n 5                 # @ and 4 ancestors
+vc-x1 list -r 'main..@'         # what main does not have
+vc-x1 list -n 5 -s both         # the same count from each repo
+```
 
 ### lookup
 
@@ -2123,29 +2265,56 @@ vc-x1 repo rename ~/tmp/my-test --remote my-test.work
 ### rung
 
 `vc-x1 rung` runs a rung's acts, beside [`vc-x1 cycle`](#cycle)'s stages, each defined by its
-`--help`:
-
-- `vc-x1 rung next`: start the next rung, marked `(current)`, its title put on the work `@`, `--ver`
-  bumping the version first.
-- `vc-x1 rung stop`: leave it, the marker cleared and the edits kept, or with `--aside` moved into a
-  commit of their own, which `rung next` brings back when it starts that rung again.
-- `vc-x1 rung commit`: its review commit, the rung kept `(current)`. It also makes every commit
-  outside a cycle.
-- `vc-x1 rung link`: link work and agent commits made already to each other and to no other,
-  their text kept.
-- `vc-x1 rung squash`: a review's fix folded into the review commit, the closing's included.
-- `vc-x1 rung describe`: change any rung's title or body: its heading, every reference to it, and
-  both commits of its pair. With `-r` it changes the text of any commit made already, in either
-  repo, in a cycle or not. A commit of a cycle that is not in progress keeps its title. It also
-  renames the cycle. With neither `--title` nor `--body` it opens your editor on both, the one
-  `jj desc` opens. A rung that is still the work `@` has its text there, and its commit uses it when
-  no `--body` is given.
+`--help`.
 
 A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit,
 so the build tested names it: a `cargo xtask` build's version carries `@-`'s commit id, which each
 squash rewrites, and `cargo xtask install` refuses a build made with edits in `@` unless `--dirty`
 asks for it. How a review iterates, each fix read as its diff before `rung squash` folds it in, is
 the agent-files' [per-rung flow](AGENTS.md#the-per-rung-flow).
+
+#### rung next
+
+Start the next rung: it is marked `(current)`, and its title is put on the work `@`. `--ver` bumps
+the version first.
+
+#### rung stop
+
+Leave the rung. Its marker is cleared and its edits are kept, or with `--aside` moved into a commit
+of their own, which `rung next` brings back when it starts that rung again.
+
+#### rung commit
+
+Make the rung's review commit, the rung kept `(current)`. It also makes every commit outside a
+cycle.
+
+#### rung link
+
+Link work and agent commits made already to each other and to no other. Their text is kept.
+
+#### rung squash
+
+Fold a review's fix into the rung's review commit, or into the closing.
+
+#### rung describe
+
+Change any rung's title or body: its heading, every reference to it, and both commits of its pair.
+With `-r` it changes the text of any commit made already, in either repo, in a cycle or not. A
+commit of a cycle that is not in progress keeps its title. It also renames the cycle. With neither
+`--title` nor `--body` it opens your editor on both, the one `jj desc` opens. A rung that is still
+the work `@` has its text there, and its commit uses it when no `--body` is given.
+
+### show
+
+Print a commit in full: its author, ids, parents, children, bookmarks, and description, and the
+files it changed. The commit is `@` unless `-r` says which ([Revision and
+count](#revision-and-count)). `-f` says how many files to name, 50 by default, and `0` or `all`.
+
+```
+vc-x1 show -r @-                # the last commit
+vc-x1 show -r @- -s both        # the last commit of each repo
+vc-x1 show -r @- -f all         # every file it changed
+```
 
 ### squash
 
@@ -2584,9 +2753,13 @@ untracked bookmarks and edge configs where auto-advance is disabled.
 
 ### trailers
 
+Work on the trailers of commits made already. `update` is its one verb so far.
+
+#### trailers update
+
 Rewrite a range of work commits' trailers to what is stamped today ([Cross-repo
 Linking](#cross-repo-linking-with-git-trailers)), only their descriptions changing, each tree
-checked unchanged. `update` is its one verb so far. It is how a cycle or a test repo moves to a new
+checked unchanged. It is how a cycle or a test repo moves to a new
 protocol. A Land does not run it.
 
 ```bash
@@ -2605,15 +2778,36 @@ required and taken as written, since no base is assumed. A commit in jj's `immut
 `main@origin` among them, is refused without `--ignore-immutable`, as jj refuses it, and a mutable
 one, a cycle's bookmark pushed for a backup among them, is rewritten.
 
+### version
+
+Print every version that describes this run: vc-x1's and the commit it was built from, the
+workspace's agent-files set, the linked jj-lib, and the installed `jj`. It answers when the two jj
+versions differ, and says why the other commands refuse ([jj version gate](#jj-version-gate)).
+`vc-x1 -V` prints one line, vc-x1's version and the set's.
+
+```
+vc-x1 version
+```
+
 ### xtask
 
-`vc-x1 xtask copy` puts a project's `xtask/`, its `cargo xtask` tasks, into a Rust workspace or
-brings it up to date, as `agent-files copy` does the set, and `xtask diff` names what a copy would
-change, exiting non-zero when that is anything. The source is `--from DIR`, a directory holding
-`xtask/`, else `[xtask] dir`, and the target `--to DIR`, else this workspace.
+Put a project's `xtask/`, its `cargo xtask` tasks, into a Rust workspace, or bring it up to date.
+The source is `--from DIR`, a directory holding `xtask/`, else `[xtask] dir`, and the target
+`--to DIR`, else this workspace.
+
+#### xtask diff
+
+Name what a copy would change. It exits non-zero when that is anything.
 
 ```bash
 vc-x1 xtask diff --from ../vc-x1           # what a copy would change here
+```
+
+#### xtask copy
+
+Make the copy, as `agent-files copy` does the set.
+
+```bash
 vc-x1 xtask copy --from ../vc-x1 --dry-run # the plan, nothing written
 vc-x1 xtask copy --from ../vc-x1           # copy, wire, and leave it in @
 ```
