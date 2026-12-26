@@ -25,7 +25,120 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### feat: cycle close takes and changes any shape
+
+#### Problem
+
+- A trapezoid's first parent is the target, so `cycle close` has to be told a target, and refuses to
+  run without one. The user may not have picked it yet.
+- A closed cycle keeps the shape it was closed with. Only `cycle close --squash` changes it, and it
+  refuses when the target has moved. To pick another shape, or to take in a `main` that moved, the
+  user has to abandon the closing by hand and close again.
+- `cycle close <name>.opening` gives a wrong message. It takes the cycle's own opening for a target
+  that has the cycle already, and says to move the opening to where it is.
+- The help of `cycle plan start`, `plan commit`, `land`, `ff`, `push`, `ladder`, and `close` is in
+  long paragraphs. A user looks for one fact and has to read it all.
+- A long script of the agent's prints nothing that says how far it is. The user saw a closed cycle
+  and no Land, and could not tell that the release tests were still running.
+
+#### Solution
+
+- The shapes are one short list, and the user picks one:
+
+  | Command | Shape | The closing's parents |
+  |---|---|---|
+  | `cycle close main` | a trapezoid from `main`, as now | `main`, and the last rung |
+  | `cycle close` | a trapezoid from the opening, new | the opening, and the last rung |
+  | `cycle close --linear` | no merge, as now | the last rung |
+  | `cycle close --squash` | one commit, as now | the opening's own |
+
+- `cycle close`, run again on a closed cycle, gives it the shape that is named. It works until the
+  cycle lands.
+  - The closing keeps its text and its change id, so the agent commit's link still holds.
+  - `cycle close main` takes in a `main` that moved, and another shape leaves its work out. When the
+    files are then not the ones that were tested, the command says to validate again.
+- The last line of `cycle close` names the shape it made, so a forgotten `main` is seen.
+- Each help says what the command does in a sentence, then gives examples and short lists, as the
+  help of `cycle squash` does.
+- A rule in `AGENTS.md > Working practices` has a long script print a numbered line before each
+  step.
+
+#### Acceptance check
+
+- By hand in a test workspace:
+  - A cycle with a rung is closed in each of the three ladder shapes, then changed to each of the
+    others, and then squashed. After each, the parents are those of the table, the text and the
+    change id of the closing are the same, and `check desc` finds no lost link.
+  - `main` moves after the close. `cycle land main` refuses and names `cycle close main`, which
+    takes in the new work, and then the Land works.
+  - A `main` that conflicts is refused, and both repos are as they were.
+  - A landed cycle is refused, and so is `cycle close <name>.opening`, with a message that is right.
+- The help of each `cycle` command has no paragraph longer than four lines.
+- `cargo xtask validate full` and `cargo xtask rehearse` pass, and the rehearsal has a cycle that is
+  closed without a target and changes its shape.
+
+#### Deliberation
+
+- The cycle is two Todos and the progress rule, by the user's word. The help comes last, since the
+  rungs before it change what the help of `cycle close` has to say.
+- The recipes keep `cycle close main`. With the opening as the first parent, `git log --first-parent
+  main` shows two commits for each cycle, and `git revert -m 1` of the closing leaves the opening's
+  plan and version. The bare form is for when no target is picked.
+- A bare close does not make a `main` that moved go away. The Land still refuses, and the way on is
+  `cycle close main`, validate, and land.
+- `--squash` is one-way, since the rungs are folded away. A cycle that is one commit is refused
+  another shape.
+- What is refused, the user then deciding:
+  - A new shape whose merge conflicts. Nothing is changed.
+  - A cycle with no rungs closed without a target, since both parents would be the opening.
+  - A change that would drop a head that `--join` joined, unless `--join` names it again.
+  - `--title`, `--body`, and `--dead-end` on a closed cycle, whose text `rung describe` changes.
+- A closing pushed as a draft is changed too, and the next `cycle push` asks about the forced push.
+- `AGENTS.md` and `jj.md` say that a bare close is refused, so the rungs that change this edit them.
+  They go to the other projects with v0.3.4, the next Todo.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: cycle close takes and changes any shape (opening)
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+two Todo entries moved into this block.
+
+##### docs(agent-files): a script says its progress
+
+A rule beside **Long output** in `AGENTS.md > Working practices`, its line in the index, and its why
+in `rationale.md`. A script of more than two steps, or one that runs longer than 30 seconds:
+
+- prints `2/7 18:21 validate dev, about 1 min` before each step, and `FAILED at 2/7` when one fails
+- marks the step that cannot be undone, as `LAND` for a push of `main`
+- keeps the output of its commands in a log, and shows it only for a failure
+- writes the numbered lines to `tmp/progress.log` too, since a script that runs in the background
+  shows the user nothing, and `tail -F` follows that file
+
+##### fix: a cycle's opening is no target of its close
+
+`refuse_reached` in `src/cycle/marks.rs` sees that the target named is the cycle's own bookmark, and
+says so.
+
+##### feat: a bare cycle close needs no target
+
+`cycle close` with no TARGET makes the opening the first parent. `--land` then has to name its
+target, as it does for `--linear`.
+
+##### feat: a closed cycle can change its shape
+
+`cycle close` on a closed cycle gives the closing new parents. The refusal of `cycle land` names it
+in place of `jj abandon`, and so does that of `cycle close --squash` when the target moved.
+
+##### docs: each cycle help is in short lists
+
+The help of `cycle` itself and of each of its commands but `squash`, which has it already.
+
+##### feat: cycle close takes and changes any shape (closing)
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -88,41 +201,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 `###` heading, so a citation is a link to its anchor. Long-tail entries live in
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
-
-### docs: each cycle help is in short lists
-
-The help of `cycle plan start`, `cycle land`, `cycle ff`, and `cycle push` is one long paragraph
-each, and that of `cycle close` and `cycle ladder` is mostly so. A user looks for one fact and has
-to read it all.
-
-- Each is written as that of `cycle squash` is: what it does in a sentence, examples, and then short
-  lists, what is refused among them.
-
-### feat: cycle close takes any shape and can change it
-
-A trapezoid's first parent is the target, so `cycle close` has to be told a target, and a target
-that moves afterwards stops `cycle close --squash`. The opening as the first parent needs no target.
-The user picks the shape, and can pick another until the cycle lands.
-
-- The three ladder shapes are one closing commit with different parents:
-  - `cycle close`: the opening and the last rung.
-  - `cycle close main`: `main` and the last rung, as now.
-  - `cycle close --linear`: the last rung alone, as now.
-- `cycle close` run again on a closed cycle changes the shape.
-  - The closing keeps its text and its change id, so the agent commit's link still holds.
-  - Not pushed, it is changed at once. Pushed as a draft, it is changed, and the next `cycle push`
-    asks about the forced push. Landed, it is refused.
-  - `--squash` is one-way, since the rungs are folded away.
-  - When `main` has moved, `cycle close main` takes in its new work and another shape leaves it out.
-    The tree is then not the one that was tested, so the command says to validate again.
-- A cycle with no rungs cannot have the opening as first parent, since both parents would be the
-  opening.
-- To weigh: with the opening as first parent, `git log --first-parent main` shows each opening as
-  well as each closing, and `git revert -m 1` of the closing leaves the opening's plan and version.
-- A wrong message: `cycle close <name>.opening` says that the opening is on a commit that
-  `<name>.opening` "holds already", and to move it to where it is. `refuse_reached` in
-  `src/cycle/marks.rs` takes the opening for a target that has the cycle already. It should say that
-  a cycle's own opening is not a target.
 
 ### chore(agent-files): propose v0.3.4
 
@@ -5197,88 +5275,6 @@ its own directory) are separate traversals over the same three values today, and
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### fix: rung headings, hints, and bold codes
-
-#### Problem
-
-Three small faults, each a Todo of its own:
-
-- A rung's heading typed with four `#` ends the list of rungs, so that rung and the closing leave the
-  ladder. `cycle ladder` says that nothing is wrong, and the last rung left is taken for the closing.
-  It happened in t1.
-- `vc-x1-dev show` misquotes a commit: a description that says `vc-x1 show` in backquotes is printed
-  as `vc-x1-dev show`. The logger puts the name of the program that runs into every backquoted
-  `vc-x1` command, and it cannot tell a hint from text that is quoted.
-- `vc-x1 list` and `vc-x1 desc` print the commit of `@` in bold, and the codes for it go into a pipe
-  or a file too, where a script reads them as text.
-
-#### Solution
-
-- Every command that reads the rungs refuses a record whose list of rungs has ended too early, and
-  names the line that ended it: "line 40 has four `#`, and a rung has five".
-- The logger prints what it is given. A message that gives a hint names the program itself, by `VC`,
-  so that `` `{VC} push` `` in the source is `vc-x1-dev push` under `vc-x1-dev`. A test fails on a hint
-  that is spelled out by hand.
-- No command prints bold. `list` marks the commit of `@` with `@` already, and `desc` gets the `@` that
-  `show` has. The line between two repos has its `===`.
-
-#### Acceptance check
-
-- By hand in a test workspace:
-  - With four `#` on a rung's heading, and with four on the closing's, `cycle ladder`, `rung next`,
-    and `cycle status` name the line. With five they work.
-  - `vc-x1-dev show` prints a description that has a backquoted `vc-x1` command as it is stored, and
-    a hint of `vc-x1-dev` names `vc-x1-dev`.
-  - `list`, `desc`, and `show` of both repos have no escape code in them.
-- `cargo xtask validate full` and `cargo xtask rehearse` pass.
-
-#### Deliberation
-
-- The three are one cycle by the user's word.
-- The Todo had a function, `cmd("push -s b")`, to build a hint. `VC` does the same with less to write,
-  since most hints are in the middle of a formatted message with values of their own. As with the
-  function, the code that writes the message decides that it is a hint.
-- The text of a help, and of a file that vc-x1 writes, spells `vc-x1` out. The logger never changed
-  those that clap prints, and a file is read later under any name.
-- Bold could stay on a terminal alone, as other programs do it. Nothing explained it, and each place
-  that has it has a mark already.
-- This cycle is local, by the user's word. Nothing is pushed until the Land, and it is not closed
-  until the user says so.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### fix: rung headings, hints, and bold codes (opening)
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### fix: a rung heading with four # is caught
-
-The list of rungs ends at the next heading of its level or above. A heading that ends it is refused
-when a rung's heading comes after it, or when it is itself titled as a commit is. The second finds
-the closing's own heading with four `#`, which has nothing after it.
-
-##### refactor: the logger prints what it is given
-
-`named` and `rename_commands` go from `src/logging.rs`, and each message that gives a hint has `VC`
-in place of the name. The wrapping of long messages stays, since it changes the layout and not the
-words.
-
-##### fix: list and desc print no bold codes
-
-`bold` and `bold_first_line` go from `src/common.rs`, with the three places that used them.
-
-##### fix: rung headings, hints, and bold codes (closing)
-
-The cycle's last commit: this record finished, the version, and one long comment line in
-`src/list.rs` wrapped.
-
-- The acceptance check passed, on the build of **fix: list and desc print no bold codes**:
-  - In a test workspace, 18 checks, for the headings, the hints and the quoted text, and the codes.
-  - `validate full` and the rehearsal passed, the rehearsal with 194 checks.
 
 # References
 
