@@ -990,7 +990,7 @@ fn local_remotes_dir(
     }
     let path = config::config_path()
         .map(|p| p.display().to_string())
-        .unwrap_or_else(|_| "~/.config/vc-x1/config.toml".to_string()); // OK: the path is only shown
+        .unwrap_or_else(|_| "~/.config/vc/config.toml".to_string()); // OK: the path is only shown
     Err(format!(
         "--local-remotes names no directory\n  give one, `--local-remotes <DIR>`,\n  or set \
          the default in {path}:\n\n  [default]\n  local-remotes = \"~/local-remotes\""

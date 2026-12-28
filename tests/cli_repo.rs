@@ -491,7 +491,7 @@ fn the_origins_are_in_the_directory_or_refused() {
     assert!(out.contains("is not in"), "{out}");
     all_there(&ws);
 
-    let cfg = fx.home.join(".config").join("vc-x1");
+    let cfg = fx.home.join(".config").join("vc");
     std::fs::create_dir_all(&cfg).expect("the user config's directory");
     std::fs::write(
         cfg.join("config.toml"),

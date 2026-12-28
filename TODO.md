@@ -133,6 +133,11 @@ since older transcripts hold them.
 The user config is in `~/.config/vc-x1`, a name that the command no longer has. Read it from
 `~/.config/vc`, and warn when only the old one is there.
 
+- The warning is given once a run, when the config is loaded, by every command. `config check` alone
+  would not do: the user has no reason to run it when nothing says that the config is not read.
+- The config's History has the move, since that is where a user looks for what changed.
+- The test looks in the binary's own output, for a config that is there and is not read.
+
 ##### fix: each name completes by its own binary
 
 The completion script names its function for the package and asks one fixed binary. Name the

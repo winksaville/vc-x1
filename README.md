@@ -259,7 +259,7 @@ bash agent-data/hooks.sh install                        # the Claude Code hooks,
 Both repos are created public, the agent-repo with its conversations too. `--private` makes both
 private, and `--dry-run` shows which it will be.
 
-With an account in vc-x1's user config, `~/.config/vc-x1/config.toml` ([init](#init)), the URL
+With an account in vc-x1's user config, `~/.config/vc/config.toml` ([init](#init)), the URL
 is not necessary: provide just the path to the project, and the file-name portion of the path,
 such as `my-project`, will be the remote and local name:
 ```bash
@@ -278,7 +278,7 @@ bash agent-data/hooks.sh install                        # the Claude Code hooks,
 ```
 
 A bare `--local-remotes` takes its directory from vc-x1's user config,
-`~/.config/vc-x1/config.toml`, and is refused when the key is unset:
+`~/.config/vc/config.toml`, and is refused when the key is unset:
 ```toml
 [default]
 local-remotes = "~/local-remotes"
@@ -877,11 +877,11 @@ Default items resolve git-style, most specific wins:
 
 1. CLI `--<item>` / `--no-<item>` flags
 2. the work side's `.vc-config.md`: `[agent-session].items`
-3. user `~/.config/vc-x1/config.toml`: `[agent-session].items`
+3. user `~/.config/vc/config.toml`: `[agent-session].items`
 4. built-in: `headers,user,assistant,tool,summary`
 
 ```toml
-# In ~/.config/vc-x1/config.toml (all your workspaces) or
+# In ~/.config/vc/config.toml (all your workspaces) or
 # <workspace>/.vc-config.md (this workspace, committed):
 [agent-session]
 items = "headers,user,assistant,tool,summary"
@@ -1309,8 +1309,8 @@ only that it passed:
 ```
 config check: work config /home/me/proj/.vc-config.md
   0 problem(s) found, 10 key(s) and 23 link(s) checked, 1 required key(s)
-config check: user config /home/me/.config/vc-x1/config.toml
-  warn: user config (/home/me/.config/vc-x1/config.toml): unknown key "default.typo"
+config check: user config /home/me/.config/vc/config.toml
+  warn: user config (/home/me/.config/vc/config.toml): unknown key "default.typo"
   1 problem(s) found, 3 key(s) and 0 link(s) checked, 0 required key(s)
 config check: an unknown key or table may have been removed or renamed, `vc-x1 config merge` prints the history, last
 config check summary: 1 problem(s) found, 2 file(s), 13 key(s) and 23 link(s) checked, 1 required key(s)
@@ -1354,7 +1354,7 @@ same on every `config` verb:
 | `work`, `w` | the work repo's `.vc-config.md` |
 | `agent`, `a` | the agent repo's `.vc-config.md` |
 | `both`, `b` | both repos' |
-| `user`, `u` | the user config, `~/.config/vc-x1/config.toml` |
+| `user`, `u` | the user config, `~/.config/vc/config.toml` |
 | `all` | all three |
 
 `user` and `all` are the `config` verbs' alone, since the user config is in no repo and every other

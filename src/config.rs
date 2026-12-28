@@ -1,4 +1,4 @@
-//! User-level config loaded from `~/.config/vc-x1/config.toml`.
+//! User-level config loaded from `~/.config/vc/config.toml`.
 //!
 //! Backs init's account/repo-target resolution. No magic
 //! fallbacks: a missing file or missing key produces a
@@ -45,7 +45,7 @@ use crate::logging::VC;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use log::debug;
+use log::{debug, warn};
 
 /// Per-account configuration.
 ///
@@ -163,6 +163,11 @@ pub struct RepoSelector {
 /// - Falls back to `$HOME/.config`.
 /// - Errors if neither variable is set.
 pub fn config_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
+    Ok(config_home()?.join("vc").join("config.toml"))
+}
+
+/// The user's config directory, the one [`config_path`] is under.
+fn config_home() -> Result<PathBuf, Box<dyn std::error::Error>> {
     let base = if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
         PathBuf::from(xdg)
     } else if let Some(home) = std::env::var_os("HOME") {
@@ -170,7 +175,29 @@ pub fn config_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
     } else {
         return Err("neither $XDG_CONFIG_HOME nor $HOME is set".into());
     };
-    Ok(base.join("vc-x1").join("config.toml"))
+    Ok(base)
+}
+
+/// What to say when the user config is only where it was before
+/// 0.87.22, in `vc-x1` under `home`. It is not read, and a config that
+/// is not read, with nothing said, looks like one that does not work.
+/// `None` when there is a config in the new place, or none in either.
+fn left_behind(home: &Path) -> Option<String> {
+    let new = home.join("vc").join("config.toml");
+    let old = home.join("vc-x1").join("config.toml");
+    if new.exists() || !old.exists() {
+        return None;
+    }
+    let dir = home.join("vc");
+    Some(format!(
+        "the user config is {} now, and '{}' is not read, copy it:\n  \
+         mkdir -p '{}' && cp '{}' '{}'",
+        new.display(),
+        old.display(),
+        dir.display(),
+        old.display(),
+        new.display()
+    ))
 }
 
 /// The way past a missing account: a URL target needs no config at
@@ -179,7 +206,7 @@ pub fn config_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
 fn account_help(name: &str) -> String {
     let path = config_path()
         .map(|p| p.display().to_string())
-        .unwrap_or_else(|_| "~/.config/vc-x1/config.toml".to_string()); // OK: the path is only shown
+        .unwrap_or_else(|_| "~/.config/vc/config.toml".to_string()); // OK: the path is only shown
     format!(
         "A URL target, `{VC} init git@github.com:<owner>/<repo>.git`, needs no config. Else \
          the user config is {path}, and the least account is:\n\n  [account.{name}]\n  \
@@ -191,7 +218,13 @@ fn account_help(name: &str) -> String {
 ///
 /// - Missing file -> empty `UserConfig`.
 /// - Malformed file -> fatal error.
+/// - A file in the old place alone is warned of, once a run
+///   ([`left_behind`]).
 pub fn load() -> Result<UserConfig, Box<dyn std::error::Error>> {
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    if let Some(message) = left_behind(&config_home()?) {
+        WARNED.call_once(|| warn!("{message}"));
+    }
     load_from(&config_path()?)
 }
 
@@ -307,7 +340,7 @@ fn apply_repo_subkey(account: &mut AccountConfig, suffix: &str, value: &str) {
 /// determined by the CLI. No account or category lookup is
 /// needed and account-related errors are skipped. This makes
 /// config-less invocations (and test fixtures) work without a
-/// `~/.config/vc-x1/config.toml`.
+/// `~/.config/vc/config.toml`.
 pub fn resolve_repo(
     cfg: &UserConfig,
     account_override: Option<&str>,
@@ -503,6 +536,25 @@ mod tests {
         let path = cfg.dir().join("config.toml");
         fs::write(&path, contents).unwrap();
         (cfg, path)
+    }
+
+    /// A config in the old place alone is named with the command that
+    /// copies it, and one in the new place, or none, says nothing.
+    #[test]
+    fn a_config_in_the_old_place_alone_is_named() {
+        let home = CfgTempDir::new("left-behind");
+        let write = |name: &str| {
+            let dir = home.dir().join(name);
+            fs::create_dir_all(&dir).expect("mkdir");
+            fs::write(dir.join("config.toml"), "").expect("write");
+        };
+        assert_eq!(left_behind(home.dir()), None, "none in either place");
+        write("vc-x1");
+        let said = left_behind(home.dir()).expect("the old one alone");
+        assert!(said.contains("is not read"), "{said}");
+        assert!(said.contains("&& cp '"), "{said}");
+        write("vc");
+        assert_eq!(left_behind(home.dir()), None, "one in the new place");
     }
 
     /// `Drop` removes the tempdir on success: keep the path

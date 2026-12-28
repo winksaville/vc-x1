@@ -178,7 +178,7 @@ fn cli_config_merge() {
         run(&["config", "default", "-s", "user"]),
         "no user config merges to the defaults"
     );
-    let user_dir = fx.home.join(".config").join("vc-x1");
+    let user_dir = fx.home.join(".config").join("vc");
     std::fs::create_dir_all(&user_dir).expect("mkdir user config dir");
     std::fs::write(
         user_dir.join("config.toml"),
@@ -199,6 +199,39 @@ fn cli_config_merge() {
     );
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("nosuch.toml"), "{stderr}");
+}
+
+/// A user config in `~/.config/vc-x1` alone, its place before 0.87.22,
+/// is warned of once and not read, and one in `~/.config/vc` is read
+/// with no warning.
+#[test]
+fn cli_config_in_the_old_place_is_warned_of() {
+    let fx = CliFixture::new("config-old-place");
+    let write = |name: &str| {
+        let dir = fx.home.join(".config").join(name);
+        std::fs::create_dir_all(&dir).expect("mkdir user config dir");
+        std::fs::write(dir.join("config.toml"), "[default]\naccount = \"me\"\n")
+            .expect("write user config");
+    };
+    let merge = || {
+        let out = run_ok(
+            fx.cmd()
+                .current_dir(&fx.base)
+                .args(["config", "merge", "-s", "user"]),
+        );
+        (
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    write("vc-x1");
+    let (stdout, stderr) = merge();
+    assert!(!stdout.contains("\"me\""), "it is not read: {stdout}");
+    assert_eq!(stderr.matches("is not read").count(), 1, "{stderr}");
+    write("vc");
+    let (stdout, stderr) = merge();
+    assert!(stdout.contains("account = \"me\""), "{stdout}");
+    assert!(!stderr.contains("is not read"), "{stderr}");
 }
 
 /// `config check` against a clean single-repo workspace (a
@@ -251,7 +284,7 @@ fn cli_config_validate_clean() {
 fn cli_config_scope_is_configured() {
     let fx = CliFixture::new("config-scope-key");
     let work_cfg = fx.base.join(".vc-config.toml");
-    let user_dir = fx.home.join(".config").join("vc-x1");
+    let user_dir = fx.home.join(".config").join("vc");
     std::fs::create_dir_all(&user_dir).expect("mkdir user config dir");
     let user_cfg = user_dir.join("config.toml");
     let both = |fx: &common::CliFixture| {
@@ -321,7 +354,7 @@ fn cli_config_validate_unknown() {
 #[test]
 fn cli_config_validate_dynamic_ok() {
     let fx = CliFixture::new("config-validate-dynamic");
-    let cfg_dir = fx.home.join(".config").join("vc-x1");
+    let cfg_dir = fx.home.join(".config").join("vc");
     std::fs::create_dir_all(&cfg_dir).expect("mkdir config dir");
     let user_cfg = cfg_dir.join("config.toml");
     std::fs::write(
@@ -464,7 +497,7 @@ fn cli_config_user_and_all() {
     let fx = CliFixture::new("config-user-all");
     let work = fx.base.join(".vc-config.toml");
     std::fs::write(&work, "[repos]\nwork-dir = \".\"\n").expect("write work config");
-    let user_dir = fx.home.join(".config").join("vc-x1");
+    let user_dir = fx.home.join(".config").join("vc");
     let user_cfg = user_dir.join("config.toml");
     let run = |args: &[&str]| {
         let out = run_ok(fx.cmd().current_dir(&fx.base).args(args));
@@ -552,7 +585,7 @@ fn cli_config_output() {
     let fx = CliFixture::new("config-output");
     let work = fx.base.join(".vc-config.toml");
     std::fs::write(&work, "[repos]\nwork-dir = \".\"\n").expect("write work config");
-    let user_dir = fx.home.join(".config").join("vc-x1");
+    let user_dir = fx.home.join(".config").join("vc");
     std::fs::create_dir_all(&user_dir).expect("mkdir user config dir");
     std::fs::write(
         user_dir.join("config.toml"),

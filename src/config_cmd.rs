@@ -571,7 +571,7 @@ fn config_name(home: Home) -> &'static str {
     match home {
         Home::WorkspaceCode => "a work repo's `.vc-config.md`",
         Home::WorkspaceBot => "an agent repo's `.vc-config.md`",
-        Home::User => "the user config, `~/.config/vc-x1/config.toml`",
+        Home::User => "the user config, `~/.config/vc/config.toml`",
     }
 }
 

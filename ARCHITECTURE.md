@@ -132,7 +132,7 @@ per-subcommand refactor status):
 - `src/context.rs` — `Context`, the shared platform handle
   (today: the loaded `UserConfig` + the `--log` path; built
   once at startup via `Context::load(log)`).
-- `src/config.rs` — `UserConfig` (`~/.config/vc-x1/config.toml`).
+- `src/config.rs` — `UserConfig` (`~/.config/vc/config.toml`).
 - `src/options_flags/scope.rs` — `Scope` (a newtype over
   `Vec<Side>` — the `code`/`bot` role set) and `parse_scope`.
 

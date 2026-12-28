@@ -371,7 +371,7 @@ The repo ships two flavors of tests:
   Cargo built, and its absolute path lives in the `CARGO_BIN_EXE_vc-x1` env var that Cargo sets at
   compile time, which `env!("CARGO_BIN_EXE_vc-x1")` reads and bakes into the test binary as a string
   literal. Argument parsing, exit codes, and stdout/stderr are all exercised end-to-end. Each
-  subprocess gets a `HOME` override so the user's real `~/.config/vc-x1/` can't leak in or get
+  subprocess gets a `HOME` override so the user's real `~/.config/vc/` can't leak in or get
   clobbered.
 
 Run everything with:
@@ -514,7 +514,7 @@ vc-x1-dev init ../tv0 --from . --local-remotes
 ```
 
 The bare `--local-remotes` puts the remotes in the directory the user config names, `[default]
-local-remotes` in `~/.config/vc-x1/config.toml`, so every test workspace on the machine shares one
+local-remotes` in `~/.config/vc/config.toml`, so every test workspace on the machine shares one
 place for them, and `--local-remotes <DIR>` names another.
 
 - Hand tests: the dev build is run in it, `vc-x1-dev`, after a rung's install.

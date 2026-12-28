@@ -33,7 +33,7 @@ entries a key's table may carry:
 
 - `homes`: which config file(s) may contain the key. vc-x1 writes it only into those files, and
   `vc-x1 config check` reports it as unknown anywhere else. The values:
-  - `"user"`: the user-wide config, `~/.config/vc-x1/config.toml` (or
+  - `"user"`: the user-wide config, `~/.config/vc/config.toml` (or
     `$XDG_CONFIG_HOME/vc-x1/config.toml`). One per user, still TOML rather than markdown
   - `"workspace-code"`, `"workspace-agent"`: the work side's and the agent side's instance config
 - `kind`: value shape, one of `"str"`, `"usize"`, `"bool"`, `"item-list"` (a comma-separated
@@ -64,7 +64,7 @@ reference-base = "https://github.com/winksaville/vc-x1"
 ## How the keys resolve
 
 The `agent-session.*` and `config.*` keys resolve git-style, most specific wins: CLI flag, then the workspace
-instance config, then the user config (`~/.config/vc-x1/config.toml`), then the built-in default.
+instance config, then the user config (`~/.config/vc/config.toml`), then the built-in default.
 The other keys live in a single home each: `default.*`, `repo.*`, and `account.*` in the user
 config, `repos.*` in the workspace configs, and `version.*` in the work side's config alone.
 
@@ -567,6 +567,9 @@ example = ".fixtures"
 What changed in the config's keys, newest first, by the vc-x1 version that changed it. A key or
 table that `vc-x1 config check` reports as unknown may be listed here, with what to use instead.
 
+- 0.87.22
+  - Moved the user config from `~/.config/vc-x1/config.toml` to `~/.config/vc/config.toml`. The old
+    file is not read. A run that finds it alone warns, and names the command that copies it.
 - 0.87.7
   - Renamed `repos.work` to `repos.work-dir`, and `repos.agent` to `repos.agent-dir`, in both repos'
     configs. The values stay the same. The old names are still read, with a warning.

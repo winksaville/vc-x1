@@ -14,7 +14,7 @@
 //!   the generated constants rather than hand-kept copies.
 
 /// Which config home a key belongs to.
-/// - `User`: `~/.config/vc-x1/config.toml`
+/// - `User`: `~/.config/vc/config.toml`
 /// - `WorkspaceCode` / `WorkspaceBot`: `<root>/.vc-config.toml`
 ///   in the work repo vs the `.claude` bot repo
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
