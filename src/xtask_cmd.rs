@@ -1,4 +1,4 @@
-//! `vc-x1 xtask copy | diff`: put a project's `xtask/` in a Rust
+//! `vc xtask copy | diff`: put a project's `xtask/` in a Rust
 //! workspace, or bring it up to date, as `agent-files copy` and `diff`
 //! do the set, so a new workspace, an adoption, and an update are one
 //! act from three starting points.
@@ -13,7 +13,7 @@
 //!   same version are a local change, refused, `--force` taking either.
 //! - The wiring, the workspace member and the `cargo xtask` alias, is
 //!   edited in place ([`wiring`]), never left to the user, and a
-//!   directory with no `Cargo.toml`, a repo fresh from `vc-x1 init`,
+//!   directory with no `Cargo.toml`, a repo fresh from `vc init`,
 //!   becomes a workspace of xtask alone, `/target` ignored.
 //!
 //! Nothing is committed: the copy is left in the working copy for
@@ -63,7 +63,7 @@ pub enum XtaskCommand {
         single package becoming a workspace of it and xtask, and the\n\
         `cargo xtask` alias added to .cargo/config.toml. Each file keeps its\n\
         comments and layout. A directory with no Cargo.toml, a repo fresh from\n\
-        `vc-x1 init`, gets one, a workspace of xtask alone and a version\n\
+        `vc init`, gets one, a workspace of xtask alone and a version\n\
         for bump, and .gitignore gains /target when nothing ignores it.\n\
         The source is --from, a directory holding xtask/, else the\n\
         config's xtask.dir, and the target --to, else this workspace.\n\n\

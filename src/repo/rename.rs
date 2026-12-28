@@ -1,4 +1,4 @@
-//! `vc-x1 repo rename`: give a workspace a new name, its remote
+//! `vc repo rename`: give a workspace a new name, its remote
 //! included.
 //!
 //! - The workspace is found as `repo delete` finds it, by
@@ -1273,7 +1273,7 @@ pub fn rename(
     Ok(())
 }
 
-/// Commit the rename's edits in the renamed workspace, as `vc-x1
+/// Commit the rename's edits in the renamed workspace, as `vc
 /// commit` would, a pair, and push them
 /// when `push`. The work `@` held nothing before the rename, which
 /// refused otherwise, so the commit is the edits alone, and the agent
@@ -1290,28 +1290,28 @@ fn commit_edits(
         (true, None) => (
             format!("chore: rename the agent remote to {remote}"),
             format!(
-                "The agent repo's remote is renamed to {remote} by vc-x1 repo\nrename, its \
+                "The agent repo's remote is renamed to {remote} by vc repo\nrename, its \
                  directory kept, and the config names it by its new name."
             ),
         ),
         (false, None) => (
             format!("chore: rename the work remote to {remote}"),
             format!(
-                "The work repo's remote is renamed to {remote} by vc-x1 repo\nrename, its \
+                "The work repo's remote is renamed to {remote} by vc repo\nrename, its \
                  directory kept, and the config names the remotes by their new names."
             ),
         ),
         (true, Some(new)) => (
             format!("chore: rename the agent directory to {new}"),
             format!(
-                "The agent directory is renamed to {new} by vc-x1 repo rename,\nand the \
+                "The agent directory is renamed to {new} by vc repo rename,\nand the \
                  config and .gitignore follow it."
             ),
         ),
         (false, Some(new)) => (
             format!("chore: rename the workspace to {new}"),
             format!(
-                "The workspace is renamed to {new} by vc-x1 repo rename, and the\nconfig \
+                "The workspace is renamed to {new} by vc repo rename, and the\nconfig \
                  names its remotes by their new names."
             ),
         ),

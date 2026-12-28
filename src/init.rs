@@ -29,7 +29,7 @@ use crate::subcommand::SubcommandRunner;
 use crate::symlink;
 use crate::url::{Target, derive_name, parse_target};
 
-/// CLI args for `vc-x1 init`.
+/// CLI args for `vc init`.
 #[derive(Args, Debug)]
 pub struct InitArgs {
     /// What to create: URL, path, or bare NAME, the one positional.
@@ -1068,7 +1068,7 @@ enum BareNames {
 ///
 /// The agent bare's name is recorded in the work config, which is
 /// what `clone` reads to locate it, so a locally init'd project
-/// round-trips through `vc-x1 clone` (bugs.md #2).
+/// round-trips through `vc clone` (bugs.md #2).
 fn plan_local(
     scope: Scope,
     name: String,

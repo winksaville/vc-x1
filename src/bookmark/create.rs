@@ -1,4 +1,4 @@
-//! `vc-x1 bookmark create NAME [REV]`: make a new local bookmark at
+//! `vc bookmark create NAME [REV]`: make a new local bookmark at
 //! one commit, `jj bookmark create NAME -r REV`, `@` when REV is not
 //! given, as jj's own default.
 //!

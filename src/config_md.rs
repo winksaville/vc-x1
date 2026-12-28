@@ -155,8 +155,8 @@ Every settable key is documented in
 [vc-config-model.md](",
     env!("VC_X1_REFERENCE_BASE"),
     "/blob/HEAD/vc-config-model.md)
-is a work-repo's config at its defaults, every table and key in it, what `vc-x1 config default`
-prints from the binary you are running, and `vc-x1 config merge` prints this file's values over
+is a work-repo's config at its defaults, every table and key in it, what `vc config default`
+prints from the binary you are running, and `vc config merge` prints this file's values over
 them.
 "
 );
@@ -212,7 +212,7 @@ pub(crate) fn ordered_keys() -> Vec<&'static ConfigKey> {
 
 /// Render the schema's keys as a markdown config file's entries, one
 /// per table, the one shape every markdown listing of the schema has:
-/// the config `init` writes, the committed model, and `vc-x1 config`'s
+/// the config `init` writes, the committed model, and `vc config`'s
 /// output for a markdown config.
 ///
 /// - `holds` picks the keys by their homes, the ones the file may
@@ -307,7 +307,7 @@ mod model {
     pub const VC_CONFIG_MODEL: &str = "vc-config-model.md";
 
     /// The line that says the file is the model.
-    const MODEL_LEAD: &str = "The model, generated from the schema: what `vc-x1 config default -s work` prints, every key with a default set to it.";
+    const MODEL_LEAD: &str = "The model, generated from the schema: what `vc config default -s work` prints, every key with a default set to it.";
 
     /// True when a key of `homes` belongs in a workspace config file at
     /// all.

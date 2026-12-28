@@ -1,7 +1,7 @@
 //! CLI subprocess smoke tests, the target `smoke` that `cargo xtask
 //! validate smoke` runs by default, and `validate fast` before its own.
 //!
-//! Pre-flight for the rest of the `tests/` crate: spawn `vc-x1`
+//! Pre-flight for the rest of the `tests/` crate: spawn `vc`
 //! with no-op-ish arguments and verify the harness wires up
 //! correctly. If these fail, the more state-mutating CLI tests
 //! aren't worth running yet.
@@ -24,7 +24,7 @@ fn cli_version_runs() {
     );
 }
 
-/// `vc-x1 version` exits 0 and reports the versions on stdout,
+/// `vc version` exits 0 and reports the versions on stdout,
 /// and no `jj-data` line, which named only backend types.
 #[test]
 fn cli_version_subcommand_reports_the_versions() {
@@ -170,7 +170,7 @@ fn cli_ambient_banner_is_stderr_only() {
     );
 }
 
-/// `vc-x1 --help` exits 0 and lists at least one subcommand we know
+/// `vc --help` exits 0 and lists at least one subcommand we know
 /// to exist (`init`). Pins clap's help renderer + the subcommand
 /// surface compiled into the test binary.
 #[test]

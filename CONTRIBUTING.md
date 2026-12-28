@@ -29,17 +29,17 @@ neither file. `## Tasks` and `## Agents` are named by the agent-files and keep t
 ## How a change is made
 
 A change is a [cycle](AGENTS.md#terminology), made on a bookmark of its own and joined to `main` at
-the end, the Land, by `vc-x1 cycle` for its stages and `vc-x1 rung` for each step between. Each
+the end, the Land, by `vc cycle` for its stages and `vc rung` for each step between. Each
 command's `--help` says what it does, and the order they run in is a recipe in
 [AGENTS.md > Recipes](AGENTS.md#recipes):
 
-- The plan first: `vc-x1 cycle plan start` makes the bookmark and the record in `TODO.md`, the
-  problem, the solution, the acceptance check, and the rungs, and `vc-x1 cycle plan commit` commits
+- The plan first: `vc cycle plan start` makes the bookmark and the record in `TODO.md`, the
+  problem, the solution, the acceptance check, and the rungs, and `vc cycle plan commit` commits
   it as the opening, reviewed before any work.
 - Then each rung: its diff read while it is the work `@`, so an editor lists the changed files,
   then committed, validated, installed, and tested, a fix read as its diff and folded in, and the
   rung approved before the next begins ([The per-rung flow](AGENTS.md#the-per-rung-flow)).
-- Then the closing, `vc-x1 cycle close`, and the Land, `vc-x1 cycle land`, on the reviewer's go.
+- Then the closing, `vc cycle close`, and the Land, `vc cycle land`, on the reviewer's go.
 - The shape is said at the close: a ladder of rungs under a merge, the default, or one commit, by
   `--squash`, for a small change, and a one-off skips the plan's review.
 - Validate and install come at each commit, the tasks below, so what is tested is the build of
@@ -51,10 +51,10 @@ The project's tasks, in the order a change uses them. A task is named by its fir
 the agent-files use for it.
 
 - Dev and release: the dev build is the quick debug one, for trying a change while it is made, and
-  the release build is the optimized one installed as `vc-x1`, by its own task after a Land.
+  the release build is the optimized one installed as `vc`, by its own task after a Land.
 - Validation has three phases, a review's, a rung's, and the closing's, each a list of commands run
   in its Cargo profiles: `dev` for the first two, and `dev` then `release` at the closing, so the
-  binary installed as `vc-x1` has passed every test optimized.
+  binary installed as `vc` has passed every test optimized.
 - Install builds nothing: it copies the binary the last validation of that profile kept, the file
   the tests ran, and refuses one no validation of the working copy's change kept.
 - The commands are the workspace's own `cargo xtask`, the `xtask/` package, which needs nothing
@@ -72,12 +72,12 @@ the agent-files use for it.
 | validate closing | runs validate's list in `dev`, then again in `release`, keeping both binaries | at the closing, before its review | `cargo xtask validate full`, then `cargo xtask validate full --release` |
 | test | builds and runs the tests named | to run one test, or the tests matching a filter | `cargo test [<filter>]` |
 | clippy | runs the lints, a warning failing it | to see the lints alone | `cargo clippy --all-targets -- -D warnings` |
-| build | builds the dev binary, `target/debug/vc-x1`, with the commit it was built from | to build the change without running it | `cargo xtask build` |
+| build | builds the dev binary, `target/debug/vc`, with the commit it was built from | to build the change without running it | `cargo xtask build` |
 | run | builds the dev binary, then runs it with the arguments, no `--` needed | to try the change | `cargo xtask run <args>` |
-| install | copies the dev binary the latest validation built, building nothing, into `~/.cargo/bin` as `vc-x1-dev`, beside the installed `vc-x1` | after the validation of a rung's commit, and of each squash | `cargo xtask install` |
-| install review | builds the working copy now and installs it as `vc-x1-dev`, untested, its version ending `.dirty` | before a diff is read, a rung's or a fix's, so the reviewer's `vc-x1-dev` runs the diff's code | `cargo xtask install --build` |
-| install release | copies the release binary validate closing kept into `~/.cargo/bin` as `vc-x1`, printing its version | after a Land, on the user's word | `cargo xtask install --release` |
-| rehearse | runs every cycle shape, plan to Land, and the README's cycle examples, against an installed binary in a throwaway workspace and home, removed on a pass, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] rehearse` | after an install, to try the cycle flow end to end, `--bin vc-x1` after install release | `cargo xtask rehearse [--keep] [--bin NAME] [DIR]` |
+| install | copies the dev binary the latest validation built, building nothing, into `~/.cargo/bin` as `vc-dev`, beside the installed `vc` | after the validation of a rung's commit, and of each squash | `cargo xtask install` |
+| install review | builds the working copy now and installs it as `vc-dev`, untested, its version ending `.dirty` | before a diff is read, a rung's or a fix's, so the reviewer's `vc-dev` runs the diff's code | `cargo xtask install --build` |
+| install release | copies the release binary validate closing kept into `~/.cargo/bin` as `vc`, printing its version | after a Land, on the user's word | `cargo xtask install --release` |
+| rehearse | runs every cycle shape, plan to Land, and the README's cycle examples, against an installed binary in a throwaway workspace and home, removed on a pass, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] rehearse` | after an install, to try the cycle flow end to end, `--bin vc` after install release | `cargo xtask rehearse [--keep] [--bin NAME] [DIR]` |
 | clean | removes `target/`, every build and each binary a validation built, `Cargo.toml`'s `[workspace.metadata.xtask.tasks] clean` | when the disk or a stale build asks, a validate or an `install --build` then needed before an install | `cargo xtask clean` |
 
 Each building task takes `--release` or `--profile NAME`, a `Cargo.toml` profile, dev by default,
@@ -91,7 +91,7 @@ What an agent working here reads beyond the agent-files, read at acquaint after 
 every clone has it, and a workspace's `custom.md`, local and gitignored, overrides it.
 
 - Agent-files: vc-x1's are `v0.3.4`, the set proposed by **chore(agent-files): propose v0.3.4**. It
-  needs `vc-x1` 0.87.19 or later, and holds what changed from **fix: what adopting v0.3.3 found**
+  needs `vc` 0.87.19 or later, and holds what changed from **fix: what adopting v0.3.3 found**
   (2026-12-14) on. `v0.3.3` is the set proposed by **agent-files(proposal): v0.3.3** (2026-12-13),
   a cycle's bookend suffixes in parentheses. `v0.3.2` was bumped by
   **chore: retirements, help, and code spans** (2026-12-11), whose closing record lists what it
@@ -109,7 +109,7 @@ every clone has it, and a workspace's `custom.md`, local and gitignored, overrid
 
 ## Build and install
 
-`vc-x1` is using [cargo-xtask](https://github.com/matklad/cargo-xtask) for automation
+vc-x1 uses [cargo-xtask](https://github.com/matklad/cargo-xtask) for automation
 of building, installing and testing. And it is a local rust package so no other code
 needs to be installed. The cargo alias for xtask is defined in `.cargo/config.toml`, at the
 root of the `vc-x1/` workspace:
@@ -155,11 +155,11 @@ cargo xtask validate fast            # a review's: the smoke, then the unit test
 cargo xtask validate full            # a rung's: fmt, clippy, and every test, in dev
 cargo xtask validate full --release  # the closing's second: the same, in release
 cargo xtask validate list            # every level's commands as they will run
-cargo xtask install                  # the dev binary the latest validation built, as ~/.cargo/bin/vc-x1-dev
-cargo xtask install --release        # the release binary, the same way, as ~/.cargo/bin/vc-x1
+cargo xtask install                  # the dev binary the latest validation built, as ~/.cargo/bin/vc-dev
+cargo xtask install --release        # the release binary, the same way, as ~/.cargo/bin/vc
 cargo xtask install --dirty          # the dev binary validated with edits in @, as it is, the same name
-cargo xtask install --build          # the dev binary built now, untested, as ~/.cargo/bin/vc-x1-dev
-cargo xtask run st -sb               # build the dev binary, then run `vc-x1 st -sb`
+cargo xtask install --build          # the dev binary built now, untested, as ~/.cargo/bin/vc-dev
+cargo xtask run st -sb               # build the dev binary, then run `vc st -sb`
 ```
 
 Also, you should install a short alias for `cargo xtask ..` such as cx:
@@ -176,7 +176,7 @@ exec cargo xtask "$@"
 If you followed the instructions above to install the xtask completions `cx` is an alias and will
 have the same completion capabilities as `cargo xtask`:
 
-- Every build carries a commit-id, printed by `vc-x1 -V`, such as `vc-x1 0.85.43+4f77cfabc002`: the
+- Every build carries a commit-id, printed by `vc -V`, such as `vc 0.85.43+4f77cfabc002`: the
   commit under the working copy, `@-`, with `.dirty` after it when the working copy held edits,
   which are built too and which that commit does not hold. Committing them makes a new commit, so
   the validation is run again and its build installed. A build made by plain `cargo` carries git's
@@ -187,11 +187,11 @@ have the same completion capabilities as `cargo xtask`:
 - Install builds nothing: it copies the binary the latest validation built, so what is installed is
   what was tested, and refuses one that is not of `@-` with a clean `@`. The installed name is
   the binary's for `release` and `<binary>-<profile>` for any other, so a cycle's dev build sits
-  beside the landed `vc-x1` and never replaces it, and the copy is renamed into place, so a running
+  beside the landed `vc` and never replaces it, and the copy is renamed into place, so a running
   copy keeps the old code.
 - `install --dirty` installs a build validated with edits in `@`, as it is, its version ending
   `.dirty`, when `@` still holds the same edits. It is for trying tested edits before they are
-  committed, and a cycle's rungs use the plain `install`. `vc-x1` itself, the release's name in
+  committed, and a cycle's rungs use the plain `install`. `vc` itself, the release's name in
   `~/.cargo/bin`, never takes one: a dirty release build goes elsewhere by `--dir` or `--dst-name`,
   and the refusal prints the copy to make by hand.
 - `install --build` builds and installs in one step, for when no validation built one, after a
@@ -200,17 +200,17 @@ have the same completion capabilities as `cargo xtask`:
 - [xtask/README.md](xtask/README.md) is the reference: every task, the phases, and the settings.
 - `cargo install --path . --locked` works too, a plain release install without the commit.
 
-`target/debug/vc-x1 -V` names the exact rung, since the version-of-record carries the cycle's
+`target/debug/vc -V` names the exact rung, since the version-of-record carries the cycle's
 suffix (`0.85.6-1`), and the binary banners the name it was invoked as (`argv[0]`), so a copy or a
 symlink self-reports truthfully.
 
 vc-x1's own `validate`, `build`, `run`, and `install`, which ran the `.vc-config.md` tables of
 those names, were deprecated at 0.85.25 and are retired at 0.85.48: each is refused, naming its
 `cargo xtask` task ([Retired: the task commands](README.md#retired-the-task-commands)).
-Another Rust workspace gets the same tasks by `vc-x1 xtask copy` ([xtask](README.md#xtask)).
+Another Rust workspace gets the same tasks by `vc xtask copy` ([xtask](README.md#xtask)).
 
 vc-x1 links jj-lib and refuses to run when the installed `jj`'s version disagrees with it
-(override per invocation with `--allow-jj-mismatch`, and see `vc-x1 version`).
+(override per invocation with `--allow-jj-mismatch`, and see `vc version`).
 
 ### The version a build carries
 
@@ -231,7 +231,7 @@ that changes no line of the file starting with the pattern, before anything is w
 `version = ` inside a table is not the version's. Without the keys nothing is checked, and a project
 with no manifest names a file of its own.
 
-This project's own bump is an xtask, outside `vc-x1`: `cargo xtask bump next` adds one to the
+This project's own bump is an xtask, outside `vc`: `cargo xtask bump next` adds one to the
 version's suffix in `Cargo.toml`, `cargo xtask bump bare` drops the suffix for a close-out, and
 `cargo xtask bump <VERSION>` sets it as written, each keeping the manifest's comments and layout
 and refreshing `Cargo.lock`, the build being `--locked`. `cargo xtask version` prints it, and
@@ -279,21 +279,21 @@ moved to.
   `tmp/jjX/bin/jj` runs beside the installed one.
 - Check the two versions read each other's repos, in a test workspace
   ([A test workspace](#a-test-workspace)): note `jj op log --limit 1`, make a commit with one `jj`,
-  read and snapshot it with the other and with the installed `vc-x1`, read that with the first,
+  read and snapshot it with the other and with the installed `vc`, read that with the first,
   then `jj op restore <the operation noted>`.
 - Upgrade the binary: `cargo install --locked jj-cli@X.Y.Z`, the exact version, since the gate
-  compares all three numbers. From here until install release the plain `vc-x1` takes
+  compares all three numbers. From here until install release the plain `vc` takes
   `--allow-jj-mismatch` on every call, in every project on the machine.
 - Validate: `cargo xtask validate full`. Before the binary is upgraded the unit tests can run,
   `cargo test --bins`, with one expected failure, the test that the gate passes against
   the installed `jj`. The CLI tests and the rehearsal run the built binary, which the gate stops
   until the versions match.
 - Try the build before its commit: `cargo xtask install --build` installs the working copy's
-  build as `vc-x1-dev`, untested. Run it in the test workspace, reads first, `st -s b`, `show`,
+  build as `vc-dev`, untested. Run it in the test workspace, reads first, `st -s b`, `show`,
   `sync --dry-run`, then writes in the work repo alone, a commit on a scratch bookmark, a squash,
   a bookmark renamed, and `jj op restore` puts the workspace back. Then `cargo xtask rehearse`,
   which runs every cycle shape, pushes included, in a throwaway workspace.
-- Then the rung's commit, by `vc-x1-dev`, and the flow's own validate and install.
+- Then the rung's commit, by `vc-dev`, and the flow's own validate and install.
 - The other crates, in their own rung, two commands:
   - `cargo upgrade --incompatible --exclude gix`, from
     [cargo-edit](https://github.com/killercup/cargo-edit), raises each requirement in the
@@ -324,18 +324,18 @@ the committed source, installed off the PATH by `cargo xtask install --release -
 binary that ships:
 
 ```bash
-vc-x1 cycle close main -s b             # the closing, main unmoved
+vc cycle close main -s b                # the closing, main unmoved
 mkdir -p tmp/candidate                     # install --dir takes a directory that exists
 cargo xtask install --release --dir tmp/candidate  # its release build, the plain name, off the PATH
-tmp/candidate/vc-x1 -V                     # the closing's commit, clean
-# ... the final testing, with tmp/candidate/vc-x1 ...
-tmp/candidate/vc-x1 cycle land main -s b --dry-run   # the steps it would take
-tmp/candidate/vc-x1 cycle land main -s b --push      # the tree tested, landed and published
+tmp/candidate/vc -V                        # the closing's commit, clean
+# ... the final testing, with tmp/candidate/vc ...
+tmp/candidate/vc cycle land main -s b --dry-run      # the steps it would take
+tmp/candidate/vc cycle land main -s b --push         # the tree tested, landed and published
 cargo xtask install --release              # now on main, the same build under the plain name
-cmp tmp/candidate/vc-x1 ~/.cargo/bin/vc-x1  # the binary tested is the one installed
+cmp tmp/candidate/vc ~/.cargo/bin/vc        # the binary tested is the one installed
 ```
 
-The plain `vc-x1` on the PATH is left to what is on `main` until the Land, so whatever relies on it
+The plain `vc` on the PATH is left to what is on `main` until the Land, so whatever relies on it
 never runs a candidate, and the candidate makes its own Land. A binary embeds its commit and
 whether the tree was clean, no time, so the build after the fast-forward is the build tested.
 
@@ -349,7 +349,7 @@ and a changed shape, plan to Land, checks what each command left, and tries each
 after a closing, naming the ones the tool refuses. It runs in a home of its own under the directory,
 `HOME`, `XDG_CONFIG_HOME`, and `JJ_CONFIG`, your jj user carried in, so nothing outside it is
 written. The directory is removed on a pass unless `--keep`, and kept on a failure. `--bin` names
-the binary, `vc-x1-dev` by default and `vc-x1` after an install release.
+the binary, `vc-dev` by default and `vc` after an install release.
 
 Beside the cycles it runs the [Cycle examples](README.md#cycle-examples) of the README, as they are
 written, each in a workspace of its own. `scripts/cycle-examples.sh [--bin NAME] [DIR]` runs them
@@ -367,7 +367,7 @@ The repo ships two flavors of tests:
 - **Unit tests**: `#[cfg(test)] mod tests { ... }` blocks inside `src/*.rs`. These call
   library code directly (no subprocess spawn) and run fastest. The dual / POR fixture tests under
   `src/init.rs::tests` build throwaway workspaces by invoking `init::init` as a function.
-- **CLI subprocess integration tests**: files under `tests/`. These spawn the `vc-x1` binary that
+- **CLI subprocess integration tests**: files under `tests/`. These spawn the `vc` binary that
   Cargo built, and its absolute path lives in the `CARGO_BIN_EXE_vc-x1` env var that Cargo sets at
   compile time, which `env!("CARGO_BIN_EXE_vc-x1")` reads and bakes into the test binary as a string
   literal. Argument parsing, exit codes, and stdout/stderr are all exercised end-to-end. Each
@@ -395,7 +395,7 @@ is absent panics, naming the directory and the command that builds the fixture t
 fixture fails rather than passes.
 
 - `dr-1`, `dr` for dual repo, is the simple one-to-one shape: a work repo and its agent repo at
-  `.claude`, laid out as `vc-x1 clone` lays a dual workspace out, run through four cycles by
+  `.claude`, laid out as `vc clone` lays a dual workspace out, run through four cycles by
   the scripted agent in `support/fixtures/build-dr-1.py`. Its README lists every relationship
   and `relationships.json` beside it carries them for the tests. Its remotes are
   `github.com/winksaville/vc-x1-fixtures-dr-1-work` and `vc-x1-fixtures-dr-1-agent`.
@@ -510,18 +510,18 @@ lasts. A developer may keep one all the same, outside the repo, made as a user's
 so it tests what a user gets, its remotes bare repos on disk so nothing leaves the machine:
 
 ```bash
-vc-x1-dev init ../tv0 --from . --local-remotes
+vc-dev init ../tv0 --from . --local-remotes
 ```
 
 The bare `--local-remotes` puts the remotes in the directory the user config names, `[default]
 local-remotes` in `~/.config/vc/config.toml`, so every test workspace on the machine shares one
 place for them, and `--local-remotes <DIR>` names another.
 
-- Hand tests: the dev build is run in it, `vc-x1-dev`, after a rung's install.
+- Hand tests: the dev build is run in it, `vc-dev`, after a rung's install.
 - Independent testing: a separate agent session is started in it. It acquaints from the
   workspace's own `AGENTS.md`, knowing nothing of how the change under test was built, and uses
   vc-x1 as a user would.
-- Keeping it current: after a rung changes the agent-files, `vc-x1-dev agent-files copy <vc-x1> .`,
+- Keeping it current: after a rung changes the agent-files, `vc-dev agent-files copy <vc> .`,
   run in the test workspace, takes the newer set, and `agent-files diff <vc-x1> .` says when the two
   are the same.
 
@@ -532,12 +532,12 @@ or on the notes kept beside it.
 
 ### Testing push + squash-push
 
-Always test against a throwaway fixture, never the live workspace. Scaffold one with `vc-x1 init
-<PATH> --local-remotes <DIR>` or `vc-x1 init <TARGET> --repo local=<PARENT>` (no
+Always test against a throwaway fixture, never the live workspace. Scaffold one with `vc init
+<PATH> --local-remotes <DIR>` or `vc init <TARGET> --repo local=<PARENT>` (no
 GitHub, no network), then run the complete flow end-to-end. Several test repos may share one DIR,
 and a second clone
 of one's remote stands in for another person. The
-work repo uses plain `jj git push`, and the bot repo uses `vc-x1 squash-push` to squash trailing
+work repo uses plain `jj git push`, and the bot repo uses `vc squash-push` to squash trailing
 writes and push in one shot.
 
 `--repo local=<PARENT>` lays out:
@@ -556,7 +556,7 @@ writes and push in one shot.
 
 ```bash
 parent=$(mktemp -u /tmp/vc-x1-test-XXXXXX)
-vc-x1 init "$parent/work" --repo local="$parent"
+vc init "$parent/work" --repo local="$parent"
 work="$parent/work"
 bot="$parent/work/.claude"
 
@@ -568,7 +568,7 @@ jj git push -R "$work"
 
 # 2. bot repo: trailing writes -> squash-push (fold into @-, push)
 echo notes > "$bot/notes.md"
-vc-x1 squash-push -s a -R "$bot" --yes
+vc squash-push -s a -R "$bot" --yes
 
 # 3. cleanup when done (init also created a symlink under
 #    ~/.claude/projects/ pointing at the fixture, remove it too)
@@ -583,7 +583,7 @@ writes into that commit just before pushing, so one atomic state goes upstream.
 The fixture's bot `main` is already pushed, so folding into it is a forced push and the example
 passes `--yes`. The run is synchronous, no background child, so what you see is the whole flow:
 ```
-$ vc-x1 squash-push -s a -R "$bot" --yes
+$ vc squash-push -s a -R "$bot" --yes
 squash-push: squashing @ -> @-...
 squash-push: pushing 'main' to origin...
 squash-push: done
@@ -608,7 +608,7 @@ using its bot repo:
 
 ```bash
 parent=$(mktemp -u /tmp/vc-x1-guard-XXXXXX)
-vc-x1 init "$parent/work" --repo local="$parent"
+vc init "$parent/work" --repo local="$parent"
 bot="$parent/work/.claude"
 
 # example 1, refusal: journal described on @ WITH an ochid
@@ -617,12 +617,12 @@ echo b >> "$bot/notes.md"
 jj describe -R "$bot" -m 'new journal
 
 ochid: /abc123abc123'
-vc-x1 squash-push -s a -R "$bot"
+vc squash-push -s a -R "$bot"
 
 # example 2, normal case: clear the description; the squash
 # proceeds and the run pushes
 jj describe -R "$bot" -m ''
-vc-x1 squash-push -s a -R "$bot"
+vc squash-push -s a -R "$bot"
 
 # cleanup (also remove the fixture's ~/.claude/projects symlink)
 rm -rf "$parent"
@@ -633,7 +633,7 @@ Output captured from a real run, and these transcripts are regenerated with
 exit 1:
 
 ```
-$ vc-x1 squash-push -s a -R "$bot"
+$ vc squash-push -s a -R "$bot"
 error: refusing squash @ -> @-: the squash would drop ochid: trailers
 the destination's message lacks:
   /abc123abc123
@@ -644,7 +644,7 @@ the source's description, then retry
 Example 2 with the description cleared squashes and pushes, exit 0:
 
 ```
-$ vc-x1 squash-push -s a -R "$bot"
+$ vc squash-push -s a -R "$bot"
 squash-push: squashing @ -> @-...
 squash-push: pushing 'main' to origin...
 squash-push: done

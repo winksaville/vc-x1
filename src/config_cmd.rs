@@ -6,7 +6,7 @@
 //! ([`crate::check::config`]).
 //!
 //! - Read-only. Each prints a whole file, so two of them compare with
-//!   any diff tool, `meld <(vc-x1 config current) <(vc-x1 config
+//!   any diff tool, `meld <(vc config current) <(vc config
 //!   merge)` showing what a config leaves at its default.
 //! - `default` is `merge` with no current config ([`render_merged`]), so
 //!   the two cannot drift apart, and a missing config merges to the
@@ -365,7 +365,7 @@ pub enum ConfigCommand {
         sets one, else at its default, set, or with --defaults passive\n\
         commented, following vc-x1's: `config default` with the config's\n\
         values on top, ready for a diff tool against `config current`,\n\
-        `meld <(vc-x1 config current) <(vc-x1 config merge)`. A key the\n\
+        `meld <(vc config current) <(vc config merge)`. A key the\n\
         config sets that it may not hold is kept, under a comment saying\n\
         so. -s says which config: work, agent, or user, or w, a, or u, the\n\
         work config by default or what config.merge.scope says. PATH\n\
@@ -586,7 +586,7 @@ const TOML_INTRO: &str = "\
 # Each key is shown with its doc over its line. A key set is this file's own value, and a key
 # commented out takes vc-x1's default, or is unset when it shows an example. config.defaults
 # says how vc-x1 writes a key this file does not set: active, set to its default, or passive,
-# commented. `vc-x1 config check -s user` checks the file's keys against the schema.
+# commented. `vc config check -s user` checks the file's keys against the schema.
 
 ";
 

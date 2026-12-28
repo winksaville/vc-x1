@@ -179,7 +179,7 @@ fn config_home() -> Result<PathBuf, Box<dyn std::error::Error>> {
 }
 
 /// What to say when the user config is only where it was before
-/// 0.87.22, in `vc-x1` under `home`. It is not read, and a config that
+/// 0.87.22, in `vc` under `home`. It is not read, and a config that
 /// is not read, with nothing said, looks like one that does not work.
 /// `None` when there is a config in the new place, or none in either.
 fn left_behind(home: &Path) -> Option<String> {

@@ -1,4 +1,4 @@
-//! `vc-x1 bookmark list [PATTERN]`: one line for each local bookmark,
+//! `vc bookmark list [PATTERN]`: one line for each local bookmark,
 //! saying the commit it is on, where it stands against `origin`, and
 //! what it is to a cycle.
 //!

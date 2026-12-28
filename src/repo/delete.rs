@@ -1,4 +1,4 @@
-//! `vc-x1 repo delete`: remove a workspace from this machine.
+//! `vc repo delete`: remove a workspace from this machine.
 //!
 //! - The workspace is found by its `.vc-config.md`, as every command
 //!   finds it: PATH is its root, or the current directory is inside

@@ -206,7 +206,7 @@ struct LinkFindings {
 /// `--no-url-trailer` commit having none, and an older commit's `ocid:`
 /// and `pcid:` are not checked, since they name SHAs a squash or a
 /// squash-push may change, its `ochid:` being the link. A wrong link is
-/// repaired by `vc-x1 trailers --update`.
+/// repaired by `vc trailers --update`.
 ///
 /// - `orepo:` names the other repo's `origin`, or a former URL the
 ///   work config records for it, a rename's, which is a note.

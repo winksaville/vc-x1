@@ -1,4 +1,4 @@
-//! `vc-x1 clone`: clone a repo (URL or local path) into a workspace.
+//! `vc clone`: clone a repo (URL or local path) into a workspace.
 //!
 //! - Default (`-s both`): dual-repo layout: clones the work repo,
 //!   takes the agent-repo's name from the cloned config's
@@ -32,7 +32,7 @@ use crate::subcommand::SubcommandRunner;
 use crate::symlink;
 use crate::url::{Target, agent_url, derive_agent_repo, derive_name, parse_target};
 
-/// CLI args for `vc-x1 clone`.
+/// CLI args for `vc clone`.
 #[derive(Args, Debug)]
 pub struct CloneArgs {
     /// Source to clone: URL or local path.

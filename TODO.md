@@ -162,6 +162,14 @@ function for the name it was run as, and ask the command that was typed.
 The help, the README, `CONTRIBUTING.md`, the config's documents, and the scripts give `vc-x1` in
 each command. Give `vc`, and say once that it was `vc-x1`.
 
+- A script changed the name inside code alone, a code span, a fence, or a line of a help's example,
+  so "vc-x1" in prose is still the project. It got wrong a directory, `cd vc-x1`, and a placeholder,
+  and it left out the paths of the binary. Those were corrected by reading what it changed.
+- The README's **Updating** says what a user of an older one has to do: the command, the user config,
+  and the completion.
+- `xtask/` changes in its text alone, and its version is raised, since a project compares by it.
+- The files that start a new project, in `scripts/`, give `vc` too.
+
 ##### docs: the agent-files say vc
 
 The agent-files and the hooks give and look for `vc-x1`. Give `vc`, make the hooks take both names,

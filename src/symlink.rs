@@ -5,7 +5,7 @@
 //!
 //! Also home to the shared `SymLink` planner (`new` / `with_meta`
 //! / `create`), `encode_path`, and the `install` helper that
-//! `vc-x1 init` / `clone` reuse for dual-scope runs.
+//! `vc init` / `clone` reuse for dual-scope runs.
 
 use std::path::{Path, PathBuf};
 
@@ -229,7 +229,7 @@ impl SymLink {
 
 /// `~/.claude/projects/`: the standard Claude Code symlink
 /// directory. Shared default for `install` and the
-/// `vc-x1 symlink` subcommand.
+/// `vc symlink` subcommand.
 pub(crate) fn default_symlink_dir() -> Result<PathBuf, Box<dyn std::error::Error>> {
     let home =
         std::env::var("HOME").map_err(|_| "HOME environment variable not set".to_string())?;
@@ -243,8 +243,8 @@ pub(crate) fn default_symlink_dir() -> Result<PathBuf, Box<dyn std::error::Error
 /// and to include the resulting `SymLink` in any final summary
 /// output.
 ///
-/// Shared by `vc-x1 clone --scope=work,bot` and `vc-x1 init
-/// --scope=work,bot`. The full `vc-x1 symlink` subcommand below
+/// Shared by `vc clone --scope=work,bot` and `vc init
+/// --scope=work,bot`. The full `vc symlink` subcommand below
 /// can't directly call `install`: it has different
 /// responsibilities (`--target` / `--symlink-dir` overrides,
 /// replace prompts, `--list`, and `sl.create(true)` vs `false`),

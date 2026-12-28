@@ -684,7 +684,7 @@ pub fn bookmark_publish_state(
 /// Error-raising wrapper over [`bookmark_publish_state`], used by
 /// `check agent` and push preflight. Fixes nothing (decided
 /// 2026-07-15: no automatic fixing): the error names the
-/// `vc-x1 squash-push` resolution and the caller stops.
+/// `vc squash-push` resolution and the caller stops.
 pub fn verify_bot_published(
     bot_repo: &Path,
     bookmark: &str,

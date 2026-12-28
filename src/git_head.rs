@@ -9,7 +9,7 @@
 //!   directory with `gitdir: <path>`.
 //!
 //! `build.rs` compiles this file by `#[path]` for the fallback commit
-//! a build carries when `vc-x1` did not pass one, and the crate
+//! a build carries when `vc` did not pass one, and the crate
 //! compiles it for its tests alone.
 
 use std::path::{Path, PathBuf};

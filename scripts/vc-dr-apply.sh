@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # vc-dr-apply.sh: apply a source dual repo's rules and agent files, and its skeletons, as its
-# working copy holds them or as landed, to a bare dual workspace that `vc-x1 init` made, new or
+# working copy holds them or as landed, to a bare dual workspace that `vc init` made, new or
 # adopted. It may live anywhere, ~/bin included, since the skeletons come from the source. A
 # first cut: it writes only new files, refuses when any existing file would change, and commits
 # nothing.
@@ -17,7 +17,7 @@ Usage: vc-dr-apply.sh [--to DIR] [--landed] [--rev REV] [--agent-rev REV] [--ske
                       [--lang NAME] [--dry-run] SOURCE [AGENT_SOURCE]
        vc-dr-apply.sh --lang [--skel DIR] [SOURCE]
 
-Apply what SOURCE holds, one tree per repo, to the dual workspace DIR, made by `vc-x1 init`:
+Apply what SOURCE holds, one tree per repo, to the dual workspace DIR, made by `vc init`:
 
   SOURCE                a dual workspace, its agent repo found by its .vc-config.md
   SOURCE AGENT_SOURCE   a work repo and an agent repo, each given
@@ -50,8 +50,8 @@ others, and three files that are not: tasks.md, the rows of CONTRIBUTING.md's Ta
 place of the stub's; gitignore-lines, more .gitignore lines; and replaces, the base skeleton's
 paths it supersedes, left out, version.toml when the build system holds the version. A new
 language is a new directory with a tasks.md. A skeleton with a Cargo.toml is a Rust workspace, and
-gets the source's xtask/ at the same revision, the project's tasks, by `vc-x1 xtask copy`, which
-adds its member and its `cargo xtask` alias. VC_X1 names the vc-x1 it runs [default: vc-x1].
+gets the source's xtask/ at the same revision, the project's tasks, by `vc xtask copy`, which
+adds its member and its `cargo xtask` alias. VC_X1 names the `vc` it runs [default: vc].
 
 Both repos of DIR must have an empty `@`, so every write is a diff `jj restore` undoes. Each
 path is new, identical, or differs, judged on disk. New is written and identical skipped, and
@@ -61,7 +61,7 @@ EOF
 }
 
 script_dir=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
-vc_x1=${VC_X1:-vc-x1}
+vc_x1=${VC_X1:-vc}
 to=.
 rev=@
 agent_rev=@
@@ -280,7 +280,7 @@ if [[ -n $lang_dir ]]; then
     fi
 fi
 
-# A Rust skeleton gets the source's xtask/, staged at the same revision, for `vc-x1 xtask copy`.
+# A Rust skeleton gets the source's xtask/, staged at the same revision, for `vc xtask copy`.
 xtask_src=
 if [[ -n $lang_dir && -f $lang_dir/Cargo.toml ]]; then
     if in_commit "$src" "$sha" xtask/Cargo.toml; then
@@ -355,9 +355,9 @@ while IFS= read -r line; do
     ignore_add+=("$line")
 done < <(cat "$skel/vc-dr-apply-base/gitignore-lines" ${lang_dir:+"$lang_dir/gitignore-lines"} 2>/dev/null)
 
-# xtask/ is `vc-x1 xtask copy`'s to bring, and to bring up to date when it is there.
+# xtask/ is `vc xtask copy`'s to bring, and to bring up to date when it is there.
 if [[ -n $xtask_src && -e $ws/xtask ]]; then
-    differs+=("work xtask/ (it exists: \`vc-x1 xtask copy\` brings it up to date)")
+    differs+=("work xtask/ (it exists: \`vc xtask copy\` brings it up to date)")
 fi
 
 echo "vc-dr-apply: from $src at $src_at, its agent repo at $agent_at"
@@ -403,7 +403,7 @@ echo "--- agent repo"
 src_name=$(basename "$src")
 cat <<EOF
 Review both diffs, then commit, for example:
-  vc-x1 rung commit -s b -R $ws --bookmark --title "chore: apply $src_name's rules" \\
+  vc rung commit -s b -R $ws --bookmark --title "chore: apply $src_name's rules" \\
     --body "A bare workspace has no rules to work by.
 
 Solution: $src_name's agent-files and agent files, from $src_name at $src_at and its agent repo at $agent_at."

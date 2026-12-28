@@ -1,4 +1,4 @@
-//! `vc-x1 bookmark move NAME TARGET`: point one existing local
+//! `vc bookmark move NAME TARGET`: point one existing local
 //! bookmark at one commit, locally, the repositioning a bookmark needs
 //! before it is pushed, since `push` sends a bookmark from the commit it
 //! is on, unless `push -b NAME=REV` puts it on one first.

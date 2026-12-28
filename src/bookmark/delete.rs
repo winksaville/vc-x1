@@ -1,4 +1,4 @@
-//! `vc-x1 bookmark delete NAME`: delete one bookmark locally, and with
+//! `vc bookmark delete NAME`: delete one bookmark locally, and with
 //! `--push` on `origin` too, the disposal a cycle's bookmark gets at
 //! Land, in one invocation rather than `jj bookmark delete` and a `jj
 //! git push`.

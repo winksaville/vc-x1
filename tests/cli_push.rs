@@ -1,7 +1,7 @@
-//! CLI subprocess tests for `vc-x1 rung commit` and `vc-x1 push`.
+//! CLI subprocess tests for `vc rung commit` and `vc push`.
 //!
 //! Each test drives the binary in a `CliFixture`, whose isolated
-//! home holds the jj config every `vc-x1` and `jj` child reads, so a
+//! home holds the jj config every `vc` and `jj` child reads, so a
 //! test sets jj settings there and the user's config has no say.
 
 mod common;

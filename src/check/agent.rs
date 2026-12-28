@@ -9,7 +9,7 @@
 //! - Also verifies `main`'s remote refs are tracked.
 //! - Exits non-zero on any finding and fixes nothing (decided
 //!   2026-07-15: no automatic fixing), resolve with
-//!   `vc-x1 squash-push -s a`.
+//!   `vc squash-push -s a`.
 //! - Cheap: two `jj` lookups, no cargo steps, cheap enough for
 //!   routine use (reacquaint, timers, scripts).
 
@@ -29,7 +29,7 @@ const BOT_BOOKMARK: &str = "main";
 /// origin (matches `main@origin`) and its remote refs tracked.
 ///
 /// Read-only. Exits non-zero on a mismatch. Fixes nothing, resolve
-/// with `vc-x1 squash-push -s a`.
+/// with `vc squash-push -s a`.
 #[derive(Args, Debug)]
 pub struct CheckAgentArgs {
     /// Path to the agent repo [default: from repos.agent-dir, else .claude]

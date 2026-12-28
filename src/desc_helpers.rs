@@ -198,7 +198,7 @@ fn reflow(run: &[&str], first: &str, rest: &str) -> Vec<String> {
     lines
 }
 
-/// The trailers `vc-x1` stamps: `orepo:` the other repo's URL, and after
+/// The trailers `vc` stamps: `orepo:` the other repo's URL, and after
 /// it `ochid:` the partner's change id there, one per commit an agent
 /// commit covers. Together they say exactly where each partner is, and
 /// neither holds a SHA, so a rebase, a squash, or a squash-push leaves
@@ -209,7 +209,7 @@ pub struct Trailers {
     pub ochids: Vec<String>,
 }
 
-/// The keys `vc-x1` stamps or once stamped. A restamp removes them all,
+/// The keys `vc` stamps or once stamped. A restamp removes them all,
 /// so an older commit's `ocid:` and `pcid:` give way to `orepo:`.
 const STAMPED_KEYS: [&str; 4] = ["orepo", "ochid", "ocid", "pcid"];
 
@@ -250,7 +250,7 @@ fn is_trailer_value(value: &str) -> bool {
     !value.is_empty() && !value.contains(char::is_whitespace)
 }
 
-/// Whether a line reads as a git trailer `vc-x1` does not stamp, one
+/// Whether a line reads as a git trailer `vc` does not stamp, one
 /// `custom.md` may add: a key of lowercase or hyphenated words, so a
 /// paragraph reading `Solution: ...` stays body.
 fn is_other_trailer(line: &str) -> bool {
@@ -304,7 +304,7 @@ pub fn repo_url_for(repo: &std::path::Path) -> Result<Option<String>, Box<dyn st
         .and_then(|url| crate::url::link_repo_url(url, repo)))
 }
 
-/// A description without the trailer lines `vc-x1` stamps or once
+/// A description without the trailer lines `vc` stamps or once
 /// stamped, `orepo:`, `ochid:`, `ocid:`, and `pcid:`.
 pub fn without_trailer_lines(desc: &str) -> impl Iterator<Item = &str> {
     desc.lines().filter(|line| {
@@ -519,7 +519,7 @@ pub fn resolve_full_change_id(
     }
 }
 
-/// The shortest id an older trailer names its partner by, `vc-x1` having
+/// The shortest id an older trailer names its partner by, `vc` having
 /// stamped 8 characters before 12, and once the full 32.
 pub const MIN_ID_LEN: usize = 8;
 

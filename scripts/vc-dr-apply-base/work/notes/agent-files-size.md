@@ -17,7 +17,7 @@ the closing rung's last edit, with the cycle title as the row's label. `rational
 total because it is the rules' why and grows with every rule that gains one, so a rule gaining a
 why does not read as the set growing. Rows before v0.2.5 counted it.
 
-`vc-x1 agent-files size` takes the count and slides the per-file table, a new leftmost column in
+`vc agent-files size` takes the count and slides the per-file table, a new leftmost column in
 and the oldest out. It is dry-run by default and `--no-dry-run` writes the file, `--label=TEXT`
 names a column the set's version file cannot, and the `## Counts` row above stays a hand's work,
 since its note is prose.

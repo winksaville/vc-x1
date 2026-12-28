@@ -3,7 +3,7 @@
 A Rust workspace's own tasks, run as `cargo xtask <task>`: bump the version, validate, build, run,
 and install. The code names nothing of the workspace it is in, so this directory is the same in
 every workspace that carries it, and each workspace's choices are settings in its root
-`Cargo.toml`. `vc-x1 xtask copy` puts it into a workspace or brings it up to date, and `vc-x1
+`Cargo.toml`. `vc xtask copy` puts it into a workspace or brings it up to date, and `vc
 xtask diff` says what a copy would change.
 
 `cargo xtask` is an alias in `.cargo/config.toml`, so xtask needs nothing installed. `cargo xtask
@@ -85,7 +85,7 @@ validate-full = [
 - The fast level runs the smoke's list, given or default, before its own.
 - `cargo xtask validate list` prints each level's commands as they will run, the first line naming
   the lists the manifest sets, so a list is checked before it is run.
-- `defaults.toml` is the workspace's, brought by `vc-x1 xtask copy` with the rest of `xtask/` as a
+- `defaults.toml` is the workspace's, brought by `vc xtask copy` with the rest of `xtask/` as a
   base, and a workspace may change it, as it may any of `xtask/`. A later copy then names the change
   as a local one, refused unless `--force`, which replaces it.
 

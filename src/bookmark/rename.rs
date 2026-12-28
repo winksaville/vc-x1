@@ -1,4 +1,4 @@
-//! `vc-x1 bookmark rename OLD NEW`: give a local bookmark a new name
+//! `vc bookmark rename OLD NEW`: give a local bookmark a new name
 //! at the commit it is at, as `jj bookmark rename` does.
 //!
 //! - OLD missing, or NEW in use, is refused in every repo of the scope

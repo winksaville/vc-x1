@@ -1,11 +1,11 @@
 [package]
 name = "vc-x1"
-version = "0.87.22-3"
+version = "0.87.22-4"
 edition = "2024"
 default-run = "vc"
 
 # The command is `vc`, and the project, the package, and the repo are
-# `vc-x1`. A cycle's dev build installs beside it as `vc-dev`, `cargo
+# `vc`. A cycle's dev build installs beside it as `vc-dev`, `cargo
 # xtask install`, so it never replaces the stable `vc` on the PATH,
 # which `cargo xtask install --release` installs after a Land. Before
 # 0.87.22 the command had the package's name.
@@ -13,7 +13,7 @@ default-run = "vc"
 name = "vc"
 path = "src/main.rs"
 
-# The workspace: `vc-x1` itself and `xtask`, the project's own tasks
+# The workspace: `vc` itself and `xtask`, the project's own tasks
 # (`cargo xtask bump next`), both built, tested, and linted by default.
 [workspace]
 members = [".", "xtask"]

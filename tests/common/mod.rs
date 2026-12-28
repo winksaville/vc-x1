@@ -66,7 +66,7 @@ pub fn vc_x1() -> Command {
 /// that builds a scratch workspace, `CARGO` naming it.
 pub fn cargo() -> Command {
     // Register entry 4 (clippy.toml): a test helper, here building
-    // a scratch workspace that `vc-x1 xtask copy` made.
+    // a scratch workspace that `vc xtask copy` made.
     #[allow(clippy::disallowed_methods)]
     Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into())) // OK: outside cargo, the PATH's
 }
@@ -132,7 +132,7 @@ impl CliFixture {
         CliFixture { base, home }
     }
 
-    /// Build a `vc-x1` `Command` with `HOME` pointed at the
+    /// Build a `vc` `Command` with `HOME` pointed at the
     /// fixture's isolated home dir, so user config can't leak.
     /// `XDG_CONFIG_HOME` and `JJ_CONFIG` are set and cleared on the
     /// child too, either of which would otherwise send jj's config

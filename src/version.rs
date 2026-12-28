@@ -98,7 +98,7 @@ fn render_build_metadata(commit: Option<&str>, state: Option<SourceState>) -> St
     }
 }
 
-/// The `vc-x1 version` line for the build's provenance.
+/// The `vc version` line for the build's provenance.
 fn build_line(commit: Option<&str>, state: Option<SourceState>) -> String {
     match commit {
         None => "build none: no git checkout to read the commit from".to_string(),
@@ -298,8 +298,8 @@ mod tests {
     /// links.
     #[test]
     fn report_starts_with_banner_build_set_version_and_jj_lib() {
-        let lines = report("vc-x1-dev 0.0.0");
-        assert_eq!(lines[0], "vc-x1-dev 0.0.0");
+        let lines = report("vc-dev 0.0.0");
+        assert_eq!(lines[0], "vc-dev 0.0.0");
         assert!(lines[1].starts_with("build "), "got: {}", lines[1]);
         assert!(lines[2].starts_with("agent-files "), "got: {}", lines[2]);
         assert_eq!(lines[3], format!("jj-lib {}", jj_lib_version()));

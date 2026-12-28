@@ -60,8 +60,7 @@ fi
 rm -rf "$ROOT"
 mkdir -p "$ROOT/bin" || exit 1
 ROOT=$(cd "$ROOT" && pwd)
-# The examples say `vc-x1`, so that is the binary's name here.
-ln -s "$bin" "$ROOT/bin/vc-x1"
+# The examples say `vc`, so that is the binary's name here.
 ln -s "$bin" "$ROOT/bin/vc"
 export PATH=$ROOT/bin:$PATH
 export JJ_CONFIG=$ROOT/jj.toml
@@ -71,7 +70,7 @@ printf '[user]\nname = "Test"\nemail = "test@example.invalid"\n[ui]\npaginate = 
 export EDITOR=false VISUAL=false JJ_EDITOR=false
 
 # The cycles that an example in the middle of one starts from.
-one_rung='vc-x1 cycle plan start --title "feat: hello greets"
+one_rung='vc cycle plan start --title "feat: hello greets"
 insert "##### feat: hello greets the world
 
 It.
@@ -79,15 +78,15 @@ It.
 ##### feat: hello greets by name
 
 It."
-vc-x1 cycle plan commit
-vc-x1 rung next
+vc cycle plan commit
+vc rung next
 echo "echo hi" >hello.sh
-vc-x1 rung commit --body "It."'
+vc rung commit --body "It."'
 closed="$one_rung
-vc-x1 rung next
+vc rung next
 echo more >more.txt
-vc-x1 rung commit --body It.
-vc-x1 cycle close main"
+vc rung commit --body It.
+vc cycle close main"
 # theirs <file>: a closed cycle, and then someone else pushes a commit
 # of <file> to `main`.
 theirs() {
@@ -101,19 +100,19 @@ theirs() {
 before() {
     case "$1" in
     "An urgent fix in the middle of a rung")
-        printf '%s\n' "$one_rung" "vc-x1 rung next" "echo wip >hello.sh"
+        printf '%s\n' "$one_rung" "vc rung next" "echo wip >hello.sh"
         ;;
     "Edits set aside that conflict")
-        printf '%s\n' "$one_rung" "vc-x1 rung next" "echo wip >hello.sh" \
-            "vc-x1 rung stop --aside" 'insert "##### fix: one that cannot wait"' \
-            "vc-x1 rung next" "echo fixed >hello.sh" "vc-x1 rung commit --body It."
+        printf '%s\n' "$one_rung" "vc rung next" "echo wip >hello.sh" \
+            "vc rung stop --aside" 'insert "##### fix: one that cannot wait"' \
+            "vc rung next" "echo fixed >hello.sh" "vc rung commit --body It."
         ;;
     "A better title for a rung or the cycle" | "A cycle that did not work out") echo "$one_rung" ;;
     "A fault found after the closing" | "Another shape for a closed cycle") echo "$closed" ;;
     "main moved before the Land") theirs theirs.txt ;;
     "Their work conflicts with yours")
         theirs hello.sh
-        echo "vc-x1 sync"
+        echo "vc sync"
         ;;
     esac
 }
@@ -202,7 +201,7 @@ edit() {
     fi
 }
 cd "$dir"
-vc-x1 init ws --local-remotes "$dir/remotes"
+vc init ws --local-remotes "$dir/remotes"
 cd ws
 EOS
     before "$head"
@@ -222,8 +221,8 @@ EOS
     done <"$dir/body"
     echo 'echo "== the checks"'
     after "$head"
-    echo 'vc-x1 check desc -s b'
-    if grep -Eq '^vc-x1 cycle (land .*|.* --land) --push' "$dir/body"; then
+    echo 'vc check desc -s b'
+    if grep -Eq '^vc cycle (land .*|.* --land) --push' "$dir/body"; then
         cat <<'EOS'
 for repo in . .agent-session; do
     test "$(jj -R $repo log -r main --no-graph -T commit_id)" = \

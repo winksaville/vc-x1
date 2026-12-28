@@ -11,7 +11,7 @@
 //!   sorted, empty when the directory or the file is missing.
 //! - `banner_suffix(root)`: ` (agent-files v0.1.0)` for the run
 //!   banner, empty when there is nothing to say.
-//! - `report_line(root)`: the `agent-files ...` line of `vc-x1
+//! - `report_line(root)`: the `agent-files ...` line of `vc
 //!   version`, `none` with the reason when there is no version.
 //! - `AgentFilesArgs`: the `agent-files` subcommand group, `version`
 //!   printing the bare names one per line, for scripts, `diff`
@@ -65,7 +65,7 @@ pub fn banner_suffix(work_root: Option<&Path>) -> String {
     }
 }
 
-/// The `vc-x1 version` line for the set, a `none` with its reason
+/// The `vc version` line for the set, a `none` with its reason
 /// when there is nothing to report.
 pub fn report_line(work_root: Option<&Path>) -> String {
     match work_root {

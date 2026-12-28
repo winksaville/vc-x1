@@ -14,7 +14,7 @@ section of the top-level README:
   guard examples against its bot repo.
 - Runs example 1 (refusal: trailer-bearing description on `@`) and
   example 2 (normal squash+push after clearing the description).
-- Prints each `$ vc-x1 …` command followed by its actual output,
+- Prints each `$ vc …` command followed by its actual output,
   separated by `==== … ====` banners, ready to paste into the
   README's code blocks.
 - Removes the fixture (and its `~/.claude/projects` symlink) on

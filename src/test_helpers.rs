@@ -57,7 +57,7 @@ pub fn config_keys_uncommented(rendered: &str) -> std::collections::HashMap<Stri
 /// - The directory comes from this crate's own `.vc-config.md`,
 ///   resolved relative to the manifest dir, never from the current
 ///   directory, so the harness's cwd does not matter.
-/// - A fixture is a dual workspace laid out as `vc-x1 clone` lays
+/// - A fixture is a dual workspace laid out as `vc clone` lays
 ///   one out, its README listing the relationships its tests assert
 ///   and `relationships.json` carrying them.
 pub fn fixture(name: &str) -> PathBuf {

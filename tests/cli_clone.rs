@@ -1,4 +1,4 @@
-//! CLI subprocess tests for `vc-x1 clone`'s destination.
+//! CLI subprocess tests for `vc clone`'s destination.
 //!
 //! The destination names the Claude Code symlink, and Claude Code
 //! looks for the one named from the real working directory, which

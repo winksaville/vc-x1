@@ -3,7 +3,7 @@
 //! `.cargo/config.toml`, each edited by `toml_edit`, which keeps the
 //! file's comments and layout and changes the one entry.
 //!
-//! - A directory with no `Cargo.toml`, a repo fresh from `vc-x1 init`,
+//! - A directory with no `Cargo.toml`, a repo fresh from `vc init`,
 //!   gets [`NEW_MANIFEST`], a virtual workspace of xtask alone.
 //! - A single package gains `[workspace] members = [".", "xtask"]`,
 //!   becoming a workspace whose root package it is.

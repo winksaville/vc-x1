@@ -1,6 +1,6 @@
 //! CLI subprocess integration tests for `vc repo delete`.
 //!
-//! Each test makes a workspace with `vc-x1 init --local-remotes` under a
+//! Each test makes a workspace with `vc init --local-remotes` under a
 //! `CliFixture`, whose isolated `HOME` holds the Claude Code symlink
 //! `init` installs, so nothing reaches the real `~/.claude/projects/`.
 
@@ -656,7 +656,7 @@ fn a_second_run_finishes_what_a_first_left() {
     );
 }
 
-/// `vc-x1 repo rename <args>` from `dir`.
+/// `vc repo rename <args>` from `dir`.
 fn rename(fx: &CliFixture, dir: &Path, args: &[&str]) -> std::process::Command {
     let mut c = fx.cmd();
     c.args(["repo", "rename"]).args(args).current_dir(dir);
@@ -1201,7 +1201,7 @@ fn unnamed_names_follow_the_work_directory() {
     assert!(ws.remotes.join("ws.work.git").is_dir(), "{:?}", ws.remotes);
 }
 
-/// `vc-x1 repo move <args>` from `dir`.
+/// `vc repo move <args>` from `dir`.
 fn relocate(fx: &CliFixture, dir: &Path, args: &[&str]) -> std::process::Command {
     let mut c = fx.cmd();
     c.args(["repo", "move"]).args(args).current_dir(dir);

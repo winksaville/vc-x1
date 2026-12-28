@@ -3,7 +3,7 @@
 //!
 //! A run is one vc-x1 invocation. Its record is one operation
 //! attribute, `args`, the key jj-cli keeps its own command line in,
-//! so `jj op log` shows `args: vc-x1-dev 0.85.16+c594f1c06ba1 status
+//! so `jj op log` shows `args: vc-dev 0.85.16+c594f1c06ba1 status
 //! -s b` beside `args: jj diff --stat`, the first word naming the
 //! program that ran. Ours carries the build after the program's name,
 //! as the banner does, so an operation says which vc-x1 made it. Every

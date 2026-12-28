@@ -1,8 +1,8 @@
-//! CLI subprocess integration tests for `vc-x1 init`.
+//! CLI subprocess integration tests for `vc init`.
 //!
 //! Counterparts to the fixture tests in `src/init.rs::tests`
 //! (`por_fixture_*`, `dual_fixture_*`). Those call the functions
-//! directly; these spawn the `vc-x1` binary so argument parsing,
+//! directly; these spawn the `vc` binary so argument parsing,
 //! exit codes, and the actual binary Cargo built are exercised
 //! end-to-end.
 //!
@@ -14,7 +14,7 @@ mod common;
 
 use common::{CliFixture, run_err, run_ok};
 
-/// `vc-x1 init <base>/work -s por --repo=local=<base>` lays down
+/// `vc init <base>/work -s por --repo=local=<base>` lays down
 /// the POR layout: work repo at `<base>/work/`, no `.agent-session/`
 /// peer, bare origin at `<base>/remote.git`.
 #[test]
@@ -51,7 +51,7 @@ fn cli_init_por_creates_layout() {
     );
 }
 
-/// `vc-x1 init <base>/work --repo=local=<base>` (no `-s por`)
+/// `vc init <base>/work --repo=local=<base>` (no `-s por`)
 /// lays down the dual layout: both repos and both bare origins.
 #[test]
 fn cli_init_dual_creates_layout() {
@@ -128,7 +128,7 @@ fn installed_symlink(fx: &CliFixture) -> std::path::PathBuf {
     std::fs::read_link(&entries[0]).expect("the entry is a symlink")
 }
 
-/// `vc-x1 init <work> --adopt` on a plain directory runs all ten
+/// `vc init <work> --adopt` on a plain directory runs all ten
 /// steps through the binary, the symlink included: both repos and
 /// both bare origins appear, a file over jj's new-file limit is named
 /// and committed, and the symlink points at the agent repo.
@@ -163,7 +163,7 @@ fn cli_init_adopt_plain_directory() {
     assert_eq!(installed_symlink(&fx), work.join(".agent-session"));
 }
 
-/// `vc-x1 init <work> --adopt` on the single-repo workspace
+/// `vc init <work> --adopt` on the single-repo workspace
 /// `init -s por` makes edits its config in place, pushes nothing on
 /// the work side, publishes the agent repo beside the origin, and
 /// installs the symlink.

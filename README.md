@@ -165,7 +165,7 @@ To use vc-x1:
 - [jj](https://jj-vcs.github.io/jj/latest/install-and-setup/), at the version vc-x1's jj-lib is,
   `0.48.0` today: `cargo install --locked --bin jj jj-cli --version 0.48.0`. vc-x1 runs `jj -V`
   before every command and refuses to run without it or beside any other version
-  ([jj version gate](#jj-version-gate)), and `vc-x1 version` prints both. A plain install of jj
+  ([jj version gate](#jj-version-gate)), and `vc version` prints both. A plain install of jj
   takes the latest, which is likely newer.
 - [gh](https://cli.github.com), GitHub's CLI, signed in by `gh auth login`, for a project on
   GitHub: `init` creates its two repos with it, and `repo rename` renames them.
@@ -182,8 +182,8 @@ For vc-x1 itself, `cargo xtask` is a package of the workspace and is used to man
 ```bash
 git clone https://github.com/winksaville/vc-x1.git
 cd vc-x1
-cargo install --path . --locked     # ~/.cargo/bin/vc-x1
-vc-x1 version                       # vc-x1's version, its jj-lib's, and the installed jj's
+cargo install --path . --locked     # ~/.cargo/bin/vc
+vc version                          # vc-x1's version, its jj-lib's, and the installed jj's
 ```
 
 Or with the clone's own tasks, `cargo xtask`, which need nothing installed and by default place
@@ -191,16 +191,19 @@ only a build that passed the tests:
 
 ```bash
 cargo xtask validate full --release                  # fmt, clippy, every test, kept in release
-cargo xtask install --release                        # that build, as ~/.cargo/bin/vc-x1
-cargo xtask install --release --dst-name vc-x1-rel   # or beside it, as ~/.cargo/bin/vc-x1-rel
+cargo xtask install --release                        # that build, as ~/.cargo/bin/vc
+cargo xtask install --release --dst-name vc-rel      # or beside it, as ~/.cargo/bin/vc-rel
 cargo xtask install --release --build                # untested, as `cargo install` is
 ```
 
+The command was `vc-x1` before 0.87.22, and there is no alias. [Updating](#updating) says what to do
+with an older one.
+
 - Install copies the build the latest validation built, building nothing, and refuses one made
   before the last change, naming what to run.
-- `--dst-name` names the copy, so a build is tried beside the installed `vc-x1` without replacing
+- `--dst-name` names the copy, so a build is tried beside the installed `vc` without replacing
   it, and `--dir DIR` puts it in another directory.
-- Without `--release` the profile is dev, installed as `vc-x1-dev`, the build vc-x1's own cycles
+- Without `--release` the profile is dev, installed as `vc-dev`, the build vc-x1's own cycles
   test.
 - `cargo xtask -h` lists the tasks, and [CONTRIBUTING.md](CONTRIBUTING.md#tasks) and
   [xtask/README.md](xtask/README.md) have the rest.
@@ -230,13 +233,13 @@ To enable it, add one of the following to your shell's startup file:
 
 ```bash
 # bash (~/.bashrc)
-source <(COMPLETE=bash vc-x1)
+source <(COMPLETE=bash vc)
 
 # zsh (~/.zshrc)
-source <(COMPLETE=zsh vc-x1)
+source <(COMPLETE=zsh vc)
 
 # fish (~/.config/fish/config.fish)
-source (COMPLETE=fish vc-x1 | psub)
+source (COMPLETE=fish vc | psub)
 ```
 
 Completions are generated dynamically by the binary, so they stay in sync with the installed version
@@ -244,7 +247,7 @@ automatically.
 
 ### Starting a new dual-repo project
 
-`vc-x1 init` makes a dual workspace, the work-repo and the agent-repo inside it, each with its
+`vc init` makes a dual workspace, the work-repo and the agent-repo inside it, each with its
 remote and its first commit, the two cross-linked. `--from` copies a file set into it, the
 agent-files and the starters of the project's own files, from a workspace that carries one, the
 clone of vc-x1 for one. The from option, `--from <path-to-existing-dual-repo-project>`, can
@@ -254,8 +257,8 @@ examples below are assumed to exist at `~/src/vc-x1`:
 Here is an example of using a URL to set the remote project on GitHub, with the remote
 and project name of `my-project`:
 ```bash
-vc-x1 init https://github.com/git-hub-user/my-project --from ~/src/vc-x1 --dry-run
-vc-x1 init https://github.com/git-hub-user/my-project --from ~/src/vc-x1
+vc init https://github.com/git-hub-user/my-project --from ~/src/vc-x1 --dry-run
+vc init https://github.com/git-hub-user/my-project --from ~/src/vc-x1
 cd my-project
 bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
 ```
@@ -267,8 +270,8 @@ With an account in vc-x1's user config, `~/.config/vc/config.toml` ([init](#init
 is not necessary: provide just the path to the project, and the file-name portion of the path,
 such as `my-project`, will be the remote and local name:
 ```bash
-vc-x1 init ./my-project --from ~/src/vc-x1 --dry-run
-vc-x1 init ./my-project --from ~/src/vc-x1
+vc init ./my-project --from ~/src/vc-x1 --dry-run
+vc init ./my-project --from ~/src/vc-x1
 cd my-project
 bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
 ```
@@ -276,7 +279,7 @@ bash agent-data/hooks.sh install                        # the Claude Code hooks,
 It is also possible to have the remotes local, bare repos on this machine, which is useful for
 testing and for a project with no host yet. Use the option `--local-remotes [DIR]`:
 ```bash
-vc-x1 init ./demo --from ~/src/vc-x1 --local-remotes ./remotes
+vc init ./demo --from ~/src/vc-x1 --local-remotes ./remotes
 cd demo
 bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
 ```
@@ -288,7 +291,7 @@ A bare `--local-remotes` takes its directory from vc-x1's user config,
 local-remotes = "~/local-remotes"
 ```
 ```bash
-vc-x1 init ./demo --from ~/src/vc-x1 --local-remotes
+vc init ./demo --from ~/src/vc-x1 --local-remotes
 ```
 
 The workspace then holds:
@@ -298,7 +301,7 @@ The workspace then holds:
 - `TODO.md` and `zTOC.md`: the project's record, its todo list and the running cycle's ladder.
 - `CONTRIBUTING.md`: the project's own layer. Its `## Tasks` is where the project says how it is
   validated and installed, in whatever language and tools it uses. vc-x1 uses Rust and `cargo
-  xtask`, and a Rust project gets the same tasks by `vc-x1 xtask copy` ([xtask](#xtask)).
+  xtask`, and a Rust project gets the same tasks by `vc xtask copy` ([xtask](#xtask)).
 - `.vc-config.md`: where the two repos are.
 - `.agent-session/`: the agent-repo, the conversation that makes the work, which Claude Code
   writes through the symlink `init` made.
@@ -308,7 +311,7 @@ refuses a directory that `xtask copy` has already given a `Cargo.toml`:
 
 ```bash
 cargo init --bin
-vc-x1 xtask copy --from ~/src/vc-x1
+vc xtask copy --from ~/src/vc-x1
 cargo xtask run                                         # builds xtask first, saying nothing
 cargo xtask validate full
 ```
@@ -322,14 +325,14 @@ A change is a cycle, run on a bookmark and landed on `main`. The shortest, a one
 commit, made in the project's directory:
 
 ```bash
-vc-x1 sync -s b                                   # both repos up to date
-vc-x1 cycle plan start --title "docs: say hello"          # the bookmark and the cycle's record
+vc sync -s b                                      # both repos up to date
+vc cycle plan start --title "docs: say hello"             # the bookmark and the cycle's record
 $EDITOR TODO.md                                   # the record: problem, solution, acceptance check
 echo hello > hello.md                             # the work
-vc-x1 cycle close --squash -s b --body "The project said nothing. It says hello."
-vc-x1 sync -s b
-vc-x1 cycle land main -s b --push                 # main moves and is published
-vc-x1 st -s b                                     # both repos clean
+vc cycle close --squash -s b --body "The project said nothing. It says hello."
+vc sync -s b
+vc cycle land main -s b --push                    # main moves and is published
+vc st -s b                                        # both repos clean
 ```
 
 A larger change is a ladder of rungs, each reviewed before the next. The next section has examples,
@@ -366,8 +369,8 @@ The less usual:
 Start the cycle, and write its plan in `TODO.md`:
 
 ```bash
-vc-x1 sync
-vc-x1 cycle plan start --title "feat: hello greets"
+vc sync
+vc cycle plan start --title "feat: hello greets"
 $EDITOR TODO.md                          # the problem, the solution, and the rungs
 ```
 
@@ -387,29 +390,29 @@ A name on the command line is greeted in place of the world.
 Commit the plan, which is the opening:
 
 ```bash
-vc-x1 cycle ladder                       # the ladder in zTOC.md, from the headings
-vc-x1 cycle plan commit
+vc cycle ladder                          # the ladder in zTOC.md, from the headings
+vc cycle plan commit
 ```
 
 The first rung is a plain one. Start it, do the work, read the diff, and commit it:
 
 ```bash
-vc-x1 rung next
+vc rung next
 echo 'echo "hello, world"' > hello.sh
 jj diff
-vc-x1 rung commit --body "Nothing greets. Solution: a script that does."
+vc rung commit --body "Nothing greets. Solution: a script that does."
 ```
 
 The second has a fault that its test finds after the commit. The fix is folded into the rung, so the
 rung is still one commit:
 
 ```bash
-vc-x1 rung next
+vc rung next
 echo 'echo "hello, $1"' > hello.sh
-vc-x1 rung commit --body "Only the world is greeted. Solution: a name can be given."
+vc rung commit --body "Only the world is greeted. Solution: a name can be given."
 sh hello.sh                              # no name, and no world
 echo 'echo "hello, ${1:-world}"' > hello.sh
-vc-x1 rung squash
+vc rung squash
 ```
 
 The third was not in the plan. Write its heading above the closing's, and start it:
@@ -425,11 +428,11 @@ Nothing says that a name can be given.
 ```
 
 ```bash
-vc-x1 cycle ladder
-vc-x1 rung next
+vc cycle ladder
+vc rung next
 echo 'Run `sh hello.sh [NAME]`.' > hello.md
-vc-x1 rung commit --body "The name is a secret. Solution: a line that tells it."
-vc-x1 cycle status
+vc rung commit --body "The name is a secret. Solution: a line that tells it."
+vc cycle status
 ```
 
 `cycle status` says where the cycle is at any time, and here its ladder is:
@@ -443,11 +446,11 @@ vc-x1 cycle status
 ```
 
 Close it and land it. `--push` publishes `main`, so leave it out to look at the result first, and
-`vc-x1 cycle push` then publishes it:
+`vc cycle push` then publishes it:
 
 ```bash
-vc-x1 cycle close main                   # test the closed cycle after this
-vc-x1 cycle land main --push
+vc cycle close main                      # test the closed cycle after this
+vc cycle land main --push
 jj log -r 'main | ancestors(main-, 5)' -T 'description.first_line() ++ "\n"'
 ```
 
@@ -470,7 +473,7 @@ A small change whose plan is still worth a look before the work. The opening, th
 closing become one commit, with the title of the cycle:
 
 ```bash
-vc-x1 cycle plan start --title "fix: hello ends with a mark"
+vc cycle plan start --title "fix: hello ends with a mark"
 $EDITOR TODO.md
 ```
 
@@ -481,13 +484,13 @@ A greeting without a mark reads as unfinished.
 ```
 
 ```bash
-vc-x1 cycle ladder
-vc-x1 cycle plan commit
-vc-x1 rung next
+vc cycle ladder
+vc cycle plan commit
+vc rung next
 echo 'echo "hello, world!"' > hello.sh
-vc-x1 rung commit --body "The mark is missing. Solution: add it."
-vc-x1 cycle squash --body "The greeting had no mark. Solution: it has one."
-vc-x1 cycle land main --push
+vc rung commit --body "The mark is missing. Solution: add it."
+vc cycle squash --body "The greeting had no mark. Solution: it has one."
+vc cycle land main --push
 ```
 
 With no `--body`, `cycle squash` opens your editor on the bodies of the rungs. A change that needs
@@ -499,7 +502,7 @@ Nothing leaves your machine until a push. `cycle push` sends the cycle's own boo
 `main` stays where it is:
 
 ```bash
-vc-x1 cycle plan start --title "feat: hello waves"
+vc cycle plan start --title "feat: hello waves"
 $EDITOR TODO.md
 ```
 
@@ -510,16 +513,16 @@ The greeting is a bit cold.
 ```
 
 ```bash
-vc-x1 cycle ladder
-vc-x1 cycle plan commit --push           # commit, and push the draft
-vc-x1 rung next
+vc cycle ladder
+vc cycle plan commit --push              # commit, and push the draft
+vc rung next
 echo 'echo "hello, world o/"' > hello.sh
-vc-x1 rung commit --body "The greeting is cold. Solution: a wave."
-vc-x1 cycle push                         # or push it once you approve the rung
+vc rung commit --body "The greeting is cold. Solution: a wave."
+vc cycle push                            # or push it once you approve the rung
 echo 'echo "hello, world \o/"' > hello.sh
-vc-x1 squash                             # `rung squash` refuses a rung that is pushed
-vc-x1 cycle push --force                 # the rung that origin has was changed
-vc-x1 cycle close main --land --push     # close, land, and publish in one command
+vc squash                                # `rung squash` refuses a rung that is pushed
+vc cycle push --force                    # the rung that origin has was changed
+vc cycle close main --land --push        # close, land, and publish in one command
 ```
 
 Without `--force` that push asks you first. The Land deletes the draft's bookmarks from origin.
@@ -531,7 +534,7 @@ Leave the rung, and set its edits aside. They go into a commit of their own, on 
 and the record stays where it is:
 
 ```bash
-vc-x1 rung stop --aside
+vc rung stop --aside
 $EDITOR TODO.md
 ```
 
@@ -544,15 +547,15 @@ It is not executable.
 The new heading goes above the rung that you left:
 
 ```bash
-vc-x1 cycle ladder
-vc-x1 rung next
+vc cycle ladder
+vc rung next
 chmod +x hello.sh
-vc-x1 rung commit --body "It is not executable. Solution: chmod +x."
-vc-x1 rung next                          # the rung you left, its edits back
-vc-x1 rung commit --body "Only the world is greeted. Solution: a name can be given."
+vc rung commit --body "It is not executable. Solution: chmod +x."
+vc rung next                             # the rung you left, its edits back
+vc rung commit --body "Only the world is greeted. Solution: a name can be given."
 ```
 
-`vc-x1 cycle status` says what is set aside, and a cycle is not closed until it is back.
+`vc cycle status` says what is set aside, and a cycle is not closed until it is back.
 
 #### Edits set aside that conflict
 
@@ -560,16 +563,16 @@ The rung made in between changed a line that the edits change too. `rung next` s
 and names each file that has conflict markers:
 
 ```bash
-vc-x1 rung next                          # it names hello.sh
+vc rung next                             # it names hello.sh
 echo 'echo "hi, ${1:-all}"' > hello.sh   # resolved, in your editor or by `jj resolve`
-vc-x1 rung commit --body "Only the world is greeted. Solution: a name can be given."
+vc rung commit --body "Only the world is greeted. Solution: a name can be given."
 ```
 
 With `--ver`, `rung next` leaves the version alone until the conflict is resolved, and prints the
 command that sets it.
 
 When you no longer want the edits, delete their bookmark in place of starting the rung,
-`vc-x1 bookmark delete <NAME>`, with the name that `cycle status` gives. Take the rung's heading out of
+`vc bookmark delete <NAME>`, with the name that `cycle status` gives. Take the rung's heading out of
 `TODO.md` too, and the cycle can close.
 
 #### A better title for a rung or the cycle
@@ -578,8 +581,8 @@ When you no longer want the edits, delete their bookmark in place of starting th
 [Three rungs](#three-rungs):
 
 ```bash
-vc-x1 rung describe "feat: hello greets the world" --title "feat: hello greets all"
-vc-x1 rung describe "feat: hello greets" --title "feat: hello is polite" --rename-bookmark
+vc rung describe "feat: hello greets the world" --title "feat: hello greets all"
+vc rung describe "feat: hello greets" --title "feat: hello is polite" --rename-bookmark
 ```
 
 The second names the cycle itself, so its opening and its closing follow, and with
@@ -592,7 +595,7 @@ the closing:
 
 ```bash
 echo 'echo "hello, ${1:-world}"' > hello.sh
-vc-x1 rung squash
+vc rung squash
 ```
 
 #### Another shape for a closed cycle
@@ -600,15 +603,15 @@ vc-x1 rung squash
 Close it again with the shape that you want instead. The closing keeps its text:
 
 ```bash
-vc-x1 cycle close                        # from the opening, no target picked yet
-vc-x1 cycle close --linear               # no merge
-vc-x1 cycle close main                   # from main
+vc cycle close                           # from the opening, no target picked yet
+vc cycle close --linear                  # no merge
+vc cycle close main                      # from main
 ```
 
 One commit is the last shape a cycle can have, since its rungs are gone after it:
 
 ```bash
-vc-x1 cycle squash --body "Nothing greets. Solution: a script that does."
+vc cycle squash --body "Nothing greets. Solution: a script that does."
 ```
 
 #### main moved before the Land
@@ -617,11 +620,11 @@ Someone else pushed to `main` while the cycle ran, so the Land is refused. Close
 take in their work, and test the result, since nobody has tested the two together:
 
 ```bash
-vc-x1 sync
-vc-x1 cycle land main                    # refused, main has moved
-vc-x1 cycle close main
+vc sync
+vc cycle land main                       # refused, main has moved
+vc cycle close main
 sh hello.sh                              # your tests
-vc-x1 cycle land main --push
+vc cycle land main --push
 ```
 
 #### Their work conflicts with yours
@@ -630,15 +633,15 @@ vc-x1 cycle land main --push
 the conflict in the first commit that has it:
 
 ```bash
-vc-x1 cycle close main                   # refused, a conflict
+vc cycle close main                      # refused, a conflict
 jj rebase -b feat-hello-greets -d main
 jj new 'roots(conflicts())'
 echo 'echo "hello, all"' > hello.sh      # resolved, in your editor or by `jj resolve`
 jj squash
 jj new feat-hello-greets
-vc-x1 cycle close main                   # its first parent is now the new main
+vc cycle close main                      # its first parent is now the new main
 sh hello.sh                              # your tests
-vc-x1 cycle land main --push
+vc cycle land main --push
 ```
 
 #### A cycle that did not work out
@@ -649,8 +652,8 @@ the record, and close it as a dead end:
 ```bash
 rm hello.sh
 $EDITOR TODO.md                          # what was tried, and why it stopped
-vc-x1 cycle close main --dead-end
-vc-x1 cycle land main --push
+vc cycle close main --dead-end
+vc cycle land main --push
 ```
 
 #### Commits with no cycle
@@ -659,10 +662,10 @@ For work that needs no record. The commits go on a bookmark, which lands like a 
 
 ```bash
 echo 'Say hello.' > hello.md
-vc-x1 rung commit --title "docs: hello has a page" --body "It had none." --bookmark
+vc rung commit --title "docs: hello has a page" --body "It had none." --bookmark
 echo 'Say it twice.' >> hello.md
-vc-x1 rung commit --title "docs: hello says it twice" --body "Once is not enough." --bookmark docs-hello-has-a-page
-vc-x1 cycle land main --push
+vc rung commit --title "docs: hello says it twice" --body "Once is not enough." --bookmark docs-hello-has-a-page
+vc cycle land main --push
 ```
 
 ### Updating
@@ -673,13 +676,22 @@ vc-x1 itself, from its clone:
 cd ~/src/vc-x1
 git pull
 cargo install --path . --locked
-vc-x1 version
+vc version
 ```
 
 Or, to test first, run `cargo xtask validate full --release` and then
 `cargo xtask install --release`, as in [Install vc-x1](#install-vc-x1).
 
-A new vc-x1 may link a newer jj-lib, and `vc-x1 version` then says the installed `jj` disagrees:
+From a version before 0.87.22, three things have the new name:
+
+- The command is `vc`. The old `vc-x1` stays in `~/.cargo/bin` as it was, and nothing updates it.
+  Delete it when no project uses it.
+- The user config is `~/.config/vc/config.toml`. The old one is not read, and `vc` warns and names
+  the command that copies it.
+- The completion script is asked for as `vc`, in the shell's startup file ([Shell
+  completion](#shell-completion)).
+
+A new vc-x1 may link a newer jj-lib, and `vc version` then says the installed `jj` disagrees:
 install the jj it names, as above.
 
 ### Updating other repos
@@ -692,27 +704,27 @@ from a clean working copy. `vX.Y.Z` is the set's version, which
 
 ```bash
 cd ~/src/myproject
-vc-x1 sync -s b
-vc-x1 cycle plan start --title "chore(agent-files): adopt vX.Y.Z"
-vc-x1 agent-files copy ~/src/vc-x1 .          # take the agent-files
-vc-x1 xtask copy --from ~/src/vc-x1           # a Rust project: take xtask/
-vc-x1 config check -s b                       # what each .vc-config.md must change
+vc sync -s b
+vc cycle plan start --title "chore(agent-files): adopt vX.Y.Z"
+vc agent-files copy ~/src/vc-x1 .             # take the agent-files
+vc xtask copy --from ~/src/vc-x1              # a Rust project: take xtask/
+vc config check -s b                          # what each .vc-config.md must change
 ```
 
 1. Fix by hand what `config check` reports, in both repos' `.vc-config.md`, until it exits zero. It
-   exits non-zero while there is anything to fix. `vc-x1 config merge -s both -o tmp/merge/` writes
+   exits non-zero while there is anything to fix. `vc config merge -s both -o tmp/merge/` writes
    `work.md` and `agent.md`, each config's values over today's defaults, to take an entry from or to
    copy over the file whole ([Bringing a config up to date](#bringing-a-config-up-to-date)).
 2. Compare `CONTRIBUTING.md > ## Tasks` with `cargo xtask -h`, and write the file when the project
-   has none, vc-x1's being a model. Correct any `vc-x1` command it names in an old form: `vc-x1
+   has none, vc-x1's being a model. Correct any `vc` command it names in an old form: `vc
    agent-files diff` and `copy` take two directories, where they took `--from`.
 3. Write the cycle's record in `TODO.md > ## In Progress`, its problem, solution, and acceptance
    check, and set the project's version when its config has a `[version]` table.
 4. Check, and read the diff:
 
    ```bash
-   vc-x1 agent-files diff ~/src/vc-x1 .          # exits zero when the copies are the same
-   vc-x1 xtask diff --from ~/src/vc-x1           # the same, for xtask/
+   vc agent-files diff ~/src/vc-x1 .             # exits zero when the copies are the same
+   vc xtask diff --from ~/src/vc-x1              # the same, for xtask/
    cargo xtask validate full
    jj diff
    ```
@@ -720,9 +732,9 @@ vc-x1 config check -s b                       # what each .vc-config.md must cha
 5. Commit it as one, land it, and restart the agent, which read the old rules at its start:
 
    ```bash
-   vc-x1 cycle close --squash -s b --body "Takes agent-files vX.Y.Z from vc-x1."
-   vc-x1 sync -s b
-   vc-x1 cycle land main -s b --push
+   vc cycle close --squash -s b --body "Takes agent-files vX.Y.Z from vc."
+   vc sync -s b
+   vc cycle land main -s b --push
    ```
 
 Neither copy touches the project's own files, `TODO.md` and `CONTRIBUTING.md` among them, except
@@ -733,7 +745,7 @@ ladder, a rung for each ([agent-files](#agent-files)).
 
 ## Commands
 
-`vc-x1 --help` lists the commands, and `vc-x1 <command> --help` defines each one. What they share is
+`vc --help` lists the commands, and `vc <command> --help` defines each one. What they share is
 in [Common to all commands](#common-to-all-commands).
 
 ### agent-files
@@ -767,9 +779,9 @@ anywhere. A missing or non-directory operand is an error. Until 0.87.7 each had 
 config's `agent-files.diff.dir` and this workspace, and one operand left the other to its default.
 
 ```
-vc-x1 agent-files diff ../iiac-perf .              # a peer's copy against this workspace
-vc-x1 agent-files diff ../iiac-perf . -c           # custom.md too
-vc-x1 agent-files diff ../iiac-perf ../zc-ring-x1  # two peers, from anywhere
+vc agent-files diff ../iiac-perf .                 # a peer's copy against this workspace
+vc agent-files diff ../iiac-perf . -c              # custom.md too
+vc agent-files diff ../iiac-perf ../zc-ring-x1     # two peers, from anywhere
 ```
 
 ```
@@ -795,9 +807,9 @@ changes a set file, so the copy's changes are the only ones there, and leaves th
 guard, and the run says so.
 
 ```
-vc-x1 agent-files copy ../iiac-perf .              # re-sync this workspace from a peer
-vc-x1 agent-files copy ../iiac-perf . -c           # take a peer's set, custom.md included
-vc-x1 agent-files copy . ../iiac-perf              # send this workspace's set to a peer
+vc agent-files copy ../iiac-perf .                 # re-sync this workspace from a peer
+vc agent-files copy ../iiac-perf . -c              # take a peer's set, custom.md included
+vc agent-files copy . ../iiac-perf                 # send this workspace's set to a peer
 ```
 
 ```
@@ -831,8 +843,8 @@ with no table gets one at its end. The `## Counts` table above is left alone, si
 prose.
 
 ```
-vc-x1 agent-files size                             # the count, and the slide it would make
-vc-x1 agent-files size --no-dry-run                # slide the table
+vc agent-files size                                # the count, and the slide it would make
+vc agent-files size --no-dry-run                   # slide the table
 ```
 
 ```
@@ -853,7 +865,7 @@ re-run with --no-dry-run to add column v0.2.6
 Display a Claude Code session transcript (`.agent-session/<uuid>.jsonl`) as a readable conversation.
 The transcript format is undocumented and evolves, so parsing is tolerant: unknown entry types are
 skipped and counted, and malformed lines (e.g. a live session's truncated last line) warn to stderr
-and never fail the run. `vc-x1 agent-session FILE` names the transcript as a positional.
+and never fail the run. `vc agent-session FILE` names the transcript as a positional.
 
 For what the transcript format looks like (entries, entry types, the `.`/`[]` field notation) and an
 example that walks a small sample through these commands, see
@@ -893,23 +905,23 @@ items = "headers,user,assistant,tool,summary"
 
 ```
 # Default conversation view
-vc-x1 agent-session .agent-session/<uuid>.jsonl
+vc agent-session .agent-session/<uuid>.jsonl
 
 # Everything: thinking, tool results, meta/system too
-vc-x1 agent-session --all F
+vc agent-session --all F
 
 # Prompts only: what was asked, nothing else
-vc-x1 agent-session --none --user F
+vc agent-session --none --user F
 
 # Default view minus tool calls and headers
-vc-x1 agent-session --no-tool --no-headers F
+vc agent-session --no-tool --no-headers F
 
 # Slices by source JSONL line (same unit in every view)
-vc-x1 agent-session --lines 40 F      # first 40 source lines
-vc-x1 agent-session --lines -15 F     # last 15 source lines
-vc-x1 agent-session --lines 100,20 F  # 20 lines from Index 100
-vc-x1 agent-session --lines 100,-20 F # the 20 lines before Index 100
-vc-x1 agent-session --lines 0 F       # stats summary only
+vc agent-session --lines 40 F         # first 40 source lines
+vc agent-session --lines -15 F        # last 15 source lines
+vc agent-session --lines 100,20 F     # 20 lines from Index 100
+vc agent-session --lines 100,-20 F # the 20 lines before Index 100
+vc agent-session --lines 0 F          # stats summary only
 ```
 
 | Flag | Description |
@@ -945,16 +957,16 @@ first line. `--fields`/`--unknown` ignore item flags, and `--raw` conflicts with
 
 ```
 # What does this format actually contain today?
-vc-x1 agent-session --fields F
+vc agent-session --fields F
 
 # What don't we model yet / what did Anthropic add?
-vc-x1 agent-session --unknown F
+vc agent-session --unknown F
 
 # Inspect one entry in full (source line 42)
-vc-x1 agent-session --raw --lines 42,1 F
+vc agent-session --raw --lines 42,1 F
 
 # Walk a region line by line, fields-table style
-vc-x1 agent-session --per-line --lines 40,5 F
+vc agent-session --per-line --lines 40,5 F
 ```
 
 ### bookmark
@@ -973,7 +985,7 @@ and `delete`. `list` only reads, and shows both repos by default. For the others
   acts in either side of a dual workspace or in any jj repo, and careful use is yours.
 - Each is local, and only `--push`, on `rename` and `delete`, reaches `origin`.
 
-`bookmarks` is taken for `bookmark`, so `vc-x1 bookmarks list` is the same command.
+`bookmarks` is taken for `bookmark`, so `vc bookmarks list` is the same command.
 
 `move` and `rename` in the agent repo, `-s a` or `-s b`, take `--yes`, since the agent repo's `main`
 is otherwise set by the commands that commit there. With `-s b` each verb acts in both repos, the
@@ -987,8 +999,8 @@ what it is to a cycle. `--help` says what each word means. `--all` adds the book
 `origin` alone.
 
 ```bash
-vc-x1 bookmark list                           # each bookmark, in both repos
-vc-x1 bookmark list 'feat-*' -s w             # the work repo's that match
+vc bookmark list                              # each bookmark, in both repos
+vc bookmark list 'feat-*' -s w                # the work repo's that match
 ```
 
 #### bookmark create
@@ -998,8 +1010,8 @@ and also one deleted locally that `origin` still tracks, which `jj bookmark crea
 in use is refused, `move` being for that. Nothing is pushed.
 
 ```bash
-vc-x1 bookmark create feature                 # a new bookmark at @
-vc-x1 bookmark create feature @-              # at @-, a revset of exactly one commit
+vc bookmark create feature                    # a new bookmark at @
+vc bookmark create feature @-                 # at @-, a revset of exactly one commit
 ```
 
 #### bookmark move
@@ -1012,11 +1024,11 @@ commits off the bookmark's line, is refused unless `--allow-backwards`, as `jj` 
 bookmark already at the target is left as it is. Nothing is pushed.
 
 ```bash
-vc-x1 bookmark move feature @-                # forward to the last commit
-vc-x1 bookmark move main feature              # main to where feature is
-vc-x1 bookmark move feature X --allow-backwards   # off its line
-vc-x1 bookmark move main @- -s b --yes        # main in both repos
-vc-x1 bookmark move main @- -s p -R ../other  # any repo, unchecked
+vc bookmark move feature @-                   # forward to the last commit
+vc bookmark move main feature                 # main to where feature is
+vc bookmark move feature X --allow-backwards      # off its line
+vc bookmark move main @- -s b --yes           # main in both repos
+vc bookmark move main @- -s p -R ../other     # any repo, unchecked
 ```
 
 #### bookmark rename
@@ -1027,8 +1039,8 @@ is said so, unless `--push`, which pushes NEW and then deletes OLD there, a publ
 approval. A cycle's `OLD.opening` is renamed with it.
 
 ```bash
-vc-x1 bookmark rename old new                 # locally, a published old left on origin
-vc-x1 bookmark rename old new --push          # and on origin, new pushed and old deleted there
+vc bookmark rename old new                    # locally, a published old left on origin
+vc bookmark rename old new --push             # and on origin, new pushed and old deleted there
 ```
 
 #### bookmark delete
@@ -1042,16 +1054,16 @@ alone. The commits stay, and the line it ends with names the command that recrea
 `jj bookmark create` refuses.
 
 ```bash
-vc-x1 bookmark delete feat-a-cycle            # locally, a published one left on origin
-vc-x1 bookmark delete feat-a-cycle --push     # and on origin
-vc-x1 bookmark delete old -s p -R ../other --dry-run  # print, delete nothing
+vc bookmark delete feat-a-cycle               # locally, a published one left on origin
+vc bookmark delete feat-a-cycle --push        # and on origin
+vc bookmark delete old -s p -R ../other --dry-run     # print, delete nothing
 ```
 
 ### check
 
-`vc-x1 check <agent|desc|markdown|todo>`, each a read-only check of the workspace that exits
+`vc check <agent|desc|markdown|todo>`, each a read-only check of the workspace that exits
 non-zero on a finding: that the agent repo is published, the commit descriptions' trailers, a
-markdown file's own links, and a todo file's numbering. `vc-x1 check -h` lists them, and each has
+markdown file's own links, and a todo file's numbering. `vc check -h` lists them, and each has
 its own help. The config's check is [`config check`](#config-check). The work's validation, its
 formatter, lints, and tests, is the project's own task ([Build and
 install](CONTRIBUTING.md#build-and-install)).
@@ -1061,21 +1073,21 @@ install](CONTRIBUTING.md#build-and-install)).
 Check the agent repo is published: `main` matching `main@origin`, with its remote refs tracked. A
 mismatch means that a commit or a Land was made here and not pushed, or that `origin` moved.
 Read-only and cheap (two `jj` lookups, no build steps), and exits non-zero on any finding and fixes
-nothing. Resolve with `vc-x1 squash-push -s a`.
+nothing. Resolve with `vc squash-push -s a`.
 
 ```
 # Check the workspace's agent repo
-vc-x1 check agent
+vc check agent
 
 # An agent repo by its path
-vc-x1 check agent -R path/to/.agent-session
+vc check agent -R path/to/.agent-session
 ```
 
 | Flag | Description |
 |------|-------------|
 | `-R, --repo <PATH>` | Path to the agent repo [default: the one `repos.agent-dir` names] |
 
-`vc-x1 squash-push` reports the condition and proceeds, since publishing is its job. `vc-x1 push` no
+`vc squash-push` reports the condition and proceeds, since publishing is its job. `vc push` no
 longer checks it: an agent repo that hasn't been squash-pushed yet isn't a broken state, and the
 next push publishes it anyway.
 
@@ -1103,16 +1115,16 @@ the URLs, so a private repo's link is not told apart from a broken one.
 
 ```
 # The newest five commits of each side
-vc-x1 check desc -n 5
+vc check desc -n 5
 
 # Both directions, all ancestors of @ on each side
-vc-x1 check desc -s b -r '::@'
+vc check desc -s b -r '::@'
 
 # The work repo's commits against an explicit other repo
-vc-x1 check desc -s w --other-repo .agent-session -r '::@'
+vc check desc -s w --other-repo .agent-session -r '::@'
 
 # The agent repo's commits, the newest 20 of @'s ancestors
-vc-x1 check desc -s a -r '::@' -n 20
+vc check desc -s a -r '::@' -n 20
 ```
 
 `-r` is a jj revset and `-n` the most commits scanned, as on `list`
@@ -1160,16 +1172,16 @@ directory walked for its `.md`.
 
 ```
 # The work-repo's tracked markdown, less the skip
-vc-x1 check markdown
+vc check markdown
 
 # Files and directories, which is also how the frozen history is
 # checked, since the skip does not apply to a path named
-vc-x1 check markdown TODO.md notes/chores
+vc check markdown TODO.md notes/chores
 
 # -v adds per-file counts and each link and code span that spans
 # a line, -vv a line per site (every link with how it resolved,
 # every heading with the slug it produced)
-vc-x1 -vv check markdown TODO.md
+vc -vv check markdown TODO.md
 ```
 
 The summary counts links rather than files, so a pass says how much it covered and the cross-file
@@ -1195,10 +1207,10 @@ non-zero if any entry needs fixing.
 
 ```
 # Check TODO.md (the default)
-vc-x1 check todo
+vc check todo
 
 # Check a specific file
-vc-x1 check todo --file path/to/todo.md
+vc check todo --file path/to/todo.md
 ```
 
 Each flagged entry prints its corrected first line and a `[line: ...]` tag: the entry's line number
@@ -1210,8 +1222,8 @@ Print a commit's change id and nothing else, one a line, for a script. The commi
 says which ([Revision and count](#revision-and-count)).
 
 ```
-vc-x1 chid                      # the work @'s
-vc-x1 chid -r @- -s both -L     # the last commit's in each repo, no labels
+vc chid                         # the work @'s
+vc chid -r @- -s both -L        # the last commit's in each repo, no labels
 ```
 
 ### clone
@@ -1223,21 +1235,21 @@ Code symlink.
 
 ```
 # Clone using a full URL
-vc-x1 clone git@github.com:owner/my-project.git
-vc-x1 clone https://github.com/owner/my-project
+vc clone git@github.com:owner/my-project.git
+vc clone https://github.com/owner/my-project
 
 # A slashed source with no path prefix (`owner/my-project`) is
 # refused: it reads equally as a path and as an owner/name
 # shorthand.
 
 # Clone with a custom directory name
-vc-x1 clone https://github.com/owner/my-project --name my-local-name
+vc clone https://github.com/owner/my-project --name my-local-name
 
 # A plain repo, no agent repo
-vc-x1 clone https://github.com/owner/my-project -s por
+vc clone https://github.com/owner/my-project -s por
 
 # Preview without executing
-vc-x1 clone https://github.com/owner/my-project --dry-run
+vc clone https://github.com/owner/my-project --dry-run
 ```
 
 | Flag | Description |
@@ -1252,7 +1264,7 @@ Requires `jj` to be installed.
 
 ### config
 
-`vc-x1 config` prints a config, as written, at its defaults, or both merged, and checks it. What a
+`vc config` prints a config, as written, at its defaults, or both merged, and checks it. What a
 config holds is in [Configuration](#configuration).
 
 #### config check
@@ -1286,23 +1298,23 @@ or any number of paths. What it checks:
 
 ```
 # The work side of the surrounding workspace, or what config.check.scope says
-vc-x1 config check
+vc config check
 
 # Both sides, one side, or one explicit file
-vc-x1 config check -s b
-vc-x1 config check -s agent
-vc-x1 config check ../other/.vc-config.md
+vc config check -s b
+vc config check -s agent
+vc config check ../other/.vc-config.md
 
 # The user config, or every config
-vc-x1 config check -s user
-vc-x1 config check -s all
+vc config check -s user
+vc config check -s all
 
 # Several files, each under its own heading
-vc-x1 config check .vc-config.md ../other/.vc-config.md
+vc config check .vc-config.md ../other/.vc-config.md
 
 # -v adds per-file counts, -vv a line per site (every key, every
 # link, every required key, with how each resolved)
-vc-x1 -vv config check
+vc -vv config check
 ```
 
 Each file gets a heading, its label and path, and under it, indented, its findings and its counts,
@@ -1316,7 +1328,7 @@ config check: work config /home/me/proj/.vc-config.md
 config check: user config /home/me/.config/vc/config.toml
   warn: user config (/home/me/.config/vc/config.toml): unknown key "default.typo"
   1 problem(s) found, 3 key(s) and 0 link(s) checked, 0 required key(s)
-config check: an unknown key or table may have been removed or renamed, `vc-x1 config merge` prints the history, last
+config check: an unknown key or table may have been removed or renamed, `vc config merge` prints the history, last
 config check summary: 1 problem(s) found, 2 file(s), 13 key(s) and 23 link(s) checked, 1 required key(s)
 ```
 
@@ -1337,8 +1349,8 @@ warn: /home/me/proj/.vc-config.md: repos.work is now repos.work-dir, repos.agent
 An old name is read for at least 10 minor versions and at least a year. vc-x1 never changes the
 file. You update it by hand, when it suits you, and three steps say what to change:
 
-1. `vc-x1 config check -s all` names what is wrong, an old name or an unknown key or table among it.
-2. `vc-x1 config merge` prints the config as this vc-x1 would write it, your values kept and each
+1. `vc config check -s all` names what is wrong, an old name or an unknown key or table among it.
+2. `vc config merge` prints the config as this vc-x1 would write it, your values kept and each
    under its key's new name. A key you set that vc-x1 no longer has is kept too, under
    `# not one of this config's keys`.
 3. The last section of that output, `## History`, says what each version added, renamed, or removed,
@@ -1374,19 +1386,19 @@ a parse error is the file's line. A TOML config prints as it is in either.
 
 ```
 # The work repo's config, as written
-vc-x1 config current
+vc config current
 
 # Every config, each under its heading
-vc-x1 config current -s all
+vc config current -s all
 
 # The user config
-vc-x1 config current -s user
+vc config current -s user
 
 # The TOML the work config holds, line numbers kept
-vc-x1 config current -k toml
+vc config current -k toml
 
 # Every config into a directory, a file each
-vc-x1 config current -s all -o tmp/current/
+vc config current -s all -o tmp/current/
 ```
 
 | Argument | Description |
@@ -1439,14 +1451,14 @@ entries leave out, and a key with no default marked `# example`:
 
 ```
 # The work repo's config at its defaults
-vc-x1 config default
+vc config default
 
 # An agent repo's, and the user config's
-vc-x1 config default -s agent
-vc-x1 config default -s user
+vc config default -s agent
+vc config default -s user
 
 # All three, a file each
-vc-x1 config default -s all -o tmp/default/
+vc config default -s all -o tmp/default/
 ```
 
 | Argument | Description |
@@ -1474,18 +1486,18 @@ of the config's own, `-s` saying which one config it is.
 
 ```
 # The work config over the defaults, and against the file as written
-vc-x1 config merge
-meld <(vc-x1 config current) <(vc-x1 config merge)
+vc config merge
+meld <(vc config current) <(vc config merge)
 
 # The user config over its defaults
-vc-x1 config merge -s user
+vc config merge -s user
 
 # Another work config's file over the defaults
-vc-x1 config merge -s work ../other/.vc-config.md
+vc config merge -s work ../other/.vc-config.md
 
 # Every config, against the files as written, all at once
-vc-x1 config current -s all -o tmp/current/
-vc-x1 config merge -s all -o tmp/merge/
+vc config current -s all -o tmp/current/
+vc config merge -s all -o tmp/merge/
 meld tmp/current tmp/merge
 ```
 
@@ -1513,8 +1525,8 @@ A key the config sets is set in either, so a passive file's value chosen by hand
 config, else in the user config, else `active`.
 
 ```
-vc-x1 config merge --defaults passive
-vc-x1 init my-project --defaults passive
+vc config merge --defaults passive
+vc init my-project --defaults passive
 ```
 
 ##### -o, writing the files
@@ -1547,14 +1559,14 @@ repo's by default or what [`config.show.scope`](vc-config.md#configshowscope) sa
 
 ```
 # The work config three ways
-vc-x1 config show
+vc config show
 
 # As files, then edit the middle one
-vc-x1 config show -o tmp/work/
+vc config show -o tmp/work/
 meld tmp/work/work.current.md tmp/work/work.merge.md tmp/work/work.default.md
 
 # Every config, three files each
-vc-x1 config show -s all -o tmp/all/
+vc config show -s all -o tmp/all/
 ```
 
 | Argument | Description |
@@ -1566,12 +1578,12 @@ vc-x1 config show -s all -o tmp/all/
 
 ### cycle
 
-`vc-x1 cycle` runs a cycle's stages, and [`vc-x1 rung`](#rung) the acts of each rung between them.
+`vc cycle` runs a cycle's stages, and [`vc rung`](#rung) the acts of each rung between them.
 [Cycle examples](#cycle-examples) shows them in use, the order they run in is a recipe in
 [AGENTS.md > Recipes](AGENTS.md#recipes), and how a change is made here is
 [CONTRIBUTING.md](CONTRIBUTING.md#how-a-change-is-made). Each stage is defined by its `--help`.
 
-A later stage chains as a flag, so `vc-x1 cycle close main -s b --land --push` closes, lands, and
+A later stage chains as a flag, so `vc cycle close main -s b --land --push` closes, lands, and
 publishes in one invocation.
 
 #### cycle plan
@@ -1630,8 +1642,8 @@ Print a commit's ids, bookmarks, and title on one line, and its body under it, t
 The commit is `@` unless `-r` says which ([Revision and count](#revision-and-count)).
 
 ```
-vc-x1 desc -r @-                # the last commit
-vc-x1 desc -r '::@' -n 3        # the newest three
+vc desc -r @-                   # the last commit
+vc desc -r '::@' -n 3           # the newest three
 ```
 
 ### fix-desc
@@ -1644,19 +1656,19 @@ rewrites every one of them to the same id.
 
 ```
 # Dry-run: show what would be fixed
-vc-x1 fix-desc -r '::@'
+vc fix-desc -r '::@'
 
 # Actually fix
-vc-x1 fix-desc -r '::@' --no-dry-run
+vc fix-desc -r '::@' --no-dry-run
 
 # Add missing trailers, `orepo` and `ochid`, by matching title
-vc-x1 fix-desc -r '::@' --add-missing
+vc fix-desc -r '::@' --add-missing
 
 # Limit fixes
-vc-x1 fix-desc -r '::@' --no-dry-run -m 3
+vc fix-desc -r '::@' --no-dry-run -m 3
 
 # Use a fallback for IDs not found in other repo
-vc-x1 fix-desc -r '::@' --fallback /.claude/lost
+vc fix-desc -r '::@' --fallback /.claude/lost
 ```
 
 `-r` is a jj revset and `-n` the most commits scanned, as on `list`
@@ -1683,13 +1695,13 @@ output is the result, and `--no-dry-run` writes the file in place.
 
 ```
 # Dry-run: print the corrected lines
-vc-x1 fix-todo
+vc fix-todo
 
 # Renumber the file in place
-vc-x1 fix-todo --no-dry-run
+vc fix-todo --no-dry-run
 
 # Operate on a specific file
-vc-x1 fix-todo --file path/to/todo.md
+vc fix-todo --file path/to/todo.md
 ```
 
 | Flag | Description |
@@ -1702,11 +1714,11 @@ Create a new project, a dual workspace by default: a work repo with its agent re
 it, at `.agent-session` unless `--agent-dir` names another directory. Both repos are initialized
 with `git` and `jj`, configured with `.vc-config.md`, and pushed to GitHub. The work repo ignores
 the agent repo's directory, and its config records where the agent repo is and what its remote
-calls it, so `vc-x1 clone` fetches both. `-s por` creates a plain single repo instead, and a URL
+calls it, so `vc clone` fetches both. `-s por` creates a plain single repo instead, and a URL
 target needs no user config, the way to a plain repo with none:
 
 ```
-vc-x1 init git@github.com:owner/my-project.git -s por
+vc init git@github.com:owner/my-project.git -s por
 ```
 
 The agent repo's remote name is the work repo's name plus `.agent-session`, beside the work repo
@@ -1720,41 +1732,41 @@ under the same owner:
 
 ```
 # Create public project in current directory (GitHub via gh)
-vc-x1 init my-project
+vc init my-project
 
 # A URL or a path target. A slashed target with no path prefix
 # (`myorg/my-project`) is refused: it reads equally as a path and
 # as an owner/name shorthand.
-vc-x1 init https://github.com/myorg/my-project
-vc-x1 init ~/projects/my-project
-vc-x1 init ./sub/dir/my-project
+vc init https://github.com/myorg/my-project
+vc init ~/projects/my-project
+vc init ./sub/dir/my-project
 
 # Create private repos
-vc-x1 init my-project --private
+vc init my-project --private
 
 # Local bare remotes instead of GitHub (offline; used by fixtures)
-vc-x1 init my-project --repo local=/path/to/parent
+vc init my-project --repo local=/path/to/parent
 
 # Local remotes, a test workspace's: the workspace at the target, its bare remotes in
 # remotes/wt4.git and remotes/wt4.agent-session.git, and nothing leaves this machine
-vc-x1 init ./wt4 --local-remotes ./remotes
+vc init ./wt4 --local-remotes ./remotes
 
 # The same, the directory the user config's `[default] local-remotes`
-vc-x1 init ./wt4 --local-remotes
+vc init ./wt4 --local-remotes
 
 # Preview without executing
-vc-x1 init my-project --dry-run
+vc init my-project --dry-run
 
 # Convert an existing plain directory into a dual workspace
-vc-x1 init . --adopt
+vc init . --adopt
 
 # Rehearse converting an existing repo, a clone or `cargo new`'s: its remotes in
 # remotes/, the old origin kept as `upstream`, and nothing leaves this machine
-vc-x1 init ./t1 --local-remotes ./remotes --adopt --upstream
+vc init ./t1 --local-remotes ./remotes --adopt --upstream
 
 # Name the agent repo's directory and its remote
-vc-x1 init my-project --agent-dir .sessions --agent-suffix -sessions
-vc-x1 init my-project --agent-repo my-project.claude
+vc init my-project --agent-dir .sessions --agent-suffix -sessions
+vc init my-project --agent-repo my-project.claude
 ```
 
 | Flag | Description |
@@ -1862,8 +1874,8 @@ and an entry the copy takes with no file in SOURCE. `--dry-run` lists the step, 
 kind and where it is read, and the `.gitignore` lines:
 
 ```
-vc-x1 init ./hello --local-remotes ./remotes --from ../vc-x1 --dry-run
-vc-x1 init ./hello --local-remotes ./remotes --from ../vc-x1 -c
+vc init ./hello --local-remotes ./remotes --from ../vc-x1 --dry-run
+vc init ./hello --local-remotes ./remotes --from ../vc-x1 -c
 ```
 
 #### A directory a Claude Code session was started in
@@ -1917,14 +1929,14 @@ other repo, the bookmarks, and the title. What the symbols and marks mean, and w
 in [Revision and count](#revision-and-count).
 
 ```
-vc-x1 list -n 5                 # @ and 4 ancestors
-vc-x1 list -r 'main..@'         # what main does not have
-vc-x1 list -n 5 -s both         # the same count from each repo
+vc list -n 5                    # @ and 4 ancestors
+vc list -r 'main..@'            # what main does not have
+vc list -n 5 -s both            # the same count from each repo
 ```
 
 ### lookup
 
-Show the lines in the other repo that a line in this one relates to. `vc-x1 lookup [-s SCOPE]
+Show the lines in the other repo that a line in this one relates to. `vc lookup [-s SCOPE]
 FILE:LINE` takes a line as an editor, a compiler, or grep prints it, places the file on one
 side of the workspace, and resolves it to the window on the other side, work-to-transcript or
 transcript-to-work. The requirements are in [What the lookup command
@@ -1981,10 +1993,10 @@ window  design.md:3-3
 ```
 
 ```
-vc-x1 lookup TODO.md:53                   # the side inferred from the path
-vc-x1 lookup -s agent e355f8b2.jsonl:1200 # repo-relative under the agent repo
-vc-x1 lookup ../proj/TODO.md:53           # a workspace elsewhere
-vc-x1 lookup TODO.md:11 -r main-          # the line as of a revision
+vc lookup TODO.md:53                      # the side inferred from the path
+vc lookup -s agent e355f8b2.jsonl:1200 # repo-relative under the agent repo
+vc lookup ../proj/TODO.md:53              # a workspace elsewhere
+vc lookup TODO.md:11 -r main-             # the line as of a revision
 ```
 
 ### merge
@@ -1997,11 +2009,11 @@ FROM is a revset of one or more commits, a bookmark, `main`, a change id, an ear
 added oldest first. Merging sources one at a time and all at once give the same tree.
 
 ```
-vc-x1 merge @ A B                          # two lines of work into @
-vc-x1 merge @ C                            # one more, after A and B
-vc-x1 merge X 'bookmarks(glob:"f-*")'      # every bookmark matching, at once
-vc-x1 merge @ main --dry-run               # say what it would do
-vc-x1 merge -s p -R ../other @ main        # a plain repo
+vc merge @ A B                             # two lines of work into @
+vc merge @ C                               # one more, after A and B
+vc merge X 'bookmarks(glob:"f-*")'         # every bookmark matching, at once
+vc merge @ main --dry-run                  # say what it would do
+vc merge -s p -R ../other @ main           # a plain repo
 ```
 
 TARGET and one FROM or more are required positionals. `-s` is `w` or `p`, since the agent repo never
@@ -2025,16 +2037,16 @@ once their own work is done. A cycle's bookmark takes its `<name>.opening` with 
 whose plan is not committed is refused.
 
 ```bash
-vc-x1 push feat-x                 # feat-x where it is, and the agent-repo's main
-vc-x1 push feat-x rel=@-          # and rel, put on @- first, made there when new
-vc-x1 push -b feat-x,rel=@-       # the same, as -b's list
-vc-x1 push -r @-                  # each bookmark on the work @-
-vc-x1 push feat-x a#wip           # the agent-repo's wip in place of its main
-vc-x1 push w#new=lone@origin      # a local name for a bookmark left on origin alone
-vc-x1 push -s a main              # the agent-repo alone, its main
-vc-x1 push -s p -R ../other main  # a plain repo
-vc-x1 push                        # list what could be sent, and ask once
-vc-x1 push --dry-run              # say what would be sent, send nothing
+vc push feat-x                    # feat-x where it is, and the agent-repo's main
+vc push feat-x rel=@-             # and rel, put on @- first, made there when new
+vc push -b feat-x,rel=@-          # the same, as -b's list
+vc push -r @-                     # each bookmark on the work @-
+vc push feat-x a#wip              # the agent-repo's wip in place of its main
+vc push w#new=lone@origin         # a local name for a bookmark left on origin alone
+vc push -s a main                 # the agent-repo alone, its main
+vc push -s p -R ../other main     # a plain repo
+vc push                           # list what could be sent, and ask once
+vc push --dry-run                 # say what would be sent, send nothing
 ```
 
 How a push is told what to send:
@@ -2090,7 +2102,7 @@ the user's after a session.
 
 ### repo
 
-`vc-x1 repo` holds what is done to a workspace's repos as a whole, a noun and its verbs as `cycle`
+`vc repo` holds what is done to a workspace's repos as a whole, a noun and its verbs as `cycle`
 and `rung` are: [`delete`](#repo-delete), [`rename`](#repo-rename), and [`move`](#repo-move).
 
 #### repo delete
@@ -2101,22 +2113,22 @@ inside it, and a PATH inside a workspace but not its root is refused.
 
 ```
 # See what would go, removing nothing
-vc-x1 repo delete --dry-run ~/tmp/my-test
+vc repo delete --dry-run ~/tmp/my-test
 
 # Remove it, keeping its bare remotes, though it holds unpushed work
-vc-x1 repo delete --force ~/tmp/my-test
+vc repo delete --force ~/tmp/my-test
 
 # Remove it, its bare remotes included, without asking
-vc-x1 repo delete ~/tmp/my-test --local-remotes --force --yes
+vc repo delete ~/tmp/my-test --local-remotes --force --yes
 
 # Remove its bare remotes alone, the workspace kept
-vc-x1 repo delete ~/tmp/my-test --only-local-remotes --force
+vc repo delete ~/tmp/my-test --only-local-remotes --force
 
 # The workspace is gone already: remove the remotes it had, found by name
-vc-x1 repo delete ~/tmp/my-test --local-remotes --force
+vc repo delete ~/tmp/my-test --local-remotes --force
 
 # The remotes are in a directory other than the user config's default
-vc-x1 repo delete ~/tmp/my-test --local-remotes ~/tmp/remotes --force
+vc repo delete ~/tmp/my-test --local-remotes ~/tmp/remotes --force
 ```
 
 What each does, `ws` a workspace with local remotes:
@@ -2156,7 +2168,7 @@ What each does, `ws` a workspace with local remotes:
   kept, and they are removed both or neither: finding one alone removes nothing, so a name that
   fits one remote of another workspace is refused, and what is there is removed by hand.
 - `--force` accepts the loss and deletes anyway, what is lost listed in the plan, and a refusal it
-  lifts ends with the command to run again, "to delete anyway: `vc-x1 repo delete <PATH> --force`".
+  lifts ends with the command to run again, "to delete anyway: `vc repo delete <PATH> --force`".
   It lifts no other refusal, a URL origin under `--local-remotes` for one.
 - The plan is printed first and asked about. `--yes` removes without asking and lifts no refusal,
   and with no terminal and no `--yes` the run is refused. After it, one line says the outcome, and `-v` prints each step
@@ -2182,7 +2194,7 @@ Move a workspace into another directory, its name kept.
 
 ```
 # Move it under ~/work, asking first
-vc-x1 repo move ~/tmp/my-test ~/work
+vc repo move ~/tmp/my-test ~/work
 ```
 
 - What moves: the work-repo's directory, with the agent-repo inside it, and the Claude Code symlink,
@@ -2205,16 +2217,16 @@ directory renames the agent side alone. The workspace is found as `repo delete` 
 
 ```
 # See what would change, changing nothing
-vc-x1 repo rename --dry-run ~/tmp/my-test my-test2
+vc repo rename --dry-run ~/tmp/my-test my-test2
 
 # Rename it, its GitHub repos or bare remotes included, without asking
-vc-x1 repo rename --yes ~/tmp/my-test my-test2
+vc repo rename --yes ~/tmp/my-test my-test2
 
 # Rename the agent directory, and its remote with it
-vc-x1 repo rename --yes ~/tmp/my-test/.agent-session .agentsession
+vc repo rename --yes ~/tmp/my-test/.agent-session .agentsession
 
 # Rename the work remote alone, the directory kept
-vc-x1 repo rename ~/tmp/my-test --remote my-test.work
+vc repo rename ~/tmp/my-test --remote my-test.work
 ```
 
 - Two names per side: NEW is the local name, a directory's, and the remote's name is derived from
@@ -2268,7 +2280,7 @@ vc-x1 repo rename ~/tmp/my-test --remote my-test.work
 
 ### rung
 
-`vc-x1 rung` runs a rung's acts, beside [`vc-x1 cycle`](#cycle)'s stages, each defined by its
+`vc rung` runs a rung's acts, beside [`vc cycle`](#cycle)'s stages, each defined by its
 `--help`.
 
 A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit,
@@ -2315,9 +2327,9 @@ files it changed. The commit is `@` unless `-r` says which ([Revision and
 count](#revision-and-count)). `-f` says how many files to name, 50 by default, and `0` or `all`.
 
 ```
-vc-x1 show -r @-                # the last commit
-vc-x1 show -r @- -s both        # the last commit of each repo
-vc-x1 show -r @- -f all         # every file it changed
+vc show -r @-                   # the last commit
+vc show -r @- -s both           # the last commit of each repo
+vc show -r @- -f all            # every file it changed
 ```
 
 ### squash
@@ -2327,11 +2339,11 @@ Continue a rung: fold the working copies into the pair `rung commit` made. A rev
 so both trailers stay right without being touched.
 
 ```
-vc-x1 squash -s b                                    # both sides
-vc-x1 squash -s w                                    # the work side only, a draft too
-vc-x1 squash -s w --ignore-immutable                 # a commit in jj's immutable(), main@origin's
-vc-x1 squash -s b --title "feat: ..." --body @tmp/body.md   # and rewrite the descriptions
-vc-x1 squash -s p -R ../other                        # a plain repo's @ into its @-
+vc squash -s b                                       # both sides
+vc squash -s w                                       # the work side only, a draft too
+vc squash -s w --ignore-immutable                    # a commit in jj's immutable(), main@origin's
+vc squash -s b --title "feat: ..." --body @tmp/body.md      # and rewrite the descriptions
+vc squash -s p -R ../other                           # a plain repo's @ into its @-
 ```
 
 `-s` is `b` by default in a dual workspace and `p` elsewhere, and `-R` optional. The agent side goes
@@ -2366,7 +2378,7 @@ and the `--yes` flag answers, while a fold into an unpublished commit pushes as 
 The primary use case is folding the agent repo's session tail: session data keeps landing in `@`
 after the last commit (including the record of the push itself), and only the user, acting after the
 agent goes quiet, can capture all of it. After a session in which the agent landed locally, the
-agent repo's last commit is not yet published, so `vc-x1 squash-push -s a` folds the tail into it
+agent repo's last commit is not yet published, so `vc squash-push -s a` folds the tail into it
 and pushes a fast-forward, and both repos end clean. After a Land the agent already published, it
 asks, since the push would be forced, and on a no the tail rides the next agent commit, the next
 cycle's opening. Zero ceremony by design:
@@ -2379,8 +2391,8 @@ nothing and names the ways on:
 ```
 error: squash-push: no bookmark is at '@-' in '/w/t1', and squash-push moves none, so nothing is changed
   the nearest is 'main', 3 commits below
-  to push the work as a draft: `vc-x1 bookmark create <NAME> @-`, then squash-push again
-  to land a cycle: `vc-x1 cycle close <TARGET>`, then `vc-x1 cycle land <TARGET>`
+  to push the work as a draft: `vc bookmark create <NAME> @-`, then squash-push again
+  to land a cycle: `vc cycle close <TARGET>`, then `vc cycle land <TARGET>`
 ```
 
 Through 0.87.11 it moved the nearest bookmark there. In a cycle whose own bookmarks had been
@@ -2395,25 +2407,25 @@ prompt on. The details of each are in the behavior notes below.
 
 ```
 # The agent repo: squash @ -> @-, push main, from anywhere in the workspace
-vc-x1 squash-push -s a
+vc squash-push -s a
 
 # Both repos, work first: the fold-and-publish, which asks only before a forced push
-vc-x1 squash-push -s b
+vc squash-push -s b
 
 # A plain repo with no pair, the current directory's
-vc-x1 squash-push -s p
+vc squash-push -s p
 
 # Name the bookmark explicitly, with a custom squash pair, on the work repo
-vc-x1 squash-push -s w --bookmark feature --squash @,@--
+vc squash-push -s w --bookmark feature --squash @,@--
 
 # Confirm before acting, overriding a configured squash-push.yes
-vc-x1 squash-push -s a --ask
+vc squash-push -s a --ask
 
 # Say what it found and what it would do, and change nothing
-vc-x1 squash-push -s a --dry-run
+vc squash-push -s a --dry-run
 
 # Amend a work-in-progress bookmark's published commit on purpose, a forced push
-vc-x1 squash-push -s w --bookmark feature --yes
+vc squash-push -s w --bookmark feature --yes
 ```
 
 `-s` and `-R` are optional, as for every write command: `-s` says which repos, `b` by default in a
@@ -2432,7 +2444,7 @@ squash-push: done
 
 ```
 # Nothing to do: no squash, no push, nothing touched
-vc-x1 squash-push -s a
+vc squash-push -s a
 .agent-session: clean
 ```
 
@@ -2440,11 +2452,11 @@ Every at-rest run prints the verdict line before it acts as well as after, so a 
 to do something says what it found first:
 
 ```
-vc-x1: dirty: bookmark not at origin
+vc: dirty: bookmark not at origin
 squash-push: @ is empty, skipping squash, still pushing
 squash-push: push 'topic' to origin from /home/me/proj
 squash-push: done
-vc-x1: clean
+vc: clean
 ```
 
 | Flag | Description |
@@ -2530,11 +2542,11 @@ answers as itself too: the nearest jj repo wins unless it is one of the workspac
 running from inside the agent repo still means the workspace.
 
 ```
-vc-x1 status                    # the work repo, the default scope
-vc-x1 st -s b                   # both repos and the At rest verdict
-vc-x1 st -s a                   # the agent repo alone
-vc-x1 st -s p -R ../scratch     # a plain repo, as itself
-vc-x1 st -s b -R ../other       # ../other's workspace
+vc status                       # the work repo, the default scope
+vc st -s b                      # both repos and the At rest verdict
+vc st -s a                      # the agent repo alone
+vc st -s p -R ../scratch        # a plain repo, as itself
+vc st -s b -R ../other          # ../other's workspace
 ```
 
 ```
@@ -2563,16 +2575,16 @@ directory alone. A target directory that is not there is made.
 
 ```
 # Create symlink for current project (default target: the directory repos.agent-dir names)
-vc-x1 symlink
+vc symlink
 
 # Specify a different target
-vc-x1 symlink --target /path/to/session-dir
+vc symlink --target /path/to/session-dir
 
 # Replace existing symlink without prompting
-vc-x1 symlink -y
+vc symlink -y
 
 # List contents after creation
-vc-x1 symlink -l
+vc symlink -l
 ```
 
 | Flag | Description |
@@ -2649,7 +2661,7 @@ bookmark stands against the remote, the remote's other bookmarks that moved, the
 found, and a verdict, what a sync would do:
 
 ```
-$ vc-x1 sync --dry-run
+$ vc sync --dry-run
 .: 'main' is behind origin by a fast-forward (local 1f2e8188b7a5, remote 0e62ea2401e5)
 .: holds local work:
 .:   bookmark topic has commits origin does not
@@ -2703,13 +2715,13 @@ revert would derive its target from the op log and refuse when unrelated operati
 between. Until such a design exists, `jj op log` + `jj op restore` is the recovery.
 
 ```
-vc-x1 sync -s b                       # both repos of the dual workspace the cwd is in
-vc-x1 sync -s b --dry-run             # look only: ask the remote, report, change nothing
-vc-x1 sync -s b --force               # sync a repo sync would hold back, rebasing as needed
-vc-x1 sync -s w                       # only the work repo
-vc-x1 sync -s a                       # only the agent repo
-vc-x1 sync -s p -R ../other           # ../other, a plain repo with no pair
-vc-x1 sync -s b -R ../other           # the dual workspace ../other is in
+vc sync -s b                          # both repos of the dual workspace the cwd is in
+vc sync -s b --dry-run                # look only: ask the remote, report, change nothing
+vc sync -s b --force                  # sync a repo sync would hold back, rebasing as needed
+vc sync -s w                          # only the work repo
+vc sync -s a                          # only the agent repo
+vc sync -s p -R ../other              # ../other, a plain repo with no pair
+vc sync -s b -R ../other              # the dual workspace ../other is in
 ```
 
 **Repo set resolution.** `-s` says which repos and `-R` says where, each optional, the rule every
@@ -2723,7 +2735,7 @@ write command follows:
    an error naming the side and its scope, since a plain operation on a side is half a workspace.
 3. No `-s`: `b` in either side of a dual workspace and `p` elsewhere, and the command says which.
 
-A named scope is cwd-portable: from the agent repo's directory, `vc-x1 sync -s b` walks up to the
+A named scope is cwd-portable: from the agent repo's directory, `vc sync -s b` walks up to the
 workspace root and resolves both repos by absolute path.
 
 | Flag | Description |
@@ -2767,9 +2779,9 @@ checked unchanged. It is how a cycle or a test repo moves to a new
 protocol. A Land does not run it.
 
 ```bash
-vc-x1 trailers update main..@- --dry-run   # print each description, a cycle's
-vc-x1 trailers update main..@-             # rewrite them
-vc-x1 trailers update ..@- --ignore-immutable  # a whole history, main@origin's included
+vc trailers update main..@- --dry-run      # print each description, a cycle's
+vc trailers update main..@-                # rewrite them
+vc trailers update ..@- --ignore-immutable     # a whole history, main@origin's included
 ```
 
 Each `ochid:` becomes the 12-character change id, an older 8 or 32-character id or a SHA naming one
@@ -2777,7 +2789,7 @@ agent commit being expanded, with `orepo:` stamped above it and any `ocid:` and 
 trailer holds a SHA, so the range need not go oldest first and there is no cascade. A commit with no
 `ochid:` has no partner to link: it is named in the summary, and loses any older `ocid:` or `pcid:`.
 A trailer naming nothing that resolves, a `lost` or an old short id, is left as it is, with no
-guessing. A trailer `vc-x1` does not stamp is kept, below the ones it does. The range, RANGE, is
+guessing. A trailer `vc` does not stamp is kept, below the ones it does. The range, RANGE, is
 required and taken as written, since no base is assumed. A commit in jj's `immutable()`,
 `main@origin` among them, is refused without `--ignore-immutable`, as jj refuses it, and a mutable
 one, a cycle's bookmark pushed for a backup among them, is rewritten.
@@ -2787,10 +2799,10 @@ one, a cycle's bookmark pushed for a backup among them, is rewritten.
 Print every version that describes this run: vc-x1's and the commit it was built from, the
 workspace's agent-files set, the linked jj-lib, and the installed `jj`. It answers when the two jj
 versions differ, and says why the other commands refuse ([jj version gate](#jj-version-gate)).
-`vc-x1 -V` prints one line, vc-x1's version and the set's.
+`vc -V` prints one line, vc-x1's version and the set's.
 
 ```
-vc-x1 version
+vc version
 ```
 
 ### xtask
@@ -2804,7 +2816,7 @@ The source is `--from DIR`, a directory holding `xtask/`, else `[xtask] dir`, an
 Name what a copy would change. It exits non-zero when that is anything.
 
 ```bash
-vc-x1 xtask diff --from ../vc-x1           # what a copy would change here
+vc xtask diff --from ../vc-x1              # what a copy would change here
 ```
 
 #### xtask copy
@@ -2812,14 +2824,14 @@ vc-x1 xtask diff --from ../vc-x1           # what a copy would change here
 Make the copy, as `agent-files copy` does the set.
 
 ```bash
-vc-x1 xtask copy --from ../vc-x1 --dry-run # the plan, nothing written
-vc-x1 xtask copy --from ../vc-x1           # copy, wire, and leave it in @
+vc xtask copy --from ../vc-x1 --dry-run # the plan, nothing written
+vc xtask copy --from ../vc-x1              # copy, wire, and leave it in @
 ```
 
 - The workspace's own files are edited in place, each keeping its comments and layout: `xtask`
   added to the root `Cargo.toml`'s `[workspace] members`, a single package becoming a workspace
   of it and xtask, and the `cargo xtask` alias added to `.cargo/config.toml`. A directory with no
-  `Cargo.toml`, a repo fresh from `vc-x1 init`, gets a workspace of xtask alone with a version for
+  `Cargo.toml`, a repo fresh from `vc init`, gets a workspace of xtask alone with a version for
   `bump`, and `.gitignore` gains `/target` when nothing ignores it.
 - xtask's own version, `xtask/Cargo.toml`'s, decides: a newer source replaces the copy, deletions
   included, an older one is refused, and files that differ at the same version are a local
@@ -2875,13 +2887,13 @@ How a level runs, what it keeps for `install`, and the rest are in
 `[build]`, `[install]`, and `[profile.*]` tables. The tasks are the project's own since 0.85.25,
 `cargo xtask <task>` in a Rust workspace with xtask, else what its
 [CONTRIBUTING.md](CONTRIBUTING.md#tasks) names. Deprecated then, the commands are retired at
-0.85.48: each, its `-dev` form, and any flags after it, is refused, hidden from `vc-x1 -h`:
+0.85.48: each, its `-dev` form, and any flags after it, is refused, hidden from `vc -h`:
 
 ```text
-error: Retired `vc-x1 build`: use `cargo xtask build` or `cx build` instead
+error: Retired `vc build`: use `cargo xtask build` or `cx build` instead
 ```
 
-`vc-x1 config check` reports the keys of the four tables unknown, the history says what replaced
+`vc config check` reports the keys of the four tables unknown, the history says what replaced
 them ([Bringing a config up to date](#bringing-a-config-up-to-date)), and every other command reads
 such a config as before ([Workspace config tables](#workspace-config-tables)).
 
@@ -2926,15 +2938,15 @@ they see a file edited a moment ago. When jj refuses the snapshot, over a new fi
 they warn and print what jj last saw.
 
 ```
-vc-x1 list                     # @ and all its ancestors, the default `::@`
-vc-x1 list -n 5                # @ and 4 ancestors, the first 5 of `::@`
-vc-x1 list -r x                # just x, whatever -n is
-vc-x1 list -r '::x' -n 5       # x and 4 ancestors
-vc-x1 list -r 'x::'            # x and its descendants
-vc-x1 list -r 'descendants(x, 3)'  # x and the 2 generations above it
-vc-x1 list -r 'main..@'        # the commits of @'s line that main lacks
-vc-x1 list -r 'bookmarks()'    # each commit a local bookmark is on
-vc-x1 list -r 'mine() & ::@' -n 5
+vc list                        # @ and all its ancestors, the default `::@`
+vc list -n 5                   # @ and 4 ancestors, the first 5 of `::@`
+vc list -r x                   # just x, whatever -n is
+vc list -r '::x' -n 5          # x and 4 ancestors
+vc list -r 'x::'               # x and its descendants
+vc list -r 'descendants(x, 3)'     # x and the 2 generations above it
+vc list -r 'main..@'           # the commits of @'s line that main lacks
+vc list -r 'bookmarks()'       # each commit a local bookmark is on
+vc list -r 'mine() & ::@' -n 5
 ```
 
 - The revset is resolved as `jj` resolves it: jj's own aliases, `trunk()`, `immutable()`, and
@@ -2966,19 +2978,19 @@ agent repo, `both` (or the spelled-out `work,agent`) is both. The workspace root
 walking up from cwd (the existing `find_workspace_root` rule).
 
 ```
-vc-x1 chid -s work,agent        # both sides of the workspace
-vc-x1 chid -s work              # just the work repo
-vc-x1 chid -s agent             # just the agent repo
-vc-x1 list -n 3 -s work,agent   # works with chid / desc / list / show
+vc chid -s work,agent           # both sides of the workspace
+vc chid -s work                 # just the work repo
+vc chid -s agent                # just the agent repo
+vc list -n 3 -s work,agent      # works with chid / desc / list / show
 ```
 
 `-R`/`--repo` takes a single path. Used alone it points at one jj repo (workspace lookup is
 skipped), and combined with `-s` it overrides the workspace root for the role lookup:
 
 ```
-vc-x1 chid -R .                  # single repo at .
-vc-x1 chid -R .agent-session     # single repo at .agent-session
-vc-x1 chid -R ../other -s work,agent   # both sides of ../other workspace
+vc chid -R .                     # single repo at .
+vc chid -R .agent-session        # single repo at .agent-session
+vc chid -R ../other -s work,agent      # both sides of ../other workspace
 ```
 
 Defaults preserve prior behavior: no flag -> `[.]`, `-R foo` alone -> `[foo]`. When multiple repos
@@ -2986,26 +2998,26 @@ are resolved (any `-s` that names more than one role), output is labeled with `=
 headers by default. Control the label with `-l`/`--label` and `-L`/`--no-label`:
 
 ```
-vc-x1 chid -s work,agent          # default label: === path ===
-vc-x1 chid -s work,agent -l "---"   # custom label:  --- path ---
-vc-x1 chid -s work,agent -L         # no label (raw output)
+vc chid -s work,agent             # default label: === path ===
+vc chid -s work,agent -l "---"      # custom label:  --- path ---
+vc chid -s work,agent -L            # no label (raw output)
 ```
 
 Examples:
 
 ```
-$ vc-x1 chid -s work,agent
+$ vc chid -s work,agent
 === /home/me/proj ===
 kwoyvposvsmv
 
 === /home/me/proj/.agent-session ===
 zzpksklxyrnw
 
-$ vc-x1 chid -s work,agent -L
+$ vc chid -s work,agent -L
 kwoyvposvsmv
 zzpksklxyrnw
 
-$ vc-x1 list -n 3 -s work,agent
+$ vc list -n 3 -s work,agent
 === /home/me/proj ===
   CHID          OCHID                  TITLE
 @ kwoyvposvsmv                         (empty) (no description set)
@@ -3018,7 +3030,7 @@ $ vc-x1 list -n 3 -s work,agent
 ○ tzupykyyvnrp  pqxtxxpnsmot           Reorganize notes (0.19.1)
 ◆ slmkmroqtqtp  ssokyszzwsxw           Unify .. notation and CLI (0.19.0)
 
-$ vc-x1 desc -r @- -s work,agent
+$ vc desc -r @- -s work,agent
 === /home/me/proj ===
 pqxtxxpnsmot b0c46930a640 Reorganize notes: move older done items to done.md, update todos (0.19.1)
 
@@ -3034,7 +3046,7 @@ tzupykyyvnrp 81ce22e34d41 Reorganize notes: move older done items to done.md, up
 
     ochid: pqxtxxpnsmot
 
-$ vc-x1 chid -s work,agent -l "---"
+$ vc chid -s work,agent -l "---"
 --- /home/me/proj ---
 kwoyvposvsmv
 
@@ -3118,7 +3130,7 @@ and with what:
 ```
 ○  5b27bdf2dba6 @ default@ 1 minute ago, lasted 30 milliseconds
 │  commit 53373a7ee89e3c3f5b5ef86de7d688f9731fae12
-│  args: vc-x1-dev 0.85.16-2+c594f1c06ba1.dirty rung commit -s b --title 'feat: ...'
+│  args: vc-dev 0.85.16-2+c594f1c06ba1.dirty rung commit -s b --title 'feat: ...'
 ○  862268e5f481 wink@3900x default@ 48 minutes ago, lasted 25 milliseconds
 │  snapshot working copy
 │  args: jj diff --stat --no-pager
@@ -3195,13 +3207,13 @@ the command asks for `--from`.
 with every key at its default:
 
 ```
-vc-x1 config check                              # the work side, unless config.check.scope says
-vc-x1 config check -s b                         # both sides
-vc-x1 config check -s agent                     # the agent side only
-vc-x1 config check .agent-session/.vc-config.md # a specific file, checked against every home
-vc-x1 config default -s work                    # a work repo's config at its defaults
-vc-x1 config default -s agent                   # an agent repo's
-vc-x1 config merge -s work                      # the work config over the defaults
+vc config check                                 # the work side, unless config.check.scope says
+vc config check -s b                            # both sides
+vc config check -s agent                        # the agent side only
+vc config check .agent-session/.vc-config.md # a specific file, checked against every home
+vc config default -s work                       # a work repo's config at its defaults
+vc config default -s agent                      # an agent repo's
+vc config merge -s work                         # the work config over the defaults
 ```
 
 ### vc-config.md (the schema prototype)
@@ -3288,7 +3300,7 @@ that path is in the commit message, and it stays there if the repo is later push
 `origin` there is no `orepo:`. `--no-url-trailer` leaves out `orepo`. Other trailers are kept when a
 commit is rewritten, below these, so `custom.md` may add its own.
 
-Older history keeps its `ocid:` and `pcid:` lines, which named SHAs. Any restamp, by `vc-x1 trailers
+Older history keeps its `ocid:` and `pcid:` lines, which named SHAs. Any restamp, by `vc trailers
 update`, or by `cycle close` squashing into an opening, removes them and writes `orepo:`
 instead.
 

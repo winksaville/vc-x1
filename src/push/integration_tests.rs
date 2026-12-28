@@ -6,7 +6,7 @@
 //! `commit::commit`, the way a rung's is, which advances each repo's
 //! bookmark, and push sends them from where they are.
 //!
-//! Requires `jj` and the compiled `vc-x1` binary in `PATH`.
+//! Requires `jj` and the compiled `vc` binary in `PATH`.
 
 use super::*;
 use crate::commit::{CommitParams, Target, commit};

@@ -1,4 +1,4 @@
-//! CLI subprocess tests for `vc-x1 show`.
+//! CLI subprocess tests for `vc show`.
 
 mod common;
 
