@@ -67,6 +67,7 @@ The `agent-session.*` and `config.*` keys resolve git-style, most specific wins:
 instance config, then the user config (`~/.config/vc/config.toml`), then the built-in default.
 The other keys live in a single home each: `default.*`, `repo.*`, and `account.*` in the user
 config, `repos.*` in the workspace configs, and `version.*` in the work side's config alone.
+`config.min-vc-version` does not resolve, since each file's own is about that file.
 
 ## default.account
 
@@ -424,6 +425,34 @@ used-by = "config check -s"
 default = "work"
 ```
 
+## config.min-vc-version
+
+The lowest `vc` that reads this file. An older one refuses it, with an error that has both versions,
+where it could otherwise misread it.
+
+It is the version whose config format the file has, and not the version that wrote the file, so it
+does not change with each release. It goes up only when an older `vc` would misread the file: a key
+that got another meaning does that, and a new key does not. `vc init` and `vc config merge` write
+it, and no other command changes it. Do not raise it by hand to ask for a newer `vc`. Change it when
+you bring the file to a later format, the one that `config merge` prints.
+
+- The value is three numbers, `X.Y.Z`. Anything else is an error. A dev build of a version,
+  `0.91.0-3`, reads what that version reads.
+- A file without the key is from before it, and is read as an older config. `vc config check` says
+  so, and does not count it as a problem.
+- Each file has its own: the work-repo's, the agent-repo's, and the user's.
+- `vc version`, `--help`, and `vc config check` run whatever it says.
+- A vc-x1 before 0.87.22 does not know the key and ignores it.
+
+```toml
+[config.min-vc-version]
+homes = ["user", "workspace-code", "workspace-agent"]
+kind = "str"
+doc = "The lowest vc that reads this file, an older one refusing it: written by init and config merge, not raised by hand"
+used-by = "every command that reads the config"
+example = "0.87.22"
+```
+
 ## config.defaults
 
 How a config `vc` writes shows a key it does not set, `active` or `passive`. `active` sets each
@@ -570,6 +599,8 @@ table that `vc config check` reports as unknown may be listed here, with what to
 - 0.87.22
   - Moved the user config from `~/.config/vc-x1/config.toml` to `~/.config/vc/config.toml`. The old
     file is still read when it is the only one, with a warning that names the command that copies it.
+  - Added `config.min-vc-version` to all three configs: the lowest `vc` that reads the file. It is
+    an error when the `vc` that runs is older. A config without it is still read.
 - 0.87.7
   - Renamed `repos.work` to `repos.work-dir`, and `repos.agent` to `repos.agent-dir`, in both repos'
     configs. The values stay the same. The old names are still read, with a warning.

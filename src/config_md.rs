@@ -56,9 +56,12 @@ pub fn vc_config_path(dir: &Path) -> Result<Option<PathBuf>, String> {
 /// - A key under an old name is given its new one, and a `[workspace]`
 ///   table becomes `[repos]` ([`crate::config_renames`]). The file is
 ///   remembered, for the warning at the end of the run.
+/// - A config that needs a later `vc` is an error, before any other
+///   ([`crate::min_version`]).
 /// - A key set more than once is an error, one line for each such key.
 pub fn load_file(path: &Path) -> Result<HashMap<String, String>, Box<dyn std::error::Error>> {
     let loaded = load_file_all(path)?;
+    crate::min_version::check(path, &loaded.map)?;
     if !loaded.repeated.is_empty() {
         return Err(toml_simple::at_path(path, &loaded.repeated).into());
     }

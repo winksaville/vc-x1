@@ -141,6 +141,20 @@ const ROLES: [ConfigRole<'static>; 3] = [
     ConfigRole::WorkOnly,
 ];
 
+/// Every config `init` writes names the lowest `vc` that reads it,
+/// with defaults passive too.
+#[test]
+fn config_names_the_lowest_vc() {
+    use crate::config_cmd::Defaults;
+    let line = format!("min-vc-version = {:?}", crate::min_version::FORMAT);
+    for role in ROLES {
+        for defaults in [Defaults::Active, Defaults::Passive] {
+            let rendered = render_vc_config(role, defaults);
+            assert!(rendered.lines().any(|l| l == line), "{rendered}");
+        }
+    }
+}
+
 /// Every key a repo's config offers is one it may hold, so
 /// uncommenting one is never a `config check` finding, and every key
 /// it may hold is offered.

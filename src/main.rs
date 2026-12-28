@@ -30,6 +30,7 @@ mod logging;
 mod lookup;
 mod md_fence;
 mod merge;
+mod min_version;
 mod node;
 mod open;
 mod options_flags;
@@ -773,6 +774,27 @@ fn main() -> ExitCode {
     code
 }
 
+/// True when `cmd` is `config check`.
+fn config_check(cmd: &Commands) -> bool {
+    matches!(
+        cmd,
+        Commands::Config(config_cmd::ConfigGroupArgs {
+            command: config_cmd::ConfigCommand::Check(_)
+        })
+    )
+}
+
+/// True when the user config is one [`min_version`] refuses.
+fn user_config_refused() -> bool {
+    config::config_path()
+        .ok()
+        .and_then(|path| {
+            let map = config_md::load_file_all(&path).ok()?.map;
+            min_version::check(&path, &map).err()
+        })
+        .is_some()
+}
+
 /// Parses the command line and runs the command it names.
 fn run() -> ExitCode {
     // A shell's script names its function for the command's name, the
@@ -905,6 +927,12 @@ fn run() -> ExitCode {
 
     let mut ctx = match context::Context::load() {
         Ok(c) => c,
+        // The check is what reports a config that needs a later vc, so
+        // it runs without the user config when that is the one.
+        Err(e) if config_check(&cmd) && user_config_refused() => {
+            log::debug!("config check: running without the user config: {e}");
+            context::Context::new(config::UserConfig::default())
+        }
         Err(e) => {
             error!("{e}");
             return ExitCode::FAILURE;

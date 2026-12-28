@@ -227,6 +227,8 @@ fn table_known(table: &str, map: &HashMap<String, String>, home_pred: fn(&[Home]
 /// Validate one config file against the schema, filtered to the
 /// homes accepted at that file by `home_pred`.
 ///
+/// - A file that needs a later `vc` than this one is one finding, and
+///   nothing else in it is checked ([`crate::min_version`]).
 /// - A missing file is not an error: `info!`s that it's absent and
 ///   returns an empty [`Counts`].
 /// - A table that has no keys set and that the schema doesn't know
@@ -280,6 +282,17 @@ fn validate_file(
         counts.findings += 1;
     }
     crate::config_renames::said(path);
+    if let Err(message) = crate::min_version::check(path, &map) {
+        // A later vc may have given any key another meaning, so nothing
+        // else this one would say of the file can be trusted.
+        warn!("  {message}");
+        counts.findings += 1;
+        info!(
+            "  {} problem(s) found, the rest of the file not checked",
+            counts.findings
+        );
+        return Ok(counts);
+    }
     for key in keys {
         counts.keys += 1;
         if !key_known(key, home_pred) {
@@ -350,6 +363,14 @@ fn validate_file(
         }
     }
 
+    if !map.contains_key(crate::min_version::KEY) {
+        info!(
+            "  {label} ({}): no {}, so it is read as an older config. `{VC} config merge` prints it \
+             with one.",
+            path.display(),
+            crate::min_version::KEY
+        );
+    }
     if let Some(msg) = agent_repo_suggestion(&map) {
         info!("  {label} ({}): {msg}", path.display());
     }

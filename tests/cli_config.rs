@@ -251,7 +251,7 @@ fn cli_config_validate_clean() {
     let fx = CliFixture::new("config-validate-clean");
     std::fs::write(
         fx.base.join(".vc-config.toml"),
-        "[repos]\nwork-dir = \".\"\n\n[agent-session]\ncol-width = 40\n",
+        "[repos]\nwork-dir = \".\"\n\n[agent-session]\ncol-width = 40\n\n[config]\nmin-vc-version = \"0.87.22\"\n",
     )
     .expect("write vc-config");
     let out = run_ok(fx.cmd().current_dir(&fx.base).args(["config", "check"]));
@@ -267,12 +267,12 @@ fn cli_config_validate_clean() {
     );
     let file = fx.base.join(".vc-config.toml");
     let per_file = format!(
-        "config check: work config {}\n  0 problem(s) found, 2 key(s) and",
+        "config check: work config {}\n  0 problem(s) found, 3 key(s) and",
         file.display()
     );
     assert!(stdout.contains(&per_file), "the file's two lines: {stdout}");
     assert!(
-        stdout.contains("config check summary: 0 problem(s) found, 1 file(s), 2 key(s)"),
+        stdout.contains("config check summary: 0 problem(s) found, 1 file(s), 3 key(s)"),
         "the total follows: {stdout}"
     );
     let out = run_ok(
@@ -706,4 +706,142 @@ fn cli_config_show_three_ways() {
         std::fs::read_to_string(dir.join("work.merge.md")).unwrap(),
         run(&["config", "merge"])
     );
+}
+
+/// A config that needs a later vc is refused with both versions named,
+/// by a command that reads it, and `version` runs. `config check` makes
+/// it the file's one finding, its unknown key not reported, and a value
+/// that is no version is refused too.
+#[test]
+fn cli_config_that_needs_a_later_vc_is_refused() {
+    let fx = CliFixture::new("config-later-vc");
+    let write = |needs: &str| {
+        let text = format!(
+            "[repos]\nwork-dir = \".\"\n\n[config]\nmin-vc-version = \"{needs}\"\nbogus = 1\n"
+        );
+        std::fs::write(fx.base.join(".vc-config.toml"), text).expect("write config");
+    };
+    let vc = |args: &[&str]| {
+        let mut cmd = fx.cmd();
+        cmd.current_dir(&fx.base).args(args);
+        cmd
+    };
+    let running = format!("this is vc {}", env!("CARGO_PKG_VERSION"));
+
+    write("99.0.0");
+    let out = run_err(&mut vc(&["config", "merge"]));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("needs vc 99.0.0 or later"), "{stderr}");
+    assert!(stderr.contains(&running), "{stderr}");
+    run_ok(&mut vc(&["version"]));
+    for args in [
+        &["config", "check"][..],
+        &["config", "check", ".vc-config.toml"],
+    ] {
+        let out = run_err(&mut vc(args));
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert_eq!(stderr.matches("needs vc 99.0.0").count(), 1, "{stderr}");
+        assert!(!stderr.contains("bogus"), "{stderr}");
+        assert!(stdout.contains("summary: 1 problem(s)"), "{stdout}");
+    }
+
+    write("soon");
+    let out = run_err(&mut vc(&["config", "merge"]));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("is not a version"), "{stderr}");
+}
+
+/// A user config that needs a later vc stops every command but `config
+/// check`, which names it.
+#[test]
+fn cli_config_check_runs_with_a_user_config_that_needs_a_later_vc() {
+    let fx = CliFixture::new("config-later-vc-user");
+    let dir = fx.home.join(".config").join("vc");
+    std::fs::create_dir_all(&dir).expect("mkdir user config dir");
+    std::fs::write(
+        dir.join("config.toml"),
+        "[config]\nmin-vc-version = \"99.0.0\"\n",
+    )
+    .expect("write user config");
+    let run = |args: &[&str]| {
+        let out = run_err(fx.cmd().current_dir(&fx.base).args(args));
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert_eq!(stderr.matches("needs vc 99.0.0").count(), 1, "{stderr}");
+        stdout
+    };
+    let stdout = run(&["config", "check", "-s", "user"]);
+    assert!(stdout.contains("summary: 1 problem(s)"), "{stdout}");
+    let stdout = run(&["config", "default"]);
+    assert!(!stdout.contains("[repos]"), "nothing is done: {stdout}");
+}
+
+/// A repo whose config needs a later vc is refused as it is opened, the
+/// agent-repo's by `-R` alone too, and nothing in it changes.
+#[test]
+fn cli_config_a_repo_that_needs_a_later_vc_is_not_opened() {
+    let fx = CliFixture::new("config-later-vc-repo");
+    let remotes = fx.base.join("remotes");
+    let remotes = format!("--local-remotes={}", remotes.display());
+    run_ok(
+        fx.cmd()
+            .current_dir(&fx.base)
+            .args(["init", "ws", &remotes]),
+    );
+    let ws = fx.base.join("ws");
+    let agent = ws.join(".agent-session");
+    let path = agent.join(".vc-config.md");
+    let text = std::fs::read_to_string(&path).expect("read the agent config");
+    let line = text
+        .lines()
+        .find(|l| l.starts_with("min-vc-version = "))
+        .expect("init names the lowest vc");
+    let newer = text.replace(line, "min-vc-version = \"99.0.0\"");
+    std::fs::write(&path, newer).expect("write the agent config");
+    let op = |repo: &std::path::Path| {
+        common::jj(
+            &fx.home,
+            repo,
+            &[
+                "op",
+                "log",
+                "--ignore-working-copy",
+                "--no-graph",
+                "-n1",
+                "-T",
+                "id",
+            ],
+        )
+    };
+    let before = (op(&ws), op(&agent));
+    let agent_arg = agent.to_string_lossy();
+    for args in [
+        &["list", "-R", &agent_arg][..],
+        &["status", "-R", &agent_arg],
+        &["bookmark", "create", "x", "-R", &agent_arg],
+        &["sync", "-s", "b"],
+        &["push", "-s", "b", "--dry-run", "main"],
+    ] {
+        let out = run_err(fx.cmd().current_dir(&ws).args(args));
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(stderr.contains("needs vc 99.0.0"), "{args:?}: {stderr}");
+    }
+    assert_eq!(before, (op(&ws), op(&agent)), "nothing is changed");
+}
+
+/// A config with no lowest vc is read, and `config check` says that it
+/// has none, which is no problem found.
+#[test]
+fn cli_config_check_notes_a_config_that_names_no_vc() {
+    let fx = CliFixture::new("config-no-vc");
+    std::fs::write(
+        fx.base.join(".vc-config.toml"),
+        "[repos]\nwork-dir = \".\"\n",
+    )
+    .expect("write config");
+    let out = run_ok(fx.cmd().current_dir(&fx.base).args(["config", "check"]));
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("no config.min-vc-version"), "{stdout}");
+    assert!(stdout.contains("summary: 0 problem(s)"), "{stdout}");
 }

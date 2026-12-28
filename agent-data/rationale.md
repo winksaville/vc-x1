@@ -831,6 +831,11 @@ table, as a config is loaded, means no other code knows an old name, so keeping 
 **10 minors or a year** because minors alone are no measure of time: 0.66 to 0.76 took three weeks,
 and 0.77 to 0.87 four and a half months. Both numbers are a first choice, to change with use.
 
+**The config names the lowest vc that reads it**, `config.min-vc-version` (wink, 2026-12-28), since
+an old vc can't know what a newer one changed, and only the file can tell it. It is a version of vc
+and not a number of the format, so the message says which vc to install. It is not the version that
+wrote the file, or each release would refuse the files of the next one for nothing.
+
 ## jj.md
 
 ### jj Basics

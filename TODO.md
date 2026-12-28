@@ -76,8 +76,8 @@ The binary is `vc`, and its dev build is `vc-dev`. `vc-x1` is not kept as a seco
 - The `vc-x1` that is installed, 0.87.21, stays until each project is updated.
   - A project that is not updated then runs the version that its agent-files were written for, and
     `-V` says which it is.
-  - Nothing updates it. The user deletes it, and `~/.config/vc-x1`, when the last project is done, a
-    `## Waiting` entry that the closing files.
+  - Nothing updates it. The user deletes it, and `~/.config/vc-x1`, when the last project is done,
+    the `## Waiting` entry **The old `vc-x1` and its config are removed**.
 - The user config is copied to `~/.config/vc` by the user, and until then `vc` reads the old one.
   - The old `vc-x1` still reads the old one, so it is copied and not moved.
   - The plan was not to read it, as another kind of alias. wink's `init --local-remotes` then failed
@@ -99,8 +99,9 @@ The binary is `vc`, and its dev build is `vc-dev`. `vc-x1` is not kept as a seco
   - An entry is corrected when its cycle starts.
 - The agent completes the work rungs without a review of each one, by the user's permission (wink,
   2026-12-28).
-  - The permission covers each rung from **feat: the binary is vc** through **docs: the agent-files
-    say vc**, its commit and its draft push.
+  - The permission covers each rung before the closing, its commit and its draft push. **fix: the
+    user config in its old place is read** was added under it, and **feat: a config names the lowest
+    vc that reads it** by the user's word.
   - It does not cover the closing or the Land.
 - On crates.io the name `vc` belongs to another program, a Git in Rust at 0.0.1. That matters only
   if we publish there.
@@ -194,6 +195,24 @@ user has is said to be missing. Read the old one, with the warning, until there 
   path would have the user start a new file, and that hides the old one's settings.
 - The two files are never joined. A new one, once it is there, is the only one read.
 
+##### feat: a config names the lowest vc that reads it
+
+An old `vc` reads a newer config, and ignores or misreads what it does not know. Name the lowest `vc`
+that reads the file in the file, `min-vc-version` in `[config]`, and refuse a file that needs a later
+one.
+
+- It is in this cycle because no `vc` is released yet, so every `vc` that ever is has the check. The
+  old `vc-x1` ignores the key.
+- A file without the key is read as an older config. An error there would refuse each project of the
+  family until someone edits it, and `code.md` says that an old config is read.
+- The check is where a config is loaded, and where a repo is opened too. A few readers of a config
+  pass over one that does not load, and one of them would have taken an agent-repo for a work-repo.
+- `config check` runs whatever a config says, and names such a file as a problem. It checks nothing
+  else in it, since a later `vc` may have given any key another meaning.
+- `init` and `config merge` always write the key, at the format that they write.
+- This workspace's three configs have it. The user config is made from the one in the old place,
+  which stays.
+
 ##### feat: the command is named vc (closing)
 
 Closing out the cycle.
@@ -252,6 +271,15 @@ and promotes what is met ([Opening](AGENTS.md#opening)).
     `[profile.*]`, and its agent-files naming no `vc-x1 validate` or `install`, as `grep` finds
     them.
   - Place when unblocked: none of its own, it unblocks **Drop the retired task commands**.
+
+- **The old `vc-x1` and its config are removed.** (wink + agent, 2026-12-28, from **feat: the command
+  is named vc**) The installed `vc-x1`, 0.87.21, and `~/.config/vc-x1` stay for the projects that
+  still run it, and nothing updates them. The user then deletes both, and the hooks stop taking the
+  old name. `vc` still reads a config in the old place, for as long as `code.md > vc-x1's config
+  compatibility` says.
+  - Waits on: no file of iiac-perf, io-uring-x1, t1, tv0, zc-ring-x1, or `scripts` giving a `vc-x1`
+    command, as `git grep` finds them, frozen notes aside.
+  - Place when unblocked: first, being small.
 
 ## Todo
 
@@ -347,13 +375,28 @@ it move the agent-repo alone, so that an existing workspace can change its layou
 - Two clones of one project get the same place from the base. The second is refused, and told to use
   `--agent-dir`.
 
+### feat: an older config is translated as it is read
+
+A field of a config cannot get a new meaning yet. A config names the format it has, by
+`config.min-vc-version`, and a `vc` that is too old refuses it, but a later `vc` reads an old field
+with the new meaning (wink, 2026-12-28). Translate an older config as it is read.
+
+- The changes are those after the version in the file, one at a time, each with a warning. A file
+  with no version is from before 0.87.22.
+- A file older than `code.md > vc-x1's config compatibility` reaches is an error.
+- The cycle that first changes a meaning does this, since there is nothing to translate before it.
+  It raises `FORMAT` in `src/min_version.rs`, and it waits until the family has 0.87.22.
+- **feat: a config's version is in its name** is near to it. That one lets an old `vc` work beside a
+  newer config, where the minimum stops it. Decide if both are wanted.
+
 ### feat: the version of vc that a set needs is in a file
 
 Nothing enforces the lowest `vc` that a set of agent-files needs. It is a sentence in `AGENTS.md`
 that an agent compares by hand, and `repo update` has to read it (wink, 2026-12-21).
 
 - A file holds the agent-files version, in place of the empty file `agent-files-vX.Y.Z`. We think
-  `agent-data/agent-files.toml`. It also holds the lowest `vc` that the set needs.
+  `agent-data/agent-files.toml`, with `version` and `min-vc-version`, the key that a config
+  has. One piece of code, `src/min_version.rs`, reads both.
   - The log of that one path is then the history of the sets this workspace has used.
   - This reverses the choice of 2026-09-01, a version read from a listing. A file name cannot hold
     the minimum too. `agent-data/versioning.md` and `agent-data/rationale.md` change with it.
@@ -363,7 +406,6 @@ that an agent compares by hand, and `repo update` has to read it (wink, 2026-12-
 - `vc` still reads the version of a set that has the empty file, since `repo update` starts from
   one.
 - Open: `vc list` takes a revset and no path, and the history of a file needs one.
-- The other half of this entry is **feat: a config says which vc it was written for**.
 
 ### feat: repo update takes a project's set from a path or a URL
 
@@ -539,19 +581,6 @@ matters only when the cycle lands.
 - This changes `AGENTS.md > Cycle-record`. It comes after the proposal, so the change is in
   `v0.3.5`.
 - The detail is in `TODO.md` at commit `4e59832ad490`.
-
-### feat: a config says which vc it was written for
-
-The config does not say which `vc` it was written for (wink, 2026-12-21). It records that, and may
-have a minimum of its own.
-
-- The value changes when the user updates it and never on a run, which would leave an edit in `@`.
-- The message names the version needed and the one running, as for the set's minimum in **feat: the
-  version of vc that a set needs is in a file**.
-- Open: `.vc-config.md` changes for other reasons, so its log is not a list of versions alone. A
-  clean list needs a small file of its own.
-- Design it with **feat: a config's version is in its name**. That one lets an old `vc` work beside
-  a newer config, which a version inside the file cannot do.
 
 ### feat: cycle dead-end and cycle delete
 

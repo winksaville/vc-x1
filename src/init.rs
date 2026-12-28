@@ -345,6 +345,7 @@ impl ConfigRole<'_> {
             (ConfigRole::DualBot, "repos.agent-dir") => Some("."),
             (ConfigRole::DualWork { agent_dir, .. }, "repos.agent-dir") => Some(agent_dir),
             (ConfigRole::DualWork { agent_repo, .. }, "remote.agent-repo") => *agent_repo,
+            (_, crate::min_version::KEY) => Some(crate::min_version::FORMAT),
             _ => None,
         }
     }

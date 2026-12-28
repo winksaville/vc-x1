@@ -451,7 +451,11 @@ impl RepoSession {
 
     /// Open `path` for mutation: user settings, workspace, repo at
     /// the op-store head, colocation flag.
+    ///
+    /// A repo whose config needs a later `vc` is refused
+    /// ([`crate::min_version`]).
     pub fn open(path: &Path) -> Result<Self> {
+        crate::min_version::check_repo(path)?;
         // Two-phase settings: the repo config layer lives under
         // `.jj/repo`, whose location the loaded workspace knows.
         let settings = UserSettings::from_config_and_home_dir(stacked_config(None)?, home_dir())?;

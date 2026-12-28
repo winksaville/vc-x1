@@ -378,6 +378,7 @@ pub fn load_repo_now(
 pub fn load_repo(
     path: &Path,
 ) -> Result<(Workspace, Arc<ReadonlyRepo>), Box<dyn std::error::Error>> {
+    crate::min_version::check_repo(path)?;
     let config = StackedConfig::with_defaults();
     let settings = UserSettings::from_config_and_home_dir(config, home_dir())?;
     let store_factories = default_backend_factories();

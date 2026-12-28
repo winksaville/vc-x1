@@ -138,6 +138,9 @@ old form to the new that is easy and safe, and that needs the latest vc-x1 alone
   `src/config_renames.rs`.
 - A change that can't be handled that way, a value that now means something else for one, has its
   own path designed before it ships.
+- A cycle after which an older vc would misread a config raises `FORMAT` in `src/min_version.rs` to
+  its own version, so the older one refuses the file by its `config.min-vc-version`. A key that is
+  added does not raise it. No test finds a change that should have.
 - A removed key is reported by `config check` as unknown, and stops nothing.
 - How far back: version X.Y reads a config written by any version in the last 10 minors, or released
   in the last year, whichever reaches further back.

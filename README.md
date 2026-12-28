@@ -1275,6 +1275,9 @@ the work repo's config by default or what [`config.check.scope`](vc-config.md#co
 says, `all` making every config the default, the user config checked against the user config's keys,
 or any number of paths. What it checks:
 
+- the config does not need a later `vc` than the one that runs. When it does, that is the one finding
+  for the file, and nothing else in it is checked ([A config that needs a later
+  vc](#a-config-that-needs-a-later-vc))
 - no key is set more than once, each one that is a finding naming its lines
 - every key is one `vc-config.md` declares for that side, so a typo, a key in the wrong section, or
   an unknown key is a finding, and a `str-list` key holding a plain string or a `bool` key holding
@@ -1358,6 +1361,19 @@ file. You update it by hand, when it suits you, and three steps say what to chan
 
 Edit the config, or save the merge with `-o` and copy it into place, which loses any prose you
 wrote in the old file. Then delete the keys vc-x1 no longer has, and check again.
+
+##### A config that needs a later vc
+
+A config may name the lowest `vc` that reads it, by
+[`config.min-vc-version`](vc-config.md#configmin-vc-version), which `vc init` and `vc config merge`
+write. An older `vc` refuses the file, since it could misread it:
+
+```
+error: /home/me/proj/.vc-config.md: this config needs vc 0.91.0 or later, and this is vc 0.87.22: install vc 0.91.0 or later
+```
+
+Install that version, and leave the number in the file as it is. `vc version`, `--help`, and `vc
+config check` still run. A config without the key is read as an older one.
 
 #### config current
 
@@ -3149,8 +3165,10 @@ and with what:
 A work-side `.vc-config.md` holds these tables among others, each optional but `[repos]`.
 [vc-config.md](vc-config.md) has every key:
 
-- `[repos]`: the two repos' local paths, written by `init`. The one table the agent repo's config
-  carries too.
+- `[repos]`: the two repos' local paths, written by `init`.
+- `[config]`: `min-vc-version`, the lowest `vc` that reads the file, written by `init`
+  ([A config that needs a later vc](#a-config-that-needs-a-later-vc)), and the `config` commands'
+  own defaults.
 - `[remote]` (0.84.12): remote names rather than paths. Its key `agent-repo` is the agent-repo's
   name on its remote, which `clone` reads before there is an agent-repo to ask. `work-former` and
   `agent-former` are the URLs that a rename left.
@@ -3168,8 +3186,8 @@ A work-side `.vc-config.md` holds these tables among others, each optional but `
   every run, so `config check` reports their keys unknown.
 - `[xtask]` (0.85.25): `dir`, the default `--from` for `xtask copy` and `diff` ([xtask](#xtask)).
 
-Of these, all but `[repos]` are work side only: `config check` reports them unknown in the agent
-repo's config.
+Of these, all but `[repos]` and `config.min-vc-version` are work side only: `config check` reports
+them unknown in the agent repo's config.
 
 A key is set once. One set twice, in one fence or in two fences of its table, is refused by every
 command that reads the config, where the last one won before 0.87.6:
