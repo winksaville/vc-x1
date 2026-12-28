@@ -19,7 +19,7 @@ pub const OCHID_WORK_LABEL: &str = "/";
 /// something else still reads and writes `/.claude`. Kept as the
 /// historical spelling so every published trailer stays valid,
 /// and intended to grow into URL labels (see
-/// forks-multi-user.md#per-user-bot-repos-via-url-shaped-ochid).
+/// notes/forks-multi-user.md#per-user-bot-repos-via-url-shaped-ochid).
 pub const OCHID_BOT_LABEL: &str = "/.claude";
 
 /// A repo's ochid prefix: its side's canonical label.

@@ -1191,6 +1191,6 @@ passes to pick up.
 
 # References
 
-[1]: /notes/todo.md
+[1]: /TODO.md
 [2]: /notes/design-cli/por-dual-parity.md
 [3]: /notes/design-cli/copying.md

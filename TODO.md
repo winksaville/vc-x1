@@ -89,6 +89,51 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
+### feat: the command is named vc
+
+`vc-x1` is slow to type, and a user types it all day. We rename the command before other people
+start to use it, since each new user makes a rename more expensive.
+
+- The installed command becomes `vc`, and the dev build becomes `vc-dev`.
+- Provisional: the repo, the package, and `.vc-config.md` keep their names, and `vc-x1` stays as an
+  alias for some versions.
+- The agent-files, the hooks, the completions, the help, the scripts, and the README all name
+  `vc-x1`, so the agent-files change. Provisional: that change is `v0.3.5-0`, the first draft of the
+  refinements that follow `v0.3.4`, which end at `v0.3.5`.
+- On crates.io the name `vc` belongs to another program, a Git in Rust at 0.0.1. That matters only if
+  we publish there.
+- It comes after **docs: the README lists every command**.
+
+### fix: what comparing the help with the code found
+
+The help of every command was compared with its code by **docs: the README lists every command**. In
+some places the code looks wrong and not the help. The help says what the code does today, so each
+fix here changes the help too. All but the one of the plain repo were found by reading the code, so
+reproduce each one first.
+
+- Can lose data: `fix-desc --no-dry-run` checks the last `ochid:` line of a commit and rewrites every
+  one to the same id. **validate-desc and fix-desc read every ochid trailer** has the fix. `fix-desc`
+  also repairs an `ochid: lost`, which `check desc` accepts.
+- `symlink` and `clone` keep the last part of `repos.agent-dir` alone. With an agent-repo beside the
+  work-repo, `symlink` makes an empty directory and links to it. **Every command finds the repos from
+  the configs, and none assumes nesting** has the fix.
+- `cycle close --push` asks before a forced push and names `--yes`, and `cycle close` refuses `--yes`
+  with no `--squash`.
+- `squash-push -s b` asks about a forced push of the agent-repo after it has pushed the work-repo.
+- `cycle push` after a Land finds the cycle's bookmarks on `origin` by the cycle's title. Ones with
+  another name stay there, and nothing says so.
+- `cycle land --skip remote`, run again to finish a Land, keeps the local bookmark.
+- In a plain repo `rung commit` with no cycle in progress moves no bookmark, so a second commit is
+  above the bookmark that the first one made. In a dual workspace the bookmark follows.
+- `config check` cannot report a key set twice in the user config, since loading that config stops
+  every command first.
+- `sync --quiet` with no `-s` still prints the scope that it chose.
+- `sync --dry-run --force` says "nothing to do" for a bookmark that an earlier fetch left diverged,
+  and `sync --force` rebases it.
+- A bare `push` offers the bookmark of a cycle whose plan is not committed, and then refuses it.
+- `check desc --other-repo` with `-s b` checks both repos against that one path.
+- Messages still say "bot repo", and `check agent` and `symlink` fall back to `.claude`.
+
 ### fix: no warning names a config that is gone
 
 `vc-x1 repo delete` of a workspace whose `.vc-config.md` has old key names deletes the workspace,
@@ -1746,12 +1791,8 @@ the agent-files, so the fix is to ship it, not to drop the link.
   - The rung's hand check, a script, found 40 bad cross-file links of 646 in vc-x1's own tree. The
     starter files' 14 are relative to the workspace they are written into, so bad only where they
     sit. The frozen history's 15, `notes/done.md` and `notes/chores/`, retire under **Retire the
-    frozen history**. The live 11 are anchors renamed since: `README.md:2500` and
-    `notes/todo-backlog.md:54`'s `#at-rest-push-stop-squash-push`, `TODO.md`'s
-    `jj.md#vc-x1-push-what-it-does-and-does-not-do`, and the rest in `notes/todo-backlog.md`,
-    `notes/refactor-20260716.md`, `notes/transcript-format.md`, and
-    `notes/design-cli/por-dual-parity-audit.md`. The script's slug is GitHub's rule by hand, so a
-    few may be its own mistake.
+    frozen history**. The live 11 were anchors renamed since, and **docs: the README lists every
+    command** corrected those that were left.
 - **The language skeletons are too narrow.** `--lang NAME` offers four, wink has used none, every
   project so far Rust and a test or toy, and what a real project starts from is likely more than a
   directory of files: cloning a template repo, or a project's own skeleton. Open, to be settled
@@ -4375,10 +4416,9 @@ file ([notes/README.md](notes/README.md)), say `notes/config-ownership.md`.
 (2026-08-25) The shapes the agent-files state in prose are missed at the point of action and
 invisible on reread, so each checkable one becomes a validate element and `vc-x1 push` refuses what
 fails. First set:
-- every ladder rung title is `<type>(<scope>)?: <desc>` with a type from the conventional-commit set
-  or a project-declared type per [Project-declared
-  types](agent-data/prose.md#project-declared-types) (nine untyped rungs went unnoticed through
-  five rereads on 2026-08-25)
+- every ladder rung title is `<type>(<scope>)?: <desc>` with a type from the
+  [conventional-commit set](agent-data/prose.md#conventional-commit-types) (nine untyped rungs went
+  unnoticed through five rereads on 2026-08-25)
 - a `--body` is an intro paragraph then `*` facets each with at least one `-` under it, or the intro
   alone for a bookend
 - an unfilled `[[N]]` whose commit is on `main` (the backlog entry **`validate`: fail on an unfilled
@@ -4653,9 +4693,8 @@ not auditing it on a schedule.
   ships with the binary, so it always matches the binary being run.
 - README keeps workflows and concepts (the dual-repo model, the cycle, testing recipes, worked
   examples) and points at `--help` instead of restating flag tables. Delete the tables. That is the
-  drift source. The `## Usage` block is the same species: its trailing `#` comments have drifted
-  into three columns (40, 43, 44) as commands were added, because the alignment is hand-maintained
-  and invisible. Left unaligned at 0.77.2 deliberately, since this entry deletes the block.
+  drift source. The block of command lines under `## Usage` was another one, and **docs: the README
+  lists every command** deleted it.
 - Clap reflows prose and collapses bullets unless a field carries `verbatim_doc_comment`, so help
   owns the reference, not the explanations. `long_about` does preserve explicit newlines (0.77.0-3's
   push stage list renders as an aligned two-column list).
@@ -5130,72 +5169,186 @@ its own directory) are separate traversals over the same three values today, and
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### chore(agent-files): propose v0.3.4
+### docs: the README lists every command
 
 #### Problem
 
-The agent-files have changed in nine cycles since `v0.3.3`, and the other adopters have none of it.
+A reader of the README cannot find most of the commands. An adopter who tries the `v0.3.4` set
+starts from the README, and then looks a command up there.
 
-- `AGENTS.md` still names 0.87.5 as the oldest `vc-x1` that works with the set. The set now names
-  commands that 0.87.5 does not have, `rung stop --aside` of 0.87.19 the newest.
-- `main` has held the unfinished set as `v0.3.4`, with no suffix, since 2026-12-14. A copy taken at
-  any time since then has the same version and may have other text.
-- An adopter follows the README's guides, **Starting a new dual-repo project** with **A first cycle**,
-  and **Updating other repos**. The rehearsal runs the README's cycle examples and not these, so
-  nothing says that they work with this set.
+- The TOC leaves out eight commands that have a section: `cycle`, `rung`, `bookmark`, `squash`,
+  `merge`, `trailers`, `lookup`, and `agent-session`.
+- Five commands have no section: `list`, `show`, `desc`, `chid`, and `version`.
+- `## Usage` mixes the commands with what they share, such as the revisions, the scopes, and the
+  config's schema.
+- Some subcommands have a section at the level of a command, `check desc` for one. Others have only
+  a bullet, `cycle close` for one.
+- Nothing fails when a new command is left out.
+- Some of the help and the docs describe what the code no longer does. The help of `lookup` names a
+  flag, `--line`, that it does not have.
+- Some links in the notes name a heading that is gone.
 
 #### Solution
 
-The set is finished as `v0.3.4`, and the README's guides for taking it work.
+`## Usage` becomes three sections, and the TOC names every command.
 
-- The guides for a new repo and for an existing one were followed as they were written, in throwaway
-  workspaces. Both reached a published Land, the update on a copy of io-uring-x1 at `v0.3.3`. What
-  they left out or had wrong is corrected:
-  - `config check` reads the work-repo's config alone, and the step after it is about both. The guide
-    now has `-s b`, and says that the command exits non-zero while there is something to fix.
-  - The first cycle never wrote its record, so its closing warned of three empty items.
-  - The steps for a Rust project were nowhere, and their order matters.
-  - A project's `CONTRIBUTING.md` may name `agent-files diff --from`, a form that is refused now.
-    io-uring-x1's does.
-  - `init` makes both repos on GitHub public, the conversations with them. The guide now says so.
-- The oldest `vc-x1` the set needs is 0.87.19, in `AGENTS.md > Acquaint` and `CONTRIBUTING.md`.
-- Nothing is proposed yet. A member of the family tries the set first, and then the user says when
-  the proposal's message goes out.
+- `## Commands` has a `###` section for each command, in the order that `vc-x1 --help` lists them.
+  Each subcommand has a `####` section under its command, headed by its full name, `cycle close`.
+- `## Common to all commands` has the flags, the revisions, the scopes, the jj version gate, jj's
+  config, and the op log.
+- `## Configuration` has the config's schema and the workspace tables.
+- The TOC lists every command and every subcommand.
+- A test fails when a command of `vc-x1 --help` has no section or no line in the TOC.
+- The help of every command, and the docs, are compared with the code, and corrected.
+- The dead links are corrected.
 
 #### Acceptance check
 
-- `rg '0\.87\.5' AGENTS.md` finds nothing.
-- `vc-x1 check markdown` and `cargo xtask validate full` pass.
-- Each guide, as corrected, works from its first command to its last in throwaway workspaces with
-  local remotes:
-  - A new project is made, and its first cycle lands.
-  - A copy of a project that has `v0.3.3` is updated, and that cycle lands. `agent-files diff` and
-    `xtask diff` exit zero in it.
-- `vc-x1 init` makes a project on GitHub with this set.
+- The new test passes, and it fails when a command's section or TOC line is removed.
+- `vc-x1 check markdown` passes.
+- Every link from one file to a heading of another resolves. Frozen history and text that is an
+  example are left out.
+- Every `README.md#` link that a command's `--help` prints names a heading that exists.
+- Every command and flag that the docs and the help name exists.
+- `cargo xtask validate full` passes, and `cargo xtask rehearse` still runs the cycle examples.
 
-Passed 2026-12-25 at 0.87.20-1. The last run of each guide took its commands out of the corrected
-README. wink made `t1-v0.87.20-1` on GitHub, and `agent-files diff` finds its set the same as this
-one.
+Passed 2026-12-28.
+
+- The test passes. With the section of `lookup` removed it fails, and with its TOC line removed too.
+- `check markdown` finds no issue. All 829 links between the files resolve, and every README link in
+  the help of the 68 commands.
+- A scan of the README, `CONTRIBUTING.md`, `AGENTS.md`, `jj.md`, and the help found no command or
+  flag in a code span that does not exist.
+- `validate full` passed on the last work rung, and `rehearse` ran its 210 checks and the 12 cycle
+  examples.
 
 #### Deliberation
 
-- The cycle closes before a member tries the set (wink, 2026-12-25). The plan had it stay open for
-  that, as `v0.3.3` did for t1.
-  - The member's test was in the acceptance check, and is now between this cycle and the proposal.
-  - What the test finds is a cycle of its own here. When it changes the set, the number is a question
-    again, since the member then has another `v0.3.4`.
-- The cycle is one commit, by `cycle close --squash` (wink, 2026-12-25).
-- One rung has the guides and the version, since a guide is tried with the set as an adopter gets it.
-- The guides were tried here before the member tries them, so that the member's time goes to the
-  rules. No real project was written to, only copies.
-- Nothing runs the guides again when the README changes, as the rehearsal does the cycle examples.
-- The number stays `v0.3.4`, since it was never proposed.
-  - Of the working copies beside this one, `t2` alone has the number. It is a scratch workspace with
-    one commit, of 2026-12-16, and a local remote.
-- The entries that change an agent-file and come after this one in `## Todo` stay there, as this
-  entry had it. Plain English is proposed as the experiment that `prose.md` calls it.
-- The message carries the steps for each adopter's config. It is written after the test, which shows
-  whether the README's steps are enough.
+- The agent-files stay at `v0.3.4`.
+  - No agent-file changes, and the set does not carry this README.
+- A subcommand's heading is its full name.
+  - `#### close` would not say which command it belongs to, and `status` would be two headings.
+  - The sections that move down a level keep their anchors, since an anchor comes from the words.
+- A new section is a sentence or two that say what the command is for, and it names `--help` for
+  the rest.
+  - **docs: the README names each command and its --help** makes the README a map of the commands,
+    a line each. A short section is already in that form, so that cycle has nothing to undo.
+  - That cycle then has the long sections to shorten. It stays in `## Todo`.
+- The block of command lines at the top of `## Usage` is deleted.
+  - It is a hand-made copy of `--help`, and the TOC does its job.
+- The help and the docs are corrected before the new sections are written.
+  - A new section is written from the command's help, so the help has to be right first.
+- When the help and the code differ, the help is corrected.
+  - If the code looks wrong and not the help, the agent asks the user.
+- The agent completes the work rungs without a review of each one, by the user's permission.
+  - The permission covers each rung's commit, from **docs: Commands holds only the commands** through
+    **test: the README lists every command**.
+  - It does not cover the closing, the Land, or any push. The user approved the rungs together, and
+    their draft push, on 2026-12-28.
+- The text of the existing sections is moved and not rewritten.
+  - **docs: plain English becomes a rule** is the cycle for that.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### docs: the README lists every command (opening)
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### docs: Commands holds only the commands
+
+`## Usage` mixes the commands with what they share. Split it into three sections, put each
+subcommand under its command, and make the TOC match.
+
+- The sections are moved and not rewritten. A comparison of the lines before and after finds only
+  the deleted block, and three lines reworded because they said "above" or began the wrong section.
+- `config` and `repo` had no section of their own, only their subcommands had. Each now has a short
+  one that names what the command is for.
+- `config` and its schema are in two places on purpose. `## Commands` says how to print and check a
+  config, and `## Configuration` says what a config holds.
+- The TOC stops at the subcommands. A heading below them is reached from its section.
+
+##### docs: links name headings that exist
+
+Links from one file to a heading of another are not checked, and some name a heading that is gone.
+A scan of the tracked files found them in `notes/todo-backlog.md`, `notes/transcript-format.md`,
+`notes/refactor-20260716.md`, and `TODO.md`, and a comment in `src/desc_helpers.rs` names a file
+without its directory. Correct each one.
+
+- Ten links were dead, of 867. Most named a heading that has a new name. One named a heading that was
+  removed, and one a file that had moved. Three comments in the code named a file by a path that does
+  not reach it.
+- The links left are the starter files' in `scripts/`, 18 of them. They resolve in a new workspace
+  and not here, so they are right.
+- Frozen history was not scanned, since nothing corrects it.
+- Nothing keeps the links right. The bullet **validate-anchors resolves a cross-file link** in
+  `## Todo` is the check that would, and it stays there.
+
+##### docs: the help and the docs match the code
+
+Some of the help and the docs describe what the code no longer does. Compare the help of each command
+with its code, and then the docs with the help, and correct what differs. A first scan found:
+
+- The help of `lookup`, and the README, name `--line`, which `lookup` does not have.
+- The help of `squash-push` names a stage of `push` that is gone.
+- The README's `check` names `anchors`, now `markdown`, and `config`, now `config check`.
+- `sync`, `check agent`, and others say "bot" for the agent-repo.
+
+Each command's help and README section was compared with the code that decides what it says.
+
+- The help was wrong for most groups of commands. The worst were:
+  - `lookup` named a flag that it does not have.
+  - `sync` gave an old way to choose the repos, and the README said that `-s` is required.
+  - `cycle land` said that `vc-x1 sync` mends a target that has diverged, and `sync` refuses one.
+  - `cycle squash` refuses a target that moved before the closing, and said after it.
+  - `check agent` said that a mismatch means a push was lost. A commit not yet pushed is one too.
+- The README also described things that are gone: a stage of `push`, a pass that a Land made over
+  the trailers, and the `custom` keys of the config.
+- One cycle example in the README worked in a dual workspace alone, and all of them are said to work
+  in a plain repo. Its second commit there is on no bookmark, so the Land was refused. It now names
+  the bookmark.
+- Where the code looks wrong and not the help, the text says what the code does today, and the fault
+  is in **fix: what comparing the help with the code found**.
+- Most of this was found by reading the code. What was run is `lookup`, the README's 12 cycle
+  examples, and the plain-repo example, before and after its correction.
+- The agent-files were not compared. They are the set, and this cycle does not change it.
+
+##### docs: every command has a section
+
+Five commands have no section, and the subcommands of `cycle`, `rung`, `bookmark`, and others have
+only a bullet or nothing. Write a sentence or two for each one.
+
+- `list`, `show`, `desc`, `chid`, and `version` have a new section each, with examples that were run.
+- A subcommand that had a bullet or a paragraph has that text under its own heading, and its examples
+  with it. Little of it is new.
+- The subcommands of `cycle` and `rung` are in the order that a cycle runs them, and not in the
+  alphabetical order of `--help`.
+
+##### test: the README lists every command
+
+Nothing fails when a new command is left out of the README. Add a test that compares the commands
+with the README's sections and its TOC, and that checks that each command and flag in the README's
+examples exists.
+
+- `tests/cli_readme.rs` reads the `--help` of every command, and the README, and fails when:
+  - a command has no section, or the sections are not in the order of `--help`
+  - the TOC and the headings differ
+  - an example names a command or a long flag that does not exist
+- It was seen to fail for a section removed, a TOC line removed, and `lookup --line` put back.
+- It does not check a command named in prose, a short flag, or what a section says. A reader still
+  has to compare the text with the code.
+- `validate full` runs it and `validate fast` does not, as for the other tests of the binary.
+
+##### docs: the README lists every command (closing)
+
+Closing out the cycle.
+
+- The test does not read the commands and flags named in prose, so the acceptance check scanned them
+  once, by a script that is not kept. Nothing keeps them right after this.
+- To see the test fail, a changed README was mounted over the real one for the test alone, so no
+  file of the repo was edited. A run with an unchanged copy showed that the test really ran.
 
 # References
 

@@ -12,9 +12,8 @@
 //!   commit with no `ochid:` has no partner to link, and only loses any
 //!   older links it carries.
 //!
-//! A Land runs [`update`] over the cycle too, with `add` off, so it gives
-//! `orepo:` only to a commit that links already, `--no-url-trailer`'s
-//! having none. This changes the work repo alone, the agent repo's
+//! A Land lands the cycle's trailers as they were made, and does not run
+//! this. This changes the work repo alone, the agent repo's
 //! trailers being change ids, which a rewrite keeps.
 
 use std::path::PathBuf;

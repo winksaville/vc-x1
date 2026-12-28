@@ -73,11 +73,11 @@ use crate::subcommand::SubcommandRunner;
 ///   is a side of a dual workspace.
 #[derive(Args, Debug)]
 pub struct SyncArgs {
-    /// Suppress all informational output (exit code signals result)
+    /// Print only warnings and errors (exit code signals result)
     #[arg(short, long)]
     pub quiet: bool,
 
-    /// Bookmark to sync in the work repo. The session (bot) repo
+    /// Bookmark to sync in the work repo. The agent repo
     /// is a linear journal and always syncs `main`, regardless.
     #[arg(long, default_value = "main")]
     pub bookmark: String,
@@ -95,7 +95,7 @@ pub struct SyncArgs {
     /// repo holds local work. With `--force` the repo is fetched all
     /// the same, a diverged bookmark is rebased onto its remote, and
     /// a work repo `@` that carries changes onto the synced bookmark.
-    /// The bot repo's `@` is never rebased (it always `jj new main`).
+    /// The agent repo's `@` is never rebased (it always `jj new main`).
     #[arg(long, visible_alias = "rebase")]
     pub force: bool,
 

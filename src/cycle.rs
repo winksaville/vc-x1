@@ -142,8 +142,9 @@ pub enum CycleCommand {
         \x20 - what the work @ holds\n\
         \x20 - the record, moved to `## Closed` in TODO.md, and the ladder, every\n\
         \x20   rung done\n\
-        \x20 - its title is the last heading under `#### Rungs`, and its body\n\
-        \x20   `[closing] body` of the config, or --title and --body\n\n\
+        \x20 - its title: --title, or the last heading under `#### Rungs`\n\
+        \x20 - its body: --body, or the one on the work @, or `[closing] body` of\n\
+        \x20   the config\n\n\
         In the same command:\n\n\
         \x20 - --land lands it, on TARGET, or on the one that --land names\n\
         \x20 - --push publishes the target with --land, and without it the cycle's\n\
@@ -157,7 +158,8 @@ pub enum CycleCommand {
         \x20 - on a closed cycle: a merge that conflicts, a head of --join that\n\
         \x20   the new shape would drop, and a cycle that is landed\n\n\
         -s is `b`, both repos, its default in a dual workspace, `w`, the work\n\
-        repo alone, or `p`, a plain repo.", after_help = MORE)]
+        repo alone, or `p`, a plain repo. `w` is refused with --squash and\n\
+        --land.", after_help = MORE)]
     Close(CloseArgs),
 
     /// Land the closed cycle on TARGET
@@ -183,8 +185,8 @@ pub enum CycleCommand {
         \x20   text is --title and --body, and a merge that conflicts is undone.\n\n\
         Refused too:\n\n\
         \x20 - a cycle that is still in progress\n\
-        \x20 - a target that is behind origin's, or has diverged from it.\n\
-        \x20   `vc-x1 sync` brings it up to date.\n\n\
+        \x20 - a target that is behind origin's, which `vc-x1 sync` brings up to\n\
+        \x20   date, that has diverged from it, or that origin does not have\n\n\
         -s is `b`, both repos, its default in a dual workspace, or `p`, a\n\
         plain repo.", after_help = MORE)]
     Land(LandArgs),
@@ -197,7 +199,8 @@ pub enum CycleCommand {
         \x20 vc-x1 cycle ff main         # to the cycle's closing\n\
         \x20 vc-x1 cycle ff main <REV>   # to another commit\n\n\
         It makes no commit and pushes nothing. `cycle push` publishes the\n\
-        target, and deletes the cycle's bookmarks on origin.\n\n\
+        target, and deletes the cycle's bookmarks on origin, when they are\n\
+        named for the cycle's title.\n\n\
         Refused, with nothing moved:\n\n\
         \x20 - a cycle in progress, when no REV is given\n\
         \x20 - a TARGET that moved after the cycle started. `cycle close <TARGET>`\n\
@@ -242,8 +245,8 @@ pub enum CycleCommand {
         \x20   commits, its history published\n\
         \x20 - an agent commit to rewrite is on main@origin. --yes rewrites it,\n\
         \x20   and the next agent push is then a forced one.\n\
-        \x20 - it was closed as a trapezoid, and the target moved since:\n\
-        \x20   `cycle close` leaves the target's work out first\n\n\
+        \x20 - it was closed as a trapezoid, and the target had moved after the\n\
+        \x20   opening: `cycle close` leaves the target's work out first\n\n\
         -s is `b`, both repos, its default in a dual workspace, or `p`, a\n\
         plain repo.", after_help = MORE)]
     Squash(SquashArgs),
@@ -254,7 +257,7 @@ pub enum CycleCommand {
         \x20 - in progress, or closed and not landed: the cycle's two bookmarks, a\n\
         \x20   draft\n\
         \x20 - landed here: the target, and the cycle's bookmarks on origin are\n\
-        \x20   deleted\n\
+        \x20   deleted, when they are named for the cycle's title\n\
         \x20 - nothing to push: it says so\n\n\
         Every check is made before anything is sent. A push is forced when it\n\
         drops commits that origin has, as after a pushed rung is rewritten:\n\n\
@@ -273,8 +276,9 @@ pub enum CycleCommand {
 #[derive(Args, Debug)]
 pub struct Where {
     /// The cycle's bookmark, in place of that of the cycle whose commits
-    /// hold the work `@` or `@-`. Bare, for `rung commit` with no
-    /// cycle in progress, the title's slug, made or moved for it
+    /// hold the work `@` or `@-`. For `cycle plan start`, the name of the
+    /// new one [default: the title's slug]. Bare, for `rung commit` with
+    /// no cycle in progress, the title's slug, made or moved for it
     #[arg(
         long,
         value_name = "NAME",
@@ -360,7 +364,10 @@ pub struct Scope {
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "both", "por"]),
-        help = format!("Which repos: `w|work`, `b|both`, or `p|por` {SCOPE_DEFAULT}")
+        help = format!(
+            "Which repos: `b|both` or `p|por`, and `w|work` for a `cycle close` with no --squash \
+             and no --land {SCOPE_DEFAULT}"
+        )
     )]
     pub scope: Option<RepoScope>,
 }
@@ -397,8 +404,9 @@ pub enum PlanCommand {
         With no --title, your editor asks for the title and the body, and\n\
         offers the first `## Todo` entry. An emptied text starts nothing.\n\n\
         Refused, with nothing changed: a cycle in progress, and a name in use.\n\n\
-        --no-record makes the bookmark alone, and so does --bookmark with no\n\
-        --title. The other `cycle` commands do not take such a branch.\n\n\
+        --no-record makes the two bookmarks alone, and so does --bookmark with\n\
+        no --title. Of the other `cycle` commands, only `land` and `ff` take\n\
+        such a branch.\n\n\
         -s says whose @ gets the text: `b`, both repos, its default in a dual\n\
         workspace, `w`, the work repo alone, or `p`, a plain repo. Nothing is\n\
         committed or pushed.", after_help = MORE)]
@@ -430,7 +438,8 @@ pub struct PlanStartArgs {
     pub title: Option<String>,
 
     /// Repeatable, a paragraph each or @PATH for a file: the opening's
-    /// body, wrapped at 75 columns [default: `[opening] body`]
+    /// body, wrapped at 75 columns [default: the one on the work `@`, else
+    /// `[opening] body`]
     #[arg(
         long,
         value_name = "STR|@PATH",
@@ -439,7 +448,7 @@ pub struct PlanStartArgs {
     )]
     pub body: Vec<String>,
 
-    /// Make the bookmark alone and write no record
+    /// Make the two bookmarks alone and write no record
     #[arg(long)]
     pub no_record: bool,
 
@@ -480,8 +489,8 @@ pub struct PlanCommitArgs {
     pub scope: Option<RepoScope>,
 
     /// Repeatable, each a paragraph: the opening's body, or @PATH to
-    /// read it from a file, wrapped at 75 columns [default: `[opening]
-    /// body`]
+    /// read it from a file, wrapped at 75 columns [default: the one on the
+    /// work `@`, else `[opening] body`]
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,
 
@@ -529,8 +538,8 @@ pub struct CloseArgs {
 
     /// Repeatable, each a paragraph: the commit's body, the problem and
     /// its solution, or @PATH to read it from a file, wrapped at 75
-    /// columns [default: `[closing] body` for a ladder's closing, and with
-    /// --squash your editor asks]
+    /// columns [default: for a ladder's closing the one on the work `@`,
+    /// else `[closing] body`, and with --squash your editor asks]
     #[arg(long, value_name = "STR|@PATH")]
     pub body: Vec<String>,
 
@@ -539,10 +548,10 @@ pub struct CloseArgs {
     #[arg(long, conflicts_with = "body")]
     pub default_body: bool,
 
-    /// With --squash, rewrite agent commits `main@origin` reaches, the
-    /// next agent push then a forced one, and with --push and no
-    /// --land, rewrite a published rung, a draft push that would be
-    /// forced
+    /// With --squash alone: rewrite agent commits `main@origin` reaches,
+    /// the next agent push then a forced one, and with --push too and no
+    /// --land, force the draft push of a rung that was pushed. Without
+    /// --squash, `cycle push --force` sends such a draft
     #[arg(long)]
     pub yes: bool,
 

@@ -65,7 +65,7 @@ pub struct InitArgs {
     /// `<name>.agent-session.git`, so several workspaces share one
     /// DIR, and a name already there is refused. DIR is always a
     /// path, so `tmp/remotes` needs no `./`. Not with a URL target,
-    /// or what names a remote. With `--adopt` the target is an
+    /// `--private`, or what names a remote. With `--adopt` the target is an
     /// existing repo or directory, an origin it has replaced by DIR
     /// and kept only by `--upstream`.
     #[arg(

@@ -158,7 +158,8 @@ example = "acmehousing"
 ## account.\<name\>.repo.category.\<cat\>
 
 Per-account variant of [repo.category.\<cat\>](#repocategorycat): a category defined inside an
-account profile, shadowing the top-level table while that account is active.
+account profile, used while that account is active, in place of the top-level `[repo]` table, which a
+config with account repo keys may not also have.
 
 ```toml
 [account."<name>".repo.category."<cat>"]
@@ -368,7 +369,7 @@ default = "work"
 
 The scope `vc-x1 config default` takes when it names no `-s`, the config it prints at its defaults,
 resolved as [config.current.scope](#configcurrentscope) is. It names one config, `work`, `agent`, or
-`user`, or `w`, `a`, or `u`, since `default` prints one file.
+`user`, or `w`, `a`, or `u`, since `default` prints one file. `both` and `all` need `-o`.
 
 ```toml
 [config.default.scope]
@@ -383,7 +384,7 @@ default = "work"
 
 The scope `vc-x1 config merge` takes when it names no `-s`, the config it merges over the defaults,
 resolved as [config.current.scope](#configcurrentscope) is. It names one config, `work`, `agent`,
-or `user`, or `w`, `a`, or `u`, since `merge` prints one file.
+or `user`, or `w`, `a`, or `u`, since `merge` prints one file. `both` and `all` need `-o`.
 
 ```toml
 [config.merge.scope]
@@ -510,8 +511,8 @@ example = "cargo xtask bump {ver}"
 
 ## opening.body
 
-The body `vc-x1 rung commit` writes on a cycle's opening commit, its first, when `--body` is
-left out, `{title}` filled with the cycle title read from `TODO.md`. Absent, the body names the
+The body `vc-x1 cycle plan commit` writes on a cycle's opening commit, its first, when `--body` is
+left out and the work `@` has none, `{title}` filled with the cycle title read from `TODO.md`. Absent, the body names the
 cycle. Either way the pointer to its record follows, a paragraph of its own, `See details in
 TODO.md:` and the cycle's heading. Owned by the work side because the cycle's commits are the work
 repo's.

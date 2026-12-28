@@ -355,7 +355,7 @@ pub enum ConfigCommand {
         config is absent. -s says which config: work, agent, or user, or\n\
         w, a, or u, the work config by default or what config.default.scope\n\
         says. A repo's config prints in markdown, the user config in TOML.\n\
-        No file is read. -o writes a file in place of stdout, and with\n\
+        The config itself is not read. -o writes a file in place of stdout, and with\n\
         both or all a directory of them, work.md, agent.md, and user.toml.")]
     Default(DefaultArgs),
 
@@ -397,9 +397,11 @@ pub enum ConfigCommand {
         -s says which: work, agent, both, user, or all, or w, a, b, or u,\n\
         the work config by default or what config.check.scope says, or\n\
         give any number of paths. Verifies every key is one the schema\n\
-        declares for that config, the legacy schema is rejected, a dual\n\
-        workspace's two [repos] registries agree, the file's own links\n\
-        resolve, and a side's config carries `repos.work-dir`. Read-only;\n\
+        declares for that config, set once and of its kind, a key or table\n\
+        in an older form is named with its current one, the file's own links\n\
+        resolve, a side's config carries `repos.work-dir`, `clone` would find\n\
+        the agent repo, and with agent, both, or all a dual workspace's two\n\
+        [repos] registries agree. Read-only;\n\
         exits non-zero when anything is found.")]
     Check(crate::check::config::CheckConfigArgs),
 }

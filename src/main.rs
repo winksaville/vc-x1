@@ -221,7 +221,7 @@ pub struct Cli {
     #[arg(short, long, global = true, action = clap::ArgAction::Count)]
     pub verbose: u8,
 
-    /// Log file path (captures all levels)
+    /// Log file path, appended to: info and above, and more with -v
     #[arg(long, global = true)]
     pub log: Option<std::path::PathBuf>,
 
@@ -231,7 +231,7 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub(crate) enum Commands {
-    /// The agent-files set: its version, and a diff against a copy of it
+    /// The agent-files set: its version, its size, and a diff with or a copy of another
     #[command(name = "agent-files")]
     AgentFiles(agent_files::AgentFilesArgs),
 
@@ -256,7 +256,8 @@ pub(crate) enum Commands {
     /// List commits in a jj repo
     #[command(
         long_about = "List commits in a jj repo, one a line, the newest first.\n\n\
-        Output columns: CHID  OCHID  TITLE\n\n\
+        Output columns: CHID  OCHID  TITLE, after a symbol: @ the work\n\
+        @, \u{25c6} a commit jj holds immutable, and \u{25cb} any other.\n\n\
         CHID is the commit's change id, and OCHID the change id of the\n\
         commit it links to in the other repo. +1 says it links to one more,\n\
         the last being shown. The bookmarks on a commit are before its\n\
@@ -286,14 +287,13 @@ pub(crate) enum Commands {
     #[command(
         long_about = "Resolve a line in either repo of a dual workspace to the\n\
         window of lines in the other repo.\n\n\
-        `lookup [-s SCOPE] --line FILE:LINE`: SCOPE is the side the line\n\
+        `lookup [-s SCOPE] FILE:LINE`: SCOPE is the side the line\n\
         is on, `work` or `agent`, and FILE:LINE is the form editors,\n\
         compilers, and grep print. SCOPE is inferred from the file's path\n\
         when omitted, and with SCOPE given a path relative to that side's\n\
         repo root works from anywhere. A named SCOPE the path disagrees\n\
-        with is an error. The line must exist in the file on disk. Every\n\
-        argument is a flag: the old `[SCOPE] FILE:LINE` positionals are\n\
-        refused, naming -s and --line."
+        with is an error. The line must exist in the file on disk, or\n\
+        with -r in the file as of REV."
     )]
     Lookup(lookup::LookupArgs),
 
@@ -306,8 +306,8 @@ pub(crate) enum Commands {
         thinking, results, meta, summary) each toggled by --<item> /\n\
         --no-<item> (last one wins), with --all / --none as bulk bases.\n\
         The default set (headers, user, assistant, tool, summary) can\n\
-        be replaced by [agent-session].items in the user config\n\
-        (comma-separated list); CLI flags then adjust the resolved\n\
+        be replaced by [agent-session].items in the workspace or the\n\
+        user config (comma-separated list); CLI flags then adjust the resolved\n\
         set. Malformed lines (e.g. a live session's truncated last\n\
         line) warn to stderr and never fail the run.\n\n\
         Alternate views: --fields (field inventory per entry type),\n\
@@ -365,8 +365,9 @@ pub(crate) enum Commands {
           fixed : ochid was rewritten (--no-dry-run)\n  \
           add   : missing ochid, match found, shows proposed addition (dry-run)\n  \
           added : missing ochid was added (--no-dry-run)\n  \
-          skip  : skipped (no ochid, no match, or max-fixes reached)\n  \
-          err   : ID not found and no --fallback provided")]
+          skip  : skipped (no ochid, no match or several, or max-fixes reached)\n  \
+          err   : ID not found and no --fallback provided\n\n\
+        Exits non-zero when a commit is `err`.")]
     FixDesc(fix_desc::FixDescArgs),
 
     /// Renumber todo-file entries (dry-run by default)
@@ -388,15 +389,15 @@ pub(crate) enum Commands {
     /// Create Claude Code project symlink
     Symlink(symlink::SymlinkArgs),
 
-    /// A workspace's repos as a whole: `delete` removes one from this machine
+    /// A workspace's repos as a whole: delete, rename, or move them
     Repo(repo::RepoArgs),
 
     /// Fetch and sync a set of repos to their remotes
     #[command(long_about = format!("Fetch and sync a set of repos to their remotes.\n\n\
-        Repo set is resolved (in order):\n  \
-          - `-R` / `--repo`     exact list (back-compat / arbitrary multi-repo)\n  \
-          - `--scope=work|agent|work,agent` dual-repo roles via `.vc-config.toml`\n  \
-          - neither             `.`, the one repo sync is run in\n\n\
+        -s says which repos: `w`, `a`, or `b` of a dual workspace, or\n\
+        `p` a plain repo. Its default is `b` in either side of a dual\n\
+        workspace, and `p` elsewhere. -R says where, the current\n\
+        directory by default.\n\n\
         Safe by default: before it fetches, sync finds out what the\n\
         fetch would do. It asks the remote where its bookmarks are,\n\
         downloads the commits of those that moved without moving a\n\
@@ -425,7 +426,7 @@ pub(crate) enum Commands {
           - no remote         bookmark has no @<remote> counterpart; skip\n\n\
         After a successful sync, `@` is repositioned onto the synced\n\
         bookmark: the work repo `jj new`s a clean `@` (or with\n\
-        --force rebases a dirty one), the `.claude` session repo\n\
+        --force rebases a dirty one), the agent repo\n\
         `jj new main`s when main moved (no-op when `@-` is already\n\
         the main tip).\n\n\
         On failure sync stops where the failing step stopped: nothing\n\
@@ -436,7 +437,7 @@ pub(crate) enum Commands {
         Output shape:\n  \
           - all-up-to-date: one-line summary (`sync: N repos are {}`)\n  \
           - anything else:  per-repo fetch + state + actions\n  \
-          - --quiet:        no output; exit code signals success", sync::UP_TO_DATE_MSG))]
+          - --quiet:        only warnings and errors; exit code signals success", sync::UP_TO_DATE_MSG))]
     Sync(sync::SyncArgs),
 
     /// Squash SOURCE into TARGET, and push the bookmark there
@@ -450,7 +451,7 @@ pub(crate) enum Commands {
         `ochid:` naming it still resolves.\n\n\
         A push that would be forced, the target already on the\n\
         bookmark's remote or the remote not below it, asks before\n\
-        anything changes, so a published commit is rewritten only by\n\
+        that repo is changed, so a published commit is rewritten only by\n\
         choice. The --yes flag answers in advance, a configured\n\
         squash-push.yes never does, and without a tty and --yes it is\n\
         an error.\n\n\
@@ -472,15 +473,11 @@ pub(crate) enum Commands {
         With work found, the run acts without asking, the default\n\
         `squash-push.yes` sets. --ask turns the prompt on for one run\n\
         and -y/--yes turns it off. With the prompt on, a non-tty run\n\
-        is an error rather than a hang, and declining is an error too.\n\n\
-        As `vc-x1 push`'s squash-push-bot stage it says nothing and\n\
-        asks nothing, there being no one mid-push to read a line or\n\
-        answer a prompt. The precheck's decision still applies, so a\n\
-        stage with no work still does nothing."
+        is an error rather than a hang, and declining is an error too."
     )]
     SquashPush(squash_push::SquashPushArgs),
 
-    /// The config: show its settable keys, or check its files
+    /// The config: print it as written, merged, or at its defaults, or check it
     Config(config_cmd::ConfigGroupArgs),
 
     /// Send bookmarks to origin from the commits they are on
@@ -533,7 +530,8 @@ pub(crate) enum Commands {
         A pending partner, made by `rung commit -s w`, has nothing to squash:\n\
         the journal already is the partner, which `rung commit -s a`\n\
         or a Land commits. A published partner keeps its journal in @ for\n\
-        the next agent commit, since a squash would rewrite it.\n\n\
+        the next agent commit, since a squash would rewrite it. With\n\
+        --title it takes the journal and the new text all the same.\n\n\
         A draft, a published commit jj counts mutable, a cycle's bookmark\n\
         pushed for a backup among them, is rewritten with a warning, the\n\
         next push of its bookmark forced, and one in jj's immutable(),\n\
@@ -550,15 +548,15 @@ pub(crate) enum Commands {
         so its trailer stays right. The target's tree becomes the merge of\n\
         all its parents with its own change applied, `jj rebase -r <target>\n\
         -o <p1> ... -o <s1> ...`.\n\n\
-        One target, empty or not, and N sources, each --from a revset of one\n\
+        One target, empty or not, and N sources, each FROM a revset of one\n\
         or more commits, added oldest first: a bookmark, main, a change id,\n\
         an earlier merge, a root. A source already a parent is skipped, and\n\
         merging one at a time or all at once gives the same tree. `jj undo`\n\
         takes a merge back.\n\n\
         -s, `w` in a dual workspace and `p` elsewhere by default: `w` the\n\
         work repo or `p` a plain repo, the agent\n\
-        repo never holding a merge. Refused: a source at or below the target\n\
-        and a target in jj's immutable(), unless --ignore-immutable.\n\
+        repo never holding a merge. Refused: a source that is the target or\n\
+        a descendant of it, a repo that has a conflict already, and a target in jj's immutable(), unless --ignore-immutable.\n\
         Reported: a conflicted result.")]
     Merge(merge::MergeArgs),
 
@@ -610,7 +608,7 @@ pub(crate) enum Commands {
              The terms: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#terminology"))]
     Cycle(cycle::CycleArgs),
 
-    /// Run a rung's acts: start the next, leave it, commit it, link it, or fold a fix into it
+    /// Run a rung's acts: start the next, leave it, commit it, describe it, link it, or fold a fix into it
     #[command(long_about = concat!("\
         A rung is one step of a cycle, one commit on its ladder, between the\n\
         opening and the closing. Its title is a `##### ` heading under\n\
@@ -624,7 +622,8 @@ pub(crate) enum Commands {
         rung's text, and `link` links commits made already. The draft push,\n\
         `cycle push`, is the approval, and the next `rung next` marks it\n\
         `(done)`, so no commit's tree claims a rung not yet begun or not yet\n\
-        approved. `stop` clears the marker, the edits left alone.\n\n\
+        approved. `stop` clears the marker, the edits left alone, or set aside\n\
+        by --aside.\n\n\
         One rung, start to end:\n\n\
         \x20 vc-x1 rung next                 # start it, then do the work\n\
         \x20 vc-x1 rung commit --body \"...\"  # commit it for review\n\

@@ -4,7 +4,7 @@ A Claude Code session is recorded as a `.jsonl` file — one JSON
 object per line. `vc-x1 bot-session` reads these files; this note
 is the single source of truth for what the format looks like and
 how to explore it, and the README
-[bot-session](../README.md#bot-session) section points here.
+[agent-session](../README.md#agent-session) section points here.
 
 Every command below runs against
 [`transcript-sample.jsonl`](transcript-sample.jsonl) — a small

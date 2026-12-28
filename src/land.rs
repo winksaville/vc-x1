@@ -60,7 +60,7 @@ use crate::options_flags::scope::RepoScope;
 /// Which side of the cycle's bookmark a Land keeps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
 pub enum Skip {
-    /// The local bookmark is kept, only `origin`'s deleted.
+    /// The local bookmark is kept, and with --push `origin`'s is deleted.
     Local,
     /// The remote bookmark is kept, only the local one deleted.
     Remote,

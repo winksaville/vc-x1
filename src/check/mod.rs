@@ -33,10 +33,9 @@ pub enum CheckCommand {
     /// Check the agent repo is published (main matches main@origin)
     #[command(
         long_about = "Check the agent repo is published (main matches main@origin).\n\n\
-        At rest the agent repo's `main` always matches `main@origin`: the\n\
-        bookmark only moves inside a push / squash-push run, which\n\
-        publishes it in the same invocation. A mismatch means an earlier\n\
-        publish was lost. Read-only and cheap (two jj lookups; no cargo\n\
+        A mismatch means the agent repo's `main` is not published: a\n\
+        commit or a Land was made here and not pushed, or origin moved.\n\
+        Read-only and cheap (two jj lookups; no cargo\n\
         steps); also verifies main's remote refs are tracked. Exits\n\
         non-zero on any finding and fixes nothing: resolve with\n\
         `vc-x1 squash-push -s a`."
@@ -54,11 +53,14 @@ pub enum CheckCommand {
           err  : ochid has issues (wrong prefix, wrong length, ID not found), or\n         \
           an orepo names the wrong repo\n  \
           miss : no ochid trailer; shows match from other repo if found\n  \
+          lost : the trailer says `lost`, a partner known to be gone\n  \
+          none : the trailer says `none`, no partner by choice\n  \
           @    : the work `@`, which has no trailer until its commit is made\n\n\
         An ok line may end in [note: ...], an agent partner that is not\n\
         pushed for one.\n\n\
         With no -r the newest commit below the work `@` is checked, and\n\
-        with -n 10 the newest ten.")]
+        with -n 10 the newest ten. Exits non-zero on an `err`. A `miss`\n\
+        is reported and fails nothing.")]
     Desc(desc::CheckDescArgs),
 
     /// Check a markdown record's links, citations, and code spans

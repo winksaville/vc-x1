@@ -62,8 +62,8 @@ pub struct RepoOption {
     ///   in the user config.
     /// - `<cat>=<val>` uses the literal value, no config
     ///   lookup needed.
-    /// - Specific category meanings (`remote`, `local`,
-    ///   ...) depend on the consumer subcommand.
+    /// - `remote` is a URL prefix, and `local` a parent
+    ///   directory for bare repos.
     #[arg(
         id = "repo",
         long = "repo",
