@@ -17,9 +17,10 @@ if grep -Eq '(^|[^[:alnum:]_-])echo[[:space:]][^;&|]*(\$\?|\$\{\?\}|PIPESTATUS)'
   deny 'Exit status masked: an echo of $? or PIPESTATUS.'
 fi
 
-# A cargo or vc-x1 command piped into a filter exits with the filter's status.
+# A cargo or vc command piped into a filter exits with the filter's status. vc was vc-x1 before
+# 0.87.22, and a project on this machine may still run that.
 if ! grep -q pipefail <<<"$cmd" &&
-  grep -Eq '(^|[;&(|])[[:space:]]*([^[:space:];&|]*/)?(cargo|vc-x1(-dev)?)([[:space:]][^|]*)?\|[[:space:]]*(tail|head|grep|rg)([[:space:]]|$)' <<<"$cmd"; then
-  deny 'Exit status masked: a cargo or vc-x1 command piped into tail, head, grep, or rg without pipefail.'
+  grep -Eq '(^|[;&(|])[[:space:]]*([^[:space:];&|]*/)?(cargo|vc(-x1)?(-dev)?)([[:space:]][^|]*)?\|[[:space:]]*(tail|head|grep|rg)([[:space:]]|$)' <<<"$cmd"; then
+  deny 'Exit status masked: a cargo or vc command piped into tail, head, grep, or rg without pipefail.'
 fi
 exit 0

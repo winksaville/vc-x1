@@ -958,9 +958,15 @@ mod tests {
     /// words: other fences, `text` and `toml` among them, show output
     /// or config, not commands to run.
     fn named_commands(doc: &str) -> Vec<Vec<String>> {
+        commands_named_by(doc, &["vc ", "vc-dev "])
+    }
+
+    /// The commands of [`named_commands`] that start with one of
+    /// `names`, each name with the space after it.
+    fn commands_named_by(doc: &str, names: &[&str]) -> Vec<Vec<String>> {
         let mut found = Vec::new();
         let mut scan = |text: &str| {
-            for prefix in ["vc ", "vc-dev ", "vc-x1 ", "vc-x1-dev "] {
+            for prefix in names {
                 let mut rest = text;
                 while let Some(at) = rest.find(prefix) {
                     let before = rest[..at].chars().last();
@@ -1042,7 +1048,8 @@ mod tests {
     }
 
     /// Every command the docs name is one `vc -h` lists, so a
-    /// rename or a retirement cannot leave a doc naming the old one:
+    /// rename or a retirement cannot leave a doc naming the old one,
+    /// and none is given as `vc-x1`, the command's name before 0.87.22:
     /// the agent-files, `CONTRIBUTING.md`, and `README.md`.
     #[test]
     fn every_command_the_docs_name_is_one() {
@@ -1068,6 +1075,10 @@ mod tests {
                 if let Some(unknown) = no_such_command(&named) {
                     bad.push(format!("{}: {unknown}", doc.display()));
                 }
+            }
+            // The name before 0.87.22, which runs nothing now.
+            for old in commands_named_by(&text, &["vc-x1 ", "vc-x1-dev "]) {
+                bad.push(format!("{}: vc-x1 {}", doc.display(), old.join(" ")));
             }
         }
         assert!(

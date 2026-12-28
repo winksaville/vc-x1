@@ -30,7 +30,7 @@ fixed directory.
 - `jj bookmark set <name> -r <rev> -R <repo>`: create the bookmark, or move an existing one, at
   `<rev>`. Moving it backwards needs `--allow-backwards`
 - `jj git push --named <name>=<rev> -R <repo>`: create *and* publish in one step, for a line that is
-  not a cycle's, whose bookmark `vc-x1 cycle plan start` makes
+  not a cycle's, whose bookmark `vc cycle plan start` makes
   ([Cycle bookmarks](#cycle-bookmarks-create-and-land))
 - In jj every commit is a node, and `@` is one too: it is the node that follows the files as they
   change. `jj commit` describes it and puts a new, empty `@` on top. So a node is not "committed" or
@@ -107,30 +107,30 @@ squash folds into the commit an `ochid:` names and never that commit away. An ol
 `ocid:` and `pcid:`, which named commits by SHA, are not checked, and a restamp replaces them with
 `orepo:`.
 
-A trailer `vc-x1` does not stamp is kept on a rewrite, so `custom.md` may add its own. `vc-x1
+A trailer `vc` does not stamp is kept on a rewrite, so `custom.md` may add its own. `vc
 trailers update` moves a range of commits to today's form, and a Land runs the same pass over its
 cycle.
 
-Use `vc-x1 chid -s work,agent -L` to capture the change IDs (first line work-repo, second agent
+Use `vc chid -s work,agent -L` to capture the change IDs (first line work-repo, second agent
 repo).
 
-The trailers are **stamped by the tool**, `vc-x1 cycle` and `vc-x1 rung`. Never
+The trailers are **stamped by the tool**, `vc cycle` and `vc rung`. Never
 hand-write them into a commit body or `--title`/`--body`.
 
-## vc-x1 rung commit and push: what they do and do not do
+## vc rung commit and push: what they do and do not do
 
-`vc-x1 rung commit -s b --body "..."` commits both repos with the current rung's title and the body,
+`vc rung commit -s b --body "..."` commits both repos with the current rung's title and the body,
 the pair, stamps their trailers ([above](#cross-repo-linking-ochid-trailers)), rewrites the ladder
 into the commit, and stays on this machine without `--push`, as `cycle plan commit` does for the
 opening. `-s` is `b` by default in a dual workspace, and `-s w` commits the work repo alone, its
-trailer naming the agent `@`. `--push`, a cycle's default, publishes what was committed, as `vc-x1
-push` does, a draft push, one that would be forced asked about and `--yes` answering, and `vc-x1
+trailer naming the agent `@`. `--push`, a cycle's default, publishes what was committed, as `vc
+push` does, a draft push, one that would be forced asked about and `--yes` answering, and `vc
 show -s work -r @-` is the look at it before then. Its other forms, a commit outside a cycle among
-them, are in `vc-x1 rung commit --help`. What to keep in mind:
+them, are in `vc rung commit --help`. What to keep in mind:
 
 - **No checks of the project's own.** vc-x1 runs no build or tests. Validation is the per-rung
   flow's job, run *before* the commit.
-- **A push only sends.** `vc-x1 push` sends bookmarks from the commits they are on, makes no commit
+- **A push only sends.** `vc push` sends bookmarks from the commits they are on, makes no commit
   and rewrites none, and moves a bookmark only for `-b <NAME>=<REV>`. It is told what to send by a
   positional or `-b`, a bookmark, or `-r`, the bookmarks on a revset, each the work-repo's under
   `-s b` or the agent-repo's with `a#`, the agent's `main` sent when no value names it. A bare push
@@ -143,7 +143,7 @@ them, are in `vc-x1 rung commit --help`. What to keep in mind:
 - **The agent-repo is a linear journal.** Never create an agent-repo bookmark mirroring a work-repo
   one: it steers session pushes at the wrong remote ref.
 
-A late work-repo tweak after a push (a forgotten edit) is folded by `vc-x1 squash` and re-pushed,
+A late work-repo tweak after a push (a forgotten edit) is folded by `vc squash` and re-pushed,
 which is a remote rewrite and takes approval like any push. Pushing is not what makes a commit
 history: `squash` warns of a published commit jj counts mutable, a cycle's bookmark pushed for a
 backup among them, and refuses one in jj's `immutable()`, `main@origin`, tags, and what the user's
@@ -154,12 +154,12 @@ backup among them, and refuses one in jj's `immutable()`, `main@origin`, tags, a
 **Never `jj describe` a commit that already carries trailers, and never re-describe a published one
 without coordinating with everyone involved first**
 ([why](rationale.md#re-describing-coordinate-first-and-keep-the-trailer)). It is a history rewrite,
-and by hand it silently drops the cross-repo link. `vc-x1 squash --title --body` is the sanctioned
-re-describe of `@-`, keeping the trailers, and `vc-x1 rung describe -r` is that of any commit, in
+and by hand it silently drops the cross-repo link. `vc squash --title --body` is the sanctioned
+re-describe of `@-`, keeping the trailers, and `vc rung describe -r` is that of any commit, in
 either repo, its partner following, and a rung's heading with it. Describing a fresh local commit
 that has never been described and carries no trailers is authoring a message rather than rewriting
 one, and is not covered. That is a [local ladder](../AGENTS.md#local-ladders)'s scratch describe.
-`vc-x1 fix-desc` repairs a dropped trailer by title match.
+`vc fix-desc` repairs a dropped trailer by title match.
 
 ## Cycle bookmarks: create and land
 
@@ -167,7 +167,7 @@ The mechanics behind [Cycles run on a bookmark](../AGENTS.md#cycles-run-on-a-boo
 holds the rule and when it applies, and this one holds the commands
 ([why](rationale.md#cycle-bookmarks-create-and-land)).
 
-**Create**, first at the cycle's plan: `vc-x1 cycle plan start --title "<bare cycle title>"` makes
+**Create**, first at the cycle's plan: `vc cycle plan start --title "<bare cycle title>"` makes
 the cycle's two bookmarks on the work `@`, locally, the opening's draft push taking them to
 `origin`, then writes the cycle's record and describes the work `@` as the opening. It refuses a
 name in use, locally or on `origin`, and a cycle already in progress, `@` holding edits or not.
@@ -175,50 +175,50 @@ name in use, locally or on `origin`, and a cycle already in progress, `@` holdin
 - The CBM is `<name>`, the title's slug (the anchor algorithm in
   [Markdown anchor links](notes.md#markdown-anchor-links)), or `--bookmark <NAME>`. Each commit of
   the cycle advances it.
-- The OBM is `<name>.opening`. It follows the opening's change, so `vc-x1 cycle plan commit` commits
+- The OBM is `<name>.opening`. It follows the opening's change, so `vc cycle plan commit` commits
   the opening on it, and it stays there.
 - While both are on the work `@`, the plan is still being written: it is not pushed, and no rung is
   started. An opening that `jj edit` makes the work `@` again, and that has its agent partner, is
   refused by the cycle's commands until `jj new` puts a new `@` above it.
-- The cycle's commits are `<name>.opening::<name>`, a revset `jj log -r` and `vc-x1 list -r` take.
+- The cycle's commits are `<name>.opening::<name>`, a revset `jj log -r` and `vc list -r` take.
 - The cycle in hand is the pair whose commits hold the work `@`, or else `@-`. When two pairs fit,
   the command is refused, and `--bookmark <NAME>` says which.
-- A pair with its OBM missing or out of place is refused, a missing one with the `vc-x1 bookmark
+- A pair with its OBM missing or out of place is refused, a missing one with the `vc bookmark
   create` that makes it.
-- A rung's edits are set aside mid-cycle by `vc-x1 rung stop --aside`, in a commit at the local
-  bookmark `<name>.aside.<rung's slug>`, and `vc-x1 rung next` brings them back.
+- A rung's edits are set aside mid-cycle by `vc rung stop --aside`, in a commit at the local
+  bookmark `<name>.aside.<rung's slug>`, and `vc rung next` brings them back.
 - Any other work is set aside as a jj commit with a bookmark of its own, and `jj new <CBM>` returns
-  to the cycle. A commit made by hand above the CBM is not the cycle's until `vc-x1 bookmark move`
+  to the cycle. A commit made by hand above the CBM is not the cycle's until `vc bookmark move`
   puts the CBM on it.
-- A push of the CBM sends the OBM, and `vc-x1 bookmark rename` renames both. `vc-x1 bookmark
+- A push of the CBM sends the OBM, and `vc bookmark rename` renames both. `vc bookmark
   delete` deletes only the one it names, so a cycle dropped by hand takes two.
 
-**Close**: `vc-x1 cycle close <target> -s b`, from the work `@` on the cycle's tip, makes a ladder's
-closing commit, a merge of the target and the tip, `--linear` a plain closing instead, and `vc-x1
+**Close**: `vc cycle close <target> -s b`, from the work `@` on the cycle's tip, makes a ladder's
+closing commit, a merge of the target and the tip, `--linear` a plain closing instead, and `vc
 cycle close --squash -s b --body "..."` makes the cycle one commit, `@` committed now or folded into
 the opening, the rungs squashed into it and the agent side re-pointed, a closed draft converted the
 same way. The target is read where it is now, so one that moved is joined. The record moves to
 `## Closed` and the ladder is rewritten in the same commit.
 
-**Land**, once the close-out is approved: the sequence that makes the cycle permanent. Its `vc-x1
+**Land**, once the close-out is approved: the sequence that makes the cycle permanent. Its `vc
 push` is the push under [Approval per push](../AGENTS.md#before-any-push), with the closing words
 before it and silence after ([At rest](../AGENTS.md#at-rest)):
 
-1. Sync: `vc-x1 sync -s b`, and a `main` it moved stops the Land ([Sync](../AGENTS.md#sync)).
-2. Integrate: `vc-x1 cycle land <target> -s b`, local: it commits the agent `@` as the partner of
+1. Sync: `vc sync -s b`, and a `main` it moved stops the Land ([Sync](../AGENTS.md#sync)).
+2. Integrate: `vc cycle land <target> -s b`, local: it commits the agent `@` as the partner of
    the work commits that name it, or when every rung is a pair moves the agent `main` forward to
    the cycle's tip's partner, fast-forwards the target, puts an empty work `@` off the landed line
    on it, and deletes the cycle's two local bookmarks, every check made first. Both `main`s are then
    where the publish leaves them, and the work `@` on what landed. `--dry-run` says each step. The
    user may test here, before anything is published.
-3. Publish: `vc-x1 push -s b <target>`, the work-repo's target first, then the agent-repo's `main`,
+3. Publish: `vc push -s b <target>`, the work-repo's target first, then the agent-repo's `main`,
    the session's tail left in the agent `@`. `cycle land <target> -s b --push` does steps 2 and 3
    as one, and `cycle close --land <target> -s b --push` the closing too.
    The agent publishes only with the user's permission, and otherwise the user does after the
-   session, by `vc-x1 squash-push -s b` ([At rest](../AGENTS.md#at-rest)).
-4. Remote bookmarks: `cycle land --push` deletes both on `origin`, and after a publish by `vc-x1
-   push` it is `vc-x1 cycle push -s b` that does. A cycle whose bookmark is not its title's slug
-   then takes `vc-x1 bookmark delete <bookmark> -s w --push`, once for each.
+   session, by `vc squash-push -s b` ([At rest](../AGENTS.md#at-rest)).
+4. Remote bookmarks: `cycle land --push` deletes both on `origin`, and after a publish by `vc
+   push` it is `vc cycle push -s b` that does. A cycle whose bookmark is not its title's slug
+   then takes `vc bookmark delete <bookmark> -s w --push`, once for each.
 
 - The Land installs nothing. The plain name is placed by the install release task after it, on the
   user's word, from the build validate closing passed on ([Close-out](../AGENTS.md#close-out),
@@ -336,7 +336,7 @@ commit:
    permitted describe.
 
 At the end, squash the chain into the rung (below) and continue the per-rung flow from its
-validation step. `vc-x1 rung commit` then makes the single commit and stamps its trailers, and
+validation step. `vc rung commit` then makes the single commit and stamps its trailers, and
 refuses while an intermediate is still on the branch, its title being no rung's. A
 sub-cycle that deserves its own record nests the version suffix
 ([versioning.md](versioning.md#suffix-scheme)) and names its rungs like any other.

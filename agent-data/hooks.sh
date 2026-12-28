@@ -103,13 +103,19 @@ deny|vc-x1-dev config check 2>&1 | tail -4; echo rc=${PIPESTATUS[0]}
 deny|cargo test 2>&1 | tail -3
 deny|cargo test | tail -3; exit ${PIPESTATUS[0]}
 deny|cd /home/me/vc-x1; cargo xtask validate | grep FAILED
-deny|tmp/candidate/vc-x1 land -s b --dry-run | head
+deny|vc check desc -s b | tail -3
+deny|cd /home/me/p && vc-dev st | grep M
+deny|vc-x1 st | head
+deny|tmp/candidate/vc land -s b --dry-run | head
 allow|jq -n 1 | grep 1
 allow|cargo --version || { rc=$?; echo failed=$rc; exit $rc; }
 allow|set -o pipefail; cargo test 2>&1 | tail -3
 allow|cd /home/me/vc-x1; jq . f.json | grep x
 allow|cargo test -- --include-ignored
 allow|cargo xtask validate
+allow|vc st -s b
+allow|set -o pipefail; vc-dev st 2>&1 | tail -3
+allow|vcs log | tail -3
 allow|echo done
 EOF
 }

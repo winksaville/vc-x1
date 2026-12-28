@@ -99,7 +99,7 @@ to place. Work off `main` gets a suggestion and not a rebase because rebasing a 
 is a remote rewrite at its next push, which takes approval like any push. Conflicts stop the
 acquaint because every later step reads files a conflict may have left holding both sides.
 
-The lowest `vc-x1` is named in the Tools step (wink + agent, 2026-12-14) because the set's rules
+The lowest `vc` is named in the Tools step (wink + agent, 2026-12-14) because the set's rules
 run on vc-x1's commands, and v0.3.3's bookend titles were refused by an older vc-x1 with only the
 proposal's message saying why. The number rises in the proposal whose rules first need a newer
 command or behaviour, and never only because a newer vc-x1 exists. It is a requirement, not a
@@ -320,7 +320,7 @@ every commit of a cycle matches a rung, or the tool errors.
 blocked entry cannot hold a place in the order: the first entry means "next", and a blocked entry
 there would say "do this" to every reader when the answer is "cannot" (wink, 2026-08-27).
 
-**The bookmark is made first, by `vc-x1 cycle plan start`** (wink, 2026-11-10, `open` until
+**The bookmark is made first, by `vc cycle plan start`** (wink, 2026-11-10, `open` until
 2026-11-11, `cycle --open` until 2026-11-21), because the record, the
 ladder, and the bump are a cycle's first edits, and made before its bookmark they sit on no branch,
 a single-step cycle's included. It goes on `@`, so it follows the change into the opening, and a
@@ -418,7 +418,7 @@ reshape the work the marker would claim.
 
 **Never `jj edit -r @-` to view a past commit**: it marks the commit mutable and shifts `@`.
 
-**The version is the project's** (wink, 2026-11-11): `vc-x1` manages cycles and not the work, and
+**The version is the project's** (wink, 2026-11-11): `vc` manages cycles and not the work, and
 a version's file and form are the work's, so it never bumps one, now or later. It can still notice
 a rung committed without its bump, by a file and a pattern the config names, which needs no
 knowledge of the manifest. The flag that commits anyway is named, `--same-version`, and not
@@ -427,7 +427,7 @@ The marker steps left the flow with the ladder becoming the tool's.
 
 **`--ver` runs the project's bump at a step's start** (wink, 2026-11-20): `rung next --ver` and
 `cycle plan start --ver` run the command the config's `[version] bump` names, so the project's own
-tool still writes the version and `vc-x1` only invokes it. At the start and not the commit, since a
+tool still writes the version and `vc` only invokes it. At the start and not the commit, since a
 bump at the commit changes the manifest after the validation and the review, a tree no one
 validated.
 
@@ -881,7 +881,7 @@ survived only by being copied across by hand.
 ### Cycle bookmarks: create and land
 
 **The rule and the commands are separated** because the commands are the part expected to change:
-the create half became `vc-x1 cycle plan start`'s, which replaced the create bullets and nothing
+the create half became `vc cycle plan start`'s, which replaced the create bullets and nothing
 else, while the rule in AGENTS.md stayed as it was.
 
 **The Land installs nothing**: landing the source and placing a binary on the machine are separate
@@ -1060,7 +1060,7 @@ compared and the choice is the user's.
 
 **The dev build is run, not only installed** (wink, 2026-11-29), strongly recommended rather than
 required, at **fix: a local Land leaves both repos on the target**: that session installed
-`vc-x1-dev` after every rung, as the flow asks, and ran every step with the plain `vc-x1`, so the
+`vc-dev` after every rung, as the flow asks, and ran every step with the plain `vc`, so the
 cycle's fix to the Land would have gone untested by its own Land, the one test of it on a real
 workspace. A dev build is what a cycle's later rungs are meant to run, and asking only at acquaint
 let a session that skipped the acquaint never ask. "Must" was judged too strong, a broken dev

@@ -90,9 +90,10 @@ What an agent working here reads beyond the agent-files, read at acquaint after 
 ([Acquaint](AGENTS.md#acquaint)). It is the project's layer over the agent-files, committed, so
 every clone has it, and a workspace's `custom.md`, local and gitignored, overrides it.
 
-- Agent-files: vc-x1's are `v0.3.4`, the set proposed by **chore(agent-files): propose v0.3.4**. It
-  needs `vc` 0.87.19 or later, and holds what changed from **fix: what adopting v0.3.3 found**
-  (2026-12-14) on. `v0.3.3` is the set proposed by **agent-files(proposal): v0.3.3** (2026-12-13),
+- Agent-files: vc-x1's are `v0.3.5-0`, a draft, whose commands are `vc`, by **feat: the command is
+  named vc** (2026-12-28). It needs `vc` 0.87.22 or later. `v0.3.4` is the set proposed by
+  **chore(agent-files): propose v0.3.4**. It needs `vc-x1` 0.87.19 or later, and holds what changed
+  from **fix: what adopting v0.3.3 found** (2026-12-14) on. `v0.3.3` is the set proposed by **agent-files(proposal): v0.3.3** (2026-12-13),
   a cycle's bookend suffixes in parentheses. `v0.3.2` was bumped by
   **chore: retirements, help, and code spans** (2026-12-11), whose closing record lists what it
   changes from `v0.3.1`: the dev build installed before a review, a code span kept on one line, and

@@ -173,7 +173,7 @@ running ladder and the files worth knowing are found without reading `TODO.md`'s
 - `## Ladder`: the cycle's ladder, its one copy, each rung with its marker as
   [The In Progress block](#the-in-progress-block) shapes it, linking across to its subsection in
   `TODO.md`, since a same-file link does not work in every markdown preview, zed's among them.
-  Written by `vc-x1 cycle plan start`, replacing the last cycle's, made again from the rung headings
+  Written by `vc cycle plan start`, replacing the last cycle's, made again from the rung headings
   by `cycle ladder` and by every cycle commit, and kept by the closing commit, so the landmark's
   tree holds the finished ladder beside its `## Closed`. Its grammar is strict: each rung a
   left-margin `- ` line, and the tool refuses to rewrite a ladder holding any other line but a blank

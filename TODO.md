@@ -175,6 +175,16 @@ each command. Give `vc`, and say once that it was `vc-x1`.
 The agent-files and the hooks give and look for `vc-x1`. Give `vc`, make the hooks take both names,
 and make the set `v0.3.5-0`.
 
+- `rationale.md` keeps `vc-x1` where it says what an old version did, since that version had the
+  name.
+- The test that every command a doc names exists now fails on a `vc-x1` command too, in the
+  agent-files, the README, and `CONTRIBUTING.md`.
+- `bash-allow.sh` skips the prompt for `vc` as it did for `vc-x1`, and not for `vc-dev`, as before.
+- Found, for the user to decide: `code.md > vc-x1's config compatibility` says that an old config is
+  read, with a warning. The rule is about keys, and the cycle moved the file and does not read it in
+  the old place. Either `vc` reads it there with a warning, or the rule says that it does not cover
+  the file's place.
+
 ##### feat: the command is named vc (closing)
 
 Closing out the cycle.

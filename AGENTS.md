@@ -21,7 +21,7 @@ Agent-files version: the set's own version, `vX.Y.Z`, the name of an empty
 `agent-data/agent-files-vX.Y.Z` file, bumped by `agent-files` proposal cycles and copied by
 adoptions ([Agent-files version](agent-data/versioning.md#agent-files-version)).
 
-Set: the agent-files as an adopter carries them, the copy a new repo starts from, by `vc-x1 init
+Set: the agent-files as an adopter carries them, the copy a new repo starts from, by `vc init
 --from <adopter>`, which copies what the adopter's `file-set.toml` lists. `scripts/vc-dr-apply.sh`
 applies it too, from that adopter's working copy or with `--landed` from its `main`, until the
 cycle that retires it.
@@ -31,7 +31,7 @@ adopters and proposers, and the copy a proposal starts from is whichever adopter
 took.
 
 Cycle: one change, run from its plan to its closing as one commit or a ladder of them, each made by
-`vc-x1 cycle`, whose stages are its subcommands, and `vc-x1 rung`, a rung's acts
+`vc cycle`, whose stages are its subcommands, and `vc rung`, a rung's acts
 ([Cycle protocol](#cycle-protocol)). A single-step cycle is one commit and a multi-step one more,
 the shape said by the stage that ends it, `cycle close` and its option
 ([Cycle shape](#cycle-shape)). Both run on a bookmark, and each commit is draft-pushed as it is
@@ -44,7 +44,7 @@ each commit the cycle makes, and "the cycle's bookmark" is the CBM. The cycle's 
 
 Land: the sequence that makes a cycle permanent, on the user's go at the close-out: sync, integrate,
 publish ([Land](agent-data/jj.md#cycle-bookmarks-create-and-land)). Install is a task of its own
-after it ([Close-out](#close-out)). `vc-x1 cycle land` names its integrate step alone, and a rule
+after it ([Close-out](#close-out)). `vc cycle land` names its integrate step alone, and a rule
 writes "Land" for the sequence and `cycle land` for the command. Land is onto the cycle's target, a
 fast-forward unless the user asks for a merge.
 Before it the cycle is a draft on its bookmark, after it the commits are permanent.
@@ -88,8 +88,8 @@ never by the current directory ([.vc-config.md](agent-data/jj.md#vc-configmd),
 2. Agent-repo: the agent's session data, in the directory that file's `[repos] agent-dir` names, a
    path relative to the workspace root or an absolute one, so it may sit anywhere. Written
    `<agent-dir>` wherever a command below needs it, and reached by Claude Code through a symlink
-   at `~/.claude/projects/<mangled-project-path>`, which `vc-x1 init` creates for a dual
-   workspace and `vc-x1 symlink` creates on demand.
+   at `~/.claude/projects/<mangled-project-path>`, which `vc init` creates for a dual
+   workspace and `vc symlink` creates on demand.
 
 ## Rules
 
@@ -127,14 +127,14 @@ silently.
   ([A cycle is pushed by default](#a-cycle-is-pushed-by-default)).
 - Read the step before the action: [The per-rung flow](#the-per-rung-flow) before commit work,
   [Before any push](#before-any-push) before a push, from the file, not from memory.
-- Commit by the tool: a cycle's commits are made only by `vc-x1 cycle` and `vc-x1 rung`, the plan by
+- Commit by the tool: a cycle's commits are made only by `vc cycle` and `vc rung`, the plan by
   `cycle plan commit`, a rung by `rung commit` and its fixes by `rung squash`, and the end by
   `cycle close`
   ([Committing vs pushing](#committing-vs-pushing)).
 - The ladder is the tool's: a rung is written once, as its heading under `#### Rungs`, and no
   marker is typed, `rung next` marking a rung `(current)` until the next `rung next`, its review
   commit included ([Cycle-record](#cycle-record)).
-- The version is the project's: `vc-x1` never writes it, `--ver` running the project's own bump at a
+- The version is the project's: `vc` never writes it, `--ver` running the project's own bump at a
   step's start, and it refuses a commit that leaves it unchanged when the config asks
   ([The per-rung flow](#the-per-rung-flow)).
 - Approval per push: only a push publishes, and every push needs the user's explicit approval, or an
@@ -186,10 +186,10 @@ in this order ([why](agent-data/rationale.md#acquaint)):
    ([custom.md](#custommd), [CONTRIBUTING.md](#contributingmd)).
 2. Hooks: `bash agent-data/hooks.sh check`, and what it finds missing, different, or
    unregistered is reported for the user to install ([Working practices](#working-practices)).
-3. Tools: `vc-x1 -V` and `vc-x1-dev -V`, both reported, and a dev build newer than the plain one
+3. Tools: `vc -V` and `vc-dev -V`, both reported, and a dev build newer than the plain one
    is the one the session runs, strongly recommended and the user's to decline
-   ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). This set needs `vc-x1`
-   0.87.19 or later, and an older one is reported for the user to update
+   ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). This set needs `vc`
+   0.87.22 or later, `vc-x1` before that, and an older one is reported for the user to update
    ([why](agent-data/rationale.md#acquaint)).
 4. Repo check: look at each repo of the workspace for the four findings below, and report what is
    found before anything else. Nothing is opened, pushed, rebased, committed, or discarded until
@@ -214,7 +214,7 @@ in this order ([why](agent-data/rationale.md#acquaint)):
 
 ## Sync
 
-One command, `vc-x1 sync -s b`, brings both repos up to date, each `main` at the commit
+One command, `vc sync -s b`, brings both repos up to date, each `main` at the commit
 its remote's `main` is at. It runs at the moments a cycle depends on `main`, and what it prints
 is reported ([why](agent-data/rationale.md#sync)):
 
@@ -238,7 +238,7 @@ names, cited here by the task's name.
 
 ### Cycles run on a bookmark
 
-A cycle runs on one topic bookmark in the work-repo, made first by `vc-x1 cycle plan start` and
+A cycle runs on one topic bookmark in the work-repo, made first by `vc cycle plan start` and
 named by the cycle title's slug ([why](agent-data/rationale.md#cycles-run-on-a-bookmark)). `main`
 advances only when the finished cycle lands on it, so development is never done on `main`, a
 single-step cycle included. The agent-repo needs no bookmark. Commands in
@@ -255,7 +255,7 @@ A cycle's shape is said by the stage that ends it, `cycle close`, and only there
 default, `--linear`, or `--squash` one commit, so nothing is decided before the end and no count is
 guessed at ([why](agent-data/rationale.md#cycle-shape)).
 
-- Every cycle starts with `vc-x1 cycle plan start`, which makes its two bookmarks on the work `@`
+- Every cycle starts with `vc cycle plan start`, which makes its two bookmarks on the work `@`
   and writes its record, a single-step cycle included. `cycle plan commit` commits the plan, the
   cycle's opening, and `rung next` and `rung commit` then run each work rung.
 - A trapezoid, the default close-out: `cycle close <target>` makes the closing a merge of the
@@ -297,28 +297,28 @@ install, by [CONTRIBUTING.md > Tasks](CONTRIBUTING.md#tasks), and a step's when 
 ([why](agent-data/rationale.md#recipes)).
 
 - Multi-step, a ladder closed as a trapezoid:
-  1. `vc-x1 sync -s b`, then `vc-x1 cycle plan start --title "<title>" --ver <X.Y.Z-0>`, the plan
-     written, and `vc-x1 cycle ladder`.
-  2. The plan read as a rung's diff is, then `vc-x1 cycle plan commit -s b`, validate, and install.
-  3. Each work rung: `vc-x1 rung next --ver <X.Y.Z-N>`, the work, format, validate fast, and install
-     review, and the diff read in `@`. On its approval `vc-x1 rung commit -s b --body "..."`,
-     validate, and install, for the test, each fix after it read as its diff and folded by `vc-x1
-     rung squash -s b`, then validate and install. On approval `vc-x1 rung squash -s b` and `vc-x1
+  1. `vc sync -s b`, then `vc cycle plan start --title "<title>" --ver <X.Y.Z-0>`, the plan
+     written, and `vc cycle ladder`.
+  2. The plan read as a rung's diff is, then `vc cycle plan commit -s b`, validate, and install.
+  3. Each work rung: `vc rung next --ver <X.Y.Z-N>`, the work, format, validate fast, and install
+     review, and the diff read in `@`. On its approval `vc rung commit -s b --body "..."`,
+     validate, and install, for the test, each fix after it read as its diff and folded by `vc
+     rung squash -s b`, then validate and install. On approval `vc rung squash -s b` and `vc
      cycle push -s b`.
-  4. The closing: `vc-x1 sync -s b`, `vc-x1 rung next --ver <X.Y.Z>`, the record finalized, `vc-x1
+  4. The closing: `vc sync -s b`, `vc rung next --ver <X.Y.Z>`, the record finalized, `vc
      cycle close <target> -s b`, and validate closing.
-  5. On the user's go, `vc-x1 sync -s b` and `vc-x1 cycle land <target> -s b --push`, and install
+  5. On the user's go, `vc sync -s b` and `vc cycle land <target> -s b --push`, and install
      release on their word.
-- Single-step: the multi-step through one work rung, `vc-x1 cycle close --squash -s b --body "..."`
+- Single-step: the multi-step through one work rung, `vc cycle close --squash -s b --body "..."`
   in place of the closing, and the Land.
-- One-off: `vc-x1 sync -s b`, `vc-x1 cycle plan start --title "<title>"`, the work, `vc-x1 cycle
+- One-off: `vc sync -s b`, `vc cycle plan start --title "<title>"`, the work, `vc cycle
   close --squash -s b --body "..."`, and the Land.
-- Dead end: the closing made by `vc-x1 cycle close <target> --dead-end -s b`, what is worth keeping
+- Dead end: the closing made by `vc cycle close <target> --dead-end -s b`, what is worth keeping
   kept.
-- A rung stopped or inserted: `vc-x1 rung stop`, with `--aside` when the work `@` holds its edits, the
-  inserted rung's heading written, `vc-x1 cycle ladder`, and `vc-x1 rung next --ver <X.Y.Z-N>`.
-- Commits with no cycle: `vc-x1 rung commit -s b --title "..." --body "..." --bookmark`, more on
-  that bookmark, and `vc-x1 cycle land <target> -s b`.
+- A rung stopped or inserted: `vc rung stop`, with `--aside` when the work `@` holds its edits, the
+  inserted rung's heading written, `vc cycle ladder`, and `vc rung next --ver <X.Y.Z-N>`.
+- Commits with no cycle: `vc rung commit -s b --title "..." --body "..." --bookmark`, more on
+  that bookmark, and `vc cycle land <target> -s b`.
 
 ### Unplanned work
 
@@ -329,8 +329,8 @@ Work that arrives while a cycle runs goes one of two ways, and the user picks wh
 - A `## Todo` or `## Waiting` entry, run as its own cycle later.
 
 A rung inserted while the working copy already holds the next rung's edits sets those edits aside
-first, by `vc-x1 rung stop --aside`, never a patch file, so the inserted rung's commit carries its own
-change and the record alone. `vc-x1 rung next` brings them back when it starts that rung again.
+first, by `vc rung stop --aside`, never a patch file, so the inserted rung's commit carries its own
+change and the record alone. `vc rung next` brings them back when it starts that rung again.
 
 ### Cycle-record
 
@@ -377,7 +377,7 @@ commit, `cycle close --squash` after `plan start` ([Cycle shape](#cycle-shape)).
 commit ([why](agent-data/rationale.md#opening)):
 
 1. Sync: sync both repos ([Sync](#sync)), whatever the cycle's form.
-2. Open: `vc-x1 cycle plan start --title "<bare cycle title>"` makes the two bookmarks on the work
+2. Open: `vc cycle plan start --title "<bare cycle title>"` makes the two bookmarks on the work
    `@`, first, so every edit of the cycle is on its branch, and they reach `origin` with the
    opening's draft push. It describes the work `@` as the opening, `--body` or `[opening] body` its
    body, so `jj st` shows the cycle at once ([Commit description](#commit-description)). It then
@@ -390,14 +390,14 @@ commit ([why](agent-data/rationale.md#opening)):
    the rank it names.
 4. Deliberate and plan: write the problem, the solution, the acceptance check, and the
    deliberation, and ladder the work rungs, each a `##### ` heading under `#### Rungs` with its
-   intent. `vc-x1 cycle ladder` makes the ladder from the headings. A small cycle's deliberation
+   intent. `vc cycle ladder` makes the ladder from the headings. A small cycle's deliberation
    reads `_None._`, and the plan stays provisional, later rungs revising it.
 5. Bump: bump the version-of-record to the opening's version
    ([Suffix scheme](agent-data/versioning.md#suffix-scheme)), by the project's own tool,
    `plan start --ver` running the config's `[version] bump`, and the agent-files version with it
    when the cycle is an `agent-files` proposal
    ([Agent-files version](agent-data/versioning.md#agent-files-version)). The plan is then committed
-   by the per-rung flow, its commit `vc-x1 cycle plan commit -s b`.
+   by the per-rung flow, its commit `vc cycle plan commit -s b`.
 
 Rungs are named, not numbered ([Steps are named, not numbered][snn]), and a multi-step cycle's
 bookends are by default the cycle title plus " (opening)" and " (closing)"
@@ -406,17 +406,17 @@ bookends are by default the cycle title plus " (opening)" and " (closing)"
 ### The per-rung flow
 
 Every commit (opening, each rung between, closing) goes through these steps, read from here
-immediately before acting ([why](agent-data/rationale.md#the-per-rung-flow)). `vc-x1 cycle
+immediately before acting ([why](agent-data/rationale.md#the-per-rung-flow)). `vc cycle
 status` says where the cycle stands and which rung is next:
 
 0. Sync: sync both repos ([Sync](#sync)), required at the opening and the closing, optional
    between, the agent's or the user's call.
-1. Start and bump: a work rung is started by `vc-x1 rung next --ver <version>`, which marks it
+1. Start and bump: a work rung is started by `vc rung next --ver <version>`, which marks it
    `(current)`, puts its title on the work `@`, and bumps the version-of-record to this commit's
    version ([Suffix scheme](agent-data/versioning.md#suffix-scheme)) by the config's `[version]
    bump`, the project's own tool, the agent-files version beside it in an `agent-files` proposal
    cycle, and the opening's is the plan's start, [Opening](#opening). The version is the project's
-   and `vc-x1` never writes it. With `[version]` in the config it refuses a commit that leaves the
+   and `vc` never writes it. With `[version]` in the config it refuses a commit that leaves the
    version unchanged, and `--same-version`, which commits anyway, is the user's to allow.
 2. Work: do the work. On any deviation from the agreed plan, or any question, stop
    ([Stop and ask](#stop-and-ask)).
@@ -428,8 +428,8 @@ status` says where the cycle stands and which rung is next:
    artifact, so the reviewer's dev build runs the diff's code, not the previous rung's. The ask is
    its own message, "please review the diff", of `jj diff`, and what the read asks for is changed
    in `@` and read the same way, install review run again after it.
-5. Review commit, validate, install: on the diff's approval, `vc-x1 rung commit -s b --body "..."`
-   makes the rung's review commit, `--body` left out when `vc-x1 rung describe` has written the body
+5. Review commit, validate, install: on the diff's approval, `vc rung commit -s b --body "..."`
+   makes the rung's review commit, `--body` left out when `vc rung describe` has written the body
    on the work `@`, its description written in
    [Commit-body form](agent-data/prose.md#commit-body-form), read from the file first with its
    specimen, [commit-model.md](agent-data/commit-model.md)
@@ -445,38 +445,38 @@ status` says where the cycle stands and which rung is next:
    changes are outside the artifact. A rung has its own test and no more, the acceptance check
    being the closing's.
 6. Test and approve: "please test", its own message, of the dev build naming `@-`, and of the
-   commit, `vc-x1 show -s b -r @-`. A rung that leaves the artifact as it was, a record's words or a
+   commit, `vc show -s b -r @-`. A rung that leaves the artifact as it was, a record's words or a
    comment, asks no test, and its commit is reported for the approval. A fix after the commit is as
    the first read was: it stays in the work `@`, "please review the diff", and on its approval
-   `vc-x1 rung squash -s b` folds it in, checking `@-` is the rung's review commit first, the
+   `vc rung squash -s b` folds it in, checking `@-` is the rung's review commit first, the
    description kept unless the fix warrants new words, then step 5's validate and install and
    "please test" again, validate fast and install review being what a fix waiting in `@` gets.
    Iterate over steps 2 through 6 until the user approves the rung, and the word approving says what
    follows: "commit" approves and stops, so the user reviews the commit, the ladder, and the Todos
    and says what is next, and "go" or "continue" approves and starts the next rung.
-7. Approve: a last `vc-x1 rung squash -s b` folds the session's tail into the pair, and `vc-x1
+7. Approve: a last `vc rung squash -s b` folds the session's tail into the pair, and `vc
    cycle push -s b` draft-pushes it, the approval covering the push
    ([Committing vs pushing](#committing-vs-pushing),
    [A cycle is pushed by default](#a-cycle-is-pushed-by-default)). Approving changes nothing in the
-   commit, so the commit approved is the one tested. The opening is `vc-x1 cycle plan commit -s b`
+   commit, so the commit approved is the one tested. The opening is `vc cycle plan commit -s b`
    and needs neither title nor body, its review and approval a rung's. A cycle made local pushes
    nothing. The next `rung next` marks the rung `(done)`, so no marker is typed or flipped. The end
-   is `vc-x1 cycle close <target> -s b`, `--linear`, or `--squash` ([Cycle shape](#cycle-shape),
+   is `vc cycle close <target> -s b`, `--linear`, or `--squash` ([Cycle shape](#cycle-shape),
    [Close-out](#close-out)). Then, by step 6's word, the turn stops or the next rung begins at its
    step 0, and a rung that changed the artifact runs the build of its commit, the cycle's own commands
-   `vc-x1-dev`, strongly recommended
+   `vc-dev`, strongly recommended
    ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)).
 
 ### Committing vs pushing
 
-A cycle's commits are made *by* `vc-x1 cycle` and `vc-x1 rung`, the plan by `cycle plan commit`, a
+A cycle's commits are made *by* `vc cycle` and `vc rung`, the plan by `cycle plan commit`, a
 rung by `rung commit`, and the end by `cycle close`, never by `jj commit`, and
 published only by a push ([why](agent-data/rationale.md#committing-vs-pushing)).
 
 - `cycle plan commit`, `rung commit`, `cycle close`, and `cycle land` stay on this
   machine without `--push`. Each takes a scope, `-s`, `b` by default in a dual workspace, `p`
   in a plain repo, and the agent names it anyway: `b` the pair, `w` the work half, `p` a plain repo.
-- `--push` on any of them publishes, exactly like `vc-x1 push`, as does `squash-push`. On a commit
+- `--push` on any of them publishes, exactly like `vc push`, as does `squash-push`. On a commit
   it is a draft push, of the cycle's bookmark, the default, and with `--land` it is the publish, of
   the target. A draft push that would be forced, a pushed rung rewritten, is asked about, the
   stage's `--yes` answering, and a Land's is refused.
@@ -485,12 +485,12 @@ published only by a push ([why](agent-data/rationale.md#committing-vs-pushing)).
   one bookmark and `cycle land <target>` lands it once. `--bookmark [NAME]` makes or moves one
   first, the title's slug when bare: made when absent, moved forward when behind `@-`, asked about
   when sideways or ahead, `--yes` answering, and never a target, `main` among them.
-- `vc-x1 rung squash` continues a rung under review, folding the working copies into its review
-  commit after checking `@-` is it, and `vc-x1 squash` is the same fold unchecked, for a commit
+- `vc rung squash` continues a rung under review, folding the working copies into its review
+  commit after checking `@-` is it, and `vc squash` is the same fold unchecked, for a commit
   outside a cycle. `squash --title --body` is the sanctioned re-describe of `@-`.
 - A bare `jj commit` is asked for by name and is for local saves and [local ladder](#local-ladders)
   intermediates, which collapse before the rung commits. What the commands do is in
-  [vc-x1 rung commit and push][vpush].
+  [vc rung commit and push][vpush].
 
 #### A cycle is pushed by default
 
@@ -498,14 +498,14 @@ Each commit of a cycle is draft-pushed as it is made, so a copy is off the machi
 step, and the user decides when a cycle, a session, or a machine is local instead, the Land still
 taking its own approval ([why](agent-data/rationale.md#a-cycle-is-pushed-by-default)).
 
-- The default: every commit is a pair, `vc-x1 rung commit -s b` for a rung's review commit, the
+- The default: every commit is a pair, `vc rung commit -s b` for a rung's review commit, the
   agent commit holding the session to that moment, draft-pushed by `cycle push -s b` on its
   approval, and the cycle's bookmark on `origin` from the opening on. The approval of a commit,
   "commit", "go", or "continue", covers its draft push.
 - Local: the user's word makes a cycle or a session local, a flight's or a disconnected one's, and
   `custom.md` a machine, recorded as any bend is ([Rules](#rules)). A local cycle's commits stay on
   this machine until its Land, a draft push then being asked for.
-- A pushed rung rewritten, by `vc-x1 squash` or `cycle close --squash`, makes the next draft push a
+- A pushed rung rewritten, by `vc squash` or `cycle close --squash`, makes the next draft push a
   forced one, asked about and answered by the user, as the routine `squash-push -s a` after a
   session rewrites the agent's `main`.
 - Any mix of work and agent commits is valid, 1:1, N:1, 1:M, or N:M, and vc-x1 makes the links.
@@ -531,7 +531,7 @@ solution's list of what the commit does when it does several things: no version,
 deliberation ([why](agent-data/rationale.md#commit-description)).
 
 The work `@` has the description of the rung it is for, from the rung's start, and the agent `@` a
-copy, which no commit reads. `vc-x1 rung describe` changes the title, the body, or both, of any rung
+copy, which no commit reads. `vc rung describe` changes the title, the body, or both, of any rung
 of the cycle in progress, on the work `@` or on the rung's commit, and its heading and every
 reference with it, and with `-r` the text of any commit made already. A rung's commit takes its
 title and body from the work `@`, a `--body` given in place of the body, and is refused when that
@@ -543,8 +543,8 @@ re-describes its partner too, or says that it did not.
 
 ### Pushing
 
-Pushing is by `vc-x1 cycle push -s b`, which publishes what the cycle's state calls for, a
-draft's bookmark or a Land made here, by a stage's `--push`, or by `vc-x1 push`, and the Land's
+Pushing is by `vc cycle push -s b`, which publishes what the cycle's state calls for, a
+draft's bookmark or a Land made here, by a stage's `--push`, or by `vc push`, and the Land's
 bookmark moves are `cycle land`'s and `bookmark delete`'s.
 
 #### Before any push
@@ -553,10 +553,10 @@ bookmark moves are `cycle land`'s and `bookmark delete`'s.
 
 - This specific push has the user's explicit approval, or an explicit waiver covers it. A commit's
   approval covers its draft push ([A cycle is pushed by default](#a-cycle-is-pushed-by-default)).
-  `vc-x1 push --yes` is for that approval alone, since an agent can type it as easily as anything
+  `vc push --yes` is for that approval alone, since an agent can type it as easily as anything
   else.
-- The agent names what it pushes: `vc-x1 push <bookmark>`, `-b`, `-r`, or a stage's `--push`, never
-  a bare `vc-x1 push` with `--yes`, which answers a list the user never saw. `push --dry-run` shows
+- The agent names what it pushes: `vc push <bookmark>`, `-b`, `-r`, or a stage's `--push`, never
+  a bare `vc push` with `--yes`, which answers a list the user never saw. `push --dry-run` shows
   that list.
 - A push that would be forced, a published commit rewritten, is asked about by `push`,
   `squash-push`, and a stage's draft push, and refused by a Land's, and the `--yes`
@@ -576,7 +576,7 @@ item's tail ([why](agent-data/rationale.md#at-rest)):
 2. Clean by squash-push: a Land is published by the agent only with the user's permission. A run of
    delegated cycles follows each `cycle land --push` with the next cycle's opening, which carries
    the session's tail. A Land the agent made locally is published by the user after the session:
-   `vc-x1 squash-push -s b` pushes the work target first, the shared repo and so the push likely to
+   `vc squash-push -s b` pushes the work target first, the shared repo and so the push likely to
    be refused, then folds the tail into the Land's agent commit and pushes it, so the work `main`
    moves once, forward.
 
@@ -584,7 +584,7 @@ item's tail ([why](agent-data/rationale.md#at-rest)):
 [Acquaint](#acquaint) says, since a session writes its last lines after the agent's last command:
 they go into the next agent commit, or the user's squash-push folds them after the session. A
 late work-repo tweak after a push is a remote rewrite and takes approval like any push
-([vc-x1 rung commit and push][vpush]).
+([vc rung commit and push][vpush]).
 
 ### Close-out
 
@@ -595,7 +595,7 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
    pass or fail. A rung may run it and the closing record the result, since some checks run only
    mid-ladder. A failure is a finding, and why it failed is determined.
 2. Finalize the cycle-record in place ([Cycle-record](#cycle-record)):
-   - sync the title if the scope shifted, by `vc-x1 rung describe "<cycle title>" --title "<new>"
+   - sync the title if the scope shifted, by `vc rung describe "<cycle title>" --title "<new>"
      -s b`. It renames the cycle whole: the block's text and every anchor back-reference, the
      bookends' headings, and the opening pair, re-described. A draft-pushed opening then makes the
      next push a forced one, asked about as any is. A rung is renamed by the same command, given
@@ -607,7 +607,7 @@ does all of it in its one commit, step 5 aside ([Cycle shape](#cycle-shape)):
      belongs to
    - the block is moved whole to `## Closed`, leaving `## In Progress` reading
      `_No cycle currently in progress._`, and `zTOC.md`'s ladder is rewritten with every marker
-     final, both by `vc-x1 cycle close`.
+     final, both by `vc cycle close`.
 3. Validate: the validate closing task, which may test more than a rung's, an optimized build for
    one, and update `notes/README.md` if functionality changed.
 4. Size: when an agent-file changed, record the line count in `notes/agent-files-size.md`,
@@ -647,7 +647,7 @@ validate fast ([Local ladders](agent-data/jj.md#local-ladders),
 [cdd]: agent-data/prose.md#commit-titles-and-descriptions
 [llb]: agent-data/jj.md#long-lived-bookmarks-merge-only-by-default-deletable-once-merged
 [snn]: agent-data/prose.md#steps-are-named-not-numbered
-[vpush]: agent-data/jj.md#vc-x1-rung-commit-and-push-what-they-do-and-do-not-do
+[vpush]: agent-data/jj.md#vc-rung-commit-and-push-what-they-do-and-do-not-do
 
 ## Working practices
 
@@ -674,8 +674,8 @@ validate fast ([Local ladders](agent-data/jj.md#local-ladders),
 - Hooks: the Claude Code hooks are in `agent-data/` and `bash agent-data/hooks.sh install`, the
   user's to run, puts them in `~/.claude/hooks/` and registers them in `~/.claude/settings.json`.
   `bash-guard.sh` denies the two masks it can see, an echo of `$?` or `PIPESTATUS` and a `cargo`
-  or `vc-x1` command piped into `tail`, `head`, `grep`, or `rg` without `pipefail`. `bash-allow.sh`
-  skips the prompt for `cargo`, `jj`, and `vc-x1`, and `inhibit-sleep.sh` keeps the machine awake
+  or `vc` command piped into `tail`, `head`, `grep`, or `rg` without `pipefail`. `bash-allow.sh`
+  skips the prompt for `cargo`, `jj`, and `vc`, and `inhibit-sleep.sh` keeps the machine awake
   while a session works.
 - Scratch files: where a thing goes is decided by whether it can be reproduced.
   - `tmp/`: disposable, cleared at any time, gitignored, `mkdir -p tmp` on demand. `/tmp` is for
