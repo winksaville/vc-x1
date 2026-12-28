@@ -12,6 +12,11 @@
 //!   the command line up to the cursor, `${COMP_LINE:0:COMP_POINT}`,
 //!   and bash's own word under the cursor, `$2`, the text an answer
 //!   replaces.
+//! - The registration asks the command that was typed, where clap's asks
+//!   the one binary it was written by: bash finds the function by a
+//!   path's last part, so `./tmp/x/vc` is completed by the function of
+//!   the `vc` on the PATH, and may be another version. A word that is
+//!   no program, an alias, asks the binary it was written by.
 //! - The answer splits the line as the shell would, so the last word
 //!   is the whole word, and asks clap's engine with it, each candidate
 //!   then trimmed of what comes before bash's word, as bash-completion's
@@ -34,6 +39,18 @@ pub const CUR_VAR: &str = "_VC_X1_COMPLETE_CUR";
 
 /// The line of clap's registration the two variables go before.
 const ANCHOR: &str = "_CLAP_IFS=\"$IFS\" \\\n";
+
+/// The line of clap's registration that starts the call of the binary,
+/// which [`TYPED`] goes before.
+const CALL: &str = "    COMPREPLY=( $( \\\n";
+
+/// The end of the line of clap's registration that runs the binary, the
+/// quoted binary before it.
+const RUN: &str = " -- \"${words[@]}\" \\\n";
+
+/// Bash's variable for the program asked, the word typed with a leading
+/// `~` made the home directory, which bash leaves as typed.
+const TYPED: &str = "    local _vc_asked=\"${words[0]/#\\~/$HOME}\"\n";
 
 /// bash, as vc-x1 completes it, in the place of `clap_complete`'s.
 pub struct Bash;
@@ -97,13 +114,27 @@ impl EnvCompleter for Bash {
 }
 
 /// clap's registration `stock` with [`LINE_VAR`] and [`CUR_VAR`] passed
-/// to the binary beside clap's own variables.
+/// to the binary beside clap's own variables, and the binary run the
+/// one typed, clap's when the word typed is no program.
 fn registration(stock: &str) -> String {
-    stock.replacen(
+    let ours = stock.replacen(
         ANCHOR,
         &format!(
             "{LINE_VAR}=\"${{COMP_LINE:0:COMP_POINT}}\" \\\n        {CUR_VAR}=\"$2\" \\\n        \
              {ANCHOR}"
+        ),
+        1,
+    );
+    let Some(end) = ours.find(RUN) else {
+        return ours;
+    };
+    let start = ours[..end].rfind('\n').map_or(0, |at| at + 1);
+    let written_by = ours[start..end].trim();
+    let run = format!("{}        \"$_vc_asked\"{}", &ours[..start], &ours[end..]);
+    run.replacen(
+        CALL,
+        &format!(
+            "{TYPED}    type -P -- \"$_vc_asked\" >/dev/null || _vc_asked={written_by}\n{CALL}"
         ),
         1,
     )
@@ -140,24 +171,31 @@ fn whole_word(line: &str, cur: &str) -> Option<Whole> {
 mod tests {
     use super::*;
 
-    /// clap's registration still holds the line the two variables go
-    /// before, so they are passed, and nothing else is changed.
+    /// clap's registration still holds the lines that ours changes, so
+    /// the two variables are passed and the command typed is asked, and
+    /// nothing else is changed.
     #[test]
-    fn the_registration_passes_the_line_and_bashs_word() {
+    fn the_registration_passes_the_line_and_asks_the_command_typed() {
         let mut stock = Vec::new();
         clap_complete::env::Bash
-            .write_registration("COMPLETE", "vc", "vc", "vc", &mut stock)
+            .write_registration("COMPLETE", "vc", "vc", "/a b/vc", &mut stock)
             .expect("clap's registration");
         let stock = String::from_utf8(stock).expect("text");
-        assert!(
-            stock.contains(ANCHOR),
-            "clap's registration changed: {stock}"
-        );
+        for line in [ANCHOR, CALL, RUN] {
+            assert_eq!(
+                stock.matches(line).count(),
+                1,
+                "clap's registration changed: {stock}"
+            );
+        }
         let ours = registration(&stock);
         assert!(ours.contains(&format!("{LINE_VAR}=\"${{COMP_LINE:0:COMP_POINT}}\" \\\n")));
         assert!(ours.contains(&format!("{CUR_VAR}=\"$2\" \\\n")));
         let added: Vec<&str> = ours.lines().filter(|l| !stock.contains(*l)).collect();
-        assert_eq!(added.len(), 2, "{added:?}");
+        assert_eq!(added.len(), 5, "{added:?}");
+        let gone: Vec<&str> = stock.lines().filter(|l| !ours.contains(*l)).collect();
+        assert_eq!(gone.len(), 1, "{gone:?}");
+        assert!(gone[0].contains("/a b/vc"), "{gone:?}");
     }
 
     fn whole(args: &[&str], kept: &str) -> Option<Whole> {

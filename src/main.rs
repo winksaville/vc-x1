@@ -775,7 +775,10 @@ fn main() -> ExitCode {
 
 /// Parses the command line and runs the command it names.
 fn run() -> ExitCode {
-    CompleteEnv::with_factory(cli_with_banner)
+    // A shell's script names its function for the command's name, the
+    // package's by default, so `vc`'s and `vc-dev`'s were one function
+    // and the last one sourced answered for both.
+    CompleteEnv::with_factory(|| cli_with_banner().name(logging::invoked_name()))
         .shells(Shells(&[
             &complete::bash::Bash,
             &Elvish,

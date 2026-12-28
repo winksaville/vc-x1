@@ -147,8 +147,15 @@ function for the name it was run as, and ask the command that was typed.
   `./tmp/dev/bin/vc`, whose name is that of an installed one.
 - clap puts quotes around the binary that it is given, so `${words[0]}` cannot be passed to it. The
   script's text is edited after clap writes it, as `src/complete/bash.rs` does now.
-- See if the scripts of the other shells have the same fault. zsh's function has the package's name
-  too.
+- The name goes to clap, so every shell's script has it. zsh's function had the same fault. fish's
+  script has no function, and never had it. zsh is not installed here, so its script was read and
+  not run.
+- A word that is no program, an alias, asks the binary that the script was written by. Without that,
+  to ask the word typed would lose the completion of an alias.
+- bash gives a leading `~` as it was typed, so the script makes it the home directory.
+- Only bash asks the command typed. The other shells still ask the binary that wrote the script.
+- The test gives each name a stand-in that prints who it is, since two names of one build give the
+  same answer.
 
 ##### docs: the help and the README say vc
 

@@ -222,6 +222,10 @@ once an `@` is typed, the `<REV>` after `=` among them. bash cuts a word at
 `=` and `@` before a completion runs, so vc-x1's bash registration passes the line up to the
 cursor too, and vc-x1 completes the whole word, with nothing changed for any other command.
 
+Each name completes by its own binary, so a shell that sources the script of `vc` and the script of
+`vc-dev` has both. In bash the binary asked is the one typed: `./target/debug/vc` completes as that
+build does, with the script of the `vc` on the `PATH`.
+
 To enable it, add one of the following to your shell's startup file:
 
 ```bash

@@ -259,3 +259,75 @@ fn bash_completes_a_word_it_cuts() {
         assert!(out.contains(want), "bash completes {want:?}: {out:?}");
     }
 }
+
+/// In one bash that sources the scripts of `vc` and `vc-dev`, each name
+/// has a function of its own, and each asks its own binary. A path asks
+/// the binary at that path, `~` in it the home directory, and a word
+/// that is no program, an alias, the binary the script was written by.
+/// The binaries asked are stand-ins that print who they are, since two
+/// names of one build answer the same. Skipped where there is no bash.
+#[test]
+fn each_name_completes_by_its_own_binary() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    if !runs("bash", "--version", "GNU bash") {
+        return;
+    }
+    let fx = CliFixture::new("complete-names");
+    let real = fx.path("real");
+    std::fs::create_dir_all(&real).expect("mkdir");
+    for name in ["vc", "vc-dev"] {
+        symlink(env!("CARGO_BIN_EXE_vc"), real.join(name)).expect("symlink");
+    }
+    for dir in [fx.path("installed"), fx.path("other"), fx.home.join("mine")] {
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        for name in ["vc", "vc-dev"] {
+            let file = dir.join(name);
+            let who = format!(
+                "{}/{name}",
+                dir.file_name().expect("a name").to_string_lossy()
+            );
+            std::fs::write(&file, format!("#!/bin/sh\necho {who}\n")).expect("write");
+            std::fs::set_permissions(&file, PermissionsExt::from_mode(0o755)).expect("chmod");
+        }
+    }
+    let script = r#"
+        for name in vc vc-dev; do source <(COMPLETE=bash "$REAL/$name"); done
+        complete -p vc vc-dev | grep -o '_clap_complete_[a-z_]*'
+        PATH=$INSTALLED:$PATH
+        ask() {
+            COMP_WORDS=("$2" cyc) COMP_CWORD=1 COMP_LINE="$2 cyc" COMP_POINT=$((${#2} + 4)) COMP_TYPE=9
+            "_clap_complete_$1" "$2" cyc "$2"
+            echo "$2: ${COMPREPLY[*]}"
+        }
+        ask vc vc
+        ask vc_dev vc-dev
+        ask vc ./other/vc
+        ask vc '~/mine/vc'
+        ask vc an-alias
+    "#;
+    // Register entry 4 (clippy.toml): a real bash runs the scripts.
+    #[allow(clippy::disallowed_methods)]
+    let mut bash = std::process::Command::new("bash");
+    let out = run_ok(
+        bash.args(["--norc", "--noprofile", "-c", script])
+            .current_dir(&fx.base)
+            .env("HOME", &fx.home)
+            .env("XDG_CONFIG_HOME", fx.home.join(".config"))
+            .env("REAL", &real)
+            .env("INSTALLED", fx.path("installed")),
+    );
+    let out = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(
+        out.lines().map(str::trim_end).collect::<Vec<_>>(),
+        [
+            "_clap_complete_vc",
+            "_clap_complete_vc_dev",
+            "vc: installed/vc",
+            "vc-dev: installed/vc-dev",
+            "./other/vc: other/vc",
+            "~/mine/vc: mine/vc",
+            "an-alias: cycle",
+        ],
+        "{out}"
+    );
+}
