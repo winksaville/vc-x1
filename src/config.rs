@@ -157,13 +157,14 @@ pub struct RepoSelector {
     pub value: Option<String>,
 }
 
-/// Path to the user config file.
+/// Path to the user config file in use, whether or not there is one.
 ///
 /// - Honors `$XDG_CONFIG_HOME` if set (XDG Base Directory spec).
 /// - Falls back to `$HOME/.config`.
 /// - Errors if neither variable is set.
+/// - The one in the old place, when it is the only one ([`Places`]).
 pub fn config_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
-    Ok(config_home()?.join("vc").join("config.toml"))
+    Ok(Places::under(&config_home()?).in_use().to_path_buf())
 }
 
 /// The user's config directory, the one [`config_path`] is under.
@@ -178,26 +179,48 @@ fn config_home() -> Result<PathBuf, Box<dyn std::error::Error>> {
     Ok(base)
 }
 
-/// What to say when the user config is only where it was before
-/// 0.87.22, in `vc` under `home`. It is not read, and a config that
-/// is not read, with nothing said, looks like one that does not work.
-/// `None` when there is a config in the new place, or none in either.
-fn left_behind(home: &Path) -> Option<String> {
-    let new = home.join("vc").join("config.toml");
-    let old = home.join("vc-x1").join("config.toml");
-    if new.exists() || !old.exists() {
-        return None;
+/// Where the user config is, and where it was before 0.87.22, when the
+/// command was `vc-x1`. The two are never joined.
+struct Places {
+    new: PathBuf,
+    old: PathBuf,
+}
+
+impl Places {
+    /// The two under `home`, the user's config directory.
+    fn under(home: &Path) -> Self {
+        let file = |name: &str| home.join(name).join("config.toml");
+        Self {
+            new: file("vc"),
+            old: file("vc-x1"),
+        }
     }
-    let dir = home.join("vc");
-    Some(format!(
-        "the user config is {} now, and '{}' is not read, copy it:\n  \
-         mkdir -p '{}' && cp '{}' '{}'",
-        new.display(),
-        old.display(),
-        dir.display(),
-        old.display(),
-        new.display()
-    ))
+
+    /// Whether the old file is the only one.
+    fn only_old(&self) -> bool {
+        !self.new.exists() && self.old.exists()
+    }
+
+    /// The file to read: the new one, or the old one when it is the only
+    /// one, so an upgrade loses no setting.
+    fn in_use(&self) -> &Path {
+        match self.only_old() {
+            true => &self.old,
+            false => &self.new,
+        }
+    }
+
+    /// What to say when the old file is the only one, else `None`.
+    fn warning(&self) -> Option<String> {
+        let (new, old) = (self.new.display(), self.old.display());
+        let dir = self.new.parent().unwrap_or(&self.new).display(); // OK: `under` gives it a parent
+        self.only_old().then(|| {
+            format!(
+                "the user config is read from its old place, '{old}', copy it to the new one:\n  \
+                 mkdir -p '{dir}' && cp '{old}' '{new}'"
+            )
+        })
+    }
 }
 
 /// The way past a missing account: a URL target needs no config at
@@ -218,11 +241,11 @@ fn account_help(name: &str) -> String {
 ///
 /// - Missing file -> empty `UserConfig`.
 /// - Malformed file -> fatal error.
-/// - A file in the old place alone is warned of, once a run
-///   ([`left_behind`]).
+/// - A file in the old place alone is read, and warned of once a run
+///   ([`Places`]).
 pub fn load() -> Result<UserConfig, Box<dyn std::error::Error>> {
     static WARNED: std::sync::Once = std::sync::Once::new();
-    if let Some(message) = left_behind(&config_home()?) {
+    if let Some(message) = Places::under(&config_home()?).warning() {
         WARNED.call_once(|| warn!("{message}"));
     }
     load_from(&config_path()?)
@@ -538,23 +561,27 @@ mod tests {
         (cfg, path)
     }
 
-    /// A config in the old place alone is named with the command that
-    /// copies it, and one in the new place, or none, says nothing.
+    /// A config in the old place alone is the one in use, with a warning
+    /// that names the command that copies it. One in the new place is
+    /// used whether or not there is an old one, and says nothing.
     #[test]
-    fn a_config_in_the_old_place_alone_is_named() {
-        let home = CfgTempDir::new("left-behind");
+    fn a_config_in_the_old_place_alone_is_used() {
+        let home = CfgTempDir::new("old-place");
         let write = |name: &str| {
             let dir = home.dir().join(name);
             fs::create_dir_all(&dir).expect("mkdir");
             fs::write(dir.join("config.toml"), "").expect("write");
         };
-        assert_eq!(left_behind(home.dir()), None, "none in either place");
+        let places = Places::under(home.dir());
+        assert_eq!(places.in_use(), places.new, "none in either place");
+        assert_eq!(places.warning(), None);
         write("vc-x1");
-        let said = left_behind(home.dir()).expect("the old one alone");
-        assert!(said.contains("is not read"), "{said}");
+        assert_eq!(places.in_use(), places.old);
+        let said = places.warning().expect("the old one alone");
         assert!(said.contains("&& cp '"), "{said}");
         write("vc");
-        assert_eq!(left_behind(home.dir()), None, "one in the new place");
+        assert_eq!(places.in_use(), places.new, "one in each");
+        assert_eq!(places.warning(), None);
     }
 
     /// `Drop` removes the tempdir on success: keep the path

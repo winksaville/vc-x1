@@ -44,8 +44,8 @@ The binary is `vc`, and its dev build is `vc-dev`. `vc-x1` is not kept as a seco
 
 - The project keeps its name. The repo, the package, `.vc-config.md`, and the `VC_X1_*` variables do
   not change.
-- The user config is `~/.config/vc/config.toml`. The one in `~/.config/vc-x1` is not read, and `vc`
-  says so when it is the only one.
+- The user config is `~/.config/vc/config.toml`. The one in `~/.config/vc-x1` is read, with a
+  warning, when it is the only one.
 - Each name completes by its own binary.
 - The help, the README, the scripts, and the agent-files give `vc` in each command.
 
@@ -57,8 +57,8 @@ The binary is `vc`, and its dev build is `vc-dev`. `vc-x1` is not kept as a seco
   and each asks its own binary.
 - No line of the help, the README, `CONTRIBUTING.md`, the scripts, or the agent-files gives a
   command that starts with `vc-x1`, except where the text is about the old name.
-- `vc` reads the user config from `~/.config/vc`. With a file in `~/.config/vc-x1` alone, it warns
-  and names the `cp` command, and with both it says nothing.
+- `vc` reads the user config from `~/.config/vc`. With a file in `~/.config/vc-x1` alone, it reads
+  that, warns, and names the `cp` command. With both it reads the first and says nothing.
 - `hooks.sh test` passes, with cases for `vc` and `vc-dev`.
 - `cargo xtask validate full` passes in dev and release, and `cargo xtask rehearse` passes with
   `vc-dev`.
@@ -78,10 +78,11 @@ The binary is `vc`, and its dev build is `vc-dev`. `vc-x1` is not kept as a seco
     `-V` says which it is.
   - Nothing updates it. The user deletes it, and `~/.config/vc-x1`, when the last project is done, a
     `## Waiting` entry that the closing files.
-- The user config is copied to `~/.config/vc` by the user, and `vc` does not read the old one.
+- The user config is copied to `~/.config/vc` by the user, and until then `vc` reads the old one.
   - The old `vc-x1` still reads the old one, so it is copied and not moved.
-  - To read both is the same kind of alias. A config that is silently not read is a fault too, so
-    `vc` warns.
+  - The plan was not to read it, as another kind of alias. wink's `init --local-remotes` then failed
+    for a setting that the old file has, and `code.md > vc-x1's config compatibility` says that an old
+    config is read with a warning (wink, 2026-12-28).
 - The completion fix is in this cycle. It was the `## Todo` entry **The completion script calls the
   name it was typed as**.
   - The rename changes the same names, and thread `m-19` asks for the fix.
@@ -180,10 +181,18 @@ and make the set `v0.3.5-0`.
 - The test that every command a doc names exists now fails on a `vc-x1` command too, in the
   agent-files, the README, and `CONTRIBUTING.md`.
 - `bash-allow.sh` skips the prompt for `vc` as it did for `vc-x1`, and not for `vc-dev`, as before.
-- Found, for the user to decide: `code.md > vc-x1's config compatibility` says that an old config is
-  read, with a warning. The rule is about keys, and the cycle moved the file and does not read it in
-  the old place. Either `vc` reads it there with a warning, or the rule says that it does not cover
-  the file's place.
+- Found: `code.md > vc-x1's config compatibility` says that an old config is read, with a warning,
+  and this cycle does not read the user config in its old place. The next rung does.
+
+##### fix: the user config in its old place is read
+
+With a user config in `~/.config/vc-x1` alone, `vc` warns and runs with none, so a setting that the
+user has is said to be missing. Read the old one, with the warning, until there is a new one.
+
+- The function that gives the path gives the file in use, so each command that reads, checks, or
+  prints the config, and each message that names it, has the same one. A message that named the new
+  path would have the user start a new file, and that hides the old one's settings.
+- The two files are never joined. A new one, once it is there, is the only one read.
 
 ##### feat: the command is named vc (closing)
 

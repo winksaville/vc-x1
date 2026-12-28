@@ -9,7 +9,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 2 (done) [feat: the user config is in ~/.config/vc](TODO.md#feat-the-user-config-is-in-configvc)
 - 3 (done) [fix: each name completes by its own binary](TODO.md#fix-each-name-completes-by-its-own-binary)
 - 4 (done) [docs: the help and the README say vc](TODO.md#docs-the-help-and-the-readme-say-vc)
-- 5 (current) [docs: the agent-files say vc](TODO.md#docs-the-agent-files-say-vc)
+- 5 (done) [docs: the agent-files say vc](TODO.md#docs-the-agent-files-say-vc)
+- 6 (current) [fix: the user config in its old place is read](TODO.md#fix-the-user-config-in-its-old-place-is-read)
 - [feat: the command is named vc (closing)](TODO.md#feat-the-command-is-named-vc-closing)
 
 ## The TOC

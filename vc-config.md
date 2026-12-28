@@ -569,7 +569,7 @@ table that `vc config check` reports as unknown may be listed here, with what to
 
 - 0.87.22
   - Moved the user config from `~/.config/vc-x1/config.toml` to `~/.config/vc/config.toml`. The old
-    file is not read. A run that finds it alone warns, and names the command that copies it.
+    file is still read when it is the only one, with a warning that names the command that copies it.
 - 0.87.7
   - Renamed `repos.work` to `repos.work-dir`, and `repos.agent` to `repos.agent-dir`, in both repos'
     configs. The values stay the same. The old names are still read, with a warning.

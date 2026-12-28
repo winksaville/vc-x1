@@ -686,8 +686,8 @@ From a version before 0.87.22, three things have the new name:
 
 - The command is `vc`. The old `vc-x1` stays in `~/.cargo/bin` as it was, and nothing updates it.
   Delete it when no project uses it.
-- The user config is `~/.config/vc/config.toml`. The old one is not read, and `vc` warns and names
-  the command that copies it.
+- The user config is `~/.config/vc/config.toml`. The old one is read when it is the only one,
+  and `vc` warns and names the command that copies it.
 - The completion script is asked for as `vc`, in the shell's startup file ([Shell
   completion](#shell-completion)).
 

@@ -202,16 +202,17 @@ fn cli_config_merge() {
 }
 
 /// A user config in `~/.config/vc-x1` alone, its place before 0.87.22,
-/// is warned of once and not read, and one in `~/.config/vc` is read
-/// with no warning.
+/// is read, with one warning, by `init`'s bare `--local-remotes` too,
+/// and once there is one in `~/.config/vc` that alone is read, with no
+/// warning.
 #[test]
 fn cli_config_in_the_old_place_is_warned_of() {
     let fx = CliFixture::new("config-old-place");
-    let write = |name: &str| {
+    let write = |name: &str, remotes: &str| {
         let dir = fx.home.join(".config").join(name);
         std::fs::create_dir_all(&dir).expect("mkdir user config dir");
-        std::fs::write(dir.join("config.toml"), "[default]\naccount = \"me\"\n")
-            .expect("write user config");
+        let text = format!("[default]\nlocal-remotes = \"~/{remotes}\"\n");
+        std::fs::write(dir.join("config.toml"), text).expect("write user config");
     };
     let merge = || {
         let out = run_ok(
@@ -224,14 +225,21 @@ fn cli_config_in_the_old_place_is_warned_of() {
             String::from_utf8_lossy(&out.stderr).into_owned(),
         )
     };
-    write("vc-x1");
+    write("vc-x1", "old-remotes");
     let (stdout, stderr) = merge();
-    assert!(!stdout.contains("\"me\""), "it is not read: {stdout}");
-    assert_eq!(stderr.matches("is not read").count(), 1, "{stderr}");
-    write("vc");
+    assert!(stdout.contains("~/old-remotes"), "it is read: {stdout}");
+    assert_eq!(stderr.matches("its old place").count(), 1, "{stderr}");
+    run_ok(
+        fx.cmd()
+            .current_dir(&fx.base)
+            .args(["init", "ws", "--local-remotes"]),
+    );
+    assert!(fx.home.join("old-remotes").join("ws.git").is_dir());
+    write("vc", "new-remotes");
     let (stdout, stderr) = merge();
-    assert!(stdout.contains("account = \"me\""), "{stdout}");
-    assert!(!stderr.contains("is not read"), "{stderr}");
+    assert!(stdout.contains("~/new-remotes"), "{stdout}");
+    assert!(!stdout.contains("old-remotes"), "not joined: {stdout}");
+    assert!(!stderr.contains("its old place"), "{stderr}");
 }
 
 /// `config check` against a clean single-repo workspace (a
