@@ -187,9 +187,10 @@ fn names_file(file_path: Option<&str>, rel: &Path) -> bool {
 ///
 /// Such a run is where a shell segment starts with the binary,
 /// after `&&`, `||`, `;`, `|`, or a newline and past any
-/// `NAME=value` assignments. The binary is `vc-x1` or `vc-x1-dev`
-/// by name, or by any path ending in one, since a cycle's own rungs
-/// run the dev build from `tmp/dev/bin`. A mention elsewhere, a
+/// `NAME=value` assignments. The binary is `vc` or `vc-dev` by name,
+/// or `vc-x1` or `vc-x1-dev`, its names before 0.87.22 that older
+/// transcripts hold, or any path ending in one, since a cycle's own
+/// rungs ran the dev build from `tmp/dev/bin`. A mention elsewhere, a
 /// heredoc's prose naming the command, is not a run, and the
 /// probes' writes include such heredocs.
 fn is_push_call(command: &str) -> bool {
@@ -220,7 +221,7 @@ fn is_push_call(command: &str) -> bool {
                 return false;
             };
             let name = binary.rsplit('/').next().unwrap_or(binary); // OK: rsplit yields at least one
-            (name == "vc-x1" || name == "vc-x1-dev")
+            ["vc", "vc-dev", "vc-x1", "vc-x1-dev"].contains(&name)
                 && VERBS.iter().any(|v| {
                     tail.trim_start()
                         .strip_prefix(v)

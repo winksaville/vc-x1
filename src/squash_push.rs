@@ -691,7 +691,7 @@ mod tests {
     /// no `-R` is the cwd.
     #[test]
     fn no_args_defaults() {
-        let args = parse(&["vc-x1", "squash-push", "-s", "a"]);
+        let args = parse(&["vc", "squash-push", "-s", "a"]);
         assert_eq!(args.bookmark, None);
         assert_eq!(args.repo, None);
         assert!(args.squash.value.is_none());
@@ -701,34 +701,24 @@ mod tests {
     /// Without `-s` the parse succeeds, the scope left to the default.
     #[test]
     fn without_scope_parses() {
-        assert_eq!(parse(&["vc-x1", "squash-push"]).scope, None);
-        assert_eq!(
-            parse(&["vc-x1", "squash-push", "-R", ".claude"]).scope,
-            None
-        );
+        assert_eq!(parse(&["vc", "squash-push"]).scope, None);
+        assert_eq!(parse(&["vc", "squash-push", "-R", ".claude"]).scope, None);
     }
 
     /// The bookmark is `--bookmark`, and a positional is an error.
     #[test]
     fn bookmark_flag_and_a_positional_is_an_error() {
-        let args = parse(&[
-            "vc-x1",
-            "squash-push",
-            "--bookmark",
-            "dev-0.14.0",
-            "-s",
-            "w",
-        ]);
+        let args = parse(&["vc", "squash-push", "--bookmark", "dev-0.14.0", "-s", "w"]);
         assert_eq!(args.bookmark.as_deref(), Some("dev-0.14.0"));
         assert_eq!(args.repo, None);
-        let err = parse_err(&["vc-x1", "squash-push", "dev-0.14.0", "-s", "w"]);
+        let err = parse_err(&["vc", "squash-push", "dev-0.14.0", "-s", "w"]);
         assert!(err.contains("unexpected argument"), "{err}");
     }
 
     #[test]
     fn all_opts() {
         let cli = Cli::try_parse_from([
-            "vc-x1",
+            "vc",
             "--log",
             "/tmp/test.log",
             "squash-push",
@@ -755,33 +745,33 @@ mod tests {
 
     #[test]
     fn long_repo_flag() {
-        let args = parse(&["vc-x1", "squash-push", "--repo", ".claude", "-s", "a"]);
+        let args = parse(&["vc", "squash-push", "--repo", ".claude", "-s", "a"]);
         assert_eq!(args.repo, Some(PathBuf::from(".claude")));
     }
 
     #[test]
     fn bare_squash() {
-        let args = parse(&["vc-x1", "squash-push", "--squash", "-s", "a"]);
+        let args = parse(&["vc", "squash-push", "--squash", "-s", "a"]);
         assert_eq!(args.squash.value, Some(squash_at()));
     }
 
     #[test]
     fn bad_squash() {
-        let err = parse_err(&["vc-x1", "squash-push", "--squash", "@", "-s", "a"]);
+        let err = parse_err(&["vc", "squash-push", "--squash", "@", "-s", "a"]);
         assert!(err.contains("expected SOURCE,TARGET"), "got: {err}");
     }
 
     #[test]
     fn gone_flags_rejected() {
         for flag in ["--detach", "--delay", "--exec", "--push"] {
-            let err = parse_err(&["vc-x1", "squash-push", flag, "-s", "a"]);
+            let err = parse_err(&["vc", "squash-push", flag, "-s", "a"]);
             assert!(err.contains(flag), "flag {flag}: {err}");
         }
     }
 
     #[test]
     fn unknown_opt() {
-        let err = parse_err(&["vc-x1", "squash-push", "--bogus", "-s", "a"]);
+        let err = parse_err(&["vc", "squash-push", "--bogus", "-s", "a"]);
         assert!(err.contains("--bogus"));
     }
 
@@ -822,7 +812,7 @@ mod tests {
         use crate::test_helpers::Fixture;
 
         let fx = Fixture::new("sp-scope");
-        let mut args = parse(&["vc-x1", "squash-push", "-s", "b"]);
+        let mut args = parse(&["vc", "squash-push", "-s", "b"]);
         args.repo = Some(fx.work.clone());
         let repos: Vec<PathBuf> = params_for_args(&args)
             .expect("params")
@@ -967,7 +957,7 @@ mod tests {
         }
         std::fs::write(fx.work.join("tail.txt"), "an edit\n").expect("write");
         let main_before = cid(&fx.work, "main");
-        let mut args = parse(&["vc-x1", "squash-push", "-s", "b"]);
+        let mut args = parse(&["vc", "squash-push", "-s", "b"]);
         args.repo = Some(fx.work.clone());
         let err = params_for_args(&args).expect_err("no bookmark at @-");
         for part in [
@@ -1015,7 +1005,7 @@ mod tests {
         std::fs::write(fx.bot.join("journal.txt"), "data\n").expect("write");
         jj_ok(&fx.bot, &["commit", "-m", "main has not reached this"]);
         std::fs::write(fx.work.join("tail.txt"), "an edit\n").expect("write");
-        let mut args = parse(&["vc-x1", "squash-push", "-s", "b", "--yes"]);
+        let mut args = parse(&["vc", "squash-push", "-s", "b", "--yes"]);
         args.repo = Some(fx.work.clone());
         let err = params_for_args(&args).expect_err("the agent main is behind");
         assert!(
@@ -1153,10 +1143,10 @@ mod tests {
         assert!(!resolve_yes(false, false, Some(false), true));
         assert!(resolve_yes(false, false, None, true));
         assert!(!resolve_yes(false, false, None, false));
-        assert!(Cli::try_parse_from(["vc-x1", "squash-push", "-y", "--ask", "-s", "a"]).is_err());
-        let a = parse(&["vc-x1", "squash-push", "--yes", "-s", "a"]);
+        assert!(Cli::try_parse_from(["vc", "squash-push", "-y", "--ask", "-s", "a"]).is_err());
+        let a = parse(&["vc", "squash-push", "--yes", "-s", "a"]);
         assert!(a.yes && !a.ask);
-        let a = parse(&["vc-x1", "squash-push", "--ask", "-s", "a"]);
+        let a = parse(&["vc", "squash-push", "--ask", "-s", "a"]);
         assert!(a.ask && !a.yes);
     }
 
@@ -1175,7 +1165,7 @@ mod tests {
         use crate::test_helpers::Fixture;
 
         let fx = Fixture::new("sp-default-yes");
-        let args = parse(&["vc-x1", "squash-push", "-s", "a"]);
+        let args = parse(&["vc", "squash-push", "-s", "a"]);
         let params = params_for(&args, fx.bot.canonicalize().expect("canonical")).expect("params");
         assert!(params.yes, "a bare run does not prompt");
     }
@@ -1214,7 +1204,7 @@ mod tests {
         land_locally(&fx);
         std::fs::write(fx.bot.join("tail.txt"), "session tail\n").expect("write");
         let main_before = cid(&fx.bot, "main");
-        let mut args = parse(&["vc-x1", "squash-push", "-s", "a", "--dry-run"]);
+        let mut args = parse(&["vc", "squash-push", "-s", "a", "--dry-run"]);
         args.repo = Some(fx.work.clone());
         assert!(args.dry_run.value);
         let all = params_for_args(&args).expect("params");

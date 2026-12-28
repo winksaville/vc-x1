@@ -504,10 +504,10 @@ mod tests {
     /// the reason: a plain repo has nothing to check against.
     #[test]
     fn scope_is_optional_and_por_is_refused() {
-        let a = parse(&["vc-x1", "check", "desc"]).expect("-s is optional");
+        let a = parse(&["vc", "check", "desc"]).expect("-s is optional");
         assert!(a.scope.is_none());
         let fx = FixturePor::new("vdesc-por-refused");
-        let mut a = parse(&["vc-x1", "check", "desc", "-s", "p"]).expect("parses");
+        let mut a = parse(&["vc", "check", "desc", "-s", "p"]).expect("parses");
         a.repo = Some(fx.work.clone());
         let err = CheckDescParams::try_from(&a).unwrap_err();
         assert!(err.starts_with("-s p:"), "{err}");
@@ -520,7 +520,7 @@ mod tests {
     fn the_scan_starts_at_the_newest_commit() {
         let fx = Fixture::new("vdesc-range");
         let range = |args: &[&str]| {
-            let mut a = parse(&[&["vc-x1", "check", "desc"], args].concat()).expect("parses");
+            let mut a = parse(&[&["vc", "check", "desc"], args].concat()).expect("parses");
             a.repo = Some(fx.work.clone());
             let p = CheckDescParams::try_from(&a).expect("params");
             (p.revision, p.limit)
@@ -538,7 +538,7 @@ mod tests {
     fn both_sides_are_labeled_and_a_fresh_workspace_passes() {
         let fx = Fixture::new("vdesc-both");
         let ctx = Context::load().expect("load user config");
-        let mut a = parse(&["vc-x1", "check", "desc", "-r", "@-", "-s", "b"]).expect("parses");
+        let mut a = parse(&["vc", "check", "desc", "-r", "@-", "-s", "b"]).expect("parses");
         a.repo = Some(fx.bot.clone());
         let params = CheckDescParams::try_from(&a).expect("params");
         let labels: Vec<&str> = params.repos.iter().map(|(l, _)| l.as_str()).collect();
@@ -669,7 +669,7 @@ mod tests {
         let ctx = Context::load().expect("load user config");
         let work_at = chid(&fx.work, "@-");
         let parse_params = |scope: &str, repo: &Path| {
-            let mut a = parse(&["vc-x1", "check", "desc", "-r", "@", "-s", scope]).expect("parses");
+            let mut a = parse(&["vc", "check", "desc", "-r", "@", "-s", scope]).expect("parses");
             a.repo = Some(repo.to_path_buf());
             CheckDescParams::try_from(&a).expect("params")
         };
@@ -697,7 +697,7 @@ mod tests {
         let fx = Fixture::new("vdesc-older-id");
         let ctx = Context::load().expect("load user config");
         let parse_params = |scope: &str, repo: &Path| {
-            let mut a = parse(&["vc-x1", "check", "desc", "-r", "@", "-s", scope]).expect("parses");
+            let mut a = parse(&["vc", "check", "desc", "-r", "@", "-s", scope]).expect("parses");
             a.repo = Some(repo.to_path_buf());
             CheckDescParams::try_from(&a).expect("params")
         };
@@ -729,7 +729,7 @@ mod tests {
     fn a_url_form_trailer_is_valid_when_it_names_the_repo_and_its_id_resolves() {
         let fx = Fixture::new("vdesc-url");
         let ctx = Context::load().expect("load user config");
-        let mut a = parse(&["vc-x1", "check", "desc", "-r", "@", "-s", "w"]).expect("parses");
+        let mut a = parse(&["vc", "check", "desc", "-r", "@", "-s", "w"]).expect("parses");
         a.repo = Some(fx.work.clone());
         let params = CheckDescParams::try_from(&a).expect("params");
         let url = "https://example.com/o/r.agent-session";
@@ -765,7 +765,7 @@ mod tests {
     fn the_path_form_names_the_directory() {
         let fx = Fixture::new("vdesc-path");
         let ctx = Context::load().expect("load user config");
-        let mut a = parse(&["vc-x1", "check", "desc", "-r", "@", "-s", "w"]).expect("parses");
+        let mut a = parse(&["vc", "check", "desc", "-r", "@", "-s", "w"]).expect("parses");
         a.repo = Some(fx.work.clone());
         let params = CheckDescParams::try_from(&a).expect("params");
         let dir = fx

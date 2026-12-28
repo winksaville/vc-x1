@@ -141,7 +141,7 @@ mod tests {
 
     #[test]
     fn defaults() {
-        let args = parse(&["vc-x1", "list"]);
+        let args = parse(&["vc", "list"]);
         assert_eq!(args.common.revision, None);
         assert_eq!(args.common.repo, None);
         assert_eq!(args.common.scope, None);
@@ -151,32 +151,32 @@ mod tests {
 
     #[test]
     fn with_revision() {
-        let args = parse(&["vc-x1", "list", "-r", "@-"]);
+        let args = parse(&["vc", "list", "-r", "@-"]);
         assert_eq!(args.common.revision.as_deref(), Some("@-"));
     }
 
     #[test]
     fn with_repo() {
-        let args = parse(&["vc-x1", "list", "-R", "/some/path"]);
+        let args = parse(&["vc", "list", "-R", "/some/path"]);
         assert_eq!(args.common.repo, Some(PathBuf::from("/some/path")));
     }
 
     #[test]
     fn with_scope_bot() {
         use crate::options_flags::scope::{Scope, Side};
-        let args = parse(&["vc-x1", "list", "-s", "agent"]);
+        let args = parse(&["vc", "list", "-s", "agent"]);
         assert_eq!(args.common.scope, Some(Scope(vec![Side::Bot])));
     }
 
     #[test]
     fn with_limit() {
-        let args = parse(&["vc-x1", "list", "-n", "5"]);
+        let args = parse(&["vc", "list", "-n", "5"]);
         assert_eq!(args.common.limit, Some(5));
     }
 
     #[test]
     fn all_opts() {
-        let args = parse(&["vc-x1", "list", "-r", "all()", "-R", ".claude", "-n", "10"]);
+        let args = parse(&["vc", "list", "-r", "all()", "-R", ".claude", "-n", "10"]);
         assert_eq!(args.common.revision.as_deref(), Some("all()"));
         assert_eq!(args.common.repo, Some(PathBuf::from(".claude")));
         assert_eq!(args.common.limit, Some(10));
@@ -185,7 +185,7 @@ mod tests {
     /// The old positionals are clap errors.
     #[test]
     fn positionals_are_errors() {
-        assert!(Cli::try_parse_from(["vc-x1", "list", "main..@", "5"]).is_err());
+        assert!(Cli::try_parse_from(["vc", "list", "main..@", "5"]).is_err());
     }
 
     /// The names start where their columns do.
@@ -203,7 +203,7 @@ mod tests {
 
     #[test]
     fn custom_width() {
-        let args = parse(&["vc-x1", "list", "-w", "30"]);
+        let args = parse(&["vc", "list", "-w", "30"]);
         assert_eq!(args.width, 30);
     }
 
@@ -213,7 +213,7 @@ mod tests {
         // and copies `width` straight over from the clap default.
         use super::ListParams;
         use crate::common::OCHID_WIDTH;
-        let args = parse(&["vc-x1", "list"]);
+        let args = parse(&["vc", "list"]);
         let params = ListParams::try_from(&args).unwrap();
         assert_eq!(params.common.repos, vec![PathBuf::from(".")]);
         assert_eq!(params.common.revset, "::@");
@@ -223,7 +223,7 @@ mod tests {
     #[test]
     fn params_from_args_with_width() {
         use super::ListParams;
-        let args = parse(&["vc-x1", "list", "-w", "30"]);
+        let args = parse(&["vc", "list", "-w", "30"]);
         let params = ListParams::try_from(&args).unwrap();
         assert_eq!(params.width, 30);
     }

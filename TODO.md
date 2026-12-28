@@ -34,32 +34,31 @@ start to use it, since each new user makes a rename more expensive.
 
 - The help, the README, the scripts, the agent-files, and the hooks all tell the user to type
   `vc-x1`.
-- Other projects' agent-files and scripts run `vc-x1`, so the old name cannot stop working at once.
+- Other projects' agent-files and scripts run `vc-x1`, so each one has to be updated.
 - The completion scripts of two installed names define one function, so the last one sourced answers
-  for both. A second name for each build makes that worse.
+  for both.
 
 #### Solution
 
-The binary is `vc`, and its dev build is `vc-dev`. `vc-x1` and `vc-x1-dev` still run them, as links.
+The binary is `vc`, and its dev build is `vc-dev`. `vc-x1` is not kept as a second name.
 
 - The project keeps its name. The repo, the package, `.vc-config.md`, and the `VC_X1_*` variables do
   not change.
-- The user config is `~/.config/vc/config.toml`. The one in `~/.config/vc-x1` is read when that file
-  is not there.
-- `cargo xtask install` makes the old name a link to the binary that it installs.
+- The user config is `~/.config/vc/config.toml`. The one in `~/.config/vc-x1` is not read, and `vc`
+  says so when it is the only one.
 - Each name completes by its own binary.
 - The help, the README, the scripts, and the agent-files give `vc` in each command.
 
 #### Acceptance check
 
-- `cargo xtask install` makes `vc-dev`, and `vc-x1-dev` runs the same build. In a scratch directory,
-  `install --release --dir` makes `vc` and `vc-x1`. Each one's `-V` prints the name that was typed.
-- In one bash that sources the completion of `vc`, `vc-dev`, and `vc-x1`, `complete -p` names three
-  functions, and each asks its own binary.
+- `cargo xtask install` makes `vc-dev`, and in a scratch directory `install --release --dir` makes
+  `vc`. Neither makes a `vc-x1`. Each one's `-V` prints its name.
+- In one bash that sources the completion of `vc` and `vc-dev`, `complete -p` names two functions,
+  and each asks its own binary.
 - No line of the help, the README, `CONTRIBUTING.md`, the scripts, or the agent-files gives a
   command that starts with `vc-x1`, except where the text is about the old name.
-- `vc` reads the user config from `~/.config/vc`, from `~/.config/vc-x1` when it is only there, and
-  from the first when it is in both. `config check` says to move an old one.
+- `vc` reads the user config from `~/.config/vc`. With a file in `~/.config/vc-x1` alone, it warns
+  and names the `cp` command, and with both it says nothing.
 - `hooks.sh test` passes, with cases for `vc` and `vc-dev`.
 - `cargo xtask validate full` passes in dev and release, and `cargo xtask rehearse` passes with
   `vc-dev`.
@@ -69,35 +68,39 @@ The binary is `vc`, and its dev build is `vc-dev`. `vc-x1` and `vc-x1-dev` still
 - The command changes and the project does not.
   - A new repo name breaks every `orepo:` link and every member's config, and nobody types it.
   - In prose, "vc-x1" is still the project. In a command it is `vc`.
-- The old name is a link and not a second binary.
-  - One file cannot be of two versions, and the binary already prints the name that it was run as.
-  - `cargo install --path .` makes no link. The README gives the `ln -s` for it.
-- The links are a setting of xtask, `install-aliases`, since `xtask/` is the same in every project.
-- Every project of the family is to use the new name (wink, 2026-12-28), so the link is for the time
-  until each one does.
-  - Most of a project's mentions of `vc-x1` are in its agent-files, so to adopt the next set
-    corrects them. Its own files are its agent's to correct.
-  - The old name prints no warning. Other projects' sessions run it all day, and a line at each run
-    is noise.
-  - The closing files a `## Waiting` entry that removes the links and the old config path. It waits
-    on each project's files naming no `vc-x1` command.
-- The user config moves to `~/.config/vc` (wink, 2026-12-28), and `vc` does not move it.
-  - An older `vc-x1` reads only the old path. So the user moves it after the release is installed.
-  - `config check` names the `mv` command, and an ordinary run says nothing.
+- There is no alias (wink, 2026-12-28).
+  - Before 1.0 nothing promises that a command stays as it was. An alias would let a user think that
+    it did, and a name that fails tells them.
+  - wink or the agent updates each project of the family by hand, so none is left on the old name.
+  - An alias is added only if one is found to be necessary.
+- The `vc-x1` that is installed, 0.87.21, stays until each project is updated.
+  - A project that is not updated then runs the version that its agent-files were written for, and
+    `-V` says which it is.
+  - Nothing updates it. The user deletes it, and `~/.config/vc-x1`, when the last project is done, a
+    `## Waiting` entry that the closing files.
+- The user config is copied to `~/.config/vc` by the user, and `vc` does not read the old one.
+  - The old `vc-x1` still reads the old one, so it is copied and not moved.
+  - To read both is the same kind of alias. A config that is silently not read is a fault too, so
+    `vc` warns.
 - The completion fix is in this cycle. It was the `## Todo` entry **The completion script calls the
   name it was typed as**.
-  - The rename makes four names of two, and thread `m-19` asks for the fix.
+  - The rename changes the same names, and thread `m-19` asks for the fix.
   - The command that installs the completion, the other half of `m-19`, is **feat: a command
     installs the shell completion** in `## Todo`.
-- What comes after this cycle is the first three entries of `## Todo` (wink, 2026-12-28): a command
-  that updates a project, one that installs the completion, and the proposal of `v0.3.5`.
+- What comes after this cycle is the first entries of `## Todo`, through the proposal of `v0.3.5`
+  (wink, 2026-12-28).
 - The agent-files become `v0.3.5-0`, by the rung that changes them.
   - It is the first draft of what follows `v0.3.4`, and the cycle is not a proposal.
   - The set then needs `vc` 0.87.22, the first version that has the name.
-- The hooks take both names, since a project may run either one.
+- The hooks take both names, since they serve every project on the machine, updated or not.
   - The user runs `hooks.sh install` after that rung. Until then the guard does not see `vc`.
 - `notes/` and the entries of `## Todo` keep `vc-x1` in their commands.
-  - The link makes them work, and an entry is corrected when its cycle starts.
+  - An entry is corrected when its cycle starts.
+- The agent completes the work rungs without a review of each one, by the user's permission (wink,
+  2026-12-28).
+  - The permission covers each rung from **feat: the binary is vc** through **docs: the agent-files
+    say vc**, its commit and its draft push.
+  - It does not cover the closing or the Land.
 - On crates.io the name `vc` belongs to another program, a Git in Rust at 0.0.1. That matters only
   if we publish there.
 
@@ -110,22 +113,25 @@ The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > 
 The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
 Todo entry moved into this block.
 
-##### feat: xtask install links a binary's other names
+##### feat: the binary is vc
 
-`cargo xtask install` places a binary under one name. Add the setting `install-aliases`, the other
-names of a binary for each profile, and make each one a link beside the copy.
+The package makes a binary of its own name. Name the binary `vc`, and correct the code and the tests
+that take the binary's name from the package. `lookup` finds a commit made by the old names too,
+since older transcripts hold them.
 
-##### feat: the binary is vc, and vc-x1 links to it
-
-The package makes a binary of its own name. Name the binary `vc`, set the links to `vc-x1` and
-`vc-x1-dev`, and correct the code and the tests that take the binary's name from the package.
-`lookup` finds a commit made by any of the four names.
+- `Cargo.toml` names the binary, `[[bin]]`, and `default-run` is `vc`. xtask reads that, so its
+  build, validate, and install needed no change.
+- Hints already print the name that the program was run as, so only the tests that expect one
+  changed. Two of them check that a message does not hold a command. They would have passed whatever
+  the message said, so they needed the new name as much as the others.
+- The help, the docs, and the scripts' examples still say `vc-x1`. The scripts that run the examples
+  answer to both names until those rungs.
+- `vc-x1-dev` of the opening is left in `~/.cargo/bin`, and nothing updates it.
 
 ##### feat: the user config is in ~/.config/vc
 
 The user config is in `~/.config/vc-x1`, a name that the command no longer has. Read it from
-`~/.config/vc`, or from the old directory when it is only there, with `config check` saying to move
-it.
+`~/.config/vc`, and warn when only the old one is there.
 
 ##### fix: each name completes by its own binary
 
@@ -142,7 +148,7 @@ function for the name it was run as, and ask the command that was typed.
 ##### docs: the help and the README say vc
 
 The help, the README, `CONTRIBUTING.md`, the config's documents, and the scripts give `vc-x1` in
-each command. Give `vc`, and say once that `vc-x1` still works.
+each command. Give `vc`, and say once that it was `vc-x1`.
 
 ##### docs: the agent-files say vc
 
@@ -215,6 +221,111 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
+### fix: every ochid trailer is read and repaired
+
+A work commit that names two agent-repo commits has two `ochid:` trailers. Several commands read the
+last one alone, and one of them can lose a link. This was read from the code, so reproduce each one
+first.
+
+- Can lose data: `fix-desc --no-dry-run` checks the last `ochid:` line of a commit and rewrites
+  every one to the same id.
+- `check desc` checks the last trailer, so a first one that names nothing passes.
+- The columns of `list` and `show` print the last trailer alone.
+- `fix-desc` repairs an `ochid: lost`, which `check desc` accepts.
+- `check desc --other-repo` with `-s b` checks both repos against that one path.
+- Each trailer is checked and repaired as its own, and a commit is reported once with everything
+  found.
+- `lookup`'s search for a partner reads all of them already, and so does the guard of `squash-push`.
+- It overlaps [vc-x1 push: record uncovered work commits (N:1
+  work<->agent)](#vc-x1-push-record-uncovered-work-commits-n1-work-agent).
+- It joins two entries, **validate-desc and fix-desc read every ochid trailer** and a part of **fix:
+  what comparing the help with the code found**.
+
+### feat: the user config says where an agent-repo is
+
+An agent-repo may be anywhere, by the rules, but some commands need it to be inside the work-repo.
+And the only place to write where it is, `.vc-config.md`, is committed, so one person's path would
+go to every clone (wink, 2026-12-28).
+
+- The user config has a base directory for agent-repos. `init` and `clone` make a new one at
+  `<base>/<project>`. With no base, it is inside the work-repo, as now.
+- The base is read only to make a workspace, never to find one. If it were, a changed base would
+  lose every workspace that is already made.
+- The user config also has a line for each workspace whose agent-repo is elsewhere, its work-repo
+  and its agent-repo. A command reads that line first, and then `.vc-config.md`. From the agent-repo
+  it reads the same line the other way.
+- The names of the keys are open. `default.agent-base` and a table `[agent-dirs]` are a first idea.
+  `~` is taken as the home directory.
+- `vc` then writes to the user config, and keeps its comments and layout. `repo rename`,
+  `repo move`, and `repo delete` correct the line.
+- A work-repo moved by `mv` leaves a line with the old path. `vc` says so and names the fix. It does
+  not take the workspace for a plain repo.
+- The commands that fail today:
+  - `symlink`, and `clone` through it, keep the last part of `repos.agent-dir` alone. With the
+    agent-repo beside the work-repo, `symlink` makes an empty directory and links to it. First.
+  - `clone --name` leaves the agent-repo's config with the old name of the work-repo.
+  - `check agent` and `symlink` fall back to `.claude`.
+  - The `.gitignore` that `init` writes is not yet read for this.
+- By hand on 2026-12-12, `check config`, `sync`, `rung commit`, `show`, and `cycle land --push`
+  worked with the agent-repo beside the work-repo.
+- The cycle adds a fixture with the agent-repo outside, and runs each command from both repos.
+- It follows **feat: the command is named vc**, which moves the user config to `~/.config/vc`.
+- It was **Every command finds the repos from the configs, and none assumes nesting**, whose detail
+  is in `TODO.md` at commit `4e59832ad490`.
+
+### feat: repo move takes the agent-repo
+
+`repo move` moves a whole workspace, and refuses one whose agent-repo is outside the work-repo. Let
+it move the agent-repo alone, so that an existing workspace can change its layout (wink,
+2026-12-28).
+
+- `vc repo move .agent-session ~/data/agent-sessions/vc-x1` moves the agent side, since its
+  directory is named, as `repo rename` does now.
+- For the agent side the destination is the whole new path, and one that exists is refused. For a
+  workspace it stays the directory to move into.
+- A valid place is not inside another repo. Inside the work-repo it must be ignored.
+- It corrects the line in the user config, the agent-repo's `origin` when that is a relative path,
+  and the Claude Code symlink.
+- A workspace whose agent-repo is outside can be moved too.
+- Another filesystem is refused, as now. A copy, a check, and a delete is a later step, if it is
+  wanted.
+- It is to refuse while a session writes there. **feat: rename refuses while a session writes the
+  workspace** has the experiment to do first.
+- The test is this repo: the user moves its `.agent-session` with no session open, and we work that
+  way. On 2026-12-28 it was 4.2 GB on the filesystem of `/home/wink/data`, and `~` is on another
+  that had 28 GB free. So a place under `~/data` is the one to use.
+
+### feat: clone and init take a path for each repo
+
+`clone` makes the work-repo in the current directory, and `--name` is a name alone.
+`init --agent-dir` takes one name inside the project. Let the user say where each repo goes (wink,
+2026-12-28).
+
+- `vc clone <FROM> [DIR]`, as `git clone` has it. Open: if `--name` stays.
+- `--agent-dir <PATH>` on both takes a path or a name, and wins over the base directory of the user
+  config.
+- `init` takes the work-repo's path as its target already. A URL as the target has only `--name`.
+- Two clones of one project get the same place from the base. The second is refused, and told to use
+  `--agent-dir`.
+
+### feat: the version of vc that a set needs is in a file
+
+Nothing enforces the lowest `vc` that a set of agent-files needs. It is a sentence in `AGENTS.md`
+that an agent compares by hand, and `repo update` has to read it (wink, 2026-12-21).
+
+- A file holds the agent-files version, in place of the empty file `agent-files-vX.Y.Z`. We think
+  `agent-data/agent-files.toml`. It also holds the lowest `vc` that the set needs.
+  - The log of that one path is then the history of the sets this workspace has used.
+  - This reverses the choice of 2026-09-01, a version read from a listing. A file name cannot hold
+    the minimum too. `agent-data/versioning.md` and `agent-data/rationale.md` change with it.
+- `vc` reads the minimum, and its message names the version needed and the one running. We think it
+  warns on a command that reads and refuses one that writes. A `vc` from before the check says
+  nothing.
+- `vc` still reads the version of a set that has the empty file, since `repo update` starts from
+  one.
+- Open: `vc list` takes a revset and no path, and the history of a file needs one.
+- The other half of this entry is **feat: a config says which vc it was written for**.
+
 ### feat: repo update takes a project's set from a path or a URL
 
 To give a project the family's current files takes a page of steps, the README's **Updating other
@@ -230,12 +341,13 @@ the name `vc`. `vc repo update <FROM-PATH|FROM-URL>` does the steps that a progr
   plan.
 - A URL is fetched to a temporary directory, at its `main`, or at the revision that `--rev` names.
   It prints the commit that it used, since these files become the agent's rules.
+- It works with the agent-repo inside the work-repo and outside it.
 - Open: a project that has changed its own agent-files. We think it stops and shows the differences,
   and `--force` replaces them. To know a change from an old version, it needs the set that the
   project started from.
 - Open: what it does for a project that is far behind, as iiac-perf at `v0.2.9` is.
-- See **feat: agent-files names the copy a project follows** and **feat: the versions a workspace
-  needs are in a file**, which are near to it.
+- See **feat: agent-files names the copy a project follows** and **feat: the version of vc that a
+  set needs is in a file**, which are near to it.
 
 ### feat: a command installs the shell completion
 
@@ -260,60 +372,34 @@ A user has to add a line to a startup file to get completion, and wink wants no 
   by its own binary. `scripts` then drops its `sed` and vc-x1's lines from `bashrc`. The push of the
   reply is the user's to approve.
 
+### fix: --yes answers a prompt, and --force gets past a refusal
+
+Some commands use `--yes` to get past a refusal, and some refusals do not say which flag gets past
+them. Make every command follow the rule in `agent-data/code.md > vc-x1's command shape`.
+
+- First, an inventory: find every `--yes`, every `--force`, and every refusal in `src/`. Sort them
+  into a flag that answers a y/n question, a flag that gets past a refusal, and a refusal whose
+  message names no flag.
+- Then fix each one that breaks the rule. Known today: `cycle close --squash` uses `--yes` to get
+  past a refusal.
+- `AGENTS.md` describes that case as it is today, so its wording changes with the command. This
+  cycle comes before the proposal of `v0.3.5`, so the set has that change.
+- `cycle close --push` asks before a forced push and names `--yes`, and `cycle close` refuses
+  `--yes` with no `--squash`.
+- `squash-push -s b` asks about a forced push of the agent-repo after it has pushed the work-repo.
+- **feat: a forced push is asked for by --force, and a protected bookmark refuses it** is a separate
+  entry, later still.
+
 ### chore(agent-files): propose v0.3.5
 
 The set after `v0.3.4` gives the command its name, `vc`, and no other project has it. Finish the set
 as `v0.3.5` and propose it to the family.
 
-- It follows the two entries above, so that a project adopts it by `vc repo update`.
+- It follows the entries above, so that a project adopts it by `vc repo update`.
 - The drafts start at `v0.3.5-0`, by **feat: the command is named vc**.
 - A member tries the set before it is proposed. The guides in the README are run against it first.
-- Each project that adopts it stops using the name `vc-x1`, and the links and the old config path go
-  when the last one has.
-
-### fix: what comparing the help with the code found
-
-The help of every command was compared with its code by **docs: the README lists every command**. In
-some places the code looks wrong and not the help. The help says what the code does today, so each
-fix here changes the help too. All but the one of the plain repo were found by reading the code, so
-reproduce each one first.
-
-- Can lose data: `fix-desc --no-dry-run` checks the last `ochid:` line of a commit and rewrites every
-  one to the same id. **validate-desc and fix-desc read every ochid trailer** has the fix. `fix-desc`
-  also repairs an `ochid: lost`, which `check desc` accepts.
-- `symlink` and `clone` keep the last part of `repos.agent-dir` alone. With an agent-repo beside the
-  work-repo, `symlink` makes an empty directory and links to it. **Every command finds the repos from
-  the configs, and none assumes nesting** has the fix.
-- `cycle close --push` asks before a forced push and names `--yes`, and `cycle close` refuses `--yes`
-  with no `--squash`.
-- `squash-push -s b` asks about a forced push of the agent-repo after it has pushed the work-repo.
-- `cycle push` after a Land finds the cycle's bookmarks on `origin` by the cycle's title. Ones with
-  another name stay there, and nothing says so.
-- `cycle land --skip remote`, run again to finish a Land, keeps the local bookmark.
-- In a plain repo `rung commit` with no cycle in progress moves no bookmark, so a second commit is
-  above the bookmark that the first one made. In a dual workspace the bookmark follows.
-- `config check` cannot report a key set twice in the user config, since loading that config stops
-  every command first.
-- `sync --quiet` with no `-s` still prints the scope that it chose.
-- `sync --dry-run --force` says "nothing to do" for a bookmark that an earlier fetch left diverged,
-  and `sync --force` rebases it.
-- A bare `push` offers the bookmark of a cycle whose plan is not committed, and then refuses it.
-- `check desc --other-repo` with `-s b` checks both repos against that one path.
-- Messages still say "bot repo", and `check agent` and `symlink` fall back to `.claude`.
-
-### fix: no warning names a config that is gone
-
-`vc-x1 repo delete` of a workspace whose `.vc-config.md` has old key names deletes the workspace,
-and then warns of the old names and says to "change them in the file". The file is gone (wink,
-2026-12-22).
-
-- The cause: `config_renames::report` prints the warnings once, when the run ends, and does not
-  check that each file is still there.
-- The fix: `report` skips a file that does not exist, with a test.
-- `repo rename` might have a similar problem. When it moves the workspace's directory, we think the
-  warning names the old path. That is from reading the code and was not run, so try it first. To
-  skip the file loses nothing there, since the next command in the renamed workspace warns with the
-  new path.
+- Each project that adopts it stops using `vc-x1`. When the last one has, the old binary and
+  `~/.config/vc-x1` are deleted.
 
 ### feat: show prints a commit and its partner
 
@@ -325,6 +411,39 @@ error in the one that does not have it, and `@-` prints two commits that may not
   workspace, `-s p` in a plain repo. An id of the agent-repo leads to its work commit.
 - `@` prints both working copies, which have no `ochid:` yet.
 - A commit with no partner, or with several, is printed with a line that says so, and is no error.
+
+### fix: small faults in messages and pushes
+
+The help of every command was compared with its code by **docs: the README lists every command**. In
+some places the code looks wrong and not the help. The help says what the code does today, so each
+fix here changes the help too. All but the one of the plain repo were found by reading the code, so
+reproduce each one first.
+
+- `cycle push` after a Land finds the cycle's bookmarks on `origin` by the cycle's title. Ones with
+  another name stay there, and nothing says so.
+- `cycle land --skip remote`, run again to finish a Land, keeps the local bookmark.
+- In a plain repo `rung commit` with no cycle in progress moves no bookmark, so a second commit is
+  above the bookmark that the first one made. In a dual workspace the bookmark follows.
+- `config check` cannot report a key set twice in the user config, since loading that config stops
+  every command first.
+- `sync --quiet` with no `-s` still prints the scope that it chose.
+- `sync --dry-run --force` says "nothing to do" for a bookmark that an earlier fetch left diverged,
+  and `sync --force` rebases it.
+- A bare `push` offers the bookmark of a cycle whose plan is not committed, and then refuses it.
+- `clone`, `push`, and `fix-desc` still say "bot repo". **The code says agent where it still says
+  bot** has the list.
+
+Two more, each found in use:
+
+- A warning names a config that is gone. `repo delete` of a workspace whose `.vc-config.md` has old
+  key names deletes it, and then says to "change them in the file" (wink, 2026-12-22).
+  - `config_renames::report` prints the warnings when the run ends, and does not check that each
+    file is still there. It is to skip one that is not, with a test.
+  - `repo rename` might name the old path in the same way. That is from reading the code, so try it
+    first.
+- `sync -s b` that leaves a work-repo with local work alone then says "1 repo is up to date, nothing
+  to sync", which is the agent-repo alone (`m-16-0`, finding 3). Its summary is to name each repo,
+  and say that the other was left as it is.
 
 ### refactor: vc-x1 is built of library packages, md_fence first
 
@@ -358,19 +477,6 @@ versions cannot share a workspace. Put the config's version in the file's name,
 - The detail is in `TODO.md` at commit `4e59832ad490`, in **feat: config is a program of its own,
   and a config's version is in its name**.
 
-### Every command finds the repos from the configs, and none assumes nesting
-
-Some commands still assume that the agent-repo is inside the work-repo, or that it is named
-`.claude`. The lookup itself already finds both roots from the configs.
-
-- First: `symlink`, and `clone` through it, link to a directory that does not exist when the
-  agent-repo is beside the work-repo.
-- Also to fix: `clone --name`, `init --agent-dir`, the fallbacks to a literal `.claude`, and the
-  generated `.gitignore`.
-- The cycle adds a fixture with the agent-repo beside the work-repo, and runs each command from
-  both roots.
-- The detail is in `TODO.md` at commit `4e59832ad490`.
-
 ### feat: vc-x1 new REV puts the working copy on a commit
 
 vc-x1 has no command that puts an empty working copy on a commit. So setting work aside takes a
@@ -395,27 +501,18 @@ matters only when the cycle lands.
   `v0.3.5`.
 - The detail is in `TODO.md` at commit `4e59832ad490`.
 
-### feat: the versions a workspace needs are in a file
+### feat: a config says which vc it was written for
 
-Nothing enforces the lowest `vc-x1` a workspace needs. It is a sentence in `AGENTS.md` that an agent
-compares by hand, and the config does not say which `vc-x1` it was written for (wink, 2026-12-21).
+The config does not say which `vc` it was written for (wink, 2026-12-21). It records that, and may
+have a minimum of its own.
 
-- A file holds the agent-files version, in place of the empty file `agent-files-vX.Y.Z`. We think
-  `agent-data/agent-files.toml`. It also holds the lowest `vc-x1` that the set needs.
-  - The log of that one path is then the history of the sets this workspace has used.
-  - This reverses the choice of 2026-09-01, a version read from a listing. A file name cannot hold
-    the minimum too. `agent-data/versioning.md` and `agent-data/rationale.md` change with it.
-- The config records the `vc-x1` it was written for, and may have a minimum of its own. The value
-  changes when the user updates it and never on a run, which would leave an edit in `@`.
-- `vc-x1` reads both minimums, and its message names the version needed and the one running. We think
-  it warns on a command that reads and refuses one that writes. A `vc-x1` from before the check
-  says nothing.
+- The value changes when the user updates it and never on a run, which would leave an edit in `@`.
+- The message names the version needed and the one running, as for the set's minimum in **feat: the
+  version of vc that a set needs is in a file**.
 - Open: `.vc-config.md` changes for other reasons, so its log is not a list of versions alone. A
   clean list needs a small file of its own.
-- Open: `vc-x1 list` takes a revset and no path, and the history of a file needs one.
-- Design it with the entry above. That one lets an old `vc-x1` work beside a newer config, which a
-  version inside the file cannot do.
-- It comes after the proposal.
+- Design it with **feat: a config's version is in its name**. That one lets an old `vc` work beside
+  a newer config, which a version inside the file cannot do.
 
 ### feat: cycle dead-end and cycle delete
 
@@ -481,21 +578,6 @@ heading. The tool knows what it should be, so the tool could write it or check i
 - `cycle plan commit --body` leaves the pointer out, and the same body on the work `@` gets it (seen
   2026-12-22).
 - The detail is in `TODO.md` at commit `4e59832ad490`.
-
-### fix: --yes answers a prompt, and --force gets past a refusal
-
-Some commands use `--yes` to get past a refusal, and some refusals do not say which flag gets
-past them. Make every command follow the rule in `agent-data/code.md > vc-x1's command shape`.
-
-- First, an inventory: find every `--yes`, every `--force`, and every refusal in `src/`. Sort
-  them into a flag that answers a y/n question, a flag that gets past a refusal, and a refusal
-  whose message names no flag.
-- Then fix each one that breaks the rule. Known today: `cycle close --squash` uses `--yes` to get
-  past a refusal.
-- `AGENTS.md` describes that case as it is today, so its wording changes with the command. This
-  cycle comes after the proposal, so that change is in `v0.3.5`.
-- **feat: a forced push is asked for by --force, and a protected bookmark refuses it** is a
-  separate entry, later still.
 
 ### vc-x1 list shows the graph as jj log does
 
@@ -634,8 +716,8 @@ problem. The work-repo is fetched and the two are put back as they were laid out
   both over one function. `sync` at the least says the work-repo is absent and what to run.
 - With [sync clones a declared but absent
   agent-repo](#sync-clones-a-declared-but-absent-agent-repo), the other direction, and after
-  [Every command finds the repos from the configs, and none assumes
-  nesting](#every-command-finds-the-repos-from-the-configs-and-none-assumes-nesting).
+  [feat: the user config says where an agent-repo
+  is](#feat-the-user-config-says-where-an-agent-repo-is).
 
 ### feat: a new Rust project's first steps are said
 
@@ -1777,19 +1859,6 @@ continue on the branch of a cycle closed and not landed, and the refusal is by d
 - **Solution**, open: a new opening taken on the closed draft's bookmark, which settles where the
   opening sits, on the closing or beside it, which bookmark lands, and whether the two cycles land
   as one or in order.
-
-### fix: sync names the repos its summary counts
-
-(From **feat: cycle ff is the step, land the sequence**, a hand test of `cycle squash`.) `sync -s b`
-with work in the work `@` and `origin` unmoved settles the work repo, leaving it untouched under a
-line easy to miss, and then says "1 repo is up to date, nothing to sync" of the agent repo alone, so
-it reads as the agent repo skipped. `--dry-run` reported both. tv0 met it again with a clean work
-`@` and a local bookmark ahead of `origin`, "local work left untouched: bookmark ... has commits
-origin does not" then "1 repo is up to date, nothing to sync", so any local work that settles a
-repo does it, not a dirty `@` alone (`m-16-0`, finding 3, 2026-12-07).
-
-- **Solution**: the summary names each repo and says the settled one was left as it is, the counts
-  then matching the repos the scope names.
 
 ### feat: a closed draft's conversion takes edits in @
 
@@ -3925,24 +3994,6 @@ a `jj squash`, a `jj describe` with a trailer written by hand, and then the push
   that commit.
 - Approval: it rewrites a published commit, so it takes the approval any push takes and is
   refused on a bookmark that has landed.
-
-### validate-desc and fix-desc read every ochid trailer
-
-(wink + agent, 2026-10-11) A work commit that names two agent-repo commits carries two `ochid:`
-trailers, and the two checkers read the last one alone, read from the code on that date.
-
-- `vc-x1 validate-desc` checks the last trailer, so a first trailer that resolves to nothing
-  passes.
-- `vc-x1 fix-desc` reads the last trailer, and when it repairs with a resolved id it rewrites
-  every `ochid:` line to that one id, which would make two trailers one.
-- The `list` and `show` columns print the last trailer alone.
-- Reading all of them already: the partner search of `lookup`, and the guard `squash-push` has
-  against dropping a trailer.
-- Each trailer is checked and repaired as its own, and a commit is reported once with every
-  finding.
-- It follows the entry above, as a cycle of its own.
-- It overlaps [vc-x1 push: record uncovered work commits (N:1
-  work<->agent)](#vc-x1-push-record-uncovered-work-commits-n1-work-agent).
 
 ### check markdown has two known issues, and no validation runs it
 

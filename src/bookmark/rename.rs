@@ -338,7 +338,7 @@ mod tests {
         let err = rename(&mut test_ctx(), &params(&[w], "early", "kept", false)).unwrap_err();
         assert!(
             err.to_string()
-                .contains("`vc-x1 bookmark rename early kept --push` renames it there"),
+                .contains("`vc bookmark rename early kept --push` renames it there"),
             "{err}"
         );
         rename(&mut test_ctx(), &params(&[w], "early", "kept", true)).expect("the rerun");

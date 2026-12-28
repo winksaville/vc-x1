@@ -36,7 +36,7 @@
 # Usage: scripts/cycle-rehearsal.sh [--keep] [--bin NAME] [DIR]
 #   DIR     where the workspace and its remotes go, removed first
 #           [default: a fresh directory under $TMPDIR, else /tmp]
-#   --bin   the binary under test [default: $VC, else vc-x1-dev]
+#   --bin   the binary under test [default: $VC, else vc-dev]
 #   --keep  keep DIR after a pass, and a failure always keeps it
 #
 # It runs in a home of its own, DIR/home: HOME, XDG_CONFIG_HOME, and
@@ -50,7 +50,7 @@
 
 set -uo pipefail
 
-VC=${VC:-vc-x1-dev}
+VC=${VC:-vc-dev}
 KEEP=0
 ROOT=""
 while [ $# -gt 0 ]; do

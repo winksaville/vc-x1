@@ -345,17 +345,17 @@ mod tests {
             Ok(_) => panic!("expected trailers"),
             Err(e) => Err(e.to_string()),
         };
-        let a = parse(&["vc-x1", "trailers", "update", "main..@-", "--dry-run"]).expect("parses");
+        let a = parse(&["vc", "trailers", "update", "main..@-", "--dry-run"]).expect("parses");
         match a.command {
             TrailersCommand::Update(u) => {
                 assert_eq!(u.range, "main..@-");
                 assert!(u.dry_run.value);
             }
         }
-        let err = parse(&["vc-x1", "trailers", "update"]).unwrap_err();
+        let err = parse(&["vc", "trailers", "update"]).unwrap_err();
         assert!(err.contains("<RANGE>"), "{err}");
-        assert!(parse(&["vc-x1", "trailers"]).is_err());
-        assert!(parse(&["vc-x1", "trailers", "--update", "main..@-"]).is_err());
+        assert!(parse(&["vc", "trailers"]).is_err());
+        assert!(parse(&["vc", "trailers", "--update", "main..@-"]).is_err());
     }
 
     /// Old forms become the bare change id below `orepo:`, the agent `@`

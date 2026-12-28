@@ -1,8 +1,8 @@
 //! CLI subprocess tests for shell completion of path arguments.
 //!
-//! The binary answers `COMPLETE=<shell> vc-x1 -- vc-x1 <args>` with
+//! The binary answers `COMPLETE=<shell> vc -- vc <args>` with
 //! the candidates for the last argument, which is how the
-//! `source <(COMPLETE=bash vc-x1)` hook asks. The fish protocol
+//! `source <(COMPLETE=bash vc)` hook asks. The fish protocol
 //! prints one candidate per line, so it is the one read here. A
 //! path argument completes only when clap knows it is one: a
 //! `PathBuf`, or a `value_hint` on anything else. One test types into
@@ -15,7 +15,7 @@ use common::{CliFixture, run_ok};
 /// The candidates the binary offers for the last of `args`, run in
 /// `dir`.
 fn complete(fx: &CliFixture, dir: &std::path::Path, args: &[&str]) -> Vec<String> {
-    let bin = env!("CARGO_PKG_NAME");
+    let bin = "vc";
     let out = run_ok(
         fx.cmd()
             .current_dir(dir)
@@ -175,7 +175,7 @@ fn bash_completes_a_word_it_cuts() {
             .current_dir(&work)
             .args(["bookmark", "create", "-s", "w", "wb-one", "@-"]),
     );
-    let bin_dir = std::path::Path::new(env!("CARGO_BIN_EXE_vc-x1"))
+    let bin_dir = std::path::Path::new(env!("CARGO_BIN_EXE_vc"))
         .parent()
         .expect("the binary's directory");
     let path = format!(
@@ -230,12 +230,12 @@ fn bash_completes_a_word_it_cuts() {
     // Each line typed, and what bash shows once it has read it: the
     // completed word, or with `None` a new prompt.
     for (typed, shown) in [
-        ("source <(COMPLETE=bash vc-x1)\n", None),
-        ("vc-x1 bookmark delete main@\t", Some("delete main@origin ")),
+        ("source <(COMPLETE=bash vc)\n", None),
+        ("vc bookmark delete main@\t", Some("delete main@origin ")),
         ("\x03", None),
-        ("vc-x1 push -b w#new=wb\t", Some("-b w#new=wb-one ")),
+        ("vc push -b w#new=wb\t", Some("-b w#new=wb-one ")),
         ("\x03", None),
-        ("vc-x1 push w#new=main@\t", Some("push w#new=main@origin ")),
+        ("vc push w#new=main@\t", Some("push w#new=main@origin ")),
         ("\x03", None),
     ] {
         let before = prompts(&seen.lock().expect("the output"));

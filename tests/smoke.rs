@@ -10,8 +10,8 @@ mod common;
 
 use common::{CliFixture, run_err, run_ok};
 
-/// `vc-x1 --version` exits 0 and prints a line containing the
-/// crate name. Pins that the `CARGO_BIN_EXE_<bin-name>` macro
+/// `vc --version` exits 0 and prints a line beginning with the
+/// binary's name. Pins that the `CARGO_BIN_EXE_<bin-name>` macro
 /// resolves and the binary actually runs.
 #[test]
 fn cli_version_runs() {
@@ -19,8 +19,8 @@ fn cli_version_runs() {
     let out = run_ok(fx.cmd().arg("--version"));
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(
-        stdout.contains("vc-x1"),
-        "expected --version output to mention 'vc-x1', got: {stdout:?}"
+        stdout.starts_with("vc "),
+        "expected --version output to begin with 'vc ', got: {stdout:?}"
     );
 }
 
@@ -31,7 +31,7 @@ fn cli_version_subcommand_reports_the_versions() {
     let fx = CliFixture::new("smoke-version-sub");
     let out = run_ok(fx.cmd().arg("version"));
     let stdout = String::from_utf8_lossy(&out.stdout);
-    for expected in ["vc-x1", "jj-lib ", "jj "] {
+    for expected in ["vc ", "jj-lib ", "jj "] {
         assert!(
             stdout.contains(expected),
             "expected `version` output to contain {expected:?}, got: {stdout:?}"
@@ -151,7 +151,7 @@ fn cli_ambient_banner_is_stderr_only() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.lines().next().is_some_and(|l| l.contains("vc-x1")),
+        stderr.lines().next().is_some_and(|l| l.starts_with("vc ")),
         "expected banner on stderr, got: {stderr:?}"
     );
     // The banner is `<invoked name> <version>`, and the version string

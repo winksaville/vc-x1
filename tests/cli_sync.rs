@@ -23,11 +23,9 @@ use common::{CliFixture, cid, run_err, run_ok};
 
 /// Directory holding the binary under test, for prepending to
 /// `PATH` so subcommands that re-invoke the binary (push
-/// preflight) find the same build. The env-var name is
-/// built from `CARGO_PKG_NAME` so a Cargo.toml rename needs no
-/// edit here.
+/// preflight) find the same build.
 fn bin_dir() -> PathBuf {
-    Path::new(env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME"))))
+    Path::new(env!("CARGO_BIN_EXE_vc"))
         .parent()
         .expect("binary has a parent dir")
         .to_path_buf()

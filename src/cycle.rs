@@ -3102,7 +3102,7 @@ mod tests {
     /// The params of `vc-x1 cycle <args>` in `repo`, `-s b` added for a
     /// stage that requires a scope when the test names none.
     fn params(repo: &Path, args: &[&str]) -> Result<CycleParams, String> {
-        let mut all = vec!["vc-x1", "cycle"];
+        let mut all = vec!["vc", "cycle"];
         all.extend_from_slice(args);
         let scoped = ["close", "squash", "land", "ff"];
         if args.first().is_some_and(|a| scoped.contains(a)) && !args.contains(&"-s") {
@@ -3123,7 +3123,7 @@ mod tests {
     /// the rung without starting it, and `-s b` added when no `-s` is.
     fn commit(repo: &Path, args: &[&str]) -> Result<(), String> {
         let mut title = None;
-        let mut all = vec!["vc-x1", "rung", "commit"];
+        let mut all = vec!["vc", "rung", "commit"];
         let mut it = args.iter();
         while let Some(a) = it.next() {
             match *a {
@@ -3152,7 +3152,7 @@ mod tests {
 
     /// Run `vc-x1 rung <args>` in `repo`.
     fn rung(repo: &Path, args: &[&str]) -> Result<(), String> {
-        let mut all = vec!["vc-x1", "rung"];
+        let mut all = vec!["vc", "rung"];
         all.extend_from_slice(args);
         all.extend_from_slice(&["-R", repo.to_str().expect("a utf-8 path")]);
         let a = match Cli::try_parse_from(all) {
@@ -3170,7 +3170,7 @@ mod tests {
     /// [`rung`] at a terminal, whose editor is the shell command `script`
     /// that edits the text, `$1` its file.
     fn rung_at_terminal(repo: &Path, args: &[&str], script: &str) -> Result<(), String> {
-        let mut all = vec!["vc-x1", "rung"];
+        let mut all = vec!["vc", "rung"];
         all.extend_from_slice(args);
         all.extend_from_slice(&["-R", repo.to_str().expect("a utf-8 path")]);
         let cli = Cli::try_parse_from(all).map_err(|e| e.to_string())?;
@@ -3877,11 +3877,11 @@ mod tests {
     /// bookend does is taken as it is.
     #[test]
     fn a_stage_is_required() {
-        let err = parse(&["vc-x1", "cycle"]).unwrap_err();
+        let err = parse(&["vc", "cycle"]).unwrap_err();
         assert!(err.contains("plan") && err.contains("close"), "{err}");
-        let err = parse(&["vc-x1", "cycle", "--no-record"]).unwrap_err();
+        let err = parse(&["vc", "cycle", "--no-record"]).unwrap_err();
         assert!(err.contains("--no-record"), "{err}");
-        let err = parse(&["vc-x1", "cycle", "--open"]).unwrap_err();
+        let err = parse(&["vc", "cycle", "--open"]).unwrap_err();
         assert!(err.contains("--open"), "the stage flags are gone: {err}");
         let fx = Fixture::new("cycle-stage");
         for args in [&["plan", "start"][..], &["plan", "start", "--dry-run"]] {
@@ -4341,14 +4341,14 @@ mod tests {
     #[test]
     fn the_scope_is_optional_and_fits_the_workspace() {
         for stage in [vec!["close"], vec!["land", "main"], vec!["push"]] {
-            let mut argv = vec!["vc-x1", "cycle"];
+            let mut argv = vec!["vc", "cycle"];
             argv.extend(&stage);
             parse(&argv).unwrap_or_else(|e| panic!("{stage:?}: -s is optional: {e}"));
         }
         let err = commit(Path::new("."), &["-s"]).unwrap_err();
         assert!(err.contains("--scope"), "rung commit: {err}");
         for stage in ["ladder", "status"] {
-            parse(&["vc-x1", "cycle", stage]).expect("no scope needed");
+            parse(&["vc", "cycle", stage]).expect("no scope needed");
         }
         let fx = planned("cycle-commit-scope");
         let err = params(&fx.work, &["status", "-s", "b"]).unwrap_err();
@@ -6890,7 +6890,7 @@ mod tests {
         let s = status(&fx);
         assert!(
             s.contains("not on the work @ or @-")
-                && s.contains("`vc-x1 bookmark move feat-a-cycle @-`"),
+                && s.contains("`vc bookmark move feat-a-cycle @-`"),
             "{s}"
         );
         jj_ok(
@@ -7307,7 +7307,7 @@ mod tests {
         let opening = jj::chid_of(&fx.work, "feat-a-cycle.opening").expect("the opening");
         jj_ok(&fx.work, &["bookmark", "delete", "feat-a-cycle.opening"]);
         let err = ladder().unwrap_err();
-        let make = format!("vc-x1 bookmark create feat-a-cycle.opening {opening}");
+        let make = format!("vc bookmark create feat-a-cycle.opening {opening}");
         assert!(err.contains(&make), "{err}");
         let set = |at: &str| {
             jj_ok(
@@ -7445,7 +7445,7 @@ mod tests {
         );
         let err = checks(&fx);
         assert!(
-            err.contains("behind") && err.contains("vc-x1 sync -s b"),
+            err.contains("behind") && err.contains("vc sync -s b"),
             "{err}"
         );
         // Diverged: a commit of its own beside the published one.
@@ -7458,7 +7458,7 @@ mod tests {
         );
         let err = checks(&fx);
         assert!(
-            err.contains("diverged") && !err.contains("vc-x1 push"),
+            err.contains("diverged") && !err.contains("vc push"),
             "{err}"
         );
         // Absent: a target of the work-repo alone, so its push is `-s w`.
@@ -7467,7 +7467,7 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(
-            err.contains("not on origin") && err.contains("`vc-x1 push -s w -r local-only`"),
+            err.contains("not on origin") && err.contains("`vc push -s w -r local-only`"),
             "{err}"
         );
     }
@@ -7503,7 +7503,7 @@ mod tests {
     fn close_is_a_ladders_closing() {
         let fx = planned("cycle-close-shape");
         for gone in ["--single-step", "--multi-step", "--trapezoid"] {
-            let err = parse(&["vc-x1", "cycle", "close", "-s", "b", gone]).unwrap_err();
+            let err = parse(&["vc", "cycle", "close", "-s", "b", gone]).unwrap_err();
             assert!(err.contains("unexpected argument"), "{gone}: {err}");
         }
         for clash in [
@@ -8163,7 +8163,7 @@ mod tests {
         fs::write(fx.work.join("closing.txt"), "after the push\n").expect("write");
         let err = rung(&fx.work, &["squash", "-s", "b"]).unwrap_err();
         assert!(
-            err.contains("on origin") && err.contains("vc-x1 squash"),
+            err.contains("on origin") && err.contains("vc squash"),
             "{err}"
         );
         jj_ok(&fx.work, &["restore"]);
@@ -8329,7 +8329,7 @@ mod tests {
         let err = run(&fx.work, &["push", "-s", "b"]).unwrap_err();
         assert!(
             err.contains("would be forced")
-                && err.contains("`vc-x1 cycle push -s b --force` pushes it"),
+                && err.contains("`vc cycle push -s b --force` pushes it"),
             "{err}"
         );
         assert_eq!(cid(&fx.work, "feat-a-cycle@origin"), pushed, "nothing sent");
@@ -8364,7 +8364,7 @@ mod tests {
             .to_string();
         assert!(
             err.contains("'feat-a-cycle' is pushed and the agent 'main' is not")
-                && err.contains("`vc-x1 push -s a main` pushes it"),
+                && err.contains("`vc push -s a main` pushes it"),
             "{err}"
         );
         assert_eq!(

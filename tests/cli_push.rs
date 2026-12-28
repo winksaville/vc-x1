@@ -230,7 +230,7 @@ fn cli_commit_records_its_run_in_both_repos() {
         "Says hello.",
     ]));
 
-    let program = format!("vc-x1 {}", env!("CARGO_PKG_VERSION"));
+    let program = format!("vc {}", env!("CARGO_PKG_VERSION"));
     let mut lines = Vec::new();
     for (repo, since) in [&work, &agent].into_iter().zip(&since) {
         let ops = attributes_after(&fx.home, repo, since);

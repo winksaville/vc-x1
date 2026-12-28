@@ -131,10 +131,9 @@ impl Log for CliLogger {
 
 /// Name this invocation was launched under: `argv[0]`'s basename,
 /// falling back to the compiled bin name when argv is empty or
-/// unreadable. Runtime on purpose: the binary's on-disk name is
-/// the manifest's per-line package name, and a copy or rename
-/// afterwards still self-reports the name it actually runs as,
-/// which no compile-time constant can know.
+/// unreadable. Runtime on purpose: a copy of the binary, `vc-dev`
+/// for one, reports the name it runs as, which no compile-time
+/// constant can know.
 pub(crate) fn invoked_name() -> &'static str {
     static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     NAME.get_or_init(|| {

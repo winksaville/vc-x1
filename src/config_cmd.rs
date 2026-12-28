@@ -1068,34 +1068,32 @@ mod tests {
     /// alone.
     #[test]
     fn the_verbs_and_their_arguments() {
-        match parse(&["vc-x1", "config", "merge", "-s", "user", "x.toml"]) {
+        match parse(&["vc", "config", "merge", "-s", "user", "x.toml"]) {
             ConfigCommand::Merge(a) => {
                 assert_eq!(a.scope.unwrap().homes(), vec![Home::User]);
                 assert_eq!(a.path, Some(PathBuf::from("x.toml")));
             }
             other => panic!("{other:?}"),
         }
-        match parse(&[
-            "vc-x1", "config", "default", "-s", "all", "-o", "d", "--force",
-        ]) {
+        match parse(&["vc", "config", "default", "-s", "all", "-o", "d", "--force"]) {
             ConfigCommand::Default(a) => {
                 assert_eq!(a.output.output, Some(PathBuf::from("d")));
                 assert!(a.output.force);
             }
             other => panic!("{other:?}"),
         }
-        match parse(&["vc-x1", "config", "default", "-s", "a"]) {
+        match parse(&["vc", "config", "default", "-s", "a"]) {
             ConfigCommand::Default(a) => {
                 assert_eq!(a.scope.unwrap().homes(), vec![Home::WorkspaceBot])
             }
             other => panic!("{other:?}"),
         }
         for args in [
-            &["vc-x1", "config", "default", "x.md"][..],
-            &["vc-x1", "config", "default", "-k", "toml"][..],
-            &["vc-x1", "config", "merge", "a.md", "b.md"][..],
-            &["vc-x1", "config", "merge", "--force"][..],
-            &["vc-x1", "config", "show", "x.md"][..],
+            &["vc", "config", "default", "x.md"][..],
+            &["vc", "config", "default", "-k", "toml"][..],
+            &["vc", "config", "merge", "a.md", "b.md"][..],
+            &["vc", "config", "merge", "--force"][..],
+            &["vc", "config", "show", "x.md"][..],
         ] {
             assert!(Cli::try_parse_from(args).is_err(), "{args:?}");
         }
@@ -1105,7 +1103,7 @@ mod tests {
     /// which names the verbs.
     #[test]
     fn a_bare_config_is_an_error() {
-        let e = Cli::try_parse_from(["vc-x1", "config"]).unwrap_err();
+        let e = Cli::try_parse_from(["vc", "config"]).unwrap_err();
         assert_eq!(
             e.kind(),
             clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand,
@@ -1304,7 +1302,7 @@ mod tests {
             err.starts_with("config.defaults in the user config: "),
             "{err}"
         );
-        assert!(Cli::try_parse_from(["vc-x1", "config", "merge", "--defaults", "x"]).is_err());
-        assert!(Cli::try_parse_from(["vc-x1", "init", "x", "--defaults", "passive"]).is_ok());
+        assert!(Cli::try_parse_from(["vc", "config", "merge", "--defaults", "x"]).is_err());
+        assert!(Cli::try_parse_from(["vc", "init", "x", "--defaults", "passive"]).is_ok());
     }
 }

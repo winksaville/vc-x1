@@ -875,7 +875,7 @@ fn reword(
 pub(super) fn edit_with(repo: &Path, heading: &str, words: &[&str]) -> Result<(), String> {
     use clap::Parser;
     let repo = repo.to_str().expect("a utf-8 path");
-    let cli = crate::Cli::try_parse_from(["vc-x1", "rung", "describe", heading, "-R", repo])
+    let cli = crate::Cli::try_parse_from(["vc", "rung", "describe", heading, "-R", repo])
         .map_err(|e| e.to_string())?;
     let Some(crate::Commands::Rung(args)) = cli.command else {
         panic!("expected Rung");

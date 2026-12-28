@@ -434,7 +434,7 @@ mod tests {
 
     #[test]
     fn defaults() {
-        let args = parse(&["vc-x1", "show"]);
+        let args = parse(&["vc", "show"]);
         assert_eq!(args.common.revision, None);
         assert_eq!(args.common.repo, None);
         assert_eq!(args.common.scope, None);
@@ -444,51 +444,51 @@ mod tests {
 
     #[test]
     fn with_revision() {
-        let args = parse(&["vc-x1", "show", "-r", "@-"]);
+        let args = parse(&["vc", "show", "-r", "@-"]);
         assert_eq!(args.common.revision.as_deref(), Some("@-"));
     }
 
     #[test]
     fn with_repo() {
-        let args = parse(&["vc-x1", "show", "-R", ".claude"]);
+        let args = parse(&["vc", "show", "-R", ".claude"]);
         assert_eq!(args.common.repo, Some(PathBuf::from(".claude")));
     }
 
     #[test]
     fn with_scope_work() {
         use crate::options_flags::scope::{Scope, Side};
-        let args = parse(&["vc-x1", "show", "-s", "work"]);
+        let args = parse(&["vc", "show", "-s", "work"]);
         assert_eq!(args.common.scope, Some(Scope(vec![Side::Work])));
     }
 
     /// The old positional is a clap error.
     #[test]
     fn positional_is_an_error() {
-        assert!(Cli::try_parse_from(["vc-x1", "show", "@-"]).is_err());
+        assert!(Cli::try_parse_from(["vc", "show", "@-"]).is_err());
     }
 
     #[test]
     fn with_file_limit_flag() {
-        let args = parse(&["vc-x1", "show", "-f", "0"]);
+        let args = parse(&["vc", "show", "-f", "0"]);
         assert_eq!(args.files, "0");
     }
 
     #[test]
     fn with_file_limit_all() {
-        let args = parse(&["vc-x1", "show", "-f", "all"]);
+        let args = parse(&["vc", "show", "-f", "all"]);
         assert_eq!(args.files, "all");
     }
 
     #[test]
     fn with_commit_limit() {
-        let args = parse(&["vc-x1", "show", "-n", "5"]);
+        let args = parse(&["vc", "show", "-n", "5"]);
         assert_eq!(args.common.limit, Some(5));
     }
 
     #[test]
     fn all_opts() {
         let args = parse(&[
-            "vc-x1", "show", "-r", "@--", "-R", "/tmp", "-f", "100", "-n", "3",
+            "vc", "show", "-r", "@--", "-R", "/tmp", "-f", "100", "-n", "3",
         ]);
         assert_eq!(args.common.revision.as_deref(), Some("@--"));
         assert_eq!(args.common.repo, Some(PathBuf::from("/tmp")));
@@ -501,7 +501,7 @@ mod tests {
         // ShowParams::try_from goes through the binary-edge resolution
         // and parses --files into a FileLimit. Default "50" -> Cap(50).
         use super::{FileLimit, ShowParams};
-        let args = parse(&["vc-x1", "show"]);
+        let args = parse(&["vc", "show"]);
         let params = ShowParams::try_from(&args).unwrap();
         assert_eq!(params.common.repos, vec![PathBuf::from(".")]);
         assert_eq!(params.common.revset, "@");
@@ -511,11 +511,11 @@ mod tests {
     #[test]
     fn params_from_args_files_variants() {
         use super::{FileLimit, ShowParams};
-        let args = parse(&["vc-x1", "show", "-f", "0"]);
+        let args = parse(&["vc", "show", "-f", "0"]);
         assert_eq!(ShowParams::try_from(&args).unwrap().files, FileLimit::None);
-        let args = parse(&["vc-x1", "show", "-f", "all"]);
+        let args = parse(&["vc", "show", "-f", "all"]);
         assert_eq!(ShowParams::try_from(&args).unwrap().files, FileLimit::All);
-        let args = parse(&["vc-x1", "show", "-f", "5"]);
+        let args = parse(&["vc", "show", "-f", "5"]);
         assert_eq!(
             ShowParams::try_from(&args).unwrap().files,
             FileLimit::Cap(5)
@@ -526,7 +526,7 @@ mod tests {
     fn params_from_args_files_invalid() {
         // FileLimit::parse error surfaces through ShowParams::try_from.
         use super::ShowParams;
-        let args = parse(&["vc-x1", "show", "-f", "bogus"]);
+        let args = parse(&["vc", "show", "-f", "bogus"]);
         let err = ShowParams::try_from(&args).unwrap_err();
         assert!(err.contains("invalid file limit"), "got: {err}");
     }

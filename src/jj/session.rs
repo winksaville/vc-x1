@@ -1943,10 +1943,7 @@ mod tests {
             ..Default::default()
         };
         let m = push_refusal("push", "main", &local, &moved, &[]);
-        assert!(
-            m.contains("(stale info)") && m.contains("vc-x1 sync"),
-            "{m}"
-        );
+        assert!(m.contains("(stale info)") && m.contains("vc sync"), "{m}");
     }
 
     /// The lock error classifies as contention directly and from

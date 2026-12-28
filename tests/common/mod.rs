@@ -11,8 +11,8 @@
 //!
 //! - `vc_x1()` returns a `Command` for the binary Cargo built for
 //!   the current test crate, resolved via the
-//!   `CARGO_BIN_EXE_<bin-name>` env var with the name derived
-//!   from `CARGO_PKG_NAME`: rename-proof, see Cargo.toml.
+//!   `CARGO_BIN_EXE_vc` env var, `vc` the binary's name in
+//!   Cargo.toml.
 //! - `run_ok` / `run_err` wrap `Command::output` with a panic on
 //!   the unexpected exit status, embedding stdout/stderr in the
 //!   message so failures are debuggable.
@@ -54,14 +54,12 @@ pub fn unique_base(tag: &str) -> PathBuf {
 
 /// Build a `Command` invoking the binary that Cargo built for
 /// this test crate. Cargo sets `CARGO_BIN_EXE_<bin-name>` to the
-/// full path of the freshly-built binary, and the var name is built
-/// from `CARGO_PKG_NAME` (the default bin name is the package
-/// name) so a Cargo.toml rename needs no edit here.
+/// full path of the freshly-built binary, `vc`.
 pub fn vc_x1() -> Command {
     // Register entry 4 (clippy.toml): the CLI tests' launcher.
     // Spawning the built binary is what a CLI test is.
     #[allow(clippy::disallowed_methods)]
-    Command::new(env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME"))))
+    Command::new(env!("CARGO_BIN_EXE_vc"))
 }
 
 /// Build a `Command` invoking the cargo running the tests, for a test

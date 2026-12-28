@@ -21,7 +21,7 @@ Usage: build-dr-1.py <fixtures-dir> [--local | --publish]
 - --publish takes a fixture built with --local, points both repos'
   origin at the GitHub remotes, pushes main, and removes the local
   bares, so a build and its publication can be two steps.
-- VC_X1 names the vc-x1 binary to drive, default `vc-x1`.
+- VC_X1 names the vc-x1 binary to drive, default `vc`.
 - Commit times are pinned through JJ_CONFIG so the fixture is
   reproducible and the candidates case has a known spacing.
 """
@@ -38,7 +38,7 @@ WORK_URL = "https://github.com/winksaville/vc-x1-fixtures-dr-1-work.git"
 AGENT_URL = "https://github.com/winksaville/vc-x1-fixtures-dr-1-agent.git"
 S1 = "1d000000-0000-4000-8000-000000000001"
 S2 = "1d000000-0000-4000-8000-000000000002"
-VC = os.environ.get("VC_X1", "vc-x1")
+VC = os.environ.get("VC_X1", "vc")
 VERSION = "2.1.269"
 
 

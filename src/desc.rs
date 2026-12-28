@@ -105,7 +105,7 @@ mod tests {
 
     #[test]
     fn defaults() {
-        let c = parse(&["vc-x1", "desc"]);
+        let c = parse(&["vc", "desc"]);
         assert_eq!(c.revision, None);
         assert_eq!(c.repo, None);
         assert_eq!(c.scope, None);
@@ -113,38 +113,38 @@ mod tests {
 
     #[test]
     fn with_revision() {
-        let c = parse(&["vc-x1", "desc", "-r", "wmuxkqwu"]);
+        let c = parse(&["vc", "desc", "-r", "wmuxkqwu"]);
         assert_eq!(c.revision.as_deref(), Some("wmuxkqwu"));
     }
 
     #[test]
     fn with_repo() {
-        let c = parse(&["vc-x1", "desc", "-R", "/tmp"]);
+        let c = parse(&["vc", "desc", "-R", "/tmp"]);
         assert_eq!(c.repo, Some(PathBuf::from("/tmp")));
     }
 
     #[test]
     fn with_scope_work_bot() {
         use crate::options_flags::scope::{Scope, Side};
-        let c = parse(&["vc-x1", "desc", "-s", "work,agent"]);
+        let c = parse(&["vc", "desc", "-s", "work,agent"]);
         assert_eq!(c.scope, Some(Scope(vec![Side::Work, Side::Bot])));
     }
 
     #[test]
     fn with_limit() {
-        let c = parse(&["vc-x1", "desc", "-n", "3"]);
+        let c = parse(&["vc", "desc", "-n", "3"]);
         assert_eq!(c.limit, Some(3));
     }
 
     /// The old positionals are clap errors.
     #[test]
     fn positionals_are_errors() {
-        assert!(Cli::try_parse_from(["vc-x1", "desc", "@..", "5"]).is_err());
+        assert!(Cli::try_parse_from(["vc", "desc", "@..", "5"]).is_err());
     }
 
     #[test]
     fn all_opts() {
-        let c = parse(&["vc-x1", "desc", "-r", "@-", "-R", ".claude", "-n", "5"]);
+        let c = parse(&["vc", "desc", "-r", "@-", "-R", ".claude", "-n", "5"]);
         assert_eq!(c.revision.as_deref(), Some("@-"));
         assert_eq!(c.repo, Some(PathBuf::from(".claude")));
         assert_eq!(c.limit, Some(5));
@@ -155,7 +155,7 @@ mod tests {
         // DescParams::try_from goes through the binary-edge resolution:
         // resolve_header + resolve_repos, and the command's default revset.
         use super::DescParams;
-        let cli = Cli::try_parse_from(["vc-x1", "desc"]).unwrap();
+        let cli = Cli::try_parse_from(["vc", "desc"]).unwrap();
         let args = match cli.command {
             Some(Commands::Desc(a)) => a,
             _ => panic!("expected Desc"),

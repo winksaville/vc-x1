@@ -19,14 +19,14 @@
 #   DIR     where the workspaces go, removed first, and kept
 #           [default: a fresh directory under $TMPDIR, else /tmp,
 #           removed when all pass]
-#   --bin   the binary under test [default: $VC, else vc-x1-dev]
+#   --bin   the binary under test [default: $VC, else vc-dev]
 #
 # `cargo xtask rehearse` runs it too. Exits zero when every example
 # passed.
 
 set -uo pipefail
 
-VC=${VC:-vc-x1-dev}
+VC=${VC:-vc-dev}
 ROOT=""
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -62,6 +62,7 @@ mkdir -p "$ROOT/bin" || exit 1
 ROOT=$(cd "$ROOT" && pwd)
 # The examples say `vc-x1`, so that is the binary's name here.
 ln -s "$bin" "$ROOT/bin/vc-x1"
+ln -s "$bin" "$ROOT/bin/vc"
 export PATH=$ROOT/bin:$PATH
 export JJ_CONFIG=$ROOT/jj.toml
 printf '[user]\nname = "Test"\nemail = "test@example.invalid"\n[ui]\npaginate = "never"\n' \

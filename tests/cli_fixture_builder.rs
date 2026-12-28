@@ -24,7 +24,7 @@ fn dr1_builder_runs_against_this_vc_x1() {
         env!("CARGO_MANIFEST_DIR"),
         "/support/fixtures/build-dr-1.py"
     );
-    let vc = env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME")));
+    let vc = env!("CARGO_BIN_EXE_vc");
 
     // Register entry 4 (clippy.toml): the fixture builder is test
     // fixture setup, run with the built binary as its vc-x1.

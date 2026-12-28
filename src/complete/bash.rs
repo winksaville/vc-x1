@@ -146,7 +146,7 @@ mod tests {
     fn the_registration_passes_the_line_and_bashs_word() {
         let mut stock = Vec::new();
         clap_complete::env::Bash
-            .write_registration("COMPLETE", "vc-x1", "vc-x1", "vc-x1", &mut stock)
+            .write_registration("COMPLETE", "vc", "vc", "vc", &mut stock)
             .expect("clap's registration");
         let stock = String::from_utf8(stock).expect("text");
         assert!(
@@ -173,26 +173,26 @@ mod tests {
     #[test]
     fn the_word_under_the_cursor_is_whole() {
         assert_eq!(
-            whole_word("vc-x1 bookmark delete main@", "@"),
-            whole(&["vc-x1", "bookmark", "delete", "main@"], "main")
+            whole_word("vc bookmark delete main@", "@"),
+            whole(&["vc", "bookmark", "delete", "main@"], "main")
         );
         assert_eq!(
-            whole_word("vc-x1 bookmark delete main@or", "@or"),
-            whole(&["vc-x1", "bookmark", "delete", "main@or"], "main")
+            whole_word("vc bookmark delete main@or", "@or"),
+            whole(&["vc", "bookmark", "delete", "main@or"], "main")
         );
         assert_eq!(
-            whole_word("vc-x1 push -b w#new=fe", "fe"),
-            whole(&["vc-x1", "push", "-b", "w#new=fe"], "w#new=")
+            whole_word("vc push -b w#new=fe", "fe"),
+            whole(&["vc", "push", "-b", "w#new=fe"], "w#new=")
         );
         assert_eq!(
-            whole_word("vc-x1 push -R=x ", ""),
-            whole(&["vc-x1", "push", "-R=x", ""], "")
+            whole_word("vc push -R=x ", ""),
+            whole(&["vc", "push", "-R=x", ""], "")
         );
         assert_eq!(
-            whole_word("vc-x1 push fe", "fe"),
-            whole(&["vc-x1", "push", "fe"], "")
+            whole_word("vc push fe", "fe"),
+            whole(&["vc", "push", "fe"], "")
         );
-        assert_eq!(whole_word("vc-x1 push 'a b", "a b"), None, "an open quote");
-        assert_eq!(whole_word("vc-x1 push ab", "x"), None, "not bash's word");
+        assert_eq!(whole_word("vc push 'a b", "a b"), None, "an open quote");
+        assert_eq!(whole_word("vc push ab", "x"), None, "not bash's word");
     }
 }

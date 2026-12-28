@@ -281,7 +281,7 @@ mod tests {
 
     #[test]
     fn defaults() {
-        let args = parse(&["vc-x1", "clone", "owner/repo"]);
+        let args = parse(&["vc", "clone", "owner/repo"]);
         assert_eq!(args.target, "owner/repo");
         assert!(args.name.is_none());
         assert!(!args.por.is_por());
@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn with_name() {
-        let args = parse(&["vc-x1", "clone", "owner/repo", "--name", "my-dir"]);
+        let args = parse(&["vc", "clone", "owner/repo", "--name", "my-dir"]);
         assert_eq!(args.target, "owner/repo");
         assert_eq!(args.name.as_deref(), Some("my-dir"));
     }
@@ -298,7 +298,7 @@ mod tests {
     #[test]
     fn all_opts() {
         let args = parse(&[
-            "vc-x1",
+            "vc",
             "clone",
             "owner/repo",
             "--name",
@@ -315,13 +315,13 @@ mod tests {
 
     #[test]
     fn missing_target() {
-        let err = parse_err(&["vc-x1", "clone"]);
+        let err = parse_err(&["vc", "clone"]);
         assert!(err.contains("<FROM>"), "{err}");
     }
 
     #[test]
     fn por_scope() {
-        let args = parse(&["vc-x1", "clone", "owner/repo", "-s", "por"]);
+        let args = parse(&["vc", "clone", "owner/repo", "-s", "por"]);
         assert!(args.por.is_por());
     }
 
@@ -330,9 +330,9 @@ mod tests {
     #[test]
     fn the_old_spellings_are_unknown() {
         for argv in [
-            &["vc-x1", "clone", "./b.git", "cl"][..],
-            &["vc-x1", "clone", "x", "--from", "./b.git"],
-            &["vc-x1", "clone", "./b.git", "--por"],
+            &["vc", "clone", "./b.git", "cl"][..],
+            &["vc", "clone", "x", "--from", "./b.git"],
+            &["vc", "clone", "./b.git", "--por"],
         ] {
             assert!(Cli::try_parse_from(argv).is_err(), "{argv:?}");
         }
@@ -340,13 +340,13 @@ mod tests {
 
     #[test]
     fn target_path_form_accepted() {
-        let args = parse(&["vc-x1", "clone", "/tmp/foo.git"]);
+        let args = parse(&["vc", "clone", "/tmp/foo.git"]);
         assert_eq!(args.target, "/tmp/foo.git");
     }
 
     #[test]
     fn target_relative_path_form_accepted() {
-        let args = parse(&["vc-x1", "clone", "./bare.git"]);
+        let args = parse(&["vc", "clone", "./bare.git"]);
         assert_eq!(args.target, "./bare.git");
     }
 

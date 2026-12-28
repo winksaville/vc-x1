@@ -1115,7 +1115,7 @@ mod tests {
             ("run", "run", &["st", "-s", "b"][..]),
             ("run-dev", "run", &["--", "--help"][..]),
         ] {
-            let mut args = vec!["vc-x1", old];
+            let mut args = vec!["vc", old];
             args.extend(flags);
             let parsed = Cli::try_parse_from(&args).expect("parses").command;
             let refused = matches!(
@@ -1133,7 +1133,7 @@ mod tests {
             assert!(refused, "{old}: {parsed:?}");
             assert_eq!(
                 retired_task(old, task),
-                format!("Retired `vc-x1 {old}`: use `cargo xtask {task}` or `cx {task}` instead")
+                format!("Retired `vc {old}`: use `cargo xtask {task}` or `cx {task}` instead")
             );
         }
         let help = Cli::command().render_help().to_string();
@@ -1155,11 +1155,11 @@ mod tests {
             &["-s", "a", "--covers", "main..@-"],
             &["-r", "@-", "--no-move", "--help"],
         ] {
-            let cli = Cli::try_parse_from([&["vc-x1", "commit"], more].concat());
+            let cli = Cli::try_parse_from([&["vc", "commit"], more].concat());
             let cli = cli.unwrap_or_else(|e| panic!("{more:?}: {e}"));
             assert!(matches!(cli.command, Some(Commands::Commit(_))), "{more:?}");
         }
-        assert!(retired_commit().contains("use `vc-x1 rung commit` instead"));
+        assert!(retired_commit().contains("use `vc rung commit` instead"));
         let help = Cli::command().render_help().to_string();
         let listed = help.lines().any(|l| l.trim_start().starts_with("commit "));
         assert!(!listed, "{help}");
@@ -1309,12 +1309,12 @@ mod tests {
         }
         assert!(groups > 5, "only {groups} command groups found");
         assert!(bad.is_empty(), "{}", bad.join("\n"));
-        assert_eq!(version_asked(["vc-x1", "repo"]), 0);
+        assert_eq!(version_asked(["vc", "repo"]), 0);
     }
 
     #[test]
     fn unknown_command() {
-        let err = Cli::try_parse_from(["vc-x1", "bogus"])
+        let err = Cli::try_parse_from(["vc", "bogus"])
             .unwrap_err()
             .to_string();
         assert!(err.contains("bogus"));

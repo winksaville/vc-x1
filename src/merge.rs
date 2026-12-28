@@ -355,17 +355,17 @@ mod tests {
     /// not, and the agent side is refused.
     #[test]
     fn target_and_from_are_required_and_the_agent_side_is_refused() {
-        let a = parse(&["vc-x1", "merge", "@", "main", "side"]).expect("-s optional");
+        let a = parse(&["vc", "merge", "@", "main", "side"]).expect("-s optional");
         assert!(a.scope.is_none());
         assert_eq!(a.target, "@");
         assert_eq!(a.from, ["main", "side"]);
-        for argv in [&["vc-x1", "merge"][..], &["vc-x1", "merge", "@"]] {
+        for argv in [&["vc", "merge"][..], &["vc", "merge", "@"]] {
             let err = parse(argv).unwrap_err();
             assert!(err.contains("required"), "{argv:?}: {err}");
         }
         let fx = Fixture::new("merge-agent");
         for scope in ["a", "b"] {
-            let mut a = parse(&["vc-x1", "merge", "-s", scope, "@", "main"]).unwrap();
+            let mut a = parse(&["vc", "merge", "-s", scope, "@", "main"]).unwrap();
             a.repo = Some(fx.work.clone());
             let err = MergeParams::try_from(&a).unwrap_err();
             assert!(err.contains("linear journal"), "{scope}: {err}");

@@ -1309,7 +1309,7 @@ mod tests {
         );
         let err = land(&mut test_ctx(), &p).expect_err("refused").to_string();
         assert!(
-            err.contains("diverged") && !err.contains("vc-x1 push"),
+            err.contains("diverged") && !err.contains("vc push"),
             "{err}"
         );
         assert_eq!(commit_id(&fx.work, "main"), moved, "main stays");
@@ -1388,7 +1388,7 @@ mod tests {
         .expect_err("refused")
         .to_string();
         assert!(err.contains("the closing is conflicted"), "{err}");
-        assert!(err.contains("vc-x1 bookmark move main @-"), "{err}");
+        assert!(err.contains("vc bookmark move main @-"), "{err}");
         assert_eq!(commit_id(&fx.work, "main"), main, "main stays");
         assert_eq!(
             commit_id(&fx.work, "main@origin"),

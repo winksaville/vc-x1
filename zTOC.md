@@ -4,9 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [feat: the command is named vc (opening)](TODO.md#feat-the-command-is-named-vc-opening)
-- [feat: xtask install links a binary's other names](TODO.md#feat-xtask-install-links-a-binarys-other-names)
-- [feat: the binary is vc, and vc-x1 links to it](TODO.md#feat-the-binary-is-vc-and-vc-x1-links-to-it)
+- 0 (done) [feat: the command is named vc (opening)](TODO.md#feat-the-command-is-named-vc-opening)
+- 1 (current) [feat: the binary is vc](TODO.md#feat-the-binary-is-vc)
 - [feat: the user config is in ~/.config/vc](TODO.md#feat-the-user-config-is-in-configvc)
 - [fix: each name completes by its own binary](TODO.md#fix-each-name-completes-by-its-own-binary)
 - [docs: the help and the README say vc](TODO.md#docs-the-help-and-the-readme-say-vc)
