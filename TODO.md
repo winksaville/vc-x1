@@ -25,7 +25,133 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### feat: the command is named vc
+
+#### Problem
+
+`vc-x1` is slow to type, and a user types it all day. We rename the command before other people
+start to use it, since each new user makes a rename more expensive.
+
+- The help, the README, the scripts, the agent-files, and the hooks all tell the user to type
+  `vc-x1`.
+- Other projects' agent-files and scripts run `vc-x1`, so the old name cannot stop working at once.
+- The completion scripts of two installed names define one function, so the last one sourced answers
+  for both. A second name for each build makes that worse.
+
+#### Solution
+
+The binary is `vc`, and its dev build is `vc-dev`. `vc-x1` and `vc-x1-dev` still run them, as links.
+
+- The project keeps its name. The repo, the package, `.vc-config.md`, and the `VC_X1_*` variables do
+  not change.
+- The user config is `~/.config/vc/config.toml`. The one in `~/.config/vc-x1` is read when that file
+  is not there.
+- `cargo xtask install` makes the old name a link to the binary that it installs.
+- Each name completes by its own binary.
+- The help, the README, the scripts, and the agent-files give `vc` in each command.
+
+#### Acceptance check
+
+- `cargo xtask install` makes `vc-dev`, and `vc-x1-dev` runs the same build. In a scratch directory,
+  `install --release --dir` makes `vc` and `vc-x1`. Each one's `-V` prints the name that was typed.
+- In one bash that sources the completion of `vc`, `vc-dev`, and `vc-x1`, `complete -p` names three
+  functions, and each asks its own binary.
+- No line of the help, the README, `CONTRIBUTING.md`, the scripts, or the agent-files gives a
+  command that starts with `vc-x1`, except where the text is about the old name.
+- `vc` reads the user config from `~/.config/vc`, from `~/.config/vc-x1` when it is only there, and
+  from the first when it is in both. `config check` says to move an old one.
+- `hooks.sh test` passes, with cases for `vc` and `vc-dev`.
+- `cargo xtask validate full` passes in dev and release, and `cargo xtask rehearse` passes with
+  `vc-dev`.
+
+#### Deliberation
+
+- The command changes and the project does not.
+  - A new repo name breaks every `orepo:` link and every member's config, and nobody types it.
+  - In prose, "vc-x1" is still the project. In a command it is `vc`.
+- The old name is a link and not a second binary.
+  - One file cannot be of two versions, and the binary already prints the name that it was run as.
+  - `cargo install --path .` makes no link. The README gives the `ln -s` for it.
+- The links are a setting of xtask, `install-aliases`, since `xtask/` is the same in every project.
+- Every project of the family is to use the new name (wink, 2026-12-28), so the link is for the time
+  until each one does.
+  - Most of a project's mentions of `vc-x1` are in its agent-files, so to adopt the next set
+    corrects them. Its own files are its agent's to correct.
+  - The old name prints no warning. Other projects' sessions run it all day, and a line at each run
+    is noise.
+  - The closing files a `## Waiting` entry that removes the links and the old config path. It waits
+    on each project's files naming no `vc-x1` command.
+- The user config moves to `~/.config/vc` (wink, 2026-12-28), and `vc` does not move it.
+  - An older `vc-x1` reads only the old path. So the user moves it after the release is installed.
+  - `config check` names the `mv` command, and an ordinary run says nothing.
+- The completion fix is in this cycle. It was the `## Todo` entry **The completion script calls the
+  name it was typed as**.
+  - The rename makes four names of two, and thread `m-19` asks for the fix.
+  - The command that installs the completion, the other half of `m-19`, is **feat: a command
+    installs the shell completion** in `## Todo`.
+- What comes after this cycle is the first three entries of `## Todo` (wink, 2026-12-28): a command
+  that updates a project, one that installs the completion, and the proposal of `v0.3.5`.
+- The agent-files become `v0.3.5-0`, by the rung that changes them.
+  - It is the first draft of what follows `v0.3.4`, and the cycle is not a proposal.
+  - The set then needs `vc` 0.87.22, the first version that has the name.
+- The hooks take both names, since a project may run either one.
+  - The user runs `hooks.sh install` after that rung. Until then the guard does not see `vc`.
+- `notes/` and the entries of `## Todo` keep `vc-x1` in their commands.
+  - The link makes them work, and an entry is corrected when its cycle starts.
+- On crates.io the name `vc` belongs to another program, a Git in Rust at 0.0.1. That matters only
+  if we publish there.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: the command is named vc (opening)
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### feat: xtask install links a binary's other names
+
+`cargo xtask install` places a binary under one name. Add the setting `install-aliases`, the other
+names of a binary for each profile, and make each one a link beside the copy.
+
+##### feat: the binary is vc, and vc-x1 links to it
+
+The package makes a binary of its own name. Name the binary `vc`, set the links to `vc-x1` and
+`vc-x1-dev`, and correct the code and the tests that take the binary's name from the package.
+`lookup` finds a commit made by any of the four names.
+
+##### feat: the user config is in ~/.config/vc
+
+The user config is in `~/.config/vc-x1`, a name that the command no longer has. Read it from
+`~/.config/vc`, or from the old directory when it is only there, with `config check` saying to move
+it.
+
+##### fix: each name completes by its own binary
+
+The completion script names its function for the package and asks one fixed binary. Name the
+function for the name it was run as, and ask the command that was typed.
+
+- The first is thread `m-19`'s choice, a function for each installed name. The second also serves
+  `./tmp/dev/bin/vc`, whose name is that of an installed one.
+- clap puts quotes around the binary that it is given, so `${words[0]}` cannot be passed to it. The
+  script's text is edited after clap writes it, as `src/complete/bash.rs` does now.
+- See if the scripts of the other shells have the same fault. zsh's function has the package's name
+  too.
+
+##### docs: the help and the README say vc
+
+The help, the README, `CONTRIBUTING.md`, the config's documents, and the scripts give `vc-x1` in
+each command. Give `vc`, and say once that `vc-x1` still works.
+
+##### docs: the agent-files say vc
+
+The agent-files and the hooks give and look for `vc-x1`. Give `vc`, make the hooks take both names,
+and make the set `v0.3.5-0`.
+
+##### feat: the command is named vc (closing)
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -89,20 +215,61 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### feat: the command is named vc
+### feat: repo update takes a project's set from a path or a URL
 
-`vc-x1` is slow to type, and a user types it all day. We rename the command before other people
-start to use it, since each new user makes a rename more expensive.
+To give a project the family's current files takes a page of steps, the README's **Updating other
+repos**, and each project does them by hand (wink, 2026-12-28). Every project has to do it to get
+the name `vc`. `vc repo update <FROM-PATH|FROM-URL>` does the steps that a program can do.
 
-- The installed command becomes `vc`, and the dev build becomes `vc-dev`.
-- Provisional: the repo, the package, and `.vc-config.md` keep their names, and `vc-x1` stays as an
-  alias for some versions.
-- The agent-files, the hooks, the completions, the help, the scripts, and the README all name
-  `vc-x1`, so the agent-files change. Provisional: that change is `v0.3.5-0`, the first draft of the
-  refinements that follow `v0.3.4`, which end at `v0.3.5`.
-- On crates.io the name `vc` belongs to another program, a Git in Rust at 0.0.1. That matters only if
-  we publish there.
-- It comes after **docs: the README lists every command**.
+- It refuses a work `@` that is not empty, and a set that needs a later `vc` than the one running.
+- It copies the agent-files, and `xtask/` in a Rust project, with the code of `agent-files copy` and
+  `xtask copy`.
+- It then runs `config check` on both repos, and lists what is left to do by hand. That includes the
+  lines of the project's own files that give a `vc-x1` command.
+- It leaves the result in `@` for review, and commits and pushes nothing. `--dry-run` shows the
+  plan.
+- A URL is fetched to a temporary directory, at its `main`, or at the revision that `--rev` names.
+  It prints the commit that it used, since these files become the agent's rules.
+- Open: a project that has changed its own agent-files. We think it stops and shows the differences,
+  and `--force` replaces them. To know a change from an old version, it needs the set that the
+  project started from.
+- Open: what it does for a project that is far behind, as iiac-perf at `v0.2.9` is.
+- See **feat: agent-files names the copy a project follows** and **feat: the versions a workspace
+  needs are in a file**, which are near to it.
+
+### feat: a command installs the shell completion
+
+A user has to add a line to a startup file to get completion, and wink wants no completion code in
+`bashrc` at all. Thread `m-19` of the family's messages asks for this, from `scripts`, at `m-19-1`.
+
+- A command of `vc` writes the hook, `vc completions install` for one. The name is open. A bare
+  `vc install` reads as if it installs the program.
+- For bash it writes one file, named for the command as it was run, which bash-completion loads at
+  the first tab: `~/.local/share/bash-completion/completions/vc`. It honors
+  `BASH_COMPLETION_USER_DIR` and `XDG_DATA_HOME`.
+- The file has one line, `source <(COMPLETE=bash vc)`, and not the script itself, so it does not go
+  stale.
+- It is safe to run again, and it can remove the file.
+- `cargo xtask install` runs it for each name that it places. `cargo install` cannot, so there the
+  user runs it.
+- zsh has its `fpath` directories, and fish has `~/.config/fish/completions/`.
+- A command that something else has registered does not load from there. carapace does that for the
+  commands that it knows.
+- The README's startup-file line becomes the way for a shell without bash-completion.
+- When it is in a release, reply on `m-19` with its name, and say there that each name now completes
+  by its own binary. `scripts` then drops its `sed` and vc-x1's lines from `bashrc`. The push of the
+  reply is the user's to approve.
+
+### chore(agent-files): propose v0.3.5
+
+The set after `v0.3.4` gives the command its name, `vc`, and no other project has it. Finish the set
+as `v0.3.5` and propose it to the family.
+
+- It follows the two entries above, so that a project adopts it by `vc repo update`.
+- The drafts start at `v0.3.5-0`, by **feat: the command is named vc**.
+- A member tries the set before it is proposed. The guides in the README are run against it first.
+- Each project that adopts it stops using the name `vc-x1`, and the links and the old config path go
+  when the last one has.
 
 ### fix: what comparing the help with the code found
 
@@ -2764,24 +2931,6 @@ Found testing in `~/tmp/t17`, where an entry was meant and its heading had to be
   from `TODO.md` by the dynamic completion `vc-x1` has.
 - `--open` with neither `--todo` nor `--title` stays an error, no entry taken by default.
 
-### The completion script calls the name it was typed as
-
-(wink + agent, 2026-11-12) `vc-x1 cy<tab>` completed to `cycle` with the installed `vc-x1` at
-0.85.21, which has no such command. The bash scripts `COMPLETE=bash vc-x1` and `COMPLETE=bash
-vc-x1-dev` print define one function, `_clap_complete_vc_x1`, named for the package, and each
-hard-codes the binary it calls, `"vc-x1"` or `"vc-x1-dev"`. Sourced one after the other, the
-second replaces the first, so both names complete by whichever build was sourced last.
-
-- wink's `.bashrc` works around it with a `sed` on each script, the call rewritten to
-  `"${words[0]}"`, the name typed. The fix is that the script needs no `sed`.
-- We think either does it: the function named for the binary it was invoked as, as `main.rs`
-  already sets the bin name, so two builds define two functions, or the script calling
-  `"${words[0]}"` itself. The second also serves a copy under a third name.
-- `run_cmd::forward_completion` and `tests/cli_complete.rs` are where completion is handled and
-  tested. The other shells' scripts are to check for the same collision.
-- Found in **feat: improve vc-x1 cycle flow**, which is not its cause: any two builds whose
-  commands differ show it.
-
 ### lookup takes seven seconds for one line
 
 (wink + agent, 2026-11-12) `vc-x1 lookup --line src/cycle.rs:1` takes 7.3 s in a release build
@@ -3556,45 +3705,6 @@ The work:
 - Place: a cycle of its own, and the message after it lands. It was planned as a rung of **feat:
   vc-x1 install stages, deploys, and runs builds** and left that ladder at the review of its
   `install-dev` rung, wink's call (2026-10-22).
-
-### Shell completion installs itself and asks the binary typed
-
-(wink + agent, 2026-10-21) Completion takes a line in the shell's startup file today,
-`source <(COMPLETE=bash vc-x1)`, which the README asks for, and the script that line sources
-asks one fixed binary, the one named when it was generated. So a second copy cannot answer for
-itself: wink's `~/.bashrc` sourced the script for `vc-x1`, `tmp/dev/bin/vc-x1`, and
-`tmp/rel/bin/vc-x1`, each binding the same function to the same name, the last winning, so
-`./tmp/dev/bin/vc-x1 commit -s <tab>` was answered by the staged release, built before the
-command's parser, and completed nothing. Found at the status rung of **feat: vc-x1 install
-stages, deploys, and runs builds**. The relative paths also worked only in a shell started in the
-workspace. Needing to edit a startup file at all is the larger fault, in wink's words a terrible
-story.
-
-- The script asks the binary typed: where it runs `"vc-x1" -- "${words[@]}"`, it runs
-  `"${words[0]}"`, the command word as typed, so `./tmp/dev/bin/vc-x1` asks the dev build,
-  `tmp/rel/bin/vc-x1` the staged release, and `vc-x1` the one on the PATH. Bash already finds the
-  binding for any path ending in `vc-x1`, so one binding covers every copy. The workaround in use
-  meanwhile is that edit made by `sed` on the sourced script, tested by a simulated completion.
-- No startup-file edit: bash-completion loads a command's completion on first use from
-  `~/.local/share/bash-completion/completions/<name>`, where this machine already keeps `rustup`'s
-  and `copilot`'s, so vc-x1 writes its script there. zsh has its `fpath` directories and fish
-  `~/.config/fish/completions/vc-x1.fish`, the same idea per shell.
-  - Written by `vc-x1 install`, the deploy at Land, beside the binary it puts on the PATH, and by
-    a command of its own for a hand install, a name to choose then, `vc-x1 completions` or a flag
-    on `install`.
-  - Since the script asks the binary typed and generates nothing itself, it never goes stale, and
-    rewriting it at each install is only for a script whose form changes.
-- The README's Shell completion section follows: the startup-file line becomes the fallback for a
-  shell without bash-completion.
-- vc-x1 prints its own script: clap_complete 4.6.9's `CompleteEnv::completer` overrides the
-  binary the script calls but shell-quotes the value, so `${words[0]}` would be written literal
-  and never expand, and its default is `args_os()[0]` when the script was generated, the baked-in
-  binary. Cobra's scripts, `kubectl` and `gh` among them, call the command word typed, so the
-  design is common and only clap's default differs. The binary still answers every completion,
-  the script being only the shell's call into it, which is what makes per-copy answers right.
-- No mainstream shell asks the binary typed without a per-command registration: bash, zsh, fish,
-  and elvish bind completion by command name, and nushell's one global external completer could
-  call the typed binary for any command speaking a protocol, at the price of a shell change.
 
 ### A config file says what and its constraints, and the why is in the cycle record
 
@@ -5168,187 +5278,6 @@ its own directory) are separate traversals over the same three values today, and
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### docs: the README lists every command
-
-#### Problem
-
-A reader of the README cannot find most of the commands. An adopter who tries the `v0.3.4` set
-starts from the README, and then looks a command up there.
-
-- The TOC leaves out eight commands that have a section: `cycle`, `rung`, `bookmark`, `squash`,
-  `merge`, `trailers`, `lookup`, and `agent-session`.
-- Five commands have no section: `list`, `show`, `desc`, `chid`, and `version`.
-- `## Usage` mixes the commands with what they share, such as the revisions, the scopes, and the
-  config's schema.
-- Some subcommands have a section at the level of a command, `check desc` for one. Others have only
-  a bullet, `cycle close` for one.
-- Nothing fails when a new command is left out.
-- Some of the help and the docs describe what the code no longer does. The help of `lookup` names a
-  flag, `--line`, that it does not have.
-- Some links in the notes name a heading that is gone.
-
-#### Solution
-
-`## Usage` becomes three sections, and the TOC names every command.
-
-- `## Commands` has a `###` section for each command, in the order that `vc-x1 --help` lists them.
-  Each subcommand has a `####` section under its command, headed by its full name, `cycle close`.
-- `## Common to all commands` has the flags, the revisions, the scopes, the jj version gate, jj's
-  config, and the op log.
-- `## Configuration` has the config's schema and the workspace tables.
-- The TOC lists every command and every subcommand.
-- A test fails when a command of `vc-x1 --help` has no section or no line in the TOC.
-- The help of every command, and the docs, are compared with the code, and corrected.
-- The dead links are corrected.
-
-#### Acceptance check
-
-- The new test passes, and it fails when a command's section or TOC line is removed.
-- `vc-x1 check markdown` passes.
-- Every link from one file to a heading of another resolves. Frozen history and text that is an
-  example are left out.
-- Every `README.md#` link that a command's `--help` prints names a heading that exists.
-- Every command and flag that the docs and the help name exists.
-- `cargo xtask validate full` passes, and `cargo xtask rehearse` still runs the cycle examples.
-
-Passed 2026-12-28.
-
-- The test passes. With the section of `lookup` removed it fails, and with its TOC line removed too.
-- `check markdown` finds no issue. All 829 links between the files resolve, and every README link in
-  the help of the 68 commands.
-- A scan of the README, `CONTRIBUTING.md`, `AGENTS.md`, `jj.md`, and the help found no command or
-  flag in a code span that does not exist.
-- `validate full` passed on the last work rung, and `rehearse` ran its 210 checks and the 12 cycle
-  examples.
-
-#### Deliberation
-
-- The agent-files stay at `v0.3.4`.
-  - No agent-file changes, and the set does not carry this README.
-- A subcommand's heading is its full name.
-  - `#### close` would not say which command it belongs to, and `status` would be two headings.
-  - The sections that move down a level keep their anchors, since an anchor comes from the words.
-- A new section is a sentence or two that say what the command is for, and it names `--help` for
-  the rest.
-  - **docs: the README names each command and its --help** makes the README a map of the commands,
-    a line each. A short section is already in that form, so that cycle has nothing to undo.
-  - That cycle then has the long sections to shorten. It stays in `## Todo`.
-- The block of command lines at the top of `## Usage` is deleted.
-  - It is a hand-made copy of `--help`, and the TOC does its job.
-- The help and the docs are corrected before the new sections are written.
-  - A new section is written from the command's help, so the help has to be right first.
-- When the help and the code differ, the help is corrected.
-  - If the code looks wrong and not the help, the agent asks the user.
-- The agent completes the work rungs without a review of each one, by the user's permission.
-  - The permission covers each rung's commit, from **docs: Commands holds only the commands** through
-    **test: the README lists every command**.
-  - It does not cover the closing, the Land, or any push. The user approved the rungs together, and
-    their draft push, on 2026-12-28.
-- The text of the existing sections is moved and not rewritten.
-  - **docs: plain English becomes a rule** is the cycle for that.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### docs: the README lists every command (opening)
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### docs: Commands holds only the commands
-
-`## Usage` mixes the commands with what they share. Split it into three sections, put each
-subcommand under its command, and make the TOC match.
-
-- The sections are moved and not rewritten. A comparison of the lines before and after finds only
-  the deleted block, and three lines reworded because they said "above" or began the wrong section.
-- `config` and `repo` had no section of their own, only their subcommands had. Each now has a short
-  one that names what the command is for.
-- `config` and its schema are in two places on purpose. `## Commands` says how to print and check a
-  config, and `## Configuration` says what a config holds.
-- The TOC stops at the subcommands. A heading below them is reached from its section.
-
-##### docs: links name headings that exist
-
-Links from one file to a heading of another are not checked, and some name a heading that is gone.
-A scan of the tracked files found them in `notes/todo-backlog.md`, `notes/transcript-format.md`,
-`notes/refactor-20260716.md`, and `TODO.md`, and a comment in `src/desc_helpers.rs` names a file
-without its directory. Correct each one.
-
-- Ten links were dead, of 867. Most named a heading that has a new name. One named a heading that was
-  removed, and one a file that had moved. Three comments in the code named a file by a path that does
-  not reach it.
-- The links left are the starter files' in `scripts/`, 18 of them. They resolve in a new workspace
-  and not here, so they are right.
-- Frozen history was not scanned, since nothing corrects it.
-- Nothing keeps the links right. The bullet **validate-anchors resolves a cross-file link** in
-  `## Todo` is the check that would, and it stays there.
-
-##### docs: the help and the docs match the code
-
-Some of the help and the docs describe what the code no longer does. Compare the help of each command
-with its code, and then the docs with the help, and correct what differs. A first scan found:
-
-- The help of `lookup`, and the README, name `--line`, which `lookup` does not have.
-- The help of `squash-push` names a stage of `push` that is gone.
-- The README's `check` names `anchors`, now `markdown`, and `config`, now `config check`.
-- `sync`, `check agent`, and others say "bot" for the agent-repo.
-
-Each command's help and README section was compared with the code that decides what it says.
-
-- The help was wrong for most groups of commands. The worst were:
-  - `lookup` named a flag that it does not have.
-  - `sync` gave an old way to choose the repos, and the README said that `-s` is required.
-  - `cycle land` said that `vc-x1 sync` mends a target that has diverged, and `sync` refuses one.
-  - `cycle squash` refuses a target that moved before the closing, and said after it.
-  - `check agent` said that a mismatch means a push was lost. A commit not yet pushed is one too.
-- The README also described things that are gone: a stage of `push`, a pass that a Land made over
-  the trailers, and the `custom` keys of the config.
-- One cycle example in the README worked in a dual workspace alone, and all of them are said to work
-  in a plain repo. Its second commit there is on no bookmark, so the Land was refused. It now names
-  the bookmark.
-- Where the code looks wrong and not the help, the text says what the code does today, and the fault
-  is in **fix: what comparing the help with the code found**.
-- Most of this was found by reading the code. What was run is `lookup`, the README's 12 cycle
-  examples, and the plain-repo example, before and after its correction.
-- The agent-files were not compared. They are the set, and this cycle does not change it.
-
-##### docs: every command has a section
-
-Five commands have no section, and the subcommands of `cycle`, `rung`, `bookmark`, and others have
-only a bullet or nothing. Write a sentence or two for each one.
-
-- `list`, `show`, `desc`, `chid`, and `version` have a new section each, with examples that were run.
-- A subcommand that had a bullet or a paragraph has that text under its own heading, and its examples
-  with it. Little of it is new.
-- The subcommands of `cycle` and `rung` are in the order that a cycle runs them, and not in the
-  alphabetical order of `--help`.
-
-##### test: the README lists every command
-
-Nothing fails when a new command is left out of the README. Add a test that compares the commands
-with the README's sections and its TOC, and that checks that each command and flag in the README's
-examples exists.
-
-- `tests/cli_readme.rs` reads the `--help` of every command, and the README, and fails when:
-  - a command has no section, or the sections are not in the order of `--help`
-  - the TOC and the headings differ
-  - an example names a command or a long flag that does not exist
-- It was seen to fail for a section removed, a TOC line removed, and `lookup --line` put back.
-- It does not check a command named in prose, a short flag, or what a section says. A reader still
-  has to compare the text with the code.
-- `validate full` runs it and `validate fast` does not, as for the other tests of the binary.
-
-##### docs: the README lists every command (closing)
-
-Closing out the cycle.
-
-- The test does not read the commands and flags named in prose, so the acceptance check scanned them
-  once, by a script that is not kept. Nothing keeps them right after this.
-- To see the test fail, a changed README was mounted over the real one for the test alone, so no
-  file of the repo was edited. A run with an unchanged copy showed that the test really ran.
 
 # References
 
