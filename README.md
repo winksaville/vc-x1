@@ -1097,13 +1097,14 @@ Read-only scan of commit descriptions against the other repo. `-s`, `b` by defau
 workspace, says whose commits are checked: `w` the work repo's against the agent repo, `a` the
 reverse, `b` both directions, one table per side under its label. `-R` is optional and says where, a
 path anywhere in the workspace, the cwd without it. `-s p` is refused, a plain repo having no other
-repo. The other repo is the workspace's other side, or `--other-repo` for one side. Reports status
-per commit: `ok` (valid ochid), `lost` (ochid: lost), `none` (ochid: none), `err` (issues found),
+repo. The other repo is the workspace's other side, or `--other-repo`'s, which needs `-s w` or `-s a`,
+since it is the other repo of one side. Reports status per commit: `ok` (every ochid valid), `lost`
+(one says `lost`, the others valid), `none` (every one says `none`), `err` (issues found),
 `miss` (no ochid trailer), or `@` (the work `@`, which has no trailer yet). It exits non-zero on
 an `err`, and a `miss` fails nothing. The `OCHID` column is `list`'s: the last commit linked to, and
 `+1` for one more.
 
-Every `ochid` on a commit is checked, in any form. An `orepo` is checked too, offline, from the two
+Every `ochid` on a commit is checked, in any form, whatever the last one is. An `orepo` is checked too, offline, from the two
 repos and what they know of their remotes, and one naming the wrong repo is an `err` that [`trailers
 update`](#trailers) repairs: it must name the other repo's `origin`. A work commit whose agent
 partner is not pushed gets `[note: ...]` at the end of its line, which counts them when it has several.

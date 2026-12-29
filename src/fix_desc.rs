@@ -206,7 +206,7 @@ fn repair(
 /// with an error when a commit could not be fixed.
 ///
 /// `ctx` is unused today (fix-desc reads `.vc-config.toml`, not the
-/// user config, and doesn't touch the `--log` path); it's present
+/// user config, and doesn't touch the `--log` path), and it's present
 /// for the uniform subcommand-layer signature.
 pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn std::error::Error>> {
     debug!("fix-desc: enter");
@@ -216,7 +216,7 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
     // resolution from the workspace config (the work repo pairs
     // with the bot repo and vice versa). A single-repo / POR
     // workspace has no bot side, nothing to repair against, so
-    // the command no-ops instead of erroring (por equalization;
+    // the command no-ops instead of erroring (por equalization,
     // topology from the workspace config, not a flag).
     let other_repo_path = match &params.other_repo {
         Some(p) => p.clone(),

@@ -135,6 +135,14 @@ by itself, leave `lost`, `none`, and quoted lines alone, and take the README's w
 A last line of `lost` or `none` hides a bad link above it, and `--other-repo` with `-s b` checks one of
 the repos against the wrong one. Check every line, and refuse `--other-repo` for two sides.
 
+- A commit is `lost` when one line says so and the others are right. A bad link makes it an `err`.
+- It is `none` only when every line says so. A right link beside a `none` makes the commit `ok`.
+- The `orepo:` of a commit that names a partner is now checked beside a `lost` too. A commit that
+  names none has its `orepo:` left alone, as before.
+- The refusal of `--other-repo` counts the default scope too, which is both sides in a dual workspace.
+  A guess of the side would have checked what the user did not ask for.
+- `extract_ochid`, which gave a commit's last line alone, has no user left and is deleted.
+
 ##### fix: every ochid trailer is read and repaired (closing)
 
 Closing out the cycle.

@@ -2,7 +2,7 @@
 //! each commit's `ochid:` trailer against the cross-referenced
 //! repo: flagging missing, malformed, or dangling links.
 //!
-//! Read-only diagnostic; exits non-zero if any commit has issues.
+//! Read-only diagnostic, which exits non-zero if any commit has issues.
 //! The bot's "did the ochid wiring stay consistent?" check.
 //!
 //! The first command under the scope rule: `-s`, `b` in a dual
@@ -71,7 +71,7 @@ pub struct CheckDescArgs {
     )]
     pub scope: Option<RepoScope>,
 
-    /// Path to the other repo, for one side [default: the workspace's
+    /// Path to the other repo, with `-s w` or `-s a` [default: the workspace's
     /// other side]
     #[arg(long = "other-repo", value_name = "PATH")]
     pub other_repo: Option<PathBuf>,
@@ -115,6 +115,13 @@ impl TryFrom<&CheckDescArgs> for CheckDescParams {
                 );
             }
         };
+        if a.other_repo.is_some() && sides.0.len() > 1 {
+            return Err(
+                "--other-repo: it is the other repo of one side, and both are checked. Add \
+                        `-s w` or `-s a`"
+                    .to_string(),
+            );
+        }
         let paths = crate::common::resolve_scoped_repos(&scope, a.repo.as_deref())
             .map_err(|e| e.to_string())?;
         let repos = sides
@@ -137,12 +144,12 @@ impl TryFrom<&CheckDescArgs> for CheckDescParams {
 /// Status of a single commit's ochid validation.
 enum CommitStatus {
     Ok(Vec<String>),
-    Lost,                     // ochid marked as "lost" (unrecoverable)
-    None_,                    // ochid marked as "none" (no counterpart)
-    NeedsFixed(String),       // summary of issues
-    MissingNoTitle,           // no ochid, no title to match on
-    MissingNoMatch,           // no ochid, no title match in other repo
-    MissingAmbiguous(usize),  // no ochid, multiple title matches
+    Lost(Vec<String>),  // an ochid marked "lost" (unrecoverable), the others valid
+    None_,              // each ochid marked "none" (no counterpart)
+    NeedsFixed(String), // summary of issues
+    MissingNoTitle,     // no ochid, no title to match on
+    MissingNoMatch,     // no ochid, no title match in other repo
+    MissingAmbiguous(usize), // no ochid, multiple title matches
     MissingWithMatch(String), // no ochid, unique title match found
 }
 
@@ -166,7 +173,7 @@ impl SubcommandRunner for CheckDescArgs {
 /// more than one. Errors if any commit on any side has issues.
 ///
 /// `ctx` is unused today (check desc reads `.vc-config.toml`,
-/// not the user config, and doesn't touch the `--log` path); it's
+/// not the user config, and doesn't touch the `--log` path), and it's
 /// present for the uniform subcommand-layer signature.
 pub fn check_desc(
     _ctx: &Context,
@@ -306,7 +313,7 @@ fn validate_side(
     // resolution from the workspace config (the work repo pairs
     // with the bot repo and vice versa). A single-repo / POR
     // workspace has no bot side: nothing to validate against, so
-    // the command no-ops instead of erroring (por equalization;
+    // the command no-ops instead of erroring (por equalization,
     // topology from the workspace config, not a flag).
     let other_repo_path = match &params.other_repo {
         Some(p) => p.clone(),
@@ -366,54 +373,55 @@ fn validate_side(
             info!("{}", line(stat, change_short, &ochids, display_title, end));
         };
 
-        let current_ochid = common::extract_ochid(&commit);
+        let values = extract_ochids(desc);
 
-        if current_ochid.is_none() && wc.as_ref() == Some(commit_id) {
+        if values.is_empty() && wc.as_ref() == Some(commit_id) {
             work += 1;
             say("@", "  [the working copy, no trailer yet]");
             continue;
         }
 
-        let status = if let Some(ref ochid_val) = current_ochid {
-            let bare = extract_bare_id(ochid_val);
-            if bare == "lost" {
-                CommitStatus::Lost
-            } else if bare == "none" {
-                CommitStatus::None_
-            } else {
-                // Every `ochid:`, since a Land's agent commit has several.
-                let mut wrong = Vec::new();
-                let mut notes = Vec::new();
-                for value in extract_ochids(desc) {
-                    let id = extract_bare_id(&value);
-                    if id == "lost" || id == "none" {
-                        continue;
-                    }
-                    let issues = validate_ochid(
-                        &value,
-                        &other_forms,
-                        params.id_len,
-                        &other_workspace,
-                        &other_repo,
-                    );
-                    if is_older_id(&issues, &other_repo_path)? {
-                        notes.push(format!(
-                            "ochid: {value} is an older {}-character id, naming one commit",
-                            issues.bare_id.len()
-                        ));
-                    } else if issues.any() {
-                        wrong.push(issues.summary());
-                    }
+        let status = if !values.is_empty() {
+            // Every `ochid:`, whatever the last one is, since a Land's agent
+            // commit has several and one of them may be `lost`.
+            let named: Vec<&String> = values
+                .iter()
+                .filter(|value| !matches!(extract_bare_id(value), "lost" | "none"))
+                .collect();
+            let lost = values.iter().any(|value| extract_bare_id(value) == "lost");
+            let mut wrong = Vec::new();
+            let mut notes = Vec::new();
+            for value in &named {
+                let issues = validate_ochid(
+                    value,
+                    &other_forms,
+                    params.id_len,
+                    &other_workspace,
+                    &other_repo,
+                );
+                if is_older_id(&issues, &other_repo_path)? {
+                    notes.push(format!(
+                        "ochid: {value} is an older {}-character id, naming one commit",
+                        issues.bare_id.len()
+                    ));
+                } else if issues.any() {
+                    wrong.push(issues.summary());
                 }
+            }
+            if !named.is_empty() {
                 let links = link_findings(&other_repo_path, desc, !common::is_bot_dir(repo_path))?;
                 wrong.extend(links.wrong);
                 wrong.dedup();
                 notes.extend(links.notes);
-                if wrong.is_empty() {
-                    CommitStatus::Ok(notes)
-                } else {
-                    CommitStatus::NeedsFixed(wrong.join("; "))
-                }
+            }
+            if !wrong.is_empty() {
+                CommitStatus::NeedsFixed(wrong.join("; "))
+            } else if lost {
+                CommitStatus::Lost(notes)
+            } else if named.is_empty() {
+                CommitStatus::None_
+            } else {
+                CommitStatus::Ok(notes)
             }
         } else {
             match find_matching_commit(&commit, &other_workspace, &other_repo)? {
@@ -432,9 +440,9 @@ fn validate_side(
                 valid += 1;
                 say("ok", &bracketed(&notes));
             }
-            CommitStatus::Lost => {
+            CommitStatus::Lost(notes) => {
                 lost += 1;
-                say("lost", "");
+                say("lost", &bracketed(&notes));
             }
             CommitStatus::None_ => {
                 none += 1;
@@ -776,5 +784,51 @@ mod tests {
         let desc = format!("feat: x\n\nochid: /{dir}/{}\n", chid(&fx.bot, "@"));
         jj_ok(&fx.work, &["describe", "-m", &desc]);
         check_desc(&ctx, &params).expect("the directory's own name");
+    }
+
+    /// A bad link is an issue though the last line is `lost` or `none`,
+    /// and a commit whose other links are right passes.
+    #[test]
+    fn a_marker_hides_no_wrong_link() {
+        let fx = Fixture::new("vdesc-marker");
+        let ctx = Context::load().expect("load user config");
+        let mut a = parse(&["vc", "check", "desc", "-r", "@", "-s", "w"]).expect("parses");
+        a.repo = Some(fx.work.clone());
+        let params = CheckDescParams::try_from(&a).expect("params");
+        let at = chid(&fx.bot, "@");
+        let check = |trailers: &str| {
+            let desc = format!("feat: x\n\n{trailers}\n");
+            jj_ok(&fx.work, &["describe", "-m", &desc]);
+            check_desc(&ctx, &params)
+        };
+        for marker in ["lost", "none"] {
+            check(&format!("ochid: {marker}")).expect(marker);
+            check(&format!("ochid: {at}\nochid: {marker}")).expect("the link is right");
+            check(&format!("ochid: zzzzzzzzzzzk\nochid: {marker}")).expect_err("it is not");
+            check(&format!("ochid: {marker}\nochid: zzzzzzzzzzzk")).expect_err("nor below");
+        }
+    }
+
+    /// `--other-repo` is one side's, so both sides are refused, asked for
+    /// or by default, and either one is taken.
+    #[test]
+    fn another_repo_is_for_one_side() {
+        let fx = Fixture::new("vdesc-other");
+        let params = |scope: &[&str]| {
+            let args = [&["vc", "check", "desc", "--other-repo", "x"], scope].concat();
+            let mut a = parse(&args).expect("parses");
+            a.repo = Some(fx.work.clone());
+            CheckDescParams::try_from(&a)
+        };
+        for scope in [&[][..], &["-s", "b"]] {
+            let refused = params(scope).expect_err("two sides");
+            assert!(
+                refused.contains("`-s w`") && refused.contains("`-s a`"),
+                "{refused}"
+            );
+        }
+        for scope in [["-s", "w"], ["-s", "a"]] {
+            assert_eq!(params(&scope).expect("one side").repos.len(), 1);
+        }
     }
 }

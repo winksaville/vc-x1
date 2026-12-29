@@ -5,8 +5,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 ## Ladder
 
 - 0 (done) [fix: every ochid trailer is read and repaired (opening)](TODO.md#fix-every-ochid-trailer-is-read-and-repaired-opening)
-- 1 (current) [fix: fix-desc repairs each ochid line by itself](TODO.md#fix-fix-desc-repairs-each-ochid-line-by-itself)
-- [fix: check desc checks a commit that also names a lost partner](TODO.md#fix-check-desc-checks-a-commit-that-also-names-a-lost-partner)
+- 1 (done) [fix: fix-desc repairs each ochid line by itself](TODO.md#fix-fix-desc-repairs-each-ochid-line-by-itself)
+- 2 (current) [fix: check desc checks a commit that also names a lost partner](TODO.md#fix-check-desc-checks-a-commit-that-also-names-a-lost-partner)
 - [fix: every ochid trailer is read and repaired (closing)](TODO.md#fix-every-ochid-trailer-is-read-and-repaired-closing)
 
 ## The TOC

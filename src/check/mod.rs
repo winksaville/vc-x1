@@ -49,12 +49,13 @@ pub enum CheckCommand {
         commit it links to in the other repo. +1 says it links to one more,\n\
         the last being shown, as in `list`.\n\n\
         Status labels:\n  \
-          ok   : ochid trailer is valid\n  \
-          err  : ochid has issues (wrong prefix, wrong length, ID not found), or\n         \
+          ok   : every ochid trailer is valid\n  \
+          err  : an ochid has issues (wrong prefix, wrong length, ID not found), or\n         \
           an orepo names the wrong repo\n  \
           miss : no ochid trailer; shows match from other repo if found\n  \
-          lost : the trailer says `lost`, a partner known to be gone\n  \
-          none : the trailer says `none`, no partner by choice\n  \
+          lost : a trailer says `lost`, a partner known to be gone, and\n         \
+          the others are valid\n  \
+          none : every trailer says `none`, no partner by choice\n  \
           @    : the work `@`, which has no trailer until its commit is made\n\n\
         An ok line may end in [note: ...], an agent partner that is not\n\
         pushed for one.\n\n\
