@@ -4,7 +4,7 @@
 
 ## Next steps
 
-`vc-x1 init` writes a bare `.vc-config.md`, so `TODO.md`'s first entry says what to add to it.
+`vc init` writes a bare `.vc-config.md`, so `TODO.md`'s first entry says what to add to it.
 
 ## License
 

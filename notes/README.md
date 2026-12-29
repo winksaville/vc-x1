@@ -29,7 +29,7 @@ happened (a plan file or a chores section) and is linked from the policy, so nei
 other.
 
 The agent-files' line count over time is in [agent-files-size.md](agent-files-size.md), one row
-per landing, smaller being the quasi-goal. `vc-x1 agent-files size` takes the count and slides
+per landing, smaller being the quasi-goal. `vc agent-files size` takes the count and slides
 that file's per-file window.
 
 The session lock, `.agent-running`, and what two agent sessions in one workspace do without it,

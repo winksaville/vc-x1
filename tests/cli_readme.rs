@@ -1,11 +1,11 @@
-//! The README against the binary: what `vc-x1 --help` lists, the README
+//! The README against the binary: what `vc --help` lists, the README
 //! has, so a command added without its section fails here.
 //!
 //! - Every command and subcommand has a section, headed by its full
 //!   name, `cycle close`, and the commands are in the order of `--help`.
 //! - The table of contents names every section that this checks.
 //! - Every command and long flag in an example, a line of a code block
-//!   that starts with `vc-x1`, exists.
+//!   that starts with `vc`, exists.
 //!
 //! What a section says is not checked, nor a command named in prose.
 
@@ -139,7 +139,7 @@ fn example_faults(readme: &str, commands: &BTreeMap<String, Help>) -> Vec<String
     for (code, line) in lines(readme) {
         let line = line.trim_start();
         let line = line.strip_prefix("$ ").unwrap_or(line);
-        let Some(rest) = line.strip_prefix("vc-x1 ").filter(|_| code) else {
+        let Some(rest) = line.strip_prefix("vc ").filter(|_| code) else {
             continue;
         };
         // The comment after an example is not a part of it.
@@ -167,7 +167,7 @@ fn example_faults(readme: &str, commands: &BTreeMap<String, Help>) -> Vec<String
             // names once for all, `--no-<item>`.
             let on = flag.replacen("--no-", "--", 1);
             if !flags.contains(&flag) && !flags.contains(&on) {
-                faults.push(format!("`vc-x1 {name}` has no {flag}: {line}"));
+                faults.push(format!("`vc {name}` has no {flag}: {line}"));
             }
         }
     }
@@ -230,19 +230,19 @@ fn cli_readme_examples_name_what_exists() {
 /// passes by prose, a comment, and an off switch.
 #[test]
 fn cli_readme_example_faults_are_found() {
-    let text = "vc-x1 gone\n\
+    let text = "vc gone\n\
                 ```\n\
-                vc-x1 lookup --line TODO.md:5\n\
-                vc-x1 gone --dry-run\n\
-                vc-x1 st -s b                # --not-a-flag\n\
-                vc-x1 agent-session --no-tool F\n\
-                vc-x1 sync --rebase\n\
+                vc lookup --line TODO.md:5\n\
+                vc gone --dry-run\n\
+                vc st -s b                # --not-a-flag\n\
+                vc agent-session --no-tool F\n\
+                vc sync --rebase\n\
                 ```\n";
     assert_eq!(
         example_faults(text, &COMMANDS),
         [
-            "`vc-x1 lookup` has no --line: vc-x1 lookup --line TODO.md:5",
-            "no such command: vc-x1 gone --dry-run",
+            "`vc lookup` has no --line: vc lookup --line TODO.md:5",
+            "no such command: vc gone --dry-run",
         ]
     );
 }

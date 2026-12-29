@@ -1,4 +1,4 @@
-//! `vc-x1 bookmark move NAME TARGET`: point one existing local
+//! `vc bookmark move NAME TARGET`: point one existing local
 //! bookmark at one commit, locally, the repositioning a bookmark needs
 //! before it is pushed, since `push` sends a bookmark from the commit it
 //! is on, unless `push -b NAME=REV` puts it on one first.
@@ -308,19 +308,19 @@ mod tests {
     /// its default `w` from either side of a dual workspace.
     #[test]
     fn name_and_target_are_required() {
-        let a = parse(&["vc-x1", "bookmark", "move", "b", "@-"]).expect("-s is optional");
+        let a = parse(&["vc", "bookmark", "move", "b", "@-"]).expect("-s is optional");
         assert_eq!((a.bookmark.as_str(), a.target.as_str()), ("b", "@-"));
         assert!(a.scope.is_none());
         for argv in [
-            &["vc-x1", "bookmark", "move"][..],
-            &["vc-x1", "bookmark", "move", "b"],
+            &["vc", "bookmark", "move"][..],
+            &["vc", "bookmark", "move", "b"],
         ] {
             let err = parse(argv).unwrap_err();
             assert!(err.contains("required"), "{argv:?}: {err}");
         }
         let fx = Fixture::new("mvbm-default");
         for start in [&fx.work, &fx.bot] {
-            let p = resolve(&["vc-x1", "bookmark", "move", "main", "@-"], Some(start)).expect("w");
+            let p = resolve(&["vc", "bookmark", "move", "main", "@-"], Some(start)).expect("w");
             assert_eq!(p.repos, std::slice::from_ref(&fx.work), "from {start:?}");
         }
     }
@@ -331,7 +331,7 @@ mod tests {
     #[test]
     fn the_scopes_resolve_with_their_guards() {
         let fx = Fixture::new("mvbm-scopes");
-        let base = ["vc-x1", "bookmark", "move", "main", "@-"];
+        let base = ["vc", "bookmark", "move", "main", "@-"];
         let with = |extra: &[&'static str]| [&base[..], extra].concat();
 
         for scope in ["a", "b"] {

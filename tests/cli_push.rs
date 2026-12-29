@@ -1,7 +1,7 @@
-//! CLI subprocess tests for `vc-x1 rung commit` and `vc-x1 push`.
+//! CLI subprocess tests for `vc rung commit` and `vc push`.
 //!
 //! Each test drives the binary in a `CliFixture`, whose isolated
-//! home holds the jj config every `vc-x1` and `jj` child reads, so a
+//! home holds the jj config every `vc` and `jj` child reads, so a
 //! test sets jj settings there and the user's config has no say.
 
 mod common;
@@ -230,7 +230,7 @@ fn cli_commit_records_its_run_in_both_repos() {
         "Says hello.",
     ]));
 
-    let program = format!("vc-x1 {}", env!("CARGO_PKG_VERSION"));
+    let program = format!("vc {}", env!("CARGO_PKG_VERSION"));
     let mut lines = Vec::new();
     for (repo, since) in [&work, &agent].into_iter().zip(&since) {
         let ops = attributes_after(&fx.home, repo, since);

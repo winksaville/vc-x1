@@ -4,13 +4,15 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [docs: the README lists every command (opening)](TODO.md#docs-the-readme-lists-every-command-opening)
-- 1 (done) [docs: Commands holds only the commands](TODO.md#docs-commands-holds-only-the-commands)
-- 2 (done) [docs: links name headings that exist](TODO.md#docs-links-name-headings-that-exist)
-- 3 (done) [docs: the help and the docs match the code](TODO.md#docs-the-help-and-the-docs-match-the-code)
-- 4 (done) [docs: every command has a section](TODO.md#docs-every-command-has-a-section)
-- 5 (done) [test: the README lists every command](TODO.md#test-the-readme-lists-every-command)
-- 6 (done) [docs: the README lists every command (closing)](TODO.md#docs-the-readme-lists-every-command-closing)
+- 0 (done) [feat: the command is named vc (opening)](TODO.md#feat-the-command-is-named-vc-opening)
+- 1 (done) [feat: the binary is vc](TODO.md#feat-the-binary-is-vc)
+- 2 (done) [feat: the user config is in ~/.config/vc](TODO.md#feat-the-user-config-is-in-configvc)
+- 3 (done) [fix: each name completes by its own binary](TODO.md#fix-each-name-completes-by-its-own-binary)
+- 4 (done) [docs: the help and the README say vc](TODO.md#docs-the-help-and-the-readme-say-vc)
+- 5 (done) [docs: the agent-files say vc](TODO.md#docs-the-agent-files-say-vc)
+- 6 (done) [fix: the user config in its old place is read](TODO.md#fix-the-user-config-in-its-old-place-is-read)
+- 7 (done) [feat: a config names the lowest vc that reads it](TODO.md#feat-a-config-names-the-lowest-vc-that-reads-it)
+- 8 (done) [feat: the command is named vc (closing)](TODO.md#feat-the-command-is-named-vc-closing)
 
 ## The TOC
 

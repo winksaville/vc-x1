@@ -1,4 +1,4 @@
-//! `vc-x1 bookmark delete NAME`: delete one bookmark locally, and with
+//! `vc bookmark delete NAME`: delete one bookmark locally, and with
 //! `--push` on `origin` too, the disposal a cycle's bookmark gets at
 //! Land, in one invocation rather than `jj bookmark delete` and a `jj
 //! git push`.
@@ -343,7 +343,7 @@ mod tests {
             .expect("the hint quotes a command")
             .to_string();
         let mut argv: Vec<&str> = cmd.split(' ').collect();
-        assert_eq!(argv[..3], ["vc-x1", "bookmark", "create"], "{hint}");
+        assert_eq!(argv[..3], ["vc", "bookmark", "create"], "{hint}");
         argv.retain(|a| !a.is_empty());
         let a = match Cli::try_parse_from(&argv) {
             Ok(Cli {
@@ -389,9 +389,9 @@ mod tests {
             a.repo = Some(fx.work.clone());
             DeleteBookmarkParams::try_from(&a)
         };
-        let local = params(&["vc-x1", "bookmark", "delete", "b"]).expect("local");
+        let local = params(&["vc", "bookmark", "delete", "b"]).expect("local");
         assert_eq!(local.skip, Some(Keep::Remote));
-        let both = params(&["vc-x1", "bookmark", "delete", "b", "--push"]).expect("both");
+        let both = params(&["vc", "bookmark", "delete", "b", "--push"]).expect("both");
         assert_eq!(both.skip, None);
 
         published(&fx, "pub");
@@ -407,11 +407,11 @@ mod tests {
 
         // `NAME@origin` is origin's alone: refused without `--push`, and
         // with it the local bookmark kept.
-        let err = params(&["vc-x1", "bookmark", "delete", "b@origin"]).unwrap_err();
+        let err = params(&["vc", "bookmark", "delete", "b@origin"]).unwrap_err();
         assert!(err.contains("deleting it there is a push"), "{err}");
         assert!(err.contains("`bookmark delete b@origin --push`"), "{err}");
-        let origin = params(&["vc-x1", "bookmark", "delete", "pub2@origin", "--push"])
-            .expect("origin's alone");
+        let origin =
+            params(&["vc", "bookmark", "delete", "pub2@origin", "--push"]).expect("origin's alone");
         assert_eq!(origin.bookmark, "pub2");
         assert_eq!(origin.skip, Some(Keep::Local));
         published(&fx, "pub2");

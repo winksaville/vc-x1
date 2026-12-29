@@ -95,7 +95,7 @@ mod tests {
 
     #[test]
     fn defaults() {
-        let c = parse(&["vc-x1", "chid"]);
+        let c = parse(&["vc", "chid"]);
         assert_eq!(c.revision, None);
         assert_eq!(c.repo, None);
         assert_eq!(c.scope, None);
@@ -104,27 +104,27 @@ mod tests {
 
     #[test]
     fn with_revision() {
-        let c = parse(&["vc-x1", "chid", "-r", "@-"]);
+        let c = parse(&["vc", "chid", "-r", "@-"]);
         assert_eq!(c.revision.as_deref(), Some("@-"));
     }
 
     #[test]
     fn with_repo() {
-        let c = parse(&["vc-x1", "chid", "-R", ".claude"]);
+        let c = parse(&["vc", "chid", "-R", ".claude"]);
         assert_eq!(c.repo, Some(PathBuf::from(".claude")));
     }
 
     #[test]
     fn with_scope_work() {
         use crate::options_flags::scope::{Scope, Side};
-        let c = parse(&["vc-x1", "chid", "-s", "work"]);
+        let c = parse(&["vc", "chid", "-s", "work"]);
         assert_eq!(c.scope, Some(Scope(vec![Side::Work])));
     }
 
     #[test]
     fn with_scope_work_bot() {
         use crate::options_flags::scope::{Scope, Side};
-        let c = parse(&["vc-x1", "chid", "-s", "work,agent"]);
+        let c = parse(&["vc", "chid", "-s", "work,agent"]);
         assert_eq!(c.scope, Some(Scope(vec![Side::Work, Side::Bot])));
     }
 
@@ -133,7 +133,7 @@ mod tests {
         // `-R` and `-s` compose: the path is the workspace root, the
         // roles are resolved within it. Both fields parse cleanly.
         use crate::options_flags::scope::{Scope, Side};
-        let c = parse(&["vc-x1", "chid", "-R", "../foo", "-s", "agent"]);
+        let c = parse(&["vc", "chid", "-R", "../foo", "-s", "agent"]);
         assert_eq!(c.repo, Some(PathBuf::from("../foo")));
         assert_eq!(c.scope, Some(Scope(vec![Side::Bot])));
     }
@@ -142,7 +142,7 @@ mod tests {
     fn scope_path_rejected_with_hint() {
         // Path-via-`-s` is a planned feature, but today rejected with a
         // hint pointing at `-R`/`--repo`.
-        let err = crate::Cli::try_parse_from(["vc-x1", "chid", "-s", "./foo"])
+        let err = crate::Cli::try_parse_from(["vc", "chid", "-s", "./foo"])
             .unwrap_err()
             .to_string();
         assert!(err.contains("path"), "got: {err}");
@@ -151,13 +151,13 @@ mod tests {
 
     #[test]
     fn with_limit() {
-        let c = parse(&["vc-x1", "chid", "-n", "5"]);
+        let c = parse(&["vc", "chid", "-n", "5"]);
         assert_eq!(c.limit, Some(5));
     }
 
     #[test]
     fn all_opts() {
-        let c = parse(&["vc-x1", "chid", "-r", "@--", "-R", ".claude", "-n", "3"]);
+        let c = parse(&["vc", "chid", "-r", "@--", "-R", ".claude", "-n", "3"]);
         assert_eq!(c.revision.as_deref(), Some("@--"));
         assert_eq!(c.repo, Some(PathBuf::from(".claude")));
         assert_eq!(c.limit, Some(3));
@@ -165,28 +165,28 @@ mod tests {
 
     #[test]
     fn label_default() {
-        let c = parse(&["vc-x1", "chid"]);
+        let c = parse(&["vc", "chid"]);
         assert_eq!(c.label, "===");
         assert!(!c.no_label);
     }
 
     #[test]
     fn label_custom() {
-        let c = parse(&["vc-x1", "chid", "-l", "---"]);
+        let c = parse(&["vc", "chid", "-l", "---"]);
         assert_eq!(c.label, "---");
     }
 
     #[test]
     fn no_label() {
-        let c = parse(&["vc-x1", "chid", "-L"]);
+        let c = parse(&["vc", "chid", "-L"]);
         assert!(c.no_label);
     }
 
     /// The old positionals are clap errors.
     #[test]
     fn positionals_are_errors() {
-        assert!(Cli::try_parse_from(["vc-x1", "chid", "@-"]).is_err());
-        assert!(Cli::try_parse_from(["vc-x1", "chid", "..abcd..", "3"]).is_err());
+        assert!(Cli::try_parse_from(["vc", "chid", "@-"]).is_err());
+        assert!(Cli::try_parse_from(["vc", "chid", "..abcd..", "3"]).is_err());
     }
 
     #[test]
@@ -194,7 +194,7 @@ mod tests {
         // ChidParams::try_from goes through the binary-edge resolution:
         // resolve_header + resolve_repos, and the command's default revset.
         use super::ChidParams;
-        let cli = Cli::try_parse_from(["vc-x1", "chid"]).unwrap();
+        let cli = Cli::try_parse_from(["vc", "chid"]).unwrap();
         let args = match cli.command {
             Some(Commands::Chid(a)) => a,
             _ => panic!("expected Chid"),

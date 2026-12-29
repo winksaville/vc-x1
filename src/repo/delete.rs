@@ -1,4 +1,4 @@
-//! `vc-x1 repo delete`: remove a workspace from this machine.
+//! `vc repo delete`: remove a workspace from this machine.
 //!
 //! - The workspace is found by its `.vc-config.md`, as every command
 //!   finds it: PATH is its root, or the current directory is inside
@@ -1033,7 +1033,7 @@ mod tests {
         assert!(p.refusals()[0].starts_with("--only-local-remotes:"));
         assert_eq!(
             p.rerun().as_deref(),
-            Some("vc-x1 repo delete /w/ws --only-local-remotes --force")
+            Some("vc repo delete /w/ws --only-local-remotes --force")
         );
         p.force = true;
         assert!(p.refusals().is_empty());
@@ -1053,10 +1053,7 @@ mod tests {
         let p = plan_of(true, false, false);
         assert_eq!(p.refusals().len(), 1);
         assert!(p.refusals()[0].contains("--force deletes it anyway"));
-        assert_eq!(
-            p.rerun().as_deref(),
-            Some("vc-x1 repo delete /w/ws --force")
-        );
+        assert_eq!(p.rerun().as_deref(), Some("vc repo delete /w/ws --force"));
         assert!(!p.lines().iter().any(|l| l.contains("lost:")));
 
         let p = plan_of(true, false, true);
@@ -1073,7 +1070,7 @@ mod tests {
         assert!(p.refusals()[0].contains("removing it takes --force"));
         assert_eq!(
             p.rerun().as_deref(),
-            Some("vc-x1 repo delete /w/ws --local-remotes --force")
+            Some("vc repo delete /w/ws --local-remotes --force")
         );
         assert_eq!(plan_of(true, true, false).refusals().len(), 2);
         assert!(plan_of(true, true, true).refusals().is_empty());
@@ -1108,7 +1105,7 @@ mod tests {
         p.dir_arg = Some(PathBuf::from("/r"));
         assert_eq!(
             p.rerun().as_deref(),
-            Some("vc-x1 repo delete /w/ws --local-remotes /r --force")
+            Some("vc repo delete /w/ws --local-remotes /r --force")
         );
     }
 

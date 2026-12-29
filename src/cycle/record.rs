@@ -995,7 +995,7 @@ pub(crate) struct OpenRecord {
     pub did: Vec<String>,
 }
 
-/// The `TODO.md` `vc-x1 init` writes, and `cycle plan` when there is
+/// The `TODO.md` `vc init` writes, and `cycle plan` when there is
 /// none: the headings the
 /// record needs, a cycle's home and the one it moves to, and the
 /// sections the agent-files read first and rank by, `## Todo` and `##
@@ -1016,7 +1016,7 @@ _No cycle currently in progress._
 ## Closed
 ";
 
-/// The `zTOC.md` `vc-x1 init` writes, and `cycle plan` when there is
+/// The `zTOC.md` `vc init` writes, and `cycle plan` when there is
 /// none: the ladder's heading.
 pub(crate) const LADDER_SKELETON: &str = "\
 # TOC
@@ -1028,7 +1028,7 @@ _None._
 
 /// Plan the record of the cycle `title` in the workspace at `root`,
 /// reading and checking both files, so a refusal comes before the
-/// bookmark is made. A file missing, in a workspace made before `vc-x1
+/// bookmark is made. A file missing, in a workspace made before `vc
 /// init` wrote them, is planned from its skeleton, [`TODO_SKELETON`] or
 /// [`LADDER_SKELETON`], as `init` writes it.
 pub(crate) fn plan_open(root: &Path, title: &str) -> Result<OpenRecord, String> {

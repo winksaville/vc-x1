@@ -11,8 +11,8 @@
 //!
 //! - `vc_x1()` returns a `Command` for the binary Cargo built for
 //!   the current test crate, resolved via the
-//!   `CARGO_BIN_EXE_<bin-name>` env var with the name derived
-//!   from `CARGO_PKG_NAME`: rename-proof, see Cargo.toml.
+//!   `CARGO_BIN_EXE_vc` env var, `vc` the binary's name in
+//!   Cargo.toml.
 //! - `run_ok` / `run_err` wrap `Command::output` with a panic on
 //!   the unexpected exit status, embedding stdout/stderr in the
 //!   message so failures are debuggable.
@@ -54,21 +54,19 @@ pub fn unique_base(tag: &str) -> PathBuf {
 
 /// Build a `Command` invoking the binary that Cargo built for
 /// this test crate. Cargo sets `CARGO_BIN_EXE_<bin-name>` to the
-/// full path of the freshly-built binary, and the var name is built
-/// from `CARGO_PKG_NAME` (the default bin name is the package
-/// name) so a Cargo.toml rename needs no edit here.
+/// full path of the freshly-built binary, `vc`.
 pub fn vc_x1() -> Command {
     // Register entry 4 (clippy.toml): the CLI tests' launcher.
     // Spawning the built binary is what a CLI test is.
     #[allow(clippy::disallowed_methods)]
-    Command::new(env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME"))))
+    Command::new(env!("CARGO_BIN_EXE_vc"))
 }
 
 /// Build a `Command` invoking the cargo running the tests, for a test
 /// that builds a scratch workspace, `CARGO` naming it.
 pub fn cargo() -> Command {
     // Register entry 4 (clippy.toml): a test helper, here building
-    // a scratch workspace that `vc-x1 xtask copy` made.
+    // a scratch workspace that `vc xtask copy` made.
     #[allow(clippy::disallowed_methods)]
     Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into())) // OK: outside cargo, the PATH's
 }
@@ -134,7 +132,7 @@ impl CliFixture {
         CliFixture { base, home }
     }
 
-    /// Build a `vc-x1` `Command` with `HOME` pointed at the
+    /// Build a `vc` `Command` with `HOME` pointed at the
     /// fixture's isolated home dir, so user config can't leak.
     /// `XDG_CONFIG_HOME` and `JJ_CONFIG` are set and cleared on the
     /// child too, either of which would otherwise send jj's config

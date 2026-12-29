@@ -20,7 +20,7 @@ use crate::jj::session::RepoSession;
 /// Shared platform handle for subcommand operations.
 ///
 /// - `user_config`: the loaded user config
-///   (`~/.config/vc-x1/config.toml` or its discovered equivalent).
+///   (`~/.config/vc/config.toml` or its discovered equivalent).
 /// - `sessions`: the invocation's open `RepoSession`s, keyed by
 ///   canonicalized repo path. `session` reads it.
 /// - `stdin_is_tty`: whether a prompt has a person to ask, read

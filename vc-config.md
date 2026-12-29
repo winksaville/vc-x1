@@ -32,8 +32,8 @@ Shape: one TOML table per settable key, named by the key's path, dynamic segment
 entries a key's table may carry:
 
 - `homes`: which config file(s) may contain the key. vc-x1 writes it only into those files, and
-  `vc-x1 config check` reports it as unknown anywhere else. The values:
-  - `"user"`: the user-wide config, `~/.config/vc-x1/config.toml` (or
+  `vc config check` reports it as unknown anywhere else. The values:
+  - `"user"`: the user-wide config, `~/.config/vc/config.toml` (or
     `$XDG_CONFIG_HOME/vc-x1/config.toml`). One per user, still TOML rather than markdown
   - `"workspace-code"`, `"workspace-agent"`: the work side's and the agent side's instance config
 - `kind`: value shape, one of `"str"`, `"usize"`, `"bool"`, `"item-list"` (a comma-separated
@@ -64,9 +64,10 @@ reference-base = "https://github.com/winksaville/vc-x1"
 ## How the keys resolve
 
 The `agent-session.*` and `config.*` keys resolve git-style, most specific wins: CLI flag, then the workspace
-instance config, then the user config (`~/.config/vc-x1/config.toml`), then the built-in default.
+instance config, then the user config (`~/.config/vc/config.toml`), then the built-in default.
 The other keys live in a single home each: `default.*`, `repo.*`, and `account.*` in the user
 config, `repos.*` in the workspace configs, and `version.*` in the work side's config alone.
+`config.min-vc-version` does not resolve, since each file's own is about that file.
 
 ## default.account
 
@@ -317,7 +318,7 @@ example = ["https://github.com/owner/myproject.claude"]
 
 ## xtask.dir
 
-The directory `vc-x1 xtask copy` and `xtask diff` take `xtask/` from when no `--from` is given: a
+The directory `vc xtask copy` and `xtask diff` take `xtask/` from when no `--from` is given: a
 directory holding `xtask/`, an adopter's work repo, relative to the config file's directory. Absent,
 the commands need `--from`.
 
@@ -332,7 +333,7 @@ example = "../vc-x1"
 
 ## check.markdown.skip
 
-The paths `vc-x1 check markdown` leaves out of its default set, the work-repo's tracked `.md`
+The paths `vc check markdown` leaves out of its default set, the work-repo's tracked `.md`
 files, each relative to the workspace root, a trailing `/` naming a directory and everything under
 it: a record nothing may edit, frozen history, whose finding no commit could fix. A path named on
 the command line is checked whatever this says. Absent, nothing is skipped.
@@ -348,7 +349,7 @@ example = ["notes/chores/", "notes/done.md"]
 
 ## config.current.scope
 
-The scope `vc-x1 config current` takes when it names neither `-s` nor a path, the configs whose text
+The scope `vc config current` takes when it names neither `-s` nor a path, the configs whose text
 it prints, a config scope: `work`, `agent`, `both`, `user`, or `all`, or `w`, `a`, `b`, or `u`,
 `all` being both repos' configs and the user config. It resolves as the `agent-session.*` keys do,
 the work config's value, then the user config's, then the built-in `work`. Each `config` verb has
@@ -367,7 +368,7 @@ default = "work"
 
 ## config.default.scope
 
-The scope `vc-x1 config default` takes when it names no `-s`, the config it prints at its defaults,
+The scope `vc config default` takes when it names no `-s`, the config it prints at its defaults,
 resolved as [config.current.scope](#configcurrentscope) is. It names one config, `work`, `agent`, or
 `user`, or `w`, `a`, or `u`, since `default` prints one file. `both` and `all` need `-o`.
 
@@ -382,7 +383,7 @@ default = "work"
 
 ## config.merge.scope
 
-The scope `vc-x1 config merge` takes when it names no `-s`, the config it merges over the defaults,
+The scope `vc config merge` takes when it names no `-s`, the config it merges over the defaults,
 resolved as [config.current.scope](#configcurrentscope) is. It names one config, `work`, `agent`,
 or `user`, or `w`, `a`, or `u`, since `merge` prints one file. `both` and `all` need `-o`.
 
@@ -397,7 +398,7 @@ default = "work"
 
 ## config.show.scope
 
-The scope `vc-x1 config show` takes when it names no `-s`, the configs it shows as they are, merged,
+The scope `vc config show` takes when it names no `-s`, the configs it shows as they are, merged,
 and at their defaults, any config scope, resolved as [config.current.scope](#configcurrentscope) is.
 
 ```toml
@@ -411,7 +412,7 @@ default = "work"
 
 ## config.check.scope
 
-The scope `vc-x1 config check` takes when it names neither `-s` nor a path, a config scope as
+The scope `vc config check` takes when it names neither `-s` nor a path, a config scope as
 [config.current.scope](#configcurrentscope) takes, and resolved as it is: `all` in a config makes a
 bare `config check` read every config.
 
@@ -424,12 +425,40 @@ used-by = "config check -s"
 default = "work"
 ```
 
+## config.min-vc-version
+
+The lowest `vc` that reads this file. An older one refuses it, with an error that has both versions,
+where it could otherwise misread it.
+
+It is the version whose config format the file has, and not the version that wrote the file, so it
+does not change with each release. It goes up only when an older `vc` would misread the file: a key
+that got another meaning does that, and a new key does not. `vc init` and `vc config merge` write
+it, and no other command changes it. Do not raise it by hand to ask for a newer `vc`. Change it when
+you bring the file to a later format, the one that `config merge` prints.
+
+- The value is three numbers, `X.Y.Z`. Anything else is an error. A dev build of a version,
+  `0.91.0-3`, reads what that version reads.
+- A file without the key is from before it, and is read as an older config. `vc config check` says
+  so, and does not count it as a problem.
+- Each file has its own: the work-repo's, the agent-repo's, and the user's.
+- `vc version`, `--help`, and `vc config check` run whatever it says.
+- A vc-x1 before 0.87.22 does not know the key and ignores it.
+
+```toml
+[config.min-vc-version]
+homes = ["user", "workspace-code", "workspace-agent"]
+kind = "str"
+doc = "The lowest vc that reads this file, an older one refusing it: written by init and config merge, not raised by hand"
+used-by = "every command that reads the config"
+example = "0.87.22"
+```
+
 ## config.defaults
 
-How a config `vc-x1` writes shows a key it does not set, `active` or `passive`. `active` sets each
+How a config `vc` writes shows a key it does not set, `active` or `passive`. `active` sets each
 such key to its default, so the file holds every value and a later vc-x1's changed default reaches
-it only when taken, by `vc-x1 config show`'s three-way diff. `passive` leaves each commented at its
-default, so the file follows vc-x1's. A key the config sets is set in either. Read by `vc-x1 init`
+it only when taken, by `vc config show`'s three-way diff. `passive` leaves each commented at its
+default, so the file follows vc-x1's. A key the config sets is set in either. Read by `vc init`
 and by `config default`, `merge`, and `show`, whose `--defaults` overrides it for one run, and
 resolved as [config.current.scope](#configcurrentscope) is.
 
@@ -444,7 +473,7 @@ default = "active"
 
 ## squash-push.yes
 
-Whether `vc-x1 squash-push` acts without asking once its precheck has found work. True is today's
+Whether `vc squash-push` acts without asking once its precheck has found work. True is today's
 behavior and the default, so the prompt is opt-in: `--ask` turns it on for one run and `--yes`
 turns it off, since a boolean flag cannot turn a configured `true` back off. Owned by both sides,
 read from the repo the command is pointed at, so each side may answer differently. With the prompt
@@ -462,7 +491,7 @@ default = true
 ## version.file
 
 The file that holds the project's version, relative to the config file's directory, for the check
-`vc-x1 rung` and `vc-x1 cycle` make of a work commit: one that changes no line of this file
+`vc rung` and `vc cycle` make of a work commit: one that changes no line of this file
 starting with `version.pattern` is refused, and `--same-version` commits it as it is. The tool
 reads the line and never writes it, the version and its bump being the project's, which
 `version.bump` names. Both keys or
@@ -474,7 +503,7 @@ artifact's.
 homes = ["workspace-code"]
 kind = "str"
 doc = "The file holding the version, whose change a work commit is checked for"
-used-by = "vc-x1 rung commit, vc-x1 cycle close"
+used-by = "vc rung commit, vc cycle close"
 example = "Cargo.toml"
 ```
 
@@ -488,15 +517,15 @@ holds the text, a dependency's own `version = ` inside a table, is not taken for
 homes = ["workspace-code"]
 kind = "str"
 doc = "What the version's line starts with, in `version.file`"
-used-by = "vc-x1 rung commit, vc-x1 cycle close"
+used-by = "vc rung commit, vc cycle close"
 example = "version = "
 ```
 
 ## version.bump
 
-The command `vc-x1 rung next --ver <VERSION>` runs to set the project's version, from the config
+The command `vc rung next --ver <VERSION>` runs to set the project's version, from the config
 file's directory, its words split at whitespace, no shell between, and `{ver}` in them replaced by
-the version given. The project's own tool still writes the version, `vc-x1` invoking it, so the
+the version given. The project's own tool still writes the version, `vc` invoking it, so the
 rule that the version is the project's holds. Without it `--ver` is refused, and the version is
 bumped by hand.
 
@@ -505,13 +534,13 @@ bumped by hand.
 homes = ["workspace-code"]
 kind = "str"
 doc = "The command that sets the version, `{ver}` the version given"
-used-by = "vc-x1 rung next --ver"
+used-by = "vc rung next --ver"
 example = "cargo xtask bump {ver}"
 ```
 
 ## opening.body
 
-The body `vc-x1 cycle plan commit` writes on a cycle's opening commit, its first, when `--body` is
+The body `vc cycle plan commit` writes on a cycle's opening commit, its first, when `--body` is
 left out and the work `@` has none, `{title}` filled with the cycle title read from `TODO.md`. Absent, the body names the
 cycle. Either way the pointer to its record follows, a paragraph of its own, `See details in
 TODO.md:` and the cycle's heading. Owned by the work side because the cycle's commits are the work
@@ -522,13 +551,13 @@ repo's.
 homes = ["workspace-code"]
 kind = "str"
 doc = "The opening commit's default body, `{title}` the cycle title"
-used-by = "vc-x1 rung commit"
+used-by = "vc rung commit"
 example = "Opens the cycle {title}."
 ```
 
 ## closing.body
 
-The body `vc-x1 cycle close` writes on a ladder's closing commit when `--body` is left out,
+The body `vc cycle close` writes on a ladder's closing commit when `--body` is left out,
 `{title}` filled with the cycle title read from `TODO.md`. Absent, the body names the cycle. Either
 way the pointer to its record follows, a paragraph of its own, `See details in TODO.md:` and the
 cycle's heading. A single-step cycle's one commit holds the work, so it gives `--body`, and
@@ -540,7 +569,7 @@ work repo's.
 homes = ["workspace-code"]
 kind = "str"
 doc = "The closing commit's default body, `{title}` the cycle title"
-used-by = "vc-x1 cycle close"
+used-by = "vc cycle close"
 example = "Closes the cycle {title}."
 ```
 
@@ -565,14 +594,19 @@ example = ".fixtures"
 ## History
 
 What changed in the config's keys, newest first, by the vc-x1 version that changed it. A key or
-table that `vc-x1 config check` reports as unknown may be listed here, with what to use instead.
+table that `vc config check` reports as unknown may be listed here, with what to use instead.
 
+- 0.87.22
+  - Moved the user config from `~/.config/vc-x1/config.toml` to `~/.config/vc/config.toml`. The old
+    file is still read when it is the only one, with a warning that names the command that copies it.
+  - Added `config.min-vc-version` to all three configs: the lowest `vc` that reads the file. It is
+    an error when the `vc` that runs is older. A config without it is still read.
 - 0.87.7
   - Renamed `repos.work` to `repos.work-dir`, and `repos.agent` to `repos.agent-dir`, in both repos'
     configs. The values stay the same. The old names are still read, with a warning.
   - Removed `[family]`, its `member` and `template`. Nothing replaces it.
   - Removed `[agent-files.diff]` and `[agent-files.copy]`. Give both directories on the command
-    line: `vc-x1 agent-files diff A B` and `vc-x1 agent-files copy SRC DST`.
+    line: `vc agent-files diff A B` and `vc agent-files copy SRC DST`.
   - Added `config.defaults`, and `scope` in `[config.current]`, `[config.default]`,
     `[config.merge]`, `[config.show]`, and `[config.check]`.
   - Added `default.local-remotes` to the documented keys. vc-x1 read it before.
@@ -593,7 +627,7 @@ table that `vc-x1 config check` reports as unknown may be listed here, with what
 - 0.85.18 to 0.85.21
   - Removed `commit.push`. Give `--push` on the command line.
   - Removed `[record]`. The cycle record is in `TODO.md`.
-  - Removed `cycle.trunk`. Name the target on the command line: `vc-x1 cycle land main`.
+  - Removed `cycle.trunk`. Name the target on the command line: `vc cycle land main`.
 - 0.84 and 0.85.8
   - Added `test.fixtures`, `squash-push.yes`, `remote.agent-repo`, and `closing.body`.
 - 0.80.6

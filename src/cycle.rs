@@ -117,10 +117,10 @@ pub enum CycleCommand {
     #[command(long_about = "\
         Close the cycle: make its last commit, the closing, in the shape you\n\
         pick.\n\n\
-        \x20 vc-x1 cycle close main       # a trapezoid from `main`\n\
-        \x20 vc-x1 cycle close            # a trapezoid from the opening\n\
-        \x20 vc-x1 cycle close --linear   # no merge\n\
-        \x20 vc-x1 cycle close --squash   # one commit\n\n\
+        \x20 vc cycle close main       # a trapezoid from `main`\n\
+        \x20 vc cycle close            # a trapezoid from the opening\n\
+        \x20 vc cycle close --linear   # no merge\n\
+        \x20 vc cycle close --squash   # one commit\n\n\
         Run the acceptance check first. The last line names the shape made:\n\n\
         \x20 cycle close: 'feat: y' is closed, a trapezoid from 'main'\n\n\
         The shapes:\n\n\
@@ -166,9 +166,9 @@ pub enum CycleCommand {
     #[command(long_about = "\
         Land a closed cycle on TARGET: the target moves forward to the cycle's\n\
         last commit.\n\n\
-        \x20 vc-x1 cycle land main            # on this machine alone\n\
-        \x20 vc-x1 cycle land main --push     # and publish it\n\
-        \x20 vc-x1 cycle land main --dry-run  # say what it would do\n\n\
+        \x20 vc cycle land main            # on this machine alone\n\
+        \x20 vc cycle land main --push     # and publish it\n\
+        \x20 vc cycle land main --dry-run  # say what it would do\n\n\
         What it does:\n\n\
         \x20 - commits the agent @ first, when a commit of the cycle has no agent\n\
         \x20   partner yet\n\
@@ -185,7 +185,7 @@ pub enum CycleCommand {
         \x20   text is --title and --body, and a merge that conflicts is undone.\n\n\
         Refused too:\n\n\
         \x20 - a cycle that is still in progress\n\
-        \x20 - a target that is behind origin's, which `vc-x1 sync` brings up to\n\
+        \x20 - a target that is behind origin's, which `vc sync` brings up to\n\
         \x20   date, that has diverged from it, or that origin does not have\n\n\
         -s is `b`, both repos, its default in a dual workspace, or `p`, a\n\
         plain repo.", after_help = MORE)]
@@ -196,8 +196,8 @@ pub enum CycleCommand {
         Move TARGET forward to a closed cycle, and delete the cycle's bookmarks\n\
         here. It is the middle step of `cycle land`, for when you want each\n\
         step on its own.\n\n\
-        \x20 vc-x1 cycle ff main         # to the cycle's closing\n\
-        \x20 vc-x1 cycle ff main <REV>   # to another commit\n\n\
+        \x20 vc cycle ff main         # to the cycle's closing\n\
+        \x20 vc cycle ff main <REV>   # to another commit\n\n\
         It makes no commit and pushes nothing. `cycle push` publishes the\n\
         target, and deletes the cycle's bookmarks on origin, when they are\n\
         named for the cycle's title.\n\n\
@@ -215,9 +215,9 @@ pub enum CycleCommand {
     #[command(long_about = "\
         Squash a cycle into one commit, and close it if it is still open.\n\
         `cycle close --squash` does the same.\n\n\
-        \x20 vc-x1 cycle squash                      # your editor asks for the body\n\
-        \x20 vc-x1 cycle squash --body \"The problem.\" --body \"Solution: the fix.\"\n\
-        \x20 vc-x1 cycle squash --dry-run --body x   # say what it would do\n\n\
+        \x20 vc cycle squash                      # your editor asks for the body\n\
+        \x20 vc cycle squash --body \"The problem.\" --body \"Solution: the fix.\"\n\
+        \x20 vc cycle squash --dry-run --body x   # say what it would do\n\n\
         Its last line says what was done:\n\n\
         \x20 cycle squash: 3 commits are now 1, 'feat: y'\n\n\
         What goes into the one commit, by where the cycle is:\n\n\
@@ -385,9 +385,9 @@ pub enum PlanCommand {
     /// Start a plan: make its two bookmarks on the work `@`, then write its record
     #[command(long_about = "\
         Start a cycle: make its two bookmarks on the work @, and its record.\n\n\
-        \x20 vc-x1 cycle plan start                      # your editor asks\n\
-        \x20 vc-x1 cycle plan start --title \"feat: y\"\n\
-        \x20 vc-x1 cycle plan start --title \"feat: y\" --ver 1.2.0-0\n\n\
+        \x20 vc cycle plan start                      # your editor asks\n\
+        \x20 vc cycle plan start --title \"feat: y\"\n\
+        \x20 vc cycle plan start --title \"feat: y\" --ver 1.2.0-0\n\n\
         The bookmarks, kept local:\n\n\
         \x20 - <name>, from the title or --bookmark, moves to each commit that the\n\
         \x20   cycle makes\n\
@@ -415,8 +415,8 @@ pub enum PlanCommand {
     /// Commit the plan: the ladder made from its headings, then the opening committed
     #[command(long_about = "\
         Commit the plan, the cycle's opening.\n\n\
-        \x20 vc-x1 cycle plan commit\n\
-        \x20 vc-x1 cycle plan commit --push   # and push the cycle, a draft\n\n\
+        \x20 vc cycle plan commit\n\
+        \x20 vc cycle plan commit --push   # and push the cycle, a draft\n\n\
         \x20 - The ladder in zTOC.md is made from the rung headings, as `cycle\n\
         \x20   ladder` does, with the opening `(current)` until `rung next`.\n\
         \x20 - The title is the first heading under `#### Rungs`.\n\
@@ -3099,10 +3099,10 @@ mod tests {
         }
     }
 
-    /// The params of `vc-x1 cycle <args>` in `repo`, `-s b` added for a
+    /// The params of `vc cycle <args>` in `repo`, `-s b` added for a
     /// stage that requires a scope when the test names none.
     fn params(repo: &Path, args: &[&str]) -> Result<CycleParams, String> {
-        let mut all = vec!["vc-x1", "cycle"];
+        let mut all = vec!["vc", "cycle"];
         all.extend_from_slice(args);
         let scoped = ["close", "squash", "land", "ff"];
         if args.first().is_some_and(|a| scoped.contains(a)) && !args.contains(&"-s") {
@@ -3123,7 +3123,7 @@ mod tests {
     /// the rung without starting it, and `-s b` added when no `-s` is.
     fn commit(repo: &Path, args: &[&str]) -> Result<(), String> {
         let mut title = None;
-        let mut all = vec!["vc-x1", "rung", "commit"];
+        let mut all = vec!["vc", "rung", "commit"];
         let mut it = args.iter();
         while let Some(a) = it.next() {
             match *a {
@@ -3150,9 +3150,9 @@ mod tests {
         commit_rung(&mut test_ctx(), &c.rung, "rung commit").map_err(|e| e.to_string())
     }
 
-    /// Run `vc-x1 rung <args>` in `repo`.
+    /// Run `vc rung <args>` in `repo`.
     fn rung(repo: &Path, args: &[&str]) -> Result<(), String> {
-        let mut all = vec!["vc-x1", "rung"];
+        let mut all = vec!["vc", "rung"];
         all.extend_from_slice(args);
         all.extend_from_slice(&["-R", repo.to_str().expect("a utf-8 path")]);
         let a = match Cli::try_parse_from(all) {
@@ -3170,7 +3170,7 @@ mod tests {
     /// [`rung`] at a terminal, whose editor is the shell command `script`
     /// that edits the text, `$1` its file.
     fn rung_at_terminal(repo: &Path, args: &[&str], script: &str) -> Result<(), String> {
-        let mut all = vec!["vc-x1", "rung"];
+        let mut all = vec!["vc", "rung"];
         all.extend_from_slice(args);
         all.extend_from_slice(&["-R", repo.to_str().expect("a utf-8 path")]);
         let cli = Cli::try_parse_from(all).map_err(|e| e.to_string())?;
@@ -3877,11 +3877,11 @@ mod tests {
     /// bookend does is taken as it is.
     #[test]
     fn a_stage_is_required() {
-        let err = parse(&["vc-x1", "cycle"]).unwrap_err();
+        let err = parse(&["vc", "cycle"]).unwrap_err();
         assert!(err.contains("plan") && err.contains("close"), "{err}");
-        let err = parse(&["vc-x1", "cycle", "--no-record"]).unwrap_err();
+        let err = parse(&["vc", "cycle", "--no-record"]).unwrap_err();
         assert!(err.contains("--no-record"), "{err}");
-        let err = parse(&["vc-x1", "cycle", "--open"]).unwrap_err();
+        let err = parse(&["vc", "cycle", "--open"]).unwrap_err();
         assert!(err.contains("--open"), "the stage flags are gone: {err}");
         let fx = Fixture::new("cycle-stage");
         for args in [&["plan", "start"][..], &["plan", "start", "--dry-run"]] {
@@ -4341,14 +4341,14 @@ mod tests {
     #[test]
     fn the_scope_is_optional_and_fits_the_workspace() {
         for stage in [vec!["close"], vec!["land", "main"], vec!["push"]] {
-            let mut argv = vec!["vc-x1", "cycle"];
+            let mut argv = vec!["vc", "cycle"];
             argv.extend(&stage);
             parse(&argv).unwrap_or_else(|e| panic!("{stage:?}: -s is optional: {e}"));
         }
         let err = commit(Path::new("."), &["-s"]).unwrap_err();
         assert!(err.contains("--scope"), "rung commit: {err}");
         for stage in ["ladder", "status"] {
-            parse(&["vc-x1", "cycle", stage]).expect("no scope needed");
+            parse(&["vc", "cycle", stage]).expect("no scope needed");
         }
         let fx = planned("cycle-commit-scope");
         let err = params(&fx.work, &["status", "-s", "b"]).unwrap_err();
@@ -6890,7 +6890,7 @@ mod tests {
         let s = status(&fx);
         assert!(
             s.contains("not on the work @ or @-")
-                && s.contains("`vc-x1 bookmark move feat-a-cycle @-`"),
+                && s.contains("`vc bookmark move feat-a-cycle @-`"),
             "{s}"
         );
         jj_ok(
@@ -7307,7 +7307,7 @@ mod tests {
         let opening = jj::chid_of(&fx.work, "feat-a-cycle.opening").expect("the opening");
         jj_ok(&fx.work, &["bookmark", "delete", "feat-a-cycle.opening"]);
         let err = ladder().unwrap_err();
-        let make = format!("vc-x1 bookmark create feat-a-cycle.opening {opening}");
+        let make = format!("vc bookmark create feat-a-cycle.opening {opening}");
         assert!(err.contains(&make), "{err}");
         let set = |at: &str| {
             jj_ok(
@@ -7445,7 +7445,7 @@ mod tests {
         );
         let err = checks(&fx);
         assert!(
-            err.contains("behind") && err.contains("vc-x1 sync -s b"),
+            err.contains("behind") && err.contains("vc sync -s b"),
             "{err}"
         );
         // Diverged: a commit of its own beside the published one.
@@ -7458,7 +7458,7 @@ mod tests {
         );
         let err = checks(&fx);
         assert!(
-            err.contains("diverged") && !err.contains("vc-x1 push"),
+            err.contains("diverged") && !err.contains("vc push"),
             "{err}"
         );
         // Absent: a target of the work-repo alone, so its push is `-s w`.
@@ -7467,7 +7467,7 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(
-            err.contains("not on origin") && err.contains("`vc-x1 push -s w -r local-only`"),
+            err.contains("not on origin") && err.contains("`vc push -s w -r local-only`"),
             "{err}"
         );
     }
@@ -7503,7 +7503,7 @@ mod tests {
     fn close_is_a_ladders_closing() {
         let fx = planned("cycle-close-shape");
         for gone in ["--single-step", "--multi-step", "--trapezoid"] {
-            let err = parse(&["vc-x1", "cycle", "close", "-s", "b", gone]).unwrap_err();
+            let err = parse(&["vc", "cycle", "close", "-s", "b", gone]).unwrap_err();
             assert!(err.contains("unexpected argument"), "{gone}: {err}");
         }
         for clash in [
@@ -8163,7 +8163,7 @@ mod tests {
         fs::write(fx.work.join("closing.txt"), "after the push\n").expect("write");
         let err = rung(&fx.work, &["squash", "-s", "b"]).unwrap_err();
         assert!(
-            err.contains("on origin") && err.contains("vc-x1 squash"),
+            err.contains("on origin") && err.contains("vc squash"),
             "{err}"
         );
         jj_ok(&fx.work, &["restore"]);
@@ -8329,7 +8329,7 @@ mod tests {
         let err = run(&fx.work, &["push", "-s", "b"]).unwrap_err();
         assert!(
             err.contains("would be forced")
-                && err.contains("`vc-x1 cycle push -s b --force` pushes it"),
+                && err.contains("`vc cycle push -s b --force` pushes it"),
             "{err}"
         );
         assert_eq!(cid(&fx.work, "feat-a-cycle@origin"), pushed, "nothing sent");
@@ -8364,7 +8364,7 @@ mod tests {
             .to_string();
         assert!(
             err.contains("'feat-a-cycle' is pushed and the agent 'main' is not")
-                && err.contains("`vc-x1 push -s a main` pushes it"),
+                && err.contains("`vc push -s a main` pushes it"),
             "{err}"
         );
         assert_eq!(
@@ -8402,7 +8402,7 @@ mod tests {
         assert!(err.contains("cannot be used with"), "{err}");
     }
 
-    /// Run `vc-x1 cycle <args>` at a terminal, whose editor is the shell
+    /// Run `vc cycle <args>` at a terminal, whose editor is the shell
     /// command `script`, `$1` the file it edits.
     fn run_at_terminal(repo: &Path, args: &[&str], script: &str) -> Result<(), String> {
         let mut ctx = test_ctx();
@@ -8442,7 +8442,7 @@ mod tests {
                 assert!(line.len() <= 75, "{name}: over 75 columns: {line}");
                 part = match line.trim_start() {
                     "" => 0,
-                    l if l.starts_with("- ") || l.starts_with("vc-x1 ") => 1,
+                    l if l.starts_with("- ") || l.starts_with("vc ") => 1,
                     _ => part + 1,
                 };
                 assert!(part <= 4, "{name}: a part over four lines, at: {line}");

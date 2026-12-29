@@ -1,4 +1,4 @@
-//! `vc-x1 xtask copy` and `diff` into scratch workspaces of each
+//! `vc xtask copy` and `diff` into scratch workspaces of each
 //! shape, and the tasks run there after: a single package, a
 //! root-package workspace, a virtual one of two binaries, a directory
 //! with no Cargo.toml, and an update of a copy already there.
@@ -50,7 +50,7 @@ fn bin(name: &str, version: &str) -> [(String, String); 2] {
     ]
 }
 
-/// `vc-x1 xtask <args>` from the fixture's isolated home.
+/// `vc xtask <args>` from the fixture's isolated home.
 fn xtask(fx: &CliFixture, args: &[&str]) -> Command {
     let mut c = fx.cmd();
     c.arg("xtask").args(args);
@@ -186,7 +186,7 @@ fn xtask_copies_into_every_shape_and_updates() {
     assert!(text(&cargo_xtask(&virt, &target, &["run"])).contains("app"));
     assert!(text(&cargo_xtask(&virt, &target, &["hello", "tool"])).contains("tool"));
 
-    // A directory with no Cargo.toml, as `vc-x1 init` leaves one, gets a
+    // A directory with no Cargo.toml, as `vc init` leaves one, gets a
     // workspace of xtask alone and `/target` ignored, and runs a task
     // of its own.
     let bare = fx.path("bare");

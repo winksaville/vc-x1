@@ -13,7 +13,7 @@
 //! them.
 //!
 //! Future work (per `TODO.md`) extends the priority chain
-//! through `~/.config/vc-x1/config.toml` and project-local
+//! through `~/.config/vc/config.toml` and project-local
 //! `.vc-config.toml`. At that point, config-loading should pass
 //! its result *in* (function arg) rather than be invoked from
 //! here, preserving the dependency-free constraint.

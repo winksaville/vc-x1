@@ -6,7 +6,7 @@
 //! ([`crate::check::config`]).
 //!
 //! - Read-only. Each prints a whole file, so two of them compare with
-//!   any diff tool, `meld <(vc-x1 config current) <(vc-x1 config
+//!   any diff tool, `meld <(vc config current) <(vc config
 //!   merge)` showing what a config leaves at its default.
 //! - `default` is `merge` with no current config ([`render_merged`]), so
 //!   the two cannot drift apart, and a missing config merges to the
@@ -365,7 +365,7 @@ pub enum ConfigCommand {
         sets one, else at its default, set, or with --defaults passive\n\
         commented, following vc-x1's: `config default` with the config's\n\
         values on top, ready for a diff tool against `config current`,\n\
-        `meld <(vc-x1 config current) <(vc-x1 config merge)`. A key the\n\
+        `meld <(vc config current) <(vc config merge)`. A key the\n\
         config sets that it may not hold is kept, under a comment saying\n\
         so. -s says which config: work, agent, or user, or w, a, or u, the\n\
         work config by default or what config.merge.scope says. PATH\n\
@@ -571,7 +571,7 @@ fn config_name(home: Home) -> &'static str {
     match home {
         Home::WorkspaceCode => "a work repo's `.vc-config.md`",
         Home::WorkspaceBot => "an agent repo's `.vc-config.md`",
-        Home::User => "the user config, `~/.config/vc-x1/config.toml`",
+        Home::User => "the user config, `~/.config/vc/config.toml`",
     }
 }
 
@@ -586,7 +586,7 @@ const TOML_INTRO: &str = "\
 # Each key is shown with its doc over its line. A key set is this file's own value, and a key
 # commented out takes vc-x1's default, or is unset when it shows an example. config.defaults
 # says how vc-x1 writes a key this file does not set: active, set to its default, or passive,
-# commented. `vc-x1 config check -s user` checks the file's keys against the schema.
+# commented. `vc config check -s user` checks the file's keys against the schema.
 
 ";
 
@@ -688,7 +688,9 @@ fn instance_of(pattern: &str, path: &str) -> bool {
 /// default`, the config absent, so `default` is a merge over nothing.
 /// `lead` says, in the file's third line, what the file is. A key
 /// `current` does not set is set to its default when `defaults` is
-/// `Active`, and commented at it when `Passive`.
+/// `Active`, and commented at it when `Passive`. The lowest `vc` that
+/// reads the file is always set, to this one's format
+/// ([`crate::min_version::FORMAT`]).
 ///
 /// A key `current` sets that is not one of the config's by path is
 /// kept in its table, after the schema's keys, a dynamic key's instance
@@ -702,6 +704,10 @@ pub fn render_merged<'c>(
     defaults: Defaults,
 ) -> String {
     let value = |path: &str| -> Option<&'c str> {
+        // What is written is in this vc-x1's format, whatever was read.
+        if path == crate::min_version::KEY {
+            return Some(crate::min_version::FORMAT);
+        }
         current
             .and_then(|c| c.get(path).map(String::as_str))
             .or_else(|| match defaults {
@@ -1068,34 +1074,32 @@ mod tests {
     /// alone.
     #[test]
     fn the_verbs_and_their_arguments() {
-        match parse(&["vc-x1", "config", "merge", "-s", "user", "x.toml"]) {
+        match parse(&["vc", "config", "merge", "-s", "user", "x.toml"]) {
             ConfigCommand::Merge(a) => {
                 assert_eq!(a.scope.unwrap().homes(), vec![Home::User]);
                 assert_eq!(a.path, Some(PathBuf::from("x.toml")));
             }
             other => panic!("{other:?}"),
         }
-        match parse(&[
-            "vc-x1", "config", "default", "-s", "all", "-o", "d", "--force",
-        ]) {
+        match parse(&["vc", "config", "default", "-s", "all", "-o", "d", "--force"]) {
             ConfigCommand::Default(a) => {
                 assert_eq!(a.output.output, Some(PathBuf::from("d")));
                 assert!(a.output.force);
             }
             other => panic!("{other:?}"),
         }
-        match parse(&["vc-x1", "config", "default", "-s", "a"]) {
+        match parse(&["vc", "config", "default", "-s", "a"]) {
             ConfigCommand::Default(a) => {
                 assert_eq!(a.scope.unwrap().homes(), vec![Home::WorkspaceBot])
             }
             other => panic!("{other:?}"),
         }
         for args in [
-            &["vc-x1", "config", "default", "x.md"][..],
-            &["vc-x1", "config", "default", "-k", "toml"][..],
-            &["vc-x1", "config", "merge", "a.md", "b.md"][..],
-            &["vc-x1", "config", "merge", "--force"][..],
-            &["vc-x1", "config", "show", "x.md"][..],
+            &["vc", "config", "default", "x.md"][..],
+            &["vc", "config", "default", "-k", "toml"][..],
+            &["vc", "config", "merge", "a.md", "b.md"][..],
+            &["vc", "config", "merge", "--force"][..],
+            &["vc", "config", "show", "x.md"][..],
         ] {
             assert!(Cli::try_parse_from(args).is_err(), "{args:?}");
         }
@@ -1105,7 +1109,7 @@ mod tests {
     /// which names the verbs.
     #[test]
     fn a_bare_config_is_an_error() {
-        let e = Cli::try_parse_from(["vc-x1", "config"]).unwrap_err();
+        let e = Cli::try_parse_from(["vc", "config"]).unwrap_err();
         assert_eq!(
             e.kind(),
             clap::error::ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand,
@@ -1142,13 +1146,14 @@ mod tests {
     }
 
     /// At its defaults a config sets every key it may hold that has a
-    /// default, to it, and no other, a key with none commented.
+    /// default, to it, and no other but the lowest `vc` that reads it, a
+    /// key with none commented.
     #[test]
     fn default_sets_every_key_with_a_default() {
         for home in HOMES {
             let text = render_merged(home, None, "x", Defaults::Active);
             let set = keys_of(home, &text);
-            let mut want: HashMap<String, String> = HashMap::new();
+            let mut want = min_version();
             for key in schema().iter().filter(|k| k.homes.contains(&home)) {
                 if let Some(default) = key.default {
                     want.insert(key.path.to_string(), default.to_string());
@@ -1163,6 +1168,30 @@ mod tests {
         let work = render_merged(Home::WorkspaceCode, None, "x", Defaults::Active);
         assert!(work.starts_with("# vc-x1 config file\n\nx\n"), "{work}");
         assert!(work.contains("\n# work-dir = \".\"\n"), "{work}");
+    }
+
+    /// The one key every written config sets, the lowest `vc` that reads
+    /// it.
+    fn min_version() -> HashMap<String, String> {
+        map(&[(crate::min_version::KEY, crate::min_version::FORMAT)])
+    }
+
+    /// A merge writes this `vc`'s format, so it names that and not the
+    /// older one the config has.
+    #[test]
+    fn a_merge_names_the_format_it_writes() {
+        let current = map(&[(crate::min_version::KEY, "0.1.0")]);
+        for home in HOMES {
+            for defaults in [Defaults::Active, Defaults::Passive] {
+                let text = render_merged(home, Some(&current), "x", defaults);
+                let set = keys_of(home, &text);
+                assert_eq!(
+                    set.get(crate::min_version::KEY).map(String::as_str),
+                    Some(crate::min_version::FORMAT),
+                    "{home:?} {defaults:?}"
+                );
+            }
+        }
     }
 
     /// The map `pairs` make.
@@ -1233,7 +1262,9 @@ mod tests {
             let text = render_merged(home, Some(&current), "x", Defaults::Passive);
             assert!(text.trim_end().ends_with(last), "{home:?}\n{text}");
             assert_eq!(text.matches(last).count(), 1, "{home:?}\n{text}");
-            assert_eq!(keys_of(home, &text), current, "{home:?}\n{text}");
+            let mut want = current.clone();
+            want.extend(min_version());
+            assert_eq!(keys_of(home, &text), want, "{home:?}\n{text}");
         }
     }
 
@@ -1258,17 +1289,19 @@ mod tests {
     }
 
     /// Passive defaults leave every key the config does not set
-    /// commented, and a key it sets set, so a passive merge differs
+    /// commented but the lowest `vc`, and a key it sets set, so a passive merge differs
     /// from the file only where the schema does.
     #[test]
     fn passive_defaults_leave_unset_keys_commented() {
         for home in HOMES {
             let text = render_merged(home, None, "x", Defaults::Passive);
-            assert!(keys_of(home, &text).is_empty(), "{home:?}\n{text}");
+            assert_eq!(keys_of(home, &text), min_version(), "{home:?}\n{text}");
         }
         let current = map(&[("agent-session.col-width", "50")]);
         let work = render_merged(Home::WorkspaceCode, Some(&current), "x", Defaults::Passive);
-        assert_eq!(keys_of(Home::WorkspaceCode, &work), current, "{work}");
+        let mut want = current.clone();
+        want.extend(min_version());
+        assert_eq!(keys_of(Home::WorkspaceCode, &work), want, "{work}");
         assert!(work.contains("\n# items = \""), "{work}");
     }
 
@@ -1304,7 +1337,7 @@ mod tests {
             err.starts_with("config.defaults in the user config: "),
             "{err}"
         );
-        assert!(Cli::try_parse_from(["vc-x1", "config", "merge", "--defaults", "x"]).is_err());
-        assert!(Cli::try_parse_from(["vc-x1", "init", "x", "--defaults", "passive"]).is_ok());
+        assert!(Cli::try_parse_from(["vc", "config", "merge", "--defaults", "x"]).is_err());
+        assert!(Cli::try_parse_from(["vc", "init", "x", "--defaults", "passive"]).is_ok());
     }
 }

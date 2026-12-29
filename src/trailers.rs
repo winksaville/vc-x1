@@ -1,5 +1,5 @@
-//! `vc-x1 trailers update RANGE`: rewrite a range of work commits' trailers
-//! to what `vc-x1` stamps today, only their descriptions changing.
+//! `vc trailers update RANGE`: rewrite a range of work commits' trailers
+//! to what `vc` stamps today, only their descriptions changing.
 //!
 //! - `ochid:` becomes the partner's bare change id, so a label or URL
 //!   form goes, and an older 8 or 32 character id, or a SHA, naming one
@@ -50,7 +50,7 @@ pub enum TrailersCommand {
         URL, or `file:///` for a local one. An older commit's `ocid:` and\n\
         `pcid:`, which named commits by SHA, go. A trailer naming nothing that\n\
         resolves, a `lost` or a partner gone, is left as it is, and a trailer\n\
-        `vc-x1` does not stamp is kept.\n\n\
+        `vc` does not stamp is kept.\n\n\
         RANGE is required, a revset taken as written, `main..@-` a cycle's\n\
         and `..@-` a whole history, no base being assumed. A commit in jj's\n\
         immutable(), `main@origin` among them, is refused without\n\
@@ -345,17 +345,17 @@ mod tests {
             Ok(_) => panic!("expected trailers"),
             Err(e) => Err(e.to_string()),
         };
-        let a = parse(&["vc-x1", "trailers", "update", "main..@-", "--dry-run"]).expect("parses");
+        let a = parse(&["vc", "trailers", "update", "main..@-", "--dry-run"]).expect("parses");
         match a.command {
             TrailersCommand::Update(u) => {
                 assert_eq!(u.range, "main..@-");
                 assert!(u.dry_run.value);
             }
         }
-        let err = parse(&["vc-x1", "trailers", "update"]).unwrap_err();
+        let err = parse(&["vc", "trailers", "update"]).unwrap_err();
         assert!(err.contains("<RANGE>"), "{err}");
-        assert!(parse(&["vc-x1", "trailers"]).is_err());
-        assert!(parse(&["vc-x1", "trailers", "--update", "main..@-"]).is_err());
+        assert!(parse(&["vc", "trailers"]).is_err());
+        assert!(parse(&["vc", "trailers", "--update", "main..@-"]).is_err());
     }
 
     /// Old forms become the bare change id below `orepo:`, the agent `@`

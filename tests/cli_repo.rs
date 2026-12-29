@@ -1,6 +1,6 @@
-//! CLI subprocess integration tests for `vc-x1 repo delete`.
+//! CLI subprocess integration tests for `vc repo delete`.
 //!
-//! Each test makes a workspace with `vc-x1 init --local-remotes` under a
+//! Each test makes a workspace with `vc init --local-remotes` under a
 //! `CliFixture`, whose isolated `HOME` holds the Claude Code symlink
 //! `init` installs, so nothing reaches the real `~/.claude/projects/`.
 
@@ -51,7 +51,7 @@ fn make_ws(fx: &CliFixture) -> Ws {
     }
 }
 
-/// `vc-x1 repo delete <args>` from `dir`.
+/// `vc repo delete <args>` from `dir`.
 fn delete(fx: &CliFixture, dir: &Path, args: &[&str]) -> std::process::Command {
     let mut c = fx.cmd();
     c.args(["repo", "delete"]).args(args).current_dir(dir);
@@ -165,7 +165,7 @@ fn work_nowhere_else_refuses_without_force() {
     assert!(out.contains("--force deletes it anyway"), "{out}");
     assert!(
         out.contains(&format!(
-            "to delete anyway: `vc-x1 repo delete {root} --force`"
+            "to delete anyway: `vc repo delete {root} --force`"
         )),
         "{out}"
     );
@@ -230,7 +230,7 @@ fn yes_removes_the_workspace_and_the_local_remotes() {
     assert!(out.contains("removing it takes --force"), "{out}");
     assert!(
         out.contains(&format!(
-            "to delete anyway: `vc-x1 repo delete {root} --local-remotes {dir} --force`"
+            "to delete anyway: `vc repo delete {root} --local-remotes {dir} --force`"
         )),
         "{out}"
     );
@@ -276,7 +276,7 @@ fn only_local_remotes_removes_the_remotes_and_keeps_the_workspace() {
     assert!(out.contains("removing it takes --force"), "{out}");
     assert!(
         out.contains(&format!(
-            "to delete anyway: `vc-x1 repo delete {root} --only-local-remotes {dir} --force`"
+            "to delete anyway: `vc repo delete {root} --only-local-remotes {dir} --force`"
         )),
         "{out}"
     );
@@ -354,7 +354,7 @@ fn the_remotes_of_a_workspace_gone_are_found_by_name() {
         assert!(out.contains("removing it takes --force"), "{out}");
         assert!(
             out.contains(&format!(
-                "to delete anyway: `vc-x1 repo delete {root} {flag} {dir} --force`"
+                "to delete anyway: `vc repo delete {root} {flag} {dir} --force`"
             )),
             "{out}"
         );
@@ -491,7 +491,7 @@ fn the_origins_are_in_the_directory_or_refused() {
     assert!(out.contains("is not in"), "{out}");
     all_there(&ws);
 
-    let cfg = fx.home.join(".config").join("vc-x1");
+    let cfg = fx.home.join(".config").join("vc");
     std::fs::create_dir_all(&cfg).expect("the user config's directory");
     std::fs::write(
         cfg.join("config.toml"),
@@ -656,7 +656,7 @@ fn a_second_run_finishes_what_a_first_left() {
     );
 }
 
-/// `vc-x1 repo rename <args>` from `dir`.
+/// `vc repo rename <args>` from `dir`.
 fn rename(fx: &CliFixture, dir: &Path, args: &[&str]) -> std::process::Command {
     let mut c = fx.cmd();
     c.args(["repo", "rename"]).args(args).current_dir(dir);
@@ -1201,7 +1201,7 @@ fn unnamed_names_follow_the_work_directory() {
     assert!(ws.remotes.join("ws.work.git").is_dir(), "{:?}", ws.remotes);
 }
 
-/// `vc-x1 repo move <args>` from `dir`.
+/// `vc repo move <args>` from `dir`.
 fn relocate(fx: &CliFixture, dir: &Path, args: &[&str]) -> std::process::Command {
     let mut c = fx.cmd();
     c.args(["repo", "move"]).args(args).current_dir(dir);

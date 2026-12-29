@@ -1,4 +1,4 @@
-//! `vc-x1 bookmark`: a bookmark's verbs, a noun and its verbs as
+//! `vc bookmark`: a bookmark's verbs, a noun and its verbs as
 //! `repo`, `cycle`, and `rung` are, each value a positional. `list`
 //! shows them, `create` makes one, `move` points one at another commit, `rename` gives one a
 //! new name, and `delete` removes one.
@@ -80,8 +80,8 @@ pub enum BookmarkCommand {
         List the local bookmarks, one a line: its name, the commit it is on,\n\
         its state against `origin` as last fetched or pushed, its role in a\n\
         cycle, and the commit's title. Nothing is changed.\n\n\
-        \x20 vc-x1 bookmark list             # every bookmark, in both repos\n\
-        \x20 vc-x1 bookmark list 'feat-*'    # those that match a glob\n\n\
+        \x20 vc bookmark list             # every bookmark, in both repos\n\
+        \x20 vc bookmark list 'feat-*'    # those that match a glob\n\n\
         An example, of the work repo with a cycle in progress:\n\n\
         \x20 NAME            CHID          STATE    ROLE             TITLE\n\
         \x20 feat-x          zpwlmtuxyzlr  ahead 2  current cycle    feat: add x\n\

@@ -1,4 +1,4 @@
-//! `vc-x1 repo`: what is done to a workspace's repos as a whole, a
+//! `vc repo`: what is done to a workspace's repos as a whole, a
 //! noun and its verbs as `cycle` and `rung` are. `delete` removes a
 //! workspace from this machine, `rename` gives it a new name, and
 //! `move` puts it in another directory.

@@ -378,6 +378,7 @@ pub fn load_repo_now(
 pub fn load_repo(
     path: &Path,
 ) -> Result<(Workspace, Arc<ReadonlyRepo>), Box<dyn std::error::Error>> {
+    crate::min_version::check_repo(path)?;
     let config = StackedConfig::with_defaults();
     let settings = UserSettings::from_config_and_home_dir(config, home_dir())?;
     let store_factories = default_backend_factories();
@@ -684,7 +685,7 @@ pub fn bookmark_publish_state(
 /// Error-raising wrapper over [`bookmark_publish_state`], used by
 /// `check agent` and push preflight. Fixes nothing (decided
 /// 2026-07-15: no automatic fixing): the error names the
-/// `vc-x1 squash-push` resolution and the caller stops.
+/// `vc squash-push` resolution and the caller stops.
 pub fn verify_bot_published(
     bot_repo: &Path,
     bookmark: &str,

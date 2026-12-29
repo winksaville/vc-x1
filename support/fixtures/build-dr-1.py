@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the dr-1 acceptance fixture.
 
-A dual workspace made with `vc-x1 init` and run through four cycles by a
+A dual workspace made with `vc init` and run through four cycles by a
 scripted agent, its session files hand-written in the real transcript
 shape, one transcript write per work line, and every relationship the
 lookup command must resolve listed in the fixture's README.md and in
@@ -21,7 +21,7 @@ Usage: build-dr-1.py <fixtures-dir> [--local | --publish]
 - --publish takes a fixture built with --local, points both repos'
   origin at the GitHub remotes, pushes main, and removes the local
   bares, so a build and its publication can be two steps.
-- VC_X1 names the vc-x1 binary to drive, default `vc-x1`.
+- VC_X1 names the vc-x1 binary to drive, default `vc`.
 - Commit times are pinned through JJ_CONFIG so the fixture is
   reproducible and the candidates case has a known spacing.
 """
@@ -38,7 +38,7 @@ WORK_URL = "https://github.com/winksaville/vc-x1-fixtures-dr-1-work.git"
 AGENT_URL = "https://github.com/winksaville/vc-x1-fixtures-dr-1-agent.git"
 S1 = "1d000000-0000-4000-8000-000000000001"
 S2 = "1d000000-0000-4000-8000-000000000002"
-VC = os.environ.get("VC_X1", "vc-x1")
+VC = os.environ.get("VC_X1", "vc")
 VERSION = "2.1.269"
 
 
@@ -337,7 +337,7 @@ class Agent:
         for w in self.writes + self.discussion:
             if w["push"] is None:
                 w["push"] = idx
-        cmd = f'vc-x1 push {bookmark} --title "{title}" --body "{body}"'
+        cmd = f'vc push {bookmark} --title "{title}" --body "{body}"'
         self.bash(cmd, "Commit both repos and push the rung", "push: completed all stages (verified)")
         return idx
 
@@ -447,7 +447,7 @@ def main():
     clock = Clock()
     jj = Jj(clock, fixtures / ".jjconfig-dr-1.toml")
 
-    # The workspace, made as vc-x1 init makes one, with local bare
+    # The workspace, made as vc init makes one, with local bare
     # remotes that are re-pointed at GitHub unless --local.
     # An absolute path, since a slashed relative one reads as the retired
     # owner/name shorthand and is refused, and the agent repo named, since
@@ -572,7 +572,7 @@ def main():
     for w in a.writes + a.discussion:
         if w["push"] is None:
             w["push"] = pC1
-    a.bash("vc-x1 squash-push -R .claude", "Fold the session tail into the rung's partner",
+    a.bash("vc squash-push -R .claude", "Fold the session tail into the rung's partner",
            "squash-push: done")
     a.say("Closing.")
     a.edit("TODO.md",
@@ -696,7 +696,7 @@ def readme(rel):
     out = ["# dr-1: a dual workspace with known partners\n"]
     out.append(
         "The first vc-x1 acceptance fixture, `dr` for dual repo: this work repo and its agent repo at\n"
-        "`.claude`, laid out as `vc-x1 clone` lays a dual workspace out, run through four cycles by a\n"
+        "`.claude`, laid out as `vc clone` lays a dual workspace out, run through four cycles by a\n"
         "scripted agent so every partner relationship is known. `dr-1` is the simple one-to-one shape,\n"
         "one work repo to one agent repo. A one-work-to-many-agents fixture is a numbered sibling.\n"
         "Built by `support/fixtures/build-dr-1.py` in the vc-x1 repo, and `relationships.json` beside\n"

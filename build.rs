@@ -451,7 +451,7 @@ fn generate_config_schema(manifest_dir: &str) {
 ///
 /// - From `XTASK_BUILD_COMMIT` and `XTASK_BUILD_STATE` when set, which
 ///   every `cargo xtask` task that runs cargo passes, as the deprecated
-///   `vc-x1 build` and `validate` do: `@-`'s commit, and whether `@`
+///   `vc build` and `validate` do: `@-`'s commit, and whether `@`
 ///   held edits. A squash rewrites `@-`, so each build of a review
 ///   names the commit it was made from.
 /// - Else from git's `HEAD`, which in a jj colocated repo is `@-`, so

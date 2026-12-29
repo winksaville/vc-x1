@@ -4,7 +4,7 @@
 //! commands in the root `Cargo.toml`'s `[workspace.metadata.xtask.tasks]`,
 //! run by [`declared`], such as `docs = [["cargo", "doc", "--no-deps"]]`
 //! for `cargo xtask docs`. `xtask/` then stays a verbatim copy, which
-//! `vc-x1 xtask copy` replaces whole with a newer one.
+//! `vc xtask copy` replaces whole with a newer one.
 //!
 //! A built-in task's module holds its `Args`, clap's, with its help, and
 //! its `run`, which prints what the task says and returns its exit code.

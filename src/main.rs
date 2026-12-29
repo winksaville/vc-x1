@@ -30,6 +30,7 @@ mod logging;
 mod lookup;
 mod md_fence;
 mod merge;
+mod min_version;
 mod node;
 mod open;
 mod options_flags;
@@ -102,7 +103,7 @@ fn run_banner() -> String {
 }
 
 /// Top-level about line: name, version, and the project tagline
-/// on a single line. Used as the top-level `about` so `vc-x1 -h`
+/// on a single line. Used as the top-level `about` so `vc -h`
 /// reads as one banner-plus-tagline header instead of two stacked
 /// lines.
 fn top_about() -> String {
@@ -140,7 +141,7 @@ fn cli_with_banner() -> clap::Command {
     // `bin_name` from the invoked name: `get_matches` would set it
     // from argv itself, but the manual `print_help` on the
     // no-subcommand path never sees argv and would fall back to
-    // the package name, printing `Usage: vc-x1` under vc-x1-dev.
+    // the package name, printing `Usage: vc-x1` under `vc-dev`.
     help_order(add_to_subs(Cli::command().bin_name(invoked_name())))
 }
 
@@ -192,7 +193,7 @@ fn help_order(mut cmd: clap::Command) -> clap::Command {
 )]
 pub struct Cli {
     /// Version detail on stdout: -V the banner, -VV the full
-    /// report (as `vc-x1 version`). Counted like -v/-vv.
+    /// report (as `vc version`). Counted like -v/-vv.
     ///
     /// Both ride along: they print, then the subcommand runs, so
     /// one invocation captures the version and the command's
@@ -455,7 +456,7 @@ pub(crate) enum Commands {
         choice. The --yes flag answers in advance, a configured\n\
         squash-push.yes never does, and without a tty and --yes it is\n\
         an error.\n\n\
-        Zero-ceremony default: bare `vc-x1 squash-push` squashes\n\
+        Zero-ceremony default: bare `vc squash-push` squashes\n\
         @ -> @- and pushes the bookmark at @-, in both repos of a\n\
         dual workspace. With an empty `@` but work still to do, the\n\
         squash is skipped and the push still runs.\n\n\
@@ -486,11 +487,11 @@ pub(crate) enum Commands {
         makes no commit and rewrites none, so what was in the repos when\n\
         it was asked for is what goes out, and neither repo need be clean.\n\n\
         Say what to send:\n\
-        \x20 vc-x1 push feat-x             feat-x where it is\n\
-        \x20 vc-x1 push -b rel=@-          rel put on @- first, made if new\n\
-        \x20 vc-x1 push -r @-              each bookmark on @-\n\
-        \x20 vc-x1 push feat-x a#wip       the agent-repo's wip, not its main\n\
-        \x20 vc-x1 push --dry-run          list what could be sent, send nothing\n\n\
+        \x20 vc push feat-x             feat-x where it is\n\
+        \x20 vc push -b rel=@-          rel put on @- first, made if new\n\
+        \x20 vc push -r @-              each bookmark on @-\n\
+        \x20 vc push feat-x a#wip       the agent-repo's wip, not its main\n\
+        \x20 vc push --dry-run          list what could be sent, send nothing\n\n\
         A positional is a -b value, and -b takes a comma-separated list.\n\
         With -s b, the default in a workspace, a value is the work-repo's,\n\
         or the agent-repo's with `a#` (`w#` names the work-repo), and the\n\
@@ -583,12 +584,12 @@ pub(crate) enum Commands {
     #[command(long_about = concat!("\
         A cycle is one change, from its plan to its Land. It runs on a bookmark\n\
         of its own, so `main` moves only when the cycle lands.\n\n\
-        \x20 vc-x1 cycle plan start --title \"feat: y\"   # then write the plan\n\
-        \x20 vc-x1 cycle plan commit                    # the opening\n\
-        \x20 vc-x1 rung next                            # then do the work\n\
-        \x20 vc-x1 rung commit --body \"...\"             # one commit for each rung\n\
-        \x20 vc-x1 cycle close main                     # the closing\n\
-        \x20 vc-x1 cycle land main --push               # on `main`, published\n\n\
+        \x20 vc cycle plan start --title \"feat: y\"   # then write the plan\n\
+        \x20 vc cycle plan commit                    # the opening\n\
+        \x20 vc rung next                            # then do the work\n\
+        \x20 vc rung commit --body \"...\"             # one commit for each rung\n\
+        \x20 vc cycle close main                     # the closing\n\
+        \x20 vc cycle land main --push               # on `main`, published\n\n\
         Its files:\n\n\
         \x20 - TODO.md has its record, under `## In Progress`\n\
         \x20 - zTOC.md has its ladder, a line for each rung with its state\n\n\
@@ -625,11 +626,11 @@ pub(crate) enum Commands {
         approved. `stop` clears the marker, the edits left alone, or set aside\n\
         by --aside.\n\n\
         One rung, start to end:\n\n\
-        \x20 vc-x1 rung next                 # start it, then do the work\n\
-        \x20 vc-x1 rung commit --body \"...\"  # commit it for review\n\
-        \x20 vc-x1 rung squash               # fold in a fix, as often as needed\n\
-        \x20 vc-x1 cycle push                # approved: push the draft\n\
-        \x20 vc-x1 rung next                 # it is done, and the next starts"),
+        \x20 vc rung next                 # start it, then do the work\n\
+        \x20 vc rung commit --body \"...\"  # commit it for review\n\
+        \x20 vc rung squash               # fold in a fix, as often as needed\n\
+        \x20 vc cycle push                # approved: push the draft\n\
+        \x20 vc rung next                 # it is done, and the next starts"),
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#rung\n\
              Recipes: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/AGENTS.md#recipes"))]
@@ -661,7 +662,7 @@ pub(crate) enum Commands {
 /// and the config-resolved bot dir. Same labeling whether the user
 /// runs from the work root, from the bot dir, or from any subdir.
 pub fn bm_track(phase: &str, command_name: &str) {
-    let header = format!("bm-track {phase} vc-x1 {command_name}");
+    let header = format!("bm-track {phase} vc {command_name}");
     let root = match common::find_workspace_root() {
         Some(r) => r,
         None => {
@@ -773,9 +774,33 @@ fn main() -> ExitCode {
     code
 }
 
+/// True when `cmd` is `config check`.
+fn config_check(cmd: &Commands) -> bool {
+    matches!(
+        cmd,
+        Commands::Config(config_cmd::ConfigGroupArgs {
+            command: config_cmd::ConfigCommand::Check(_)
+        })
+    )
+}
+
+/// True when the user config is one [`min_version`] refuses.
+fn user_config_refused() -> bool {
+    config::config_path()
+        .ok()
+        .and_then(|path| {
+            let map = config_md::load_file_all(&path).ok()?.map;
+            min_version::check(&path, &map).err()
+        })
+        .is_some()
+}
+
 /// Parses the command line and runs the command it names.
 fn run() -> ExitCode {
-    CompleteEnv::with_factory(cli_with_banner)
+    // A shell's script names its function for the command's name, the
+    // package's by default, so `vc`'s and `vc-dev`'s were one function
+    // and the last one sourced answered for both.
+    CompleteEnv::with_factory(|| cli_with_banner().name(logging::invoked_name()))
         .shells(Shells(&[
             &complete::bash::Bash,
             &Elvish,
@@ -902,6 +927,12 @@ fn run() -> ExitCode {
 
     let mut ctx = match context::Context::load() {
         Ok(c) => c,
+        // The check is what reports a config that needs a later vc, so
+        // it runs without the user config when that is the one.
+        Err(e) if config_check(&cmd) && user_config_refused() => {
+            log::debug!("config check: running without the user config: {e}");
+            context::Context::new(config::UserConfig::default())
+        }
         Err(e) => {
             error!("{e}");
             return ExitCode::FAILURE;
@@ -950,14 +981,20 @@ fn run() -> ExitCode {
 mod tests {
     use super::*;
 
-    /// The commands a doc names, `vc-x1 <words>` in an inline code span
+    /// The commands a doc names, `vc <words>` in an inline code span
     /// or a line of a `bash`, `sh`, or unlabelled fence, each as its
     /// words: other fences, `text` and `toml` among them, show output
     /// or config, not commands to run.
     fn named_commands(doc: &str) -> Vec<Vec<String>> {
+        commands_named_by(doc, &["vc ", "vc-dev "])
+    }
+
+    /// The commands of [`named_commands`] that start with one of
+    /// `names`, each name with the space after it.
+    fn commands_named_by(doc: &str, names: &[&str]) -> Vec<Vec<String>> {
         let mut found = Vec::new();
         let mut scan = |text: &str| {
-            for prefix in ["vc-x1 ", "vc-x1-dev "] {
+            for prefix in names {
                 let mut rest = text;
                 while let Some(at) = rest.find(prefix) {
                     let before = rest[..at].chars().last();
@@ -1010,7 +1047,7 @@ mod tests {
     }
 
     /// The words of `named` that make no listed command, walked down
-    /// the command tree from `vc-x1` until a flag, a placeholder, or a
+    /// the command tree from `vc` until a flag, a placeholder, or a
     /// leaf's argument ends the command's words, a hidden subcommand, a
     /// retired name, counting as none. `None` when they name one.
     fn no_such_command(named: &[String]) -> Option<String> {
@@ -1032,14 +1069,15 @@ mod tests {
                 .cloned();
             match sub {
                 Some(sub) => cmd = sub,
-                None => return Some(format!("vc-x1 {}", named[..=i].join(" "))),
+                None => return Some(format!("vc {}", named[..=i].join(" "))),
             }
         }
         None
     }
 
-    /// Every command the docs name is one `vc-x1 -h` lists, so a
-    /// rename or a retirement cannot leave a doc naming the old one:
+    /// Every command the docs name is one `vc -h` lists, so a
+    /// rename or a retirement cannot leave a doc naming the old one,
+    /// and none is given as `vc-x1`, the command's name before 0.87.22:
     /// the agent-files, `CONTRIBUTING.md`, and `README.md`.
     #[test]
     fn every_command_the_docs_name_is_one() {
@@ -1066,6 +1104,10 @@ mod tests {
                     bad.push(format!("{}: {unknown}", doc.display()));
                 }
             }
+            // The name before 0.87.22, which runs nothing now.
+            for old in commands_named_by(&text, &["vc-x1 ", "vc-x1-dev "]) {
+                bad.push(format!("{}: vc-x1 {}", doc.display(), old.join(" ")));
+            }
         }
         assert!(
             checked > 200,
@@ -1078,10 +1120,10 @@ mod tests {
     /// command's words and refuses a misspelled or retired one.
     #[test]
     fn the_command_scan_reads_code_and_walks_the_tree() {
-        let doc = "Run `vc-x1 cycle close main -s b` and the vc-x1 workspace, `vc-x1 rung\n\
+        let doc = "Run `vc cycle close main -s b` and the vc-x1 workspace, `vc rung\n\
                    commit -s b`, wrapped.\n\n\
-                   ```bash\nvc-x1 rung next --ver 1 # starts\n```\n\
-                   ```text\nerror: `vc-x1 build`\n```\n";
+                   ```bash\nvc rung next --ver 1 # starts\n```\n\
+                   ```text\nerror: `vc build`\n```\n";
         let named = named_commands(doc);
         assert_eq!(named.len(), 3, "{named:?}");
         assert_eq!(named[1][..2], ["rung", "commit"], "a wrapped span is whole");
@@ -1091,11 +1133,11 @@ mod tests {
         let words = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
         assert_eq!(
             no_such_command(&words("cycle clos main")),
-            Some("vc-x1 cycle clos".into())
+            Some("vc cycle clos".into())
         );
         assert_eq!(
             no_such_command(&words("install --release")),
-            Some("vc-x1 install".into())
+            Some("vc install".into())
         );
         assert_eq!(no_such_command(&words("cycle land <TARGET>")), None);
         assert_eq!(no_such_command(&words("-V")), None);
@@ -1115,7 +1157,7 @@ mod tests {
             ("run", "run", &["st", "-s", "b"][..]),
             ("run-dev", "run", &["--", "--help"][..]),
         ] {
-            let mut args = vec!["vc-x1", old];
+            let mut args = vec!["vc", old];
             args.extend(flags);
             let parsed = Cli::try_parse_from(&args).expect("parses").command;
             let refused = matches!(
@@ -1133,7 +1175,7 @@ mod tests {
             assert!(refused, "{old}: {parsed:?}");
             assert_eq!(
                 retired_task(old, task),
-                format!("Retired `vc-x1 {old}`: use `cargo xtask {task}` or `cx {task}` instead")
+                format!("Retired `vc {old}`: use `cargo xtask {task}` or `cx {task}` instead")
             );
         }
         let help = Cli::command().render_help().to_string();
@@ -1155,11 +1197,11 @@ mod tests {
             &["-s", "a", "--covers", "main..@-"],
             &["-r", "@-", "--no-move", "--help"],
         ] {
-            let cli = Cli::try_parse_from([&["vc-x1", "commit"], more].concat());
+            let cli = Cli::try_parse_from([&["vc", "commit"], more].concat());
             let cli = cli.unwrap_or_else(|e| panic!("{more:?}: {e}"));
             assert!(matches!(cli.command, Some(Commands::Commit(_))), "{more:?}");
         }
-        assert!(retired_commit().contains("use `vc-x1 rung commit` instead"));
+        assert!(retired_commit().contains("use `vc rung commit` instead"));
         let help = Cli::command().render_help().to_string();
         let listed = help.lines().any(|l| l.trim_start().starts_with("commit "));
         assert!(!listed, "{help}");
@@ -1296,7 +1338,7 @@ mod tests {
             }
             groups += 1;
             for (flag, want) in [("-V", 1), ("-VV", 2), ("--version", 1)] {
-                let mut argv = vec!["vc-x1".to_string()];
+                let mut argv = vec!["vc".to_string()];
                 argv.extend(path.iter().cloned());
                 argv.push(flag.to_string());
                 let refused = cli_with_banner().try_get_matches_from(&argv);
@@ -1309,12 +1351,12 @@ mod tests {
         }
         assert!(groups > 5, "only {groups} command groups found");
         assert!(bad.is_empty(), "{}", bad.join("\n"));
-        assert_eq!(version_asked(["vc-x1", "repo"]), 0);
+        assert_eq!(version_asked(["vc", "repo"]), 0);
     }
 
     #[test]
     fn unknown_command() {
-        let err = Cli::try_parse_from(["vc-x1", "bogus"])
+        let err = Cli::try_parse_from(["vc", "bogus"])
             .unwrap_err()
             .to_string();
         assert!(err.contains("bogus"));

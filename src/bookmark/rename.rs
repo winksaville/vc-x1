@@ -1,4 +1,4 @@
-//! `vc-x1 bookmark rename OLD NEW`: give a local bookmark a new name
+//! `vc bookmark rename OLD NEW`: give a local bookmark a new name
 //! at the commit it is at, as `jj bookmark rename` does.
 //!
 //! - OLD missing, or NEW in use, is refused in every repo of the scope
@@ -338,7 +338,7 @@ mod tests {
         let err = rename(&mut test_ctx(), &params(&[w], "early", "kept", false)).unwrap_err();
         assert!(
             err.to_string()
-                .contains("`vc-x1 bookmark rename early kept --push` renames it there"),
+                .contains("`vc bookmark rename early kept --push` renames it there"),
             "{err}"
         );
         rename(&mut test_ctx(), &params(&[w], "early", "kept", true)).expect("the rerun");

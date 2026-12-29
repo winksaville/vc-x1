@@ -599,10 +599,10 @@ mod tests {
     /// `-s` is optional, and `--title` and `--body` come together.
     #[test]
     fn scope_is_optional_and_the_description_comes_whole() {
-        parse(&["vc-x1", "squash"]).expect("-s is optional");
-        let err = parse(&["vc-x1", "squash", "-s", "b", "--title", "t"]).unwrap_err();
+        parse(&["vc", "squash"]).expect("-s is optional");
+        let err = parse(&["vc", "squash", "-s", "b", "--title", "t"]).unwrap_err();
         assert!(err.contains("--body"), "{err}");
-        let err = parse(&["vc-x1", "squash", "-s", "b", "--body", "b"]).unwrap_err();
+        let err = parse(&["vc", "squash", "-s", "b", "--body", "b"]).unwrap_err();
         assert!(err.contains("--title"), "{err}");
     }
 

@@ -1,6 +1,6 @@
 # Architecture
 
-How the `vc-x1` binary is structured: the clap-aware CLI layer
+How the `vc` binary is structured: the clap-aware CLI layer
 and the (emerging) clap-free subcommand layer. This is the
 "what + some why" — generic and slow-moving. The *how* and the
 per-cycle / per-subcommand status live in `notes/chores/chores-*.md`
@@ -11,8 +11,8 @@ development and the repo will keep changing.
 
 ## Overview
 
-`vc-x1` is a single binary that supports subcommands,
-`vc-x1 <subcommand>`, for managing a jj-git **dual-repo workspace**
+`vc` is a single binary that supports subcommands,
+`vc <subcommand>`, for managing a jj-git **dual-repo workspace**
 with a work repo plus a `.claude` bot repo. The commits
 cross-reference each other via `ochid:` trailers at the bottom
 of each commit message. See [`README.md`](README.md) for the
@@ -93,7 +93,7 @@ per-subcommand refactor status):
 
 - `src/main.rs` — the clap edge: `Cli` (`Parser`), `Commands`
   (`Subcommand`) + the dispatch arms, `cli_with_banner()` (the
-  per-subcommand `vc-x1 X.Y.Z` banner), `CompleteEnv` wiring,
+  per-subcommand `vc X.Y.Z` banner), `CompleteEnv` wiring,
   and `bm_track` (the permanent `main`-bookmark tracking
   diagnostic on every command's entry/exit).
 - `src/options_flags/` — reusable `#[derive(Args)]` *leaves*
@@ -132,7 +132,7 @@ per-subcommand refactor status):
 - `src/context.rs` — `Context`, the shared platform handle
   (today: the loaded `UserConfig` + the `--log` path; built
   once at startup via `Context::load(log)`).
-- `src/config.rs` — `UserConfig` (`~/.config/vc-x1/config.toml`).
+- `src/config.rs` — `UserConfig` (`~/.config/vc/config.toml`).
 - `src/options_flags/scope.rs` — `Scope` (a newtype over
   `Vec<Side>` — the `code`/`bot` role set) and `parse_scope`.
 

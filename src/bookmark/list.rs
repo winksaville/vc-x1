@@ -1,4 +1,4 @@
-//! `vc-x1 bookmark list [PATTERN]`: one line for each local bookmark,
+//! `vc bookmark list [PATTERN]`: one line for each local bookmark,
 //! saying the commit it is on, where it stands against `origin`, and
 //! what it is to a cycle.
 //!
@@ -513,7 +513,7 @@ mod tests {
     fn bookmarks_is_taken_for_bookmark() {
         use clap::Parser;
         for noun in ["bookmark", "bookmarks"] {
-            let cli = crate::Cli::try_parse_from(["vc-x1", noun, "list", "feat-*"]);
+            let cli = crate::Cli::try_parse_from(["vc", noun, "list", "feat-*"]);
             let command = cli.expect("a command").command;
             let Some(crate::Commands::Bookmark(args)) = command else {
                 panic!("{noun}: expected Bookmark");

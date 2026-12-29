@@ -1,8 +1,8 @@
-//! CLI subprocess tests for `vc-x1 sync`: the "two machines" flow.
+//! CLI subprocess tests for `vc sync`: the "two machines" flow.
 //!
-//! Drives the whole scenario through the binary: `vc-x1 init` a
-//! project with local bare remotes, `vc-x1 clone` it twice (trA /
-//! trB), change + `vc-x1 push` on trA, then `vc-x1 sync` on trB and
+//! Drives the whole scenario through the binary: `vc init` a
+//! project with local bare remotes, `vc clone` it twice (trA /
+//! trB), change + `vc push` on trA, then `vc sync` on trB and
 //! verify trB's `main` moved to the pushed head. Raw `jj` is used
 //! only to inspect results, never to mutate.
 //!
@@ -23,11 +23,9 @@ use common::{CliFixture, cid, run_err, run_ok};
 
 /// Directory holding the binary under test, for prepending to
 /// `PATH` so subcommands that re-invoke the binary (push
-/// preflight) find the same build. The env-var name is
-/// built from `CARGO_PKG_NAME` so a Cargo.toml rename needs no
-/// edit here.
+/// preflight) find the same build.
 fn bin_dir() -> PathBuf {
-    Path::new(env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME"))))
+    Path::new(env!("CARGO_BIN_EXE_vc"))
         .parent()
         .expect("binary has a parent dir")
         .to_path_buf()
@@ -40,7 +38,7 @@ fn test_path() -> String {
 }
 
 /// Write a minimal jj user config under the fixture's isolated HOME
-/// so jj invocations spawned inside `vc-x1` have an identity.
+/// so jj invocations spawned inside `vc` have an identity.
 /// Fixture state after the shared peer-push setup: two clones of
 /// one init'ed project, with trA's pushed head recorded.
 struct PeerPush {
@@ -50,7 +48,7 @@ struct PeerPush {
     pushed: String,
 }
 
-/// Shared setup: `vc-x1 init` with local bare remotes, `vc-x1
+/// Shared setup: `vc init` with local bare remotes, `vc
 /// clone` trB then trA, a change on trA made by `rung commit` and
 /// published by `push -s w`.
 ///
@@ -59,7 +57,7 @@ struct PeerPush {
 fn setup_peer_push(tag: &str) -> PeerPush {
     let fx = CliFixture::new(tag);
 
-    // vc-x1 init ./tr --repo local=<base>
+    // vc init ./tr --repo local=<base>
     run_ok(
         fx.cmd()
             .current_dir(&fx.base)
@@ -68,7 +66,7 @@ fn setup_peer_push(tag: &str) -> PeerPush {
             .arg(format!("local={}", fx.base.display())),
     );
 
-    // vc-x1 clone <work-remote> trB / trA (B first, so its
+    // vc clone <work-remote> trB / trA (B first, so its
     // main@origin is the pre-push head). A relative source
     // exercises the bugs.md #2 fix: both sides resolve it
     // against the invoking cwd.
@@ -138,7 +136,7 @@ fn assert_trb_synced(p: &PeerPush) {
     );
 }
 
-/// `vc-x1 sync -s b` (the invocation a user reaches for): trB
+/// `vc sync -s b` (the invocation a user reaches for): trB
 /// must end fully synced: main at trA's pushed head, `@`
 /// repositioned in both repos. Encodes the t1A/t1B transcript
 /// (2026-07-02) where the pre-0.67.0 check-mode default left `@-`
@@ -156,7 +154,7 @@ fn cli_sync_both_moves_main_and_at_after_peer_push() {
     assert_trb_synced(&p);
 }
 
-/// A bare `vc-x1 sync` outside any repo takes `-s p`, saying so, and
+/// A bare `vc sync` outside any repo takes `-s p`, saying so, and
 /// fails there, a default never reaching past the directory it runs in.
 #[test]
 fn cli_sync_without_scope_defaults_to_the_plain_repo() {

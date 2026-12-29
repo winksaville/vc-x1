@@ -1,13 +1,13 @@
 [package]
 name = "xtask"
-version = "0.4.2"
+version = "0.4.3"
 edition = "2024"
 publish = false
 
 # The workspace's own tasks, run by `cargo xtask <task>`, the alias in
 # `.cargo/config.toml`. Its code names nothing of the workspace, whose
 # facts are its root Cargo.toml's, so this directory copies verbatim
-# into any Rust workspace, by `vc-x1 xtask copy`.
+# into any Rust workspace, by `vc xtask copy`.
 #
 # The version is xtask's own, never the workspace's: written here and
 # never `version.workspace = true`, so the workspace's bump leaves it,

@@ -38,7 +38,7 @@ pub enum CheckCommand {
         Read-only and cheap (two jj lookups; no cargo\n\
         steps); also verifies main's remote refs are tracked. Exits\n\
         non-zero on any finding and fixes nothing: resolve with\n\
-        `vc-x1 squash-push -s a`."
+        `vc squash-push -s a`."
     )]
     Agent(agent::CheckAgentArgs),
 
@@ -127,7 +127,7 @@ mod tests {
             ("markdown", &[][..], "Markdown"),
             ("todo", &[][..], "Todo"),
         ] {
-            let mut args = vec!["vc-x1", "check", new];
+            let mut args = vec!["vc", "check", new];
             args.extend(flags);
             let parsed = format!("{:?}", parse(&args));
             assert!(parsed.contains(&format!("{expect}(")), "{new}: {parsed}");
@@ -140,7 +140,7 @@ mod tests {
     fn check_config_is_gone() {
         use crate::Cli;
         use clap::Parser;
-        let e = Cli::try_parse_from(["vc-x1", "check", "config"]).unwrap_err();
+        let e = Cli::try_parse_from(["vc", "check", "config"]).unwrap_err();
         assert_eq!(e.kind(), clap::error::ErrorKind::InvalidSubcommand, "{e}");
     }
 
@@ -150,7 +150,7 @@ mod tests {
     fn check_anchors_is_gone() {
         use crate::Cli;
         use clap::Parser;
-        let e = Cli::try_parse_from(["vc-x1", "check", "anchors"]).unwrap_err();
+        let e = Cli::try_parse_from(["vc", "check", "anchors"]).unwrap_err();
         assert_eq!(e.kind(), clap::error::ErrorKind::InvalidSubcommand, "{e}");
     }
 }

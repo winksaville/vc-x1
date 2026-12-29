@@ -221,15 +221,12 @@ mod tests {
     #[test]
     fn current_takes_paths_or_a_scope() {
         let configs = |args: &[&str]| parse(args).target.configs;
+        assert_eq!(configs(&["vc", "config", "current"]), ConfigTarget::Default);
         assert_eq!(
-            configs(&["vc-x1", "config", "current"]),
-            ConfigTarget::Default
-        );
-        assert_eq!(
-            configs(&["vc-x1", "config", "current", "a.md", "b.md"]),
+            configs(&["vc", "config", "current", "a.md", "b.md"]),
             ConfigTarget::Paths(vec!["a.md".into(), "b.md".into()])
         );
-        assert!(Cli::try_parse_from(["vc-x1", "config", "current", "-s", "w", "a.md"]).is_err());
+        assert!(Cli::try_parse_from(["vc", "config", "current", "-s", "w", "a.md"]).is_err());
     }
 
     /// `-s user`, `-s u`, or `-su` is the user config alone and `-s all`
@@ -241,15 +238,15 @@ mod tests {
         let repos =
             |sides: Vec<Side>| ConfigTarget::Scope(crate::options_flags::scope::Scope(sides));
         assert_eq!(
-            target(&["vc-x1", "config", "current", "-s", "user"]),
+            target(&["vc", "config", "current", "-s", "user"]),
             Target {
                 configs: repos(vec![]),
                 user: true
             }
         );
         for u in [
-            &["vc-x1", "config", "current", "-s", "u"][..],
-            &["vc-x1", "config", "current", "-su"][..],
+            &["vc", "config", "current", "-s", "u"][..],
+            &["vc", "config", "current", "-su"][..],
         ] {
             assert_eq!(
                 target(u),
@@ -261,22 +258,22 @@ mod tests {
             );
         }
         assert_eq!(
-            target(&["vc-x1", "config", "current", "-s", "all"]),
+            target(&["vc", "config", "current", "-s", "all"]),
             Target {
                 configs: repos(vec![Side::Work, Side::Bot]),
                 user: true
             }
         );
         assert_eq!(
-            target(&["vc-x1", "config", "current", "-s", "b"]),
+            target(&["vc", "config", "current", "-s", "b"]),
             Target {
                 configs: repos(vec![Side::Work, Side::Bot]),
                 user: false
             }
         );
-        assert!(Cli::try_parse_from(["vc-x1", "config", "current", "-s", "all", "a.md"]).is_err());
-        assert!(parse(&["vc-x1", "config", "current", "-k", "toml"]).toml);
-        assert!(!parse(&["vc-x1", "config", "current", "-k", "md"]).toml);
+        assert!(Cli::try_parse_from(["vc", "config", "current", "-s", "all", "a.md"]).is_err());
+        assert!(parse(&["vc", "config", "current", "-k", "toml"]).toml);
+        assert!(!parse(&["vc", "config", "current", "-k", "md"]).toml);
     }
 
     /// A file `-o` writes into a directory is named by its side, or a

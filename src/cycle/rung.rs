@@ -105,8 +105,8 @@ pub enum RungCommand {
     /// Leave the current rung: clear its `(current)` marker, its edits left alone or set aside
     #[command(
         long_about = "Leave the current rung, as when other work has to come first.\n\n\
-        \x20 vc-x1 rung stop           # the edits stay in the work @\n\
-        \x20 vc-x1 rung stop --aside   # the edits are set aside\n\n\
+        \x20 vc rung stop           # the edits stay in the work @\n\
+        \x20 vc rung stop --aside   # the edits are set aside\n\n\
         Its `(current)` marker in zTOC.md is cleared. Its title is taken off\n\
         the work @, unless a body was written there and the edits stay.\n\n\
         With --aside:\n\n\
@@ -153,7 +153,7 @@ pub enum RungCommand {
         \x20   empty text commits nothing.\n\n\
         The body is wrapped at 75 columns, and the pointer to the rung's\n\
         record in TODO.md is added:\n\n\
-        \x20 vc-x1 rung commit --body \"The problem.\" --body \"Solution: the fix.\"\n\n\
+        \x20 vc rung commit --body \"The problem.\" --body \"Solution: the fix.\"\n\n\
         -s says whose @ is committed, `b` by default with an agent repo and\n\
         `p` without:\n\n\
         \x20 - `b`, both, as a pair\n\
@@ -199,10 +199,10 @@ pub enum RungCommand {
         whole set. A commit left with no link is warned of.\n\n\
         `rung commit` links what it commits, so this is for commits made\n\
         another way, by `jj commit` for one, and for links you want changed:\n\n\
-        \x20 vc-x1 rung link -r w=@- -r a=@-              # 1:1\n\
-        \x20 vc-x1 rung link -r w=@---::@- -r a=@-        # N:1\n\
-        \x20 vc-x1 rung link -r w=@- -r a=@--::@-         # 1:M\n\
-        \x20 vc-x1 rung link -r w=@---::@- -r a=@--::@-   # N:M\n\n\
+        \x20 vc rung link -r w=@- -r a=@-              # 1:1\n\
+        \x20 vc rung link -r w=@---::@- -r a=@-        # N:1\n\
+        \x20 vc rung link -r w=@- -r a=@--::@-         # 1:M\n\
+        \x20 vc rung link -r w=@---::@- -r a=@--::@-   # N:M\n\n\
         Quote a revset that has a space or a `|` in it.\n\n\
         A pushed agent commit is rewritten only when you say yes, or by\n\
         --yes, and the next push is then a forced one.\n\n\
@@ -221,7 +221,7 @@ pub enum RungCommand {
     /// Fold a review's fix into the current rung's commit, after checking it is that
     #[command(
         long_about = "Fold the working copies into the current rung's review commit,\n\
-        the squash `vc-x1 squash` makes, after checking that `@-` is that\n\
+        the squash `vc squash` makes, after checking that `@-` is that\n\
         commit, so a fix lands in the rung it is for. Refused, with nothing\n\
         changed, unless:\n\
         \x20 - a rung is current and committed, `rung commit` having made its\n\
@@ -233,7 +233,7 @@ pub enum RungCommand {
         \x20   names the agent @-, whose `ochid:` names the work @-, each\n\
         \x20   `orepo:` naming the other repo\n\
         A change in @ to the version's line is warned of, the review keeping\n\
-        the version `rung next --ver` set. The description is kept, `vc-x1\n\
+        the version `rung next --ver` set. The description is kept, `vc\n\
         squash --title --body` rewording it. Approval is the draft push,\n\
         `cycle push -s b`, after a last `rung squash` folds the session in.\n\n\
         The closing is a rung too: with no cycle in progress and the closed\n\
@@ -252,9 +252,9 @@ pub enum RungCommand {
         long_about = "Change the title, the body, or both, of a rung of the cycle in\n\
         progress, or with -r of any commit made already, in a cycle or not.\n\
         What is left out is kept. It also renames the cycle itself.\n\n\
-        \x20 vc-x1 rung describe             # the current rung\n\
-        \x20 vc-x1 rung describe -r @-       # a work commit\n\
-        \x20 vc-x1 rung describe -r a=@--    # an agent commit\n\n\
+        \x20 vc rung describe             # the current rung\n\
+        \x20 vc rung describe -r @-       # a work commit\n\
+        \x20 vc rung describe -r a=@--    # an agent commit\n\n\
         With neither --title nor --body, your editor opens on the title and\n\
         the body, as `jj desc` opens it, by $JJ_EDITOR, jj's `ui.editor`,\n\
         $VISUAL, or $EDITOR. The pointer and the trailers are not in the\n\
@@ -272,12 +272,12 @@ pub enum RungCommand {
         its commit to -r. With neither, it is the current rung, or the\n\
         opening until the plan is committed. A rung that is started and\n\
         is still the work @ has its text there, and `rung commit` uses it:\n\
-        \x20 vc-x1 rung describe \"one rung\" --title \"feat: a better name\"\n\n\
+        \x20 vc rung describe \"one rung\" --title \"feat: a better name\"\n\n\
         --body replaces the body of the rung's commit and of its agent\n\
         partner, each --body a paragraph, or @PATH to read one from a file.\n\
         The body is wrapped at 75 columns. The pointer to the rung's record\n\
         and the trailers are vc-x1's, and are kept:\n\
-        \x20 vc-x1 rung describe -r @-- --body \"The problem.\" \\\n\
+        \x20 vc rung describe -r @-- --body \"The problem.\" \\\n\
         \x20   --body \"Solution: the fix.\"\n\n\
         To rename the cycle, give the cycle's whole title. The bookends that\n\
         have the default suffix, \" (opening)\" for one, follow it, and so does\n\
@@ -288,7 +288,7 @@ pub enum RungCommand {
         A commit that is no rung's changes in its text alone, and no file and\n\
         no bookmark does. One made by `jj commit` in a cycle is made a rung by\n\
         the title of a rung with no commit yet, and what to run next is said:\n\
-        \x20 vc-x1 rung describe -r @- --title \"feat: that rung\"\n\n\
+        \x20 vc rung describe -r @- --title \"feat: that rung\"\n\n\
         Two commits linked to each other and to no other are a pair, with one\n\
         description, so naming either changes both. In any other shape only\n\
         the commit named changes.\n\n\
@@ -875,7 +875,7 @@ fn reword(
 pub(super) fn edit_with(repo: &Path, heading: &str, words: &[&str]) -> Result<(), String> {
     use clap::Parser;
     let repo = repo.to_str().expect("a utf-8 path");
-    let cli = crate::Cli::try_parse_from(["vc-x1", "rung", "describe", heading, "-R", repo])
+    let cli = crate::Cli::try_parse_from(["vc", "rung", "describe", heading, "-R", repo])
         .map_err(|e| e.to_string())?;
     let Some(crate::Commands::Rung(args)) = cli.command else {
         panic!("expected Rung");

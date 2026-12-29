@@ -6,7 +6,7 @@
 //! `commit::commit`, the way a rung's is, which advances each repo's
 //! bookmark, and push sends them from where they are.
 //!
-//! Requires `jj` and the compiled `vc-x1` binary in `PATH`.
+//! Requires `jj` and the compiled `vc` binary in `PATH`.
 
 use super::*;
 use crate::commit::{CommitParams, Target, commit};
@@ -161,7 +161,7 @@ fn push_of_both_refuses_a_work_commit_with_no_agent_commit() {
         .expect_err("the link is broken")
         .to_string();
     assert!(err.contains("would leave a link broken"), "{err}");
-    assert!(err.contains("`vc-x1 rung commit -s a`"), "{err}");
+    assert!(err.contains("`vc rung commit -s a`"), "{err}");
     assert_eq!(cid(&fx.work, "main@origin"), work_origin, "nothing is sent");
     assert_eq!(cid(&fx.bot, "main@origin"), agent_origin, "nothing is sent");
     assert!(
@@ -194,7 +194,7 @@ fn push_of_both_refuses_an_agent_commit_its_bookmark_does_not_reach() {
         .expect_err("on no bookmark")
         .to_string();
     assert!(err.contains("is on no bookmark"), "{err}");
-    assert!(err.contains("`vc-x1 bookmark move <NAME>"), "{err}");
+    assert!(err.contains("`vc bookmark move <NAME>"), "{err}");
 
     jj_ok(&fx.bot, &["bookmark", "create", "marker", "-r", "@-"]);
     let err = check_links(&pair(&fx), &names("main"), &names("main"), "push", None)
@@ -332,7 +332,7 @@ fn a_push_of_both_names_each_bookmarks_repo() {
     let err = refused(&["w#feature", "a#other"], &[], &both());
     assert!(err.contains("is on 'main' in the agent-repo"), "{err}");
     assert!(
-        err.contains("`vc-x1 push -b w#feature,a#other,a#main` sends 'main' too"),
+        err.contains("`vc push -b w#feature,a#other,a#main` sends 'main' too"),
         "{err}"
     );
     assert_eq!(jj_ok(&fx.work, &["bookmark", "list"]), before);

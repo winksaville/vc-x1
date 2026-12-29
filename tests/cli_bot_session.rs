@@ -186,7 +186,7 @@ fn cli_bot_session_item_toggles() {
 fn cli_bot_session_config_items() {
     let fx = CliFixture::new("agent-session-config");
     let file = fixture_file(&fx);
-    let cfg_dir = fx.home.join(".config").join("vc-x1");
+    let cfg_dir = fx.home.join(".config").join("vc");
     std::fs::create_dir_all(&cfg_dir).expect("mkdir config dir");
     std::fs::write(
         cfg_dir.join("config.toml"),
@@ -291,7 +291,7 @@ fn cli_bot_session_no_item_flags() {
 fn cli_bot_session_workspace_items() {
     let fx = CliFixture::new("agent-session-vc-config");
     let file = fixture_file(&fx);
-    let cfg_dir = fx.home.join(".config").join("vc-x1");
+    let cfg_dir = fx.home.join(".config").join("vc");
     std::fs::create_dir_all(&cfg_dir).expect("mkdir config dir");
     std::fs::write(
         cfg_dir.join("config.toml"),

@@ -1,6 +1,6 @@
 # vc-x1 config file
 
-The model, generated from the schema: what `vc-x1 config default -s work` prints, every key with a default set to it.
+The model, generated from the schema: what `vc config default -s work` prints, every key with a default set to it.
 
 The `toml` fences, joined in the order they appear, are the configuration itself, and the prose
 around them is documentation, yours to edit: only a fence tagged exactly `toml` is read. Each entry
@@ -14,8 +14,8 @@ version changed in the keys.
 Every settable key is documented in
 [vc-config.md](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md), and
 [vc-config-model.md](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config-model.md)
-is a work-repo's config at its defaults, every table and key in it, what `vc-x1 config default`
-prints from the binary you are running, and `vc-x1 config merge` prints this file's values over
+is a work-repo's config at its defaults, every table and key in it, what `vc config default`
+prints from the binary you are running, and `vc config merge` prints this file's values over
 them.
 
 ## [repos]
@@ -162,6 +162,11 @@ scope = "work"
 
 ## [config]
 
+min-vc-version: The lowest vc that reads this file, an older one refusing it: written by init and
+config merge, not raised by hand
+  - example: "0.87.22"
+  - reference: [config.min-vc-version](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#configmin-vc-version)
+
 defaults: How a written config shows a key it does not set: active, set to its default, or passive,
 commented
   - default: "active"
@@ -169,6 +174,7 @@ commented
 
 ```toml
 [config]
+min-vc-version = "0.87.22"
 defaults = "active"
 ```
 
@@ -241,14 +247,19 @@ test`
 ## History
 
 What changed in the config's keys, newest first, by the vc-x1 version that changed it. A key or
-table that `vc-x1 config check` reports as unknown may be listed here, with what to use instead.
+table that `vc config check` reports as unknown may be listed here, with what to use instead.
 
+- 0.87.22
+  - Moved the user config from `~/.config/vc-x1/config.toml` to `~/.config/vc/config.toml`. The old
+    file is still read when it is the only one, with a warning that names the command that copies it.
+  - Added `config.min-vc-version` to all three configs: the lowest `vc` that reads the file. It is
+    an error when the `vc` that runs is older. A config without it is still read.
 - 0.87.7
   - Renamed `repos.work` to `repos.work-dir`, and `repos.agent` to `repos.agent-dir`, in both repos'
     configs. The values stay the same. The old names are still read, with a warning.
   - Removed `[family]`, its `member` and `template`. Nothing replaces it.
   - Removed `[agent-files.diff]` and `[agent-files.copy]`. Give both directories on the command
-    line: `vc-x1 agent-files diff A B` and `vc-x1 agent-files copy SRC DST`.
+    line: `vc agent-files diff A B` and `vc agent-files copy SRC DST`.
   - Added `config.defaults`, and `scope` in `[config.current]`, `[config.default]`,
     `[config.merge]`, `[config.show]`, and `[config.check]`.
   - Added `default.local-remotes` to the documented keys. vc-x1 read it before.
@@ -269,7 +280,7 @@ table that `vc-x1 config check` reports as unknown may be listed here, with what
 - 0.85.18 to 0.85.21
   - Removed `commit.push`. Give `--push` on the command line.
   - Removed `[record]`. The cycle record is in `TODO.md`.
-  - Removed `cycle.trunk`. Name the target on the command line: `vc-x1 cycle land main`.
+  - Removed `cycle.trunk`. Name the target on the command line: `vc cycle land main`.
 - 0.84 and 0.85.8
   - Added `test.fixtures`, `squash-push.yes`, `remote.agent-repo`, and `closing.body`.
 - 0.80.6

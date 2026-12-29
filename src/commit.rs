@@ -587,7 +587,7 @@ impl Publish {
 }
 
 /// Push what was committed when the commit asks, by the function
-/// `vc-x1 push` sends with: the bookmark advanced, or the nearest when
+/// `vc push` sends with: the bookmark advanced, or the nearest when
 /// none was, and with `dry` its dry run, so a dry run shows it too.
 fn push_after(
     ctx: &mut Context,
@@ -610,7 +610,7 @@ fn push_after(
     info!("commit: push what was committed");
     // A stage's draft push asks before a forced one, since a squash
     // into a pushed rung makes the next one forced, and a plain
-    // commit's refuses, `vc-x1 push` asking for it.
+    // commit's refuses, `vc push` asking for it.
     let opts = crate::push::PushOpts {
         cmd: "commit",
         forced: params.forced,
@@ -1426,7 +1426,7 @@ mod tests {
         assert_eq!(chid(&fx.bot, "@"), agent_at, "the agent @ is untouched");
     }
 
-    /// The bookmark `vc-x1 open` makes on the work `@`, as a test makes
+    /// The bookmark `vc open` makes on the work `@`, as a test makes
     /// it, so the opening takes it.
     fn open_bookmark(fx: &Fixture, name: &str) {
         jj_ok(&fx.work, &["bookmark", "create", name, "-r", "@"]);
@@ -1530,7 +1530,7 @@ mod tests {
         assert_eq!(chid(&fx.work, "topic"), two, "Off leaves it");
     }
 
-    /// A plain commit on a branch `vc-x1 open` made, its bookmark on
+    /// A plain commit on a branch `vc open` made, its bookmark on
     /// `@` and `main` on `@-`, keeps the cycle's bookmark on the commit
     /// and leaves `main`, the bookmark on `@` being the line's nearest.
     #[test]

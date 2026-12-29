@@ -112,7 +112,7 @@ clobbers the binary consumers are running. The package keeps its plain name thro
   and again after its commit, so the next rung runs the build of its commit
   ([The per-rung flow](../AGENTS.md#the-per-rung-flow)).
 - **Which build runs**: for this project's artifact or another project's tool the session runs,
-  `vc-x1` the common one, acquaint reports `<tool> -V` and `<tool>-dev -V`. A dev build newer than
+  `vc` the common one, acquaint reports `<tool> -V` and `<tool>-dev -V`. A dev build newer than
   the plain name is the one the session runs, strongly recommended and the user's to decline, and
   the choice holds for the session, since the agent-files may describe what only the dev build
   does. Otherwise the session runs the plain name, since a dev build no newer is one an earlier
@@ -174,7 +174,7 @@ Disambiguation:
 
 Bump the version-of-record at the start of every step (the per-commit checklist carries the step),
 so the manifest always records the commit it will be part of and, per the preference above, every
-commit carries a distinct version. The bump is the project's, by its own tool, and `vc-x1` never
+commit carries a distinct version. The bump is the project's, by its own tool, and `vc` never
 writes a version: with `[version] file` and `pattern` in the config it refuses a commit that
 leaves the version's line unchanged, and `--same-version` commits it as it is.
 
@@ -192,14 +192,14 @@ unique by construction ([The set's own titles](prose.md#the-sets-own-titles),
 - **Spelling**: `vX.Y.Z` everywhere the agent-files version is written, the file name, an
   agent-files title, and vc-x1's output, so `agent-files v0.1.0` reads the same in all three. The
   `v` is the name-plus-version pair as cargo prints it (`bar v1.0.0`), and a tool's own banner stays
-  bare (`vc-x1 0.82.0`), so a `v` number is the set's and a bare one the artifact's.
+  bare (`vc 0.82.0`), so a `v` number is the set's and a bare one the artifact's.
 - **Proposals bump, adoptions copy**: a proposal cycle bumps it at the opening, advancing per
   [Advancing X.Y.Z](#advancing-xyz-patch-by-default), and its rungs walk the
   [Suffix scheme](#suffix-scheme) beside the artifact's version, `-0`, `-1`, then bare at the
   close-out, so a set copied from a draft bookmark says on its face that it is unfinished. An
   adoption copies the source's bare file and bumps nothing.
-- **An adoption is a copy and a check**: `vc-x1 agent-files copy <src> .` takes the set, and
-  `vc-x1 agent-files diff <src> .` is the adoption's last act, exiting zero when the two copies
+- **An adoption is a copy and a check**: `vc agent-files copy <src> .` takes the set, and
+  `vc agent-files diff <src> .` is the adoption's last act, exiting zero when the two copies
   are the same and printing the differences the acceptance agreed to when they are not.
 - **Named by the proposal**: a version names the text as proposed. An adopter that accepts with
   changes carries them as its diff against that text, and two proposers claiming one number are

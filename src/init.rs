@@ -29,7 +29,7 @@ use crate::subcommand::SubcommandRunner;
 use crate::symlink;
 use crate::url::{Target, derive_name, parse_target};
 
-/// CLI args for `vc-x1 init`.
+/// CLI args for `vc init`.
 #[derive(Args, Debug)]
 pub struct InitArgs {
     /// What to create: URL, path, or bare NAME, the one positional.
@@ -345,6 +345,7 @@ impl ConfigRole<'_> {
             (ConfigRole::DualBot, "repos.agent-dir") => Some("."),
             (ConfigRole::DualWork { agent_dir, .. }, "repos.agent-dir") => Some(agent_dir),
             (ConfigRole::DualWork { agent_repo, .. }, "remote.agent-repo") => *agent_repo,
+            (_, crate::min_version::KEY) => Some(crate::min_version::FORMAT),
             _ => None,
         }
     }
@@ -990,7 +991,7 @@ fn local_remotes_dir(
     }
     let path = config::config_path()
         .map(|p| p.display().to_string())
-        .unwrap_or_else(|_| "~/.config/vc-x1/config.toml".to_string()); // OK: the path is only shown
+        .unwrap_or_else(|_| "~/.config/vc/config.toml".to_string()); // OK: the path is only shown
     Err(format!(
         "--local-remotes names no directory\n  give one, `--local-remotes <DIR>`,\n  or set \
          the default in {path}:\n\n  [default]\n  local-remotes = \"~/local-remotes\""
@@ -1068,7 +1069,7 @@ enum BareNames {
 ///
 /// The agent bare's name is recorded in the work config, which is
 /// what `clone` reads to locate it, so a locally init'd project
-/// round-trips through `vc-x1 clone` (bugs.md #2).
+/// round-trips through `vc clone` (bugs.md #2).
 fn plan_local(
     scope: Scope,
     name: String,

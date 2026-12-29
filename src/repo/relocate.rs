@@ -1,4 +1,4 @@
-//! `vc-x1 repo move`: move a workspace to another directory, its name
+//! `vc repo move`: move a workspace to another directory, its name
 //! kept.
 //!
 //! - The workspace is found as `repo delete` and `rename` find it, by

@@ -1,5 +1,5 @@
 # This workspace's default validation lists, compiled into xtask, so
-# the defaults have one source. `vc-x1 xtask copy` brings this file with
+# the defaults have one source. `vc xtask copy` brings this file with
 # the rest of xtask/ as a base, and the workspace may then change it as
 # it may change any of xtask/, a workspace holding C code, say, building
 # and testing that too. A list in the root Cargo.toml, under the same

@@ -1,4 +1,4 @@
-//! User-level config loaded from `~/.config/vc-x1/config.toml`.
+//! User-level config loaded from `~/.config/vc/config.toml`.
 //!
 //! Backs init's account/repo-target resolution. No magic
 //! fallbacks: a missing file or missing key produces a
@@ -45,7 +45,7 @@ use crate::logging::VC;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use log::debug;
+use log::{debug, warn};
 
 /// Per-account configuration.
 ///
@@ -157,12 +157,18 @@ pub struct RepoSelector {
     pub value: Option<String>,
 }
 
-/// Path to the user config file.
+/// Path to the user config file in use, whether or not there is one.
 ///
 /// - Honors `$XDG_CONFIG_HOME` if set (XDG Base Directory spec).
 /// - Falls back to `$HOME/.config`.
 /// - Errors if neither variable is set.
+/// - The one in the old place, when it is the only one ([`Places`]).
 pub fn config_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
+    Ok(Places::under(&config_home()?).in_use().to_path_buf())
+}
+
+/// The user's config directory, the one [`config_path`] is under.
+fn config_home() -> Result<PathBuf, Box<dyn std::error::Error>> {
     let base = if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME") {
         PathBuf::from(xdg)
     } else if let Some(home) = std::env::var_os("HOME") {
@@ -170,7 +176,51 @@ pub fn config_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
     } else {
         return Err("neither $XDG_CONFIG_HOME nor $HOME is set".into());
     };
-    Ok(base.join("vc-x1").join("config.toml"))
+    Ok(base)
+}
+
+/// Where the user config is, and where it was before 0.87.22, when the
+/// command was `vc-x1`. The two are never joined.
+struct Places {
+    new: PathBuf,
+    old: PathBuf,
+}
+
+impl Places {
+    /// The two under `home`, the user's config directory.
+    fn under(home: &Path) -> Self {
+        let file = |name: &str| home.join(name).join("config.toml");
+        Self {
+            new: file("vc"),
+            old: file("vc-x1"),
+        }
+    }
+
+    /// Whether the old file is the only one.
+    fn only_old(&self) -> bool {
+        !self.new.exists() && self.old.exists()
+    }
+
+    /// The file to read: the new one, or the old one when it is the only
+    /// one, so an upgrade loses no setting.
+    fn in_use(&self) -> &Path {
+        match self.only_old() {
+            true => &self.old,
+            false => &self.new,
+        }
+    }
+
+    /// What to say when the old file is the only one, else `None`.
+    fn warning(&self) -> Option<String> {
+        let (new, old) = (self.new.display(), self.old.display());
+        let dir = self.new.parent().unwrap_or(&self.new).display(); // OK: `under` gives it a parent
+        self.only_old().then(|| {
+            format!(
+                "the user config is read from its old place, '{old}', copy it to the new one:\n  \
+                 mkdir -p '{dir}' && cp '{old}' '{new}'"
+            )
+        })
+    }
 }
 
 /// The way past a missing account: a URL target needs no config at
@@ -179,7 +229,7 @@ pub fn config_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
 fn account_help(name: &str) -> String {
     let path = config_path()
         .map(|p| p.display().to_string())
-        .unwrap_or_else(|_| "~/.config/vc-x1/config.toml".to_string()); // OK: the path is only shown
+        .unwrap_or_else(|_| "~/.config/vc/config.toml".to_string()); // OK: the path is only shown
     format!(
         "A URL target, `{VC} init git@github.com:<owner>/<repo>.git`, needs no config. Else \
          the user config is {path}, and the least account is:\n\n  [account.{name}]\n  \
@@ -191,7 +241,13 @@ fn account_help(name: &str) -> String {
 ///
 /// - Missing file -> empty `UserConfig`.
 /// - Malformed file -> fatal error.
+/// - A file in the old place alone is read, and warned of once a run
+///   ([`Places`]).
 pub fn load() -> Result<UserConfig, Box<dyn std::error::Error>> {
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    if let Some(message) = Places::under(&config_home()?).warning() {
+        WARNED.call_once(|| warn!("{message}"));
+    }
     load_from(&config_path()?)
 }
 
@@ -307,7 +363,7 @@ fn apply_repo_subkey(account: &mut AccountConfig, suffix: &str, value: &str) {
 /// determined by the CLI. No account or category lookup is
 /// needed and account-related errors are skipped. This makes
 /// config-less invocations (and test fixtures) work without a
-/// `~/.config/vc-x1/config.toml`.
+/// `~/.config/vc/config.toml`.
 pub fn resolve_repo(
     cfg: &UserConfig,
     account_override: Option<&str>,
@@ -503,6 +559,29 @@ mod tests {
         let path = cfg.dir().join("config.toml");
         fs::write(&path, contents).unwrap();
         (cfg, path)
+    }
+
+    /// A config in the old place alone is the one in use, with a warning
+    /// that names the command that copies it. One in the new place is
+    /// used whether or not there is an old one, and says nothing.
+    #[test]
+    fn a_config_in_the_old_place_alone_is_used() {
+        let home = CfgTempDir::new("old-place");
+        let write = |name: &str| {
+            let dir = home.dir().join(name);
+            fs::create_dir_all(&dir).expect("mkdir");
+            fs::write(dir.join("config.toml"), "").expect("write");
+        };
+        let places = Places::under(home.dir());
+        assert_eq!(places.in_use(), places.new, "none in either place");
+        assert_eq!(places.warning(), None);
+        write("vc-x1");
+        assert_eq!(places.in_use(), places.old);
+        let said = places.warning().expect("the old one alone");
+        assert!(said.contains("&& cp '"), "{said}");
+        write("vc");
+        assert_eq!(places.in_use(), places.new, "one in each");
+        assert_eq!(places.warning(), None);
     }
 
     /// `Drop` removes the tempdir on success: keep the path

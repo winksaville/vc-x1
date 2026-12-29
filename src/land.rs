@@ -4,7 +4,7 @@
 //! is deleted, all on the machine, every check made before anything
 //! moves. `--push` also publishes, the work repo first and then the
 //! agent repo, and deletes the bookmark on `origin`, and without it
-//! `vc-x1 push` publishes.
+//! `vc push` publishes.
 //!
 //! - [`plan`] refuses before anything is made: `--onto` is a local
 //!   bookmark at its `origin` position, so the sync a Land begins with
@@ -23,7 +23,7 @@
 //!   then the step behind `if !dry`, so a step added brings its dry-run
 //!   line.
 //!
-//! `vc-x1 land -s b|p --source <BM|REV> --onto <BOOKMARK>` lands a cycle
+//! `vc land -s b|p --source <BM|REV> --onto <BOOKMARK>` lands a cycle
 //! whose last commit is already made, and `cycle close ... --land`
 //! plans its Land before the closing is made and runs it after, both
 //! through these two.
@@ -68,7 +68,7 @@ pub enum Skip {
     Both,
 }
 
-/// How the Land's messages name the command: `vc-x1 land` is retired,
+/// How the Land's messages name the command: `vc land` is retired,
 /// and `cycle land` runs this code.
 const LABEL: &str = "cycle land";
 
@@ -533,7 +533,7 @@ pub(crate) fn run(
         }
     }
     // The cycle's trailers are landed as made: no command writes the
-    // older `ocid:` or `pcid:`, and `vc-x1 trailers` restamps a commit
+    // older `ocid:` or `pcid:`, and `vc trailers` restamps a commit
     // that still carries one.
     let tip_chid = jj::chid_of(repo, tip)?;
     info!(
@@ -665,7 +665,7 @@ mod tests {
         commit(&mut test_ctx(), &params).expect("the commit is made");
     }
 
-    /// `vc-x1 land <args> --push` in the fixture's work repo, parsed.
+    /// `vc land <args> --push` in the fixture's work repo, parsed.
     fn land_params(fx: &Fixture, args: &[&str]) -> LandParams {
         let mut args = args.to_vec();
         args.push("--push");
@@ -673,7 +673,7 @@ mod tests {
     }
 
     /// The params of a Land in the fixture's work repo, from the flags
-    /// `cycle land` passes on, written as `vc-x1 land`'s were.
+    /// `cycle land` passes on, written as `vc land`'s were.
     fn local_land_params(fx: &Fixture, args: &[&str]) -> LandParams {
         let mut p = LandParams {
             repo: fx.work.clone(),
@@ -716,7 +716,7 @@ mod tests {
     /// Returns the rung's commit id.
     fn pushed_cycle(fx: &Fixture) -> String {
         fs::write(fx.work.join("opening.txt"), "opening\n").expect("write");
-        // The bookmark `vc-x1 open` makes first, on the work `@`.
+        // The bookmark `vc open` makes first, on the work `@`.
         jj_ok(&fx.work, &["bookmark", "create", "feat-a-cycle", "-r", "@"]);
         vc_commit(fx, "b", true, "feat: a cycle (opening)", "Why.");
         fs::write(fx.work.join("rung.txt"), "rung\n").expect("write");
@@ -729,7 +729,7 @@ mod tests {
     fn local_cycle(fx: &Fixture) -> Vec<String> {
         let mut made = Vec::new();
         fs::write(fx.work.join("opening.txt"), "opening\n").expect("write");
-        // The bookmark `vc-x1 open` makes first, on the work `@`.
+        // The bookmark `vc open` makes first, on the work `@`.
         jj_ok(&fx.work, &["bookmark", "create", "feat-a-cycle", "-r", "@"]);
         vc_commit(fx, "w", false, "feat: a cycle (opening)", "Why.");
         made.push(chid(&fx.work, "@-"));
@@ -1004,7 +1004,7 @@ mod tests {
     }
 
     /// An older rung's `ocid:` is landed as made, a Land rewriting no
-    /// commit: `vc-x1 trailers update` is the restamp.
+    /// commit: `vc trailers update` is the restamp.
     #[test]
     fn an_older_rungs_links_are_landed_as_made() {
         let fx = Fixture::new("land-older-links");
@@ -1309,7 +1309,7 @@ mod tests {
         );
         let err = land(&mut test_ctx(), &p).expect_err("refused").to_string();
         assert!(
-            err.contains("diverged") && !err.contains("vc-x1 push"),
+            err.contains("diverged") && !err.contains("vc push"),
             "{err}"
         );
         assert_eq!(commit_id(&fx.work, "main"), moved, "main stays");
@@ -1329,7 +1329,7 @@ mod tests {
         assert_eq!(
             install_hint(&fx.work),
             "",
-            "an `[install]` table names nothing, the retired `vc-x1 install` with it"
+            "an `[install]` table names nothing, the retired `vc install` with it"
         );
         fs::create_dir(fx.work.join("xtask")).expect("make xtask/");
         fs::write(fx.work.join("xtask").join("Cargo.toml"), "").expect("write its manifest");
@@ -1388,7 +1388,7 @@ mod tests {
         .expect_err("refused")
         .to_string();
         assert!(err.contains("the closing is conflicted"), "{err}");
-        assert!(err.contains("vc-x1 bookmark move main @-"), "{err}");
+        assert!(err.contains("vc bookmark move main @-"), "{err}");
         assert_eq!(commit_id(&fx.work, "main"), main, "main stays");
         assert_eq!(
             commit_id(&fx.work, "main@origin"),

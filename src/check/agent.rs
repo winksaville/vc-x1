@@ -9,7 +9,7 @@
 //! - Also verifies `main`'s remote refs are tracked.
 //! - Exits non-zero on any finding and fixes nothing (decided
 //!   2026-07-15: no automatic fixing), resolve with
-//!   `vc-x1 squash-push -s a`.
+//!   `vc squash-push -s a`.
 //! - Cheap: two `jj` lookups, no cargo steps, cheap enough for
 //!   routine use (reacquaint, timers, scripts).
 
@@ -29,7 +29,7 @@ const BOT_BOOKMARK: &str = "main";
 /// origin (matches `main@origin`) and its remote refs tracked.
 ///
 /// Read-only. Exits non-zero on a mismatch. Fixes nothing, resolve
-/// with `vc-x1 squash-push -s a`.
+/// with `vc squash-push -s a`.
 #[derive(Args, Debug)]
 pub struct CheckAgentArgs {
     /// Path to the agent repo [default: from repos.agent-dir, else .claude]
@@ -121,19 +121,19 @@ mod tests {
     fn no_args_defaults() {
         // `-R` absent parses to None. The default resolves at
         // params time (workspace config's bot dir, else .claude).
-        let args = parse(&["vc-x1", "check", "agent"]);
+        let args = parse(&["vc", "check", "agent"]);
         assert_eq!(args.repo, None);
     }
 
     #[test]
     fn long_repo_flag() {
-        let args = parse(&["vc-x1", "check", "agent", "--repo", "some/dir"]);
+        let args = parse(&["vc", "check", "agent", "--repo", "some/dir"]);
         assert_eq!(args.repo, Some(PathBuf::from("some/dir")));
     }
 
     #[test]
     fn unknown_opt() {
-        let err = Cli::try_parse_from(["vc-x1", "check", "agent", "--bogus"])
+        let err = Cli::try_parse_from(["vc", "check", "agent", "--bogus"])
             .unwrap_err()
             .to_string();
         assert!(err.contains("--bogus"));

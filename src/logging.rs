@@ -131,10 +131,9 @@ impl Log for CliLogger {
 
 /// Name this invocation was launched under: `argv[0]`'s basename,
 /// falling back to the compiled bin name when argv is empty or
-/// unreadable. Runtime on purpose: the binary's on-disk name is
-/// the manifest's per-line package name, and a copy or rename
-/// afterwards still self-reports the name it actually runs as,
-/// which no compile-time constant can know.
+/// unreadable. Runtime on purpose: a copy of the binary, `vc-dev`
+/// for one, reports the name it runs as, which no compile-time
+/// constant can know.
 pub(crate) fn invoked_name() -> &'static str {
     static NAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     NAME.get_or_init(|| {
@@ -148,7 +147,7 @@ pub(crate) fn invoked_name() -> &'static str {
 }
 
 /// The program, as a message that gives a hint names it, so that a hint
-/// read under `vc-x1-dev` says `vc-x1-dev`: `{VC} push` in a formatted
+/// read under `vc-dev` says `vc-dev`: `{VC} push` in a formatted
 /// string. The code that writes the message decides that it is a hint.
 /// Text that is quoted, a description for one, is printed as it is.
 ///
@@ -359,7 +358,7 @@ mod tests {
     }
 
     /// A hint that is spelled out would name the wrong program under
-    /// `vc-x1-dev`, and nothing else would catch it. So each `vc-x1`
+    /// `vc-dev`, and nothing else would catch it. So each `vc`
     /// command in a message is written with [`VC`].
     ///
     /// Comments, tests, and the help are left out, and so are the files
@@ -417,13 +416,13 @@ mod tests {
     #[test]
     fn a_command_is_never_split() {
         let wrapped = wrap(
-            "error: publish it first: `vc-x1 push -s b -r main` then land",
-            30,
+            "error: publish it first: `vc push -s b -r main` then land",
+            28,
             true,
         );
         assert_eq!(
             wrapped,
-            "error: publish it first:\n  `vc-x1 push -s b -r main`\n  then land"
+            "error: publish it first:\n  `vc push -s b -r main`\n  then land"
         );
         let long = wrap(
             "error: at /a/very/long/path/that/does/not/fit/anywhere ok",
