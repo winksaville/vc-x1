@@ -123,6 +123,13 @@ Todo entry moved into this block.
 `fix-desc` decides from the last `ochid:` line and writes over all of them. Judge and repair each one
 by itself, leave `lost`, `none`, and quoted lines alone, and take the README's warning out.
 
+- One function judges a line, and answers one of three: keep it, write this instead, or not known. The
+  commit is written only when no line is not known.
+- A repaired line used to get `/.claude/`, whatever the agent-repo's directory was. It now gets the
+  bare id, and only when its own form is not a valid one.
+- The error now has the same words as `check desc`, and it has every fault of the commit.
+- An error is now reported past `--max-fixes`, since that limits what is changed.
+
 ##### fix: check desc checks a commit that also names a lost partner
 
 A last line of `lost` or `none` hides a bad link above it, and `--other-repo` with `-s b` checks one of

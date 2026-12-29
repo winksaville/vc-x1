@@ -1,24 +1,30 @@
 //! The `fix-desc` subcommand: scan a revision range and repair
-//! each commit's `ochid:` trailer against the cross-referenced
+//! each commit's `ochid:` trailers against the cross-referenced
 //! repo: fixing wrong prefixes/lengths, adding missing trailers
 //! (`--add-missing`), or substituting a fallback value.
 //!
-//! Dry-run by default; `--no-dry-run` actually rewrites
+//! Each `ochid:` is judged and repaired by itself, [`repair`], so a
+//! commit with several partners keeps every link. A commit with one
+//! that cannot be repaired is an error, and none of its lines change.
+//!
+//! Dry-run by default, and `--no-dry-run` actually rewrites
 //! descriptions via `jj describe --ignore-immutable`.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use clap::Args;
 use jj_lib::object_id::ObjectId;
-use jj_lib::repo::Repo;
+use jj_lib::repo::{ReadonlyRepo, Repo};
+use jj_lib::workspace::Workspace;
 use log::{debug, info};
 
 use crate::common;
 use crate::context::Context;
 use crate::desc_helpers::{
-    DEFAULT_ID_LEN, OchidIssues, TitleMatch, extract_bare_id, extract_ochid_from_desc,
-    find_matching_commit, fix_ochid_in_description, is_url_form, ochid_forms_for, ochid_prefix_for,
-    repo_url_for, resolve_full_change_id, validate_ochid, with_trailer,
+    DEFAULT_ID_LEN, OchidForms, TitleMatch, extract_bare_id, extract_ochids, find_matching_commit,
+    is_url_form, ochid_forms_for, repo_url_for, resolve_full_change_id, validate_ochid,
+    with_ochid_values, with_trailer,
 };
 use crate::subcommand::SubcommandRunner;
 
@@ -64,7 +70,7 @@ pub struct FixDescArgs {
     #[arg(long)]
     pub title: Option<String>,
 
-    /// Fallback ochid value for IDs not found in other repo (e.g. /.claude/lost)
+    /// Fallback ochid value for IDs not found in other repo (e.g. lost)
     #[arg(long)]
     pub fallback: Option<String>,
 
@@ -130,9 +136,74 @@ impl SubcommandRunner for FixDescArgs {
     }
 }
 
+/// What becomes of one `ochid:` value.
+enum Repair {
+    /// It is right, or says that there is no partner to name.
+    Keep,
+    /// It is wrong, and `value` is what it should be.
+    To { value: String, why: String },
+    /// It is wrong, and what it should be is not known.
+    No(String),
+}
+
+/// Judge one `ochid:` value against the other repo, `other`.
+///
+/// - `lost` and `none` are kept, as `check desc` accepts them.
+/// - A URL naming another repo is reported and never rewritten: a renamed
+///   repo would have all its history rewritten by a fix.
+/// - An id that names nothing becomes `--fallback`, when one is given.
+/// - A form that is valid is kept, and one that is not gives way to the
+///   bare id, what a commit gets.
+fn repair(
+    value: &str,
+    forms: &OchidForms,
+    params: &FixDescParams,
+    other: (&Workspace, &Arc<ReadonlyRepo>),
+) -> Result<Repair, Box<dyn std::error::Error>> {
+    let (workspace, repo) = other;
+    let id = extract_bare_id(value);
+    if id == "lost" || id == "none" {
+        return Ok(Repair::Keep);
+    }
+    let issues = validate_ochid(value, forms, params.id_len, workspace, repo);
+    if !issues.any() {
+        return Ok(Repair::Keep);
+    }
+    let why = issues.summary();
+    if issues.wrong_prefix.is_some() && is_url_form(value) {
+        return Ok(Repair::No(why));
+    }
+    let found = match resolve_full_change_id(id, workspace, repo)? {
+        Some(full) => Some(full),
+        // An id with more after it than an id has may name one without it.
+        None => match id.get(..params.id_len) {
+            Some(start) if start != id => resolve_full_change_id(start, workspace, repo)?,
+            _ => None,
+        },
+    };
+    Ok(match (found, &params.fallback) {
+        (Some(full), _) => {
+            let prefix = match issues.wrong_prefix {
+                Some(_) => "",
+                None => &value[..value.len() - id.len()],
+            };
+            let id = &full[..full.len().min(params.id_len)];
+            Repair::To {
+                value: format!("{prefix}{id}"),
+                why,
+            }
+        }
+        (None, Some(fallback)) => Repair::To {
+            value: fallback.clone(),
+            why,
+        },
+        (None, None) => Repair::No(why),
+    })
+}
+
 /// Run the `fix-desc` subcommand: scan the resolved revision range
-/// and repair each commit's ochid trailer against the other repo;
-/// errors if any commit could not be fixed.
+/// and repair each commit's ochid trailers against the other repo,
+/// with an error when a commit could not be fixed.
 ///
 /// `ctx` is unused today (fix-desc reads `.vc-config.toml`, not the
 /// user config, and doesn't touch the `--log` path); it's present
@@ -159,7 +230,6 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
     };
 
     let (other_workspace, other_repo) = common::load_repo(&other_repo_path)?;
-    let other_prefix = ochid_prefix_for(&other_repo_path)?;
     let other_forms = ochid_forms_for(&other_repo_path)?;
 
     let ids = common::revset_ids(&workspace, &repo, &params.revision, params.limit)?;
@@ -193,12 +263,11 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
             first_line
         };
 
-        // Extract current ochid value
-        let current_ochid = common::extract_ochid(&commit);
+        let ochids = extract_ochids(desc);
 
         // The working copy gets its trailers when it is committed, and a
         // cycle's command reads one written before that as a pair made.
-        if current_ochid.is_none() && wc.as_ref() == Some(commit_id) {
+        if ochids.is_empty() && wc.as_ref() == Some(commit_id) {
             skipped += 1;
             info!(
                 "skip {change_short}  {display_title}  (the working copy, its commit adds the \
@@ -207,16 +276,7 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
             continue;
         }
 
-        // Validate current ochid
-        let issues = if let Some(ref ochid_val) = current_ochid {
-            validate_ochid(
-                ochid_val,
-                &other_forms,
-                params.id_len,
-                &other_workspace,
-                &other_repo,
-            )
-        } else if params.add_missing {
+        if ochids.is_empty() && params.add_missing {
             // Stop if we've hit the max-fixes limit
             if let Some(max) = params.max_fixes
                 && fixed >= max
@@ -274,16 +334,44 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
                     continue;
                 }
             }
-        } else {
+        }
+        if ochids.is_empty() {
             // No ochid trailer: nothing to fix
             skipped += 1;
             if !params.no_dry_run {
                 info!("skip {change_short}  {display_title}  (no ochid trailer)");
             }
             continue;
-        };
+        }
 
-        if !issues.any() {
+        // Every `ochid:`, each by itself, and the commit reported once.
+        let mut values = Vec::new();
+        let mut repaired = Vec::new();
+        let mut wrong = Vec::new();
+        let mut unknown = false;
+        for ochid in &ochids {
+            match repair(ochid, &other_forms, params, (&other_workspace, &other_repo))? {
+                Repair::Keep => values.push(ochid.clone()),
+                Repair::To { value, why } => {
+                    wrong.push(why);
+                    repaired.push(value.clone());
+                    values.push(value);
+                }
+                Repair::No(why) => {
+                    wrong.push(why);
+                    unknown = true;
+                }
+            }
+        }
+        let wrong = wrong.join("; ");
+
+        if unknown {
+            errors += 1;
+            info!("err  {change_short}  {display_title}  [{wrong}]");
+            continue;
+        }
+
+        if repaired.is_empty() {
             skipped += 1;
             if !params.no_dry_run {
                 info!("ok   {change_short}  {display_title}");
@@ -302,89 +390,18 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
             continue;
         }
 
-        // A URL naming another repo is reported and never rewritten: a
-        // renamed repo would have all its history rewritten by a fix.
-        if issues.wrong_prefix.is_some() && current_ochid.as_deref().is_some_and(is_url_form) {
-            errors += 1;
-            info!(
-                "err  {change_short}  {display_title}  ({})",
-                issues.summary()
-            );
-            continue;
-        }
-
-        // Resolve the full change ID from the other repo when length is wrong
-        let resolved_id = if issues.wrong_length.is_some() {
-            let ochid_val = current_ochid.as_deref().unwrap_or(""); // OK: obvious
-            let bare_id = extract_bare_id(ochid_val);
-            resolve_full_change_id(bare_id, &other_workspace, &other_repo)?
-        } else {
-            None
-        };
-
-        // Build the fixed description
-        let mut new_desc = fix_ochid_in_description(
-            desc,
-            &other_prefix,
-            params.id_len,
-            params.title.as_deref(),
-            resolved_id.as_deref(),
-        );
-
-        // Re-extract the fixed ochid value for post-validation
-        let mut fixed_ochid = extract_ochid_from_desc(&new_desc);
-
-        let post_issues = if let Some(ref v) = fixed_ochid {
-            validate_ochid(
-                v,
-                &other_forms,
-                params.id_len,
-                &other_workspace,
-                &other_repo,
-            )
-        } else {
-            OchidIssues {
-                wrong_prefix: None,
-                wrong_length: None,
-                not_found: true,
-                bare_id: String::new(),
-            }
-        };
-
-        if post_issues.not_found {
-            if let Some(ref fallback) = params.fallback {
-                // Replace the ochid line with the fallback value
-                let mut fb_lines: Vec<String> = new_desc.lines().map(|l| l.to_string()).collect();
-                for line in &mut fb_lines {
-                    if line.trim().starts_with("ochid:") {
-                        *line = format!("ochid: {fallback}");
-                    }
-                }
-                let fb_desc = if new_desc.ends_with('\n') {
-                    format!("{}\n", fb_lines.join("\n"))
-                } else {
-                    fb_lines.join("\n")
-                };
-                new_desc = fb_desc;
-                fixed_ochid = Some(fallback.clone());
-            } else {
-                errors += 1;
-                info!(
-                    "err  {change_short}  {display_title}  (ID not found, ochid: {})",
-                    // OK: "?" placeholder when ochid unresolved
-                    fixed_ochid.as_deref().unwrap_or("?")
-                );
-                continue;
-            }
+        let mut new_desc = with_ochid_values(desc, &values);
+        if let Some(title) = &params.title {
+            new_desc = match new_desc.split_once('\n') {
+                Some((_, rest)) => format!("{title}\n{rest}"),
+                None => title.clone(),
+            };
         }
 
         if !params.no_dry_run {
-            info!(
-                "fix  {change_short}  {display_title}  [{}]",
-                issues.summary()
-            );
-            if let Some(ref v) = fixed_ochid {
-                info!("     -> ochid: {v}");
+            info!("fix  {change_short}  {display_title}  [{wrong}]");
+            for value in &repaired {
+                info!("     -> ochid: {value}");
             }
         } else {
             jj_describe(commit_id, &new_desc, &params.repo, change_short)?;
@@ -513,5 +530,103 @@ mod tests {
             format!("feat: x\n\norepo: {agent}\nochid: {}", chid(&fx.bot, "@")),
             "what a commit gets"
         );
+    }
+
+    /// Run fix-desc, writing, over the work commit `@` described with
+    /// `trailers` below a title, and return the result and what the commit
+    /// has below its title then.
+    fn repaired(fx: &Fixture, trailers: &str, fallback: Option<&str>) -> (bool, String) {
+        jj_ok(
+            &fx.work,
+            &["describe", "-m", &format!("feat: x\n\n{trailers}\n")],
+        );
+        let ctx = Context::load().expect("load user config");
+        let params = FixDescParams {
+            revision: "@".to_string(),
+            limit: None,
+            max_fixes: None,
+            repo: fx.work.clone(),
+            other_repo: None,
+            id_len: DEFAULT_ID_LEN,
+            title: None,
+            fallback: fallback.map(str::to_string),
+            no_dry_run: true,
+            add_missing: false,
+        };
+        let ok = fix_desc(&ctx, &params).is_ok();
+        let desc = description(&fx.work, "@");
+        let (_, below) = desc.trim_end().split_once("\n\n").expect("a body");
+        (ok, below.to_string())
+    }
+
+    /// Two agent commits' change ids, each a partner to name.
+    fn partners(fx: &Fixture) -> (String, String) {
+        jj_ok(&fx.bot, &["new"]);
+        (chid(&fx.bot, "@-"), chid(&fx.bot, "@"))
+    }
+
+    /// Each short id becomes its own partner's, and a right one above it
+    /// stays, so a repair loses no link.
+    #[test]
+    fn each_ochid_is_repaired_as_its_own() {
+        let fx = Fixture::new("fdesc-each");
+        let (a, b) = partners(&fx);
+        let both = format!("ochid: {a}\nochid: {b}");
+        for trailers in [
+            format!("ochid: {}\nochid: {}", &a[..8], &b[..8]),
+            format!("ochid: {a}\nochid: {}", &b[..8]),
+            format!("ochid: /wrong/{a}\nochid: {b}"),
+            format!("ochid: {a}zzzz\nochid: {b}"),
+            both.clone(),
+        ] {
+            assert_eq!(repaired(&fx, &trailers, None), (true, both.clone()));
+        }
+        let old = format!("ochid: /.claude/{a}\nochid: /.claude/{}", &b[..8]);
+        let want = format!("ochid: /.claude/{a}\nochid: /.claude/{b}");
+        assert_eq!(repaired(&fx, &old, None), (true, want), "a valid form");
+    }
+
+    /// One that names nothing is an error wherever it is, and then the
+    /// commit is left whole, a repairable line too. A fallback replaces it
+    /// alone.
+    #[test]
+    fn an_ochid_that_names_nothing_is_an_error_or_the_fallback() {
+        let fx = Fixture::new("fdesc-nothing");
+        let (a, b) = partners(&fx);
+        let short = &b[..8];
+        for trailers in [
+            format!("ochid: zzzzzzzzzzzk\nochid: {b}"),
+            format!("ochid: {a}\nochid: zzzzzzzzzzzk"),
+            format!("ochid: zzzzzzzzzzzk\nochid: {short}"),
+        ] {
+            assert_eq!(repaired(&fx, &trailers, None), (false, trailers.clone()));
+        }
+        assert_eq!(
+            repaired(
+                &fx,
+                &format!("ochid: {a}\nochid: zzzzzzzzzzzk"),
+                Some("lost")
+            ),
+            (true, format!("ochid: {a}\nochid: lost"))
+        );
+    }
+
+    /// `lost`, `none`, and an indented `ochid:`, which is no trailer, are
+    /// left as they are, beside a line that is repaired too.
+    #[test]
+    fn a_marker_and_a_quoted_ochid_are_left() {
+        let fx = Fixture::new("fdesc-left");
+        let (a, b) = partners(&fx);
+        for kept in ["ochid: lost", "ochid: none", "ochid: /.claude/lost"] {
+            assert_eq!(repaired(&fx, kept, None), (true, kept.to_string()));
+            assert_eq!(repaired(&fx, kept, Some("x")), (true, kept.to_string()));
+        }
+        let body = |id: &str| {
+            format!(
+                "Quoted:\n\n    ochid: {}\n\nochid: lost\nochid: {id}",
+                &a[..8]
+            )
+        };
+        assert_eq!(repaired(&fx, &body(&b[..8]), None), (true, body(&b)));
     }
 }

@@ -361,13 +361,14 @@ pub(crate) enum Commands {
         Default is dry-run; use --no-dry-run to write changes.\n\n\
         Output columns: STATUS  CHID  TITLE  [DETAILS]\n\n\
         Status labels:\n  \
-          ok    : ochid trailer is valid (no change)\n  \
-          fix   : ochid has issues, shows proposed fix (dry-run)\n  \
-          fixed : ochid was rewritten (--no-dry-run)\n  \
+          ok    : every ochid trailer is valid (no change)\n  \
+          fix   : an ochid has issues, shows proposed fix (dry-run)\n  \
+          fixed : each wrong ochid was rewritten (--no-dry-run)\n  \
           add   : missing ochid, match found, shows proposed addition (dry-run)\n  \
           added : missing ochid was added (--no-dry-run)\n  \
           skip  : skipped (no ochid, no match or several, or max-fixes reached)\n  \
-          err   : ID not found and no --fallback provided\n\n\
+          err   : an ID not found and no --fallback provided, or a URL that\n          \
+                  names another repo. Nothing in the commit is changed\n\n\
         Exits non-zero when a commit is `err`.")]
     FixDesc(fix_desc::FixDescArgs),
 

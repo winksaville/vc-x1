@@ -1667,8 +1667,11 @@ vc desc -r '::@' -n 3           # the newest three
 Fix commit descriptions against the other repo. Default is dry-run, so use `--no-dry-run` to write
 changes. The other repo is the workspace's other side by default.
 
-On a commit with several `ochid:` lines, do not use it. It checks the last one alone, and a repair
-rewrites every one of them to the same id.
+Each `ochid:` line of a commit is checked and repaired by itself:
+
+- A line that is right stays as it is, and so does `lost` or `none`.
+- When one line cannot be repaired, the commit is an `err`, and none of its lines change.
+- `--fallback` replaces only a line whose ID is not found.
 
 ```
 # Dry-run: show what would be fixed
@@ -1684,7 +1687,7 @@ vc fix-desc -r '::@' --add-missing
 vc fix-desc -r '::@' --no-dry-run -m 3
 
 # Use a fallback for IDs not found in other repo
-vc fix-desc -r '::@' --fallback /.claude/lost
+vc fix-desc -r '::@' --fallback lost
 ```
 
 `-r` is a jj revset and `-n` the most commits scanned, as on `list`
