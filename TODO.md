@@ -145,8 +145,19 @@ was approved and committed.
 
 ##### feat: a set's version and the vc it needs are in one file
 
-`src/agent_files.rs` reads `agent-data/agent-files.toml`, `src/min_version.rs` compares, and the set
-takes the file, with the rules and the docs that name the old one.
+The set's version was the name of an empty file, and the lowest `vc` it needs a sentence that an
+agent compared by hand.
+
+* `agent-data/agent-files.toml` holds both, and `src/agent_files.rs` reads it.
+  - The banner, `vc version`, `agent-files version`, and the label of `agent-files size` have the
+    version from it.
+  - An older set's empty file is read when there is no `agent-files.toml`, and needs no `vc`.
+* A `vc` older than `min-vc-version` warns on every command, and so does a file that does not read.
+  Neither stops anything.
+  - `src/min_version.rs` compares for the set as it does for a config.
+* `AGENTS.md > Acquaint` points at the file and holds no number, so a set that needs a later `vc`
+  changes one line. `versioning.md` says when the minimum goes up, and `rationale.md` why the name
+  was replaced.
 
 ##### feat: check takes --external
 

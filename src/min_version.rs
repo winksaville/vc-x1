@@ -1,5 +1,7 @@
 //! The lowest `vc` that reads a config, which the config names, and the
 //! refusal of a config that needs a later `vc` than this one.
+//! [`is_at_least`] compares for a set of agent-files too, which only warns
+//! ([`crate::agent_files::warning`]).
 //!
 //! - The key is [`KEY`]. It never changes its name, its place, or its
 //!   meaning, since it is read before the rest of the file is trusted.
@@ -34,6 +36,17 @@ fn numbers(s: &str) -> Option<[u64; 3]> {
     parts.next().is_none().then_some(three)
 }
 
+/// Whether the `vc` whose version is `running` is `needs` or later, `None`
+/// when `needs` is not a version.
+///
+/// A suffix of `running` is ignored, so the dev builds of a cycle,
+/// `0.91.0-3`, count as the version that the cycle makes.
+pub fn is_at_least(running: &str, needs: &str) -> Option<bool> {
+    let wanted = numbers(needs)?;
+    let release = running.split(['-', '+']).next().and_then(numbers);
+    Some(release.is_some_and(|have| have >= wanted))
+}
+
 /// Refuses the config `map`, read from `path`, when it needs a later
 /// `vc` than this one, or when its [`KEY`] is not a version.
 pub fn check(path: &Path, map: &HashMap<String, String>) -> Result<(), String> {
@@ -57,22 +70,18 @@ pub fn check_repo(dir: &Path) -> Result<(), String> {
 }
 
 /// [`check`], for the `vc` whose version is `running`.
-///
-/// A suffix of `running` is ignored, so the dev builds of a cycle,
-/// `0.91.0-3`, read the format that the cycle makes.
 fn check_for(running: &str, path: &Path, map: &HashMap<String, String>) -> Result<(), String> {
     let Some(needs) = map.get(KEY) else {
         return Ok(());
     };
     let file = path.display();
-    let Some(wanted) = numbers(needs) else {
+    let Some(enough) = is_at_least(running, needs) else {
         return Err(format!(
             "{file}: {KEY} is {needs:?}, which is not a version: give three numbers, such as \
              {FORMAT:?}"
         ));
     };
-    let release = running.split(['-', '+']).next().and_then(numbers);
-    if release.is_some_and(|have| have >= wanted) {
+    if enough {
         return Ok(());
     }
     Err(format!(

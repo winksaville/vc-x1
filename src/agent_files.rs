@@ -1,14 +1,20 @@
 //! The set version: the agent-files' own version, read from the
 //! workspace the command runs in.
 //!
-//! The set's version-of-record is an empty file,
-//! `agent-data/agent-files-vX.Y.Z{-suffix}`, whose name is the
-//! version (versioning.md's The set's version). It is the workspace's
+//! The set's version-of-record is `agent-data/agent-files.toml`
+//! ([`VERSION_FILE`]), which holds the version and the lowest `vc` that the
+//! set needs (versioning.md's The set's version). It is the workspace's
 //! set that is reported, never the set this binary's own repo carried
 //! when it was built.
 //!
-//! - `versions(root)`: the `v...` names under `<root>/agent-data`,
-//!   sorted, empty when the directory or the file is missing.
+//! - A set from before `v0.3.5` has an empty file in its place,
+//!   `agent-data/agent-files-vX.Y.Z{-suffix}`, whose name is the version.
+//!   It is read when there is no `agent-files.toml`, and needs no `vc`.
+//! - `versions(root)`: the version, or the `v...` names of the older form,
+//!   sorted, empty when there is neither.
+//! - `warning(root)`: what a run warns of, a `vc` older than the set needs,
+//!   or a file that does not read. It stops nothing: the commands that an
+//!   older `vc` lacks are refused by clap, and the rest do no harm.
 //! - `banner_suffix(root)`: ` (agent-files v0.1.0)` for the run
 //!   banner, empty when there is nothing to say.
 //! - `report_line(root)`: the `agent-files ...` line of `vc
@@ -35,14 +41,96 @@ pub mod copy;
 pub mod diff;
 pub mod size;
 
-/// The file-name prefix every set version file carries.
+/// The file that holds the set's version and the lowest `vc` it needs,
+/// under the work root.
+pub const VERSION_FILE: &str = "agent-data/agent-files.toml";
+
+/// The file-name prefix of the older form, an empty file named for the
+/// version.
 const PREFIX: &str = "agent-files-";
 
-/// The set versions recorded under `<work_root>/agent-data`, sorted.
+/// What a [`VERSION_FILE`] says.
+#[derive(Debug, PartialEq, Eq)]
+struct SetVersion {
+    version: String,
+    /// The lowest `vc` that has the commands the set names.
+    needs: Option<String>,
+}
+
+/// Read the text of a [`VERSION_FILE`], an error saying what is wrong
+/// with it. A key it does not know is a later `vc`'s, and is left alone.
+fn parse(text: &str) -> Result<SetVersion, String> {
+    let doc: toml_edit::DocumentMut = text
+        .parse()
+        .map_err(|e: toml_edit::TomlError| e.message().to_string())?;
+    let get = |key: &str| match doc.get(key) {
+        None => Ok(None),
+        Some(item) => match item.as_str() {
+            Some(value) => Ok(Some(value.to_string())),
+            None => Err(format!("`{key}` is not a string")),
+        },
+    };
+    let version = get("version")?.ok_or("it has no `version`")?;
+    if !version.starts_with('v') {
+        return Err(format!(
+            "`version` is {version:?}, and a set's version starts with a `v`"
+        ));
+    }
+    Ok(SetVersion {
+        version,
+        needs: get("min-vc-version")?,
+    })
+}
+
+/// The [`VERSION_FILE`] under `work_root`, `None` when there is none.
+fn version_file(work_root: &Path) -> Option<Result<SetVersion, String>> {
+    match std::fs::read_to_string(work_root.join(VERSION_FILE)) {
+        Ok(text) => Some(parse(&text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => Some(Err(e.to_string())),
+    }
+}
+
+/// What a run in the workspace at `work_root` warns of: that this `vc` is
+/// older than its set needs, or that the set's [`VERSION_FILE`] does not
+/// read. `None` when neither is so.
+pub fn warning(work_root: Option<&Path>) -> Option<String> {
+    warning_for(env!("CARGO_PKG_VERSION"), work_root?)
+}
+
+/// [`warning`], for the `vc` whose version is `running`.
+fn warning_for(running: &str, work_root: &Path) -> Option<String> {
+    let file = work_root.join(VERSION_FILE);
+    let set = match version_file(work_root)? {
+        Ok(set) => set,
+        Err(why) => return Some(format!("{}: {why}", file.display())),
+    };
+    let needs = set.needs?;
+    match crate::min_version::is_at_least(running, &needs) {
+        Some(true) => None,
+        Some(false) => Some(format!(
+            "the agent-files here, {}, need vc {needs} or later, and this is vc {running}: \
+             install vc {needs} or later",
+            set.version
+        )),
+        None => Some(format!(
+            "{}: `min-vc-version` is {needs:?}, which is not a version of three numbers",
+            file.display()
+        )),
+    }
+}
+
+/// The set versions recorded under `<work_root>/agent-data`: the one in
+/// the [`VERSION_FILE`], or the names of the older form, sorted.
 ///
-/// One entry is the normal state. Several means a bump left both
-/// names behind, which the listing shows rather than hides.
+/// One entry is the normal state. Several, of the older form, means a
+/// bump left both names behind, which the listing shows rather than hides.
 pub fn versions(work_root: &Path) -> Vec<String> {
+    match version_file(work_root) {
+        Some(Ok(set)) => return vec![set.version],
+        Some(Err(_)) => return Vec::new(),
+        None => {}
+    }
     let Ok(entries) = std::fs::read_dir(work_root.join("agent-data")) else {
         return Vec::new();
     };
@@ -73,7 +161,10 @@ pub fn report_line(work_root: Option<&Path>) -> String {
         Some(root) => {
             let vs = versions(root);
             if vs.is_empty() {
-                format!("agent-files none: no agent-data/{PREFIX}v* file")
+                match version_file(root) {
+                    Some(Err(why)) => format!("agent-files none: {VERSION_FILE}: {why}"),
+                    _ => format!("agent-files none: no {VERSION_FILE}"),
+                }
             } else {
                 format!("agent-files {}", vs.join(", "))
             }
@@ -178,11 +269,15 @@ pub struct AgentFilesArgs {
 pub enum AgentFilesCommand {
     /// Print the workspace's set version, bare, one per line
     #[command(
-        long_about = "Print the workspace's agent-files set version, the name of\n\
-        its agent-data/agent-files-vX.Y.Z file with the prefix\n\
-        removed, one per line when a bump left several. Fails with a\n\
-        message when there is none: outside a vc-x1 workspace, or in\n\
-        one without the file."
+        long_about = "Print the workspace's agent-files set version, the `version`\n\
+        in its agent-data/agent-files.toml. Fails with a message when\n\
+        there is none: outside a vc-x1 workspace, or in one without the\n\
+        file.\n\n\
+        The file's `min-vc-version` is the lowest vc that the set needs,\n\
+        and every command of an older one warns. A set from before\n\
+        v0.3.5 has an empty file named for its version,\n\
+        agent-data/agent-files-vX.Y.Z, which is read when the other is\n\
+        not there."
     )]
     Version,
 
@@ -214,7 +309,7 @@ pub enum AgentFilesCommand {
     #[command(
         long_about = "Count the set's markdown, AGENTS.md and agent-data/*.md, one\n\
         line per file and a total. custom.md is one workspace's, not\n\
-        the set's, so it is not counted, and the version marker is not\n\
+        the set's, so it is not counted, and the version file is not\n\
         markdown, so it takes no row. agent-data/rationale.md is\n\
         counted, its number shown in angle brackets and left out of the\n\
         total, being the rules' why rather than a rule.\n\n\
@@ -296,6 +391,72 @@ mod tests {
         assert_eq!(report_line(Some(&root)), "agent-files v0.1.0-1, v0.1.0-2");
     }
 
+    /// A root whose [`VERSION_FILE`] is `text`.
+    fn root_of(tag: &str, text: &str) -> std::path::PathBuf {
+        let root = root_with(tag, &["agent-files-v0.1.0"]);
+        std::fs::write(root.join(VERSION_FILE), text).expect("write the file");
+        root
+    }
+
+    /// The version in the file is reported everywhere, over an older file's
+    /// name beside it.
+    #[test]
+    fn the_file_holds_the_version() {
+        let root = root_of(
+            "toml",
+            "version = \"v0.3.5-4\"\nmin-vc-version = \"0.87.26\"\n",
+        );
+        assert_eq!(versions(&root), ["v0.3.5-4"]);
+        assert_eq!(banner_suffix(Some(&root)), " (agent-files v0.3.5-4)");
+        assert_eq!(report_line(Some(&root)), "agent-files v0.3.5-4");
+    }
+
+    /// A `vc` older than the set needs is warned of, with both versions, and
+    /// one that is the version, a later one, or a dev build of it is not. A
+    /// set that names no minimum, one of the older form among them, needs
+    /// none.
+    #[test]
+    fn an_older_vc_is_warned_of() {
+        let root = root_of(
+            "needs",
+            "version = \"v0.3.5\"\nmin-vc-version = \"0.87.26\"\n",
+        );
+        for running in ["0.87.26", "0.87.26-2", "0.88.0", "1.0.0"] {
+            assert_eq!(warning_for(running, &root), None, "{running}");
+        }
+        let said = warning_for("0.87.25", &root).expect("older");
+        for part in ["v0.3.5", "need vc 0.87.26 or later", "this is vc 0.87.25"] {
+            assert!(said.contains(part), "{part}: {said}");
+        }
+        let none = root_of("needs-none", "version = \"v0.3.5\"\nother = 1\n");
+        assert_eq!(warning_for("0.1.0", &none), None);
+        let older = root_with("needs-older", &["agent-files-v0.3.3"]);
+        assert_eq!(warning_for("0.1.0", &older), None);
+        assert_eq!(warning(None), None);
+    }
+
+    /// A file that does not read is warned of by its name, and has no
+    /// version, the older file beside it not answering for it.
+    #[test]
+    fn a_file_that_does_not_read_is_warned_of() {
+        for (tag, text, why) in [
+            ("bad-toml", "version = ", "agent-files.toml: "),
+            ("bad-none", "", "no `version`"),
+            ("bad-kind", "version = 3", "not a string"),
+            ("bad-v", "version = \"0.3.5\"", "starts with a `v`"),
+        ] {
+            let root = root_of(tag, text);
+            let said = warning_for("9.9.9", &root).expect(tag);
+            assert!(said.contains(VERSION_FILE) && said.contains(why), "{said}");
+            assert_eq!(versions(&root), Vec::<String>::new(), "{tag}");
+            assert!(report_line(Some(&root)).contains("none"), "{tag}");
+        }
+        let root = root_of("bad-min", "version = \"v1.0.0\"\nmin-vc-version = \"new\"");
+        let said = warning_for("9.9.9", &root).expect("no version");
+        assert!(said.contains("\"new\", which is not a version"), "{said}");
+        assert_eq!(versions(&root), ["v1.0.0"]);
+    }
+
     /// No workspace, or a workspace without the file: the banner says
     /// nothing and the report line says why.
     #[test]
@@ -309,7 +470,7 @@ mod tests {
         assert_eq!(banner_suffix(Some(&root)), "");
         assert_eq!(
             report_line(Some(&root)),
-            "agent-files none: no agent-data/agent-files-v* file"
+            "agent-files none: no agent-data/agent-files.toml"
         );
         let bare = root_with("no-dir", &[]);
         std::fs::remove_dir_all(bare.join("agent-data")).expect("rm agent-data");

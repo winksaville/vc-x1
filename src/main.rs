@@ -859,6 +859,12 @@ fn run() -> ExitCode {
         return ExitCode::FAILURE;
     };
 
+    // Every command, whether it reads or writes: a list of those that
+    // write would go stale unseen, as the version gate below says.
+    if let Some(warning) = agent_files::warning(common::find_workspace_root().as_deref()) {
+        log::warn!("{warning}");
+    }
+
     // Answered before `Context::load`, which needs a workspace:
     // the versions that describe a run are exactly what you want
     // when the workspace is what's broken.

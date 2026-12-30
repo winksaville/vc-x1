@@ -17,9 +17,9 @@ cycle's ladder and the files worth knowing ([zTOC format](agent-data/notes.md#zt
 require a [CONTRIBUTING.md](CONTRIBUTING.md) too, the project's tasks and what its agents read,
 under the headings `## Tasks` and `## Agents` ([CONTRIBUTING.md](#contributingmd)).
 
-Agent-files version: the set's own version, `vX.Y.Z`, the name of an empty
-`agent-data/agent-files-vX.Y.Z` file, bumped by `agent-files` proposal cycles and copied by
-adoptions ([Agent-files version](agent-data/versioning.md#agent-files-version)).
+Agent-files version: the set's own version, `vX.Y.Z`, the `version` in
+[agent-files.toml](agent-data/agent-files.toml), bumped by `agent-files` proposal cycles and copied
+by adoptions ([Agent-files version](agent-data/versioning.md#agent-files-version)).
 
 Set: the agent-files as an adopter carries them, the copy a new repo starts from, by `vc init
 --from <adopter>`, which copies what the adopter's `file-set.toml` lists. `scripts/vc-dr-apply.sh`
@@ -186,9 +186,10 @@ in this order ([why](agent-data/rationale.md#acquaint)):
    ([custom.md](#custommd), [CONTRIBUTING.md](#contributingmd)).
 2. Tools: `vc -V` and `vc-dev -V`, both reported, and a dev build newer than the plain one
    is the one the session runs, strongly recommended and the user's to decline
-   ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). This set needs `vc`
-   0.87.25 or later, `vc-x1` before 0.87.22, and an older one is reported for the user to update
-   ([why](agent-data/rationale.md#acquaint)).
+   ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). The lowest `vc`
+   that this set needs is `min-vc-version` in [agent-files.toml](agent-data/agent-files.toml). An
+   older one warns on every command, which is reported for the user to update, and `vc-x1`, its name
+   before 0.87.22, says nothing ([why](agent-data/rationale.md#acquaint)).
 3. Repo check: look at each repo of the workspace for the four findings below, and report what is
    found before anything else. Nothing is opened, pushed, rebased, committed, or discarded until
    the user says how to proceed.

@@ -701,9 +701,9 @@ install the jj it names, as above.
 
 Each dual-repo project carries its own copy of the agent-files, and a Rust one its own `xtask/`.
 [Update vc-x1](#updating) first, since a newer set may need a newer vc-x1, the lowest it works with
-defined in `AGENTS.md > Acquaint`, Tools step. Then run the steps below in each project, starting
-from a clean working copy. `vX.Y.Z` is the set's version, which
-`ls ~/src/vc-x1/agent-data/agent-files-v*` shows:
+being `min-vc-version` in `agent-data/agent-files.toml`. Then run the steps below in each project,
+starting from a clean working copy. `vX.Y.Z` is the set's version, the `version` that
+`cat ~/src/vc-x1/agent-data/agent-files.toml` shows:
 
 ```bash
 cd ~/src/myproject
@@ -765,9 +765,24 @@ and one whose manifest does not parse is an error. Each says which list it read.
 
 #### agent-files version
 
-`agent-files version` prints the set version, the name of the `agent-data/agent-files-vX.Y.Z`
-file with its prefix removed, bare, one per line when a bump left several, and fails outside a
-workspace or in one without the file.
+`agent-files version` prints the set version, the `version` in `agent-data/agent-files.toml`, bare,
+and fails outside a workspace or in one without the file. The file has two lines:
+
+```toml
+version = "v0.3.5"
+min-vc-version = "0.87.26"
+```
+
+`min-vc-version` is the lowest `vc` that the set needs. An older one warns on every command, and
+does what it was asked:
+
+```
+warn: the agent-files here, v0.3.5, need vc 0.87.26 or later, and this is vc 0.87.25: install vc 0.87.26 or later
+```
+
+A set from before `v0.3.5` has an empty file named for its version in its place,
+`agent-data/agent-files-vX.Y.Z`. It is read as before, one version per line when a bump left
+several, and needs no `vc`.
 
 #### agent-files diff
 
