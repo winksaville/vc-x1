@@ -107,11 +107,6 @@ record, so
 [Versions live in the version-of-record only](prose.md#versions-live-in-the-version-of-record-only)
 does not bar it.
 
-The hooks check (wink, 2026-10-27) comes before the repo check because its guard is on the
-commands the repo check runs. A machine that lacks the hooks, a second one or a fresh clone, is
-found the first time a session starts there, and the install is the user's because it writes their
-settings, which every session on the machine reads.
-
 The tools check (wink, 2026-11-09) comes before the repo check because the repo check runs the
 tools, and a session that learns at its first commit which build it should have run has already
 stamped that commit ([Tools the session runs](#tools-the-session-runs)).
@@ -670,14 +665,11 @@ otherwise allow (wink, 2026-08-05). One form, bare and last, since the Bash tool
 exit itself, so a printed status is never needed, and one form is easier to keep than three
 (wink, 2026-10-27).
 
-**Hooks guard the exit-status rule** (wink, 2026-10-27): the rule held on paper and was broken
-through a whole session by a trailing `; echo rc=${PIPESTATUS[0]}`, because nothing failed when it
-slipped and the user caught it by reading. `bash-guard.sh` makes the slip fail, with two text
-matches, each a deny whose reason is the rule's form. Joins are left to the rule, since the
-agent's commands carry heredocs and quoted programs whose `;` only a shell parser tells apart, and
-a guard that stops legitimate scripts gets removed. Matching hooks run in parallel and `deny` wins
-over `bash-allow.sh`'s `allow` (https://code.claude.com/docs/en/hooks, PreToolUse decision
-control). The hooks are in the set so they travel with the rules they serve.
+**No hook guards the exit-status rule in the set** (wink, 2026-12-29). From v0.3.0 to v0.3.5's first
+drafts the set carried one, which denied a command that masks its status, beside two others that
+were one person's machine setup. They ran fully on Linux alone, and each session checked for them.
+What a machine's owner wants to enforce is in that owner's Claude Code settings. The rule was broken
+often while an agent could read it, so one who wants a guard has a reason to.
 
 **Long output keeps a file and shows a tail** (wink + agent, 2026-11-11): a validation printed
 every compile line and 869 test lines, the Bash tool returned its first part, and the agent, not

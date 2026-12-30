@@ -261,7 +261,6 @@ and project name of `my-project`:
 vc init https://github.com/git-hub-user/my-project --from ~/src/vc-x1 --dry-run
 vc init https://github.com/git-hub-user/my-project --from ~/src/vc-x1
 cd my-project
-bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
 ```
 
 Both repos are created public, the agent-repo with its conversations too. `--private` makes both
@@ -274,7 +273,6 @@ such as `my-project`, will be the remote and local name:
 vc init ./my-project --from ~/src/vc-x1 --dry-run
 vc init ./my-project --from ~/src/vc-x1
 cd my-project
-bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
 ```
 
 It is also possible to have the remotes local, bare repos on this machine, which is useful for
@@ -282,7 +280,6 @@ testing and for a project with no host yet. Use the option `--local-remotes [DIR
 ```bash
 vc init ./demo --from ~/src/vc-x1 --local-remotes ./remotes
 cd demo
-bash agent-data/hooks.sh install                        # the Claude Code hooks, once a machine
 ```
 
 A bare `--local-remotes` takes its directory from vc-x1's user config,

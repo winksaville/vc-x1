@@ -83,24 +83,27 @@ since its note is prose.
 | 2026-12-25 | feat: rung stop can set the edits aside | 9 | 2439 | still `v0.3.4`, changed locally: a rung's edits set aside by `rung stop --aside`, in Recipes and Unplanned work of AGENTS.md and in jj.md; the why in `rationale.md`, out of the total |
 | 2026-12-25 | chore(agent-files): propose v0.3.4 | 9 | 2439 | the bare `v0.3.4`: the oldest `vc-x1` the set needs is 0.87.19, reworded in place in AGENTS.md, so no line moves |
 | 2026-12-28 | feat: the command is named vc | 9 | 2442 | the draft `v0.3.5-0`: the commands are `vc`, and the set needs 0.87.22, each reworded in place, and 3 lines in code.md for when a config's lowest `vc` goes up; the why 5 lines in `rationale.md`, out of the total |
+| 2026-12-29 | fix: every ochid trailer is read and repaired | 9 | 2442 | the draft `v0.3.5-1`: `desc fix` for `fix-desc`, and the set needs 0.87.23, each reworded in place, so no line moves |
+| 2026-12-29 | chore(agent-files): the set carries no hooks | 9 | 2434 | the draft `v0.3.5-2`: Acquaint's Hooks step and the Hooks practice go, 8 lines in AGENTS.md; the why 8 lines less in `rationale.md`, out of the total |
 
-Per file for the three most recent rows, newest on the left, the window sliding at each close-out
-so the earlier history is in the commits. A column is labeled by the set version it carries, the
+Per file for three versions of the set, newest on the left, the window sliding at each new version
+so the earlier history is in the commits. A draft takes the column of the draft before it, so beside
+the newest are the last two that were finished. A column is labeled by the set version it carries, the
 landings before the set was versioned relative to the first version (`- v0.1.0` one before it,
 `-- v0.1.0` two before), and a landed local change updates the newest column in place and has
 its own row above. A cell in angle brackets, `<543>`, is a file the total leaves out, shown so a
 reader sees what it costs, and an empty cell is a file that was not in the set that landing.
 
-| File | v0.3.5-1 | v0.3.5-0 | v0.3.4 |
+| File | v0.3.5-2 | v0.3.4 | v0.3.3 |
 |---|---:|---:|---:|
-| AGENTS.md | 749 | 749 | 749 |
-| agent-data/code.md | 154 | 154 | 151 |
+| AGENTS.md | 741 | 749 | 701 |
+| agent-data/code.md | 154 | 151 | 107 |
 | agent-data/commit-model.md | 64 | 64 | 64 |
 | agent-data/cycle-model.md | 146 | 146 | 146 |
-| agent-data/jj.md | 399 | 399 | 399 |
-| agent-data/notes.md | 195 | 195 | 195 |
-| agent-data/prose.md | 484 | 484 | 484 |
-| agent-data/rationale.md | <1118> | <1118> | <1113> |
+| agent-data/jj.md | 399 | 399 | 368 |
+| agent-data/notes.md | 195 | 195 | 194 |
+| agent-data/prose.md | 484 | 484 | 415 |
+| agent-data/rationale.md | <1110> | <1113> | <1015> |
 | agent-data/session-lock.md | 43 | 43 | 43 |
 | agent-data/versioning.md | 208 | 208 | 208 |
-| total | 2442 | 2442 | 2439 |
+| total | 2434 | 2439 | 2246 |

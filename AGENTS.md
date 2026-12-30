@@ -144,8 +144,8 @@ silently.
   explicit waiver, and a draft push stops nothing ([At rest](#at-rest)).
 - One command per invocation: no bundled steps, except a genuine pipeline or a tight pair
   ([Working practices](#working-practices)).
-- Exit status: the command under test runs bare and last, `set -o pipefail` first when piped, and
-  `bash-guard.sh` denies the masks it can see ([Working practices](#working-practices)).
+- Exit status: the command under test runs bare and last, `set -o pipefail` first when piped
+  ([Working practices](#working-practices)).
 - Long output: a command known to print more than the Bash tool returns keeps its output in a file
   and shows its tail, and a pass is its exit status ([Working practices](#working-practices)).
 - Progress: a script of several steps prints a numbered line before each, on the screen and in
@@ -184,14 +184,12 @@ in this order ([why](agent-data/rationale.md#acquaint)):
 1. custom.md and CONTRIBUTING.md: when there is a `custom.md`, read it, then
    [CONTRIBUTING.md > ## Agents](CONTRIBUTING.md#agents), and do what they ask for at acquaint
    ([custom.md](#custommd), [CONTRIBUTING.md](#contributingmd)).
-2. Hooks: `bash agent-data/hooks.sh check`, and what it finds missing, different, or
-   unregistered is reported for the user to install ([Working practices](#working-practices)).
-3. Tools: `vc -V` and `vc-dev -V`, both reported, and a dev build newer than the plain one
+2. Tools: `vc -V` and `vc-dev -V`, both reported, and a dev build newer than the plain one
    is the one the session runs, strongly recommended and the user's to decline
    ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). This set needs `vc`
    0.87.23 or later, `vc-x1` before 0.87.22, and an older one is reported for the user to update
    ([why](agent-data/rationale.md#acquaint)).
-4. Repo check: look at each repo of the workspace for the four findings below, and report what is
+3. Repo check: look at each repo of the workspace for the four findings below, and report what is
    found before anything else. Nothing is opened, pushed, rebased, committed, or discarded until
    the user says how to proceed.
    - Not up to date: a repo whose `main` is behind, ahead of, or diverged from its remote's, as
@@ -199,17 +197,17 @@ in this order ([why](agent-data/rationale.md#acquaint)):
      in flight. A look that fails is reported as the check not made.
    - Work in `@`: a work-repo `@` that is not empty, as `jj st` prints it. What the
      continuation notes account for, the notes themselves or a rung in flight they describe, is
-     theirs to direct at step 5, and any other change is a finding. The agent-repo's `@` holds the
+     theirs to direct at step 4, and any other change is a finding. The agent-repo's `@` holds the
      session's own data and is never one.
    - Work off `main`: commits on a bookmark, a cycle's or any other, that do not descend from the
      remote's `main`. The user is told, and a rebase onto `main` is suggested.
    - Conflicts: a conflicted commit or working copy, as `jj st` and `jj log -r 'conflicts()'` show
      them. The acquaint stops there and the user is informed.
-5. TODO.md: read the acquaint slice
+4. TODO.md: read the acquaint slice
    ([File reads](agent-data/notes.md#file-reads-read-the-slice-you-need)), the continuation notes
    first, each acted on, filed or kept, and the section reset
    ([Todo format](agent-data/notes.md#todo-format)).
-6. Report: say where things stand, the cycle in flight, its ladder in `zTOC.md`, or the top of `##
+5. Report: say where things stand, the cycle in flight, its ladder in `zTOC.md`, or the top of `##
    Todo`, and wait.
 
 ## Sync
@@ -671,12 +669,6 @@ validate fast ([Local ladders](agent-data/jj.md#local-ladders),
   - The output of its commands goes to a log, and is shown only for a failure.
   - Each line goes to `tmp/progress.log` too, which the user follows with `tail -F` while the script
     runs in the background.
-- Hooks: the Claude Code hooks are in `agent-data/` and `bash agent-data/hooks.sh install`, the
-  user's to run, puts them in `~/.claude/hooks/` and registers them in `~/.claude/settings.json`.
-  `bash-guard.sh` denies the two masks it can see, an echo of `$?` or `PIPESTATUS` and a `cargo`
-  or `vc` command piped into `tail`, `head`, `grep`, or `rg` without `pipefail`. `bash-allow.sh`
-  skips the prompt for `cargo`, `jj`, and `vc`, and `inhibit-sleep.sh` keeps the machine awake
-  while a session works.
 - Scratch files: where a thing goes is decided by whether it can be reproduced.
   - `tmp/`: disposable, cleared at any time, gitignored, `mkdir -p tmp` on demand. `/tmp` is for
     out-of-project temporaries.
