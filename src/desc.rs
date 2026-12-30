@@ -9,11 +9,14 @@ pub mod check;
 pub mod fix;
 pub mod show;
 
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Args, Subcommand};
 
+use crate::common;
 use crate::context::Context;
+use crate::options_flags::scope::{RepoScope, Side, side_keyword};
 use crate::subcommand::SubcommandRunner;
 
 /// Act on commit descriptions.
@@ -81,10 +84,46 @@ impl DescArgs {
     }
 }
 
+/// The sides that `cmd`, `desc check` or `desc fix`, acts on, each labeled
+/// by its keyword, in scope order.
+///
+/// - The default is the work repo, from either side of a dual workspace.
+/// - A plain repo is refused, having no other repo to link to.
+/// - `--other-repo` is one side's other repo, so both sides are refused
+///   when it `has_other`.
+fn sides(
+    scope: Option<&RepoScope>,
+    repo: Option<&Path>,
+    has_other: bool,
+    cmd: &str,
+) -> Result<Vec<(String, PathBuf)>, String> {
+    let scope = common::scope_or_default_dual(scope, repo, cmd, &[Side::Work]);
+    let RepoScope::Sides(sides) = &scope else {
+        return Err(format!(
+            "-s p: a plain repo has no other repo to check its descriptions against. {cmd} takes \
+             `-s w|a|b` in a dual workspace"
+        ));
+    };
+    if has_other && sides.0.len() > 1 {
+        return Err(
+            "--other-repo: it is the other repo of one side, and `-s b` is both. Give `-s w` or \
+             `-s a`"
+                .to_string(),
+        );
+    }
+    let paths = common::resolve_scoped_repos(&scope, repo).map_err(|e| e.to_string())?;
+    Ok(sides
+        .0
+        .iter()
+        .zip(paths)
+        .map(|(side, path)| (side_keyword(*side).to_string(), path))
+        .collect())
+}
+
 /// A line of the table that `desc check` and `desc fix` print, its columns
 /// padded, `end` following the title. The first column holds `fixed`.
 fn line(stat: &str, chid: &str, ochid: &str, title: &str, end: &str) -> String {
-    let width = crate::common::OCHID_WIDTH;
+    let width = common::OCHID_WIDTH;
     format!("{stat:<5} {chid:<12}  {ochid:<width$}  {title}{end}")
 }
 

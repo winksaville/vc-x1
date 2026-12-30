@@ -19,6 +19,7 @@ use jj_lib::repo::Repo;
 
 use log::{debug, info};
 
+use crate::bookmark::BOOKMARK_SCOPE_DEFAULT;
 use crate::common;
 use crate::context::Context;
 use crate::desc_helpers::{
@@ -26,11 +27,10 @@ use crate::desc_helpers::{
     find_matching_commit, is_change_id_form, ochid_forms_for, repo_url_for, validate_ochid,
 };
 use crate::jj;
-use crate::options_flags::scope::SCOPE_DEFAULT;
-use crate::options_flags::scope::{RepoScope, repo_scope_parser, side_keyword};
+use crate::options_flags::scope::{RepoScope, repo_scope_parser};
 use crate::subcommand::SubcommandRunner;
 
-use super::line;
+use super::{line, sides};
 
 #[derive(Args, Debug)]
 pub struct DescCheckArgs {
@@ -65,10 +65,10 @@ pub struct DescCheckArgs {
         long,
         value_name = "SCOPE",
         value_parser = repo_scope_parser(&["work", "agent", "both"]),
-        help = format!("Whose commits are checked: `w|work`, `a|agent`, or `b|both` {SCOPE_DEFAULT}"),
+        help = format!("Whose commits are checked: `w|work`, `a|agent`, or `b|both` {BOOKMARK_SCOPE_DEFAULT}"),
         long_help = format!(
             "Whose commits are checked: `w|work`, `a|agent`, or `b|both`, each side against the \
-             other. `p|por` is refused, a plain repo having no other repo {SCOPE_DEFAULT}"
+             other. `p|por` is refused, a plain repo having no other repo {BOOKMARK_SCOPE_DEFAULT}"
         )
     )]
     pub scope: Option<RepoScope>,
@@ -105,33 +105,12 @@ impl TryFrom<&DescCheckArgs> for DescCheckParams {
     /// their keywords, and copy the rest over. `-s p` is refused
     /// here, before anything is read.
     fn try_from(a: &DescCheckArgs) -> Result<Self, String> {
-        let scope =
-            crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "desc check");
-        let sides = match &scope {
-            RepoScope::Sides(s) => s,
-            RepoScope::Por => {
-                return Err(
-                    "-s p: a plain repo has no other repo to check its descriptions \
-                            against. desc check takes `-s w|a|b` in a dual workspace"
-                        .to_string(),
-                );
-            }
-        };
-        if a.other_repo.is_some() && sides.0.len() > 1 {
-            return Err(
-                "--other-repo: it is the other repo of one side, and both are checked. Add \
-                        `-s w` or `-s a`"
-                    .to_string(),
-            );
-        }
-        let paths = crate::common::resolve_scoped_repos(&scope, a.repo.as_deref())
-            .map_err(|e| e.to_string())?;
-        let repos = sides
-            .0
-            .iter()
-            .zip(paths)
-            .map(|(side, path)| (side_keyword(*side).to_string(), path))
-            .collect();
+        let repos = sides(
+            a.scope.as_ref(),
+            a.repo.as_deref(),
+            a.other_repo.is_some(),
+            "desc check",
+        )?;
         let (revision, limit) = common::scan_range(a.revision.as_deref(), a.limit);
         Ok(Self {
             revision,
@@ -805,8 +784,8 @@ mod tests {
         }
     }
 
-    /// `--other-repo` is one side's, so both sides are refused, asked for
-    /// or by default, and either one is taken.
+    /// `--other-repo` is one side's, so both sides are refused, and either
+    /// one is taken, the work side by default.
     #[test]
     fn another_repo_is_for_one_side() {
         let fx = Fixture::new("vdesc-other");
@@ -816,15 +795,19 @@ mod tests {
             a.repo = Some(fx.work.clone());
             DescCheckParams::try_from(&a)
         };
-        for scope in [&[][..], &["-s", "b"]] {
-            let refused = params(scope).expect_err("two sides");
-            assert!(
-                refused.contains("`-s w`") && refused.contains("`-s a`"),
-                "{refused}"
-            );
-        }
-        for scope in [["-s", "w"], ["-s", "a"]] {
-            assert_eq!(params(&scope).expect("one side").repos.len(), 1);
+        let refused = params(&["-s", "b"]).expect_err("two sides");
+        assert!(
+            refused.contains("`-s w`") && refused.contains("`-s a`"),
+            "{refused}"
+        );
+        for (scope, label) in [
+            (&[][..], "work"),
+            (&["-s", "w"], "work"),
+            (&["-s", "a"], "agent"),
+        ] {
+            let repos = params(scope).expect("one side").repos;
+            assert_eq!(repos.len(), 1);
+            assert_eq!(repos[0].0, label);
         }
     }
 }

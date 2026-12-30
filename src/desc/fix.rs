@@ -10,7 +10,7 @@
 //! Dry-run by default, and `--no-dry-run` actually rewrites
 //! descriptions via `jj describe --ignore-immutable`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use clap::Args;
@@ -19,6 +19,7 @@ use jj_lib::repo::{ReadonlyRepo, Repo};
 use jj_lib::workspace::Workspace;
 use log::{debug, info};
 
+use crate::bookmark::BOOKMARK_SCOPE_DEFAULT;
 use crate::common;
 use crate::context::Context;
 use crate::desc_helpers::{
@@ -26,9 +27,10 @@ use crate::desc_helpers::{
     is_url_form, ochid_forms_for, repo_url_for, resolve_full_change_id, validate_ochid,
     with_ochid_values, with_trailer,
 };
+use crate::options_flags::scope::{RepoScope, repo_scope_parser};
 use crate::subcommand::SubcommandRunner;
 
-use super::line;
+use super::{line, sides};
 
 /// Fix commit descriptions against the other repo.
 #[derive(Args, Debug)]
@@ -51,16 +53,35 @@ pub struct DescFixArgs {
     #[arg(short = 'n', long = "commits", value_name = "COMMITS")]
     pub limit: Option<usize>,
 
-    /// Maximum number of commits to actually fix/change [default: all]
+    /// Maximum number of commits to actually fix/change, of both sides
+    /// together [default: all]
     #[arg(short = 'm', long = "max-fixes")]
     pub max_fixes: Option<usize>,
 
-    /// Path to jj repo
-    #[arg(short = 'R', long, default_value = ".")]
-    pub repo: PathBuf,
+    /// Where: a path in the workspace, its root or either repo
+    /// [default: the current directory]
+    #[arg(short = 'R', long, value_name = "PATH")]
+    pub repo: Option<PathBuf>,
 
-    /// Path to the other repo [default: the workspace's other side]
-    #[arg(long = "other-repo")]
+    /// Whose commits are fixed: `w|work`, `a|agent`, or `b|both`, each
+    /// side against the other. `p|por` is refused, a plain repo having
+    /// no other repo
+    #[arg(
+        short = 's',
+        long,
+        value_name = "SCOPE",
+        value_parser = repo_scope_parser(&["work", "agent", "both"]),
+        help = format!("Whose commits are fixed: `w|work`, `a|agent`, or `b|both` {BOOKMARK_SCOPE_DEFAULT}"),
+        long_help = format!(
+            "Whose commits are fixed: `w|work`, `a|agent`, or `b|both`, each side against the \
+             other. `p|por` is refused, a plain repo having no other repo {BOOKMARK_SCOPE_DEFAULT}"
+        )
+    )]
+    pub scope: Option<RepoScope>,
+
+    /// Path to the other repo, with `-s w` or `-s a` [default: the workspace's
+    /// other side]
+    #[arg(long = "other-repo", value_name = "PATH")]
     pub other_repo: Option<PathBuf>,
 
     /// Expected changeID length
@@ -87,15 +108,17 @@ pub struct DescFixArgs {
 
 /// Inputs to the desc fix op, flat, owned, clap-free.
 ///
-/// Mirrors `DescFixArgs` field-for-field: `--revision` / `--commits`
-/// (`revision` / `limit`, by `common::scan_range`), `--max-fixes`, `--repo`, `--other-repo`,
-/// `--id-len`, `--title`, `--fallback`, `--no-dry-run`,
-/// `--add-missing`.
+/// Mirrors `DescFixArgs`: `--revision` / `--commits` (`revision` /
+/// `limit`, by `common::scan_range`), `--max-fixes`, `--other-repo`,
+/// `--id-len`, `--title`, `--fallback`, `--no-dry-run`, `--add-missing`,
+/// and `-s` with `-R` resolved into `repos`, each side's label and path
+/// in scope order.
+#[derive(Debug)]
 pub struct DescFixParams {
     pub revision: String,
     pub limit: Option<usize>,
     pub max_fixes: Option<usize>,
-    pub repo: PathBuf,
+    pub repos: Vec<(String, PathBuf)>,
     pub other_repo: Option<PathBuf>,
     pub id_len: usize,
     pub title: Option<String>,
@@ -104,32 +127,40 @@ pub struct DescFixParams {
     pub add_missing: bool,
 }
 
-impl From<&DescFixArgs> for DescFixParams {
-    /// Convert clap-derived `DescFixArgs` into the flat
-    /// `DescFixParams` (total: nothing is refused).
-    fn from(a: &DescFixArgs) -> Self {
+impl TryFrom<&DescFixArgs> for DescFixParams {
+    type Error = String;
+
+    /// Resolve `-s` and `-R` into the sides to fix, by [`sides`], which
+    /// refuses what it cannot be, and copy the rest over.
+    fn try_from(a: &DescFixArgs) -> Result<Self, String> {
+        let repos = sides(
+            a.scope.as_ref(),
+            a.repo.as_deref(),
+            a.other_repo.is_some(),
+            "desc fix",
+        )?;
         let (revision, limit) = common::scan_range(a.revision.as_deref(), a.limit);
-        Self {
+        Ok(Self {
             revision,
             limit,
             max_fixes: a.max_fixes,
-            repo: a.repo.clone(),
+            repos,
             other_repo: a.other_repo.clone(),
             id_len: a.id_len,
             title: a.title.clone(),
             fallback: a.fallback.clone(),
             no_dry_run: a.no_dry_run,
             add_missing: a.add_missing,
-        }
+        })
     }
 }
 
 impl SubcommandRunner for DescFixArgs {
     type Params = DescFixParams;
 
-    /// Delegate to the `From<&DescFixArgs>` impl above (total).
+    /// Delegate to the `TryFrom<&DescFixArgs>` impl above.
     fn to_params(&self) -> Result<Self::Params, String> {
-        Ok(DescFixParams::from(self))
+        DescFixParams::try_from(self)
     }
 
     /// Run the existing `desc_fix` op.
@@ -216,16 +247,47 @@ fn summary(dry_run: bool, fixed: usize, valid: usize, skipped: usize, errors: us
     )
 }
 
-/// Run the `desc fix` subcommand: scan the resolved revision range
-/// and repair each commit's ochid trailers against the other repo,
-/// with an error when a commit could not be fixed.
+/// Run the `desc fix` subcommand: for each scoped side, scan the
+/// resolved revision range and repair each commit's ochid trailers
+/// against the other repo, under the side's label when there is more
+/// than one, with an error when a commit could not be fixed.
 ///
 /// `ctx` is unused today (desc fix reads `.vc-config.toml`, not the
 /// user config, and doesn't touch the `--log` path), and it's present
 /// for the uniform subcommand-layer signature.
 pub fn desc_fix(_ctx: &Context, params: &DescFixParams) -> Result<(), Box<dyn std::error::Error>> {
     debug!("desc fix: enter");
-    let (workspace, repo) = common::load_repo(&params.repo)?;
+    let labeled = params.repos.len() > 1;
+    let mut fixed = 0;
+    let mut errors = 0;
+    for (label, repo) in &params.repos {
+        if labeled {
+            info!("{label} ({}):", repo.display());
+        }
+        errors += fix_side(params, repo, &mut fixed)?;
+        if labeled {
+            info!("");
+        }
+    }
+    if errors > 0 {
+        debug!("desc fix: exit with errors");
+        Err(format!("{errors} commit(s) could not be fixed").into())
+    } else {
+        debug!("desc fix: exit");
+        Ok(())
+    }
+}
+
+/// Scan one side's revision range against its other repo, repair what is
+/// wrong, print the table, and return how many commits could not be
+/// fixed. `all_fixed` is how many the run has fixed, of every side, what
+/// `--max-fixes` limits.
+fn fix_side(
+    params: &DescFixParams,
+    repo_path: &Path,
+    all_fixed: &mut usize,
+) -> Result<usize, Box<dyn std::error::Error>> {
+    let (workspace, repo) = common::load_repo(repo_path)?;
 
     // Resolve other repo: --other-repo flag, or side-aware
     // resolution from the workspace config (the work repo pairs
@@ -235,11 +297,11 @@ pub fn desc_fix(_ctx: &Context, params: &DescFixParams) -> Result<(), Box<dyn st
     // topology from the workspace config, not a flag).
     let other_repo_path = match &params.other_repo {
         Some(p) => p.clone(),
-        None => match common::other_repo_path(&params.repo)? {
+        None => match common::other_repo_path(repo_path)? {
             Some(p) => p,
             None => {
                 info!("desc fix: single-repo workspace (no bot side), nothing to fix");
-                return Ok(());
+                return Ok(0);
             }
         },
     };
@@ -254,7 +316,7 @@ pub fn desc_fix(_ctx: &Context, params: &DescFixParams) -> Result<(), Box<dyn st
             "desc fix: the revset '{}' has no commits, nothing to fix",
             params.revision
         );
-        return Ok(());
+        return Ok(0);
     }
 
     let root_id = repo.store().root_commit_id().clone();
@@ -299,7 +361,7 @@ pub fn desc_fix(_ctx: &Context, params: &DescFixParams) -> Result<(), Box<dyn st
         if ochids.is_empty() && params.add_missing {
             // Stop if we've hit the max-fixes limit
             if let Some(max) = params.max_fixes
-                && fixed >= max
+                && *all_fixed >= max
             {
                 skipped += 1;
                 say("skip", "  [max-fixes reached]");
@@ -324,7 +386,7 @@ pub fn desc_fix(_ctx: &Context, params: &DescFixParams) -> Result<(), Box<dyn st
                         info!("      -> ochid: {short_matched}");
                     } else {
                         let new_desc = with_trailer(desc, orepo, short_matched);
-                        jj_describe(commit_id, &new_desc, &params.repo, change_short)?;
+                        jj_describe(commit_id, &new_desc, repo_path, change_short)?;
                         let linked = common::ochid_column(&new_desc);
                         info!(
                             "{}",
@@ -332,6 +394,7 @@ pub fn desc_fix(_ctx: &Context, params: &DescFixParams) -> Result<(), Box<dyn st
                         );
                     }
                     fixed += 1;
+                    *all_fixed += 1;
                     continue;
                 }
                 TitleMatch::Ambiguous(n) => {
@@ -388,7 +451,7 @@ pub fn desc_fix(_ctx: &Context, params: &DescFixParams) -> Result<(), Box<dyn st
 
         // Stop if we've hit the max-fixes limit
         if let Some(max) = params.max_fixes
-            && fixed >= max
+            && *all_fixed >= max
         {
             skipped += 1;
             say("skip", "  [max-fixes reached]");
@@ -409,7 +472,7 @@ pub fn desc_fix(_ctx: &Context, params: &DescFixParams) -> Result<(), Box<dyn st
                 info!("      -> ochid: {value}");
             }
         } else {
-            jj_describe(commit_id, &new_desc, &params.repo, change_short)?;
+            jj_describe(commit_id, &new_desc, repo_path, change_short)?;
             let fixed_title = new_desc.lines().next().unwrap_or(""); // OK: obvious
             let linked = common::ochid_column(&new_desc);
             let end = format!("  [{wrong}]");
@@ -419,6 +482,7 @@ pub fn desc_fix(_ctx: &Context, params: &DescFixParams) -> Result<(), Box<dyn st
             );
         }
         fixed += 1;
+        *all_fixed += 1;
     }
 
     if fixed + valid + skipped + errors > 10 {
@@ -429,13 +493,7 @@ pub fn desc_fix(_ctx: &Context, params: &DescFixParams) -> Result<(), Box<dyn st
         "{}",
         summary(!params.no_dry_run, fixed, valid, skipped, errors)
     );
-    if errors > 0 {
-        debug!("desc fix: exit with errors");
-        Err(format!("{errors} commit(s) could not be fixed").into())
-    } else {
-        debug!("desc fix: exit");
-        Ok(())
-    }
+    Ok(errors)
 }
 
 /// Rewrite a commit's description through the facade, which applies
@@ -465,7 +523,7 @@ mod tests {
             revision: "@".to_string(),
             limit: None,
             max_fixes: None,
-            repo: fx.work.clone(),
+            repos: vec![("work".to_string(), fx.work.clone())],
             other_repo: None,
             id_len: DEFAULT_ID_LEN,
             title: None,
@@ -514,7 +572,7 @@ mod tests {
             revision: "@".to_string(),
             limit: None,
             max_fixes: None,
-            repo: fx.work.clone(),
+            repos: vec![("work".to_string(), fx.work.clone())],
             other_repo: None,
             id_len: DEFAULT_ID_LEN,
             title: None,
@@ -539,7 +597,7 @@ mod tests {
             revision: revision.to_string(),
             limit: None,
             max_fixes: None,
-            repo: fx.work.clone(),
+            repos: vec![("work".to_string(), fx.work.clone())],
             other_repo: None,
             id_len: DEFAULT_ID_LEN,
             title: None,
@@ -572,7 +630,7 @@ mod tests {
             revision: "@".to_string(),
             limit: None,
             max_fixes: None,
-            repo: fx.work.clone(),
+            repos: vec![("work".to_string(), fx.work.clone())],
             other_repo: None,
             id_len: DEFAULT_ID_LEN,
             title: None,
@@ -655,5 +713,64 @@ mod tests {
             )
         };
         assert_eq!(repaired(&fx, &body(&b[..8]), None), (true, body(&b)));
+    }
+
+    /// Parse the `desc fix` arguments `args`, run in the repo at `repo`.
+    fn parsed(repo: &Path, args: &[&str]) -> Result<DescFixParams, String> {
+        use crate::desc::{DescArgs, DescCommand};
+        use clap::Parser;
+        let cli = crate::Cli::try_parse_from([&["vc", "desc", "fix"], args].concat());
+        let Some(crate::Commands::Desc(DescArgs {
+            command: DescCommand::Fix(mut a),
+        })) = cli.expect("parses").command
+        else {
+            panic!("expected desc fix");
+        };
+        a.repo = Some(repo.to_path_buf());
+        DescFixParams::try_from(&a)
+    }
+
+    /// The default is the work repo, from either side, and `-s` takes
+    /// what `desc check`'s does.
+    #[test]
+    fn the_scope_is_work_by_default() {
+        let fx = Fixture::new("fdesc-scope");
+        let labels = |repo: &Path, args: &[&str]| -> Vec<String> {
+            let params = parsed(repo, args).expect("params");
+            params.repos.into_iter().map(|(label, _)| label).collect()
+        };
+        for repo in [&fx.work, &fx.bot] {
+            assert_eq!(labels(repo, &[]), ["work"]);
+            assert_eq!(labels(repo, &["-s", "a"]), ["agent"]);
+            assert_eq!(labels(repo, &["-s", "b"]), ["work", "agent"]);
+        }
+        let err = parsed(&fx.work, &["-s", "b", "--other-repo", "x"]).unwrap_err();
+        assert!(err.starts_with("--other-repo:"), "{err}");
+        let por = FixturePor::new("fdesc-scope-por");
+        let err = parsed(&por.work, &["-s", "p"]).unwrap_err();
+        assert!(err.contains("desc fix takes `-s w|a|b`"), "{err}");
+    }
+
+    /// `-s b` repairs each side against the other, and `--max-fixes` is
+    /// for the two together.
+    #[test]
+    fn both_sides_are_fixed_within_one_limit() {
+        let fx = Fixture::new("fdesc-both");
+        let ctx = Context::load().expect("load user config");
+        let (work_at, agent_at) = (chid(&fx.work, "@"), chid(&fx.bot, "@"));
+        let short = |repo: &Path, id: &str| {
+            let desc = format!("feat: x\n\nochid: {}\n", &id[..8]);
+            jj_ok(repo, &["describe", "-m", &desc]);
+        };
+        let run = |args: &[&str]| {
+            short(&fx.work, &agent_at);
+            short(&fx.bot, &work_at);
+            let args = [&["-r", "@", "--no-dry-run", "-s", "b"], args].concat();
+            desc_fix(&ctx, &parsed(&fx.work, &args).expect("params")).expect("fixed");
+            let has = |repo: &Path, id: &str| description(repo, "@").contains(id);
+            (has(&fx.work, &agent_at), has(&fx.bot, &work_at))
+        };
+        assert_eq!(run(&[]), (true, true));
+        assert_eq!(run(&["-m", "1"]), (true, false));
     }
 }

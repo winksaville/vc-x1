@@ -172,6 +172,24 @@ for one that is not. Count each by its own name, and say that nothing was writte
 - A run that writes now prints every commit, as a dry run and `desc check` do. It printed only what it
   had changed, so its counts had no lines to go with them.
 
+##### feat: desc fix takes a scope, and check and fix default to work
+
+`desc fix` acts on the repo of the current directory and does not say so, while `desc check` checks
+both, so `check` reports a bad link that `fix` in the same place never sees. Give `fix` the `-s` of
+`check`, and make the work repo the default of both.
+
+- The default is `w` (wink). `desc fix` can write, and with `b` a run could rewrite pushed commits of
+  the agent-repo that the user did not think of. `desc check` has the same default, so that the two
+  look at the same commits.
+- `desc show` is unchanged. It follows the current directory, as `list`, `show`, and `chid` do, with
+  the same arguments, so at the project's root it is the work repo already.
+- From inside the agent-repo `desc fix` was the agent's, and is now the work repo's, as it is for each
+  command with this default. The first line printed says which.
+- `--max-fixes` limits the two sides together, since it is a limit of the run.
+- In a plain repo `desc fix` did nothing and passed. It is now refused with the reason, as `desc check`
+  is.
+- It closes the backlog's **validate-desc / fix-desc: `--scope` flag**.
+
 ##### fix: every ochid trailer is read and repaired (closing)
 
 Closing out the cycle.

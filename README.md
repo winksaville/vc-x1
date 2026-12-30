@@ -1618,7 +1618,7 @@ link the two repos.
 
 #### desc check
 
-Read-only scan of commit descriptions against the other repo. `-s`, `b` by default in a dual
+Read-only scan of commit descriptions against the other repo. `-s`, `w` by default in a dual
 workspace, says whose commits are checked: `w` the work repo's against the agent repo, `a` the
 reverse, `b` both directions, one table per side under its label. `-R` is optional and says where, a
 path anywhere in the workspace, the cwd without it. `-s p` is refused, a plain repo having no other
@@ -1640,8 +1640,11 @@ A commit with no `orepo` passes, an older or `--no-url-trailer` commit having no
 the URLs, so a private repo's link is not told apart from a broken one.
 
 ```
-# The newest five commits of each side
+# The work repo's newest five commits
 vc desc check -n 5
+
+# The newest five of each side
+vc desc check -s b -n 5
 
 # Both directions, all ancestors of @ on each side
 vc desc check -s b -r '::@'
@@ -1662,7 +1665,8 @@ Use `--help` for the full status label legend.
 #### desc fix
 
 Fix commit descriptions against the other repo. Default is dry-run, so use `--no-dry-run` to write
-changes. The other repo is the workspace's other side by default.
+changes. `-s` says whose commits are fixed, as in [`desc check`](#desc-check), the work repo's by
+default. The other repo is the workspace's other side by default.
 
 Each `ochid:` line of a commit is checked and repaired by itself:
 
@@ -1692,6 +1696,9 @@ vc desc fix -r '::@' --no-dry-run
 # Add missing trailers, `orepo` and `ochid`, by matching title
 vc desc fix -r '::@' --add-missing
 
+# Both repos' commits
+vc desc fix -s b -r '::@'
+
 # Limit fixes
 vc desc fix -r '::@' --no-dry-run -m 3
 
@@ -1705,10 +1712,11 @@ vc desc fix -r '::@' --fallback lost
 
 | Flag | Description |
 |------|-------------|
-| `--other-repo <PATH>` | The other repo [default: the workspace's other side] |
+| `-s, --scope <SCOPE>` | Whose commits are fixed, `w`, `a`, or `b` [default: `w`] |
+| `--other-repo <PATH>` | The other repo, with `-s w` or `-s a` [default: the workspace's other side] |
 | `--no-dry-run` | Write fixes [default: dry-run] |
 | `--add-missing` | Infer and add `orepo` and `ochid` for commits without one |
-| `-m, --max-fixes <N>` | Stop fixing after N commits changed [default: all] |
+| `-m, --max-fixes <N>` | Stop fixing after N commits changed, of both repos together [default: all] |
 | `--fallback <VALUE>` | Replacement for IDs not found in other repo |
 | `--id-len <N>` | Expected changeID length [default: 12] |
 | `--title <TEXT>` | New title for each commit whose `ochid` is repaired, so for a range of one commit |
@@ -3109,7 +3117,7 @@ the agent repo, `b|both` the pair, and `p|por` a Plain Old Repo, one repo with n
 names. `-s` is optional, its default `b` when the command runs in either side of a dual workspace
 and `p` anywhere else, a plain repo nested in a workspace's tree among them, so a default never
 reaches past the repo it runs in, and the command says the scope it defaulted to. `status` defaults
-to `w`, as do `merge` and `bookmark`'s verbs in a dual workspace, all but `bookmark list`, and
+to `w`, as do `merge`, `desc check`, `desc fix`, and `bookmark`'s verbs in a dual workspace, all but `bookmark list`, and
 `repo`'s commands take `b` alone. Each takes the scopes that make sense for it, refusing the others
 with the reason.
 
@@ -3118,7 +3126,7 @@ Scopes: `w`=work, `a`=agent, `b`=both, `p`=por.
 | Command | Scopes | Why the subset |
 |---|---|---|
 | `sync`, `squash`, `squash-push`, `push`, `status`, `bookmark` | `w a b p` | |
-| `desc check` | `w a b` | a plain repo has no other repo to check its descriptions against |
+| `desc check`, `desc fix` | `w a b` | a plain repo has no other repo to check its descriptions against |
 | `rung commit` | `w a b p` | `a` is no rung |
 | `cycle` | `w b p` | not taken by `ladder` and `status`, `w` refused with `squash`, `land`, `ff`, and `push`, which could publish trailers naming agent commits left unpublished |
 | `merge` | `w p` | the agent repo never holds a merge |
