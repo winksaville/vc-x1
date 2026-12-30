@@ -25,7 +25,119 @@ A cycle's record has one home at a time, and while the cycle runs this is it. Th
 the specimen in [cycle-model.md](agent-data/cycle-model.md), and the rules are in [The In Progress
 block](agent-data/notes.md#the-in-progress-block).
 
-_No cycle currently in progress._
+### feat: a command is a noun and its verbs
+
+#### Problem
+
+What is done to one thing is spread over commands. Most groups are a noun and its verbs, `cycle`,
+`rung`, `bookmark`, `desc`, and `config` among them, and three commands are not:
+
+- `check` is a verb and its nouns, so a todo file is checked by `check todo` and renumbered by
+  `fix-todo`.
+- `fix-todo` is a verb and a noun in one hyphenated name.
+- `squash-push` is two verbs in one, beside a `squash` that has no way to push.
+
+And no command runs every check. `check --help` lists three of them, and names the two that moved,
+`config check` and `desc check`.
+
+#### Solution
+
+Provisional. A command on the workspace as a whole is a plain verb, and any other is a noun and its
+verbs.
+
+| Today | After |
+|---|---|
+| `check todo` | `todo check` |
+| `fix-todo` | `todo fix` |
+| `check markdown` | `markdown check` |
+| `check agent` | `agent-repo check` |
+| none | `check`, every check |
+| `squash-push` | `squash --push` |
+
+- `check` runs `todo check`, `markdown check`, `config check`, `desc check`, and `agent-repo check`,
+  each with its defaults. It runs them all, whatever one finds, ends with a line for each, and exits
+  non-zero when any found something. It takes `-s`, `w` by default, and gives it to the two checks
+  that have one, `config check` and `desc check`.
+- `squash --push` does what `squash-push` does today. Its `--bookmark`, `--ask`, and `--yes` come
+  with it, each needing `--push`. `--squash SOURCE,TARGET` becomes `--from` and `--into`,
+  `jj squash`'s names.
+- The config key `squash-push.yes` becomes `squash.yes`. The old name is still read, with a warning.
+- An old command name goes outright, and typing one gets clap's error.
+- `agent-data/code.md` states the shape, and the set is the draft `v0.3.5-3`, which needs `vc`
+  0.87.25.
+
+#### Acceptance check
+
+- `vc todo check`, `vc todo fix`, `vc markdown check`, and `vc agent-repo check` do what the old
+  names did, and `check todo`, `check markdown`, `check agent`, `fix-todo`, and `squash-push` are
+  each refused by clap.
+- `vc check` on this workspace runs the five checks and exits zero. With a broken link put in a
+  tracked `.md` it still runs all five, names `markdown check`, and exits non-zero.
+- In a throwaway workspace `vc squash --push -s a --yes` folds the session's tail into a published
+  agent commit and pushes it, and a config that sets `squash-push.yes` is read, with a warning.
+- `git grep -nE 'check (todo|markdown|agent)|fix-todo|squash-push'` over `AGENTS.md`,
+  `CONTRIBUTING.md`, `README.md`, `agent-data/`, `scripts/`, `support/`, `src/`, and the config docs
+  prints only the config's History, the renamed key, and the tests that an old name is refused.
+- `cargo xtask rehearse` passes.
+
+#### Deliberation
+
+- Decided (wink, 2026-12-30): `vc check` runs every check at `check`'s default scope, `squash-push`
+  becomes `squash --push`, an optional value is generally a flag, with exceptions, and a required
+  one is generally a positional.
+- The default scope is `w`, since `config check` and `desc check` both have it. The other three have
+  one target each, so `-s` does not reach them, and `agent-repo check` runs at every scope.
+- In a plain repo `check` runs what applies, and says that `desc check` and `agent-repo check` were
+  skipped, there being no other repo.
+- `desc check` checks one commit by default, and `check` keeps that. `desc check -n 10` is for more.
+- By the rule for an optional value, `todo check`, `todo fix`, and `agent-files size` keep `--file`.
+  The entry had asked for a positional there. `markdown check [PATH]...` is an exception that
+  `code.md` names: it takes several, and they are what it acts on.
+- `squash` and `squash --push` treat a published agent commit differently, and that stays. `squash`
+  leaves the journal in `@`, since a fold would rewrite the commit. With `--push` it asks, or
+  `--yes` answers, and folds, which is what a session's end needs.
+- `--title`, `--body`, and `--ignore-immutable` are refused with `--push`, since `squash-push` has
+  none of them. `rung squash` gets no `--push`, `cycle push` being the draft push after it.
+- What `--yes` does is unchanged here. **fix: --yes answers a prompt, and --force gets past a
+  refusal** is the next entry.
+- `agent-files`, `agent-session`, and `agent-repo` keep their hyphen, which is the noun's own.
+- The renamed key does not raise the configs' `min-vc-version`. An older `vc` ignores `squash.yes`
+  and uses its default, true, so only a config that sets it false is read wrong, and then `--ask` is
+  lost. To confirm at that rung.
+- The names change before `v0.3.5`, so the projects that adopt it learn them once.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: a command is a noun and its verbs (opening)
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### feat: todo, markdown, and agent-repo are nouns with a check
+
+The three checks move under their nouns, and `fix-todo` becomes `todo fix`. The group `check` goes
+until the next rung gives the name its new meaning. The README's sections change with them, as its
+test asks.
+
+##### feat: check runs every check
+
+A plain `vc check`, over the five checks, with a line for each at the end.
+
+##### feat: squash-push is squash --push
+
+`squash` takes `--push` and the options it needs, `squash-push` goes, and its config key is renamed.
+The rehearsal, the fixture's builder, and the messages that suggest the command change with it.
+
+##### docs: the agent-files name the new commands
+
+The set is the draft `v0.3.5-3`: `AGENTS.md` and `agent-data/` name the new commands, `code.md`
+states the shape, and the lowest `vc` is 0.87.25. `CONTRIBUTING.md` changes with them.
+
+##### feat: a command is a noun and its verbs (closing)
+
+Closing out the cycle.
 
 ## Waiting
 
@@ -120,45 +232,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### A command is a noun and its verbs
-
-(wink, 2026-12-14, and the entry it replaces, which made `fix-desc` a command and a flag) Most
-groups are a noun and its verbs, `agent-files`, `bookmark`, `cycle`, `rung`, `repo`, `xtask`, and
-`trailers`, and `check` is a verb and its nouns, so what is done to one thing is spread over
-commands: `check todo` and `fix-todo`. `desc show`, `desc check`, and `desc fix` are done, by **feat:
-desc is a noun with show, check, and fix** (2026-12-29).
-
-- **Solution**, provisional: a command on the workspace as a whole is a plain verb, and any other
-  is a noun and its verbs:
-  - `todo check|fix`, from `check todo` and `fix-todo`
-  - `markdown check`, from `check markdown`
-  - `agent-repo check`, from `check agent`, which checks that the agent-repo is published
-- **Unchanged**: the plain verbs, `commit`, `push`, `sync`, `status`, `list`, `show`, `init`, and
-  `clone` among them, which `git` and `jj` users know, and `agent-files` and `agent-session`, whose
-  hyphen is the noun's own.
-- **Open**:
-  - Whether a bare `vc-x1 check` runs every check, since `check --help` is the one list of them
-    today.
-  - What `squash-push` becomes, its name two verbs.
-  - An optional value's form, `check todo` taking its file as `--file` and `check markdown` its
-    paths as positionals since **fix: check markdown reads the tracked files**.
-- An old name goes outright, a typed one getting clap's error, the rule since **chore:
-  retirements, help, and code spans**.
-- Every doc naming one changes with it, among them `agent-data/cycle-model.md`, `agent-data/jj.md`,
-  and `vc-config.md`, which still names `config --validate`, so the agent-files change too.
-- **code.md** (from **docs: code.md states vc-x1's command shape**, its docs written by
-  the cycles it cited): the cycle adds to `agent-data/code.md`'s **vc-x1's command shape**,
-  started by **chore: retirements, help, and code spans**: a command is a noun and its verbs, no
-  hyphenated name, and a required value is a positional when practical, from **feat: every
-  required argument is a positional**. A command that departs from it is named there with why, and
-  the section says when an optional value is a flag and when a positional.
-- **`config`** is done by **feat: breaking config changes**, as `config
-  current`, `default`, `merge`, `show`, and `check`, a bare `config` refused, their paths positionals.
-- **`--file` elsewhere** (wink, 2026-12-15): `check todo`, `fix-todo`, and `agent-files size` take a
-  file as `--file`, each a positional where practical when its command is renamed.
-- **When**: before `v0.3.5`, since the agent-files name these commands, and each project that adopts
-  them learns the names again.
-
 ### feat: the version of vc that a set needs is in a file
 
 Nothing enforces the lowest `vc` that a set of agent-files needs. It is a sentence in `AGENTS.md`
@@ -195,6 +268,29 @@ them. Make every command follow the rule in `agent-data/code.md > vc-x1's comman
 - **feat: a forced push is asked for by --force, and a protected bookmark refuses it** is a separate
   entry, later still.
 
+### docs: the README suggests Claude Code settings
+
+Another developer has to be able to install `vc`, take the agent-files, and work, with no change to
+`~/.claude`. That is so today, but nothing says it, and nothing says which settings help. Add a short
+section to the README, each part of it optional (wink + agent, 2026-12-29).
+
+- It says first that nothing is needed. Without settings Claude Code asks about each `vc` command, and
+  the user can answer that it need not ask again.
+- It suggests permission rules: `allow` for `Bash(vc *)`, and `ask` for a command that publishes. The
+  agent-files say that each push needs the user's approval, and only the agent's care enforces that. By
+  Claude Code's documents an `ask` rule prompts though an `allow` rule matches too.
+- Test the patterns first, on the 9950x, a machine without the 3900x's setup (wink). Its name on the
+  network is `9950x.local`. Leave `~/.claude/settings.json` there as it is until this is tested.
+  - To try: `Bash(vc push *)`, `Bash(vc cycle push *)`, and `Bash(vc * --push*)`.
+  - Does each prompt with `Bash(vc *)` allowed, in the default mode and in auto mode, and does a
+    `--dry-run` of the same command prompt too?
+  - `squash-push` publishes. `bookmark delete` and `cycle land` can. `sync` moves local bookmarks and
+    publishes nothing. Read each command's help for the full list.
+- The rest is each developer's own, and is named at most: a guard for the exit status, keeping the
+  machine awake, and `autoMode`. It suggests no guard before **The guard's trial is judged**.
+- A user of another agent has other settings. The section says that it is for Claude Code.
+- Open: whether wink takes the `ask` rules too. Each draft push would then prompt.
+
 ### chore(agent-files): propose v0.3.5
 
 The set after `v0.3.4` gives the command its name, `vc`, and no other project has it. Finish the set
@@ -205,9 +301,12 @@ as `v0.3.5` and propose it to the family.
   goes into **feat: repo update takes a project's set from a path or a URL**.
 - io-uring-x1 tries the draft first. It is clean, and its set, `v0.3.3`, is the nearest.
 - The 9950x is a part of the acceptance check (wink, 2026-12-29), since it is a machine without this
-  one's setup. Install `vc` there, make a throwaway workspace with the new set, and run one small cycle
-  to its Land. Its name on the network is `9950x.local`.
+  one's setup. Follow the README there as a new developer would, its suggested settings too: install
+  `vc`, make a throwaway workspace with the new set, and run one small cycle to its Land. Its name on
+  the network is `9950x.local`.
 - The drafts start at `v0.3.5-0`, by **feat: the command is named vc**.
+- Thread `m-20` went to `scripts` on 2026-12-29, about the hooks and the name `vc`. Until `scripts`
+  acts on it, `initialize.sh apps` is not to be run on the 3900x, since it would install over `vc`.
 - A member tries the set before it is proposed. The guides in the README are run against it first.
 - Each project that adopts it stops using `vc-x1`. When the last one has, the old binary and
   `~/.config/vc-x1` are deleted.
@@ -2567,8 +2666,8 @@ land = [
   **close, land, and push compose with testing, to re-deliberate**, **feat: land takes @- and the
   work scope by default**, **feat: a push to a release bookmark seals the cycle**, and **fix:
   testing leaves a cycle able to continue**, and the one-command half of **The Land is one command,
-  agent-files v0.3.1-3**, and **A command is a noun and its verbs** names its
-  verbs, `close` for `commit --closing`.
+  agent-files v0.3.1-3**, and **feat: a command is a noun and its verbs** names
+  its verbs, `close` for `commit --closing`.
 
 ### commit works at every scope, and --local keeps it on the machine
 
@@ -2888,6 +2987,22 @@ Found testing in `~/tmp/t17`, where an entry was meant and its heading had to be
 - `--dry-run` names the entry found, and `cycle --open --todo <tab>` completes the headings, read
   from `TODO.md` by the dynamic completion `vc-x1` has.
 - `--open` with neither `--todo` nor `--title` stays an error, no entry taken by default.
+
+### perf: a read command loads each repo once
+
+(wink + agent, 2026-12-30) A command may load a repo from disk many times, since the helpers in
+`src/jj.rs`, `matches`, `chid_of`, and `one_chid` among them, take a path and load the repo at each
+call. `desc check -s w` did so three times a commit, and loading once took 200 commits from 12.1 s
+to 0.14 s (**fix: desc check loads the other repo once, and writes nothing**).
+
+- Profile first, `lookup` and `status -s b`, so the numbers pick the targets. On 2026-12-30
+  `status -s b` took 0.41 s, and `vc -V`, which loads nothing, 0.006 s. `lookup`'s time is in
+  **lookup takes seven seconds for one line**.
+- We think a loaded repo passed by reference, a session type that the helpers take in place of a
+  path, is most of the gain. A write makes a loaded repo stale, so it is for read-only commands first.
+- Explicit lifetimes and borrowed text (wink's question) come after that, and only where a profile
+  shows the copies. We think the large session files that `lookup` reads are the likely place, and
+  that argument structs and errors gain nothing.
 
 ### lookup takes seven seconds for one line
 
@@ -5206,64 +5321,6 @@ its own directory) are separate traversals over the same three values today, and
 
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
-
-### chore(agent-files): the set carries no hooks
-
-#### Problem
-
-The agent-files carry three Claude Code hooks and their installer, and `vc` needs none of them.
-They are one person's machine setup, and they work fully on Linux alone. `~/scripts` installs them
-too, so they have two owners, and the two have different copies today.
-
-- `bash-allow.sh` skips the prompt for `cargo`, `jj`, and `vc`. Claude Code's own permission rules
-  do that, and check each part of a chained command, which the hook does not.
-- `bash-guard.sh` denies a command that hides its exit status.
-- `inhibit-sleep.sh` keeps the machine awake while a session works.
-- `hooks.sh` checks, installs, and tests them, and each acquaint runs the check.
-
-#### Solution
-
-Take the four files out of the set, with everything that names them. The rule against a masked exit
-status stays, as a rule alone.
-
-- `AGENTS.md` loses the acquaint step, the Hooks practice, and the guard's half of the Exit status
-  rule. `rationale.md` and the README lose what goes with them.
-- The guard's trial gets an entry in `## Waiting`, since this record goes at the next opening.
-- The set is the draft `v0.3.5-2`, and still needs `vc` 0.87.23.
-
-#### Acceptance check
-
-- `git grep -nE 'hooks\.sh|bash-allow|bash-guard|inhibit-sleep'` over `AGENTS.md`,
-  `CONTRIBUTING.md`, `README.md`, `agent-data/`, `scripts/`, and `src/` prints nothing.
-- A workspace made by `vc init --from` this one has none of the four files, and `vc check markdown`
-  over it finds no issue.
-- `AGENTS.md > Acquaint` is numbered without a gap, and each link to one of its steps is right.
-
-Passed on 2026-12-29, the workspace made with local remotes in a directory of its own.
-
-#### Deliberation
-
-- The hooks go, and are not replaced by a skill or a plugin (wink, 2026-12-29). A skill is text
-  that an agent may not load, and the guard was for a rule that agents had read and still broke.
-- What the set loses is the guard, for a member that has no copy of its own. From 2026-10-27 to
-  2026-12-29 it denied 300 commands on the 3900x. By a rough count 149 were harmless reads, 105
-  were tests, builds, checks, or writes, and 46 printed the exit status.
-  - The trial says whether the written rule is enough. The cycle does not wait for it, since the
-    set drops the guard either way.
-- A machine that has the hooks keeps them. They run from `~/.claude/hooks/`, and a set that no
-  longer has them removes nothing there.
-- `~/scripts` is their one owner after this. Its copies of `bash-allow.sh` and `bash-guard.sh` are
-  older, and know `vc-x1` and not `vc`.
-  - The change there is wink's or its own agent's. Nothing is lost if it is later, since the four
-    files are in this repo's history, at `5fcba24066e7`, the guard's 19 test cases in `hooks.sh`
-    among them.
-- Two entries of `## Todo` name the hooks.
-  - **fix: bash-guard catches an accidental whole-output command** is deleted. Its finding, that a
-    bare validation is most of what a session logs, goes to **feat: xtask is quiet by default, and
-    -v says more**, which removes the cause.
-  - **vc-x1 runs on Windows and macOS** loses its part on the hooks.
-- The cycle is one commit, with its plan in it (wink, 2026-12-29). The files and what names them go
-  together, since a commit with one and not the other has a rule that points at nothing.
 
 # References
 
