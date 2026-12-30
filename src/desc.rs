@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Args, Subcommand};
+use log::info;
 
 use crate::common;
 use crate::context::Context;
@@ -51,7 +52,8 @@ pub enum DescCommand {
         pushed for one.\n\n\
         With no -r the newest commit below the work `@` is checked, and\n\
         with -n 10 the newest ten. Exits non-zero on an `err`. A `miss`\n\
-        is reported and fails nothing.")]
+        is reported and fails nothing. With more than ten\n\
+        commits, those that are not ok are listed again at the end.")]
     Check(check::DescCheckArgs),
 
     /// Fix commit descriptions against the other repo (dry-run by default)
@@ -127,11 +129,77 @@ fn line(stat: &str, chid: &str, ochid: &str, title: &str, end: &str) -> String {
     format!("{stat:<5} {chid:<12}  {ochid:<width$}  {title}{end}")
 }
 
+/// More commits than this, and the header and the lines that are not `ok`
+/// are printed again below the table, its top being off the screen.
+const LONG: usize = 10;
+
+/// The table that `desc check` and `desc fix` print, a line at a time, and
+/// what its end repeats.
+struct Table {
+    total: usize,
+    not_ok: Vec<String>,
+}
+
+impl Table {
+    /// Print the header, over no lines yet.
+    fn start() -> Self {
+        info!("{}", Self::header());
+        Self {
+            total: 0,
+            not_ok: Vec::new(),
+        }
+    }
+
+    /// The columns' names.
+    fn header() -> String {
+        line("STAT", "CHID", "OCHID", "TITLE", "")
+    }
+
+    /// Print a commit's line, made by [`line`], and any `more` lines under
+    /// it. One whose status is `ok`, or the `@` of a working copy, is not
+    /// repeated.
+    fn row(&mut self, line: String, more: Vec<String>) {
+        self.total += 1;
+        let ok = line.starts_with("ok ") || line.starts_with("@ ");
+        for text in std::iter::once(line).chain(more) {
+            info!("{text}");
+            if !ok {
+                self.not_ok.push(text);
+            }
+        }
+    }
+
+    /// What is printed below the lines: in a long table, the header again,
+    /// and then the lines that are not `ok`, when some are.
+    fn end(&self) -> Vec<String> {
+        let mut end = Vec::new();
+        if self.total > LONG {
+            end.push(Self::header());
+            if !self.not_ok.is_empty() {
+                end.push(String::new());
+                end.push("not ok:".to_string());
+                end.extend(self.not_ok.iter().cloned());
+            }
+        }
+        end.push(String::new());
+        end
+    }
+
+    /// Print the end, and `summary` as the last line.
+    fn finish(&self, summary: &str) {
+        for text in self.end() {
+            info!("{text}");
+        }
+        info!("{summary} (of {} total)", self.total);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use clap::Parser;
     use clap::error::ErrorKind;
 
+    use super::{LONG, Table, line};
     use crate::Cli;
 
     /// Each verb parses by its name, and a bare `desc` is refused with
@@ -163,5 +231,30 @@ mod tests {
             assert_eq!(e.kind(), ErrorKind::InvalidSubcommand, "{e}");
         }
         assert!(Cli::try_parse_from(["vc", "desc", "-r", "@-"]).is_err());
+    }
+
+    /// A long table repeats its header and each line that is not `ok`, with
+    /// what is under it, and a short one repeats nothing.
+    #[test]
+    fn a_long_table_repeats_what_is_not_ok() {
+        let mut table = Table::start();
+        let of = |stat: &str| line(stat, "zzzzzzzzzzzz", "", "feat: x", "");
+        table.row(of("fix"), vec!["      -> ochid: y".to_string()]);
+        table.row(of("@"), Vec::new());
+        while table.total < LONG {
+            table.row(of("ok"), Vec::new());
+        }
+        assert_eq!(table.end(), [""]);
+        table.row(of("none"), Vec::new());
+        let want = [
+            Table::header(),
+            String::new(),
+            "not ok:".to_string(),
+            of("fix"),
+            "      -> ochid: y".to_string(),
+            of("none"),
+            String::new(),
+        ];
+        assert_eq!(table.end(), want);
     }
 }

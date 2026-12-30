@@ -1629,6 +1629,17 @@ since it is the other repo of one side. Reports status per commit: `ok` (every o
 an `err`, and a `miss` fails nothing. The `OCHID` column is `list`'s: the last commit linked to, and
 `+1` for one more.
 
+The last line counts the commits by status. With more than ten commits, those that are not `ok` are
+listed again above it, so that none is missed in a long run:
+
+```text
+not ok:
+miss  lxonplwlulwq                         feat: x  [no matching title in other repo]
+err   mnonktwnuywp  /.claude/mzovqnqsmnlk  feat: y  [not found: mzovqnqsmnlk]
+
+1 err, 0 lost, 0 none, 1 miss, 1059 ok (of 1061 total)
+```
+
 Every `ochid` on a commit is checked, in any form, whatever the last one is. An `orepo` is checked too, offline, from the two
 repos and what they know of their remotes, and one naming the wrong repo is an `err` that [`trailers
 update`](#trailers) repairs: it must name the other repo's `origin`. A work commit whose agent
@@ -1683,7 +1694,7 @@ fix   tmsqqknqlmnu  wlvzoqyo +1            feat: x  [len: 8 (want 12)]
       -> ochid: wlvzoqyoyvnl
 ok    pxntouowonnn  oorlqnmlymxo           feat: y
 
-dry run, nothing written: 1 to fix, 1 ok, 0 skipped, 0 errors (of 2 total)
+dry run, nothing written: 0 err, 1 to fix, 0 skip, 1 ok (of 2 total)
 ```
 
 ```

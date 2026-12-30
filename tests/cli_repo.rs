@@ -816,7 +816,7 @@ fn a_rename_moves_every_part_on_this_machine() {
             .current_dir(&root_to),
     ));
     assert!(
-        out.contains(" 0 issues"),
+        out.contains("\n0 err, 0 lost"),
         "init's commits name each repo by its old URL, a former name now: {out}"
     );
     let out = text(&run_ok(

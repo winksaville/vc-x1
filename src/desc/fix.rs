@@ -28,9 +28,9 @@ use crate::desc_helpers::{
     with_ochid_values, with_trailer,
 };
 use crate::options_flags::scope::{RepoScope, repo_scope_parser};
-use crate::subcommand::SubcommandRunner;
+use crate::subcommand::{Reported, SubcommandRunner};
 
-use super::{line, sides};
+use super::{Table, line, sides};
 
 /// Fix commit descriptions against the other repo.
 #[derive(Args, Debug)]
@@ -234,17 +234,15 @@ fn repair(
     })
 }
 
-/// The run's last line: how many commits had each status. A dry run says
-/// so first, and has commits `to fix`, since it wrote nothing.
-fn summary(dry_run: bool, fixed: usize, valid: usize, skipped: usize, errors: usize) -> String {
-    let total = fixed + valid + skipped + errors;
+/// The run's last line, less its total: how many commits had each status.
+/// A dry run says so first, and has commits `to fix`, since it wrote
+/// nothing. The errors are first, and `ok` is last, as in `desc check`.
+fn summary(dry_run: bool, fixed: usize, ok: usize, skip: usize, err: usize) -> String {
     let (start, done) = match dry_run {
         true => ("dry run, nothing written: ", "to fix"),
         false => ("", "fixed"),
     };
-    format!(
-        "{start}{fixed} {done}, {valid} ok, {skipped} skipped, {errors} errors (of {total} total)"
-    )
+    format!("{start}{err} err, {fixed} {done}, {skip} skip, {ok} ok")
 }
 
 /// Run the `desc fix` subcommand: for each scoped side, scan the
@@ -271,7 +269,7 @@ pub fn desc_fix(_ctx: &Context, params: &DescFixParams) -> Result<(), Box<dyn st
     }
     if errors > 0 {
         debug!("desc fix: exit with errors");
-        Err(format!("{errors} commit(s) could not be fixed").into())
+        Err(Reported.into())
     } else {
         debug!("desc fix: exit");
         Ok(())
@@ -326,8 +324,7 @@ fn fix_side(
     let mut errors = 0;
     let wc = common::working_copy_id(&workspace, &repo);
 
-    let col_header = line("STAT", "CHID", "OCHID", "TITLE", "");
-    info!("{col_header}");
+    let mut table = Table::start();
 
     for commit_id in &ids {
         if *commit_id == root_id {
@@ -345,16 +342,17 @@ fn fix_side(
         };
 
         let ochids = extract_ochids(desc);
-        let say = |stat: &str, end: &str| {
-            let linked = common::ochid_column(desc);
-            info!("{}", line(stat, change_short, &linked, display_title, end));
-        };
+        let linked = common::ochid_column(desc);
+        let of = |stat: &str, end: &str| line(stat, change_short, &linked, display_title, end);
 
         // The working copy gets its trailers when it is committed, and a
         // cycle's command reads one written before that as a pair made.
         if ochids.is_empty() && wc.as_ref() == Some(commit_id) {
             skipped += 1;
-            say("skip", "  [the working copy, its commit adds the trailers]");
+            table.row(
+                of("skip", "  [the working copy, its commit adds the trailers]"),
+                Vec::new(),
+            );
             continue;
         }
 
@@ -364,14 +362,14 @@ fn fix_side(
                 && *all_fixed >= max
             {
                 skipped += 1;
-                say("skip", "  [max-fixes reached]");
+                table.row(of("skip", "  [max-fixes reached]"), Vec::new());
                 continue;
             }
             // No ochid trailer: try to infer from the other repo
             match find_matching_commit(&commit, &other_workspace, &other_repo)? {
                 TitleMatch::NoTitle => {
                     skipped += 1;
-                    say("skip", "");
+                    table.row(of("skip", ""), Vec::new());
                     continue;
                 }
                 TitleMatch::One(matched_id) => {
@@ -379,19 +377,16 @@ fn fix_side(
                     let short_matched = &matched_id[..matched_id.len().min(params.id_len)];
                     let orepo = repo_url_for(&other_repo_path)?;
                     if !params.no_dry_run {
-                        say("add", "  [missing]");
-                        if let Some(orepo) = &orepo {
-                            info!("      -> orepo: {orepo}");
-                        }
-                        info!("      -> ochid: {short_matched}");
+                        let orepo = orepo.map(|url| format!("      -> orepo: {url}"));
+                        let ochid = format!("      -> ochid: {short_matched}");
+                        let more = orepo.into_iter().chain([ochid]).collect();
+                        table.row(of("add", "  [missing]"), more);
                     } else {
                         let new_desc = with_trailer(desc, orepo, short_matched);
                         jj_describe(commit_id, &new_desc, repo_path, change_short)?;
                         let linked = common::ochid_column(&new_desc);
-                        info!(
-                            "{}",
-                            line("added", change_short, &linked, display_title, "")
-                        );
+                        let text = line("added", change_short, &linked, display_title, "");
+                        table.row(text, Vec::new());
                     }
                     fixed += 1;
                     *all_fixed += 1;
@@ -399,12 +394,18 @@ fn fix_side(
                 }
                 TitleMatch::Ambiguous(n) => {
                     skipped += 1;
-                    say("skip", &format!("  [{n} title matches, ambiguous]"));
+                    table.row(
+                        of("skip", &format!("  [{n} title matches, ambiguous]")),
+                        Vec::new(),
+                    );
                     continue;
                 }
                 TitleMatch::None => {
                     skipped += 1;
-                    say("skip", "  [no matching title in other repo]");
+                    table.row(
+                        of("skip", "  [no matching title in other repo]"),
+                        Vec::new(),
+                    );
                     continue;
                 }
             }
@@ -412,7 +413,7 @@ fn fix_side(
         if ochids.is_empty() {
             // No ochid trailer: nothing to fix
             skipped += 1;
-            say("skip", "  [no ochid trailer]");
+            table.row(of("skip", "  [no ochid trailer]"), Vec::new());
             continue;
         }
 
@@ -439,13 +440,13 @@ fn fix_side(
 
         if unknown {
             errors += 1;
-            say("err", &format!("  [{wrong}]"));
+            table.row(of("err", &format!("  [{wrong}]")), Vec::new());
             continue;
         }
 
         if repaired.is_empty() {
             valid += 1;
-            say("ok", "");
+            table.row(of("ok", ""), Vec::new());
             continue;
         }
 
@@ -454,7 +455,7 @@ fn fix_side(
             && *all_fixed >= max
         {
             skipped += 1;
-            say("skip", "  [max-fixes reached]");
+            table.row(of("skip", "  [max-fixes reached]"), Vec::new());
             continue;
         }
 
@@ -467,32 +468,24 @@ fn fix_side(
         }
 
         if !params.no_dry_run {
-            say("fix", &format!("  [{wrong}]"));
-            for value in &repaired {
-                info!("      -> ochid: {value}");
-            }
+            let more = repaired
+                .iter()
+                .map(|value| format!("      -> ochid: {value}"))
+                .collect();
+            table.row(of("fix", &format!("  [{wrong}]")), more);
         } else {
             jj_describe(commit_id, &new_desc, repo_path, change_short)?;
             let fixed_title = new_desc.lines().next().unwrap_or(""); // OK: obvious
             let linked = common::ochid_column(&new_desc);
             let end = format!("  [{wrong}]");
-            info!(
-                "{}",
-                line("fixed", change_short, &linked, fixed_title, &end)
-            );
+            let text = line("fixed", change_short, &linked, fixed_title, &end);
+            table.row(text, Vec::new());
         }
         fixed += 1;
         *all_fixed += 1;
     }
 
-    if fixed + valid + skipped + errors > 10 {
-        info!("{col_header}");
-    }
-    info!("");
-    info!(
-        "{}",
-        summary(!params.no_dry_run, fixed, valid, skipped, errors)
-    );
+    table.finish(&summary(!params.no_dry_run, fixed, valid, skipped, errors));
     Ok(errors)
 }
 
@@ -540,12 +533,9 @@ mod tests {
     fn the_summary_counts_each_status_by_its_name() {
         assert_eq!(
             summary(true, 1, 5, 2, 0),
-            "dry run, nothing written: 1 to fix, 5 ok, 2 skipped, 0 errors (of 8 total)"
+            "dry run, nothing written: 0 err, 1 to fix, 2 skip, 5 ok"
         );
-        assert_eq!(
-            summary(false, 1, 5, 2, 3),
-            "1 fixed, 5 ok, 2 skipped, 3 errors (of 11 total)"
-        );
+        assert_eq!(summary(false, 1, 5, 2, 3), "3 err, 1 fixed, 2 skip, 5 ok");
     }
 
     /// A URL naming another repo is an error, written or dry-run, and

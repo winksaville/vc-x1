@@ -32,9 +32,9 @@ use crate::desc_helpers::{
     find_matching_commit, is_change_id_form, ochid_forms_for, repo_url_for, validate_ochid,
 };
 use crate::options_flags::scope::{RepoScope, repo_scope_parser};
-use crate::subcommand::SubcommandRunner;
+use crate::subcommand::{Reported, SubcommandRunner};
 
-use super::{line, sides};
+use super::{Table, line, sides};
 
 #[derive(Args, Debug)]
 pub struct DescCheckArgs {
@@ -178,7 +178,7 @@ pub fn desc_check(
     }
     if issues_total > 0 {
         debug!("desc check: exit with issues");
-        Err(format!("{issues_total} commit(s) have issues").into())
+        Err(Reported.into())
     } else {
         debug!("desc check: exit");
         Ok(())
@@ -378,16 +378,15 @@ fn validate_side(
     }
 
     let root_id = repo.store().root_commit_id().clone();
-    let mut valid = 0;
+    let mut ok = 0;
     let mut lost = 0;
     let mut none = 0;
-    let mut issues_count = 0;
-    let mut missing = 0;
+    let mut err = 0;
+    let mut miss = 0;
     let mut work = 0;
     let wc = common::working_copy_id(&workspace, &repo);
 
-    let col_header = line("STAT", "CHID", "OCHID", "TITLE", "");
-    info!("{col_header}");
+    let mut table = Table::start();
 
     for commit_id in &ids {
         if *commit_id == root_id {
@@ -405,8 +404,9 @@ fn validate_side(
         };
 
         let ochids = common::ochid_column(desc);
-        let say = |stat: &str, end: &str| {
-            info!("{}", line(stat, change_short, &ochids, display_title, end));
+        let mut say = |stat: &str, end: &str| {
+            let text = line(stat, change_short, &ochids, display_title, end);
+            table.row(text, Vec::new());
         };
 
         let values = extract_ochids(desc);
@@ -473,7 +473,7 @@ fn validate_side(
 
         match status {
             CommitStatus::Ok(notes) => {
-                valid += 1;
+                ok += 1;
                 say("ok", &bracketed(&notes));
             }
             CommitStatus::Lost(notes) => {
@@ -485,40 +485,34 @@ fn validate_side(
                 say("none", "");
             }
             CommitStatus::NeedsFixed(summary) => {
-                issues_count += 1;
+                err += 1;
                 say("err", &format!("  [{summary}]"));
             }
             CommitStatus::MissingWithMatch(ochid) => {
-                missing += 1;
+                miss += 1;
                 say("miss", &format!("  [match: {ochid}]"));
             }
             CommitStatus::MissingNoTitle => {
-                missing += 1;
+                miss += 1;
                 say("miss", "");
             }
             CommitStatus::MissingAmbiguous(n) => {
-                missing += 1;
+                miss += 1;
                 say("miss", &format!("  [{n} title matches, ambiguous]"));
             }
             CommitStatus::MissingNoMatch => {
-                missing += 1;
+                miss += 1;
                 say("miss", "  [no matching title in other repo]");
             }
         }
     }
 
-    // What is listed, so not jj's root commit, which has no description.
-    let total = valid + lost + none + issues_count + missing + work;
-    if total > 10 {
-        info!("{col_header}");
-    }
-    info!("");
-    info!(
-        "{valid} valid, {lost} lost, {none} none, {issues_count} issues, {missing} missing{} \
-         (of {total} total)",
-        if work > 0 { ", 1 working copy" } else { "" }
-    );
-    Ok(issues_count)
+    let at = if work > 0 { ", 1 @" } else { "" };
+    // What a reader looks for first is first, and `ok` last.
+    table.finish(&format!(
+        "{err} err, {lost} lost, {none} none, {miss} miss{at}, {ok} ok"
+    ));
+    Ok(err)
 }
 
 #[cfg(test)]

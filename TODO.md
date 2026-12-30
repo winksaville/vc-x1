@@ -213,6 +213,15 @@ The summary says `valid`, `issues`, and `missing` where the lines say `ok`, `err
 long run the few lines that matter are lost among the many. Use the words of the lines, and list those
 that are not `ok` again at the end.
 
+- wink ran it over 1061 commits, and it said `1 issues` beside `3 lost, 5 none, 2 missing`. An issue is
+  an `err` alone, which nothing on the screen said.
+- `lost`, `none`, and `miss` are listed too, though they fail nothing, since the reader decides whether
+  one is right. The working copy's `@` is not.
+- They are listed again only in a long run, more than ten commits, as the header is.
+- `desc fix` has the same end, with the lines under a `fix`, by one table for both commands.
+- The last line has `err` first and `ok` last, and no `error:` line follows it (wink). That line said
+  the same count again. The exit status still says that the run failed.
+
 ##### fix: every ochid trailer is read and repaired (closing)
 
 Closing out the cycle.
