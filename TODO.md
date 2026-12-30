@@ -48,7 +48,7 @@ other is a noun and its verbs.
 | Today | After |
 |---|---|
 | `check todo` | `todo check` |
-| `fix-todo` | `todo fix` |
+| `fix-todo` | none, an entry having no number to fix |
 | `check markdown` | `markdown check` |
 | `check agent` | `agent-repo check` |
 | none | `check`, every check |
@@ -64,15 +64,22 @@ other is a noun and its verbs.
   `jj squash`'s names.
 - The config keys follow the names: `squash-push.yes` becomes `squash.yes`, and
   `check.markdown.skip` becomes `markdown.check.skip`. The old names are still read, with a warning.
+- `todo check` checks the form a todo file has now, its sections and its `###` entries. Before, it
+  counted only numbered entries, a form retired on 2026-08-27, so it checked none.
 - An old command name goes outright, and typing one gets clap's error.
 - `agent-data/code.md` states the shape, and the set is the draft `v0.3.5-3`, which needs `vc`
   0.87.25.
 
 #### Acceptance check
 
-- `vc todo check`, `vc todo fix`, `vc markdown check`, `vc agent-repo check`, and
-  `vc symlink create` do what the old names did, and `check todo`, `check markdown`, `check agent`,
-  `fix-todo`, `squash-push`, and a bare `symlink` are each refused by clap.
+- `vc markdown check`, `vc agent-repo check`, and `vc symlink create` do what the old names did, and
+  `check todo`, `check markdown`, `check agent`, `fix-todo`, `squash-push`, and a bare `symlink` are
+  each refused by clap.
+- `vc todo check` counts the entries of this `TODO.md`, and fails on one with a section missing or
+  out of order, an entry with no text, a numbered entry, or a `## Waiting` entry with no "Waits
+  on:".
+- `vc markdown check` finds a link to a file that is not there, and one to a heading that its file
+  does not have, and makes no network request. With `--external` it finds a URL that is gone.
 - `vc check` on this workspace runs the five checks and exits zero. With a broken link put in a
   tracked `.md` it still runs all five, names `markdown check`, and exits non-zero.
 - In a throwaway workspace `vc squash --push -s a --yes` folds the session's tail into a published
@@ -92,9 +99,10 @@ other is a noun and its verbs.
 - In a plain repo `check` runs what applies, and says that `desc check` and `agent-repo check` were
   skipped, there being no other repo.
 - `desc check` checks one commit by default, and `check` keeps that. `desc check -n 10` is for more.
-- By the rule for an optional value, `todo check`, `todo fix`, and `agent-files size` keep `--file`.
-  The entry had asked for a positional there. `markdown check [PATH]...` is an exception that
-  `code.md` names: it takes several, and they are what it acts on.
+- An optional value is a flag, unless it is the thing that the command acts on, which is a
+  positional, as a required one is. So `todo check [PATH]...` takes its files as
+  `markdown check [PATH]...` does (wink, 2026-12-30), and `agent-files size` keeps `--file`, the
+  table it writes, beside `--dir`. `code.md` states the rule.
 - `squash` and `squash --push` treat a published agent commit differently, and that stays. `squash`
   leaves the journal in `@`, since a fold would rewrite the commit. With `--push` it asks, or
   `--yes` answers, and folds, which is what a session's end needs.
@@ -114,6 +122,18 @@ other is a noun and its verbs.
   for the TUI or GUI over it (wink).
 - `status`, `version`, `chid`, and `agent-session` are nouns with no verb. Each only prints the
   thing it names.
+- `todo check` said "0 entries checked, all sequential" of a `TODO.md` with about 190 (wink,
+  2026-12-30, testing the first rung). The rung that fixes it comes before `check`, which would
+  otherwise report a pass that looked at nothing.
+  - A title used twice is left to `markdown check`, which fails on two headings with one anchor.
+  - `## Bugs` is optional, and an entry of `## Waiting` is a bullet or a `###` heading.
+- `markdown check` resolves every link (wink, 2026-12-30). A trial over the 61 files checked found
+  465 links to local files, 18 of them broken, all in the skeletons, and took 0.07 s, so the local
+  ones need no option and no cache.
+  - It is in this cycle since the last rung changes headings and links in the agent-files, and since
+    `check` would otherwise pass over links that nothing looked at.
+  - A URL of another site is slow, and fails for reasons that are not the file's, so it is asked for
+    by `--external` alone, and `check` never asks.
 - The names change before `v0.3.5`, so the projects that adopt it learn them once.
 
 #### Rungs
@@ -142,6 +162,37 @@ until the next rung gives the name its new meaning.
 * Found: the config key `check.markdown.skip` is named for the old command. It is renamed with
   `squash-push.yes`, two rungs on (wink).
 
+##### fix: todo check reads the heading form
+
+`todo check` said "0 entries checked, all sequential" of every `TODO.md` here, since it counted only
+numbered entries, and an entry is a `###` heading since 2026-08-27.
+
+* It checks the form a todo file has now.
+  - The sections are there, once each and in order. `## Bugs` and `# References` may be left out.
+  - An entry of `## Todo` or `## Ideas` is a heading with text, and a numbered one is an issue. An
+    entry of `## Waiting` says `Waits on`, with a colon or not.
+  - A heading in a fenced block is an example, and is skipped.
+  - The summary has the entries counted, so a pass says how much it looked at.
+  - The files are positionals, `TODO.md` by default, and `--file` is gone.
+* `todo fix` is gone, since a heading has no number to fix, and `todo_helpers.rs` with it.
+* `notes/bugs.md` has headings, each with its number, `### Bug 8: ...`. The code and the notes cite
+  a bug by that number, so it is the bug's name and never changes.
+* The one numbered reference of `TODO.md` is a link. Its entry is not done, and says what is left.
+
+##### feat: markdown check resolves links to other files
+
+A link to another file is counted and skipped, so one to a file or a heading that is not there
+passes. It is resolved always, as the Todo entry **validate-anchors resolves a cross-file link**
+describes. A URL of this repo's own files, `blob/HEAD/`, is resolved in the tree, with no network.
+The two skeleton directories under `scripts/`, whose links resolve only where they are copied to, go
+in this repo's skip list.
+
+##### feat: markdown check --external asks the other sites
+
+With `--external` each other URL is asked for, and the answers are cached. Without it they are
+counted as skipped, so a check stays offline. It needs an HTTP client, the project having none, so
+the dependency is decided in this rung.
+
 ##### feat: check runs every check
 
 A plain `vc check`, over the five checks, with a line for each at the end.
@@ -156,6 +207,8 @@ messages that suggest the command change with it.
 
 The set is the draft `v0.3.5-3`: `AGENTS.md` and `agent-data/` name the new commands, `code.md`
 states the shape, and the lowest `vc` is 0.87.25. `CONTRIBUTING.md` changes with them.
+`notes.md > Todo format` says that `## Bugs` may be left out, and that an entry of `## Waiting` may
+be a bullet.
 
 ##### feat: a command is a noun and its verbs (closing)
 
@@ -4845,7 +4898,10 @@ it one.
 Today push assumes 1:1 symmetric WC commits with shared title/body. The interop / adoption scenario
 breaks that: the work side is worked single-repo style (commit + `jj git push` / `git push`, no
 `vc-x1 push` in the loop), so no agent pairings exist. One agent commit then records every work
-commit not yet covered by a prior `ochid:`, via a multi-line `ochid:` per the design in [[50]].
+commit not yet covered by a prior `ochid:`, via a multi-line `ochid:` per the design in
+[forks-multi-user.md](notes/forks-multi-user.md).
+- Partly there (2026-12-30): `rung link` joins commits made outside `vc`, N:1 too, but it refuses a work
+  commit that is already published, which is the case here.
 - Out of scope: the trapezoid close-out, handled natively by the in-progress "feat: push merge
   close-out (trapezoid)" cycle, whose N-ochid stamping also covers a cycle held local and published
   all at once. This Todo is only the no-agent-pairings interop case, and the stamping step's
@@ -5345,5 +5401,3 @@ The last cycle's finished record, moved here whole by its closing commit and del
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
 # References
-
-[50]: /notes/forks-multi-user.md

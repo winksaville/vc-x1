@@ -1,13 +1,9 @@
 //! The `todo` subcommand: what is done to a todo file, a noun and its
-//! verbs. A bare `todo` is refused, clap listing them.
+//! verb. A bare `todo` is refused, clap listing it.
 //!
-//! - [`check`] checks its entries' numbering and indent.
-//! - [`fix`] rewrites them.
-//!
-//! What the two share is [`crate::todo_helpers`].
+//! - [`check`] checks its sections and its entries.
 
 pub mod check;
-pub mod fix;
 
 use std::process::ExitCode;
 
@@ -26,25 +22,20 @@ pub struct TodoArgs {
 /// The `todo` subcommands.
 #[derive(Subcommand, Debug)]
 pub enum TodoCommand {
-    /// Check a todo file's entry numbering and indent
-    #[command(
-        long_about = "Check a todo file's `## Todo` and `## Bugs` entry numbering.\n\n\
-        Verifies each section is numbered 1..N in document order and\n\
-        that continuation-line indent matches the number-prefix width.\n\
-        Read-only; exits non-zero if any entry needs fixing: use\n\
-        `todo fix` to rewrite."
-    )]
+    /// Check a todo file's sections and entries
+    #[command(long_about = "Check a todo file's sections and entries.\n\n\
+        The form it checks:\n\n  \
+          - the sections are there, once each and in order: Continuation\n    \
+            notes, In Progress, Waiting, Todo, Ideas, Bugs, Closed, and\n    \
+            References. Bugs and References may be left out\n  \
+          - an entry of Todo or Ideas is a `###` heading with text under\n    \
+            it, and is not numbered\n  \
+          - an entry of Waiting, a `###` heading or a bullet, says\n    \
+            `Waits on`\n\n\
+        Read-only. It prints each issue with its line, then a summary with\n\
+        the entries it counted, and exits non-zero when there is an issue.\n\
+        Two entries of one title are `markdown check`'s to find.")]
     Check(check::TodoCheckArgs),
-
-    /// Renumber a todo file's entries (dry-run by default)
-    #[command(
-        long_about = "Renumber a todo file's `## Todo` and `## Bugs` sections.\n\n\
-        Renumbers each section 1..N in document order and normalizes\n\
-        continuation-line indent to the number-prefix width. Dry-run\n\
-        by default: prints each changed entry's corrected line; pass\n\
-        --no-dry-run to write the file in place."
-    )]
-    Fix(fix::TodoFixArgs),
 }
 
 impl TodoArgs {
@@ -52,7 +43,6 @@ impl TodoArgs {
     pub fn dispatch(&self, ctx: &mut Context) -> ExitCode {
         match &self.command {
             TodoCommand::Check(args) => args.dispatch(ctx),
-            TodoCommand::Fix(args) => args.dispatch(ctx),
         }
     }
 }
@@ -64,14 +54,12 @@ mod tests {
 
     use crate::Cli;
 
-    /// Each verb parses by its name, and a bare `todo` is refused.
+    /// `todo check` parses, and a bare `todo` is refused.
     #[test]
     fn todo_is_a_noun_and_its_verbs() {
-        for (verb, expect) in [("check", "Check("), ("fix", "Fix(")] {
-            let cli = Cli::try_parse_from(["vc", "todo", verb]).expect(verb);
-            let parsed = format!("{:?}", cli.command);
-            assert!(parsed.contains(expect), "{verb}: {parsed}");
-        }
+        let cli = Cli::try_parse_from(["vc", "todo", "check"]).expect("parses");
+        let parsed = format!("{:?}", cli.command);
+        assert!(parsed.contains("Check("), "{parsed}");
         let bare = Cli::try_parse_from(["vc", "todo"]).unwrap_err();
         assert_eq!(
             bare.kind(),

@@ -140,7 +140,7 @@ per-subcommand refactor status):
 `XxxArgs` (`#[derive(Args)]`, composing `options_flags/` leaves
 where one exists) and the entrypoint `pub fn x(...)`. Modules:
 `chid`, `desc` (+ `desc_helpers`), `list`, `show`,
-`agent_repo`, `markdown`, `todo` (+ `todo_helpers`), `xtask_cmd` (+ `xtask_cmd/wiring`),
+`agent_repo`, `markdown`, `todo`, `xtask_cmd` (+ `xtask_cmd/wiring`),
 `clone`, `init`
 (+ `init/params`), `symlink`, `sync`,
 `squash_push`, `push`,

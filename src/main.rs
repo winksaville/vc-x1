@@ -49,7 +49,6 @@ mod test_helpers;
 #[cfg(test)]
 mod test_tmp_root;
 mod todo;
-mod todo_helpers;
 mod toml_simple;
 mod trailers;
 mod transcript;
@@ -352,7 +351,7 @@ pub(crate) enum Commands {
     /// Markdown files: check their links, citations, and code spans
     Markdown(markdown::MarkdownArgs),
 
-    /// A todo file: check its entries' numbering, or fix it
+    /// A todo file: check its sections and entries
     Todo(todo::TodoArgs),
 
     /// Clone a project, a dual workspace or a plain repo with -s por

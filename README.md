@@ -80,7 +80,6 @@
   - [sync](#sync)
   - [todo](#todo)
     - [todo check](#todo-check)
-    - [todo fix](#todo-fix)
   - [trailers](#trailers)
     - [trailers update](#trailers-update)
   - [version](#version)
@@ -2790,45 +2789,35 @@ untracked bookmarks and edge configs where auto-advance is disabled.
 
 ### todo
 
-`vc todo` acts on a todo file: it checks the numbering of its entries, and fixes it.
+`vc todo` acts on a todo file.
 
 #### todo check
 
-Check that the `## Todo` and `## Bugs` sections of a todo file are numbered `1..N` in document
-order, with continuation-line indent matching each entry's number-prefix width. Read-only, and exits
-non-zero if any entry needs fixing.
+Check that a todo file has the form that [Todo format](agent-data/notes.md#todo-format) describes:
+
+- The sections are there, once each and in order: `## Continuation notes`, `## In Progress`,
+  `## Waiting`, `## Todo`, `## Ideas`, `## Bugs`, `## Closed`, and `# References`. `## Bugs` and
+  `# References` may be left out.
+- An entry of `## Todo` or `## Ideas` is a `###` heading with text under it. A numbered entry, `1.`,
+  is an issue.
+- An entry of `## Waiting`, a `###` heading or a bullet, says `Waits on`.
 
 ```
 # Check TODO.md (the default)
 vc todo check
 
-# Check a specific file
-vc todo check --file path/to/todo.md
+# Check the files named
+vc todo check path/to/todo.md ../other/TODO.md
 ```
 
-Each flagged entry prints its corrected first line and a `[line: ...]` tag: the entry's line number
-and what is off (`was N`, `indent A -> B`). Use `todo fix` to apply the fixes.
-
-#### todo fix
-
-Renumber a todo file's `## Todo` and `## Bugs` sections to `1..N` and normalize each entry's
-continuation-line indent. Dry-run by default, printing each changed entry's corrected line so the
-output is the result, and `--no-dry-run` writes the file in place.
+Read-only, it prints each issue with its line, then a summary with the entries it counted, and exits
+non-zero when there is an issue:
 
 ```
-# Dry-run: print the corrected lines
-vc todo fix
-
-# Renumber the file in place
-vc todo fix --no-dry-run
-
-# Operate on a specific file
-vc todo fix --file path/to/todo.md
+todo check: 0 issue(s) found, TODO.md, entries checked: 189 Todo, 6 Waiting, 6 Ideas
 ```
 
-| Flag | Description |
-|------|-------------|
-| `--no-dry-run` | Write the renumbered file in place [default: dry-run] |
+Two entries with one title are found by [`markdown check`](#markdown-check).
 
 ### trailers
 
