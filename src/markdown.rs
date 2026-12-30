@@ -1,9 +1,11 @@
 //! The `markdown` subcommand: what is done to markdown files, a noun
 //! and its verb. A bare `markdown` is refused, clap listing it.
 //!
-//! - [`check`] checks a file's links, citations, and code spans.
+//! - [`check`] checks a file's links, citations, and code spans, the
+//!   links that lead out of it by [`links`].
 
 pub mod check;
+pub mod links;
 
 use std::process::ExitCode;
 
@@ -29,7 +31,10 @@ pub enum MarkdownCommand {
         resolves to a heading in the same file, every `[[N]]` citation\n\
         has a definition and every definition is cited, no two headings\n\
         slug to one anchor, and no code span is cut off by a line that\n\
-        starts a block. Cross-file targets are skipped. Read-only, it\n\
+        starts a block. A link to another file resolves to that file,\n\
+        and to a heading of it, and a URL of this repo's own files,\n\
+        `blob/HEAD/`, to the file here. Other URLs are counted, and no\n\
+        network is used. Read-only, it\n\
         prints each issue, then a summary opening with their count, and\n\
         exits non-zero when there is any.\n\n\
         With no PATH, checks the work-repo's tracked `.md`, less the\n\

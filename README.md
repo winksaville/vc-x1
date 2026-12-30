@@ -1953,7 +1953,7 @@ vc lookup TODO.md:11 -r main-             # the line as of a revision
 #### markdown check
 
 Check that a markdown record renders and links as written, so a dead anchor or a broken code span
-is found by a command rather than by a reader. Four checks, all within one file:
+is found by a command rather than by a reader. Five checks:
 
 - every `](#slug)` link and `[N]: #slug` definition resolves to a heading in the same file
 - every `[[N]]` citation has an `[N]:` definition, and every definition is cited, counting the
@@ -1962,11 +1962,20 @@ is found by a command rather than by a reader. Four checks, all within one file:
   reaches the first heading
 - no code span is cut off by a line that starts a block, a heading or an HTML block such as
   `<dir`, which renders the span's backtick as text and the rest as something else
+- every link that leads out of the file, `](other.md#slug)`, `](LICENSE)`, or `[label]: other.md`,
+  leads to a file that is there, and to a heading of it when it names one
 
 Code spans pair as CommonMark pairs them, across a paragraph's lines, so a link or a citation in a
-span is code and one after a wrapped span is seen. Cross-file targets (`](other.md#slug)`) are
-counted but not resolved, since resolving one means slugging another file. Read-only, it prints
-each issue, then a summary that opens with their count, and exits non-zero when there is any.
+span is code and one after a wrapped span is seen. Read-only, it prints each issue, then a summary
+that opens with their count, and exits non-zero when there is any.
+
+A path is read as GitHub reads it, from the file that holds the link, or from the workspace root when
+it starts with `/`. No network is used:
+
+- A URL of the repo's own files, its `origin` and `/blob/HEAD/`, is looked up in the tree.
+- A URL of another site is counted as external, and not checked.
+- A path out of the workspace, a sibling project's, is checked when it is on this machine, and
+  counted when it is not.
 
 Beside the checks two style counts, never a failure: a link whose text began on an earlier line, a
 `](` or `][` with no `[` of its own before it, which a search for the link's text misses, and a
@@ -2000,11 +2009,11 @@ vc markdown check TODO.md notes/chores
 vc -vv markdown check TODO.md
 ```
 
-The summary counts links rather than files, so a pass says how much it covered and the cross-file
-tally names what it did not:
+The summary counts links rather than files, so a pass says how much it covered and how much it did
+not:
 
 ```
-markdown check: 0 issue(s) found, 60 files, 335 link(s) checked, 368 cross-file skipped, 866 heading(s), 54 link(s) and 192 code span(s) span a line
+markdown check: 0 issue(s) found, 48 files, 940 link(s) checked, 51 external and 0 outside the workspace skipped, 980 heading(s), 60 link(s) and 182 code span(s) span a line
 ```
 
 A failing target names the nearest heading in the file when one is close enough to be worth

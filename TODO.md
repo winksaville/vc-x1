@@ -134,6 +134,11 @@ other is a noun and its verbs.
     `check` would otherwise pass over links that nothing looked at.
   - A URL of another site is slow, and fails for reasons that are not the file's, so it is asked for
     by `--external` alone, and `check` never asks.
+- A bend of the rules (wink, 2026-12-30): "Permission to complete cycle through the last work-rung",
+  given in the rung **feat: markdown check resolves links to other files**.
+  - It covers, for each work rung from that one on, the reviews, the test, the commit, and its draft
+    push.
+  - It does not cover the closing, the Land, a forced push, or an install of the release.
 - The names change before `v0.3.5`, so the projects that adopt it learn them once.
 
 #### Rungs
@@ -181,11 +186,18 @@ numbered entries, and an entry is a `###` heading since 2026-08-27.
 
 ##### feat: markdown check resolves links to other files
 
-A link to another file is counted and skipped, so one to a file or a heading that is not there
-passes. It is resolved always, as the Todo entry **validate-anchors resolves a cross-file link**
-describes. A URL of this repo's own files, `blob/HEAD/`, is resolved in the tree, with no network.
-The two skeleton directories under `scripts/`, whose links resolve only where they are copied to, go
-in this repo's skip list.
+A link to another file was counted and skipped, so one to a file or a heading that is not there
+passed. A link with no `#`, and a definition whose label is a word, were not even counted.
+
+* Each link that leads out of a file is resolved, always, by `src/markdown/links.rs`.
+  - A path is read as GitHub reads it, and a second heading of one text is `#text-1`.
+  - A URL of the repo's own files, its `origin` and `/blob/HEAD/`, is looked up in the tree.
+  - A path out of the workspace that is not on the machine is counted, and a URL of another site
+    too.
+* The two skeleton directories are in this repo's skip list. All 18 broken links were in them.
+* The whole check takes 0.7 s in the dev build, where it took 0.37 s.
+* The other projects have links that this finds: zc-ring-x1 9, iiac-perf 18, and actor-x1 14.
+  io-uring-x1 and `t1` have none.
 
 ##### feat: markdown check --external asks the other sites
 
@@ -385,6 +397,22 @@ as `v0.3.5` and propose it to the family.
 - A member tries the set before it is proposed. The guides in the README are run against it first.
 - Each project that adopts it stops using `vc-x1`. When the last one has, the old binary and
   `~/.config/vc-x1` are deleted.
+
+### feat: symlink check and symlink remove
+
+(wink, 2026-12-30) `~/.claude/projects` gathers symlinks of projects that are gone, and nothing finds
+them. On the 3900x it held 107 entries: 50 symlinks that are right, 54 whose target is gone, 2 whose
+name is not that of the project they lead to, and 1 real directory.
+
+- `symlink check` looks at every entry and reports each state. A name that is not its project's is
+  one that Claude Code never looks under, `...-fc.x` for one, since it writes a `.` as `-`.
+- `symlink remove [NAME]...` removes the symlinks whose target is gone, or the ones named. It is a dry
+  run without `--no-dry-run`, as `desc fix` is.
+  - A real directory is never removed, since it holds transcripts.
+  - A target may be gone for a while only, on a disk that is not mounted. `symlink create` in the
+    project makes the symlink again.
+- `check` could later ask whether this workspace's own symlink is right, and that alone, since the
+  others are not the workspace's. We think a wrong one sends a session's transcript elsewhere.
 
 ### docs: one part of the agent-files is tried as a skill
 
@@ -939,8 +967,7 @@ misses on GitHub. It must work in Zed (wink, 2026-12-09).
   untested for `---` and for a `--` inside backticks.
 - `cycle plan start`, `rung describe`, and `cycle ladder` warn of, or refuse, a title or rung
   heading that holds `--`, naming the word.
-- `check markdown` skips every cross-file link, the ladder's 8 among them, so a ladder link that
-  misses is never found. It checks them.
+- `markdown check` finds a ladder link that misses on GitHub, by GitHub's anchor, since 2026-12-30.
 - `cycle ladder` and `rung describe` refuse a ladder line whose anchor was edited by hand, "a
   rung's grammar does not fit", and the way on is to put the line back. The refusal says so.
 - Decide whether titles avoiding `--` is enough, a rule in `agent-data/prose.md`, or the anchor's
@@ -4074,12 +4101,12 @@ a `jj squash`, a `jj describe` with a trailer written by hand, and then the push
 - Approval: it rewrites a published commit, so it takes the approval any push takes and is
   refused on a bookmark that has landed.
 
-### check markdown has two known issues, and no validation runs it
+### check markdown has a known issue, and no validation runs it
 
 (wink + agent, 2026-10-13) `vc-x1 check markdown`, `check anchors` until 0.87.1, over the whole
-work-repo reports a duplicate anchor no link names, and it skips every cross-file link, so it is in
-no validation and a rung's broken link fails nothing. The issues are one entry, each a bullet. Two
-more, a heading's code span slugged without its text and a citation hidden after a wrapped code
+work-repo reports a duplicate anchor no link names, and it is in
+no validation, so a rung's broken link fails nothing. It resolves the links to other files since
+**feat: markdown check resolves links to other files** (2026-12-30). Two more, a heading's code span slugged without its text and a citation hidden after a wrapped code
 span, were fixed by **fix: check anchors pairs a wrapped code span** (2026-12-10).
 
 - **No validation runs it** (wink + agent, 2026-11-18, from **feat: the project's tasks move to
@@ -4100,43 +4127,6 @@ span, were fixed by **fix: check anchors pairs a wrapped code span** (2026-12-10
     block on 2026-10-11.
   - Weighed and left: making a block's item headings bold labels, which have no anchor, and
     which an editor's outline then no longer shows.
-- **validate-anchors resolves a cross-file link.** (iiac-perf, 2026-09-02, widened wink + agent,
-  2026-09-22) A cross-file markdown link is never checked. The command recognizes a
-  `](other.md#slug)` target and a `[N]: path#slug` definition, counts them, and skips them, so a
-  link to a file that is not there, or to a heading that file does not have, passes.
-  - `validate-config` resolves one target, a `vc-config.md#<anchor>` fragment, against the
-    schema, and nothing else does more.
-  - The concrete case: zc-ring-x1's `.vc-config.md` links `vc-config.md` and
-    `vc-config-test.md`, neither in that repo, and `validate-config` (0.82.0) on a copy reports
-    six problems with neither missing file among them.
-  - A fresh adopter sees the gap as the report's tally: uis-x1, 86 links checked and 132
-    cross-file skipped, so most of what its records link is unverified.
-  - The fix resolves the target instead of skipping it. The file half is a path relative to the
-    file holding the link, and the fragment half is a heading in that file, slugged by the rule
-    the same-file check already applies, so it needs no new machinery, only the other file's
-    headings.
-    - File: fail a target whose file does not exist, with the path as the linking file resolved
-      it.
-    - Fragment: fail a target whose file exists and has no heading slugging to the fragment,
-      naming the nearest heading as the same-file check does.
-    - Root-absolute paths, the `/notes/<file>.md` form most of this repo's `[N]:` definitions
-      still carry, resolve against the workspace root, the directory holding `.vc-config.md`,
-      which is how GitHub reads them. A target the check could not place is still counted as
-      skipped, and the summary says so.
-    - A target outside the workspace, `../vc-x1-messages/...` from a sibling, resolves when the
-      file is there and counts as skipped when it is not, since a sibling's presence is the
-      machine's, not the record's.
-    - Only `.md` targets are resolved. A URL, an `.rs` path, or a `.txt` stays skipped.
-    - `validate-config` keeps its schema lookup for `vc-config.md#<anchor>`, since the schema is
-      the authority on those anchors and the file may not be in the adopter's tree.
-    - The report's cross-file tally becomes two numbers, resolved and skipped, so a pass says
-      what it covered.
-  - It unblocks **Reference defs: go file-relative, with anchors** in the backlog rather than
-    waiting on it: the sweep to file-relative paths becomes a change the check verifies, and the
-    backlog entry loses its "after validate-anchors grows the cross-file check" sequencing.
-  - Reported by iiac-perf's message **2026-09-02T17:26:18.543Z Cross-file links go unchecked** in
-    `../vc-x1-messages`, which asks for a reply naming it and linking where this landed, so the
-    reply goes out once this entry's cycle is pushed.
 
 ### TODO.md is renamed zTODO.md
 
