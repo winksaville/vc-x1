@@ -118,6 +118,12 @@ pub fn op_restore(repo: &Path, op_id: &str) -> Result<()> {
     session::RepoSession::open(repo)?.restore_op(op_id)
 }
 
+/// One-shot `RepoSession::restore_op_keeping_files`: restore the repo to
+/// the operation, and leave the files on disk as they are.
+pub fn op_restore_keeping_files(repo: &Path, op_id: &str) -> Result<()> {
+    session::RepoSession::open(repo)?.restore_op_keeping_files(op_id)
+}
+
 /// One-shot `RepoSession::init_colocated`: create a colocated
 /// jj+git repo at `target` (`jj git init --colocate` on a fresh
 /// directory).
@@ -876,6 +882,33 @@ mod tests {
         );
         assert!(is_empty(&fx.work, "@").unwrap());
         assert_eq!(desc_of(&fx.work, "@-").unwrap(), parent_desc_before);
+    }
+
+    /// `op_restore_keeping_files` takes the commit back and no line of a
+    /// file: one committed since, and one written after that, are edits in
+    /// the restored `@`.
+    #[test]
+    fn op_restore_keeping_files_leaves_the_disk() {
+        let fx = Fixture::new("jjopkeep");
+        let file = fx.work.join("session.jsonl");
+        std::fs::write(&file, "one\n").unwrap();
+        describe(&fx.work, "@", "a rung").unwrap();
+        let op = current_op_id(&fx.work).unwrap();
+        let parent = cid_of(&fx.work, "@-").unwrap();
+        let at = chid_of(&fx.work, "@").unwrap();
+        std::fs::write(&file, "one\ntwo\n").unwrap();
+        commit(&fx.work, "test: post-snapshot commit").unwrap();
+        std::fs::write(&file, "one\ntwo\nthree\n").unwrap();
+        op_restore_keeping_files(&fx.work, &op).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "one\ntwo\nthree\n");
+        assert_eq!(
+            cid_of(&fx.work, "@-").unwrap(),
+            parent,
+            "the commit is undone"
+        );
+        assert_eq!(chid_of(&fx.work, "@").unwrap(), at, "the same @");
+        assert_eq!(desc_of(&fx.work, "@").unwrap().trim(), "a rung");
+        assert!(!is_empty(&fx.work, "@").unwrap(), "the lines are its edit");
     }
 
     /// `squash_into` matches `jj squash --from <s> --into <t>

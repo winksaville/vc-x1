@@ -34,6 +34,7 @@ use crate::context::Context;
 use crate::desc_helpers::{Trailers, extract_ochids, with_trailers};
 use crate::editor::{Ask, Editor};
 use crate::jj;
+use crate::logging::VC;
 
 /// `cycle close --squash`: make the cycle one commit.
 pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn std::error::Error>> {
@@ -133,7 +134,7 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
     };
     plan.make(ctx, work, label, |ctx| close(ctx, &one, label))?;
     rebuild(work, label);
-    after(ctx, c, bookmark, plan.agent)?;
+    after(ctx, c, bookmark, plan.agent, c.rung.forced, label)?;
     info!("{label}: {}", outcome(cids.len(), &cycle, false));
     Ok(())
 }
@@ -330,7 +331,7 @@ fn convert(
         crate::commit::finalize(ctx, work, pair.as_ref(), cycle, &body, false)
     })?;
     rebuild(work, label);
-    after(ctx, c, bookmark, plan.agent)?;
+    after(ctx, c, bookmark, plan.agent, c.rung.forced, label)?;
     info!("{label}: {}", outcome(cids.len(), cycle, false));
     Ok(())
 }
@@ -579,14 +580,18 @@ fn rebuild(work: &Path, label: &str) {
     }
 }
 
-/// The Land or the draft push that a squash or a new shape chains, once it
-/// is made.
+/// The Land or the draft push that a closing, a squash, or a new shape
+/// chains, once it is made. A failure here undoes nothing: the push may
+/// have sent one repo's half already.
 pub(super) fn after(
     ctx: &mut Context,
     c: &CloseCycle,
     bookmark: String,
     agent: Option<PathBuf>,
+    forced: crate::common::ForcedPush,
+    label: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let scope = if c.rung.agent.is_some() { "b" } else { "p" };
     match &c.land {
         Some(l) => land_closed(ctx, l, Some(bookmark)),
         None if c.rung.push => push(
@@ -594,11 +599,16 @@ pub(super) fn after(
             &PushCycle {
                 running: c.rung.running.clone(),
                 agent,
-                // Pushed commits were rewritten, so the draft push is
-                // forced, asked about as the stage's --yes says.
-                forced: c.rung.forced,
+                forced,
             },
-        ),
+        )
+        .map_err(|e| {
+            format!(
+                "{e}\n{label}: the cycle is closed all the same, and not pushed: `{VC} cycle push \
+                 -s {scope}` sends it"
+            )
+            .into()
+        }),
         None => Ok(()),
     }
 }

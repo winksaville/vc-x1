@@ -253,6 +253,16 @@ pub fn set_agent_bookmark(
     Ok(true)
 }
 
+/// Restore `repo` to the operation `op`. In the agent repo the files on
+/// disk are left as they are, since a session is writing its transcript
+/// there, and a restore of the files would take back its last lines.
+fn restore_repo(repo: &Path, op: &str) -> Result<(), Box<dyn std::error::Error>> {
+    match crate::common::is_bot_dir(repo) {
+        true => jj::op_restore_keeping_files(repo, op),
+        false => op_restore(repo, op),
+    }
+}
+
 /// One repo's `jj op` id, captured before a half's first mutation,
 /// to restore that repo alone if a stage fails before its remote
 /// leg. A half restores only the repo it touched, since the other
@@ -279,7 +289,7 @@ impl Snapshot {
             "{who}: rolling back '{}' after: {original}",
             self.repo.display()
         );
-        match op_restore(&self.repo, &self.op) {
+        match restore_repo(&self.repo, &self.op) {
             Ok(()) => info!(
                 "{who}: restored '{}' to op {}",
                 self.repo.display(),
@@ -314,11 +324,11 @@ impl Snapshots {
     /// propagates, which `original` names in the first line.
     pub fn restore(&self, pair: &Pair, who: &str, original: &dyn std::error::Error) {
         warn!("{who}: rolling back both repos after: {original}");
-        match op_restore(&pair.agent, &self.agent) {
+        match restore_repo(&pair.agent, &self.agent) {
             Ok(()) => info!("{who}: restored agent repo to op {}", self.agent),
             Err(e) => warn!("{who}: agent repo restore failed: {e}"),
         }
-        match op_restore(&pair.work, &self.work) {
+        match restore_repo(&pair.work, &self.work) {
             Ok(()) => info!("{who}: restored work repo to op {}", self.work),
             Err(e) => warn!("{who}: work repo restore failed: {e}"),
         }
@@ -360,6 +370,40 @@ mod tests {
         snapshots.restore(&pair, "test", err.as_ref());
         assert_eq!(cid(&fx.work, "main"), main_work_start);
         assert_eq!(cid(&fx.bot, "main"), main_bot_start);
+    }
+
+    /// A restore takes back no line of the agent repo's files, and does take
+    /// back the work repo's, by either snapshot.
+    #[test]
+    fn a_restore_keeps_the_session_file() {
+        let err: Box<dyn std::error::Error> = "forced for test".into();
+        for both in [true, false] {
+            let fx = Fixture::new("pair-keeps");
+            let pair = resolve_pair(Some(&fx.work)).expect("pair");
+            let (session, work) = (fx.bot.join("s.jsonl"), fx.work.join("work.txt"));
+            fs::write(&session, "one\n").expect("write");
+            let snapshots = Snapshots::take(&pair).expect("both");
+            let one = Snapshot::take(&pair.agent).expect("one");
+            fs::write(&work, "x\n").expect("write");
+            fs::write(&session, "one\ntwo\n").expect("write");
+            for repo in [&fx.work, &fx.bot] {
+                jj_ok(repo, &["commit", "-m", "made, then undone"]);
+            }
+            fs::write(&session, "one\ntwo\nthree\n").expect("write");
+            let made = cid(&fx.bot, "@-");
+            match both {
+                true => {
+                    snapshots.restore(&pair, "test", err.as_ref());
+                    assert!(!work.exists(), "the work repo's file is taken back");
+                }
+                false => one.restore("test", err.as_ref()),
+            }
+            assert_eq!(
+                fs::read_to_string(&session).expect("read"),
+                "one\ntwo\nthree\n"
+            );
+            assert_ne!(cid(&fx.bot, "@-"), made, "the commit is undone");
+        }
     }
 
     /// The agent `main` goes to a committed partner and nowhere else: a

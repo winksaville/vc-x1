@@ -592,7 +592,8 @@ pub struct CloseArgs {
     pub delete_intermediate_bookmarks: bool,
 
     /// Publish: the cycle's bookmark, a draft push, or with `--land`
-    /// the target
+    /// the target. A draft push that fails leaves the cycle closed, and
+    /// `cycle push` sends it
     #[arg(long)]
     pub push: bool,
 
@@ -2300,8 +2301,10 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
             crate::merge::set_parents(ctx, work, "@", parents, label)?;
         }
         let mut params = commit_params(&c.rung, title, body, bookmark);
-        params.land_follows = c.land.is_some();
-        params.forced = forced;
+        // The push is a step of its own, after the closing is made in both
+        // repos, so one that fails undoes nothing.
+        params.push = false;
+        params.land_follows = c.land.is_some() || c.rung.push;
         crate::commit::commit(ctx, &params)
     })();
     if let Err(e) = &made {
@@ -2316,10 +2319,15 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
     if !single {
         info!("{label}: '{cycle}' is closed, {}", c.shape.said());
     }
-    match &c.land {
-        Some(l) => land_closed(ctx, l, Some(bookmark_of_closing)),
-        None => Ok(()),
-    }
+    let agent = c.rung.agent.clone().filter(|(_, now)| *now);
+    squash::after(
+        ctx,
+        c,
+        bookmark_of_closing,
+        agent.map(|(a, _)| a),
+        forced,
+        label,
+    )
 }
 
 /// The checks a Land makes of its destination, made before a closing
@@ -8459,12 +8467,84 @@ mod tests {
             (cid(&fx.work, "@-"), cid(&fx.bot, "@-")),
             "no closing is made in either repo"
         );
-        run(&fx.work, &[&close[..], &["--yes"]].concat()).expect("answered");
+
+        // A push that fails leaves the closing in both repos, and `cycle
+        // push` sends it.
+        let url = |repo: &Path| {
+            let list = jj_ok(repo, &["git", "remote", "list"]);
+            list.split_whitespace().nth(1).expect("a url").to_string()
+        };
+        let good = url(&fx.work);
+        let set_url = |u: &str| jj_ok(&fx.work, &["git", "remote", "set-url", "origin", u]);
+        set_url("/no/such/remote.git");
+        let err = run(&fx.work, &[&close[..], &["--yes"]].concat()).unwrap_err();
+        assert!(
+            err.contains("the cycle is closed all the same")
+                && err.contains("`vc cycle push -s b` sends it"),
+            "{err}"
+        );
+        for repo in [&fx.work, &fx.bot] {
+            assert_eq!(title_of(repo, "@-"), "feat: a cycle (closing)");
+        }
+        assert_eq!(cid(&fx.bot, "main"), cid(&fx.bot, "@-"), "the agent main");
+        set_url(&good);
+        run(&fx.work, &["push", "-s", "b", "--yes"]).expect("sent");
         assert_eq!(
             cid(&fx.work, "feat-a-cycle@origin"),
             cid(&fx.work, "feat-a-cycle"),
             "the closing is on origin"
         );
+    }
+
+    /// A closing that fails after the agent commit is made is undone in both
+    /// repos, and the agent repo's files keep every line.
+    #[test]
+    fn a_failed_closing_is_undone_in_both_repos() {
+        let fx = laddered("cycle-close-fails");
+        let session = fx.bot.join("session.jsonl");
+        fs::write(&session, "one\ntwo\n").expect("write");
+        let before = (
+            cid(&fx.work, "@-"),
+            cid(&fx.bot, "@-"),
+            cid(&fx.bot, "main"),
+        );
+        // The agent half is made first. The work repo's half then moves
+        // git's HEAD, which is locked, as another git may lock it.
+        let lock = fx.work.join(".git/HEAD.lock");
+        fs::write(&lock, "").expect("locked");
+        let made = run(&fx.work, &["close", "--linear"]);
+        fs::remove_file(&lock).expect("unlocked");
+        let err = made.expect_err("the work half cannot be made");
+        assert!(err.contains("HEAD"), "{err}");
+        let ops = jj_ok(
+            &fx.bot,
+            &[
+                "op",
+                "log",
+                "--no-graph",
+                "-n",
+                "4",
+                "-T",
+                "description ++ '\n'",
+            ],
+        );
+        assert!(
+            ops.contains("restore to operation") && ops.contains("commit "),
+            "the agent half was made and undone: {ops}"
+        );
+        assert_eq!(
+            before,
+            (
+                cid(&fx.work, "@-"),
+                cid(&fx.bot, "@-"),
+                cid(&fx.bot, "main")
+            )
+        );
+        assert_eq!(fs::read_to_string(&session).expect("read"), "one\ntwo\n");
+        run(&fx.work, &["close", "--linear"]).expect("closed by the next try");
+        for repo in [&fx.work, &fx.bot] {
+            assert_eq!(title_of(repo, "@-"), "feat: a cycle (closing)");
+        }
     }
 
     /// `cycle close --squash` needs the one commit's body, or the pointer, and

@@ -1007,7 +1007,23 @@ impl RepoSession {
     /// holds, and restoring the old records would make the next
     /// git import resurrect exactly the commits being undone.
     pub fn restore_op(&mut self, op_str: &str) -> Result<()> {
+        self.restore(op_str, false)
+    }
+
+    /// Restore as [`Self::restore_op`] does, and leave every file on disk
+    /// as it is. What the files hold beyond the restored commits is then
+    /// an edit in the restored `@`.
+    ///
+    /// The agent repo needs it, since a session writes its transcript there
+    /// while a command runs, and a plain restore takes those lines back.
+    pub fn restore_op_keeping_files(&mut self, op_str: &str) -> Result<()> {
+        self.restore(op_str, true)
+    }
+
+    /// The two restores, `keep_files` saying which.
+    fn restore(&mut self, op_str: &str, keep_files: bool) -> Result<()> {
         self.snapshot()?;
+        let on_disk = self.wc_commit()?.tree();
         let target_op = jj_lib::op_walk::resolve_op_for_load(self.workspace.repo_loader(), op_str)
             .block_on()?;
         let mut new_view = target_op.view().block_on()?.store_view().clone();
@@ -1016,6 +1032,32 @@ impl RepoSession {
         new_view.git_heads = current_view.git_heads.clone();
         let mut tx = self.start_tx();
         tx.repo_mut().set_view(new_view);
+        if keep_files {
+            let name = self.workspace.workspace_name().to_owned();
+            let id = tx.repo().view().get_wc_commit_id(&name).cloned();
+            let id = id.ok_or("the operation has no working-copy commit")?;
+            let wc = tx.repo().store().get_commit(&id)?;
+            // The snapshot of these files may have made this very commit
+            // less than a second ago, and jj refuses to make one twice. A
+            // later committer time makes it another.
+            let mut later = 0;
+            loop {
+                let commit = tx.repo_mut().rewrite_commit(&wc).block_on();
+                let mut committer = commit.committer().clone();
+                committer.timestamp.timestamp.0 += later * 1000;
+                let made = commit
+                    .set_tree(on_disk.clone())
+                    .set_committer(committer)
+                    .write()
+                    .block_on();
+                match made {
+                    Ok(_) => break,
+                    Err(e) if later == RESTORE_TRIES => return Err(e.into()),
+                    Err(e) => debug!("restore: {e}, so the next second is tried"),
+                }
+                later += 1;
+            }
+        }
         self.finish_tx(
             tx,
             &format!("restore to operation {}", target_op.id().hex()),
@@ -1586,6 +1628,10 @@ impl RepoSession {
 /// starting at `LOCK_RETRY_START` waits 25 + 50 + 100 + 200 ms,
 /// about 375 ms in total, before the last try.
 const LOCK_RETRY_ATTEMPTS: u32 = 5;
+
+/// How many later seconds a restore that keeps the files tries, for a
+/// commit that is not one already made.
+const RESTORE_TRIES: i64 = 5;
 
 /// First backoff delay. Each subsequent retry doubles it.
 const LOCK_RETRY_START: Duration = Duration::from_millis(25);

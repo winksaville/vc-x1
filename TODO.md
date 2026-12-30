@@ -143,6 +143,25 @@ job half done.
 * A push that fails is another matter. The work-repo goes first, so the agent-repo's push may fail
   after it, and the command is then run again.
 
+##### fix: a failed close leaves both repos whole
+
+A `cycle close` that failed partway left the two repos apart, or took back lines of the session's
+transcript. It now either undoes both halves or keeps both.
+
+* A step that fails while the closing is made undoes both halves, the bookmarks' moves included.
+  - Before, a bookmark that could not be moved left the agent-repo's half in place.
+  - The same code makes a rung's commit and the plan's, so they are undone the same way.
+* A push that fails undoes nothing. The closing stays in both repos, and the message names `cycle
+  push`.
+  - The push may have sent one repo's half already, and that cannot be undone here.
+  - `cycle close --squash` and a change of shape kept what they made already, and now say so.
+* Undoing in the agent-repo leaves its files as they are. A session writes its transcript there while
+  the command runs, and `jj op restore` puts back the files too, so it took back the last lines.
+  - Lines that the undone commit held are edits in `@` again, and the next commit has them.
+  - Every command that undoes work in the agent-repo has this, `squash` and `rung link` among them.
+* jj refuses to make the same commit twice in a second, and an undo comes that soon. The undo then
+  gives its commit a time a second later.
+
 ##### fix: --yes answers a prompt, and --force gets past a refusal (closing)
 
 Closing out the cycle.
@@ -1702,20 +1721,6 @@ workspaces of one pair, so two entities, agents or humans, write the same remote
   crash can leave a stale `main.lock` that refuses every push to `main` until it is removed. The
   exclusive create is reliable on a local disk and may not be on NFS or a synced folder, a limit to
   document. Several humans on one machine need `core.sharedRepository=group` on the bare repos.
-
-### fix: a closing whose push fails leaves the agent-repo's half
-
-`cycle close --push` makes the closing and then pushes it. When the push fails, for the network say,
-the work-repo is put back and the agent-repo is not. Its closing commit then names a work commit that
-is gone, and the next `cycle close` makes a second one. Found in **fix: --yes answers a prompt, and
---force gets past a refusal**, which made the question about a forced push come first.
-
-- `jj op restore` is not the way for the agent-repo. It puts the files back too, and a session is
-  writing its transcript there.
-- To decide: keep the closing in both repos when only the push failed, and name `cycle push`. `rung
-  commit --push` seems to do that already.
-- `commit_pair` restores both repos by `Snapshots` when a commit fails, so check it for the same
-  loss of transcript lines.
 
 ### feat: a forced push is asked for by --force, and a protected bookmark refuses it
 

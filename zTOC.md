@@ -7,7 +7,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 - 0 (done) [fix: --yes answers a prompt, and --force gets past a refusal (opening)](TODO.md#fix---yes-answers-a-prompt-and---force-gets-past-a-refusal-opening)
 - 1 (done) [fix: --force gets past what --yes got past](TODO.md#fix---force-gets-past-what---yes-got-past)
 - 2 (done) [fix: --yes answers every question](TODO.md#fix---yes-answers-every-question)
-- 3 (current) [fix: squash --push asks before either repo changes](TODO.md#fix-squash---push-asks-before-either-repo-changes)
+- 3 (done) [fix: squash --push asks before either repo changes](TODO.md#fix-squash---push-asks-before-either-repo-changes)
+- 4 (current) [fix: a failed close leaves both repos whole](TODO.md#fix-a-failed-close-leaves-both-repos-whole)
 - [fix: --yes answers a prompt, and --force gets past a refusal (closing)](TODO.md#fix---yes-answers-a-prompt-and---force-gets-past-a-refusal-closing)
 
 ## The TOC

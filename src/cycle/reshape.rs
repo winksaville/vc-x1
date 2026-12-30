@@ -214,7 +214,7 @@ pub(super) fn reshape(
         return Ok(());
     }
     let agent = c.rung.agent.as_ref().map(|(a, _)| a.clone());
-    super::squash::after(ctx, c, bookmark, agent)
+    super::squash::after(ctx, c, bookmark, agent, c.rung.forced, label)
 }
 
 /// Give the closing at the work `@-` its new `parents`, undone when the
