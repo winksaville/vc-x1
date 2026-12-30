@@ -52,9 +52,9 @@ the agent-files use for it.
 
 - Dev and release: the dev build is the quick debug one, for trying a change while it is made, and
   the release build is the optimized one installed as `vc`, by its own task after a Land.
-- Validation has three phases, a review's, a rung's, and the closing's, each a list of commands run
-  in its Cargo profiles: `dev` for the first two, and `dev` then `release` at the closing, so the
-  binary installed as `vc` has passed every test optimized.
+- Validation in full is run three times: in `@` before a diff is read, on the commit after it, and at
+  the closing, in `dev`, and at the closing in `release` too, so the binary installed as `vc` has
+  passed every test optimized. The smoke and the fast level are for a check while working.
 - Install builds nothing: it copies the binary the last validation of that profile kept, the file
   the tests ran, and refuses one no validation of the working copy's change kept.
 - The commands are the workspace's own `cargo xtask`, the `xtask/` package, which needs nothing
@@ -65,10 +65,10 @@ the agent-files use for it.
 | Task | What it does | When | Command |
 |---|---|---|---|
 | bump | sets the version in `Cargo.toml`, refreshes `Cargo.lock`, and removes the builds the old version left in `target/`, `X.Y.Z-N` for a cycle's Nth commit and the bare `X.Y.Z` for its last ([Suffix scheme](agent-data/versioning.md#suffix-scheme)) | first, at each commit of a cycle | `cargo xtask bump next`, or `bump X.Y.Z` |
-| format | formats the code, the one task of a rung's that rewrites files | before a diff is read, so validate changes nothing after | `cargo fmt` |
-| validate | runs xtask's full list, formatting the code, running the lints, and running every test, the fixture tests included, in `dev`, keeping the dev binary, `cargo xtask validate list` printing every level's commands | after each commit and each squash, before its test | `cargo xtask validate full` |
-| validate smoke | runs `tests/smoke.rs`, a check that the binary starts and answers in under a second, changing no file, in `dev`, keeping the dev binary | at the end of a run of edits, before the diff is ready for review | `cargo xtask validate smoke` |
-| validate fast | runs the smoke, then the binaries' unit tests, changing no file, in `dev`, keeping the dev binary | before a diff is read, a rung's or a fix's | `cargo xtask validate fast` |
+| format | formats the code, the one task of a rung's that rewrites files | while the work goes on, validate running it too | `cargo fmt` |
+| validate | runs xtask's full list, formatting the code, running the lints, and running every test, the fixture tests included, in `dev`, keeping the dev binary, `cargo xtask validate list` printing every level's commands | before a diff is read, a rung's or a fix's, and after each commit and each squash, before its test | `cargo xtask validate full` |
+| validate smoke | runs `tests/smoke.rs`, a check that the binary starts and answers in under a second, changing no file, in `dev`, keeping the dev binary | at the end of a run of edits | `cargo xtask validate smoke` |
+| validate fast | runs the smoke, then the binaries' unit tests, changing no file, in `dev`, keeping the dev binary | while the work goes on, to see that it still passes | `cargo xtask validate fast` |
 | validate closing | runs validate's list in `dev`, then again in `release`, keeping both binaries | at the closing, before its review | `cargo xtask validate full`, then `cargo xtask validate full --release` |
 | test | builds and runs the tests named | to run one test, or the tests matching a filter | `cargo test [<filter>]` |
 | clippy | runs the lints, a warning failing it | to see the lints alone | `cargo clippy --all-targets -- -D warnings` |
@@ -153,8 +153,8 @@ or `cargo xtask <subcommand> --help` for event more detailed help:
 
 ```bash
 cargo xtask validate smoke           # the quickest: tests/smoke.rs, in dev
-cargo xtask validate fast            # a review's: the smoke, then the unit tests, in dev
-cargo xtask validate full            # a rung's: fmt, clippy, and every test, in dev
+cargo xtask validate fast            # while working: the smoke, then the unit tests, in dev
+cargo xtask validate full            # a review's and a commit's: fmt, clippy, and every test, in dev
 cargo xtask validate full --release  # the closing's second: the same, in release
 cargo xtask validate list            # every level's commands as they will run
 cargo xtask install                  # the dev binary the latest validation built, as ~/.cargo/bin/vc-dev

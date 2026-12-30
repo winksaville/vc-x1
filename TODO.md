@@ -133,9 +133,15 @@ Todo entry moved into this block.
 
 ##### docs: a rung is validated in full before its review
 
-`validate full` moves ahead of the review in step 4 of `AGENTS.md > The per-rung flow`, the Recipes,
-`rationale.md`, and the `When` column of `CONTRIBUTING.md > Tasks`. `validate fast` is for a check
-while working.
+A diff was reviewed after `validate fast` alone, so a lint or a command-line test could fail once it
+was approved and committed.
+
+* `validate full` runs in `@` before each review, a plan's, a rung's, and a fix's.
+  - `AGENTS.md > The per-rung flow` and the Recipes say it, and `rationale.md` says why.
+  - The run after the commit stays, since `install` takes the build of a commit.
+* `validate fast` is for a check while the work goes on, in `CONTRIBUTING.md > Tasks` and
+  `xtask/README.md`. The starter files of a new project said "before each review" of the full one
+  already.
 
 ##### feat: a set's version and the vc it needs are in one file
 

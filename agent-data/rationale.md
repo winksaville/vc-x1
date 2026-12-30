@@ -358,10 +358,10 @@ broken link.
 running the validation is how that is verified. **The dev build is installed before the review**
 (wink, 2026-11-09) because a review that runs the previous rung's build tests code that is not the
 diff: installed only after the commit, the reviewer's `vc-x1-dev` was one rung behind, 0.85.21-1
-during the review of 0.85.21-2. The install after the commit stays, so the next rung runs a build
-of the commit rather than of a working copy. **No validation while a review iterates** because a
-formatter mutates files in ways that interact badly with the user's mid-review edits, so it runs
-once, on the settled state, after the last edit.
+during the review of 0.85.21-2. The install after the commit stays, so the next rung runs a build of
+the commit rather than of a working copy. **No validation while the user edits a review's files**
+because a formatter mutates files in ways that interact badly with their edits, so it runs on the
+settled state, after the last edit and before the next read.
 
 **A failure is read before validation runs again** (wink, 2026-10-15) because a pass on the second
 run says nothing of why the first failed, and a failure that comes and goes is a defect the retry
@@ -390,6 +390,12 @@ the test needs and the read does not, so the read comes first, of `@`, and the c
 validation, and the install follow its approval, before the test. The first read and a fix's are
 then one form. The formatter runs before the read because the full validate would otherwise rewrite
 files after it.
+
+**The full validation is before the read too** (wink, 2026-12-30) because `validate fast`, which was
+all that ran, has no lint and no command-line test, so a diff was read, approved, and committed, and
+only then did a lint fail, and its fix was one read more. It costs a minute a read. Lints added to
+`validate fast` were weighed, and find no failure of the other tests. The run after the commit
+stays, since the build that install takes must name the commit.
 
 **A fix is read as its diff before its squash** (wink, 2026-12-07) because a fix squashed at once
 leaves the review commit showing the whole rung, the fix buried in it, and what changed since the

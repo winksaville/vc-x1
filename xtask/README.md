@@ -16,8 +16,8 @@ xtask diff` says what a copy would change.
 | `version` | prints the workspace's version |
 | `bump next`, `bump X.Y.Z` | sets the version in `Cargo.toml`, refreshes `Cargo.lock`, and removes the builds the old version left in `target/` |
 | `validate smoke` | the quickest validation, at the end of a run of edits: the few tests that start the binary |
-| `validate fast` | before a diff is read: the smoke, then the unit tests |
-| `validate full` | after a commit: fmt, clippy, and every test, and with `--release` before a release |
+| `validate fast` | while working: the smoke, then the unit tests |
+| `validate full` | before a diff is read, and after a commit: fmt, clippy, and every test, and with `--release` before a release |
 | `validate list` | prints each level's commands as they will run, running nothing |
 | `build` | builds a profile, `dev` by default |
 | `run <args>` | builds `dev`, then runs the binary with the arguments |
