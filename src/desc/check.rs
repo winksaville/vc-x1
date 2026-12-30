@@ -30,6 +30,8 @@ use crate::options_flags::scope::SCOPE_DEFAULT;
 use crate::options_flags::scope::{RepoScope, repo_scope_parser, side_keyword};
 use crate::subcommand::SubcommandRunner;
 
+use super::line;
+
 #[derive(Args, Debug)]
 pub struct DescCheckArgs {
     /// The commits to scan, a jj revset, as `jj log -r` takes it
@@ -291,12 +293,6 @@ fn bracketed(notes: &[String]) -> String {
         true => String::new(),
         false => format!("  [note: {}]", notes.join("; ")),
     }
-}
-
-/// A line of the table, its columns padded, `end` following the title.
-fn line(stat: &str, chid: &str, ochid: &str, title: &str, end: &str) -> String {
-    let width = common::OCHID_WIDTH;
-    format!("{stat:<4} {chid:<12}  {ochid:<width$}  {title}{end}")
 }
 
 /// Scan one side's revision range against its other repo and print
@@ -662,9 +658,9 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "STAT CHID          OCHID                  TITLE",
-                "ok   zzzzzzzzzzzz  pppppppppppp +1        feat: x  [note: n]",
-                "miss yyyyyyyyyyyy                         feat: y",
+                "STAT  CHID          OCHID                  TITLE",
+                "ok    zzzzzzzzzzzz  pppppppppppp +1        feat: x  [note: n]",
+                "miss  yyyyyyyyyyyy                         feat: y",
             ]
         );
     }

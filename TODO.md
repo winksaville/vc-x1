@@ -160,6 +160,18 @@ What is done to a commit's description is spread over three commands, `desc`, `c
 - The agent-files name `desc fix`, so they are the draft `v0.3.5-1`, and need `vc` 0.87.23.
 - The other entries of `## Todo` keep the old names, as an entry is corrected when its cycle starts.
 
+##### fix: desc fix counts what is right, and says a dry run
+
+The last line of `desc fix` counts a commit that is right as skipped, and in a dry run it says `fixed`
+for one that is not. Count each by its own name, and say that nothing was written.
+
+- wink found it by a run over five commits that were all right, which said `5 skipped`.
+- The total is now the commits counted. It had jj's root commit in it, which has no line of its own.
+- Its lines have the columns of `desc check`, by one function, so the two cannot differ (wink). The
+  first column is one wider in both, for `fixed`.
+- A run that writes now prints every commit, as a dry run and `desc check` do. It printed only what it
+  had changed, so its counts had no lines to go with them.
+
 ##### fix: every ochid trailer is read and repaired (closing)
 
 Closing out the cycle.

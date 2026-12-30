@@ -54,7 +54,9 @@ pub enum DescCommand {
     /// Fix commit descriptions against the other repo (dry-run by default)
     #[command(long_about = "Fix commit descriptions against the other repo.\n\n\
         Default is dry-run; use --no-dry-run to write changes.\n\n\
-        Output columns: STATUS  CHID  TITLE  [DETAILS]\n\n\
+        Output columns: STATUS  CHID  OCHID  TITLE  [DETAILS], as `desc\n\
+        check` has them. OCHID is the link after the fix, once one is\n\
+        written. A run with --no-dry-run prints every commit too.\n\n\
         Status labels:\n  \
           ok    : every ochid trailer is valid (no change)\n  \
           fix   : an ochid has issues, shows proposed fix (dry-run)\n  \
@@ -77,6 +79,13 @@ impl DescArgs {
             DescCommand::Fix(args) => args.dispatch(ctx),
         }
     }
+}
+
+/// A line of the table that `desc check` and `desc fix` print, its columns
+/// padded, `end` following the title. The first column holds `fixed`.
+fn line(stat: &str, chid: &str, ochid: &str, title: &str, end: &str) -> String {
+    let width = crate::common::OCHID_WIDTH;
+    format!("{stat:<5} {chid:<12}  {ochid:<width$}  {title}{end}")
 }
 
 #[cfg(test)]

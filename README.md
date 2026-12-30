@@ -1670,6 +1670,18 @@ Each `ochid:` line of a commit is checked and repaired by itself:
 - When one line cannot be repaired, the commit is an `err`, and none of its lines change.
 - `--fallback` replaces only a line whose ID is not found.
 
+It prints a line for each commit, with the columns of [`desc check`](#desc-check). The last line counts
+them by status, and says when it was a dry run:
+
+```text
+STAT  CHID          OCHID                  TITLE
+fix   tmsqqknqlmnu  wlvzoqyo +1            feat: x  [len: 8 (want 12)]
+      -> ochid: wlvzoqyoyvnl
+ok    pxntouowonnn  oorlqnmlymxo           feat: y
+
+dry run, nothing written: 1 to fix, 1 ok, 0 skipped, 0 errors (of 2 total)
+```
+
 ```
 # Dry-run: show what would be fixed
 vc desc fix -r '::@'
