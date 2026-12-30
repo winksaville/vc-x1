@@ -498,7 +498,7 @@ pub(crate) enum Commands {
         into the last agent commit after a session, so a published commit\n\
         is folded into too:\n\n  \
           - A push that would be forced, the target already on the remote\n    \
-            or the remote not below it, asks before that repo is changed,\n    \
+            or the remote not below it, asks before either repo is changed,\n    \
             and --yes answers. A configured `squash.yes` never does, and\n    \
             with no tty and no --yes it is an error.\n  \
           - No bookmark is moved, so a run never lands work: the one it\n    \
@@ -544,7 +544,7 @@ pub(crate) enum Commands {
         -s is optional, `w` in either side of a dual workspace, the work\n\
         repo being where a cycle's bookmarks live, and `p` elsewhere, -R\n\
         naming the repo. `list` only reads, and defaults to `b`. A move or\n\
-        rename in the agent repo takes --yes.",
+        rename in the agent repo takes --force.",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#bookmark\n\
              Bookmarks in jj: https://docs.jj-vcs.dev/latest/bookmarks/")

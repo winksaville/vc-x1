@@ -8,7 +8,7 @@
 //!   needing none, and to `p` elsewhere, `-R` naming the repo. `list`
 //!   only reads, so it defaults to `b`, and it needs no `-R`.
 //! - A verb that moves or renames a bookmark in the agent repo takes
-//!   `--yes`, since its `main` is otherwise set by the commands that
+//!   `--force`, since its `main` is otherwise set by the commands that
 //!   commit there.
 //! - Each is local, and only `--push`, on `rename` and `delete`,
 //!   reaches `origin`, a publish being asked for on the line.
@@ -124,7 +124,7 @@ pub enum BookmarkCommand {
         sideways is refused unless --allow-backwards, as jj refuses it, and\n\
         a bookmark already at the target is left alone.\n\n\
         -s is optional: `w` the work repo, its default in a dual workspace,\n\
-        `a` the agent repo or `b` both with --yes, the same name in each and\n\
+        `a` the agent repo or `b` both with --force, the same name in each and\n\
         the target resolved in each, every repo checked before any moves.\n\
         `p` takes the repo from -R, required, as it is, with no workspace\n\
         checks, so careful use is yours.",
@@ -142,7 +142,7 @@ pub enum BookmarkCommand {
         which pushes NEW and then deletes OLD there, a publish that takes\n\
         its own approval.\n\n\
         -s is optional: `w` the work repo, its default in a dual workspace,\n\
-        `a` the agent repo or `b` both with --yes, every repo checked before\n\
+        `a` the agent repo or `b` both with --force, every repo checked before\n\
         any is renamed, and `p` the repo -R names, as it is.",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#bookmark\n\
@@ -166,7 +166,7 @@ impl BookmarkArgs {
 /// The repos a bookmark verb acts in, by `-s`, its default `w` in
 /// either side of a dual workspace and `p` elsewhere: `-R` as it is for
 /// `p`, required there, and the pair's sides for `w|a|b`, the agent
-/// side only with `yes` when `guard` names why it takes it.
+/// side only with `force` when `guard` names why it takes it.
 pub fn bookmark_repos(
     scope: Option<&RepoScope>,
     repo: Option<&std::path::Path>,
@@ -183,13 +183,13 @@ pub fn bookmark_repos(
             )),
         },
         RepoScope::Sides(sides) => {
-            if let Some((why, yes)) = guard
+            if let Some((why, force)) = guard
                 && sides.has_bot()
-                && !yes
+                && !force
             {
                 return Err(format!(
                     "{label}: -s a and -s b {why} in the agent repo, whose `main` is otherwise \
-                     set by the commands that commit there. Pass --yes to do it"
+                     set by the commands that commit there. Pass --force to do it"
                 ));
             }
             let pair = resolve_pair(repo).map_err(|e| e.to_string())?;

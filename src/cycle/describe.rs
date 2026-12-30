@@ -597,7 +597,7 @@ pub fn describe(ctx: &mut Context, d: &Describe) -> Result<(), Box<dyn std::erro
     if work_desc.is_some_and(|s| s.pushed) {
         info!(
             "{label}: the work commit is pushed, so the next draft push is a forced one, `cycle \
-             push --force`"
+             push --yes`"
         );
     }
     if agent_desc.is_some_and(|(p, _)| p.pushed) {

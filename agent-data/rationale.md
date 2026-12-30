@@ -195,7 +195,7 @@ agent commit naming the others dangling. `close --squash` keeps the opening's ch
 the description of each agent commit naming a rung to name it, the 1:M shape the links already
 allowed, so every `ochid:` resolves and the agent-repo keeps its per-rung history. A rung a remote
 bookmark other than the cycle's reaches is never rewritten, its history published, and an agent
-commit `main@origin` reaches is rewritten only with `--yes`, the next agent push then forced.
+commit `main@origin` reaches is rewritten only with `--force`, the next agent push then forced.
 
 **Stages are subcommands** (wink, 2026-11-19): the flags below were for chaining, which a
 subcommand keeps with its later stages as flags, `cycle close --land main --push`, and as flags

@@ -243,7 +243,7 @@ pub enum CycleCommand {
         \x20 - a rung is started and not committed\n\
         \x20 - a remote bookmark other than the cycle's reaches one of its work\n\
         \x20   commits, its history published\n\
-        \x20 - an agent commit to rewrite is on main@origin. --yes rewrites it,\n\
+        \x20 - an agent commit to rewrite is on main@origin. --force rewrites it,\n\
         \x20   and the next agent push is then a forced one.\n\
         \x20 - it was closed as a trapezoid, and the target had moved after the\n\
         \x20   opening: `cycle close` leaves the target's work out first\n\n\
@@ -261,7 +261,7 @@ pub enum CycleCommand {
         \x20 - nothing to push: it says so\n\n\
         Every check is made before anything is sent. A push is forced when it\n\
         drops commits that origin has, as after a pushed rung is rewritten:\n\n\
-        \x20 - a draft's: it asks you, or --force allows it\n\
+        \x20 - a draft's: it asks you, and --yes answers\n\
         \x20 - the agent `main`'s, sent with a target: the same\n\
         \x20 - a target's: refused always\n\n\
         When the work repo's push is made and the agent repo's fails, it says\n\
@@ -548,10 +548,14 @@ pub struct CloseArgs {
     #[arg(long, conflicts_with = "body")]
     pub default_body: bool,
 
-    /// With --squash alone: rewrite agent commits `main@origin` reaches,
-    /// the next agent push then a forced one, and with --push too and no
-    /// --land, force the draft push of a rung that was pushed. Without
-    /// --squash, `cycle push --force` sends such a draft
+    /// With --squash alone: rewrite agent commits that are on
+    /// `main@origin`, which is refused without it. The next agent push is
+    /// then a forced one
+    #[arg(long)]
+    pub force: bool,
+
+    /// With --push and no --land: answer yes when it asks about a forced
+    /// push of the draft, as after a pushed rung is rewritten
     #[arg(long)]
     pub yes: bool,
 
@@ -588,7 +592,8 @@ pub struct CloseArgs {
     pub delete_intermediate_bookmarks: bool,
 
     /// Publish: the cycle's bookmark, a draft push, or with `--land`
-    /// the target
+    /// the target. A draft push that fails leaves the cycle closed, and
+    /// `cycle push` sends it
     #[arg(long)]
     pub push: bool,
 
@@ -681,10 +686,10 @@ pub struct SquashArgs {
     #[arg(long, conflicts_with = "body")]
     pub default_body: bool,
 
-    /// Rewrite agent commits `main@origin` reaches, the next agent push
-    /// then a forced one
+    /// Rewrite agent commits that are on `main@origin`, which is refused
+    /// without it. The next agent push is then a forced one
     #[arg(long)]
-    pub yes: bool,
+    pub force: bool,
 
     /// Commit although the version's line is unchanged
     #[arg(long)]
@@ -700,11 +705,11 @@ pub struct PushArgs {
     #[command(flatten)]
     pub scope: Scope,
 
-    /// Allow a forced push, one that drops commits from origin: a
-    /// draft's, a pushed rung rewritten, a squash's among them, and the
-    /// agent `main`'s with a target's, which itself is never forced
+    /// Answer yes when it asks about a forced push, one that drops commits
+    /// from origin: a draft's, as after a pushed rung is rewritten, or the
+    /// agent `main`'s. A target's push is never forced
     #[arg(long)]
-    pub force: bool,
+    pub yes: bool,
 
     #[command(flatten)]
     pub at: Where,
@@ -811,7 +816,7 @@ pub struct CloseCycle {
 #[derive(Debug, Clone)]
 pub struct SquashCycle {
     pub one: CloseCycle,
-    pub yes: bool,
+    pub force: bool,
     /// The command asked for, `cycle squash` or `cycle close --squash`,
     /// which the squash's lines name.
     pub label: &'static str,
@@ -1096,12 +1101,18 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
     };
     // clap counts a flag at its default as present, so `requires` cannot
     // say these need --squash.
-    for (given, flag) in [(a.default_body, "--default-body"), (a.yes, "--yes")] {
+    for (given, flag) in [(a.default_body, "--default-body"), (a.force, "--force")] {
         if given && !a.squash {
             return Err(format!(
                 "cycle close {flag}: it is the one commit's, and needs --squash"
             ));
         }
+    }
+    if a.yes && (!a.push || a.land.is_some()) {
+        return Err(format!(
+            "{label} --yes: it answers a forced draft push, so it takes --push, and no --land, \
+             whose push is never forced"
+        ));
     }
     if a.squash && matches!(a.scope.scope.as_ref(), Some(RepoScope::Sides(s)) if !s.is_both()) {
         return Err(format!(
@@ -1168,7 +1179,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
     Ok(if a.squash {
         CycleParams::Squash(SquashCycle {
             one: close,
-            yes: a.yes,
+            force: a.force,
             label,
         })
     } else {
@@ -1196,7 +1207,7 @@ fn squash_params(a: &SquashArgs) -> Result<CycleParams, String> {
         &a.body,
         false,
         a.same_version,
-        a.yes,
+        false,
         label,
     )?;
     Ok(CycleParams::Squash(SquashCycle {
@@ -1208,7 +1219,7 @@ fn squash_params(a: &SquashArgs) -> Result<CycleParams, String> {
             dead_end: false,
             land: None,
         },
-        yes: a.yes,
+        force: a.force,
         label,
     }))
 }
@@ -1255,7 +1266,7 @@ impl TryFrom<&CycleArgs> for CycleParams {
                 Ok(CycleParams::Push(PushCycle {
                     agent: publish_scope(p.scope.scope.as_ref(), agent, "cycle push")?,
                     running,
-                    forced: if p.force {
+                    forced: if p.yes {
                         crate::common::ForcedPush::Yes
                     } else {
                         crate::common::ForcedPush::Ask
@@ -2262,6 +2273,7 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
         }
         return Ok(());
     }
+    let forced = answer_forced(ctx, &c.rung, &bookmark, c.land.is_some(), label)?;
     // The files as they were, put back when the closing is not made.
     let mut written: Vec<(PathBuf, String)> = Vec::new();
     for file in [crate::commit::RECORD, record::LADDER_FILE] {
@@ -2289,7 +2301,10 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
             crate::merge::set_parents(ctx, work, "@", parents, label)?;
         }
         let mut params = commit_params(&c.rung, title, body, bookmark);
-        params.land_follows = c.land.is_some();
+        // The push is a step of its own, after the closing is made in both
+        // repos, so one that fails undoes nothing.
+        params.push = false;
+        params.land_follows = c.land.is_some() || c.rung.push;
         crate::commit::commit(ctx, &params)
     })();
     if let Err(e) = &made {
@@ -2304,10 +2319,15 @@ fn close(ctx: &mut Context, c: &CloseCycle, label: &str) -> Result<(), Box<dyn s
     if !single {
         info!("{label}: '{cycle}' is closed, {}", c.shape.said());
     }
-    match &c.land {
-        Some(l) => land_closed(ctx, l, Some(bookmark_of_closing)),
-        None => Ok(()),
-    }
+    let agent = c.rung.agent.clone().filter(|(_, now)| *now);
+    squash::after(
+        ctx,
+        c,
+        bookmark_of_closing,
+        agent.map(|(a, _)| a),
+        forced,
+        label,
+    )
 }
 
 /// The checks a Land makes of its destination, made before a closing
@@ -2590,6 +2610,37 @@ fn land_merge(
     made
 }
 
+/// Ask about a closing's draft push that would be forced, in either repo,
+/// before the closing is made, and return who answers the push then.
+///
+/// A closing is undone in the work repo alone. The agent repo is not
+/// restored, since that would put back the files of a session that is still
+/// writing them. So a no has to come before the agent commit is made.
+fn answer_forced(
+    ctx: &Context,
+    c: &CommitRung,
+    bookmark: &str,
+    lands: bool,
+    label: &str,
+) -> Result<crate::common::ForcedPush, Box<dyn std::error::Error>> {
+    if !c.push || lands {
+        return Ok(c.forced);
+    }
+    let mut sends = vec![(c.running.work.as_path(), bookmark)];
+    if let Some((agent, true)) = &c.agent {
+        sends.push((agent.as_path(), crate::pair::AGENT_BOOKMARK));
+    }
+    let mut forced = c.forced;
+    for (repo, name) in sends {
+        // The closing is made of `@`, so it descends from what `@` does.
+        if let Some(why) = crate::common::forced_bookmark_push(repo, name, "@")? {
+            crate::common::confirm_forced_push(label, name, &why, c.forced, ctx.stdin_is_tty)?;
+            forced = crate::common::ForcedPush::Yes;
+        }
+    }
+    Ok(forced)
+}
+
 /// The bookmarks a closed cycle landed on, named and quoted: those at
 /// or after its landmark, the commit titled with one of `titles`, as
 /// [`landed_bookmarks`] finds them. `None` when no bookmark holds it.
@@ -2805,7 +2856,7 @@ fn push_checks(
         suggest_forced_push: None,
     };
     let scope = if p.agent.is_some() { "b" } else { "p" };
-    let draft_with = format!("`{VC} cycle push -s {scope} --force` pushes it, if you approve");
+    let draft_with = format!("`{VC} cycle push -s {scope} --yes` pushes it, if you approve");
     // A target's own push is never forced, so its refusal names nothing.
     let opts = crate::push::PushOpts {
         suggest_forced_push: draft.then_some(draft_with.as_str()),
@@ -2830,7 +2881,7 @@ fn push_checks(
         false => None,
     };
     let agent_with =
-        format!("`{VC} cycle push -s b --force` pushes it, the agent main forced, if you approve");
+        format!("`{VC} cycle push -s b --yes` pushes it, the agent main forced, if you approve");
     let agent_opts = crate::push::PushOpts {
         forced: p.forced,
         suggest_forced_push: Some(&agent_with),
@@ -8019,28 +8070,31 @@ mod tests {
     }
 
     /// An agent commit `main@origin` reaches is rewritten only with
-    /// `--yes`, nothing rewritten without it.
+    /// `--force`, nothing rewritten without it. `--yes`, which answers a
+    /// question, does not get past the refusal.
     #[test]
-    fn squash_rewrites_a_published_agent_commit_only_with_yes() {
-        let fx = planned("cycle-squash-yes");
+    fn squash_rewrites_a_published_agent_commit_only_with_force() {
+        let fx = planned("cycle-squash-force");
         commit(&fx.work, &[]).expect("the opening");
         fs::write(fx.work.join("work.txt"), "work\n").expect("write");
         commit(&fx.work, &["--title", "feat: one rung", "--body", "b"]).expect("the rung");
         run(&fx.work, &["push", "-s", "b"]).expect("the draft pushed");
         let body = ["close", "--squash", "--body", "Why.\n\nSolution: how."];
-        let err = run(&fx.work, &body).unwrap_err();
-        assert!(
-            err.contains("main@origin") && err.contains("--yes"),
-            "{err}"
-        );
+        let answered = [&body[..], &["--push", "--yes"]].concat();
+        for args in [&body[..], &answered[..]] {
+            let err = run(&fx.work, args).unwrap_err();
+            assert!(
+                err.contains("main@origin") && err.contains("--force"),
+                "{args:?}: {err}"
+            );
+        }
         assert_eq!(
             title_of(&fx.work, "@-"),
             "feat: one rung",
             "nothing rewritten"
         );
-        let mut yes = body.to_vec();
-        yes.push("--yes");
-        run(&fx.work, &yes).expect("squashed");
+        let forced = [&body[..], &["--force"]].concat();
+        run(&fx.work, &forced).expect("squashed");
         assert_eq!(above_main(&fx.work), ["feat: a cycle"]);
     }
 
@@ -8309,7 +8363,7 @@ mod tests {
 
     /// `cycle push` asks before a draft push that would be forced, a
     /// pushed rung squashed into, so without a terminal it is refused
-    /// naming `--force`, and `--force` sends it. Its checks send nothing, and
+    /// naming `--yes`, and `--yes` sends it. Its checks send nothing, and
     /// an agent push that fails after the work-repo's says what went and
     /// what was left, with the command that sends the rest.
     #[test]
@@ -8328,16 +8382,15 @@ mod tests {
 
         let err = run(&fx.work, &["push", "-s", "b"]).unwrap_err();
         assert!(
-            err.contains("would be forced")
-                && err.contains("`vc cycle push -s b --force` pushes it"),
+            err.contains("would be forced") && err.contains("`vc cycle push -s b --yes` pushes it"),
             "{err}"
         );
         assert_eq!(cid(&fx.work, "feat-a-cycle@origin"), pushed, "nothing sent");
 
-        let Ok(CycleParams::Push(p)) = params(&fx.work, &["push", "-s", "b", "--force"]) else {
-            panic!("cycle push --force parses");
+        let Ok(CycleParams::Push(p)) = params(&fx.work, &["push", "-s", "b", "--yes"]) else {
+            panic!("cycle push --yes parses");
         };
-        push_check(&test_ctx(), &p).expect("checked, allowed by --force");
+        push_check(&test_ctx(), &p).expect("checked, answered by --yes");
         assert_eq!(
             cid(&fx.work, "feat-a-cycle@origin"),
             pushed,
@@ -8376,6 +8429,122 @@ mod tests {
         jj_ok(&fx.bot, &["git", "remote", "set-url", "origin", &url]);
         run(&fx.work, &["push", "-s", "b"]).expect("the rest sent, nothing forced now");
         assert_eq!(cid(&fx.bot, "main@origin"), cid(&fx.bot, "main"));
+    }
+
+    /// `cycle close --push` asks before a forced draft push, and `--yes`
+    /// answers in every shape. Where nothing asks, `--yes` is refused.
+    #[test]
+    fn close_takes_yes_for_a_forced_draft_push() {
+        let fx = planned("cycle-close-yes");
+        commit(&fx.work, &["--push"]).expect("the opening, pushed");
+        fs::write(fx.work.join("one.txt"), "one\n").expect("write");
+        commit(
+            &fx.work,
+            &["--title", "feat: one rung", "--body", "b", "--push"],
+        )
+        .expect("a rung, pushed");
+        let pushed = cid(&fx.work, "feat-a-cycle@origin");
+        fs::write(fx.work.join("one.txt"), "one, fixed\n").expect("write");
+        jj_ok(&fx.work, &["squash"]);
+
+        for args in [
+            &["close", "main", "--yes"][..],
+            &["close", "main", "--land", "--push", "--yes"],
+        ] {
+            let err = run(&fx.work, args).unwrap_err();
+            assert!(err.contains("it takes --push, and no --land"), "{err}");
+        }
+        let before = (cid(&fx.work, "@-"), cid(&fx.bot, "@-"));
+        let close = ["close", "main", "--push"];
+        let err = run(&fx.work, &close).unwrap_err();
+        assert!(
+            err.contains("would be forced") && err.contains("--yes"),
+            "{err}"
+        );
+        assert_eq!(cid(&fx.work, "feat-a-cycle@origin"), pushed, "nothing sent");
+        assert_eq!(
+            before,
+            (cid(&fx.work, "@-"), cid(&fx.bot, "@-")),
+            "no closing is made in either repo"
+        );
+
+        // A push that fails leaves the closing in both repos, and `cycle
+        // push` sends it.
+        let url = |repo: &Path| {
+            let list = jj_ok(repo, &["git", "remote", "list"]);
+            list.split_whitespace().nth(1).expect("a url").to_string()
+        };
+        let good = url(&fx.work);
+        let set_url = |u: &str| jj_ok(&fx.work, &["git", "remote", "set-url", "origin", u]);
+        set_url("/no/such/remote.git");
+        let err = run(&fx.work, &[&close[..], &["--yes"]].concat()).unwrap_err();
+        assert!(
+            err.contains("the cycle is closed all the same")
+                && err.contains("`vc cycle push -s b` sends it"),
+            "{err}"
+        );
+        for repo in [&fx.work, &fx.bot] {
+            assert_eq!(title_of(repo, "@-"), "feat: a cycle (closing)");
+        }
+        assert_eq!(cid(&fx.bot, "main"), cid(&fx.bot, "@-"), "the agent main");
+        set_url(&good);
+        run(&fx.work, &["push", "-s", "b", "--yes"]).expect("sent");
+        assert_eq!(
+            cid(&fx.work, "feat-a-cycle@origin"),
+            cid(&fx.work, "feat-a-cycle"),
+            "the closing is on origin"
+        );
+    }
+
+    /// A closing that fails after the agent commit is made is undone in both
+    /// repos, and the agent repo's files keep every line.
+    #[test]
+    fn a_failed_closing_is_undone_in_both_repos() {
+        let fx = laddered("cycle-close-fails");
+        let session = fx.bot.join("session.jsonl");
+        fs::write(&session, "one\ntwo\n").expect("write");
+        let before = (
+            cid(&fx.work, "@-"),
+            cid(&fx.bot, "@-"),
+            cid(&fx.bot, "main"),
+        );
+        // The agent half is made first. The work repo's half then moves
+        // git's HEAD, which is locked, as another git may lock it.
+        let lock = fx.work.join(".git/HEAD.lock");
+        fs::write(&lock, "").expect("locked");
+        let made = run(&fx.work, &["close", "--linear"]);
+        fs::remove_file(&lock).expect("unlocked");
+        let err = made.expect_err("the work half cannot be made");
+        assert!(err.contains("HEAD"), "{err}");
+        let ops = jj_ok(
+            &fx.bot,
+            &[
+                "op",
+                "log",
+                "--no-graph",
+                "-n",
+                "4",
+                "-T",
+                "description ++ '\n'",
+            ],
+        );
+        assert!(
+            ops.contains("restore to operation") && ops.contains("commit "),
+            "the agent half was made and undone: {ops}"
+        );
+        assert_eq!(
+            before,
+            (
+                cid(&fx.work, "@-"),
+                cid(&fx.bot, "@-"),
+                cid(&fx.bot, "main")
+            )
+        );
+        assert_eq!(fs::read_to_string(&session).expect("read"), "one\ntwo\n");
+        run(&fx.work, &["close", "--linear"]).expect("closed by the next try");
+        for repo in [&fx.work, &fx.bot] {
+            assert_eq!(title_of(repo, "@-"), "feat: a cycle (closing)");
+        }
     }
 
     /// `cycle close --squash` needs the one commit's body, or the pointer, and
@@ -8465,7 +8634,7 @@ mod tests {
             let squash = |script: &str| {
                 run_at_terminal(
                     &fx.work,
-                    &["close", "--squash", "--yes"],
+                    &["close", "--squash", "--force"],
                     &format!("{look}{script}"),
                 )
             };

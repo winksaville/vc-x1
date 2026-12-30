@@ -70,8 +70,8 @@ pub struct CommitParams {
     /// Commit although the version's line is unchanged, the check
     /// `[version]` in the config asks for.
     pub same_version: bool,
-    /// A Land follows in the same invocation and publishes what is
-    /// committed, so the commit does not say it is kept local.
+    /// The caller pushes or lands in the same invocation, so the commit
+    /// does not say it is kept local.
     pub land_follows: bool,
     /// Who answers a push that would be forced: a stage's draft push
     /// asks, its `--yes` answering, and a plain commit's refuses.
@@ -359,25 +359,26 @@ fn commit_pair(
         );
     }
     let snapshots = Snapshots::take(pair)?;
-    if agent_now {
-        info!("commit agent: {} -> @- {agent_chid}", agent.display());
-        if let Err(e) = ctx.session(agent)?.commit(&agent_desc) {
-            snapshots.restore(pair, "commit", e.as_ref());
-            return Err(e);
+    let made = (|| -> Result<(), Box<dyn std::error::Error>> {
+        if agent_now {
+            info!("commit agent: {} -> @- {agent_chid}", agent.display());
+            ctx.session(agent)?.commit(&agent_desc)?;
         }
-    }
-    info!("commit work: {} -> @- {work_chid}", work.display());
-    if let Err(e) = ctx.session(work)?.commit(&work_desc) {
+        info!("commit work: {} -> @- {work_chid}", work.display());
+        ctx.session(work)?.commit(&work_desc)?;
+        finish_bookmarks(ctx, work, &plan)?;
+        // Each commit advances its repo's bookmark, with `--push` or
+        // without: the work-repo's above, the agent-repo's here.
+        if agent_now && let Some(name) = &agent_plan {
+            crate::pair::set_agent_bookmark(ctx, agent, name, &agent_chid)?;
+        }
+        Ok(())
+    })();
+    if let Err(e) = made {
         snapshots.restore(pair, "commit", e.as_ref());
         return Err(e);
     }
-    finish_bookmarks(ctx, work, &plan)?;
     if agent_now {
-        // Each commit advances its repo's bookmark, with `--push` or
-        // without: the work-repo's above, the agent-repo's here.
-        if let Some(name) = &agent_plan {
-            crate::pair::set_agent_bookmark(ctx, agent, name, &agent_chid)?;
-        }
         info!(
             "commit: the pair is made, review it with `{VC} show -s b -r @- -R {}`",
             work.display()
@@ -601,7 +602,7 @@ fn push_after(
         if params.advance == Advance::Off {
             info!("commit: kept local, on no bookmark");
         } else if params.land_follows {
-            info!("commit: kept local until the Land that follows publishes it");
+            info!("commit: kept local, and the step that follows publishes it");
         } else {
             info!("commit: kept local, `{VC} push` sends it");
         }

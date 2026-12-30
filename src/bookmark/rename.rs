@@ -15,7 +15,7 @@
 //!   with it to `NEW.opening`, that one first, so a rename that stops
 //!   between the two is finished by a rerun.
 //! - `-s w`, the default in a dual workspace, renames in the work repo,
-//!   `-s a` in the agent repo and `-s b` in both take `--yes`, and `-s
+//!   `-s a` in the agent repo and `-s b` in both take `--force`, and `-s
 //!   p` renames in the repo `-R` names, as it is.
 
 use std::path::{Path, PathBuf};
@@ -61,7 +61,7 @@ pub struct RenameArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repos: `w|work`, `a|agent` or `b|both` with `--yes`, or
+    /// Which repos: `w|work`, `a|agent` or `b|both` with `--force`, or
     /// `p|por` with `-R`, `w` the default in a dual workspace
     #[arg(
         short = 's',
@@ -69,15 +69,15 @@ pub struct RenameArgs {
         value_name = "SCOPE",
         value_parser = repo_scope_parser(ALL_REPO_SCOPES),
         help = format!(
-            "Which repos: {REPO_SCOPE_FORMS}, `a` and `b` with --yes, `p` with -R \
+            "Which repos: {REPO_SCOPE_FORMS}, `a` and `b` with --force, `p` with -R \
              {BOOKMARK_SCOPE_DEFAULT}"
         )
     )]
     pub scope: Option<RepoScope>,
 
     /// Rename a bookmark in the agent repo, `-s a` or `-s b`
-    #[arg(short = 'y', long)]
-    pub yes: bool,
+    #[arg(long)]
+    pub force: bool,
 
     /// Print the renames it would make, and change nothing
     #[command(flatten)]
@@ -98,7 +98,7 @@ impl SubcommandRunner for RenameArgs {
     type Params = RenameParams;
 
     /// Resolve the scope to its repos ([`bookmark_repos`]), the agent
-    /// side only with `--yes`, and refuse a rename to itself.
+    /// side only with `--force`, and refuse a rename to itself.
     fn to_params(&self) -> Result<Self::Params, String> {
         if self.old == self.new {
             return Err(format!("{LABEL}: '{}' is its own name already", self.old));
@@ -108,7 +108,7 @@ impl SubcommandRunner for RenameArgs {
                 self.scope.as_ref(),
                 self.repo.as_deref(),
                 LABEL,
-                Some(("rename a bookmark", self.yes)),
+                Some(("rename a bookmark", self.force)),
             )?,
             old: self.old.clone(),
             new: self.new.clone(),

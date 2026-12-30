@@ -120,24 +120,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### fix: --yes answers a prompt, and --force gets past a refusal
-
-Some commands use `--yes` to get past a refusal, and some refusals do not say which flag gets past
-them. Make every command follow the rule in `agent-data/code.md > vc-x1's command shape`.
-
-- First, an inventory: find every `--yes`, every `--force`, and every refusal in `src/`. Sort them
-  into a flag that answers a y/n question, a flag that gets past a refusal, and a refusal whose
-  message names no flag.
-- Then fix each one that breaks the rule. Known today: `cycle close --squash` uses `--yes` to get
-  past a refusal.
-- `AGENTS.md` describes that case as it is today, so its wording changes with the command. This
-  cycle comes before the proposal of `v0.3.5`, so the set has that change.
-- `cycle close --push` asks before a forced push and names `--yes`, and `cycle close` refuses
-  `--yes` with no `--squash`.
-- `squash-push -s b` asks about a forced push of the agent-repo after it has pushed the work-repo.
-- **feat: a forced push is asked for by --force, and a protected bookmark refuses it** is a separate
-  entry, later still.
-
 ### docs: the README suggests Claude Code settings
 
 Another developer has to be able to install `vc`, take the agent-files, and work, with no change to
@@ -1616,8 +1598,8 @@ commit there is undone by a revert, never by a rewrite.
   - **`--force`**: a forced push is made by `--force` alone, as git names it, refused without it,
     the refusal saying what is lost, and `--yes` kept for the questions that drop nothing, its
     forced meaning deprecated with a warning naming `--force`. Whether the prompt at a terminal
-    stays is decided here. `cycle push` has `--force` already, from **fix: cycle push takes
-    --force and checks before it sends**, and the rest follow it.
+    stays is decided here. `cycle push` had `--force` and takes `--yes` since **fix: --yes answers a
+    prompt, and --force gets past a refusal**, so every command that asks starts from one form.
   - **The consequences said**: the refusal lists each commit `origin` would drop, its id and title,
     and whether it is held locally. We think jj's push refuses a remote bookmark that moved since
     it was last fetched, git's `--force-with-lease`, so every commit dropped is one we hold: this
@@ -4907,6 +4889,9 @@ deliberation moved here whole.
     the fold carried. The closing's record, finalized, is re-applied from the abandoned commit by
     its id. In a dual workspace this is the only way to put a rung before a closing that stands,
     the agent-repo being linear.
+  - A closed cycle that needs one more rung is another case. It was done by hand with `jj` in **fix: --yes
+    answers a prompt, and --force gets past a refusal**, the bookmark moved back and the old closing's
+    change used again, so that the agent commit's link to it holds.
 - **feat: vc-x1 reshapes a draft bookmark**: Reshaping a cycle's bookmark while it is a draft is an
   amend and a force-push typed by hand, so `vc-x1` does both, refusing a bookmark already landed or
   one another branch is stacked on.
@@ -5173,175 +5158,159 @@ its own directory) are separate traversals over the same three values today, and
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### feat: small changes before the agent-files proposal
+### fix: --yes answers a prompt, and --force gets past a refusal
 
 #### Problem
 
-Four small things are to be right before the agent-files are proposed as `v0.3.5`, each found while
-the last cycle ran or before it:
+`--yes` and `--force` do two different jobs, and some commands mix them up. `agent-data/code.md >
+vc-x1's command shape` has the rule: `--yes` answers a y/n question, `--force` gets past a refusal,
+and the message of a question or a refusal names its flag. An inventory of `src/` and `xtask/` found
+these that break it:
 
-- A diff is reviewed after `validate fast` alone, which runs no lint and no command-line test, so a
-  review can be of code that fails `validate full`. It was once in the last cycle, and the fix was
-  one review more.
-- A set of agent-files needs a `vc` that has the commands it names, and only a sentence in
-  `AGENTS.md > Acquaint` says which. An agent compares it by hand at the start of a session, nothing
-  says it later or to a person, and `repo update` has no place to read it (wink, 2026-12-21).
-- `vc check` never asks the other sites, and only `vc markdown check --external` does.
-- `cargo xtask install` refuses a build that is not of a clean `@-`, though one that passed may be
-  wanted as it is. And `--build` put one whose version ends `.dirty` in `~/.cargo/bin` as `vc` with
-  no word, where `xtask/README.md` says that no dirty build takes that name.
+- `cycle close --squash` and `cycle squash` refuse to rewrite an agent commit that is on
+  `main@origin`, and ask nothing. `--yes` gets past that refusal.
+- `bookmark move` and `bookmark rename` refuse `-s a` and `-s b`, and ask nothing. `--yes` gets past
+  that refusal too.
+- `cycle push` asks before a forced push, and `--force` answers it.
+- `cycle close --push` asks before a forced push and says that `--yes` answers. With no `--squash`,
+  `cycle close` refuses `--yes`.
+- `symlink create` asks before it replaces a symlink. With no terminal it stops with "aborted", and
+  does not name `--yes`.
+- `squash --push -s b` asks about the agent-repo after it has pushed the work-repo. A no then leaves
+  the job half done.
 
 #### Solution
 
-Four rungs, one for each:
+Each command follows the rule:
 
-- `validate full` runs in `@` before a review. The run after the commit stays, since `install` takes
-  a build of a commit alone, so the binary that is tested is the one that names the commit.
-- One file, `agent-data/agent-files.toml`, holds the set's version and the lowest `vc` it needs, in
-  place of the empty file `agent-files-vX.Y.Z`:
-
-  ```toml
-  version = "v0.3.5-4"
-  min-vc-version = "0.87.26"
-  ```
-
-  `vc` reads the set's version from it, and one that is older than the minimum warns on every
-  command. A set that has the empty file is still read, and has no minimum.
-- `vc check --external` passes the flag to `markdown check`.
-- `install` warns of a build that is not of what is here now, and asks. `--yes` answers, and it
-  installs. Only a build that is not there, or whose bytes changed since the tests, is refused.
-
-The set is the draft `v0.3.5-4`, and needs `vc` 0.87.26.
+- `--force` replaces `--yes` where a command refuses: `cycle close --squash`, `cycle squash`,
+  `bookmark move`, and `bookmark rename`.
+- `--yes` answers every question: `cycle push` takes it in place of `--force`, `cycle close` takes it
+  in every shape, and `symlink create` names it when there is no terminal. `cycle close --push` asks
+  before it makes the closing.
+- `squash --push` asks all its questions before it changes either repo.
+- A `cycle close` that fails undoes both halves, or keeps both when only the push failed.
 
 #### Acceptance check
 
-- `AGENTS.md > The per-rung flow` has `validate full` before "please review the diff", and no other
-  place in the agent-files or `CONTRIBUTING.md` says `validate fast` is enough for one.
-- In this workspace `vc -V` and `vc agent-files version` say `v0.3.5-4`, and no command warns.
-  - With `min-vc-version` raised past the `vc` that runs, a command that reads and one that writes
-    each warn, naming both versions, and do their work.
-  - A workspace with the empty file, `io-uring-x1`'s, says `v0.3.3` as before, with no warning.
-  - A file that does not parse, or a minimum that is no version, is a warning that names the file,
-    and stops nothing.
-  - `vc agent-files copy` from here into a copy of an older set leaves the new file and not the
-    empty one, and `vc agent-files diff` then exits zero.
-- `vc check --external` fails on a link to a page that is gone, and `vc check` passes over it.
-- `cargo xtask install --release --build` with an edit in `@` warns, and with no terminal and no
-  `--yes` installs nothing. With `--yes` it installs, and with an empty `@` it asks nothing.
-  `cargo xtask install --build`, the dev one, asks in neither case.
-- `cargo xtask install` of a validated build, with an edit made in `@` since, does the same, and a
-  kept file whose bytes changed is refused with `--yes` too.
+- Without `--force`, `cycle close --squash`, `cycle squash`, `bookmark move -s a`, and `bookmark rename
+  -s a` each refuse and name `--force`. With it they do the work, and `--yes` does not get past the
+  refusal.
+- With no terminal, `cycle push` of a rewritten draft names `--yes` and sends nothing. With `--yes` it
+  sends.
+- `cycle close main --push --yes` is accepted with no `--squash`.
+- `symlink create` with no terminal, over a symlink to another target, names `--yes` and changes
+  nothing.
+- `squash --push -s b` with no terminal, when only the agent-repo's push would be forced, changes and
+  pushes nothing in either repo.
+- No text in the agent-files, `README.md`, or the help names the old flag for one of these.
 - `cargo xtask rehearse` passes.
 
-Passed on 2026-12-30, with the build of the closing. The trials of the version file and of `install`
-were made in their own rungs, in throwaway workspaces and with a cargo home of their own, and the
-rehearsal with the build of the last rung.
+Passed on 2026-12-30, with the build of the closing. Each command was run by hand in a
+throwaway workspace with a home of its own, with no terminal.
 
 #### Deliberation
 
-- Four entries are one cycle (wink, 2026-12-30): each is small and settled, and one opening,
-  closing, and Land do for all, with one draft of the set.
-  - Left out: **fix: --yes answers a prompt, and --force gets past a refusal**, whose size its
-    inventory has yet to say, and **docs: the README suggests Claude Code settings**, whose patterns
-    are tested on the 9950x first.
-- The validation comes first, so the rungs after it run under the rule they are committed with.
-  Weighed: Clippy added to `validate fast`, a few seconds, which finds no failure of the
-  command-line tests.
-- An older `vc` warns, and does not refuse a command that writes, as the entry had thought (agent,
-  agreed by wink, 2026-12-30).
-  - `main.rs` keeps no list of the commands that write, since one that grows a write later would
-    stay on the wrong side of it unseen.
-  - An older `vc` does no harm with a newer set: clap refuses a command that it lacks. A config is
-    refused, since misreading one can do harm.
-- The version keeps its `v` in the file, the one spelling that `versioning.md` has for it.
-- The file reverses the choice of 2026-09-01, a version read from a listing. It costs a read, and a
-  bump is an edit and not a rename. It gains the second number, and one path whose log,
-  `git log -- agent-data/agent-files.toml`, is the history of the sets that a workspace has used.
-  `vc list` takes no path, and gets no option for it here.
-- There is no `check --all`. `vc check` runs all the checks already, and going deeper means another
-  thing for each: the network for `markdown check`, every commit for `desc check`, and which configs
-  for `config check`, whose `-s all` has the word. A later option is a named flag, passed to its
-  check.
-- Every install that is only warned of goes through, by a yes or `--yes` (wink, 2026-12-30), where
-  the plan had a refusal. It is the rule in `code.md` for the two flags, and `vc`'s own for a forced
-  push.
-  - `--dirty` goes, since `--yes` does all that it did.
-  - A review's build, `install --build` as `vc-dev`, is not asked about: it is asked for by name,
-    and it replaces nothing that another session runs.
-- A bend of the rules (wink, 2026-12-30): "permission granted to complete through the work-rungs,
-  don't forget to update docs", given with the plan.
-  - It covers the opening's commit, and for each work rung its reviews, test, commit, and draft
-    push.
-  - It does not cover the closing, the Land, a forced push, or an install of the release.
+- The old flag goes at once, with no warning period.
+  - It is the rule in `code.md` for a retired spelling. `clap` then gives its own error, which lists
+    the flags that there are.
+- `cycle push` takes `--yes`, provisional.
+  - It asks a question, so the rule gives it `--yes`, as `push` and `squash --push` have it.
+  - **feat: a forced push is asked for by --force, and a protected bookmark refuses it** may change
+    all the forced pushes to `--force` later. It then starts from commands that are all alike.
+- These stay as they are, since they follow the rule:
+  - `--force` of `sync`, `repo delete`, `xtask copy`, and `config -o`, each named by its refusal.
+  - `--yes` of `push`, `squash --push`, `repo delete`, `repo rename`, `repo move`, `rung commit`, `rung
+    link`, and `cargo xtask install`, each the answer to a question.
+  - A flag with a name of its own, such as `--allow-backwards`, `--ignore-immutable`, or
+    `--same-version`. Its refusal names it, and it says more than `--force` does.
+- `cycle close --push` asks before it makes the closing.
+  - A question comes before the work, so a no leaves nothing to undo.
+- A failed close is in this cycle, as a rung added after the first closing.
+  - Its first closing was found to leave the agent-repo's half behind when a push failed. The user
+    asked for the other ways that a close can fail to be fixed here too.
+  - The cycle was opened again by hand, with `jj`, and its closing was made again.
+  - A failed push keeps the closing, and does not undo it, since one repo's half may be on origin.
+- The set becomes the draft `v0.3.5-5` and needs `vc` 0.87.27, since `AGENTS.md` names the new flag.
+- **docs: the README suggests Claude Code settings** is not in this cycle. Its patterns are tested on
+  the 9950x first, which did not answer on the network on 2026-12-30.
+- A bend of the rules: "Permission to complete the 2 remaining todos before 0.3.5", given while the
+  user was away.
+  - The agent reads it as covering this cycle's reviews, tests, commits, draft pushes, and closing.
+  - It does not cover the Land, a forced push, or an install of the release.
 
 #### Rungs
 
 The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
 
-##### feat: small changes before the agent-files proposal (opening)
+##### fix: --yes answers a prompt, and --force gets past a refusal (opening)
 
 The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
 Todo entry moved into this block.
 
-##### docs: a rung is validated in full before its review
+##### fix: --force gets past what --yes got past
 
-A diff was reviewed after `validate fast` alone, so a lint or a command-line test could fail once it
-was approved and committed.
+Four commands refused and asked nothing, and took `--yes` to go on.
 
-* `validate full` runs in `@` before each review, a plan's, a rung's, and a fix's.
-  - `AGENTS.md > The per-rung flow` and the Recipes say it, and `rationale.md` says why.
-  - The run after the commit stays, since `install` takes the build of a commit.
-* `validate fast` is for a check while the work goes on, in `CONTRIBUTING.md > Tasks` and
-  `xtask/README.md`. The starter files of a new project said "before each review" of the full one
-  already.
+* `--force` gets past each refusal, and the refusal names it: `cycle close --squash` and `cycle
+  squash` over an agent commit on `main@origin`, and `bookmark move` and `bookmark rename` in the
+  agent-repo.
+  - `cycle squash` and the two `bookmark` verbs ask nothing, so they have no `--yes` now.
+  - The two messages that print a `bookmark move` to paste print it with `--force`.
+* `cycle close --squash --push` does both, so it takes both flags. `--force` rewrites the agent
+  commit, and `--yes` answers for the forced push. Neither does the other's job, and a test tries
+  `--yes` on the refusal.
+* The set is the draft `v0.3.5-5`, and needs `vc` 0.87.27.
 
-##### feat: a set's version and the vc it needs are in one file
+##### fix: --yes answers every question
 
-The set's version was the name of an empty file, and the lowest `vc` it needs a sentence that an
-agent compared by hand.
+Three commands ask, and two of them did not take `--yes` as the answer.
 
-* `agent-data/agent-files.toml` holds both, and `src/agent_files.rs` reads it.
-  - The banner, `vc version`, `agent-files version`, and the label of `agent-files size` have the
-    version from it.
-  - An older set's empty file is read when there is no `agent-files.toml`, and needs no `vc`.
-* A `vc` older than `min-vc-version` warns on every command, and so does a file that does not read.
-  Neither stops anything.
-  - `src/min_version.rs` compares for the set as it does for a config.
-* `AGENTS.md > Acquaint` points at the file and holds no number, so a set that needs a later `vc`
-  changes one line. `versioning.md` says when the minimum goes up, and `rationale.md` why the name
-  was replaced.
+* `cycle push` asks before a forced push. `--yes` answers, in place of `--force`.
+* `cycle close --push` takes `--yes` in every shape. Before, it named `--yes` and then refused it with
+  no `--squash`.
+  - It asks before the closing is made. Before, a no came after it: the work-repo was put back, and the
+    agent-repo kept a closing commit with no partner, so the next try made a second one.
+  - Where it asks nothing, with no `--push` or with a `--land`, `--yes` is refused, as `rung commit`
+    refuses it.
+* `symlink create` with no terminal names `--yes`. Before, it said "aborted".
+  - It no longer reads an answer from a pipe, as no other command does.
 
-##### feat: check takes --external
+##### fix: squash --push asks before either repo changes
 
-`vc check` never asked the other sites, so checking everything took two commands.
+`squash --push -s b` asked about the agent-repo after it had pushed the work-repo, so a no left the
+job half done.
 
-* `vc check --external` passes the flag to `markdown check`, which asks, keeps what was there, and
-  fails on a page that is gone.
-  - Plain `vc check` uses no network, so its answer is the same each time.
-  - Its test asks a server of its own, on the machine, and never another site.
-* An option that makes one check look further is a flag with its own name, and there is no `--all`.
+* A run has two halves. The first checks each repo and asks each question, and changes nothing. The
+  second squashes and pushes.
+  - A no, or no terminal to ask at, leaves both repos as they were.
+  - Both repos' lines, clean or dirty, are printed before the first push.
+* A push that fails is another matter. The work-repo goes first, so the agent-repo's push may fail
+  after it, and the command is then run again.
 
-##### fix: install warns and asks, and --yes answers
+##### fix: a failed close leaves both repos whole
 
-`install` refused a build that was not of a clean `@-`, whatever the user wanted, and `--build` put
-a dirty one in place as `vc` with no word.
+A `cycle close` that failed partway left the two repos apart, or took back lines of the session's
+transcript. It now either undoes both halves or keeps both.
 
-* A kept build that is not of what is here now is warned of, and `install` asks. `--yes` answers,
-  and it installs.
-  - The warning says what the build is of, edits in `@` or another commit, and how to get one of
-    what is here.
-  - With no terminal and no `--yes` nothing is installed.
-* `--build` warns of edits in `@`, and asks when the build would take the release's plain name, before
-  it builds. A review's `vc-dev` is warned of and not asked about.
-* A build that is not there, or whose bytes changed since the tests, is refused, `--yes` or not.
-* `--dirty` is gone, since `--yes` does what it did, so `xtask/` is 0.5.0.
-* A copy to make by hand is no longer printed, there being no refusal that needs one.
+* A step that fails while the closing is made undoes both halves, the bookmarks' moves included.
+  - Before, a bookmark that could not be moved left the agent-repo's half in place.
+  - The same code makes a rung's commit and the plan's, so they are undone the same way.
+* A push that fails undoes nothing. The closing stays in both repos, and the message names `cycle
+  push`.
+  - The push may have sent one repo's half already, and that cannot be undone here.
+  - `cycle close --squash` and a change of shape kept what they made already, and now say so.
+* Undoing in the agent-repo leaves its files as they are. A session writes its transcript there while
+  the command runs, and `jj op restore` puts back the files too, so it took back the last lines.
+  - Lines that the undone commit held are edits in `@` again, and the next commit has them.
+  - Every command that undoes work in the agent-repo has this, `squash` and `rung link` among them.
+* jj refuses to make the same commit twice in a second, and an undo comes that soon. The undo then
+  gives its commit a time a second later.
 
-##### feat: small changes before the agent-files proposal (closing)
+##### fix: --yes answers a prompt, and --force gets past a refusal (closing)
 
 * The acceptance check passed, and the record is finalized.
-* The size of the set is recorded, 8 lines more.
-* Found by wink testing the closed cycle, and fixed in the closing: `install --build` as `vc-dev` said
-  nothing of edits in `@`, and `--build --dry-run` gave no warning at all.
+* An undo of a failed close was checked by hand: the work half made to fail, and then the push.
+* The size of the set is recorded. It is the same number of lines.
 
 # References

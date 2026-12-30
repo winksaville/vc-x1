@@ -229,7 +229,7 @@ fn agent_repo_check_main(
     }
     Err(format!(
         "{LABEL}: the agent main is at {}, behind the partner {} of {}, and a fast-forward \
-         moves the work target alone: `{VC} bookmark move -s a --yes main {}` puts it there, \
+         moves the work target alone: `{VC} bookmark move -s a --force main {}` puts it there, \
          when it descends from where it is",
         short(&main),
         short(partner),

@@ -87,6 +87,7 @@ since its note is prose.
 | 2026-12-29 | chore(agent-files): the set carries no hooks | 9 | 2434 | the draft `v0.3.5-2`: Acquaint's Hooks step and the Hooks practice go, 8 lines in AGENTS.md; the why 8 lines less in `rationale.md`, out of the total |
 | 2026-12-30 | feat: a command is a noun and its verbs | 9 | 2449 | the draft `v0.3.5-3`: the commands' new names, and the set needs 0.87.25, reworded in place; when a command is a noun or a verb, 12 lines in code.md, and the form `todo check` checks, 3 in notes.md |
 | 2026-12-30 | feat: small changes before the agent-files proposal | 9 | 2457 | the draft `v0.3.5-4`: the set's version and the `vc` it needs in one file, 5 lines in versioning.md, and the full validation before a review, 3 in AGENTS.md; the why 14 lines in `rationale.md`, out of the total |
+| 2026-12-30 | fix: --yes answers a prompt, and --force gets past a refusal | 9 | 2457 | the draft `v0.3.5-5`: `--force` for `cycle close --squash`, and the set needs 0.87.27, each reworded in place |
 
 Per file for three versions of the set, newest on the left, the window sliding at each new version
 so the earlier history is in the commits. A draft takes the column of the draft before it, so beside
@@ -96,7 +97,7 @@ landings before the set was versioned relative to the first version (`- v0.1.0` 
 its own row above. A cell in angle brackets, `<543>`, is a file the total leaves out, shown so a
 reader sees what it costs, and an empty cell is a file that was not in the set that landing.
 
-| File | v0.3.5-4 | v0.3.4 | v0.3.3 |
+| File | v0.3.5-5 | v0.3.4 | v0.3.3 |
 |---|---:|---:|---:|
 | AGENTS.md | 744 | 749 | 701 |
 | agent-data/code.md | 166 | 151 | 107 |

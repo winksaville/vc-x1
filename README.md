@@ -524,11 +524,11 @@ vc rung commit --body "The greeting is cold. Solution: a wave."
 vc cycle push                            # or push it once you approve the rung
 echo 'echo "hello, world \o/"' > hello.sh
 vc squash                                # `rung squash` refuses a rung that is pushed
-vc cycle push --force                    # the rung that origin has was changed
+vc cycle push --yes                      # the rung that origin has was changed
 vc cycle close main --land --push        # close, land, and publish in one command
 ```
 
-Without `--force` that push asks you first. The Land deletes the draft's bookmarks from origin.
+Without `--yes` that push asks you first. The Land deletes the draft's bookmarks from origin.
 
 #### An urgent fix in the middle of a rung
 
@@ -1032,10 +1032,10 @@ and `delete`. `list` only reads, and shows both repos by default. For the others
 
 `bookmarks` is taken for `bookmark`, so `vc bookmarks list` is the same command.
 
-`move` and `rename` in the agent repo, `-s a` or `-s b`, take `--yes`, since the agent repo's `main`
-is otherwise set by the commands that commit there. With `-s b` each verb acts in both repos, the
-same name in each and the target resolved in each, and all but `delete` check every repo before any
-changes.
+`move` and `rename` in the agent repo, `-s a` or `-s b`, take `--force`, since the agent repo's
+`main` is otherwise set by the commands that commit there. With `-s b` each verb acts in both repos,
+the same name in each and the target resolved in each, and all but `delete` check every repo before
+any changes.
 
 #### bookmark list
 
@@ -1072,7 +1072,7 @@ bookmark already at the target is left as it is. Nothing is pushed.
 vc bookmark move feature @-                   # forward to the last commit
 vc bookmark move main feature                 # main to where feature is
 vc bookmark move feature X --allow-backwards      # off its line
-vc bookmark move main @- -s b --yes           # main in both repos
+vc bookmark move main @- -s b --force         # main in both repos
 vc bookmark move main @- -s p -R ../other     # any repo, unchecked
 ```
 
@@ -2598,13 +2598,13 @@ Behavior notes:
 - With an empty `@` but work still to do, it skips the squash and still pushes.
 - If the bookmark doesn't match `<bookmark>@origin` at start (an earlier publish was lost, see
   [agent-repo check](#agent-repo-check)), it says so and proceeds: publishing is its job.
-- It asks before a forced push, before changing that repo. With `-s b` the work repo is done first,
-  so a question about the agent repo comes after the work repo's push. When the squash would fold
-  into a target already in `::<bookmark>@origin`, or `<bookmark>@origin` is not an ancestor of the
-  target, the push would be forced, so it warns "squash --push: the push of '<bm>' is forced, since
-  <why>" and asks "rewrite the published '<bm>@origin'? [y/N]". The `--yes` flag answers in advance,
-  a configured `squash.yes` never does, and without a tty and `--yes` it is an error that
-  changes nothing. A bookmark with no remote yet is never asked about.
+- It asks before a forced push. With `-s b` it asks about both repos before it changes either, so a
+  no leaves both as they were. When the squash would fold into a target already in
+  `::<bookmark>@origin`, or `<bookmark>@origin` is not an ancestor of the target, the push would be
+  forced, so it warns "squash --push: the push of '<bm>' is forced, since <why>" and asks "rewrite
+  the published '<bm>@origin'? [y/N]". The `--yes` flag answers in advance, a configured
+  `squash.yes` never does, and without a tty and `--yes` it is an error that changes nothing. A
+  bookmark with no remote yet is never asked about.
 - Preflight refuses bad states before rewriting anything: unresolvable squash revsets, an
   ochid-dropping squash (see [Testing the ochid-trailer guard](CONTRIBUTING.md#testing-the-ochid-trailer-guard)),
   conflicts, a missing or untracked bookmark or one that is not at the target, an undescribed push
