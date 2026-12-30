@@ -1,6 +1,7 @@
 //! The `check` subcommand: vc-x1's own checks of a workspace, its
-//! records, its commit descriptions, and its agent repo, each
-//! read-only and exiting non-zero on a finding. The config's check is
+//! records and its agent repo, each read-only and exiting non-zero on
+//! a finding. The check of its commit descriptions is `desc check`
+//! ([`crate::desc`]). The config's check is
 //! `config check` ([`crate::config_cmd`]), its code here in
 //! [`config`].
 //!
@@ -9,7 +10,6 @@
 
 pub mod agent;
 pub mod config;
-pub mod desc;
 pub mod markdown;
 pub mod todo;
 
@@ -41,27 +41,6 @@ pub enum CheckCommand {
         `vc squash-push -s a`."
     )]
     Agent(agent::CheckAgentArgs),
-
-    /// Check commit descriptions against the other repo
-    #[command(long_about = "Check commit descriptions against the other repo.\n\n\
-        Output columns: STATUS  CHID  OCHID  TITLE  [DETAILS]\n\n\
-        CHID is the commit's change id, and OCHID the change id of the\n\
-        commit it links to in the other repo. +1 says it links to one more,\n\
-        the last being shown, as in `list`.\n\n\
-        Status labels:\n  \
-          ok   : ochid trailer is valid\n  \
-          err  : ochid has issues (wrong prefix, wrong length, ID not found), or\n         \
-          an orepo names the wrong repo\n  \
-          miss : no ochid trailer; shows match from other repo if found\n  \
-          lost : the trailer says `lost`, a partner known to be gone\n  \
-          none : the trailer says `none`, no partner by choice\n  \
-          @    : the work `@`, which has no trailer until its commit is made\n\n\
-        An ok line may end in [note: ...], an agent partner that is not\n\
-        pushed for one.\n\n\
-        With no -r the newest commit below the work `@` is checked, and\n\
-        with -n 10 the newest ten. Exits non-zero on an `err`. A `miss`\n\
-        is reported and fails nothing.")]
-    Desc(desc::CheckDescArgs),
 
     /// Check a markdown record's links, citations, and code spans
     #[command(
@@ -96,7 +75,6 @@ impl CheckArgs {
     pub fn dispatch(&self, ctx: &mut Context) -> ExitCode {
         match &self.what {
             CheckCommand::Agent(args) => args.dispatch(ctx),
-            CheckCommand::Desc(args) => args.dispatch(ctx),
             CheckCommand::Markdown(args) => args.dispatch(ctx),
             CheckCommand::Todo(args) => args.dispatch(ctx),
         }
@@ -121,16 +99,13 @@ mod tests {
         use crate::Cli;
         use clap::Parser;
         let parse = |args: &[&str]| Cli::try_parse_from(args).expect("parses").command;
-        for (new, flags, expect) in [
-            ("agent", &[][..], "Agent"),
-            ("desc", &["-s", "b"][..], "Desc"),
-            ("markdown", &[][..], "Markdown"),
-            ("todo", &[][..], "Todo"),
+        for (name, expect) in [
+            ("agent", "Agent"),
+            ("markdown", "Markdown"),
+            ("todo", "Todo"),
         ] {
-            let mut args = vec!["vc", "check", new];
-            args.extend(flags);
-            let parsed = format!("{:?}", parse(&args));
-            assert!(parsed.contains(&format!("{expect}(")), "{new}: {parsed}");
+            let parsed = format!("{:?}", parse(&["vc", "check", name]));
+            assert!(parsed.contains(&format!("{expect}(")), "{name}: {parsed}");
         }
     }
 

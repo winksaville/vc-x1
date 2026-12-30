@@ -4,15 +4,15 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [feat: the command is named vc (opening)](TODO.md#feat-the-command-is-named-vc-opening)
-- 1 (done) [feat: the binary is vc](TODO.md#feat-the-binary-is-vc)
-- 2 (done) [feat: the user config is in ~/.config/vc](TODO.md#feat-the-user-config-is-in-configvc)
-- 3 (done) [fix: each name completes by its own binary](TODO.md#fix-each-name-completes-by-its-own-binary)
-- 4 (done) [docs: the help and the README say vc](TODO.md#docs-the-help-and-the-readme-say-vc)
-- 5 (done) [docs: the agent-files say vc](TODO.md#docs-the-agent-files-say-vc)
-- 6 (done) [fix: the user config in its old place is read](TODO.md#fix-the-user-config-in-its-old-place-is-read)
-- 7 (done) [feat: a config names the lowest vc that reads it](TODO.md#feat-a-config-names-the-lowest-vc-that-reads-it)
-- 8 (done) [feat: the command is named vc (closing)](TODO.md#feat-the-command-is-named-vc-closing)
+- 0 (done) [fix: every ochid trailer is read and repaired (opening)](TODO.md#fix-every-ochid-trailer-is-read-and-repaired-opening)
+- 1 (done) [fix: fix-desc repairs each ochid line by itself](TODO.md#fix-fix-desc-repairs-each-ochid-line-by-itself)
+- 2 (done) [fix: check desc checks a commit that also names a lost partner](TODO.md#fix-check-desc-checks-a-commit-that-also-names-a-lost-partner)
+- 3 (done) [feat: desc is a noun with show, check, and fix](TODO.md#feat-desc-is-a-noun-with-show-check-and-fix)
+- 4 (done) [fix: desc fix counts what is right, and says a dry run](TODO.md#fix-desc-fix-counts-what-is-right-and-says-a-dry-run)
+- 5 (done) [feat: desc fix takes a scope, and check and fix default to work](TODO.md#feat-desc-fix-takes-a-scope-and-check-and-fix-default-to-work)
+- 6 (done) [fix: desc check loads the other repo once, and writes nothing](TODO.md#fix-desc-check-loads-the-other-repo-once-and-writes-nothing)
+- 7 (done) [fix: desc check lists what is not ok, in the words of its lines](TODO.md#fix-desc-check-lists-what-is-not-ok-in-the-words-of-its-lines)
+- 8 (done) [fix: every ochid trailer is read and repaired (closing)](TODO.md#fix-every-ochid-trailer-is-read-and-repaired-closing)
 
 ## The TOC
 

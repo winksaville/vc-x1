@@ -724,7 +724,7 @@ mod tests {
             "{agent_desc}"
         );
 
-        let check = crate::check::desc::CheckDescParams {
+        let check = crate::desc::check::DescCheckParams {
             revision: "@-".to_string(),
             limit: None,
             repos: vec![
@@ -734,7 +734,7 @@ mod tests {
             other_repo: None,
             id_len: crate::desc_helpers::DEFAULT_ID_LEN,
         };
-        crate::check::desc::check_desc(&test_ctx(), &check).expect("both directions valid");
+        crate::desc::check::desc_check(&test_ctx(), &check).expect("both directions valid");
     }
 
     /// A work commit published on a topic bookmark is a draft: the fix

@@ -221,7 +221,7 @@ EOS
     done <"$dir/body"
     echo 'echo "== the checks"'
     after "$head"
-    echo 'vc check desc -s b'
+    echo 'vc desc check -s b'
     if grep -Eq '^vc cycle (land .*|.* --land) --push' "$dir/body"; then
         cat <<'EOS'
 for repo in . .agent-session; do

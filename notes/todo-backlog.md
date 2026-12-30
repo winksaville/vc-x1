@@ -158,11 +158,6 @@ State machine becomes scope-aware: a single-side scope skips
 Parallel to `init --scope` for role selection. Topology (`--por` vs dual) is the separate `--por`
 boolean. Was 0.42.0-6 (deferred at -4.7 close-out). [[10]],[[11]],[[12]]
 
-### validate-desc / fix-desc: `--scope` flag
-
-Same role vocabulary as elsewhere: `work` validates the work-repo's commits against agent, `agent`
-reverses, `work,agent` does both (new default). [[10]],[[11]],[[12]]
-
 ### Unify `.vc-config.md` accessors onto Pattern B
 
 (typed struct + `load_from(path)`, like new `config::UserConfig` and `push::resolve_state_layout`).

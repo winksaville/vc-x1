@@ -1,7 +1,7 @@
 # The revset language vc-x1 accepts
 
 A revset is jj's notation for a set of commits. `-r`/`--revision <REVSET>` on `list`, `show`,
-`desc`, `chid`, `check desc`, and `fix-desc` takes one and hands it to jj as written, so what
+`desc show`, `chid`, `desc check`, and `desc fix` takes one and hands it to jj as written, so what
 `vc-x1 list -r` prints is what `jj log -r` selects. This file is the short course: the operators,
 a way to picture them, examples run in this repo, and how-tos. jj's own reference is the
 authority, `jj help -k revsets`.

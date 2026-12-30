@@ -17,7 +17,9 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-_None._
+- Do not run `bash agent-data/hooks.sh install`, though `hooks.sh check` asks for it at acquaint. On the
+  3900x `bash-allow.sh` and `bash-guard.sh` are unregistered on purpose since 2026-12-29, for the trial
+  in **chore(agent-files): the set carries no hooks**.
 
 ## In Progress
 
@@ -83,12 +85,19 @@ and promotes what is met ([Opening](AGENTS.md#opening)).
   - Place when unblocked: none of its own, it unblocks **Drop the retired task commands**.
 
 - **The old `vc-x1` and its config are removed.** (wink + agent, 2026-12-28, from **feat: the command
-  is named vc**) The installed `vc-x1`, 0.87.21, and `~/.config/vc-x1` stay for the projects that
-  still run it, and nothing updates them. The user then deletes both, and the hooks stop taking the
-  old name. `vc` still reads a config in the old place, for as long as `code.md > vc-x1's config
-  compatibility` says.
-  - Waits on: no file of iiac-perf, io-uring-x1, t1, tv0, zc-ring-x1, or `scripts` giving a `vc-x1`
+  is named vc**) The installed `vc-x1`, 0.87.21, and `~/.config/vc-x1` stay until the projects below
+  are updated, and nothing updates them. On the 3900x the two binaries are `vc-x1.bak` and
+  `vc-x1-dev.bak` in `~/.cargo/bin` since 2026-12-29, so that nobody runs one by accident. A project
+  that needs one copies it back. The user then deletes them and the config. `vc` still reads a
+  config in the old place, for as long as `code.md > vc-x1's config compatibility` says.
+  - Waits on: no file of io-uring-x1, actor-x1, zc-ring-x1, iiac-perf, or `scripts` giving a `vc-x1`
     command, as `git grep` finds them, frozen notes aside.
+  - The first four adopt `v0.3.5` in that order, `iiac-perf` last, since it is at `v0.2.9` and has
+    work in flight. `scripts` has no agent-files, so only its own files change.
+  - No other project holds this up. On 2026-12-29 all 798 of wink's GitHub repos were checked for a
+    `.vc-config.md` or `.vc-config.toml`. The rest that have one are dormant, `uis-x1` among them, or
+    are tests, `t1` and `tv0` among them. A dormant one is updated when work on it starts again.
+  - Remove `Bash(vc-x1 *)` from `~/.claude/settings.json` at the same time.
   - Place when unblocked: first, being small.
 
 ## Todo
@@ -98,25 +107,142 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### fix: every ochid trailer is read and repaired
+### chore(agent-files): the set carries no hooks
 
-A work commit that names two agent-repo commits has two `ochid:` trailers. Several commands read the
-last one alone, and one of them can lose a link. This was read from the code, so reproduce each one
-first.
+The agent-files carry three Claude Code hooks and their installer, and `vc` needs none of them. They
+are one person's machine setup, they work fully on Linux alone, and `~/scripts` installs them too, so
+they have two owners. Take them out of the set before `v0.3.5` (wink + agent, 2026-12-29).
 
-- Can lose data: `fix-desc --no-dry-run` checks the last `ochid:` line of a commit and rewrites
-  every one to the same id.
-- `check desc` checks the last trailer, so a first one that names nothing passes.
-- The columns of `list` and `show` print the last trailer alone.
-- `fix-desc` repairs an `ochid: lost`, which `check desc` accepts.
-- `check desc --other-repo` with `-s b` checks both repos against that one path.
-- Each trailer is checked and repaired as its own, and a commit is reported once with everything
-  found.
-- `lookup`'s search for a partner reads all of them already, and so does the guard of `squash-push`.
-- It overlaps [vc-x1 push: record uncovered work commits (N:1
-  work<->agent)](#vc-x1-push-record-uncovered-work-commits-n1-work-agent).
-- It joins two entries, **validate-desc and fix-desc read every ochid trailer** and a part of **fix:
-  what comparing the help with the code found**.
+- Delete `bash-allow.sh`, `bash-guard.sh`, `inhibit-sleep.sh`, and `hooks.sh` from `agent-data/`.
+- Remove what names them: the rules and the acquaint step in `AGENTS.md`, `rationale.md`, and the
+  three install lines in the README. The rule against a masked exit status stays.
+- Update the entries that name them: **fix: bash-guard catches an accidental whole-output command**
+  and **vc-x1 runs on Windows and macOS**.
+- `~/scripts` keeps `inhibit-sleep.sh`. Its own agent makes the changes there.
+- `bash-allow.sh` is replaced by `Bash(vc *)` and `Bash(vc-dev *)` in `~/.claude/settings.json`.
+
+The guard has a trial, on the 3900x, from 2026-12-29. `bash-guard.sh` is unregistered there and its
+file is kept, to learn whether the written rule is enough:
+
+- From 2026-10-27 to 2026-12-29 the guard denied 300 commands. By a rough count 149 were harmless
+  reads, 105 were tests, builds, checks, or writes, and 46 printed the exit status.
+- After about a week, search the transcripts for commands that the guard would have denied, and look
+  for a failure that the agent missed.
+- None missed: delete the guard. Some missed: register it again from `~/scripts`, for tests, builds,
+  and commands that change something, and not for reads.
+- The cycle need not wait for the trial, since the set drops the guard either way. Move its 19 test
+  cases from `hooks.sh` to `~/scripts` before they are deleted.
+- **feat: xtask is quiet by default, and -v says more** may remove most of the need, since agents add
+  `| tail` when the output is long.
+
+### A command is a noun and its verbs
+
+(wink, 2026-12-14, and the entry it replaces, which made `fix-desc` a command and a flag) Most
+groups are a noun and its verbs, `agent-files`, `bookmark`, `cycle`, `rung`, `repo`, `xtask`, and
+`trailers`, and `check` is a verb and its nouns, so what is done to one thing is spread over
+commands: `check todo` and `fix-todo`. `desc show`, `desc check`, and `desc fix` are done, by **feat:
+desc is a noun with show, check, and fix** (2026-12-29).
+
+- **Solution**, provisional: a command on the workspace as a whole is a plain verb, and any other
+  is a noun and its verbs:
+  - `todo check|fix`, from `check todo` and `fix-todo`
+  - `markdown check`, from `check markdown`
+  - `agent-repo check`, from `check agent`, which checks that the agent-repo is published
+- **Unchanged**: the plain verbs, `commit`, `push`, `sync`, `status`, `list`, `show`, `init`, and
+  `clone` among them, which `git` and `jj` users know, and `agent-files` and `agent-session`, whose
+  hyphen is the noun's own.
+- **Open**:
+  - Whether a bare `vc-x1 check` runs every check, since `check --help` is the one list of them
+    today.
+  - What `squash-push` becomes, its name two verbs.
+  - An optional value's form, `check todo` taking its file as `--file` and `check markdown` its
+    paths as positionals since **fix: check markdown reads the tracked files**.
+- An old name goes outright, a typed one getting clap's error, the rule since **chore:
+  retirements, help, and code spans**.
+- Every doc naming one changes with it, among them `agent-data/cycle-model.md`, `agent-data/jj.md`,
+  and `vc-config.md`, which still names `config --validate`, so the agent-files change too.
+- **code.md** (from **docs: code.md states vc-x1's command shape**, its docs written by
+  the cycles it cited): the cycle adds to `agent-data/code.md`'s **vc-x1's command shape**,
+  started by **chore: retirements, help, and code spans**: a command is a noun and its verbs, no
+  hyphenated name, and a required value is a positional when practical, from **feat: every
+  required argument is a positional**. A command that departs from it is named there with why, and
+  the section says when an optional value is a flag and when a positional.
+- **`config`** is done by **feat: breaking config changes**, as `config
+  current`, `default`, `merge`, `show`, and `check`, a bare `config` refused, their paths positionals.
+- **`--file` elsewhere** (wink, 2026-12-15): `check todo`, `fix-todo`, and `agent-files size` take a
+  file as `--file`, each a positional where practical when its command is renamed.
+- **When**: before `v0.3.5`, since the agent-files name these commands, and each project that adopts
+  them learns the names again.
+
+### feat: the version of vc that a set needs is in a file
+
+Nothing enforces the lowest `vc` that a set of agent-files needs. It is a sentence in `AGENTS.md`
+that an agent compares by hand, and `repo update` has to read it (wink, 2026-12-21).
+
+- A file holds the agent-files version, in place of the empty file `agent-files-vX.Y.Z`. We think
+  `agent-data/agent-files.toml`, with `version` and `min-vc-version`, the key that a config
+  has. One piece of code, `src/min_version.rs`, reads both.
+  - The log of that one path is then the history of the sets this workspace has used.
+  - This reverses the choice of 2026-09-01, a version read from a listing. A file name cannot hold
+    the minimum too. `agent-data/versioning.md` and `agent-data/rationale.md` change with it.
+- `vc` reads the minimum, and its message names the version needed and the one running. We think it
+  warns on a command that reads and refuses one that writes. A `vc` from before the check says
+  nothing.
+- `vc` still reads the version of a set that has the empty file, since `repo update` starts from
+  one.
+- Open: `vc list` takes a revset and no path, and the history of a file needs one.
+
+### fix: --yes answers a prompt, and --force gets past a refusal
+
+Some commands use `--yes` to get past a refusal, and some refusals do not say which flag gets past
+them. Make every command follow the rule in `agent-data/code.md > vc-x1's command shape`.
+
+- First, an inventory: find every `--yes`, every `--force`, and every refusal in `src/`. Sort them
+  into a flag that answers a y/n question, a flag that gets past a refusal, and a refusal whose
+  message names no flag.
+- Then fix each one that breaks the rule. Known today: `cycle close --squash` uses `--yes` to get
+  past a refusal.
+- `AGENTS.md` describes that case as it is today, so its wording changes with the command. This
+  cycle comes before the proposal of `v0.3.5`, so the set has that change.
+- `cycle close --push` asks before a forced push and names `--yes`, and `cycle close` refuses
+  `--yes` with no `--squash`.
+- `squash-push -s b` asks about a forced push of the agent-repo after it has pushed the work-repo.
+- **feat: a forced push is asked for by --force, and a protected bookmark refuses it** is a separate
+  entry, later still.
+
+### chore(agent-files): propose v0.3.5
+
+The set after `v0.3.4` gives the command its name, `vc`, and no other project has it. Finish the set
+as `v0.3.5` and propose it to the family.
+
+- It follows the entries above, the ones that change the set (wink + agent, 2026-12-29). A project
+  adopts it by the README's **Updating other repos**, since only four have to. What those find by hand
+  goes into **feat: repo update takes a project's set from a path or a URL**.
+- io-uring-x1 tries the draft first. It is clean, and its set, `v0.3.3`, is the nearest.
+- The drafts start at `v0.3.5-0`, by **feat: the command is named vc**.
+- A member tries the set before it is proposed. The guides in the README are run against it first.
+- Each project that adopts it stops using `vc-x1`. When the last one has, the old binary and
+  `~/.config/vc-x1` are deleted.
+
+### docs: one part of the agent-files is tried as a skill
+
+`AGENTS.md` is 749 lines and every session loads all of it. About 420 of them are the cycle
+protocol, which only a cycle needs. Claude Code loads a skill's text, its `SKILL.md`, only when the
+task calls for it or the user types its name. Try one skill, and then decide whether more of the
+agent-files become skills (wink + agent, 2026-12-29).
+
+- Try [The per-rung flow](AGENTS.md#the-per-rung-flow) first. It is long, and every commit uses it.
+- The trial is a local copy that is not committed. `AGENTS.md` stays as it is during the trial.
+- Run one cycle with it, and answer two questions: did the skill load at every rung, and did the
+  agent skip fewer steps?
+- A skill is text that the agent may fail to load. So each hard rule, the approval of a push for
+  one, keeps its sentence in `AGENTS.md`.
+- Each rule has one home, the skill or the agent-file, and never a copy in both.
+- Open: where a skill lives. Claude Code reads `.claude/skills`, but **Every repo's .gitignore
+  ignores .claude, and settings stay out of agent-repos** ignores that directory, and some projects
+  use `.claude` as their agent-repo.
+- Open: whether a Claude Code plugin is a better home. It can hold skills and hooks. Find out how it
+  is installed and updated, and whether an installed copy goes stale.
 
 ### feat: the user config says where an agent-repo is
 
@@ -184,6 +310,11 @@ it move the agent-repo alone, so that an existing workspace can change its layou
 - `init` takes the work-repo's path as its target already. A URL as the target has only `--name`.
 - Two clones of one project get the same place from the base. The second is refused, and told to use
   `--agent-dir`.
+- A case for its test: `vc init txxxx --local-remotes --from vc-x1 --agent-dir <an absolute path outside
+  the project>`. wink tried it on 2026-12-28. It was refused, "is not one directory name inside the
+  project", and made nothing.
+- It comes after **feat: the user config says where an agent-repo is**, since `symlink` is wrong today
+  for an agent-repo that is outside.
 
 ### feat: an older config is translated as it is read
 
@@ -198,24 +329,6 @@ with the new meaning (wink, 2026-12-28). Translate an older config as it is read
   It raises `FORMAT` in `src/min_version.rs`, and it waits until the family has 0.87.22.
 - **feat: a config's version is in its name** is near to it. That one lets an old `vc` work beside a
   newer config, where the minimum stops it. Decide if both are wanted.
-
-### feat: the version of vc that a set needs is in a file
-
-Nothing enforces the lowest `vc` that a set of agent-files needs. It is a sentence in `AGENTS.md`
-that an agent compares by hand, and `repo update` has to read it (wink, 2026-12-21).
-
-- A file holds the agent-files version, in place of the empty file `agent-files-vX.Y.Z`. We think
-  `agent-data/agent-files.toml`, with `version` and `min-vc-version`, the key that a config
-  has. One piece of code, `src/min_version.rs`, reads both.
-  - The log of that one path is then the history of the sets this workspace has used.
-  - This reverses the choice of 2026-09-01, a version read from a listing. A file name cannot hold
-    the minimum too. `agent-data/versioning.md` and `agent-data/rationale.md` change with it.
-- `vc` reads the minimum, and its message names the version needed and the one running. We think it
-  warns on a command that reads and refuses one that writes. A `vc` from before the check says
-  nothing.
-- `vc` still reads the version of a set that has the empty file, since `repo update` starts from
-  one.
-- Open: `vc list` takes a revset and no path, and the history of a file needs one.
 
 ### feat: repo update takes a project's set from a path or a URL
 
@@ -262,35 +375,6 @@ A user has to add a line to a startup file to get completion, and wink wants no 
 - When it is in a release, reply on `m-19` with its name, and say there that each name now completes
   by its own binary. `scripts` then drops its `sed` and vc-x1's lines from `bashrc`. The push of the
   reply is the user's to approve.
-
-### fix: --yes answers a prompt, and --force gets past a refusal
-
-Some commands use `--yes` to get past a refusal, and some refusals do not say which flag gets past
-them. Make every command follow the rule in `agent-data/code.md > vc-x1's command shape`.
-
-- First, an inventory: find every `--yes`, every `--force`, and every refusal in `src/`. Sort them
-  into a flag that answers a y/n question, a flag that gets past a refusal, and a refusal whose
-  message names no flag.
-- Then fix each one that breaks the rule. Known today: `cycle close --squash` uses `--yes` to get
-  past a refusal.
-- `AGENTS.md` describes that case as it is today, so its wording changes with the command. This
-  cycle comes before the proposal of `v0.3.5`, so the set has that change.
-- `cycle close --push` asks before a forced push and names `--yes`, and `cycle close` refuses
-  `--yes` with no `--squash`.
-- `squash-push -s b` asks about a forced push of the agent-repo after it has pushed the work-repo.
-- **feat: a forced push is asked for by --force, and a protected bookmark refuses it** is a separate
-  entry, later still.
-
-### chore(agent-files): propose v0.3.5
-
-The set after `v0.3.4` gives the command its name, `vc`, and no other project has it. Finish the set
-as `v0.3.5` and propose it to the family.
-
-- It follows the entries above, so that a project adopts it by `vc repo update`.
-- The drafts start at `v0.3.5-0`, by **feat: the command is named vc**.
-- A member tries the set before it is proposed. The guides in the README are run against it first.
-- Each project that adopts it stops using `vc-x1`. When the last one has, the old binary and
-  `~/.config/vc-x1` are deleted.
 
 ### feat: show prints a commit and its partner
 
@@ -527,24 +611,6 @@ wink's go. Found in the cycle `fix: a snapshot failing is reported to the user a
 - The measure: the entry count under `~/.config/jj/repos` is unchanged by a full validation.
 - Until it lands, `jj config gc` removes the entries for repos that are gone, asking first
   ([Garbage collection](https://docs.jj-vcs.dev/latest/design/secure-config/#garbage-collection)).
-
-### fix: check desc -s w loads the agent-repo once, and writes nothing
-
-`check desc -s w -r '::@' -n 10` took 0.475 s where `-s a` took 0.045 s (wink, 2026-12-19), and
-the cause is read from the code, not profiled:
-
-- `link_findings` in `src/check/desc.rs` asks, for each work commit, whether its agent partner is
-  on a remote yet, the `note` line. It makes three calls, `jj::one_chid`, `jj::chid_of(other,
-  "@")`, and `jj::matches`, and each loads the agent-repo from disk again.
-- The middle one snapshots the agent working copy, the session's data, since `repo_for_read`
-  snapshots for any revset naming `@`. So ten commits are about thirty loads and ten snapshots,
-  where `-s a` makes two loads in all.
-- A snapshot records an operation when the session's file has changed, so a check writes to the
-  agent-repo. We think a check should write nothing.
-
-Solution: `validate_side` already loads the other repo once, so `@`'s change id and the commits on
-a remote are found once a run and each commit is looked up in them, with no snapshot. `fix-desc`
-is read for the same fault.
 
 ### chore: the work-repo's commits no bookmark reaches are kept or discarded
 
@@ -848,45 +914,6 @@ after its Land, a fix being a cycle on top.
   `--test-repo` and then to GitHub with `--private`, in a directory a Claude Code session was
   started in. The preflight refuses first, naming `~/.claude/projects/<mangled-path>`, and with
   that directory moved aside init needs no `--adopt` and commits nothing of `.claude/`.
-
-### A command is a noun and its verbs
-
-(wink, 2026-12-14, and the entry it replaces, which made `fix-desc` a command and a flag) Most
-groups are a noun and its verbs, `agent-files`, `bookmark`, `cycle`, `rung`, `repo`, `xtask`, and
-`trailers`, and `check` is a verb and its nouns, so what is done to one thing is spread over
-commands: `desc`, `check desc`, and `fix-desc`.
-
-- **Solution**, provisional: a command on the workspace as a whole is a plain verb, and any other
-  is a noun and its verbs:
-  - `desc show|check|fix`, from `desc`, `check desc`, and `fix-desc`
-  - `todo check|fix`, from `check todo` and `fix-todo`
-  - `markdown check`, from `check markdown`
-  - `agent-repo check`, from `check agent`, which checks that the agent-repo is published
-- **Unchanged**: the plain verbs, `commit`, `push`, `sync`, `status`, `list`, `show`, `init`, and
-  `clone` among them, which `git` and `jj` users know, and `agent-files` and `agent-session`, whose
-  hyphen is the noun's own.
-- **Open**:
-  - Whether a bare `vc-x1 check` runs every check, since `check --help` is the one list of them
-    today.
-  - What `squash-push` becomes, its name two verbs.
-  - What a bare `desc` does, a command with no verb today.
-  - An optional value's form, `check todo` taking its file as `--file` and `check markdown` its
-    paths as positionals since **fix: check markdown reads the tracked files**.
-- An old name goes outright, a typed one getting clap's error, the rule since **chore:
-  retirements, help, and code spans**.
-- Every doc naming one changes with it, among them `agent-data/cycle-model.md`, `agent-data/jj.md`,
-  and `vc-config.md`, which still names `config --validate`, so the agent-files change too.
-- **code.md** (from **docs: code.md states vc-x1's command shape**, its docs written by
-  the cycles it cited): the cycle adds to `agent-data/code.md`'s **vc-x1's command shape**,
-  started by **chore: retirements, help, and code spans**: a command is a noun and its verbs, no
-  hyphenated name, and a required value is a positional when practical, from **feat: every
-  required argument is a positional**. A command that departs from it is named there with why, and
-  the section says when an optional value is a flag and when a positional.
-- **`config`** is done by **feat: breaking config changes**, as `config
-  current`, `default`, `merge`, `show`, and `check`, a bare `config` refused, their paths positionals.
-- **`--file` elsewhere** (wink, 2026-12-15): `check todo`, `fix-todo`, and `agent-files size` take a
-  file as `--file`, each a positional where practical when its command is renamed.
-- **When**: before many more projects adopt the set, since each one learns the names again.
 
 ### Do bookmark's and push's scope defaults agree
 
@@ -5212,226 +5239,212 @@ its own directory) are separate traversals over the same three values today, and
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### feat: the command is named vc
+### fix: every ochid trailer is read and repaired
 
 #### Problem
 
-`vc-x1` is slow to type, and a user types it all day. We rename the command before other people
-start to use it, since each new user makes a rename more expensive.
+`fix-desc --no-dry-run` can lose a link. A commit with several partners has an `ochid:` line for
+each, and `fix-desc` looks at the last line alone, and then writes over every one of them. `check
+desc` has two smaller faults of the same kind.
 
-- The help, the README, the scripts, the agent-files, and the hooks all tell the user to type
-  `vc-x1`.
-- Other projects' agent-files and scripts run `vc-x1`, so each one has to be updated.
-- The completion scripts of two installed names define one function, so the last one sourced answers
-  for both.
+Each fault was reproduced with `vc` 0.87.22 in a throwaway workspace:
+
+- `fix-desc` makes every line the same when the last one has a short id. Two links, `oqxvrqrq` and
+  `oorlqnml`, both became `oorlqnmlymxo`, and the first partner was lost.
+- `fix-desc --fallback lost` makes every line `lost` when only the last one names nothing.
+- `fix-desc` says `ok` for a commit whose first link names nothing.
+- `fix-desc` rewrites an indented `ochid:` line that the body quotes, which is not a trailer.
+- `fix-desc` fails on `ochid: lost`, a partner that is known to be gone. `check desc` accepts it.
+- `fix-desc` writes `/.claude/<id>`, an old form, whatever the agent-repo's directory is.
+- `check desc` says `lost`, and passes, for a commit whose last line is `lost` and whose first link
+  names nothing.
+- `check desc -s b --other-repo PATH` checks both repos against that one path, so one of the two is
+  always checked against the wrong repo.
 
 #### Solution
 
-The binary is `vc`, and its dev build is `vc-dev`. `vc-x1` is not kept as a second name.
+Each `ochid:` line is judged and repaired by itself, and a commit is reported once, with everything
+found. The commands for it are together under one name, `desc`, and act alike:
 
-- The project keeps its name. The repo, the package, `.vc-config.md`, and the `VC_X1_*` variables do
-  not change.
-- The user config is `~/.config/vc/config.toml`. The one in `~/.config/vc-x1` is read, with a
-  warning, when it is the only one.
-- A config names the lowest `vc` that reads it, and an older `vc` refuses it.
-- Each name completes by its own binary.
-- The help, the README, the scripts, and the agent-files give `vc` in each command.
+- `desc fix`, which was `fix-desc`, changes only the lines that are wrong. When one cannot be repaired,
+  nothing in the commit changes.
+- `desc check`, which was `check desc`, checks every line, whatever the last one is.
+- `desc show` is what `desc` was, and a bare `desc` is refused with the three listed.
+- `check` and `fix` take the same `-s`, the work repo by default, and `--other-repo` for one side.
+- They print the same table. Its last line counts each status, `err` first, and a long run lists again
+  what is not `ok`.
+- `desc check` loads the other repo once a run. 200 commits take 0.14 s where they took 12.1 s, and it
+  writes nothing to the agent-repo.
 
 #### Acceptance check
 
-- `cargo xtask install` makes `vc-dev`, and in a scratch directory `install --release --dir` makes
-  `vc`. Neither makes a `vc-x1`. Each one's `-V` prints its name.
-- In one bash that sources the completion of `vc` and `vc-dev`, `complete -p` names two functions,
-  and each asks its own binary.
-- No line of the help, the README, `CONTRIBUTING.md`, the scripts, or the agent-files gives a
-  command that starts with `vc-x1`, except where the text is about the old name.
-- `vc` reads the user config from `~/.config/vc`. With a file in `~/.config/vc-x1` alone, it reads
-  that, warns, and names the `cp` command. With both it reads the first and says nothing.
-- A config that names a later `vc` is refused, with both versions named, and one that names none is
-  read.
-- `hooks.sh test` passes, with cases for `vc` and `vc-dev`.
-- `cargo xtask validate full` passes in dev and release, and `cargo xtask rehearse` passes with
-  `vc-dev`.
+In a throwaway workspace, `vc-dev` gives these results for each case of the problem:
 
-Passed 2026-12-28.
+- Two short ids become two different full ids, each its own partner's.
+- `--fallback lost` changes only the line that names nothing.
+- A commit whose first link names nothing is reported by `fix-desc`, and by `check desc` when the
+  last line is `lost`.
+- An indented `ochid:` line, `ochid: lost`, and `ochid: none` are not changed.
+- `check desc -s b --other-repo PATH` is refused, and the message names `-s w` and `-s a`.
 
-- `install` made `vc-dev`, and a release build in a scratch directory made `vc` alone. Each prints
-  its name.
-- The two completions are a test, in a real bash. zsh is not installed here, so its script was read
-  and not run.
-- The help of the 68 commands, the docs, the scripts, and the agent-files give no `vc-x1` command,
-  but for two test cases of the hooks.
-- The user config was read from the old place alone, with the warning, and from the new one alone
-  when there were both.
-- A config that needs a later `vc` was refused, with both versions named, in the work-repo, the
-  agent-repo, and the user's place. This workspace's three configs have the key.
-- `hooks.sh test` passed 19 cases, and `rehearse` passed. The validation in dev and release is of
-  the closing's commit.
+A test holds each one.
+
+Passed on 2026-12-29, by a script that makes a workspace and runs each case. The same script gave the
+faults of the problem with `vc` 0.87.22. The names in the list above are the ones before the cycle.
+The new tests were not run on the older code, which the script stands for.
 
 #### Deliberation
 
-- The command changes and the project does not.
-  - A new repo name breaks every `orepo:` link and every member's config, and nobody types it.
-  - In prose, "vc-x1" is still the project. In a command it is `vc`.
-- There is no alias (wink, 2026-12-28).
-  - Before 1.0 nothing promises that a command stays as it was. An alias would let a user think that
-    it did, and a name that fails tells them.
-  - wink or the agent updates each project of the family by hand, so none is left on the old name.
-  - An alias is added only if one is found to be necessary.
-- The `vc-x1` that is installed, 0.87.21, stays until each project is updated.
-  - A project that is not updated then runs the version that its agent-files were written for, and
-    `-V` says which it is.
-  - Nothing updates it. The user deletes it, and `~/.config/vc-x1`, when the last project is done,
-    the `## Waiting` entry **The old `vc-x1` and its config are removed**.
-- The user config is copied to `~/.config/vc`, and until then `vc` reads the old one. The rung
-  **feat: a config names the lowest vc that reads it** made wink's.
-  - The old `vc-x1` still reads the old one, so it is copied and not moved.
-  - The plan was not to read it, as another kind of alias. wink's `init --local-remotes` then failed
-    for a setting that the old file has, and `code.md > vc-x1's config compatibility` says that an old
-    config is read with a warning (wink, 2026-12-28).
-- The completion fix is in this cycle. It was the `## Todo` entry **The completion script calls the
-  name it was typed as**.
-  - The rename changes the same names, and thread `m-19` asks for the fix.
-  - The command that installs the completion, the other half of `m-19`, is **feat: a command
-    installs the shell completion** in `## Todo`.
-- What comes after this cycle is the first entries of `## Todo`, through the proposal of `v0.3.5`
-  (wink, 2026-12-28).
-- The agent-files become `v0.3.5-0`, by the rung that changes them.
-  - It is the first draft of what follows `v0.3.4`, and the cycle is not a proposal.
-  - The set then needs `vc` 0.87.22, the first version that has the name.
-- The hooks take both names, since they serve every project on the machine, updated or not.
-  - The user runs `hooks.sh install` after that rung. Until then the guard does not see `vc`.
-- `notes/` and the entries of `## Todo` keep `vc-x1` in their commands.
-  - An entry is corrected when its cycle starts.
-- The agent completes the work rungs without a review of each one, by the user's permission (wink,
-  2026-12-28).
-  - The permission covers each rung before the closing, its commit and its draft push. **fix: the
-    user config in its old place is read** was added under it, and **feat: a config names the lowest
-    vc that reads it** by the user's word.
+- Two claims of the `## Todo` entry are dropped, since they are not true now.
+  - `check desc` checks every line already, except when the last one is `lost` or `none`.
+  - `list` and `show` print the last partner and how many more there are, `oorlqnmlymxo +1`. That is
+    the column's design, and the full text of `show` has every line.
+- The commands that make a pair or a Land read the last line alone, and that is right. `vc` always
+  writes the partner that is still the agent `@` last, `with_more` in `src/pair.rs`.
+- A repaired line gets the bare id, the form that a commit gets today. A line whose form is an older
+  valid one, `/.claude/<id>` or `<url>#<id>`, keeps its form.
+- When one line of a commit cannot be repaired, the commit is an `err` and none of its lines change.
+  - A half-repaired commit would be reported as fixed and still have a bad link.
+- `fix-desc` still makes a short id that names one commit a full one, though `check desc` only notes
+  it. The user asks for the repair, and with each line repaired by itself it loses nothing.
+- The entry's overlap with [vc-x1 push: record uncovered work commits (N:1
+  work<->agent)](#vc-x1-push-record-uncovered-work-commits-n1-work-agent) is left to that entry. It
+  makes such commits, and this cycle checks and repairs them.
+- The plan had two work rungs, one a command, and the cycle closed with seven.
+  - The other five came from wink's use of each build: the names, the layout, the scope, the speed, and
+    the last line.
+  - They are in this cycle since they change the same few files, and the next one would have changed the
+    help and the README of the same commands again.
+- The `desc` commands are renamed in this cycle, by an inserted rung (wink, 2026-12-29).
+  - The cycle has just changed the help and the README of the same commands. Later, both would be
+    edited twice.
+  - It is `desc` alone. `todo`, `markdown`, and `agent-repo` have nothing to do with an `ochid:` line,
+    and stay in **A command is a noun and its verbs**.
+  - A bare `desc` is refused with its verbs listed, as a bare `config` is.
+- The agent completes the three work rungs without a review of each one, by the user's permission
+  (wink, 2026-12-29).
+  - The permission covers the opening and each work rung, its commit and its draft push.
   - It does not cover the closing or the Land.
-- On crates.io the name `vc` belongs to another program, a Git in Rust at 0.0.1. That matters only
-  if we publish there.
 
 #### Rungs
 
 The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
 
-##### feat: the command is named vc (opening)
+##### fix: every ochid trailer is read and repaired (opening)
 
 The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
 Todo entry moved into this block.
 
-##### feat: the binary is vc
+##### fix: fix-desc repairs each ochid line by itself
 
-The package makes a binary of its own name. Name the binary `vc`, and correct the code and the tests
-that take the binary's name from the package. `lookup` finds a commit made by the old names too,
-since older transcripts hold them.
+`fix-desc` decides from the last `ochid:` line and writes over all of them. Judge and repair each one
+by itself, leave `lost`, `none`, and quoted lines alone, and take the README's warning out.
 
-- `Cargo.toml` names the binary, `[[bin]]`, and `default-run` is `vc`. xtask reads that, so its
-  build, validate, and install needed no change.
-- Hints already print the name that the program was run as, so only the tests that expect one
-  changed. Two of them check that a message does not hold a command. They would have passed whatever
-  the message said, so they needed the new name as much as the others.
-- The help, the docs, and the scripts' examples still say `vc-x1`. The scripts that run the examples
-  answer to both names until those rungs.
-- `vc-x1-dev` of the opening is left in `~/.cargo/bin`, and nothing updates it.
+- One function judges a line, and answers one of three: keep it, write this instead, or not known. The
+  commit is written only when no line is not known.
+- A repaired line used to get `/.claude/`, whatever the agent-repo's directory was. It now gets the
+  bare id, and only when its own form is not a valid one.
+- The error now has the same words as `check desc`, and it has every fault of the commit.
+- An error is now reported past `--max-fixes`, since that limits what is changed.
 
-##### feat: the user config is in ~/.config/vc
+##### fix: check desc checks a commit that also names a lost partner
 
-The user config is in `~/.config/vc-x1`, a name that the command no longer has. Read it from
-`~/.config/vc`, and warn when only the old one is there.
+A last line of `lost` or `none` hides a bad link above it, and `--other-repo` with `-s b` checks one of
+the repos against the wrong one. Check every line, and refuse `--other-repo` for two sides.
 
-- The warning is given once a run, when the config is loaded, by every command. `config check` alone
-  would not do: the user has no reason to run it when nothing says that the config is not read.
-- The config's History has the move, since that is where a user looks for what changed.
-- The test looks in the binary's own output, for a config that is there and is not read.
+- A commit is `lost` when one line says so and the others are right. A bad link makes it an `err`.
+- It is `none` only when every line says so. A right link beside a `none` makes the commit `ok`.
+- The `orepo:` of a commit that names a partner is now checked beside a `lost` too. A commit that
+  names none has its `orepo:` left alone, as before.
+- The refusal of `--other-repo` counts the default scope too, which is both sides in a dual workspace.
+  A guess of the side would have checked what the user did not ask for.
+- `extract_ochid`, which gave a commit's last line alone, has no user left and is deleted.
 
-##### fix: each name completes by its own binary
+##### feat: desc is a noun with show, check, and fix
 
-The completion script names its function for the package and asks one fixed binary. Name the
-function for the name it was run as, and ask the command that was typed.
+What is done to a commit's description is spread over three commands, `desc`, `check desc`, and
+`fix-desc`. Make them `desc show`, `desc check`, and `desc fix`, and let the old names go.
 
-- The first is thread `m-19`'s choice, a function for each installed name. The second also serves
-  `./tmp/dev/bin/vc`, whose name is that of an installed one.
-- clap puts quotes around the binary that it is given, so `${words[0]}` cannot be passed to it. The
-  script's text is edited after clap writes it, as `src/complete/bash.rs` does now.
-- The name goes to clap, so every shell's script has it. zsh's function had the same fault. fish's
-  script has no function, and never had it. zsh is not installed here, so its script was read and
-  not run.
-- A word that is no program, an alias, asks the binary that the script was written by. Without that,
-  to ask the word typed would lose the completion of an alias.
-- bash gives a leading `~` as it was typed, so the script makes it the home directory.
-- Only bash asks the command typed. The other shells still ask the binary that wrote the script.
-- The test gives each name a stand-in that prints who it is, since two names of one build give the
-  same answer.
+- What each does is unchanged. A bare `desc` printed the commit of `@`, and is now refused with the
+  three verbs listed, so `desc show` is typed for that.
+- The code of the three is together, in `src/desc/`.
+- The agent-files name `desc fix`, so they are the draft `v0.3.5-1`, and need `vc` 0.87.23.
+- The other entries of `## Todo` keep the old names, as an entry is corrected when its cycle starts.
 
-##### docs: the help and the README say vc
+##### fix: desc fix counts what is right, and says a dry run
 
-The help, the README, `CONTRIBUTING.md`, the config's documents, and the scripts give `vc-x1` in
-each command. Give `vc`, and say once that it was `vc-x1`.
+The last line of `desc fix` counts a commit that is right as skipped, and in a dry run it says `fixed`
+for one that is not. Count each by its own name, and say that nothing was written.
 
-- A script changed the name inside code alone, a code span, a fence, or a line of a help's example,
-  so "vc-x1" in prose is still the project. It got wrong a directory, `cd vc-x1`, and a placeholder,
-  and it left out the paths of the binary. Those were corrected by reading what it changed.
-- The README's **Updating** says what a user of an older one has to do: the command, the user config,
-  and the completion.
-- `xtask/` changes in its text alone, and its version is raised, since a project compares by it.
-- The files that start a new project, in `scripts/`, give `vc` too.
+- wink found it by a run over five commits that were all right, which said `5 skipped`.
+- The total is now the commits counted. It had jj's root commit in it, which has no line of its own.
+- Its lines have the columns of `desc check`, by one function, so the two cannot differ (wink). The
+  first column is one wider in both, for `fixed`.
+- A run that writes now prints every commit, as a dry run and `desc check` do. It printed only what it
+  had changed, so its counts had no lines to go with them.
 
-##### docs: the agent-files say vc
+##### feat: desc fix takes a scope, and check and fix default to work
 
-The agent-files and the hooks give and look for `vc-x1`. Give `vc`, make the hooks take both names,
-and make the set `v0.3.5-0`.
+`desc fix` acts on the repo of the current directory and does not say so, while `desc check` checks
+both, so `check` reports a bad link that `fix` in the same place never sees. Give `fix` the `-s` of
+`check`, and make the work repo the default of both.
 
-- `rationale.md` keeps `vc-x1` where it says what an old version did, since that version had the
-  name.
-- The test that every command a doc names exists now fails on a `vc-x1` command too, in the
-  agent-files, the README, and `CONTRIBUTING.md`.
-- `bash-allow.sh` skips the prompt for `vc` as it did for `vc-x1`, and not for `vc-dev`, as before.
-- Found: `code.md > vc-x1's config compatibility` says that an old config is read, with a warning,
-  and this cycle does not read the user config in its old place. The next rung does.
+- The default is `w` (wink). `desc fix` can write, and with `b` a run could rewrite pushed commits of
+  the agent-repo that the user did not think of. `desc check` has the same default, so that the two
+  look at the same commits.
+- `desc show` is unchanged. It follows the current directory, as `list`, `show`, and `chid` do, with
+  the same arguments, so at the project's root it is the work repo already.
+- From inside the agent-repo `desc fix` was the agent's, and is now the work repo's, as it is for each
+  command with this default. The first line printed says which.
+- `--max-fixes` limits the two sides together, since it is a limit of the run.
+- In a plain repo `desc fix` did nothing and passed. It is now refused with the reason, as `desc check`
+  is.
+- It closes the backlog's **validate-desc / fix-desc: `--scope` flag**.
 
-##### fix: the user config in its old place is read
+##### fix: desc check loads the other repo once, and writes nothing
 
-With a user config in `~/.config/vc-x1` alone, `vc` warns and runs with none, so a setting that the
-user has is said to be missing. Read the old one, with the warning, until there is a new one.
+`desc check -s w` is slow, 12.1 s for 200 commits where `-s a` took 0.3 s. For each commit it loads the
+agent-repo from disk three times, to learn whether the partner is pushed. One of the loads snapshots
+the agent's working copy, so a check can write an operation there. Load it once a run, and look each
+commit up in that.
 
-- The function that gives the path gives the file in use, so each command that reads, checks, or
-  prints the config, and each message that names it, has the same one. A message that named the new
-  path would have the user start a new file, and that hides the old one's settings.
-- The two files are never joined. A new one, once it is there, is the only one read.
+- For 200 commits `-s w` now takes 0.14 s, and the project's 1061 commits take 0.9 s. The output is
+  the same, line for line.
+- What a run needs of the other repo is one value, `Other`: the repo, its URLs, its pushed commits, and
+  its `@`. They are looked up in memory for each commit.
+- The agent's `@` is read as it was last snapshotted. Its change id is all that is asked, and a
+  snapshot does not change that.
+- `desc fix` was read for the same fault, and does not have it. It loads each repo once.
+- A test checks that a run adds no operation to the agent-repo. The build before this rung added one.
+- It was a `## Todo` entry, **fix: check desc -s w loads the agent-repo once, and writes nothing**.
 
-##### feat: a config names the lowest vc that reads it
+##### fix: desc check lists what is not ok, in the words of its lines
 
-An old `vc` reads a newer config, and ignores or misreads what it does not know. Name the lowest `vc`
-that reads the file in the file, `min-vc-version` in `[config]`, and refuse a file that needs a later
-one.
+The summary says `valid`, `issues`, and `missing` where the lines say `ok`, `err`, and `miss`, and in a
+long run the few lines that matter are lost among the many. Use the words of the lines, and list those
+that are not `ok` again at the end.
 
-- It is in this cycle because no `vc` is released yet, so every `vc` that ever is has the check. The
-  old `vc-x1` ignores the key.
-- A file without the key is read as an older config. An error there would refuse each project of the
-  family until someone edits it, and `code.md` says that an old config is read.
-- The check is where a config is loaded, and where a repo is opened too. A few readers of a config
-  pass over one that does not load, and one of them would have taken an agent-repo for a work-repo.
-- `config check` runs whatever a config says, and names such a file as a problem. It checks nothing
-  else in it, since a later `vc` may have given any key another meaning.
-- `init` and `config merge` always write the key, at the format that they write.
-- This workspace's three configs have it. The user config is made from the one in the old place,
-  which stays.
+- wink ran it over 1061 commits, and it said `1 issues` beside `3 lost, 5 none, 2 missing`. An issue is
+  an `err` alone, which nothing on the screen said.
+- `lost`, `none`, and `miss` are listed too, though they fail nothing, since the reader decides whether
+  one is right. The working copy's `@` is not.
+- They are listed again only in a long run, more than ten commits, as the header is.
+- `desc fix` has the same end, with the lines under a `fix`, by one table for both commands.
+- The last line has `err` first and `ok` last, and no `error:` line follows it (wink). That line said
+  the same count again. The exit status still says that the run failed.
 
-##### feat: the command is named vc (closing)
+##### fix: every ochid trailer is read and repaired (closing)
 
 Closing out the cycle.
 
-- A plan is to be read against the rules it touches. The config rung was planned not to read the old
-  file, and `code.md` had a rule that says to read it. wink found the fault by running a command.
-- What the user has to do at a rename is not in the diff: install the hooks, copy the config, and
-  change the completion lines of the shell's startup file. The README's **Updating** has the last
-  two.
-- What is left of versions in a config is **feat: an older config is translated as it is read** in
-  `## Todo`.
-- Found: the edits that `rung next` brings back after an inserted rung conflict in the version's
-  file. It is in **fix: small faults in messages and pushes**.
+- The `## Todo` entry was written from reading the code, and two of its claims were not true. Each fault
+  was reproduced before the plan was written, and that is what found them.
+- A command was right and still hard to use. The use of each build found what the tests could not: a
+  count with the wrong name, a scope that nothing said, and a run of about a minute.
+- A search for the old names left out `support/`. The full validation found the one that was there.
+- Left for the user: `desc fix` over the whole history offers to lengthen the short ids of five commits
+  on `main`, `0.62.0-0` to `0.62.0-4`. `desc check` says that they are `ok`, and a rewrite of published
+  commits is not worth it.
 
 # References
 

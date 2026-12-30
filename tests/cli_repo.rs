@@ -812,11 +812,11 @@ fn a_rename_moves_every_part_on_this_machine() {
     }
     let out = text(&run_ok(
         fx.cmd()
-            .args(["check", "desc", "-s", "b", "-r", "@-", "-n", "10"])
+            .args(["desc", "check", "-s", "b", "-r", "@-", "-n", "10"])
             .current_dir(&root_to),
     ));
     assert!(
-        out.contains(" 0 issues"),
+        out.contains("\n0 err, 0 lost"),
         "init's commits name each repo by its old URL, a former name now: {out}"
     );
     let out = text(&run_ok(
@@ -987,9 +987,9 @@ fn a_rename_of_the_agent_side_alone() {
 }
 
 /// CURRENT says the side with no `-s`, the agent directory the agent
-/// side alone; the first line names the directory and the remote both;
+/// side alone, and the first line names the directory and the remote both,
 /// a directory name in the remote's form is refused unless `--remote`
-/// names the remote; and `--remote` names the work remote, the agent
+/// names the remote, and `--remote` names the work remote, the agent
 /// remote following it rather than the directory.
 #[test]
 fn the_path_says_the_side_and_remote_names_the_remote() {
@@ -1073,8 +1073,8 @@ fn the_path_says_the_side_and_remote_names_the_remote() {
 /// `--remote` with NEW left off renames the remote alone, on either
 /// side: the directory and the symlink kept, the first line saying so,
 /// and on the work side the agent remote kept, the base it follows
-/// unchanged; CURRENT alone is
-/// refused; and the agent side's run renames its bare origin and the
+/// unchanged, and CURRENT alone is
+/// refused, and the agent side's run renames its bare origin and the
 /// config's name for it, the workspace syncing after.
 #[test]
 fn the_remote_is_renamed_alone_without_new() {

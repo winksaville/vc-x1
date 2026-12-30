@@ -560,50 +560,23 @@ pub fn ochid_for_display(ochid_value: &str) -> String {
     }
 }
 
-/// Fix the ochid trailer in a commit description.
-///
-/// If `resolved_id` is provided, it replaces the bare changeID entirely
-/// (used when the existing ID is too short to extend by truncation alone).
-/// A URL form keeps its URL, since it is a valid prefix and not the
-/// label's to replace.
-pub fn fix_ochid_in_description(
-    desc: &str,
-    other_prefix: &str,
-    id_len: usize,
-    new_title: Option<&str>,
-    resolved_id: Option<&str>,
-) -> String {
-    let mut lines: Vec<String> = desc.lines().map(|l| l.to_string()).collect();
-
-    // Fix title if requested
-    if let Some(title) = new_title
-        && !lines.is_empty()
-    {
-        lines[0] = title.to_string();
-    }
-
-    // Fix ochid trailer
-    for line in &mut lines {
-        let trimmed = line.trim();
-        if let Some(value) = trimmed.strip_prefix("ochid:") {
-            let value = value.trim();
-            let bare_id = extract_bare_id(value);
-            let actual_prefix = &value[..value.len() - bare_id.len()];
-            let prefix = if is_url_prefix(actual_prefix) {
-                actual_prefix
-            } else {
-                other_prefix
-            };
-            let id = if let Some(rid) = resolved_id {
-                &rid[..rid.len().min(id_len)]
-            } else {
-                &bare_id[..bare_id.len().min(id_len)]
-            };
-            *line = format!("ochid: {prefix}{id}");
-        }
-    }
-
-    // Preserve trailing newline if original had one
+/// `desc` with its `ochid:` trailers' values replaced by `values`, in
+/// order, one for each that [`extract_ochids`] reads, and every other
+/// line, a quoted `ochid:` among them, as it is.
+pub fn with_ochid_values(desc: &str, values: &[String]) -> String {
+    let mut values = values.iter();
+    let lines: Vec<String> = desc
+        .lines()
+        .map(|line| {
+            let is_ochid = line
+                .strip_prefix("ochid:")
+                .is_some_and(|value| is_trailer_value(value.trim()));
+            match is_ochid.then(|| values.next()).flatten() {
+                Some(value) => format!("ochid: {value}"),
+                None => line.to_string(),
+            }
+        })
+        .collect();
     let mut result = lines.join("\n");
     if desc.ends_with('\n') {
         result.push('\n');
@@ -896,93 +869,17 @@ mod tests {
         );
     }
 
+    /// Each trailer gets its own value, and a quoted `ochid:`, a sentence
+    /// that starts with one, and the last newline stay as they were.
     #[test]
-    fn a_fix_keeps_the_url() {
-        let desc = format!("Title\n\nochid: {AGENT_URL}abcdefghijklmnop\n");
-        let result = fix_ochid_in_description(&desc, "/.claude/", DEFAULT_ID_LEN, None, None);
-        assert_eq!(result, format!("Title\n\nochid: {AGENT_URL}abcdefghijkl\n"));
-    }
-
-    #[test]
-    fn fix_bare_id() {
-        let desc = "Some title\n\nBody text.\n\nochid: tzupykyyvnrp\n";
-        let result = fix_ochid_in_description(desc, "/.claude/", DEFAULT_ID_LEN, None, None);
-        assert!(result.contains("ochid: /.claude/tzupykyyvnrp"));
-        assert!(result.starts_with("Some title\n"));
-    }
-
-    #[test]
-    fn fix_wrong_prefix() {
-        let desc = "Title\n\nochid: /wrong/tzupykyyvnrp\n";
-        let result = fix_ochid_in_description(desc, "/.claude/", DEFAULT_ID_LEN, None, None);
-        assert!(result.contains("ochid: /.claude/tzupykyyvnrp"));
-    }
-
-    #[test]
-    fn already_correct() {
-        let desc = "Title\n\nochid: /.claude/tzupykyyvnrp\n";
-        let result = fix_ochid_in_description(desc, "/.claude/", DEFAULT_ID_LEN, None, None);
-        assert_eq!(result, desc);
-    }
-
-    #[test]
-    fn truncate_long_id() {
-        let desc = "Title\n\nochid: abcdefghijklmnop\n";
-        let result = fix_ochid_in_description(desc, "/", DEFAULT_ID_LEN, None, None);
-        assert!(result.contains("ochid: /abcdefghijkl"));
-        assert!(!result.contains("mnop"));
-    }
-
-    #[test]
-    fn fix_title_and_ochid() {
-        let desc = "Old title\n\nochid: bare12345678\n";
-        let result =
-            fix_ochid_in_description(desc, "/.claude/", DEFAULT_ID_LEN, Some("New title"), None);
-        assert!(result.starts_with("New title\n"));
-        assert!(result.contains("ochid: /.claude/bare12345678"));
-    }
-
-    #[test]
-    fn no_ochid_no_change() {
-        let desc = "Title\n\nNo trailer here.\n";
-        let result = fix_ochid_in_description(desc, "/.claude/", DEFAULT_ID_LEN, None, None);
-        assert_eq!(result, desc);
-    }
-
-    #[test]
-    fn other_path_without_trailing_slash() {
-        let desc = "Title\n\nochid: abcdefghijkl\n";
-        let result = fix_ochid_in_description(desc, "/", DEFAULT_ID_LEN, None, None);
-        assert!(result.contains("ochid: /abcdefghijkl"));
-    }
-
-    #[test]
-    fn custom_id_len() {
-        let desc = "Title\n\nochid: abcdefghijklmnop\n";
-        let result = fix_ochid_in_description(desc, "/", 8, None, None);
-        assert!(result.contains("ochid: /abcdefgh"));
-        assert!(!result.contains("ijkl"));
-    }
-
-    #[test]
-    fn extend_short_id_with_resolved() {
-        let desc = "Title\n\nochid: /abcdefgh\n";
-        let result =
-            fix_ochid_in_description(desc, "/", DEFAULT_ID_LEN, None, Some("abcdefghijkl"));
-        assert!(result.contains("ochid: /abcdefghijkl"));
-    }
-
-    #[test]
-    fn resolved_id_with_prefix_fix() {
-        let desc = "Title\n\nochid: /wrong/abcdefgh\n";
-        let result = fix_ochid_in_description(
-            desc,
-            "/.claude/",
-            DEFAULT_ID_LEN,
-            None,
-            Some("abcdefghijklmnop"),
+    fn ochid_values_are_replaced_in_order() {
+        let desc = "Title\n\n    ochid: quoted\nochid: is a trailer\n\nochid: a\nochid: b\n";
+        let values = ["c".to_string(), "d".to_string()];
+        assert_eq!(
+            with_ochid_values(desc, &values),
+            "Title\n\n    ochid: quoted\nochid: is a trailer\n\nochid: c\nochid: d\n"
         );
-        assert!(result.contains("ochid: /.claude/abcdefghijkl"));
+        assert_eq!(with_ochid_values("Title\n\nBody.", &[]), "Title\n\nBody.");
     }
 
     /// A change id reads as one at 8 characters and up, in jj's `k` to

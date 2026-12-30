@@ -2,7 +2,7 @@
 //!
 //! Counterparts to the fixture tests in `src/init.rs::tests`
 //! (`por_fixture_*`, `dual_fixture_*`). Those call the functions
-//! directly; these spawn the `vc` binary so argument parsing,
+//! directly, and these spawn the `vc` binary so argument parsing,
 //! exit codes, and the actual binary Cargo built are exercised
 //! end-to-end.
 //!
@@ -237,7 +237,7 @@ fn cli_init_existing_target_refusals() {
     assert!(!work.join(".jj").exists(), "nothing written");
 }
 
-/// A workspace init makes passes `check desc` on both sides, its
+/// A workspace init makes passes `desc check` on both sides, its
 /// agent directory named anything: the trailers carry the sides'
 /// labels, `/.claude` for the agent side, never the directory's name.
 #[test]
@@ -271,7 +271,7 @@ fn cli_init_trailers_pass_check_desc() {
     for work in [&fresh, &adopted] {
         run_ok(
             fx.cmd()
-                .args(["check", "desc", "-r", "@-", "-s", "b", "-R"])
+                .args(["desc", "check", "-r", "@-", "-s", "b", "-R"])
                 .arg(work),
         );
     }

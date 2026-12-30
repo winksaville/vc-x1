@@ -863,8 +863,8 @@ mod tests {
             let ac = ar.store().get_commit(&aid[0]).unwrap();
             assert_eq!(wc.description().lines().next(), p["title"].as_str());
             assert_eq!(ac.description().lines().next(), p["title"].as_str());
-            let w_ochid = common::extract_ochid(&wc);
-            let a_ochid = common::extract_ochid(&ac);
+            let w_ochid = crate::desc_helpers::extract_ochid_from_desc(wc.description());
+            let a_ochid = crate::desc_helpers::extract_ochid_from_desc(ac.description());
             if p["case"] == "no-trailer" {
                 assert!(w_ochid.is_none() && a_ochid.is_none(), "{}", p["title"]);
             } else {

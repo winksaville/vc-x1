@@ -3271,9 +3271,9 @@ mod tests {
         commits.iter().map(named).collect()
     }
 
-    /// `check desc` over what is not on `origin`, both sides.
+    /// `desc check` over what is not on `origin`, both sides.
     fn check_links(fx: &Fixture) -> Result<(), String> {
-        let check = crate::check::desc::CheckDescParams {
+        let check = crate::desc::check::DescCheckParams {
             revision: "main@origin..@-".to_string(),
             limit: None,
             repos: vec![
@@ -3283,7 +3283,7 @@ mod tests {
             other_repo: None,
             id_len: crate::desc_helpers::DEFAULT_ID_LEN,
         };
-        crate::check::desc::check_desc(&test_ctx(), &check).map_err(|e| e.to_string())
+        crate::desc::check::desc_check(&test_ctx(), &check).map_err(|e| e.to_string())
     }
 
     /// Any mix of `-s w`, `-s a`, and `-s b` is linked both ways, with no

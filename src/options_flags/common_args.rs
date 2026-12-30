@@ -1,5 +1,5 @@
 //! `CommonArgs`: the shared arg set for the read-only commit-query
-//! subcommands (`chid` / `desc` / `list` / `show`): `-r`/`--revision`,
+//! subcommands (`chid` / `desc show` / `list` / `show`): `-r`/`--revision`,
 //! `-R`/`--repo`, `-s`/`--scope`, `-n`/`--commits`, and the `-l`/`-L`
 //! inter-repo label pair.
 //!

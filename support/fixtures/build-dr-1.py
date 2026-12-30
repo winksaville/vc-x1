@@ -304,7 +304,7 @@ class Agent:
     def pair(self, bookmark, title, body):
         """Make a pair and push it, each half naming the other. The
         fixture's records have no rung headings, so `rung commit` refuses
-        these titles, and `check desc` says that the links are right."""
+        these titles, and `desc check` says that the links are right."""
         work_at, agent_at = self.j.chid(self.work, "@"), self.j.chid(self.agent, "@")
         for repo, other, at, name in (
             (self.agent, self.work, work_at, "main"),
@@ -313,7 +313,7 @@ class Agent:
             trailers = f"orepo: {self.link(other)}\nochid: {at}"
             self.j.jj(repo, "commit", "-m", f"{title}\n\n{body}\n\n{trailers}")
             self.j.jj(repo, "bookmark", "set", name, "-r", "@-")
-        self.j.run([VC, "check", "desc", "-s", "b", "-r", "@-"], self.work)
+        self.j.run([VC, "desc", "check", "-s", "b", "-r", "@-"], self.work)
         self.j.run([VC, "push", "-s", "b", bookmark], self.work)
 
     def push(self, bookmark, title, body, case):

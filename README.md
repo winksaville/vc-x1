@@ -27,7 +27,6 @@
     - [bookmark delete](#bookmark-delete)
   - [check](#check)
     - [check agent](#check-agent)
-    - [check desc](#check-desc)
     - [check markdown](#check-markdown)
     - [check todo](#check-todo)
   - [chid](#chid)
@@ -50,7 +49,9 @@
     - [cycle ff](#cycle-ff)
     - [cycle push](#cycle-push)
   - [desc](#desc)
-  - [fix-desc](#fix-desc)
+    - [desc check](#desc-check)
+    - [desc fix](#desc-fix)
+    - [desc show](#desc-show)
   - [fix-todo](#fix-todo)
   - [init](#init)
     - [The config init writes](#the-config-init-writes)
@@ -1061,10 +1062,10 @@ vc bookmark delete old -s p -R ../other --dry-run     # print, delete nothing
 
 ### check
 
-`vc check <agent|desc|markdown|todo>`, each a read-only check of the workspace that exits
-non-zero on a finding: that the agent repo is published, the commit descriptions' trailers, a
-markdown file's own links, and a todo file's numbering. `vc check -h` lists them, and each has
-its own help. The config's check is [`config check`](#config-check). The work's validation, its
+`vc check <agent|markdown|todo>`, each a read-only check of the workspace that exits non-zero on a
+finding: that the agent repo is published, a markdown file's own links, and a todo file's numbering.
+`vc check -h` lists them, and each has its own help. The config's check is [`config
+check`](#config-check), and the commit descriptions' is [`desc check`](#desc-check). The work's validation, its
 formatter, lints, and tests, is the project's own task ([Build and
 install](CONTRIBUTING.md#build-and-install)).
 
@@ -1090,48 +1091,6 @@ vc check agent -R path/to/.agent-session
 `vc squash-push` reports the condition and proceeds, since publishing is its job. `vc push` no
 longer checks it: an agent repo that hasn't been squash-pushed yet isn't a broken state, and the
 next push publishes it anyway.
-
-#### check desc
-
-Read-only scan of commit descriptions against the other repo. `-s`, `b` by default in a dual
-workspace, says whose commits are checked: `w` the work repo's against the agent repo, `a` the
-reverse, `b` both directions, one table per side under its label. `-R` is optional and says where, a
-path anywhere in the workspace, the cwd without it. `-s p` is refused, a plain repo having no other
-repo. The other repo is the workspace's other side, or `--other-repo` for one side. Reports status
-per commit: `ok` (valid ochid), `lost` (ochid: lost), `none` (ochid: none), `err` (issues found),
-`miss` (no ochid trailer), or `@` (the work `@`, which has no trailer yet). It exits non-zero on
-an `err`, and a `miss` fails nothing. The `OCHID` column is `list`'s: the last commit linked to, and
-`+1` for one more.
-
-Every `ochid` on a commit is checked, in any form. An `orepo` is checked too, offline, from the two
-repos and what they know of their remotes, and one naming the wrong repo is an `err` that [`trailers
-update`](#trailers) repairs: it must name the other repo's `origin`. A work commit whose agent
-partner is not pushed gets `[note: ...]` at the end of its line, which counts them when it has several.
-That is no error, since it is normal before a push. An older commit's `ocid` and `pcid` lines are not checked at all, since they name SHAs a
-squash may change and the `ochid` is the link.
-
-A commit with no `orepo` passes, an older or `--no-url-trailer` commit having none. It does not fetch
-the URLs, so a private repo's link is not told apart from a broken one.
-
-```
-# The newest five commits of each side
-vc check desc -n 5
-
-# Both directions, all ancestors of @ on each side
-vc check desc -s b -r '::@'
-
-# The work repo's commits against an explicit other repo
-vc check desc -s w --other-repo .agent-session -r '::@'
-
-# The agent repo's commits, the newest 20 of @'s ancestors
-vc check desc -s a -r '::@' -n 20
-```
-
-`-r` is a jj revset and `-n` the most commits scanned, as on `list`
-([Revision and count](#revision-and-count)). With no `-r` it is the newest commit below `@`, and
-`-n 10` the newest ten.
-
-Use `--help` for the full status label legend.
 
 #### check markdown
 
@@ -1654,37 +1613,108 @@ Publish what the cycle's state calls for: a draft's bookmarks, or the target aft
 
 ### desc
 
-Print a commit's ids, bookmarks, and title on one line, and its body under it, trailers included.
-The commit is `@` unless `-r` says which ([Revision and count](#revision-and-count)).
+`vc desc` acts on the descriptions of commits: it shows them, and checks and fixes the trailers that
+link the two repos.
+
+#### desc check
+
+Read-only scan of commit descriptions against the other repo. `-s`, `w` by default in a dual
+workspace, says whose commits are checked: `w` the work repo's against the agent repo, `a` the
+reverse, `b` both directions, one table per side under its label. `-R` is optional and says where, a
+path anywhere in the workspace, the cwd without it. `-s p` is refused, a plain repo having no other
+repo. The other repo is the workspace's other side, or `--other-repo`'s, which needs `-s w` or `-s a`,
+since it is the other repo of one side. Reports status per commit: `ok` (every ochid valid), `lost`
+(one says `lost`, the others valid), `none` (every one says `none`), `err` (issues found),
+`miss` (no ochid trailer), or `@` (the work `@`, which has no trailer yet). It exits non-zero on
+an `err`, and a `miss` fails nothing. The `OCHID` column is `list`'s: the last commit linked to, and
+`+1` for one more.
+
+The last line counts the commits by status. With more than ten commits, those that are not `ok` are
+listed again above it, so that none is missed in a long run:
+
+```text
+not ok:
+miss  lxonplwlulwq                         feat: x  [no matching title in other repo]
+err   mnonktwnuywp  /.claude/mzovqnqsmnlk  feat: y  [not found: mzovqnqsmnlk]
+
+1 err, 0 lost, 0 none, 1 miss, 1059 ok (of 1061 total)
+```
+
+Every `ochid` on a commit is checked, in any form, whatever the last one is. An `orepo` is checked too, offline, from the two
+repos and what they know of their remotes, and one naming the wrong repo is an `err` that [`trailers
+update`](#trailers) repairs: it must name the other repo's `origin`. A work commit whose agent
+partner is not pushed gets `[note: ...]` at the end of its line, which counts them when it has several.
+That is no error, since it is normal before a push. An older commit's `ocid` and `pcid` lines are not checked at all, since they name SHAs a
+squash may change and the `ochid` is the link.
+
+A commit with no `orepo` passes, an older or `--no-url-trailer` commit having none. It does not fetch
+the URLs, so a private repo's link is not told apart from a broken one.
 
 ```
-vc desc -r @-                   # the last commit
-vc desc -r '::@' -n 3           # the newest three
+# The work repo's newest five commits
+vc desc check -n 5
+
+# The newest five of each side
+vc desc check -s b -n 5
+
+# Both directions, all ancestors of @ on each side
+vc desc check -s b -r '::@'
+
+# The work repo's commits against an explicit other repo
+vc desc check -s w --other-repo .agent-session -r '::@'
+
+# The agent repo's commits, the newest 20 of @'s ancestors
+vc desc check -s a -r '::@' -n 20
 ```
 
-### fix-desc
+`-r` is a jj revset and `-n` the most commits scanned, as on `list`
+([Revision and count](#revision-and-count)). With no `-r` it is the newest commit below `@`, and
+`-n 10` the newest ten.
+
+Use `--help` for the full status label legend.
+
+#### desc fix
 
 Fix commit descriptions against the other repo. Default is dry-run, so use `--no-dry-run` to write
-changes. The other repo is the workspace's other side by default.
+changes. `-s` says whose commits are fixed, as in [`desc check`](#desc-check), the work repo's by
+default. The other repo is the workspace's other side by default.
 
-On a commit with several `ochid:` lines, do not use it. It checks the last one alone, and a repair
-rewrites every one of them to the same id.
+Each `ochid:` line of a commit is checked and repaired by itself:
+
+- A line that is right stays as it is, and so does `lost` or `none`.
+- When one line cannot be repaired, the commit is an `err`, and none of its lines change.
+- `--fallback` replaces only a line whose ID is not found.
+
+It prints a line for each commit, with the columns of [`desc check`](#desc-check). The last line counts
+them by status, and says when it was a dry run:
+
+```text
+STAT  CHID          OCHID                  TITLE
+fix   tmsqqknqlmnu  wlvzoqyo +1            feat: x  [len: 8 (want 12)]
+      -> ochid: wlvzoqyoyvnl
+ok    pxntouowonnn  oorlqnmlymxo           feat: y
+
+dry run, nothing written: 0 err, 1 to fix, 0 skip, 1 ok (of 2 total)
+```
 
 ```
 # Dry-run: show what would be fixed
-vc fix-desc -r '::@'
+vc desc fix -r '::@'
 
 # Actually fix
-vc fix-desc -r '::@' --no-dry-run
+vc desc fix -r '::@' --no-dry-run
 
 # Add missing trailers, `orepo` and `ochid`, by matching title
-vc fix-desc -r '::@' --add-missing
+vc desc fix -r '::@' --add-missing
+
+# Both repos' commits
+vc desc fix -s b -r '::@'
 
 # Limit fixes
-vc fix-desc -r '::@' --no-dry-run -m 3
+vc desc fix -r '::@' --no-dry-run -m 3
 
 # Use a fallback for IDs not found in other repo
-vc fix-desc -r '::@' --fallback /.claude/lost
+vc desc fix -r '::@' --fallback lost
 ```
 
 `-r` is a jj revset and `-n` the most commits scanned, as on `list`
@@ -1693,15 +1723,26 @@ vc fix-desc -r '::@' --fallback /.claude/lost
 
 | Flag | Description |
 |------|-------------|
-| `--other-repo <PATH>` | The other repo [default: the workspace's other side] |
+| `-s, --scope <SCOPE>` | Whose commits are fixed, `w`, `a`, or `b` [default: `w`] |
+| `--other-repo <PATH>` | The other repo, with `-s w` or `-s a` [default: the workspace's other side] |
 | `--no-dry-run` | Write fixes [default: dry-run] |
 | `--add-missing` | Infer and add `orepo` and `ochid` for commits without one |
-| `-m, --max-fixes <N>` | Stop fixing after N commits changed [default: all] |
+| `-m, --max-fixes <N>` | Stop fixing after N commits changed, of both repos together [default: all] |
 | `--fallback <VALUE>` | Replacement for IDs not found in other repo |
 | `--id-len <N>` | Expected changeID length [default: 12] |
 | `--title <TEXT>` | New title for each commit whose `ochid` is repaired, so for a range of one commit |
 
 Use `--help` for the full status label legend.
+
+#### desc show
+
+Print a commit's ids, bookmarks, and title on one line, and its body under it, trailers included.
+The commit is `@` unless `-r` says which ([Revision and count](#revision-and-count)).
+
+```
+vc desc show -r @-                   # the last commit
+vc desc show -r '::@' -n 3           # the newest three
+```
 
 ### fix-todo
 
@@ -2262,7 +2303,7 @@ vc repo rename ~/tmp/my-test --remote my-test.work
   the agent side the work `.gitignore` line naming the directory, and the Claude Code symlink, made
   for the new root or re-pointed at the new agent directory.
 - Former names: each `origin` URL a rename leaves is added to the work config's `[remote]
-  work-former` or `agent-former`, and `check desc` reads an older commit's `orepo:` naming one as a
+  work-former` or `agent-former`, and `desc check` reads an older commit's `orepo:` naming one as a
   former name, a note, so no published history is rewritten. `lookup` needs none of it, resolving
   by change id. A rename made before these keys, or outside vc-x1, is added to the list by hand.
 - The remotes: a GitHub repo is renamed by `gh repo rename`, GitHub redirecting the old name, so
@@ -2935,10 +2976,10 @@ made, and `lookup -s`, which takes `work` or `agent` spelled out:
 
 ### Revision and count
 
-On `list`, `show`, `desc`, `chid`, `check desc`, and `fix-desc`, `-r`/`--revision` is a jj revset,
+On `list`, `show`, `desc show`, `chid`, `desc check`, and `desc fix`, `-r`/`--revision` is a jj revset,
 handed to jj as written, and `-n`/`--commits` is the most commits taken. What is printed, or
 scanned, is the revset's commits in jj's order, the newest first, as `jj log --no-graph -r` prints
-them. `list`, `show`, and `desc` mark the commit of `@` with an `@`.
+them. `list`, `show`, and `desc show` mark the commit of `@` with an `@`.
 
 `list` begins each line with jj's own symbol, `@` for the work `@`, `◆` for a commit jj holds
 immutable, and `○` for any other. `(empty)` before the title says that the commit changes no file,
@@ -2949,7 +2990,7 @@ line then says so. The work `@` has one when it has a change or a description. j
 not say it, since a draft-pushed commit is still `○`. The first line names the columns, and `-L`
 drops that line, and the `*` marks, for a script.
 
-`list`, `show`, `desc`, and `chid` take jj's snapshot of the working copy first, as `jj log` does, so
+`list`, `show`, `desc show`, and `chid` take jj's snapshot of the working copy first, as `jj log` does, so
 they see a file edited a moment ago. When jj refuses the snapshot, over a new file's size for one,
 they warn and print what jj last saw.
 
@@ -2984,7 +3025,7 @@ The notation vc-x1 had through 0.87.7 is gone. `..x..` is jj's syntax error, and
 mean what jj means by them, which is not what they meant here. What replaces each form is in
 [The notation through 0.87.7](notes/revsets.md#the-notation-through-0877).
 
-**Defaults:** with no `-r`, `list` prints `::@`, and `show`, `desc`, and `chid` print `@`, one
+**Defaults:** with no `-r`, `list` prints `::@`, and `show`, `desc show`, and `chid` print `@`, one
 commit.
 
 ### Multi-repo queries
@@ -3046,7 +3087,7 @@ $ vc list -n 3 -s work,agent
 ○ tzupykyyvnrp  pqxtxxpnsmot           Reorganize notes (0.19.1)
 ◆ slmkmroqtqtp  ssokyszzwsxw           Unify .. notation and CLI (0.19.0)
 
-$ vc desc -r @- -s work,agent
+$ vc desc show -r @- -s work,agent
 === /home/me/proj ===
 pqxtxxpnsmot b0c46930a640 Reorganize notes: move older done items to done.md, update todos (0.19.1)
 
@@ -3075,7 +3116,7 @@ strings containing shell metacharacters like `*`, `!`, `#`, `$`, or `~` (e.g. `-
 quotes won't protect against `!` (bash history expansion).
 
 With a single repo resolved, no label is printed, backward compatible with the no-flag default.
-Multi-repo (`-s work,agent`) is supported for `chid`, `desc`, `list`, and `show`.
+Multi-repo (`-s work,agent`) is supported for `chid`, `desc show`, `list`, and `show`.
 
 `-s` is keyword-only: `work`, `agent`, `both`, their letters `w`, `a`, and `b`, or a list,
 `work,agent`. Path-based single-repo operation uses `-R` (above).
@@ -3087,7 +3128,7 @@ the agent repo, `b|both` the pair, and `p|por` a Plain Old Repo, one repo with n
 names. `-s` is optional, its default `b` when the command runs in either side of a dual workspace
 and `p` anywhere else, a plain repo nested in a workspace's tree among them, so a default never
 reaches past the repo it runs in, and the command says the scope it defaulted to. `status` defaults
-to `w`, as do `merge` and `bookmark`'s verbs in a dual workspace, all but `bookmark list`, and
+to `w`, as do `merge`, `desc check`, `desc fix`, and `bookmark`'s verbs in a dual workspace, all but `bookmark list`, and
 `repo`'s commands take `b` alone. Each takes the scopes that make sense for it, refusing the others
 with the reason.
 
@@ -3096,7 +3137,7 @@ Scopes: `w`=work, `a`=agent, `b`=both, `p`=por.
 | Command | Scopes | Why the subset |
 |---|---|---|
 | `sync`, `squash`, `squash-push`, `push`, `status`, `bookmark` | `w a b p` | |
-| `check desc` | `w a b` | a plain repo has no other repo to check its descriptions against |
+| `desc check`, `desc fix` | `w a b` | a plain repo has no other repo to check its descriptions against |
 | `rung commit` | `w a b p` | `a` is no rung |
 | `cycle` | `w b p` | not taken by `ladder` and `status`, `w` refused with `squash`, `land`, `ff`, and `push`, which could publish trailers naming agent commits left unpublished |
 | `merge` | `w p` | the agent repo never holds a merge |
@@ -3126,7 +3167,7 @@ vc-x1 reads jj's config as `jj` does: the defaults, the user's (`~/.config/jj/co
 A snapshot takes no new file over `snapshot.max-new-file-size`, 1 MiB by default. `jj` warns and
 goes on without it, but in vc-x1 that is an error, at every subcommand that snapshots, push
 included, before either repo commits, so nothing is committed without a word. `list`, `show`,
-`desc`, and `chid` warn and go on. The error names each refused file and its size, and the fixes:
+`desc show`, and `chid` warn and go on. The error names each refused file and its size, and the fixes:
 
 - add the file to `.gitignore`
 - raise the limit for that repository only, `jj -R <repo> config set --repo
@@ -3323,8 +3364,8 @@ update`, or by `cycle close` squashing into an opening, removes them and writes 
 instead.
 
 Earlier forms stay valid: `ochid: /.claude/<id>` and `ochid: /<id>`, where `/` is the workspace root and
-`/.claude` always means the agent repo, and `ochid: <repo-url>#<id>`. `check desc` reports a URL form
-naming another repo, and `fix-desc` reports it without rewriting it, since a renamed repo would
+`/.claude` always means the agent repo, and `ochid: <repo-url>#<id>`. `desc check` reports a URL form
+naming another repo, and `desc fix` reports it without rewriting it, since a renamed repo would
 otherwise have all its history rewritten. [`trailers update`](#trailers) moves commits to today's form.
 
 For full details see:
