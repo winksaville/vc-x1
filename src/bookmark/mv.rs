@@ -13,7 +13,7 @@
 //! - Nothing is pushed: publishing is `push`'s, with its approval.
 //! - `-s w`, the default in a dual workspace, moves a bookmark in the
 //!   work repo. `-s a` in the agent repo and `-s b` in both take
-//!   `--yes` ([`bookmark_repos`]): the same name in each, the target
+//!   `--force` ([`bookmark_repos`]): the same name in each, the target
 //!   resolved in each, every repo checked before any moves, and a
 //!   failure part-way restoring the ones moved.
 //! - `-s p` takes the repo from `-R`, required, as it is, with none of
@@ -60,7 +60,7 @@ pub struct MoveArgs {
     #[arg(short = 'R', long, value_name = "PATH")]
     pub repo: Option<PathBuf>,
 
-    /// Which repos: `w|work`, `a|agent` or `b|both` with `--yes`, or
+    /// Which repos: `w|work`, `a|agent` or `b|both` with `--force`, or
     /// `p|por` with `-R`, `w` the default in a dual workspace
     #[arg(
         short = 's',
@@ -68,15 +68,15 @@ pub struct MoveArgs {
         value_name = "SCOPE",
         value_parser = repo_scope_parser(ALL_REPO_SCOPES),
         help = format!(
-            "Which repos: {REPO_SCOPE_FORMS}, `a` and `b` with --yes, `p` with -R \
+            "Which repos: {REPO_SCOPE_FORMS}, `a` and `b` with --force, `p` with -R \
              {BOOKMARK_SCOPE_DEFAULT}"
         )
     )]
     pub scope: Option<RepoScope>,
 
     /// Move a bookmark in the agent repo, `-s a` or `-s b`
-    #[arg(short = 'y', long)]
-    pub yes: bool,
+    #[arg(long)]
+    pub force: bool,
 
     /// Print the move it would make, and change nothing
     #[command(flatten)]
@@ -97,13 +97,13 @@ impl TryFrom<&MoveArgs> for MoveBookmarkParams {
     type Error = String;
 
     /// Resolve the scope to its repos ([`bookmark_repos`]), the agent
-    /// side only with `--yes`.
+    /// side only with `--force`.
     fn try_from(a: &MoveArgs) -> Result<Self, String> {
         let repos = bookmark_repos(
             a.scope.as_ref(),
             a.repo.as_deref(),
             LABEL,
-            Some(("move a bookmark", a.yes)),
+            Some(("move a bookmark", a.force)),
         )?;
         Ok(MoveBookmarkParams {
             repos,
@@ -325,7 +325,7 @@ mod tests {
         }
     }
 
-    /// `-s a` and `-s b` take `--yes`, and resolve to the agent repo
+    /// `-s a` and `-s b` take `--force`, and resolve to the agent repo
     /// and to both, and `-s p` takes `-R`, as it is, a dual
     /// workspace's side included.
     #[test]
@@ -336,11 +336,11 @@ mod tests {
 
         for scope in ["a", "b"] {
             let err = resolve(&with(&["-s", scope]), Some(&fx.work)).unwrap_err();
-            assert!(err.contains("--yes"), "{scope}: {err}");
+            assert!(err.contains("--force"), "{scope}: {err}");
         }
-        let a = resolve(&with(&["-s", "a", "--yes"]), Some(&fx.work)).expect("a");
+        let a = resolve(&with(&["-s", "a", "--force"]), Some(&fx.work)).expect("a");
         assert_eq!(a.repos, std::slice::from_ref(&fx.bot));
-        let b = resolve(&with(&["-s", "b", "-y"]), Some(&fx.work)).expect("b");
+        let b = resolve(&with(&["-s", "b", "--force"]), Some(&fx.work)).expect("b");
         assert_eq!(b.repos, [fx.work.clone(), fx.bot.clone()]);
         let w = resolve(&with(&["-s", "w"]), Some(&fx.bot)).expect("w");
         assert_eq!(w.repos, std::slice::from_ref(&fx.work));

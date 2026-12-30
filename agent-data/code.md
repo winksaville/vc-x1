@@ -134,9 +134,9 @@ the command tree in `src/main.rs`.
     does not stop to ask.
   - `--force` is for a command that refuses and asks nothing. It gets past the refusal.
   - A refusal's message names the flag that gets past it, or the refusal has none.
-  - Some commands break this today. `cycle close --squash` uses `--yes` to get past a refusal, for
-    one. The Todo **fix: --yes answers a prompt, and --force gets past a refusal** changes them,
-    and a new command follows the rule from the start.
+  - A command that does both takes both flags, and neither does the other's job. `cycle close
+    --squash --push` takes `--force` to rewrite a published agent commit, and `--yes` to answer for
+    the forced push.
 
 ## vc-x1's config compatibility
 

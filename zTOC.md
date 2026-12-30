@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [fix: --yes answers a prompt, and --force gets past a refusal (opening)](TODO.md#fix---yes-answers-a-prompt-and---force-gets-past-a-refusal-opening)
-- [fix: --force gets past what --yes got past](TODO.md#fix---force-gets-past-what---yes-got-past)
+- 0 (done) [fix: --yes answers a prompt, and --force gets past a refusal (opening)](TODO.md#fix---yes-answers-a-prompt-and---force-gets-past-a-refusal-opening)
+- 1 (current) [fix: --force gets past what --yes got past](TODO.md#fix---force-gets-past-what---yes-got-past)
 - [fix: --yes answers every question](TODO.md#fix---yes-answers-every-question)
 - [fix: squash --push asks before either repo changes](TODO.md#fix-squash---push-asks-before-either-repo-changes)
 - [fix: --yes answers a prompt, and --force gets past a refusal (closing)](TODO.md#fix---yes-answers-a-prompt-and---force-gets-past-a-refusal-closing)

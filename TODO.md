@@ -105,8 +105,17 @@ Todo entry moved into this block.
 
 ##### fix: --force gets past what --yes got past
 
-Four commands refuse and ask nothing, and take `--yes` to go on. They take `--force`, and their
-refusals name it.
+Four commands refused and asked nothing, and took `--yes` to go on.
+
+* `--force` gets past each refusal, and the refusal names it: `cycle close --squash` and `cycle
+  squash` over an agent commit on `main@origin`, and `bookmark move` and `bookmark rename` in the
+  agent-repo.
+  - `cycle squash` and the two `bookmark` verbs ask nothing, so they have no `--yes` now.
+  - The two messages that print a `bookmark move` to paste print it with `--force`.
+* `cycle close --squash --push` does both, so it takes both flags. `--force` rewrites the agent
+  commit, and `--yes` answers for the forced push. Neither does the other's job, and a test tries
+  `--yes` on the refusal.
+* The set is the draft `v0.3.5-5`, and needs `vc` 0.87.27.
 
 ##### fix: --yes answers every question
 

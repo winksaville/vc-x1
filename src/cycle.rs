@@ -243,7 +243,7 @@ pub enum CycleCommand {
         \x20 - a rung is started and not committed\n\
         \x20 - a remote bookmark other than the cycle's reaches one of its work\n\
         \x20   commits, its history published\n\
-        \x20 - an agent commit to rewrite is on main@origin. --yes rewrites it,\n\
+        \x20 - an agent commit to rewrite is on main@origin. --force rewrites it,\n\
         \x20   and the next agent push is then a forced one.\n\
         \x20 - it was closed as a trapezoid, and the target had moved after the\n\
         \x20   opening: `cycle close` leaves the target's work out first\n\n\
@@ -548,10 +548,15 @@ pub struct CloseArgs {
     #[arg(long, conflicts_with = "body")]
     pub default_body: bool,
 
-    /// With --squash alone: rewrite agent commits `main@origin` reaches,
-    /// the next agent push then a forced one, and with --push too and no
-    /// --land, force the draft push of a rung that was pushed. Without
-    /// --squash, `cycle push --force` sends such a draft
+    /// With --squash alone: rewrite agent commits that are on
+    /// `main@origin`, which is refused without it. The next agent push is
+    /// then a forced one
+    #[arg(long)]
+    pub force: bool,
+
+    /// With --squash and --push, and no --land: answer yes to a forced push
+    /// of the draft. Without --squash, `cycle push --force` sends such a
+    /// draft
     #[arg(long)]
     pub yes: bool,
 
@@ -681,10 +686,10 @@ pub struct SquashArgs {
     #[arg(long, conflicts_with = "body")]
     pub default_body: bool,
 
-    /// Rewrite agent commits `main@origin` reaches, the next agent push
-    /// then a forced one
+    /// Rewrite agent commits that are on `main@origin`, which is refused
+    /// without it. The next agent push is then a forced one
     #[arg(long)]
-    pub yes: bool,
+    pub force: bool,
 
     /// Commit although the version's line is unchanged
     #[arg(long)]
@@ -811,7 +816,7 @@ pub struct CloseCycle {
 #[derive(Debug, Clone)]
 pub struct SquashCycle {
     pub one: CloseCycle,
-    pub yes: bool,
+    pub force: bool,
     /// The command asked for, `cycle squash` or `cycle close --squash`,
     /// which the squash's lines name.
     pub label: &'static str,
@@ -1096,7 +1101,11 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
     };
     // clap counts a flag at its default as present, so `requires` cannot
     // say these need --squash.
-    for (given, flag) in [(a.default_body, "--default-body"), (a.yes, "--yes")] {
+    for (given, flag) in [
+        (a.default_body, "--default-body"),
+        (a.force, "--force"),
+        (a.yes, "--yes"),
+    ] {
         if given && !a.squash {
             return Err(format!(
                 "cycle close {flag}: it is the one commit's, and needs --squash"
@@ -1168,7 +1177,7 @@ fn close_params(a: &CloseArgs) -> Result<CycleParams, String> {
     Ok(if a.squash {
         CycleParams::Squash(SquashCycle {
             one: close,
-            yes: a.yes,
+            force: a.force,
             label,
         })
     } else {
@@ -1196,7 +1205,7 @@ fn squash_params(a: &SquashArgs) -> Result<CycleParams, String> {
         &a.body,
         false,
         a.same_version,
-        a.yes,
+        false,
         label,
     )?;
     Ok(CycleParams::Squash(SquashCycle {
@@ -1208,7 +1217,7 @@ fn squash_params(a: &SquashArgs) -> Result<CycleParams, String> {
             dead_end: false,
             land: None,
         },
-        yes: a.yes,
+        force: a.force,
         label,
     }))
 }
@@ -8019,28 +8028,31 @@ mod tests {
     }
 
     /// An agent commit `main@origin` reaches is rewritten only with
-    /// `--yes`, nothing rewritten without it.
+    /// `--force`, nothing rewritten without it. `--yes`, which answers a
+    /// question, does not get past the refusal.
     #[test]
-    fn squash_rewrites_a_published_agent_commit_only_with_yes() {
-        let fx = planned("cycle-squash-yes");
+    fn squash_rewrites_a_published_agent_commit_only_with_force() {
+        let fx = planned("cycle-squash-force");
         commit(&fx.work, &[]).expect("the opening");
         fs::write(fx.work.join("work.txt"), "work\n").expect("write");
         commit(&fx.work, &["--title", "feat: one rung", "--body", "b"]).expect("the rung");
         run(&fx.work, &["push", "-s", "b"]).expect("the draft pushed");
         let body = ["close", "--squash", "--body", "Why.\n\nSolution: how."];
-        let err = run(&fx.work, &body).unwrap_err();
-        assert!(
-            err.contains("main@origin") && err.contains("--yes"),
-            "{err}"
-        );
+        let answered = [&body[..], &["--yes"]].concat();
+        for args in [&body[..], &answered[..]] {
+            let err = run(&fx.work, args).unwrap_err();
+            assert!(
+                err.contains("main@origin") && err.contains("--force"),
+                "{args:?}: {err}"
+            );
+        }
         assert_eq!(
             title_of(&fx.work, "@-"),
             "feat: one rung",
             "nothing rewritten"
         );
-        let mut yes = body.to_vec();
-        yes.push("--yes");
-        run(&fx.work, &yes).expect("squashed");
+        let forced = [&body[..], &["--force"]].concat();
+        run(&fx.work, &forced).expect("squashed");
         assert_eq!(above_main(&fx.work), ["feat: a cycle"]);
     }
 
@@ -8465,7 +8477,7 @@ mod tests {
             let squash = |script: &str| {
                 run_at_terminal(
                     &fx.work,
-                    &["close", "--squash", "--yes"],
+                    &["close", "--squash", "--force"],
                     &format!("{look}{script}"),
                 )
             };

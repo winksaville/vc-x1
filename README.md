@@ -1032,10 +1032,10 @@ and `delete`. `list` only reads, and shows both repos by default. For the others
 
 `bookmarks` is taken for `bookmark`, so `vc bookmarks list` is the same command.
 
-`move` and `rename` in the agent repo, `-s a` or `-s b`, take `--yes`, since the agent repo's `main`
-is otherwise set by the commands that commit there. With `-s b` each verb acts in both repos, the
-same name in each and the target resolved in each, and all but `delete` check every repo before any
-changes.
+`move` and `rename` in the agent repo, `-s a` or `-s b`, take `--force`, since the agent repo's
+`main` is otherwise set by the commands that commit there. With `-s b` each verb acts in both repos,
+the same name in each and the target resolved in each, and all but `delete` check every repo before
+any changes.
 
 #### bookmark list
 
@@ -1072,7 +1072,7 @@ bookmark already at the target is left as it is. Nothing is pushed.
 vc bookmark move feature @-                   # forward to the last commit
 vc bookmark move main feature                 # main to where feature is
 vc bookmark move feature X --allow-backwards      # off its line
-vc bookmark move main @- -s b --yes           # main in both repos
+vc bookmark move main @- -s b --force         # main in both repos
 vc bookmark move main @- -s p -R ../other     # any repo, unchecked
 ```
 

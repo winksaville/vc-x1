@@ -98,7 +98,7 @@ pub(super) fn squash(ctx: &mut Context, s: &SquashCycle) -> Result<(), Box<dyn s
     if let Some(l) = &c.land {
         land_checks(work, &l.dest, Some("@-"), l.agent.is_none())?;
     }
-    let plan = plan_fold(work, c, &cids, s.yes, label)?;
+    let plan = plan_fold(work, c, &cids, s.force, label)?;
     if lacks_body(c) {
         return ask(ctx, s, &cycle, &cids);
     }
@@ -294,7 +294,7 @@ fn convert(
         .map_err(|e| format!("{label}: {}: {e}", ladder_path.display()))?;
     let new_ladder = record::written_ladder(&old_ladder, &[format!("- 0 (done) {cycle}")])
         .map_err(|e| format!("{label}: {e}"))?;
-    let plan = plan_fold(work, c, &cids, s.yes, label)?;
+    let plan = plan_fold(work, c, &cids, s.force, label)?;
     if lacks_body(c) {
         return ask(ctx, s, cycle, &cids);
     }
@@ -391,12 +391,12 @@ struct Fold {
 
 /// Plan the fold of the commits `cids`, oldest first, into the first,
 /// the agent commits they name re-pointed to it, refusing an agent
-/// commit `main@origin` reaches without `yes`.
+/// commit `main@origin` reaches without `force`.
 fn plan_fold(
     work: &Path,
     c: &CloseCycle,
     cids: &[String],
-    yes: bool,
+    force: bool,
     label: &str,
 ) -> Result<Fold, Box<dyn std::error::Error>> {
     let chids = cids
@@ -461,10 +461,10 @@ fn plan_fold(
             if ochids == t.ochids {
                 continue;
             }
-            if !yes && jj::matches(agent, &format!("({achid}) & ::main@origin"))? {
+            if !force && jj::matches(agent, &format!("({achid}) & ::main@origin"))? {
                 return Err(format!(
                     "{label}: the agent commit {achid} is on the agent repo's main@origin, and \
-                     its rewrite makes the next agent push a forced one: --yes rewrites it"
+                     its rewrite makes the next agent push a forced one: --force rewrites it"
                 )
                 .into());
             }

@@ -346,7 +346,7 @@ fn not_there(repo: &Path, target: &str, what: &str) -> Result<String, Box<dyn st
     }
     match below {
         Some(near) if crate::common::is_bot_dir(repo) => msg.push_str(&format!(
-            "\n  to move it there: `{VC} bookmark move {near} {target} -s a --yes`"
+            "\n  to move it there: `{VC} bookmark move {near} {target} -s a --force`"
         )),
         _ => msg.push_str(&format!(
             "\n  to push the work as a draft: `{VC} bookmark create <NAME> {target}`, then \
@@ -986,7 +986,7 @@ mod tests {
         args.repo = Some(fx.work.clone());
         let err = params_for_args(&args).expect_err("the agent main is behind");
         assert!(
-            err.contains("bookmark move main @- -s a --yes"),
+            err.contains("bookmark move main @- -s a --force"),
             "the agent repo's way on: {err}"
         );
         args.bookmark = Some("main".to_string());

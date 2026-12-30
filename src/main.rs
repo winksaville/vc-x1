@@ -544,7 +544,7 @@ pub(crate) enum Commands {
         -s is optional, `w` in either side of a dual workspace, the work\n\
         repo being where a cycle's bookmarks live, and `p` elsewhere, -R\n\
         naming the repo. `list` only reads, and defaults to `b`. A move or\n\
-        rename in the agent repo takes --yes.",
+        rename in the agent repo takes --force.",
         after_help = concat!(
             "See: ", env!("VC_X1_REFERENCE_BASE"), "/blob/HEAD/README.md#bookmark\n\
              Bookmarks in jj: https://docs.jj-vcs.dev/latest/bookmarks/")
