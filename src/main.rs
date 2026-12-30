@@ -360,8 +360,9 @@ pub(crate) enum Commands {
         `todo check` with no TODO.md, and the last two in a plain repo. The\n\
         exit is non-zero when any failed.\n\n\
         -s is for `config check` and `desc check`, and the others have one\n\
-        thing to look at. No network is used: `markdown check --external`\n\
-        asks the other sites.")]
+        thing to look at.\n\n\
+        No network is used without --external, which `markdown check` takes\n\
+        to ask the other sites for the pages that the links lead to.")]
     Check(check::CheckArgs),
 
     /// Markdown files: check their links, citations, and code spans

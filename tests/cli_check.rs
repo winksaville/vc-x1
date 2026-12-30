@@ -3,6 +3,7 @@
 
 mod common;
 
+use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::Output;
 
@@ -89,4 +90,50 @@ fn a_plain_repo_skips_what_needs_two() {
     }
     let out = text(&run_err(&mut check(&fx, &fx.base, &[])));
     assert!(out.contains("not inside a workspace"), "{out}");
+}
+
+/// `--external` has `markdown check` ask for a page, here of a server in
+/// this test, which answers that there is none. Without it nothing is asked
+/// and the check passes.
+#[test]
+fn external_asks_the_other_sites() {
+    let fx = CliFixture::new("check-external");
+    let root = fx.path("plain");
+    run_ok(
+        fx.cmd()
+            .arg("init")
+            .arg(&root)
+            .args(["-s", "por", "--local-remotes"])
+            .arg(fx.path("remotes")),
+    );
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
+    let at = listener.local_addr().expect("its address");
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut lines = BufReader::new(stream.try_clone().expect("cloned")).lines();
+            while lines.next().is_some_and(|l| l.is_ok_and(|l| !l.is_empty())) {}
+            let none = "HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+            let _ = stream.write_all(none.as_bytes()); // OK: the client may be gone
+        }
+    });
+    // What `init` writes links to GitHub, and a test asks nothing of it.
+    for entry in std::fs::read_dir(&root).expect("listed") {
+        let path = entry.expect("entry").path();
+        if path.extension().is_some_and(|e| e == "md") {
+            let text = std::fs::read_to_string(&path).expect("read");
+            std::fs::write(&path, text.replace("](https://", " (https://")).expect("written");
+        }
+    }
+    let page = format!("# A\n\n[a](http://{at}/gone)\n");
+    std::fs::write(root.join("a.md"), page).expect("written");
+    let out = text(&run_ok(&mut check(&fx, &root, &[])));
+    assert!(
+        out.contains(", 1 external and "),
+        "one page to ask for: {out}"
+    );
+    let mut external = check(&fx, &root, &["--external"]);
+    let out = text(&run_err(external.env_remove("XDG_CACHE_HOME")));
+    assert!(out.contains("/gone' is not there"), "{out}");
+    assert!(out.contains("  failed   markdown check"), "{out}");
 }

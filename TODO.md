@@ -161,7 +161,13 @@ agent compared by hand.
 
 ##### feat: check takes --external
 
-The flag, passed on in `src/check.rs`, with its test, its help, and the README.
+`vc check` never asked the other sites, so checking everything took two commands.
+
+* `vc check --external` passes the flag to `markdown check`, which asks, keeps what was there, and
+  fails on a page that is gone.
+  - Plain `vc check` uses no network, so its answer is the same each time.
+  - Its test asks a server of its own, on the machine, and never another site.
+* An option that makes one check look further is a flag with its own name, and there is no `--all`.
 
 ##### fix: install warns and asks, and --yes answers
 

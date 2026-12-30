@@ -1130,14 +1130,19 @@ vc check
 
 # The agent-repo's config and descriptions too
 vc check -s b
+
+# The links to other sites too
+vc check --external
 ```
 
 | Flag | Description |
 |------|-------------|
 | `-s, --scope <SCOPE>` | Which side `config check` and `desc check` look at: `w`, `a`, or `b` [default: each one's own, `w`] |
+| `--external` | Have `markdown check` ask the other sites for the pages that the links lead to |
 
-No network is used. The links to other sites are [`markdown check --external`](#markdown-check)'s. The
-work's validation, its formatter, lints, and tests, is the project's own task ([Build and
+Without `--external` no network is used, so the answer is the same each time, and a page that moved
+fails nothing. What it asks, and what it keeps, is [`markdown check`](#markdown-check)'s. The work's
+validation, its formatter, lints, and tests, is the project's own task ([Build and
 install](CONTRIBUTING.md#build-and-install)).
 
 ### chid

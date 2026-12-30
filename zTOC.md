@@ -6,8 +6,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 - 0 (done) [feat: small changes before the agent-files proposal (opening)](TODO.md#feat-small-changes-before-the-agent-files-proposal-opening)
 - 1 (done) [docs: a rung is validated in full before its review](TODO.md#docs-a-rung-is-validated-in-full-before-its-review)
-- 2 (current) [feat: a set's version and the vc it needs are in one file](TODO.md#feat-a-sets-version-and-the-vc-it-needs-are-in-one-file)
-- [feat: check takes --external](TODO.md#feat-check-takes---external)
+- 2 (done) [feat: a set's version and the vc it needs are in one file](TODO.md#feat-a-sets-version-and-the-vc-it-needs-are-in-one-file)
+- 3 (current) [feat: check takes --external](TODO.md#feat-check-takes---external)
 - [fix: install warns and asks, and --yes answers](TODO.md#fix-install-warns-and-asks-and---yes-answers)
 - [feat: small changes before the agent-files proposal (closing)](TODO.md#feat-small-changes-before-the-agent-files-proposal-closing)
 
