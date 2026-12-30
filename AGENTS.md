@@ -89,7 +89,7 @@ never by the current directory ([.vc-config.md](agent-data/jj.md#vc-configmd),
    path relative to the workspace root or an absolute one, so it may sit anywhere. Written
    `<agent-dir>` wherever a command below needs it, and reached by Claude Code through a symlink
    at `~/.claude/projects/<mangled-project-path>`, which `vc init` creates for a dual
-   workspace and `vc symlink` creates on demand.
+   workspace and `vc symlink create` makes on demand.
 
 ## Rules
 
@@ -187,7 +187,7 @@ in this order ([why](agent-data/rationale.md#acquaint)):
 2. Tools: `vc -V` and `vc-dev -V`, both reported, and a dev build newer than the plain one
    is the one the session runs, strongly recommended and the user's to decline
    ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). This set needs `vc`
-   0.87.23 or later, `vc-x1` before 0.87.22, and an older one is reported for the user to update
+   0.87.25 or later, `vc-x1` before 0.87.22, and an older one is reported for the user to update
    ([why](agent-data/rationale.md#acquaint)).
 3. Repo check: look at each repo of the workspace for the four findings below, and report what is
    found before anything else. Nothing is opened, pushed, rebased, committed, or discarded until

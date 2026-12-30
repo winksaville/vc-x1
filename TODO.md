@@ -99,10 +99,10 @@ other is a noun and its verbs.
 - In a plain repo `check` runs what applies, and says that `desc check` and `agent-repo check` were
   skipped, there being no other repo.
 - `desc check` checks one commit by default, and `check` keeps that. `desc check -n 10` is for more.
-- An optional value is a flag, unless it is the thing that the command acts on, which is a
-  positional, as a required one is. So `todo check [PATH]...` takes its files as
-  `markdown check [PATH]...` does (wink, 2026-12-30), and `agent-files size` keeps `--file`, the
-  table it writes, beside `--dir`. `code.md` states the rule.
+- An optional value is a flag, `-r REVSET` for one. The files that a `check` reads are the
+  exception, a positional (wink, 2026-12-30): `todo check [PATH]...` is as
+  `markdown check [PATH]...` is, and `agent-files size` keeps `--file`, the table it writes.
+  `code.md` has the rule.
 - `squash` and `squash --push` treat a published agent commit differently, and that stays. `squash`
   leaves the journal in `@`, since a fold would rewrite the commit. With `--push` it asks, or
   `--yes` answers, and folds, which is what a session's end needs.
@@ -253,10 +253,16 @@ run.
 
 ##### docs: the agent-files name the new commands
 
-The set is the draft `v0.3.5-3`: `AGENTS.md` and `agent-data/` name the new commands, `code.md`
-states the shape, and the lowest `vc` is 0.87.25. `CONTRIBUTING.md` changes with them.
-`notes.md > Todo format` says that `## Bugs` may be left out, and that an entry of `## Waiting` may
-be a bullet.
+The agent-files named `check markdown` and `vc symlink`, and nothing stated the shape that the
+commands now have.
+
+* `code.md` states it: a noun and its verbs, and a plain verb for the workspace or its commits.
+  - It names the nouns that only print, and the rule for a flag and a positional.
+  - A new check is its noun's `check`, and a line in `src/check.rs`.
+* `notes.md > Todo format` says what `todo check` checks, that `## Bugs` may be left out, and that
+  an entry of `## Waiting` is a bullet or a heading.
+* The set is the draft `v0.3.5-3`, and needs `vc` 0.87.25.
+* `cargo xtask rehearse` passed its 210 checks with the build of the rung before.
 
 ##### feat: a command is a noun and its verbs (closing)
 

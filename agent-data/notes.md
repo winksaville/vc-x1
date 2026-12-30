@@ -69,11 +69,12 @@ reference links to more detail.
   a reset never destroys the only copy of anything.
 - `## In Progress`: the running cycle's record ([Cycle-record](../AGENTS.md#cycle-record)).
 - `## Waiting`: important work that cannot start yet. Each entry names what it waits on and its
-  rank once unblocked, and every opening checks the conditions.
+  rank once unblocked, "Waits on" and the condition, and every opening checks the conditions. An
+  entry is a bullet or a heading.
 - `## Todo`: entries in priority order, the first highest. The long-tail backlog is in
   [todo-backlog.md](../notes/todo-backlog.md).
 - `## Ideas`: unranked.
-- `## Bugs`: a pointer to [bugs.md](../notes/bugs.md).
+- `## Bugs`: a pointer to [bugs.md](../notes/bugs.md), which may be left out.
 - `## Closed`: the last cycle's finished record.
 - `# References`: the file-local reference definitions, the file's last section
   ([Reference numbering](#reference-numbering)).
@@ -81,6 +82,8 @@ reference links to more detail.
 Every adopter has one `TODO.md` of this shape. It is not an agent-file, since its content is the
 project's record, and `scripts/vc-dr-apply.sh` ships it as a skeleton: `## In Progress` reading
 `_No cycle currently in progress._`, the other sections empty.
+
+`vc todo check` checks this form, the sections and the entries.
 
 An entry is a `###` heading, its title, followed by its text. Priority is file order, the first
 entry the highest, and reprioritizing is moving the entry. The title is unique within its file and
