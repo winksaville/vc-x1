@@ -45,7 +45,7 @@ pub enum MarkdownCommand {
         again for 7 days: the file `~/.cache/vc/links` keeps them, and\n\
         deleting it asks for all.\n\n\
         With no PATH, checks the work-repo's tracked `.md`, less the\n\
-        paths `[check.markdown] skip` names in `.vc-config.md`. A PATH\n\
+        paths `[markdown.check] skip` names in `.vc-config.md`. A PATH\n\
         named is checked whatever the skip says, a directory walked\n\
         for its `.md`."
     )]

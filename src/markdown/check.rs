@@ -42,7 +42,7 @@ use crate::subcommand::SubcommandRunner;
 pub struct MarkdownCheckArgs {
     /// Markdown files or directories to check, a directory's `.md`
     /// walked [default: the work-repo's tracked `.md`, less
-    /// `check.markdown.skip`]
+    /// `markdown.check.skip`]
     #[arg(value_name = "PATH")]
     pub paths: Vec<PathBuf>,
 
@@ -748,7 +748,7 @@ pub fn analyze(content: &str) -> Report {
 }
 
 /// The default set: the work-repo's tracked `.md` files, those the
-/// workspace's `check.markdown.skip` names left out, a path ending `/`
+/// workspace's `markdown.check.skip` names left out, a path ending `/`
 /// skipping a directory and everything under it.
 ///
 /// Tracked, so an ignored file, a fixture or a scratch file, and the
@@ -757,7 +757,7 @@ pub fn analyze(content: &str) -> Report {
 fn default_files(root: &Path) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
     let skip = match crate::config_md::load(root)? {
         Some(cfg) => {
-            crate::toml_simple::toml_get_list(&cfg.map, "check.markdown.skip")?.unwrap_or_default()
+            crate::toml_simple::toml_get_list(&cfg.map, "markdown.check.skip")?.unwrap_or_default()
         }
         None => Vec::new(),
     };

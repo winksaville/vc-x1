@@ -31,6 +31,8 @@
 //! - A failure after the first mutation restores both repos from
 //!   `jj op` snapshots.
 
+pub mod push;
+
 use std::path::{Path, PathBuf};
 
 use clap::Args;
@@ -71,6 +73,34 @@ pub struct SquashArgs {
         help = format!("Which sides: {REPO_SCOPE_FORMS} {SCOPE_DEFAULT}")
     )]
     pub scope: Option<RepoScope>,
+
+    /// Push the bookmark at the target after the squash, publishing it, in
+    /// each repo of the scope
+    #[arg(long, conflicts_with_all = ["title", "body", "ignore_immutable"])]
+    pub push: bool,
+
+    /// With --push, the bookmark to push, one at the target, since none
+    /// is moved [default: the one there]
+    #[arg(long, value_name = "NAME", requires = "push")]
+    pub bookmark: Option<String>,
+
+    /// With --push, the commit that is squashed [default: @]
+    #[arg(long, value_name = "REV", requires = "push")]
+    pub from: Option<String>,
+
+    /// With --push, the commit it is squashed into, whose bookmark is
+    /// pushed [default: @-]
+    #[arg(long, value_name = "REV", requires = "push")]
+    pub into: Option<String>,
+
+    /// With --push, act without asking, once the precheck has found work,
+    /// a forced push included
+    #[arg(short = 'y', long, requires = "push", conflicts_with = "ask")]
+    pub yes: bool,
+
+    /// With --push, ask before acting, overriding a configured squash.yes
+    #[arg(long, requires = "push")]
+    pub ask: bool,
 
     /// A new title for the pair's descriptions, with --body
     #[arg(long, value_name = "STR", requires = "body")]
@@ -157,17 +187,33 @@ impl TryFrom<&SquashArgs> for SquashParams {
     }
 }
 
-impl SubcommandRunner for SquashArgs {
-    type Params = SquashParams;
+/// What a `squash` run does.
+#[derive(Debug)]
+pub enum SquashRun {
+    /// Fold the working copies into the pair.
+    Fold(SquashParams),
+    /// `--push`: squash and push, each repo of the scope.
+    Push(Vec<push::SquashPushParams>),
+}
 
-    /// Delegate to the `TryFrom<&SquashArgs>` impl above.
+impl SubcommandRunner for SquashArgs {
+    type Params = SquashRun;
+
+    /// Delegate to [`push::params_for_args`] with `--push`, and to the
+    /// `TryFrom<&SquashArgs>` impl above without it.
     fn to_params(&self) -> Result<Self::Params, String> {
-        SquashParams::try_from(self)
+        match self.push {
+            true => push::params_for_args(self).map(SquashRun::Push),
+            false => SquashParams::try_from(self).map(SquashRun::Fold),
+        }
     }
 
-    /// Run the `squash` op.
+    /// Run the `squash` op, or the `--push` one.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        squash(ctx, params)
+        match params {
+            SquashRun::Fold(params) => squash(ctx, params),
+            SquashRun::Push(all) => push::squash_push_all(ctx, all),
+        }
     }
 }
 

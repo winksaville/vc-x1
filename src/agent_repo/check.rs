@@ -2,14 +2,14 @@
 //! repo is in its expected at-rest state.
 //!
 //! - `main` must match `main@origin`: the bookmark only moves
-//!   inside a push / squash-push run, which publishes it in the
+//!   inside a push / squash --push run, which publishes it in the
 //!   same invocation, so an at-rest mismatch means an earlier
 //!   publish was lost (the 0.68.1-diagnosed silent bot-push loss went
 //!   unnoticed for 8 cycles).
 //! - Also verifies `main`'s remote refs are tracked.
 //! - Exits non-zero on any finding and fixes nothing (decided
 //!   2026-07-15: no automatic fixing), resolve with
-//!   `vc squash-push -s a`.
+//!   `vc squash --push -s a`.
 //! - Cheap: two `jj` lookups, no cargo steps, cheap enough for
 //!   routine use (reacquaint, timers, scripts).
 
@@ -29,7 +29,7 @@ const BOT_BOOKMARK: &str = "main";
 /// origin (matches `main@origin`) and its remote refs tracked.
 ///
 /// Read-only. Exits non-zero on a mismatch. Fixes nothing, resolve
-/// with `vc squash-push -s a`.
+/// with `vc squash --push -s a`.
 #[derive(Args, Debug)]
 pub struct AgentRepoCheckArgs {
     /// Path to the agent repo [default: from repos.agent-dir, else .claude]
@@ -204,7 +204,7 @@ mod tests {
         };
         let err = agent_repo_check(&params).unwrap_err().to_string();
         assert!(err.contains("is not published"), "got: {err}");
-        assert!(err.contains("squash-push"), "got: {err}");
+        assert!(err.contains("squash --push"), "got: {err}");
     }
 
     #[test]

@@ -74,7 +74,7 @@
     - [rung describe](#rung-describe)
   - [show](#show)
   - [squash](#squash)
-  - [squash-push](#squash-push)
+    - [squash --push](#squash---push)
   - [status](#status)
   - [symlink](#symlink)
     - [symlink create](#symlink-create)
@@ -872,7 +872,7 @@ re-run with --no-dry-run to add column v0.2.6
 Check the agent repo is published: `main` matching `main@origin`, with its remote refs tracked. A
 mismatch means that a commit or a Land was made here and not pushed, or that `origin` moved.
 Read-only and cheap (two `jj` lookups, no build steps), and exits non-zero on any finding and fixes
-nothing. Resolve with `vc squash-push -s a`.
+nothing. Resolve with `vc squash --push -s a`.
 
 ```
 # Check the workspace's agent repo
@@ -886,8 +886,8 @@ vc agent-repo check -R path/to/.agent-session
 |------|-------------|
 | `-R, --repo <PATH>` | Path to the agent repo [default: the one `repos.agent-dir` names] |
 
-`vc squash-push` reports the condition and proceeds, since publishing is its job. `vc push` no
-longer checks it: an agent repo that hasn't been squash-pushed yet isn't a broken state, and the
+`vc squash --push` reports the condition and proceeds, since publishing is its job. `vc push` no
+longer checks it: an agent repo that hasn't been squash --pushed yet isn't a broken state, and the
 next push publishes it anyway.
 
 ### agent-session
@@ -1350,14 +1350,14 @@ markdown, in the entries
 [the config init writes](#the-config-init-writes) has, and the user config in TOML. An entry:
 
 ````markdown
-## [squash-push]
+## [squash]
 
-yes: Default for squash-push: act without asking once the precheck found work
+yes: Default for squash --push: act without asking once the precheck found work
   - default: true
-  - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
+  - reference: [squash.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squashyes)
 
 ```toml
-[squash-push]
+[squash]
 yes = true
 ```
 ````
@@ -1800,14 +1800,14 @@ what [`config default -s work`](#config-default) prints, so it and a new work-re
 the keys `init` sets alone. An entry:
 
 ````markdown
-## [squash-push]
+## [squash]
 
-yes: Default for squash-push: act without asking once the precheck found work
+yes: Default for squash --push: act without asking once the precheck found work
   - default: true
-  - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
+  - reference: [squash.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squashyes)
 
 ```toml
-[squash-push]
+[squash]
 yes = true
 ```
 ````
@@ -2027,7 +2027,7 @@ workspace's `.vc-config.md` skips, a list of paths, a trailing `/` a directory, 
 nothing may fix, frozen history, is named:
 
 ```toml
-[check.markdown]
+[markdown.check]
 skip = ["notes/chores/", "notes/done.md"]
 ```
 
@@ -2114,7 +2114,7 @@ the no-fast-forward shape a closing is, so it is neither refused nor reported.
 Send bookmarks to `origin` from the commits they are on. Push makes no commit and rewrites none, so
 what was in the repos when the push was asked for is what goes out, and neither repo need be clean:
 the agent `@` never is, since a session writes its last lines after the agent's last command, and
-they go into the next agent commit. A stage's `--push` and `squash-push` send through the same code
+they go into the next agent commit. A stage's `--push` and `squash --push` send through the same code
 once their own work is done. A cycle's bookmark takes its `<name>.opening` with it, and a cycle
 whose plan is not committed is refused.
 
@@ -2179,7 +2179,7 @@ Rerunning is safe: a bookmark already where `origin` has it is up to date and se
 | `--step` | Pause between the work-repo's push and the agent-repo's |
 | `-y, --yes` | Answer yes: to a bare push's question, to a move that is not forward, and to `--step` |
 
-[`squash-push`](#squash-push) is the one that folds the agent `@` into its last commit and pushes,
+[`squash --push`](#squash---push) is the one that folds the agent `@` into its last commit and pushes,
 the user's after a session.
 
 ### repo
@@ -2450,7 +2450,7 @@ A work `@-` with no trailer is not a pair's. `--title` with `--body` rewrites th
 keeps each trailer, the one sanctioned re-describe of a trailer-carrying commit, warned or refused
 as a fold is. `--dry-run` prints what it would fold and re-describe, and changes nothing.
 
-### squash-push
+#### squash --push
 
 Squash `@` into `@-` and push the bookmark there, capturing a repo's trailing working-copy writes
 and publishing them in one step. It moves no bookmark, so it never lands work. Folding into a
@@ -2460,7 +2460,7 @@ and the `--yes` flag answers, while a fold into an unpublished commit pushes as 
 The primary use case is folding the agent repo's session tail: session data keeps landing in `@`
 after the last commit (including the record of the push itself), and only the user, acting after the
 agent goes quiet, can capture all of it. After a session in which the agent landed locally, the
-agent repo's last commit is not yet published, so `vc squash-push -s a` folds the tail into it
+agent repo's last commit is not yet published, so `vc squash --push -s a` folds the tail into it
 and pushes a fast-forward, and both repos end clean. After a Land the agent already published, it
 asks, since the push would be forced, and on a no the tail rides the next agent commit, the next
 cycle's opening. Zero ceremony by design:
@@ -2471,9 +2471,9 @@ cycle the cycle's bookmark. With several there, `--bookmark` says which. With no
 nothing and names the ways on:
 
 ```
-error: squash-push: no bookmark is at '@-' in '/w/t1', and squash-push moves none, so nothing is changed
+error: squash --push: no bookmark is at '@-' in '/w/t1', and it moves none, so nothing is changed
   the nearest is 'main', 3 commits below
-  to push the work as a draft: `vc bookmark create <NAME> @-`, then squash-push again
+  to push the work as a draft: `vc bookmark create <NAME> @-`, then `vc squash --push` again
   to land a cycle: `vc cycle close <TARGET>`, then `vc cycle land <TARGET>`
 ```
 
@@ -2484,31 +2484,35 @@ deleted that was `main`, which it moved over commits that had never landed and t
 Every run begins by asking whether it has work, and ends by saying what it left. A run with nothing
 to do prints `<label>: clean` and exits 0 having touched nothing, so the command is safe to call
 when you are unsure, and every other run prints that line again after the push. With work found it
-acts without asking, which is what `squash-push.yes` defaults to, and `--ask` turns a confirmation
+acts without asking, which is what `squash.yes` defaults to, and `--ask` turns a confirmation
 prompt on. The details of each are in the behavior notes below.
 
 ```
 # The agent repo: squash @ -> @-, push main, from anywhere in the workspace
-vc squash-push -s a
+vc squash --push -s a
 
 # Both repos, work first: the fold-and-publish, which asks only before a forced push
-vc squash-push -s b
+vc squash --push -s b
 
 # A plain repo with no pair, the current directory's
-vc squash-push -s p
+vc squash --push -s p
 
 # Name the bookmark explicitly, with a custom squash pair, on the work repo
-vc squash-push -s w --bookmark feature --squash @,@--
+vc squash --push -s w --bookmark feature --into @--
 
-# Confirm before acting, overriding a configured squash-push.yes
-vc squash-push -s a --ask
+# Confirm before acting, overriding a configured squash.yes
+vc squash --push -s a --ask
 
 # Say what it found and what it would do, and change nothing
-vc squash-push -s a --dry-run
+vc squash --push -s a --dry-run
 
 # Amend a work-in-progress bookmark's published commit on purpose, a forced push
-vc squash-push -s w --bookmark feature --yes
+vc squash --push -s w --bookmark feature --yes
 ```
+
+Plain `squash` leaves the journal in `@` when the agent commit is published, since a fold would rewrite
+it, and `--push` asks and folds. `--title`, `--body`, and `--ignore-immutable` are plain `squash`'s and
+are refused with it, and the flags in the table are refused without it.
 
 `-s` and `-R` are optional, as for every write command: `-s` says which repos, `b` by default in a
 dual workspace and `p` elsewhere, `-R` says where, a path anywhere in the workspace for `w|a|b` or the plain repo itself for `p`, and the cwd
@@ -2518,15 +2522,15 @@ A run that folds into an unpublished commit, as after a local Land, pushes a fas
 
 ```
 .agent-session: dirty: @ has changes, bookmark not at origin
-squash-push: squashing @ -> @-...
-squash-push: push 'main' to origin from /home/me/proj/.agent-session
-squash-push: done
+squash --push: squashing @ -> @-...
+squash --push: push 'main' to origin from /home/me/proj/.agent-session
+squash --push: done
 .agent-session: clean
 ```
 
 ```
 # Nothing to do: no squash, no push, nothing touched
-vc squash-push -s a
+vc squash --push -s a
 .agent-session: clean
 ```
 
@@ -2535,9 +2539,9 @@ to do something says what it found first:
 
 ```
 vc: dirty: bookmark not at origin
-squash-push: @ is empty, skipping squash, still pushing
-squash-push: push 'topic' to origin from /home/me/proj
-squash-push: done
+squash --push: @ is empty, skipping squash, still pushing
+squash --push: push 'topic' to origin from /home/me/proj
+squash --push: done
 vc: clean
 ```
 
@@ -2547,9 +2551,10 @@ vc: clean
 | `-R, --repo <PATH>` | Where: a path in the workspace, or the plain repo [default: the cwd] |
 | `-s, --scope <SCOPE>` | `b\|both`, `w\|work`, `a\|agent`, or `p\|por` [default: `b` in either side of a dual workspace, `p` elsewhere] |
 | `--dry-run` | Say what it found and what it would do, and change nothing |
-| `--squash [<SOURCE,TARGET>]` | Squash pair [default: @,@-] |
+| `--from <REV>` | The commit that is squashed [default: @] |
+| `--into <REV>` | The commit it is squashed into, whose bookmark is pushed [default: @-] |
 | `-y, --yes` | Act without asking, once the precheck found work, and confirm a forced push |
-| `--ask` | Ask before acting, overriding a configured `squash-push.yes` |
+| `--ask` | Ask before acting, overriding a configured `squash.yes` |
 
 Behavior notes:
 
@@ -2562,7 +2567,7 @@ Behavior notes:
   looked up. That line is a report only: the agent repo's transcript grows while the push runs, so a
   correct push often reads `dirty: @ has changes` a moment later, and the exit code says whether the
   push completed, not what the after-check found.
-- With work found, it asks before acting when asking is on. `squash-push.yes` sets the default and
+- With work found, it asks before acting when asking is on. `squash.yes` sets the default and
   is `true`, so a bare run still acts without asking as it always has. `--ask` turns the prompt on
   for one run and `-y`/`--yes` turns it off, which is why `--ask` exists rather than a `--no-yes`: a
   boolean flag cannot turn a configured `true` back off. The key is read from the repo `-R` points
@@ -2576,16 +2581,16 @@ Behavior notes:
 - It asks before a forced push, before changing that repo. With `-s b` the work repo is done first,
   so a question about the agent repo comes after the work repo's push. When the squash would fold
   into a target already in `::<bookmark>@origin`, or `<bookmark>@origin` is not an ancestor of the
-  target, the push would be forced, so it warns "squash-push: the push of '<bm>' is forced, since
+  target, the push would be forced, so it warns "squash --push: the push of '<bm>' is forced, since
   <why>" and asks "rewrite the published '<bm>@origin'? [y/N]". The `--yes` flag answers in advance,
-  a configured `squash-push.yes` never does, and without a tty and `--yes` it is an error that
+  a configured `squash.yes` never does, and without a tty and `--yes` it is an error that
   changes nothing. A bookmark with no remote yet is never asked about.
 - Preflight refuses bad states before rewriting anything: unresolvable squash revsets, an
   ochid-dropping squash (see [Testing the ochid-trailer guard](CONTRIBUTING.md#testing-the-ochid-trailer-guard)),
   conflicts, a missing or untracked bookmark or one that is not at the target, an undescribed push
   target.
 
-See [inline session push + squash-push
+See [inline session push + squash --push
 (0.69.0)](./notes/chores/chores-13.md#feat-inline-session-push--squash-push-0690) for design
 details.
 
@@ -2694,7 +2699,7 @@ repo back only where that would tangle local work. A fetch is not a look. jj's `
 
 - moves a tracked bookmark that is behind to the remote's
 - leaves one that diverged conflicted
-- when the remote rewrote a commit the clone has, as `squash-push` does from another clone,
+- when the remote rewrote a commit the clone has, as `squash --push` does from another clone,
   follows the rewrite and rebases `@` onto it, which can leave conflict markers in a file `@`
   had edited
 
@@ -3197,7 +3202,7 @@ Scopes: `w`=work, `a`=agent, `b`=both, `p`=por.
 
 | Command | Scopes | Why the subset |
 |---|---|---|
-| `sync`, `squash`, `squash-push`, `push`, `status`, `bookmark` | `w a b p` | |
+| `sync`, `squash`, `push`, `status`, `bookmark` | `w a b p` | |
 | `desc check`, `desc fix` | `w a b` | a plain repo has no other repo to check its descriptions against |
 | `rung commit` | `w a b p` | `a` is no rung |
 | `cycle` | `w b p` | not taken by `ladder` and `status`, `w` refused with `squash`, `land`, `ff`, and `push`, which could publish trailers naming agent commits left unpublished |
@@ -3411,7 +3416,7 @@ ochid: xwvlonzwkzpo
   carries no path. A change ID survives a rewrite, where a SHA does not, and it is what the tools
   resolve. An agent commit has one per work commit it covers.
 
-No trailer holds a SHA, so a rebase, a squash, or a squash-push leaves every link valid, and there is
+No trailer holds a SHA, so a rebase, a squash, or a squash --push leaves every link valid, and there is
 no placeholder and nothing for a push or a Land to set.
 
 The URL comes from the repo's `origin`, normalized to https with any user, password, port, and `.git`

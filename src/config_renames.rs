@@ -29,6 +29,15 @@ pub struct Renamed {
 /// The version and date of each rename say when its old name may stop
 /// being read.
 const RENAMED: &[Renamed] = &[
+    // 0.87.25, 2026-12-30
+    Renamed {
+        old: "squash-push.yes",
+        new: "squash.yes",
+    },
+    Renamed {
+        old: "check.markdown.skip",
+        new: "markdown.check.skip",
+    },
     // 0.87.7, 2026-12-17
     Renamed {
         old: "repos.work",

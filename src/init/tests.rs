@@ -182,7 +182,7 @@ fn config_offers_each_side_its_own_keys() {
         crate::config_cmd::Defaults::Passive,
     ));
     assert!(!agent.contains_key("agent-session.col-width"));
-    assert!(agent.contains_key("squash-push.yes"));
+    assert!(agent.contains_key("squash.yes"));
 }
 
 /// An entry is its table's heading, each key's doc over its default
@@ -192,14 +192,14 @@ fn config_offers_each_side_its_own_keys() {
 fn config_entry_shape() {
     let agent = render_vc_config(ConfigRole::DualBot, crate::config_cmd::Defaults::Passive);
     let entry = "
-## [squash-push]
+## [squash]
 
-yes: Default for squash-push: act without asking once the precheck found work
+yes: Default for squash --push: act without asking once the precheck found work
   - default: true
-  - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
+  - reference: [squash.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squashyes)
 
 ```toml
-[squash-push]
+[squash]
 # yes = true
 ```
 ";

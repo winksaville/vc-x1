@@ -169,7 +169,7 @@ name for something that has one is replaced, not defined.
 
 A bullet is a full sentence, capitalized and ending in a period or question mark, unless the list
 is a plain list of things (files, names, options), which takes neither. A list is all one or all
-the other. A sentence never opens with a lower-case name (`squash-push`, `rationale.md`), it is
+the other. A sentence never opens with a lower-case name (`squash`, `rationale.md`), it is
 recast so the name is not the first word.
 
 ### Line widths

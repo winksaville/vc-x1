@@ -102,7 +102,7 @@ ochid: xvzvruqowktp
 An agent commit carries one `ochid:` per work commit it covers, so a local cycle's Land makes one
 agent commit naming them all. The URL is from `origin`, normalized to https, or `file:///<path>` for
 a local one, and `--no-url-trailer` leaves it out. No trailer holds a SHA, so either side may be
-committed first, and a rebase, a squash, or a squash-push leaves every link valid, so long as a
+committed first, and a rebase, a squash, or a `squash --push` leaves every link valid, so long as a
 squash folds into the commit an `ochid:` names and never that commit away. An older commit's
 `ocid:` and `pcid:`, which named commits by SHA, are not checked, and a restamp replaces them with
 `orepo:`.
@@ -215,7 +215,7 @@ before it and silence after ([At rest](../AGENTS.md#at-rest)):
    the session's tail left in the agent `@`. `cycle land <target> -s b --push` does steps 2 and 3
    as one, and `cycle close --land <target> -s b --push` the closing too.
    The agent publishes only with the user's permission, and otherwise the user does after the
-   session, by `vc squash-push -s b` ([At rest](../AGENTS.md#at-rest)).
+   session, by `vc squash --push -s b` ([At rest](../AGENTS.md#at-rest)).
 4. Remote bookmarks: `cycle land --push` deletes both on `origin`, and after a publish by `vc
    push` it is `vc cycle push -s b` that does. A cycle whose bookmark is not its title's slug
    then takes `vc bookmark delete <bookmark> -s w --push`, once for each.

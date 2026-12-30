@@ -1044,10 +1044,7 @@ items = \"user\"
     #[test]
     fn validate_bad_bool() {
         let fx = Fixture::new("config-validate-bad-bool");
-        append(
-            &fx.work.join(VC_CONFIG_MD),
-            "\n[squash-push]\nyes = \"yes\"\n",
-        );
+        append(&fx.work.join(VC_CONFIG_MD), "\n[squash]\nyes = \"yes\"\n");
         let params = CheckConfigParams {
             target: ConfigTarget::Scope(Scope(vec![Side::Work])),
             user: false,

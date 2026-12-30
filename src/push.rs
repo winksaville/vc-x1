@@ -225,7 +225,7 @@ pub(crate) struct PushOpts<'a> {
     /// Who answers a push that would be forced.
     pub forced: ForcedPush,
     /// The caller has warned of a forced push and had a yes already,
-    /// as `squash-push` does before its squash, so it is neither said
+    /// as `squash --push` does before its squash, so it is neither said
     /// nor asked again.
     pub asked: bool,
     /// Say what would be sent, and send nothing.

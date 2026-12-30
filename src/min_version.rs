@@ -20,7 +20,7 @@ pub const KEY: &str = "config.min-vc-version";
 /// config, and then to that cycle's version. A key that is added does
 /// not raise it. `agent-data/code.md` has the rule, under "vc-x1's
 /// config compatibility".
-pub const FORMAT: &str = "0.87.22";
+pub const FORMAT: &str = "0.87.25";
 
 /// The three numbers of the version in `s`, or `None` when it is not
 /// three numbers with a dot between them.

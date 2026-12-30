@@ -31,7 +31,7 @@ pub enum AgentRepoCommand {
         Read-only and cheap (two jj lookups; no cargo\n\
         steps); also verifies main's remote refs are tracked. Exits\n\
         non-zero on any finding and fixes nothing: resolve with\n\
-        `vc squash-push -s a`."
+        `vc squash --push -s a`."
     )]
     Check(check::AgentRepoCheckArgs),
 }

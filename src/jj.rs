@@ -9,7 +9,7 @@
 //! filesystem the way the spawned CLI's auto-snapshot did.
 //! Mutations are `session::RepoSession` methods. The verb fns here
 //! are one-shot wrappers (open a session, run the verb) for
-//! context-less callers. Context-ful callers (push, squash-push,
+//! context-less callers. Context-ful callers (push, squash --push,
 //! sync) go through `Context::session`, which caches one open
 //! session per repo for the whole invocation.
 //!
@@ -33,7 +33,7 @@
 //!   `git_remote_remove` / `git_remote_rename`: one-shot wrappers over
 //!   the session verbs.
 //!   `git_fetch` and `squash_into` have no wrapper: their only
-//!   callers (sync, squash-push) are context-ful.
+//!   callers (sync, squash --push) are context-ful.
 //! - `git_clone_colocated`: the whole `jj git clone --colocate`
 //!   flow (init + remote + fetch/track + checkout), composed from
 //!   session verbs.

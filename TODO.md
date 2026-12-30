@@ -111,9 +111,10 @@ other is a noun and its verbs.
 - What `--yes` does is unchanged here. **fix: --yes answers a prompt, and --force gets past a
   refusal** is the next entry.
 - `agent-files`, `agent-session`, and `agent-repo` keep their hyphen, which is the noun's own.
-- The renamed key does not raise the configs' `min-vc-version`. An older `vc` ignores `squash.yes`
-  and uses its default, true, so only a config that sets it false is read wrong, and then `--ask` is
-  lost. To confirm at that rung.
+- The renamed keys raise the `min-vc-version` that a config is written with to 0.87.25, which the
+  plan had left open. An older `vc` passes over `squash.yes`, so one set to false pushes without
+  asking, a misread by the rule in `code.md`. A config already written keeps its own, this
+  workspace's two among them, since the installed `vc` reads them until the Land.
 - `list`, `show`, `merge`, and `squash` act on commits and stay plain verbs (wink + agent,
   2026-12-30). A noun `commit` was considered: `vc commit` reads as making one, which is
   `rung commit`'s to do, and the short names are the ones `git` and `jj` users know.
@@ -235,9 +236,20 @@ run.
 
 ##### feat: squash-push is squash --push
 
-`squash` takes `--push` and the options it needs, and `squash-push` goes. The two config keys are
-renamed, `squash-push.yes` and `check.markdown.skip`. The rehearsal, the fixture's builder, and the
-messages that suggest the command change with it.
+`squash-push` was two verbs in one name, beside a `squash` that could not push.
+
+* `squash --push` does what `squash-push` did, by the same code, now `src/squash/push.rs`.
+  - `--bookmark`, `--ask`, and `--yes` come with it, and `--squash SOURCE,TARGET` is `--from` and
+    `--into`. Each is refused without `--push`.
+  - `--title`, `--body`, and `--ignore-immutable` are refused with it.
+  - Plain `squash` is unchanged, and leaves the journal in `@` when the agent commit is published.
+* The config keys follow the names, `squash.yes` and `markdown.check.skip`. The old ones are read,
+  with a warning that gives the new name.
+  - A config written from here on needs `vc` 0.87.25.
+* `AGENTS.md`, `agent-data/`, and `CONTRIBUTING.md` name `squash --push` in this rung and not the
+  next, since a test looks up each command that they name.
+* Tried in a throwaway workspace whose config has the old key: with no `--yes` the forced push is
+  refused and nothing changes, and with it the tail is folded and pushed.
 
 ##### docs: the agent-files name the new commands
 

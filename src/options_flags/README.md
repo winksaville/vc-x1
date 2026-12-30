@@ -65,7 +65,7 @@ Wire form is presentation; the category is the underlying domain.
      parsed value-side of the option) and declare the flag
      explicitly with `#[arg(long = "<flag>", ...)]`. The consumer
      then reads `args.<leaf>.value` rather than doubling the flag
-     name (`args.squash.value`, not `args.squash.squash`).
+     name (`args.dry_run.value`, not `args.dry_run.dry_run`).
      Caveat: clap derives an arg's *id* from the field name, so
      if two `value`-field leaves can ever be flattened into the
      same struct, give each an explicit `#[arg(id = "<unique>")]`
@@ -142,9 +142,9 @@ This wins on:
 - Future-proofing: extending a leaf with another field is a
   zero-touch change at every call site.
 
-For **single-field leaves** (e.g. `SquashOption`, `DryRunFlag`,
+For **single-field leaves** (e.g. `DryRunFlag`,
 `PrivateFlag`), direct read at the consumer site
-(`args.squash.value`, or `args.provision.dry_run.dry_run` for the
+(`args.dry_run.value`, or `args.provision.dry_run.dry_run` for the
 pre-`value` leaves) is fine: wrapping the inner value in a
 `&LeafType` parameter doesn't earn the indirection.
 
