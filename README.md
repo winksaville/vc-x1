@@ -2598,13 +2598,13 @@ Behavior notes:
 - With an empty `@` but work still to do, it skips the squash and still pushes.
 - If the bookmark doesn't match `<bookmark>@origin` at start (an earlier publish was lost, see
   [agent-repo check](#agent-repo-check)), it says so and proceeds: publishing is its job.
-- It asks before a forced push, before changing that repo. With `-s b` the work repo is done first,
-  so a question about the agent repo comes after the work repo's push. When the squash would fold
-  into a target already in `::<bookmark>@origin`, or `<bookmark>@origin` is not an ancestor of the
-  target, the push would be forced, so it warns "squash --push: the push of '<bm>' is forced, since
-  <why>" and asks "rewrite the published '<bm>@origin'? [y/N]". The `--yes` flag answers in advance,
-  a configured `squash.yes` never does, and without a tty and `--yes` it is an error that
-  changes nothing. A bookmark with no remote yet is never asked about.
+- It asks before a forced push. With `-s b` it asks about both repos before it changes either, so a
+  no leaves both as they were. When the squash would fold into a target already in
+  `::<bookmark>@origin`, or `<bookmark>@origin` is not an ancestor of the target, the push would be
+  forced, so it warns "squash --push: the push of '<bm>' is forced, since <why>" and asks "rewrite
+  the published '<bm>@origin'? [y/N]". The `--yes` flag answers in advance, a configured
+  `squash.yes` never does, and without a tty and `--yes` it is an error that changes nothing. A
+  bookmark with no remote yet is never asked about.
 - Preflight refuses bad states before rewriting anything: unresolvable squash revsets, an
   ochid-dropping squash (see [Testing the ochid-trailer guard](CONTRIBUTING.md#testing-the-ochid-trailer-guard)),
   conflicts, a missing or untracked bookmark or one that is not at the target, an undescribed push

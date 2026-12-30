@@ -133,7 +133,15 @@ Three commands ask, and two of them did not take `--yes` as the answer.
 
 ##### fix: squash --push asks before either repo changes
 
-`squash --push -s b` asks about the second repo after the first is pushed. It asks about both first.
+`squash --push -s b` asked about the agent-repo after it had pushed the work-repo, so a no left the
+job half done.
+
+* A run has two halves. The first checks each repo and asks each question, and changes nothing. The
+  second squashes and pushes.
+  - A no, or no terminal to ask at, leaves both repos as they were.
+  - Both repos' lines, clean or dirty, are printed before the first push.
+* A push that fails is another matter. The work-repo goes first, so the agent-repo's push may fail
+  after it, and the command is then run again.
 
 ##### fix: --yes answers a prompt, and --force gets past a refusal (closing)
 

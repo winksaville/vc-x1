@@ -163,7 +163,8 @@ pub fn params_for_args(a: &SquashArgs) -> Result<Vec<SquashPushParams>, String> 
 }
 
 /// Run the op on each repo, stopping at the first failure. Every repo is
-/// checked first, so one that is refused leaves the other as it was.
+/// checked, and every question asked, before any repo is changed, so a
+/// refusal or a no for one leaves the other as it was.
 pub fn squash_push_all(
     ctx: &mut Context,
     all: &[SquashPushParams],
@@ -171,8 +172,14 @@ pub fn squash_push_all(
     for params in all {
         preflight(params)?;
     }
+    let mut ready = Vec::new();
     for params in all {
-        squash_push(ctx, params)?;
+        if let Some(forced) = check_and_ask(ctx, params)? {
+            ready.push((params, forced));
+        }
+    }
+    for (params, forced) in ready {
+        act(ctx, params, forced)?;
     }
     Ok(())
 }
@@ -470,26 +477,24 @@ fn confirm(
     Ok(())
 }
 
-/// Run the `squash --push` op: preflight, the precheck, the prompt,
-/// then squash (skipped when the source is empty) + push, then the
-/// after-check.
+/// Whether the push of a repo with work to do would be forced, which is
+/// answered already.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Forced(bool);
+
+/// The half of a run that changes nothing: the precheck, then the prompt.
+/// `None` when there is nothing to act on, a repo with no work or a dry
+/// run, which prints its steps.
 ///
-/// - The precheck stops a run with no work: the working copy at
-///   rest and the bookmark at its origin. It prints `<label>: clean`
-///   and exits 0.
-/// - With an empty source but work still to do, skips the squash
-///   and still pushes.
-/// - The after-check prints the state the run left and never fails,
-///   so the exit code is the push's ([`RunState`]).
-pub fn squash_push(
-    ctx: &mut Context,
+/// The precheck stops a run with no work: the working copy at rest and
+/// the bookmark at its origin. It prints `<label>: clean`.
+fn check_and_ask(
+    ctx: &Context,
     params: &SquashPushParams,
-) -> Result<(), Box<dyn std::error::Error>> {
-    debug!("squash_push: entry params={params:?}");
+) -> Result<Option<Forced>, Box<dyn std::error::Error>> {
+    debug!("squash --push: check params={params:?}");
     let sq = &params.squash;
     let bookmark = &params.bookmark;
-
-    preflight(params)?;
 
     // Report where the bookmark stands against origin before touching
     // anything. A forced push is warned of, and asked about below. A
@@ -520,7 +525,7 @@ pub fn squash_push(
     let before = read_state(params)?;
     info!("{}", before.line(&label));
     if before.nothing_to_do() {
-        return Ok(());
+        return Ok(None);
     }
 
     // A dry run stops after the precheck, which has already said what
@@ -545,7 +550,7 @@ pub fn squash_push(
         } else {
             info!("squash --push: [dry-run] would push '{bookmark}' to origin");
         }
-        return Ok(());
+        return Ok(None);
     }
 
     // The prompt sits between the precheck and the work, so it is
@@ -562,6 +567,23 @@ pub fn squash_push(
         )?,
         None => confirm(params, &before, &label, ctx.stdin_is_tty)?,
     }
+    Ok(Some(Forced(forced.is_some())))
+}
+
+/// The half of a run that changes the repo: squash + push, then the
+/// after-check.
+///
+/// - With an empty source but work still to do, skips the squash
+///   and still pushes.
+/// - The after-check prints the state the run left and never fails,
+///   so the exit code is the push's ([`RunState`]).
+fn act(
+    ctx: &mut Context,
+    params: &SquashPushParams,
+    Forced(forced): Forced,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let sq = &params.squash;
+    let bookmark = &params.bookmark;
 
     // Empty-source handling: nothing to squash, but the precheck
     // found work, so the push still runs.
@@ -587,12 +609,12 @@ pub fn squash_push(
         &[crate::push::Send::new(&params.repo, bookmark)],
         crate::push::PushOpts {
             cmd: "squash --push",
-            forced: if forced.is_some() {
+            forced: if forced {
                 ForcedPush::Yes
             } else {
                 ForcedPush::Refuse
             },
-            asked: forced.is_some(),
+            asked: forced,
             dry_run: false,
             suggest_forced_push: None,
         },
@@ -604,7 +626,7 @@ pub fn squash_push(
     // transcript grows while the push runs, so a correct push often
     // reads dirty a moment later, and the exit code says whether the
     // push completed rather than what this read found.
-    info!("{}", read_state(params)?.line(&label));
+    info!("{}", read_state(params)?.line(&label(&params.repo)));
     Ok(())
 }
 
@@ -616,6 +638,14 @@ mod tests {
     use crate::options_flags::scope::{RepoScope, Scope, Side};
     use crate::{Cli, Commands};
     use clap::Parser;
+
+    /// Run the op on one repo.
+    fn squash_push(
+        ctx: &mut Context,
+        params: &SquashPushParams,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        squash_push_all(ctx, std::slice::from_ref(params))
+    }
 
     fn parse(args: &[&str]) -> SquashArgs {
         let cli = Cli::try_parse_from(args).unwrap();
@@ -996,6 +1026,44 @@ mod tests {
             !jj::is_empty(&fx.work, "@").expect("read"),
             "the edit stays"
         );
+    }
+
+    /// With `-s b` a question about the agent repo comes before the work
+    /// repo is changed, so with no terminal to ask at neither repo is.
+    #[test]
+    fn both_repos_are_asked_about_before_either_is_changed() {
+        use crate::test_helpers::{Fixture, cid, jj_ok};
+
+        let fx = Fixture::new("sp-both-asked");
+        // The work repo has a commit to send, a push that is not forced.
+        std::fs::write(fx.work.join("one.txt"), "one\n").expect("write");
+        jj_ok(&fx.work, &["commit", "-m", "feat: one"]);
+        jj_ok(&fx.work, &["bookmark", "set", "main", "-r", "@-"]);
+        std::fs::write(fx.work.join("tail.txt"), "an edit\n").expect("write");
+        // The agent repo has a tail to fold into a published commit.
+        std::fs::write(fx.bot.join("tail.txt"), "session tail\n").expect("write");
+        let at =
+            || [&fx.work, &fx.bot].map(|r| (cid(r, "@"), cid(r, "main"), cid(r, "main@origin")));
+        let before = at();
+
+        let mut args = parse(&["vc", "squash", "--push", "-s", "b"]);
+        args.repo = Some(fx.work.clone());
+        let ctx = &mut crate::test_helpers::test_ctx();
+        let err = squash_push_all(ctx, &params_for_args(&args).expect("params"))
+            .expect_err("asked with no terminal")
+            .to_string();
+        assert!(
+            err.contains("would be forced") && err.contains("--yes"),
+            "{err}"
+        );
+        assert_eq!(before, at(), "neither repo is changed or pushed");
+
+        args.yes = true;
+        squash_push_all(ctx, &params_for_args(&args).expect("params")).expect("answered");
+        for repo in [&fx.work, &fx.bot] {
+            assert_eq!(cid(repo, "main"), cid(repo, "main@origin"));
+            assert!(jj::is_empty(repo, "@").expect("read"), "the tail is folded");
+        }
     }
 
     /// An empty `@` that is only described, as a cycle leaves the agent
