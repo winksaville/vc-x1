@@ -4,15 +4,12 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) [feat: a command is a noun and its verbs (opening)](TODO.md#feat-a-command-is-a-noun-and-its-verbs-opening)
-- 1 (done) [feat: todo, markdown, and agent-repo are nouns with a check](TODO.md#feat-todo-markdown-and-agent-repo-are-nouns-with-a-check)
-- 2 (done) [fix: todo check reads the heading form](TODO.md#fix-todo-check-reads-the-heading-form)
-- 3 (done) [feat: markdown check resolves links to other files](TODO.md#feat-markdown-check-resolves-links-to-other-files)
-- 4 (done) [feat: markdown check --external asks the other sites](TODO.md#feat-markdown-check---external-asks-the-other-sites)
-- 5 (done) [feat: check runs every check](TODO.md#feat-check-runs-every-check)
-- 6 (done) [feat: squash-push is squash --push](TODO.md#feat-squash-push-is-squash---push)
-- 7 (done) [docs: the agent-files name the new commands](TODO.md#docs-the-agent-files-name-the-new-commands)
-- 8 (done) [feat: a command is a noun and its verbs (closing)](TODO.md#feat-a-command-is-a-noun-and-its-verbs-closing)
+- 0 (current) [feat: small changes before the agent-files proposal (opening)](TODO.md#feat-small-changes-before-the-agent-files-proposal-opening)
+- [docs: a rung is validated in full before its review](TODO.md#docs-a-rung-is-validated-in-full-before-its-review)
+- [feat: a set's version and the vc it needs are in one file](TODO.md#feat-a-sets-version-and-the-vc-it-needs-are-in-one-file)
+- [feat: check takes --external](TODO.md#feat-check-takes---external)
+- [fix: install warns and asks, and --yes answers](TODO.md#fix-install-warns-and-asks-and---yes-answers)
+- [feat: small changes before the agent-files proposal (closing)](TODO.md#feat-small-changes-before-the-agent-files-proposal-closing)
 
 ## The TOC
 
