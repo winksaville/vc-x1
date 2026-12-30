@@ -536,8 +536,8 @@ check "the opening still names its partner" \
 check "the rungs keep their titles" "$(above_main main @- | sed -n 2,3p | tr '\n' '|')" \
     "feat: one at last|feat: two|"
 check "the bookmark keeps its name" "$(bookmarks)" "feat-alpha feat-alpha.opening main "
-refuses "the draft push of the rewritten pair without --force" "$VC" cycle push -s b
-run "$VC" cycle push -s b --force
+refuses "the draft push of the rewritten pair without --yes" "$VC" cycle push -s b
+run "$VC" cycle push -s b --yes
 check "the draft is on origin" "$(cid feat-alpha@origin)" "$(cid feat-alpha)"
 check "the agent main is on origin" "$(agent_cid main@origin)" "$(agent_cid main)"
 run "$VC" cycle close main -s b
@@ -572,13 +572,13 @@ check_has "its body names the new title" \
 check "its trailers are kept" \
     "$(jjw log -r 'roots(main..@)' --no-graph -T description | sed -n 's/^ochid: //p')" "$partner"
 check "the bookmark keeps its name" "$(bookmarks)" "feat-gamma feat-gamma.opening main "
-refuses "the draft push of the rewritten opening without --force" "$VC" cycle push -s b
+refuses "the draft push of the rewritten opening without --yes" "$VC" cycle push -s b
 run "$VC" rung next
 echo three >three.txt
 run "$VC" rung commit -s b --body "Why.
 
 Solution: how."
-run "$VC" cycle push -s b --force
+run "$VC" cycle push -s b --yes
 check "the draft is on origin" "$(cid feat-gamma@origin)" "$(cid feat-gamma)"
 check "the agent main is on origin" "$(agent_cid main@origin)" "$(agent_cid main)"
 run "$VC" cycle close main -s b

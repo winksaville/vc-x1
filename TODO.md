@@ -119,8 +119,17 @@ Four commands refused and asked nothing, and took `--yes` to go on.
 
 ##### fix: --yes answers every question
 
-`cycle push` takes `--force` as an answer, `cycle close` refuses `--yes` in most shapes, and `symlink
-create` does not name it. Each takes `--yes`, and says so.
+Three commands ask, and two of them did not take `--yes` as the answer.
+
+* `cycle push` asks before a forced push. `--yes` answers, in place of `--force`.
+* `cycle close --push` takes `--yes` in every shape. Before, it named `--yes` and then refused it with
+  no `--squash`.
+  - It asks before the closing is made. Before, a no came after it: the work-repo was put back, and the
+    agent-repo kept a closing commit with no partner, so the next try made a second one.
+  - Where it asks nothing, with no `--push` or with a `--land`, `--yes` is refused, as `rung commit`
+    refuses it.
+* `symlink create` with no terminal names `--yes`. Before, it said "aborted".
+  - It no longer reads an answer from a pipe, as no other command does.
 
 ##### fix: squash --push asks before either repo changes
 
@@ -1686,6 +1695,20 @@ workspaces of one pair, so two entities, agents or humans, write the same remote
   exclusive create is reliable on a local disk and may not be on NFS or a synced folder, a limit to
   document. Several humans on one machine need `core.sharedRepository=group` on the bare repos.
 
+### fix: a closing whose push fails leaves the agent-repo's half
+
+`cycle close --push` makes the closing and then pushes it. When the push fails, for the network say,
+the work-repo is put back and the agent-repo is not. Its closing commit then names a work commit that
+is gone, and the next `cycle close` makes a second one. Found in **fix: --yes answers a prompt, and
+--force gets past a refusal**, which made the question about a forced push come first.
+
+- `jj op restore` is not the way for the agent-repo. It puts the files back too, and a session is
+  writing its transcript there.
+- To decide: keep the closing in both repos when only the push failed, and name `cycle push`. `rung
+  commit --push` seems to do that already.
+- `commit_pair` restores both repos by `Snapshots` when a commit fails, so check it for the same
+  loss of transcript lines.
+
 ### feat: a forced push is asked for by --force, and a protected bookmark refuses it
 
 (From **feat: cycle ff is the step, land the sequence**, wink, 2026-12-06.) A push only adds
@@ -1701,8 +1724,8 @@ commit there is undone by a revert, never by a rewrite.
   - **`--force`**: a forced push is made by `--force` alone, as git names it, refused without it,
     the refusal saying what is lost, and `--yes` kept for the questions that drop nothing, its
     forced meaning deprecated with a warning naming `--force`. Whether the prompt at a terminal
-    stays is decided here. `cycle push` has `--force` already, from **fix: cycle push takes
-    --force and checks before it sends**, and the rest follow it.
+    stays is decided here. `cycle push` had `--force` and takes `--yes` since **fix: --yes answers a
+    prompt, and --force gets past a refusal**, so every command that asks starts from one form.
   - **The consequences said**: the refusal lists each commit `origin` would drop, its id and title,
     and whether it is held locally. We think jj's push refuses a remote bookmark that moved since
     it was last fetched, git's `--force-with-lease`, so every commit dropped is one we hold: this

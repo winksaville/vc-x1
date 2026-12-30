@@ -524,11 +524,11 @@ vc rung commit --body "The greeting is cold. Solution: a wave."
 vc cycle push                            # or push it once you approve the rung
 echo 'echo "hello, world \o/"' > hello.sh
 vc squash                                # `rung squash` refuses a rung that is pushed
-vc cycle push --force                    # the rung that origin has was changed
+vc cycle push --yes                      # the rung that origin has was changed
 vc cycle close main --land --push        # close, land, and publish in one command
 ```
 
-Without `--force` that push asks you first. The Land deletes the draft's bookmarks from origin.
+Without `--yes` that push asks you first. The Land deletes the draft's bookmarks from origin.
 
 #### An urgent fix in the middle of a rung
 

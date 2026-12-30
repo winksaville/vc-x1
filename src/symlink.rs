@@ -394,11 +394,9 @@ impl SubcommandRunner for SymlinkCreateArgs {
 /// prompt unless `--yes`) the `~/.claude/projects/<encoded-cwd>`
 /// symlink for the current directory.
 ///
-/// `ctx` is unused today (symlink reads neither user config nor
-/// the `--log` path). It's present for the uniform subcommand-layer
-/// signature.
+/// `ctx` says whether there is a terminal to ask at.
 pub fn symlink_create(
-    _ctx: &Context,
+    ctx: &Context,
     params: &SymlinkCreateParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
     debug!("symlink create: enter");
@@ -423,12 +421,7 @@ pub fn symlink_create(
             sl.symlink_path.display(),
             current_target.display()
         );
-        if !params.yes {
-            let response = crate::common::prompt("Replace with new target? [y/N] ")?;
-            if !response.eq_ignore_ascii_case("y") {
-                return Err("aborted".into());
-            }
-        }
+        confirm(params.yes, ctx.stdin_is_tty)?;
     }
 
     if sl.action == SymlinkAction::AlreadyCorrect {
@@ -464,9 +457,41 @@ pub fn symlink_create(
     Ok(())
 }
 
+/// Ask before replacing a symlink, unless `--yes`. With no terminal to
+/// ask, or on a no, it is an error, and the symlink stays as it was.
+fn confirm(yes: bool, stdin_is_tty: bool) -> Result<(), Box<dyn std::error::Error>> {
+    if yes {
+        return Ok(());
+    }
+    if !stdin_is_tty {
+        return Err(
+            "symlink create: replacing a symlink asks, and stdin is not a terminal, so nothing is \
+             changed: --yes replaces it"
+                .into(),
+        );
+    }
+    let answer = crate::common::prompt("Replace with new target? [y/N] ")?;
+    match answer.trim().to_ascii_lowercase().as_str() {
+        "y" | "yes" => Ok(()),
+        _ => Err("symlink create: declined, so nothing is changed".into()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// With no terminal the question is an error that names `--yes`, and
+    /// `--yes` answers it.
+    #[test]
+    fn replacing_asks_and_yes_answers() {
+        let err = confirm(false, false).unwrap_err().to_string();
+        assert!(
+            err.contains("--yes") && err.contains("nothing is changed"),
+            "{err}"
+        );
+        confirm(true, false).expect("answered");
+    }
 
     /// `symlink create` parses, and a bare `symlink`, which created one
     /// before 0.87.25, is refused, clap listing its verb.
