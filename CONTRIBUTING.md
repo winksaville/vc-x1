@@ -159,7 +159,7 @@ cargo xtask validate full --release  # the closing's second: the same, in releas
 cargo xtask validate list            # every level's commands as they will run
 cargo xtask install                  # the dev binary the latest validation built, as ~/.cargo/bin/vc-dev
 cargo xtask install --release        # the release binary, the same way, as ~/.cargo/bin/vc
-cargo xtask install --dirty          # the dev binary validated with edits in @, as it is, the same name
+cargo xtask install --yes            # the same, a build that it warns of too, without asking
 cargo xtask install --build          # the dev binary built now, untested, as ~/.cargo/bin/vc-dev
 cargo xtask run st -sb               # build the dev binary, then run `vc st -sb`
 ```
@@ -187,15 +187,14 @@ have the same completion capabilities as `cargo xtask`:
   release one. A validation runs in the profile its `--release` or `--profile` names, and a pass
   keeps the binary its tests ran.
 - Install builds nothing: it copies the binary the latest validation built, so what is installed is
-  what was tested, and refuses one that is not of `@-` with a clean `@`. The installed name is
+  what was tested, and it asks about one that is not of `@-` with a clean `@`. The installed name is
   the binary's for `release` and `<binary>-<profile>` for any other, so a cycle's dev build sits
   beside the landed `vc` and never replaces it, and the copy is renamed into place, so a running
   copy keeps the old code.
-- `install --dirty` installs a build validated with edits in `@`, as it is, its version ending
-  `.dirty`, when `@` still holds the same edits. It is for trying tested edits before they are
-  committed, and a cycle's rungs use the plain `install`. `vc` itself, the release's name in
-  `~/.cargo/bin`, never takes one: a dirty release build goes elsewhere by `--dir` or `--dst-name`,
-  and the refusal prints the copy to make by hand.
+- `install` warns of a kept build that is not of what is here now, one built with edits in `@` or of
+  another commit than `@-`, and asks whether to install it all the same. `--yes` answers. Nothing is
+  installed with no terminal to ask at and no `--yes`, and a kept file that is not there, or whose
+  bytes changed since the tests, is refused.
 - `install --build` builds and installs in one step, for when no validation built one, after a
   `cargo clean` say. The build is untested and the line printed says so, and a cycle's rungs use
   the plain `install`, so what a rung tests is what its validation passed.

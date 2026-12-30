@@ -440,7 +440,7 @@ status` says where the cycle stands and which rung is next:
    before validation runs again, and a failure that does not repeat is a finding, reported and given
    a Todo entry. A rung that changes the artifact then runs the install task for the review commit's
    dev build, so the test runs the code that was read, its version naming `@-`'s commit, which every
-   squash rewrites, and install refusing a build made with edits in `@`
+   squash rewrites, and install warning of a build made with edits in `@`
    ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). A bump changes the artifact,
    since `-V` prints the version, so a rung that bumps installs even when its code changes are
    outside the artifact. A rung has its own test and no more, the acceptance check being the

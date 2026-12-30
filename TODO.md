@@ -171,9 +171,19 @@ agent compared by hand.
 
 ##### fix: install warns and asks, and --yes answers
 
-The question in `xtask/src/tasks/install.rs`, in place of the refusals of a dirty or an older build,
-and `--dirty` gone. `xtask/` gets a new version, since it changes, and its README and
-`CONTRIBUTING.md` say it.
+`install` refused a build that was not of a clean `@-`, whatever the user wanted, and `--build` put
+a dirty one in place as `vc` with no word.
+
+* A kept build that is not of what is here now is warned of, and `install` asks. `--yes` answers,
+  and it installs.
+  - The warning says what the build is of, edits in `@` or another commit, and how to get one of
+    what is here.
+  - With no terminal and no `--yes` nothing is installed.
+* `--build` asks when a build with edits in `@` would take the release's plain name, and before it
+  builds. A review's `vc-dev` is not asked about.
+* A build that is not there, or whose bytes changed since the tests, is refused, `--yes` or not.
+* `--dirty` is gone, since `--yes` does what it did, so `xtask/` is 0.5.0.
+* A copy to make by hand is no longer printed, there being no refusal that needs one.
 
 ##### feat: small changes before the agent-files proposal (closing)
 

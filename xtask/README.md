@@ -95,16 +95,16 @@ validate-full = [
 `$CARGO_HOME/bin` or `~/.cargo/bin`, and builds nothing, so the file placed is the one the tests
 ran.
 
-- It copies when the kept file's hash is still the recorded one and it was built clean from `@-`,
-  `@` empty then and now, and refuses otherwise, naming what to run. An edit after the validation
-  leaves `@` dirty, which is refused, so the build placed is the commit its version names.
-- `install --dirty` places a build validated with edits in `@`, as it is, its version ending
-  `.dirty`, and the line it prints says so. `@` must still hold those edits: the record keeps `@`'s
-  commit id, which jj changes with every edit, so any edit since asks for the validation again, and
-  so does a file `cargo fmt` rewrote while the validation ran.
-- No dirty build takes the release's plain name in cargo's bin directory, whatever the flags:
-  `install --release --dirty` takes `--dir` or `--dst-name`, and the refusal prints the kept file's
-  path and the two commands that copy it by hand, renamed into place.
+- It asks nothing when the kept file was built from a clean `@` and its commit is still `@-`, so the
+  version it prints names the commit it is made of.
+- A kept build of anything else is warned of, and it asks whether to install it all the same:
+  - one built with edits in `@`, whose version ends `.dirty`
+  - one from before an edit that `@` holds now
+  - one of another commit than `@-`, as after a squash or a merge
+  - one whose commit is known on one side alone
+- `--yes`, or `-y`, answers the question. With no terminal to ask at and no `--yes`, nothing is
+  installed. A dry run says the warning and asks nothing.
+- A kept file that is not there, or whose hash is not the recorded one, is refused, `--yes` or not.
 - `dev` is the default, so the plain name is replaced only by `install --release`.
 - `--dst-name DST_NAME` names this one copy, `--dir` still the directory, so a release build sits
   beside the plain name, `install --release --dst-name app-rel`, with `install-names` unchanged.
@@ -115,16 +115,17 @@ ran.
 - `install --build` builds the profile now, as `build` does, and copies that binary, reading and
   writing no record. It is the way on when no validation built one, after a `cargo clean` say,
   and the line it prints says the build is untested. Edits in `@` are built too, the version then
-  ending `.dirty`. A refusal of the plain `install` names it beside the validation to run.
+  ending `.dirty`, and it asks before such a build takes the release's plain name in cargo's bin
+  directory, the binary that every session on the machine runs.
 
 ## The build's provenance
 
 Every task that runs cargo passes `XTASK_BUILD_COMMIT`, the commit id of `@-`, and
 `XTASK_BUILD_STATE`, `clean` when `@` is empty and `dirty` when it holds edits. A `build.rs` may
 compile them into a banner, `<version>+<commit>`, rerunning when they change. A squash rewrites
-`@-`, so each build of a review names the commit it was made from, and `install` refuses a dirty
-build, whose version would name a commit not holding what was built, unless `--dirty` or `--build`
-asks for one, marked `.dirty`. With no jj repo nothing is passed.
+`@-`, so each build of a review names the commit it was made from, and `install` warns of a dirty
+build and asks, since its version names a commit that does not hold what was built. With no jj repo
+nothing is passed.
 
 ## Settings
 

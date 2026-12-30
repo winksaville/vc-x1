@@ -2385,11 +2385,11 @@ vc repo rename ~/tmp/my-test --remote my-test.work
 `vc rung` runs a rung's acts, beside [`vc cycle`](#cycle)'s stages, each defined by its
 `--help`.
 
-A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit,
-so the build tested names it: a `cargo xtask` build's version carries `@-`'s commit id, which each
-squash rewrites, and `cargo xtask install` refuses a build made with edits in `@` unless `--dirty`
-asks for it. How a review iterates, each fix read as its diff before `rung squash` folds it in, is
-the agent-files' [per-rung flow](AGENTS.md#the-per-rung-flow).
+A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit, so
+the build tested names it: a `cargo xtask` build's version carries `@-`'s commit id, which each
+squash rewrites, and `cargo xtask install` asks before it takes a build made with edits in `@`,
+`--yes` answering. How a review iterates, each fix read as its diff before `rung squash`
+folds it in, is the agent-files' [per-rung flow](AGENTS.md#the-per-rung-flow).
 
 #### rung next
 
