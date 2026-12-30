@@ -217,7 +217,21 @@ A link to another site was only counted, and a page that has gone was never foun
 
 ##### feat: check runs every check
 
-A plain `vc check`, over the five checks, with a line for each at the end.
+No command ran every check, so a broken link or a bad config was found only by who knew which one to
+run.
+
+* `vc check` runs `todo check`, `markdown check`, `config check`, `desc check`, and
+  `agent-repo check`, each as it runs by itself, from anywhere in the workspace.
+  - Each runs whatever another finds, and a line for each ends the run.
+  - `todo check` is skipped with no `TODO.md`, and the last two in a plain repo, each line saying
+    why.
+  - `-s` goes to `config check` and `desc check`. Without it each has its own default, so a
+    `config.check.scope` still counts.
+* `agent-repo check` fails while a commit is not pushed, so `check` does too between a rung's commit
+  and its push. That is true, and it stays a failure.
+* The `TODO.md` that `vc init` writes had no `## Waiting` and no `## Ideas`, so a new workspace
+  failed its first `check`. It has them.
+* The whole takes 0.75 s here.
 
 ##### feat: squash-push is squash --push
 

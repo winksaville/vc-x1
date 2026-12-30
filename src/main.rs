@@ -2,6 +2,7 @@ mod agent_files;
 mod agent_repo;
 mod bookmark;
 mod bot_session;
+mod check;
 mod chid;
 mod clone;
 mod commit;
@@ -347,6 +348,22 @@ pub(crate) enum Commands {
 
     /// The workspace's agent repo: check that it is published
     AgentRepo(agent_repo::AgentRepoArgs),
+
+    /// Run every check of the workspace: todo, markdown, config, desc, agent-repo
+    #[command(long_about = "Run every check of the workspace, read-only.\n\n\
+        Each runs as it does by itself, whatever another finds:\n\n  \
+          - `todo check`: the form of TODO.md\n  \
+          - `markdown check`: the links and code spans of the markdown\n  \
+          - `config check`: the config's keys and values\n  \
+          - `desc check`: the links of the newest commit's description\n  \
+          - `agent-repo check`: the agent repo is pushed\n\n\
+        A line for each ends the run. One that does not apply is skipped,\n\
+        `todo check` with no TODO.md, and the last two in a plain repo. The\n\
+        exit is non-zero when any failed.\n\n\
+        -s is for `config check` and `desc check`, and the others have one\n\
+        thing to look at. No network is used: `markdown check --external`\n\
+        asks the other sites.")]
+    Check(check::CheckArgs),
 
     /// Markdown files: check their links, citations, and code spans
     Markdown(markdown::MarkdownArgs),
@@ -939,6 +956,7 @@ fn run() -> ExitCode {
         Commands::Run(_) => retired(retired_task("run", "run")),
         Commands::RunDev(_) => retired(retired_task("run-dev", "run")),
         Commands::AgentRepo(args) => args.dispatch(&mut ctx),
+        Commands::Check(args) => args.dispatch(&mut ctx),
         Commands::Markdown(args) => args.dispatch(&mut ctx),
         Commands::Todo(args) => args.dispatch(&mut ctx),
         Commands::Clone(args) => args.dispatch(&mut ctx),

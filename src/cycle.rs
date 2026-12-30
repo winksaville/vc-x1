@@ -3994,7 +3994,7 @@ mod tests {
         assert!(
             todo.contains("## In Progress\n\n### feat: a cycle\n")
                 && todo.contains("##### feat: a cycle (opening)")
-                && todo.contains("## Todo\n\n## Closed\n"),
+                && todo.contains("## Todo\n\n## Ideas\n"),
             "{todo}"
         );
         let ztoc = fs::read_to_string(fx.work.join("zTOC.md")).unwrap();

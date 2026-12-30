@@ -87,7 +87,7 @@ mod tests {
     fn the_older_names_are_gone() {
         for args in [&["check", "markdown"][..], &["check", "anchors"]] {
             let e = Cli::try_parse_from([&["vc"], args].concat()).unwrap_err();
-            assert_eq!(e.kind(), ErrorKind::InvalidSubcommand, "{e}");
+            assert_eq!(e.kind(), ErrorKind::UnknownArgument, "{e}");
         }
     }
 }

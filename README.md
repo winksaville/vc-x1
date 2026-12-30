@@ -27,6 +27,7 @@
     - [bookmark move](#bookmark-move)
     - [bookmark rename](#bookmark-rename)
     - [bookmark delete](#bookmark-delete)
+  - [check](#check)
   - [chid](#chid)
   - [clone](#clone)
   - [config](#config)
@@ -1087,6 +1088,42 @@ vc bookmark delete feat-a-cycle               # locally, a published one left on
 vc bookmark delete feat-a-cycle --push        # and on origin
 vc bookmark delete old -s p -R ../other --dry-run     # print, delete nothing
 ```
+
+### check
+
+Run every check of the workspace, read-only: [`todo check`](#todo-check),
+[`markdown check`](#markdown-check), [`config check`](#config-check), [`desc check`](#desc-check), and
+[`agent-repo check`](#agent-repo-check). Each runs as it does by itself, whatever another finds. It
+prints what they print, and then a line for each, and exits non-zero when any failed:
+
+```
+  ok       todo check
+  failed   markdown check
+  ok       config check
+  ok       desc check
+  ok       agent-repo check
+check: 1 failed, 4 ok, 0 skipped
+```
+
+One that does not apply is skipped, and its line says why: `todo check` with no `TODO.md`, and the last
+two in a plain repo. `agent-repo check` fails while the agent-repo has a commit that is not pushed, as
+between a commit and its push.
+
+```
+# Every check, from anywhere in the workspace
+vc check
+
+# The agent-repo's config and descriptions too
+vc check -s b
+```
+
+| Flag | Description |
+|------|-------------|
+| `-s, --scope <SCOPE>` | Which side `config check` and `desc check` look at: `w`, `a`, or `b` [default: each one's own, `w`] |
+
+No network is used. The links to other sites are [`markdown check --external`](#markdown-check)'s. The
+work's validation, its formatter, lints, and tests, is the project's own task ([Build and
+install](CONTRIBUTING.md#build-and-install)).
 
 ### chid
 

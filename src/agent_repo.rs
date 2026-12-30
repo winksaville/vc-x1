@@ -70,6 +70,6 @@ mod tests {
     #[test]
     fn the_older_name_is_gone() {
         let e = Cli::try_parse_from(["vc", "check", "agent"]).unwrap_err();
-        assert_eq!(e.kind(), ErrorKind::InvalidSubcommand, "{e}");
+        assert_eq!(e.kind(), ErrorKind::UnknownArgument, "{e}");
     }
 }

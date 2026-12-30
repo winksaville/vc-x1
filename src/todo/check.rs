@@ -22,7 +22,7 @@ use crate::md_fence::{fence_closes, fence_open};
 use crate::subcommand::SubcommandRunner;
 
 /// Default todo file, relative to the current directory.
-const TODO_FILE: &str = "TODO.md";
+pub const TODO_FILE: &str = "TODO.md";
 
 /// The sections in their order, each with whether it is required.
 const SECTIONS: &[(&str, bool)] = &[

@@ -1011,7 +1011,15 @@ _None._
 
 _No cycle currently in progress._
 
+## Waiting
+
+Important work that cannot start yet. Each entry says what it waits on, `Waits on`.
+
 ## Todo
+
+## Ideas
+
+Items not yet solid enough for `## Todo`.
 
 ## Closed
 ";

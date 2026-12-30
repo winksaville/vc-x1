@@ -71,9 +71,12 @@ mod tests {
     /// clap's own error answering.
     #[test]
     fn the_older_names_are_gone() {
-        for args in [&["check", "todo"][..], &["fix-todo"]] {
+        for (args, kind) in [
+            (&["check", "todo"][..], ErrorKind::UnknownArgument),
+            (&["fix-todo"], ErrorKind::InvalidSubcommand),
+        ] {
             let e = Cli::try_parse_from([&["vc"], args].concat()).unwrap_err();
-            assert_eq!(e.kind(), ErrorKind::InvalidSubcommand, "{e}");
+            assert_eq!(e.kind(), kind, "{e}");
         }
     }
 }
