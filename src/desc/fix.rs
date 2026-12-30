@@ -1,4 +1,4 @@
-//! The `fix-desc` subcommand: scan a revision range and repair
+//! The `desc fix` subcommand: scan a revision range and repair
 //! each commit's `ochid:` trailers against the cross-referenced
 //! repo: fixing wrong prefixes/lengths, adding missing trailers
 //! (`--add-missing`), or substituting a fallback value.
@@ -30,7 +30,7 @@ use crate::subcommand::SubcommandRunner;
 
 /// Fix commit descriptions against the other repo.
 #[derive(Args, Debug)]
-pub struct FixDescArgs {
+pub struct DescFixArgs {
     /// The commits to scan, a jj revset, as `jj log -r` takes it
     /// [default: `::@-`, the commits below the work `@`]
     #[arg(
@@ -83,13 +83,13 @@ pub struct FixDescArgs {
     pub add_missing: bool,
 }
 
-/// Inputs to the fix-desc op, flat, owned, clap-free.
+/// Inputs to the desc fix op, flat, owned, clap-free.
 ///
-/// Mirrors `FixDescArgs` field-for-field: `--revision` / `--commits`
+/// Mirrors `DescFixArgs` field-for-field: `--revision` / `--commits`
 /// (`revision` / `limit`, by `common::scan_range`), `--max-fixes`, `--repo`, `--other-repo`,
 /// `--id-len`, `--title`, `--fallback`, `--no-dry-run`,
 /// `--add-missing`.
-pub struct FixDescParams {
+pub struct DescFixParams {
     pub revision: String,
     pub limit: Option<usize>,
     pub max_fixes: Option<usize>,
@@ -102,10 +102,10 @@ pub struct FixDescParams {
     pub add_missing: bool,
 }
 
-impl From<&FixDescArgs> for FixDescParams {
-    /// Convert clap-derived `FixDescArgs` into the flat
-    /// `FixDescParams` (total: nothing is refused).
-    fn from(a: &FixDescArgs) -> Self {
+impl From<&DescFixArgs> for DescFixParams {
+    /// Convert clap-derived `DescFixArgs` into the flat
+    /// `DescFixParams` (total: nothing is refused).
+    fn from(a: &DescFixArgs) -> Self {
         let (revision, limit) = common::scan_range(a.revision.as_deref(), a.limit);
         Self {
             revision,
@@ -122,17 +122,17 @@ impl From<&FixDescArgs> for FixDescParams {
     }
 }
 
-impl SubcommandRunner for FixDescArgs {
-    type Params = FixDescParams;
+impl SubcommandRunner for DescFixArgs {
+    type Params = DescFixParams;
 
-    /// Delegate to the `From<&FixDescArgs>` impl above (total).
+    /// Delegate to the `From<&DescFixArgs>` impl above (total).
     fn to_params(&self) -> Result<Self::Params, String> {
-        Ok(FixDescParams::from(self))
+        Ok(DescFixParams::from(self))
     }
 
-    /// Run the existing `fix_desc` op.
+    /// Run the existing `desc_fix` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        fix_desc(ctx, params)
+        desc_fix(ctx, params)
     }
 }
 
@@ -148,7 +148,7 @@ enum Repair {
 
 /// Judge one `ochid:` value against the other repo, `other`.
 ///
-/// - `lost` and `none` are kept, as `check desc` accepts them.
+/// - `lost` and `none` are kept, as `desc check` accepts them.
 /// - A URL naming another repo is reported and never rewritten: a renamed
 ///   repo would have all its history rewritten by a fix.
 /// - An id that names nothing becomes `--fallback`, when one is given.
@@ -157,7 +157,7 @@ enum Repair {
 fn repair(
     value: &str,
     forms: &OchidForms,
-    params: &FixDescParams,
+    params: &DescFixParams,
     other: (&Workspace, &Arc<ReadonlyRepo>),
 ) -> Result<Repair, Box<dyn std::error::Error>> {
     let (workspace, repo) = other;
@@ -201,15 +201,15 @@ fn repair(
     })
 }
 
-/// Run the `fix-desc` subcommand: scan the resolved revision range
+/// Run the `desc fix` subcommand: scan the resolved revision range
 /// and repair each commit's ochid trailers against the other repo,
 /// with an error when a commit could not be fixed.
 ///
-/// `ctx` is unused today (fix-desc reads `.vc-config.toml`, not the
+/// `ctx` is unused today (desc fix reads `.vc-config.toml`, not the
 /// user config, and doesn't touch the `--log` path), and it's present
 /// for the uniform subcommand-layer signature.
-pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn std::error::Error>> {
-    debug!("fix-desc: enter");
+pub fn desc_fix(_ctx: &Context, params: &DescFixParams) -> Result<(), Box<dyn std::error::Error>> {
+    debug!("desc fix: enter");
     let (workspace, repo) = common::load_repo(&params.repo)?;
 
     // Resolve other repo: --other-repo flag, or side-aware
@@ -223,7 +223,7 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
         None => match common::other_repo_path(&params.repo)? {
             Some(p) => p,
             None => {
-                info!("fix-desc: single-repo workspace (no bot side), nothing to fix");
+                info!("desc fix: single-repo workspace (no bot side), nothing to fix");
                 return Ok(());
             }
         },
@@ -233,10 +233,10 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
     let other_forms = ochid_forms_for(&other_repo_path)?;
 
     let ids = common::revset_ids(&workspace, &repo, &params.revision, params.limit)?;
-    // An empty revset is an answer, not a fault, as in `check desc`.
+    // An empty revset is an answer, not a fault, as in `desc check`.
     if ids.is_empty() {
         info!(
-            "fix-desc: the revset '{}' has no commits, nothing to fix",
+            "desc fix: the revset '{}' has no commits, nothing to fix",
             params.revision
         );
         return Ok(());
@@ -417,10 +417,10 @@ pub fn fix_desc(_ctx: &Context, params: &FixDescParams) -> Result<(), Box<dyn st
         ids.len()
     );
     if errors > 0 {
-        debug!("fix-desc: exit with errors");
+        debug!("desc fix: exit with errors");
         Err(format!("{errors} commit(s) could not be fixed").into())
     } else {
-        debug!("fix-desc: exit");
+        debug!("desc fix: exit");
         Ok(())
     }
 }
@@ -442,13 +442,13 @@ mod tests {
     use super::*;
     use crate::test_helpers::{Fixture, FixturePor, chid, description, git_ok, jj_ok};
 
-    /// A POR workspace has no bot side: fix-desc no-ops with
+    /// A POR workspace has no bot side: desc fix no-ops with
     /// `Ok(())` instead of erroring (por equalization).
     #[test]
     fn por_workspace_noops() {
         let fx = FixturePor::new("fdesc-por-noop");
         let ctx = Context::load().expect("load user config");
-        let params = FixDescParams {
+        let params = DescFixParams {
             revision: "@".to_string(),
             limit: None,
             max_fixes: None,
@@ -460,7 +460,7 @@ mod tests {
             no_dry_run: false,
             add_missing: false,
         };
-        fix_desc(&ctx, &params).expect("por workspace should no-op, not error");
+        desc_fix(&ctx, &params).expect("por workspace should no-op, not error");
     }
 
     /// A URL naming another repo is an error, written or dry-run, and
@@ -483,7 +483,7 @@ mod tests {
             chid(&fx.bot, "@")
         );
         jj_ok(&fx.work, &["describe", "-m", &desc]);
-        let params = FixDescParams {
+        let params = DescFixParams {
             revision: "@".to_string(),
             limit: None,
             max_fixes: None,
@@ -495,7 +495,7 @@ mod tests {
             no_dry_run: true,
             add_missing: false,
         };
-        fix_desc(&ctx, &params).expect_err("a wrong URL is an error");
+        desc_fix(&ctx, &params).expect_err("a wrong URL is an error");
         assert_eq!(description(&fx.work, "@").trim_end(), desc.trim_end());
     }
 
@@ -508,7 +508,7 @@ mod tests {
         for repo in [&fx.work, &fx.bot] {
             jj_ok(repo, &["describe", "-m", "feat: x"]);
         }
-        let params = |revision: &str| FixDescParams {
+        let params = |revision: &str| DescFixParams {
             revision: revision.to_string(),
             limit: None,
             max_fixes: None,
@@ -520,10 +520,10 @@ mod tests {
             no_dry_run: true,
             add_missing: true,
         };
-        fix_desc(&ctx, &params("@")).expect("skipped");
+        desc_fix(&ctx, &params("@")).expect("skipped");
         assert_eq!(description(&fx.work, "@").trim_end(), "feat: x");
         jj_ok(&fx.work, &["new"]);
-        fix_desc(&ctx, &params("@-")).expect("added");
+        desc_fix(&ctx, &params("@-")).expect("added");
         let agent = repo_url_for(&fx.bot).expect("url").expect("url");
         assert_eq!(
             description(&fx.work, "@-").trim_end(),
@@ -532,7 +532,7 @@ mod tests {
         );
     }
 
-    /// Run fix-desc, writing, over the work commit `@` described with
+    /// Run desc fix, writing, over the work commit `@` described with
     /// `trailers` below a title, and return the result and what the commit
     /// has below its title then.
     fn repaired(fx: &Fixture, trailers: &str, fallback: Option<&str>) -> (bool, String) {
@@ -541,7 +541,7 @@ mod tests {
             &["describe", "-m", &format!("feat: x\n\n{trailers}\n")],
         );
         let ctx = Context::load().expect("load user config");
-        let params = FixDescParams {
+        let params = DescFixParams {
             revision: "@".to_string(),
             limit: None,
             max_fixes: None,
@@ -553,7 +553,7 @@ mod tests {
             no_dry_run: true,
             add_missing: false,
         };
-        let ok = fix_desc(&ctx, &params).is_ok();
+        let ok = desc_fix(&ctx, &params).is_ok();
         let desc = description(&fx.work, "@");
         let (_, below) = desc.trim_end().split_once("\n\n").expect("a body");
         (ok, below.to_string())

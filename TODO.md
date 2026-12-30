@@ -104,8 +104,14 @@ A test holds each one, and each test fails on the code before its rung.
   work<->agent)](#vc-x1-push-record-uncovered-work-commits-n1-work-agent) is left to that entry. It
   makes such commits, and this cycle checks and repairs them.
 - Two work rungs, one a command, so each diff is read by itself.
-- The agent completes the two work rungs without a review of each one, by the user's permission (wink,
-  2026-12-29).
+- The `desc` commands are renamed in this cycle, by an inserted rung (wink, 2026-12-29).
+  - The cycle has just changed the help and the README of the same commands. Later, both would be
+    edited twice.
+  - It is `desc` alone. `todo`, `markdown`, and `agent-repo` have nothing to do with an `ochid:` line,
+    and stay in **A command is a noun and its verbs**.
+  - A bare `desc` is refused with its verbs listed, as a bare `config` is.
+- The agent completes the three work rungs without a review of each one, by the user's permission
+  (wink, 2026-12-29).
   - The permission covers the opening and each work rung, its commit and its draft push.
   - It does not cover the closing or the Land.
 
@@ -142,6 +148,17 @@ the repos against the wrong one. Check every line, and refuse `--other-repo` for
 - The refusal of `--other-repo` counts the default scope too, which is both sides in a dual workspace.
   A guess of the side would have checked what the user did not ask for.
 - `extract_ochid`, which gave a commit's last line alone, has no user left and is deleted.
+
+##### feat: desc is a noun with show, check, and fix
+
+What is done to a commit's description is spread over three commands, `desc`, `check desc`, and
+`fix-desc`. Make them `desc show`, `desc check`, and `desc fix`, and let the old names go.
+
+- What each does is unchanged. A bare `desc` printed the commit of `@`, and is now refused with the
+  three verbs listed, so `desc show` is typed for that.
+- The code of the three is together, in `src/desc/`.
+- The agent-files name `desc fix`, so they are the draft `v0.3.5-1`, and need `vc` 0.87.23.
+- The other entries of `## Todo` keep the old names, as an entry is corrected when its cycle starts.
 
 ##### fix: every ochid trailer is read and repaired (closing)
 
@@ -252,6 +269,45 @@ file is kept, to learn whether the written rule is enough:
   cases from `hooks.sh` to `~/scripts` before they are deleted.
 - **feat: xtask is quiet by default, and -v says more** may remove most of the need, since agents add
   `| tail` when the output is long.
+
+### A command is a noun and its verbs
+
+(wink, 2026-12-14, and the entry it replaces, which made `fix-desc` a command and a flag) Most
+groups are a noun and its verbs, `agent-files`, `bookmark`, `cycle`, `rung`, `repo`, `xtask`, and
+`trailers`, and `check` is a verb and its nouns, so what is done to one thing is spread over
+commands: `check todo` and `fix-todo`. `desc show`, `desc check`, and `desc fix` are done, by **feat:
+desc is a noun with show, check, and fix** (2026-12-29).
+
+- **Solution**, provisional: a command on the workspace as a whole is a plain verb, and any other
+  is a noun and its verbs:
+  - `todo check|fix`, from `check todo` and `fix-todo`
+  - `markdown check`, from `check markdown`
+  - `agent-repo check`, from `check agent`, which checks that the agent-repo is published
+- **Unchanged**: the plain verbs, `commit`, `push`, `sync`, `status`, `list`, `show`, `init`, and
+  `clone` among them, which `git` and `jj` users know, and `agent-files` and `agent-session`, whose
+  hyphen is the noun's own.
+- **Open**:
+  - Whether a bare `vc-x1 check` runs every check, since `check --help` is the one list of them
+    today.
+  - What `squash-push` becomes, its name two verbs.
+  - An optional value's form, `check todo` taking its file as `--file` and `check markdown` its
+    paths as positionals since **fix: check markdown reads the tracked files**.
+- An old name goes outright, a typed one getting clap's error, the rule since **chore:
+  retirements, help, and code spans**.
+- Every doc naming one changes with it, among them `agent-data/cycle-model.md`, `agent-data/jj.md`,
+  and `vc-config.md`, which still names `config --validate`, so the agent-files change too.
+- **code.md** (from **docs: code.md states vc-x1's command shape**, its docs written by
+  the cycles it cited): the cycle adds to `agent-data/code.md`'s **vc-x1's command shape**,
+  started by **chore: retirements, help, and code spans**: a command is a noun and its verbs, no
+  hyphenated name, and a required value is a positional when practical, from **feat: every
+  required argument is a positional**. A command that departs from it is named there with why, and
+  the section says when an optional value is a flag and when a positional.
+- **`config`** is done by **feat: breaking config changes**, as `config
+  current`, `default`, `merge`, `show`, and `check`, a bare `config` refused, their paths positionals.
+- **`--file` elsewhere** (wink, 2026-12-15): `check todo`, `fix-todo`, and `agent-files size` take a
+  file as `--file`, each a positional where practical when its command is renamed.
+- **When**: before `v0.3.5`, since the agent-files name these commands, and each project that adopts
+  them learns the names again.
 
 ### feat: the version of vc that a set needs is in a file
 
@@ -1006,45 +1062,6 @@ after its Land, a fix being a cycle on top.
   `--test-repo` and then to GitHub with `--private`, in a directory a Claude Code session was
   started in. The preflight refuses first, naming `~/.claude/projects/<mangled-path>`, and with
   that directory moved aside init needs no `--adopt` and commits nothing of `.claude/`.
-
-### A command is a noun and its verbs
-
-(wink, 2026-12-14, and the entry it replaces, which made `fix-desc` a command and a flag) Most
-groups are a noun and its verbs, `agent-files`, `bookmark`, `cycle`, `rung`, `repo`, `xtask`, and
-`trailers`, and `check` is a verb and its nouns, so what is done to one thing is spread over
-commands: `desc`, `check desc`, and `fix-desc`.
-
-- **Solution**, provisional: a command on the workspace as a whole is a plain verb, and any other
-  is a noun and its verbs:
-  - `desc show|check|fix`, from `desc`, `check desc`, and `fix-desc`
-  - `todo check|fix`, from `check todo` and `fix-todo`
-  - `markdown check`, from `check markdown`
-  - `agent-repo check`, from `check agent`, which checks that the agent-repo is published
-- **Unchanged**: the plain verbs, `commit`, `push`, `sync`, `status`, `list`, `show`, `init`, and
-  `clone` among them, which `git` and `jj` users know, and `agent-files` and `agent-session`, whose
-  hyphen is the noun's own.
-- **Open**:
-  - Whether a bare `vc-x1 check` runs every check, since `check --help` is the one list of them
-    today.
-  - What `squash-push` becomes, its name two verbs.
-  - What a bare `desc` does, a command with no verb today.
-  - An optional value's form, `check todo` taking its file as `--file` and `check markdown` its
-    paths as positionals since **fix: check markdown reads the tracked files**.
-- An old name goes outright, a typed one getting clap's error, the rule since **chore:
-  retirements, help, and code spans**.
-- Every doc naming one changes with it, among them `agent-data/cycle-model.md`, `agent-data/jj.md`,
-  and `vc-config.md`, which still names `config --validate`, so the agent-files change too.
-- **code.md** (from **docs: code.md states vc-x1's command shape**, its docs written by
-  the cycles it cited): the cycle adds to `agent-data/code.md`'s **vc-x1's command shape**,
-  started by **chore: retirements, help, and code spans**: a command is a noun and its verbs, no
-  hyphenated name, and a required value is a positional when practical, from **feat: every
-  required argument is a positional**. A command that departs from it is named there with why, and
-  the section says when an optional value is a flag and when a positional.
-- **`config`** is done by **feat: breaking config changes**, as `config
-  current`, `default`, `merge`, `show`, and `check`, a bare `config` refused, their paths positionals.
-- **`--file` elsewhere** (wink, 2026-12-15): `check todo`, `fix-todo`, and `agent-files size` take a
-  file as `--file`, each a positional where practical when its command is renamed.
-- **When**: before many more projects adopt the set, since each one learns the names again.
 
 ### Do bookmark's and push's scope defaults agree
 

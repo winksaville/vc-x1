@@ -1,4 +1,4 @@
-//! The `check desc` subcommand: scan a revision range and check
+//! The `desc check` subcommand: scan a revision range and check
 //! each commit's `ochid:` trailer against the cross-referenced
 //! repo: flagging missing, malformed, or dangling links.
 //!
@@ -31,7 +31,7 @@ use crate::options_flags::scope::{RepoScope, repo_scope_parser, side_keyword};
 use crate::subcommand::SubcommandRunner;
 
 #[derive(Args, Debug)]
-pub struct CheckDescArgs {
+pub struct DescCheckArgs {
     /// The commits to scan, a jj revset, as `jj log -r` takes it
     /// [default: `::@-`, the commits below the work `@`]
     #[arg(
@@ -81,14 +81,14 @@ pub struct CheckDescArgs {
     pub id_len: usize,
 }
 
-/// Inputs to the check desc op, flat, owned, clap-free.
+/// Inputs to the desc check op, flat, owned, clap-free.
 ///
-/// Mirrors `CheckDescArgs`: `--revision` / `--commits`
+/// Mirrors `DescCheckArgs`: `--revision` / `--commits`
 /// (`revision` / `limit`), `--other-repo`, `--id-len`, and `-s`
 /// with `-R` resolved into `repos`, each side's label and path in
 /// scope order.
 #[derive(Debug)]
-pub struct CheckDescParams {
+pub struct DescCheckParams {
     pub revision: String,
     pub limit: Option<usize>,
     pub repos: Vec<(String, PathBuf)>,
@@ -96,21 +96,21 @@ pub struct CheckDescParams {
     pub id_len: usize,
 }
 
-impl TryFrom<&CheckDescArgs> for CheckDescParams {
+impl TryFrom<&DescCheckArgs> for DescCheckParams {
     type Error = String;
 
     /// Resolve `-s` and `-R` into the sides to check, labeled by
     /// their keywords, and copy the rest over. `-s p` is refused
     /// here, before anything is read.
-    fn try_from(a: &CheckDescArgs) -> Result<Self, String> {
+    fn try_from(a: &DescCheckArgs) -> Result<Self, String> {
         let scope =
-            crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "check desc");
+            crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "desc check");
         let sides = match &scope {
             RepoScope::Sides(s) => s,
             RepoScope::Por => {
                 return Err(
                     "-s p: a plain repo has no other repo to check its descriptions \
-                            against. check desc takes `-s w|a|b` in a dual workspace"
+                            against. desc check takes `-s w|a|b` in a dual workspace"
                         .to_string(),
                 );
             }
@@ -153,33 +153,33 @@ enum CommitStatus {
     MissingWithMatch(String), // no ochid, unique title match found
 }
 
-impl SubcommandRunner for CheckDescArgs {
-    type Params = CheckDescParams;
+impl SubcommandRunner for DescCheckArgs {
+    type Params = DescCheckParams;
 
-    /// Delegate to the `TryFrom<&CheckDescArgs>` impl above.
+    /// Delegate to the `TryFrom<&DescCheckArgs>` impl above.
     fn to_params(&self) -> Result<Self::Params, String> {
-        CheckDescParams::try_from(self)
+        DescCheckParams::try_from(self)
     }
 
-    /// Run the existing `check_desc` op.
+    /// Run the existing `desc_check` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        check_desc(ctx, params)
+        desc_check(ctx, params)
     }
 }
 
-/// Run the `check desc` subcommand: for each scoped side, scan
+/// Run the `desc check` subcommand: for each scoped side, scan
 /// the resolved revision range and report each commit's ochid status
 /// against the other repo, under the side's label when there is
 /// more than one. Errors if any commit on any side has issues.
 ///
-/// `ctx` is unused today (check desc reads `.vc-config.toml`,
+/// `ctx` is unused today (desc check reads `.vc-config.toml`,
 /// not the user config, and doesn't touch the `--log` path), and it's
 /// present for the uniform subcommand-layer signature.
-pub fn check_desc(
+pub fn desc_check(
     _ctx: &Context,
-    params: &CheckDescParams,
+    params: &DescCheckParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    debug!("check desc: enter");
+    debug!("desc check: enter");
     let labeled = params.repos.len() > 1;
     let mut issues_total = 0;
     for (label, repo) in &params.repos {
@@ -192,10 +192,10 @@ pub fn check_desc(
         }
     }
     if issues_total > 0 {
-        debug!("check desc: exit with issues");
+        debug!("desc check: exit with issues");
         Err(format!("{issues_total} commit(s) have issues").into())
     } else {
-        debug!("check desc: exit");
+        debug!("desc check: exit");
         Ok(())
     }
 }
@@ -304,7 +304,7 @@ fn line(stat: &str, chid: &str, ochid: &str, title: &str, end: &str) -> String {
 /// no other repo, a single-repo workspace, prints a notice and
 /// counts nothing.
 fn validate_side(
-    params: &CheckDescParams,
+    params: &DescCheckParams,
     repo_path: &Path,
 ) -> Result<usize, Box<dyn std::error::Error>> {
     let (workspace, repo) = common::load_repo(repo_path)?;
@@ -320,7 +320,7 @@ fn validate_side(
         None => match common::other_repo_path(repo_path)? {
             Some(p) => p,
             None => {
-                info!("check desc: single-repo workspace (no bot side), nothing to validate");
+                info!("desc check: single-repo workspace (no bot side), nothing to validate");
                 return Ok(0);
             }
         },
@@ -335,7 +335,7 @@ fn validate_side(
     // cannot resolve was refused above, by jj.
     if ids.is_empty() {
         info!(
-            "check desc: the revset '{}' has no commits, nothing to validate",
+            "desc check: the revset '{}' has no commits, nothing to validate",
             params.revision
         );
         return Ok(0);
@@ -494,16 +494,16 @@ mod tests {
     use clap::Parser;
     use std::fs;
 
-    fn parse(args: &[&str]) -> Result<CheckDescArgs, String> {
+    fn parse(args: &[&str]) -> Result<DescCheckArgs, String> {
         match Cli::try_parse_from(args) {
             Ok(Cli {
                 command:
-                    Some(Commands::Check(crate::check::CheckArgs {
-                        what: crate::check::CheckCommand::Desc(a),
+                    Some(Commands::Desc(crate::desc::DescArgs {
+                        command: crate::desc::DescCommand::Check(a),
                     })),
                 ..
             }) => Ok(a),
-            Ok(_) => panic!("expected check desc"),
+            Ok(_) => panic!("expected desc check"),
             Err(e) => Err(e.to_string()),
         }
     }
@@ -512,12 +512,12 @@ mod tests {
     /// the reason: a plain repo has nothing to check against.
     #[test]
     fn scope_is_optional_and_por_is_refused() {
-        let a = parse(&["vc", "check", "desc"]).expect("-s is optional");
+        let a = parse(&["vc", "desc", "check"]).expect("-s is optional");
         assert!(a.scope.is_none());
         let fx = FixturePor::new("vdesc-por-refused");
-        let mut a = parse(&["vc", "check", "desc", "-s", "p"]).expect("parses");
+        let mut a = parse(&["vc", "desc", "check", "-s", "p"]).expect("parses");
         a.repo = Some(fx.work.clone());
-        let err = CheckDescParams::try_from(&a).unwrap_err();
+        let err = DescCheckParams::try_from(&a).unwrap_err();
         assert!(err.starts_with("-s p:"), "{err}");
         assert!(err.contains("`-s w|a|b`"), "{err}");
     }
@@ -528,9 +528,9 @@ mod tests {
     fn the_scan_starts_at_the_newest_commit() {
         let fx = Fixture::new("vdesc-range");
         let range = |args: &[&str]| {
-            let mut a = parse(&[&["vc", "check", "desc"], args].concat()).expect("parses");
+            let mut a = parse(&[&["vc", "desc", "check"], args].concat()).expect("parses");
             a.repo = Some(fx.work.clone());
-            let p = CheckDescParams::try_from(&a).expect("params");
+            let p = DescCheckParams::try_from(&a).expect("params");
             (p.revision, p.limit)
         };
         assert_eq!(range(&[]), ("::@-".to_string(), Some(1)));
@@ -546,16 +546,16 @@ mod tests {
     fn both_sides_are_labeled_and_a_fresh_workspace_passes() {
         let fx = Fixture::new("vdesc-both");
         let ctx = Context::load().expect("load user config");
-        let mut a = parse(&["vc", "check", "desc", "-r", "@-", "-s", "b"]).expect("parses");
+        let mut a = parse(&["vc", "desc", "check", "-r", "@-", "-s", "b"]).expect("parses");
         a.repo = Some(fx.bot.clone());
-        let params = CheckDescParams::try_from(&a).expect("params");
+        let params = DescCheckParams::try_from(&a).expect("params");
         let labels: Vec<&str> = params.repos.iter().map(|(l, _)| l.as_str()).collect();
         assert_eq!(labels, ["work", "agent"]);
         assert_eq!(params.repos[1].1, fx.bot.canonicalize().expect("canonical"));
-        check_desc(&ctx, &params).expect("a fresh workspace's trailers are valid");
+        desc_check(&ctx, &params).expect("a fresh workspace's trailers are valid");
 
         a.scope = Some(RepoScope::Sides(Scope(vec![Side::Bot])));
-        let params = CheckDescParams::try_from(&a).expect("params");
+        let params = DescCheckParams::try_from(&a).expect("params");
         assert_eq!(params.repos.len(), 1);
         assert_eq!(params.repos[0].0, "agent");
     }
@@ -677,25 +677,25 @@ mod tests {
         let ctx = Context::load().expect("load user config");
         let work_at = chid(&fx.work, "@-");
         let parse_params = |scope: &str, repo: &Path| {
-            let mut a = parse(&["vc", "check", "desc", "-r", "@", "-s", scope]).expect("parses");
+            let mut a = parse(&["vc", "desc", "check", "-r", "@", "-s", scope]).expect("parses");
             a.repo = Some(repo.to_path_buf());
-            CheckDescParams::try_from(&a).expect("params")
+            DescCheckParams::try_from(&a).expect("params")
         };
         let describe = |desc: &str| jj_ok(&fx.bot, &["describe", "-m", desc]);
         describe(&format!("feat: x\n\nochid: {work_at}\nochid: {work_at}\n"));
-        check_desc(&ctx, &parse_params("a", &fx.bot)).expect("both resolve");
+        desc_check(&ctx, &parse_params("a", &fx.bot)).expect("both resolve");
         describe(&format!(
             "feat: x\n\nochid: zzzzzzzzzzzk\nochid: {work_at}\n"
         ));
-        check_desc(&ctx, &parse_params("a", &fx.bot)).expect_err("the first does not");
+        desc_check(&ctx, &parse_params("a", &fx.bot)).expect_err("the first does not");
 
         let at = chid(&fx.bot, "@");
         let desc = format!("feat: x\n\norepo: file:///no/such/repo\nochid: {at}\n");
         jj_ok(&fx.work, &["describe", "-m", &desc]);
-        check_desc(&ctx, &parse_params("w", &fx.work)).expect_err("a wrong orepo");
+        desc_check(&ctx, &parse_params("w", &fx.work)).expect_err("a wrong orepo");
         let desc = format!("feat: x\n\nochid: {at}\npcid: file:///no/such/commit/abc\n");
         jj_ok(&fx.work, &["describe", "-m", &desc]);
-        check_desc(&ctx, &parse_params("w", &fx.work)).expect("an older pcid is not checked");
+        desc_check(&ctx, &parse_params("w", &fx.work)).expect("an older pcid is not checked");
     }
 
     /// An older 8 or 32 character id naming one commit is a note, on
@@ -705,9 +705,9 @@ mod tests {
         let fx = Fixture::new("vdesc-older-id");
         let ctx = Context::load().expect("load user config");
         let parse_params = |scope: &str, repo: &Path| {
-            let mut a = parse(&["vc", "check", "desc", "-r", "@", "-s", scope]).expect("parses");
+            let mut a = parse(&["vc", "desc", "check", "-r", "@", "-s", scope]).expect("parses");
             a.repo = Some(repo.to_path_buf());
-            CheckDescParams::try_from(&a).expect("params")
+            DescCheckParams::try_from(&a).expect("params")
         };
         let work_at = chid(&fx.work, "@-");
         let full = jj_ok(
@@ -719,15 +719,15 @@ mod tests {
                 &fx.bot,
                 &["describe", "-m", &format!("feat: x\n\nochid: {id}\n")],
             );
-            check_desc(&ctx, &parse_params("a", &fx.bot)).expect(id);
+            desc_check(&ctx, &parse_params("a", &fx.bot)).expect(id);
         }
         jj_ok(&fx.bot, &["describe", "-m", "feat: x\n\nochid: zzzzzzzk\n"]);
-        check_desc(&ctx, &parse_params("a", &fx.bot)).expect_err("names nothing");
+        desc_check(&ctx, &parse_params("a", &fx.bot)).expect_err("names nothing");
 
         let agent_at = chid(&fx.bot, "@");
         let desc = format!("feat: x\n\nochid: /.claude/{}\n", &agent_at[..8]);
         jj_ok(&fx.work, &["describe", "-m", &desc]);
-        check_desc(&ctx, &parse_params("w", &fx.work)).expect("the work side too");
+        desc_check(&ctx, &parse_params("w", &fx.work)).expect("the work side too");
     }
 
     /// A URL-form trailer passes when its ID resolves in the other
@@ -737,9 +737,9 @@ mod tests {
     fn a_url_form_trailer_is_valid_when_it_names_the_repo_and_its_id_resolves() {
         let fx = Fixture::new("vdesc-url");
         let ctx = Context::load().expect("load user config");
-        let mut a = parse(&["vc", "check", "desc", "-r", "@", "-s", "w"]).expect("parses");
+        let mut a = parse(&["vc", "desc", "check", "-r", "@", "-s", "w"]).expect("parses");
         a.repo = Some(fx.work.clone());
-        let params = CheckDescParams::try_from(&a).expect("params");
+        let params = DescCheckParams::try_from(&a).expect("params");
         let url = "https://example.com/o/r.agent-session";
         let agent_at = chid(&fx.bot, "@");
         let describe = |value: &str| {
@@ -748,23 +748,23 @@ mod tests {
         };
 
         describe(&format!("{url}#{agent_at}"));
-        check_desc(&ctx, &params).expect("a local origin: the ID alone is checked");
+        desc_check(&ctx, &params).expect("a local origin: the ID alone is checked");
 
         describe(&format!("{url}#zzzzzzzzzzzk"));
-        check_desc(&ctx, &params).expect_err("the ID resolves to nothing");
+        desc_check(&ctx, &params).expect_err("the ID resolves to nothing");
 
         git_ok(
             &fx.bot,
             &["remote", "set-url", "origin", &format!("{url}.git")],
         );
         describe(&format!("{url}#{agent_at}"));
-        check_desc(&ctx, &params).expect("it names the repo, canonically");
+        desc_check(&ctx, &params).expect("it names the repo, canonically");
 
         describe(&format!("https://example.com/o/other#{agent_at}"));
-        check_desc(&ctx, &params).expect_err("it names another repo");
+        desc_check(&ctx, &params).expect_err("it names another repo");
 
         describe(&format!("/.claude/{agent_at}"));
-        check_desc(&ctx, &params).expect("the published label stays valid");
+        desc_check(&ctx, &params).expect("the published label stays valid");
     }
 
     /// With no URL to stamp the path form names the directory, and it
@@ -773,9 +773,9 @@ mod tests {
     fn the_path_form_names_the_directory() {
         let fx = Fixture::new("vdesc-path");
         let ctx = Context::load().expect("load user config");
-        let mut a = parse(&["vc", "check", "desc", "-r", "@", "-s", "w"]).expect("parses");
+        let mut a = parse(&["vc", "desc", "check", "-r", "@", "-s", "w"]).expect("parses");
         a.repo = Some(fx.work.clone());
-        let params = CheckDescParams::try_from(&a).expect("params");
+        let params = DescCheckParams::try_from(&a).expect("params");
         let dir = fx
             .bot
             .file_name()
@@ -783,7 +783,7 @@ mod tests {
             .expect("a directory name");
         let desc = format!("feat: x\n\nochid: /{dir}/{}\n", chid(&fx.bot, "@"));
         jj_ok(&fx.work, &["describe", "-m", &desc]);
-        check_desc(&ctx, &params).expect("the directory's own name");
+        desc_check(&ctx, &params).expect("the directory's own name");
     }
 
     /// A bad link is an issue though the last line is `lost` or `none`,
@@ -792,14 +792,14 @@ mod tests {
     fn a_marker_hides_no_wrong_link() {
         let fx = Fixture::new("vdesc-marker");
         let ctx = Context::load().expect("load user config");
-        let mut a = parse(&["vc", "check", "desc", "-r", "@", "-s", "w"]).expect("parses");
+        let mut a = parse(&["vc", "desc", "check", "-r", "@", "-s", "w"]).expect("parses");
         a.repo = Some(fx.work.clone());
-        let params = CheckDescParams::try_from(&a).expect("params");
+        let params = DescCheckParams::try_from(&a).expect("params");
         let at = chid(&fx.bot, "@");
         let check = |trailers: &str| {
             let desc = format!("feat: x\n\n{trailers}\n");
             jj_ok(&fx.work, &["describe", "-m", &desc]);
-            check_desc(&ctx, &params)
+            desc_check(&ctx, &params)
         };
         for marker in ["lost", "none"] {
             check(&format!("ochid: {marker}")).expect(marker);
@@ -815,10 +815,10 @@ mod tests {
     fn another_repo_is_for_one_side() {
         let fx = Fixture::new("vdesc-other");
         let params = |scope: &[&str]| {
-            let args = [&["vc", "check", "desc", "--other-repo", "x"], scope].concat();
+            let args = [&["vc", "desc", "check", "--other-repo", "x"], scope].concat();
             let mut a = parse(&args).expect("parses");
             a.repo = Some(fx.work.clone());
-            CheckDescParams::try_from(&a)
+            DescCheckParams::try_from(&a)
         };
         for scope in [&[][..], &["-s", "b"]] {
             let refused = params(scope).expect_err("two sides");

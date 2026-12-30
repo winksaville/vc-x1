@@ -159,7 +159,7 @@ re-describe of `@-`, keeping the trailers, and `vc rung describe -r` is that of 
 either repo, its partner following, and a rung's heading with it. Describing a fresh local commit
 that has never been described and carries no trailers is authoring a message rather than rewriting
 one, and is not covered. That is a [local ladder](../AGENTS.md#local-ladders)'s scratch describe.
-`vc fix-desc` repairs a dropped trailer by title match.
+`vc desc fix` repairs a dropped trailer by title match.
 
 ## Cycle bookmarks: create and land
 

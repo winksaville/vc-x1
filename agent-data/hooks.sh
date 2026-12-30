@@ -103,7 +103,7 @@ deny|vc-x1-dev config check 2>&1 | tail -4; echo rc=${PIPESTATUS[0]}
 deny|cargo test 2>&1 | tail -3
 deny|cargo test | tail -3; exit ${PIPESTATUS[0]}
 deny|cd /home/me/vc-x1; cargo xtask validate | grep FAILED
-deny|vc check desc -s b | tail -3
+deny|vc desc check -s b | tail -3
 deny|cd /home/me/p && vc-dev st | grep M
 deny|vc-x1 st | head
 deny|tmp/candidate/vc land -s b --dry-run | head

@@ -18,7 +18,6 @@ mod desc;
 mod desc_helpers;
 mod editor;
 mod file_set;
-mod fix_desc;
 mod fix_todo;
 #[cfg(test)]
 mod git_head;
@@ -251,7 +250,7 @@ pub(crate) enum Commands {
     /// Print the changeID for a revision
     Chid(chid::ChidArgs),
 
-    /// Show full description of a commit
+    /// Commit descriptions: show, check, and fix them
     Desc(desc::DescArgs),
 
     /// List commits in a jj repo
@@ -346,31 +345,15 @@ pub(crate) enum Commands {
     #[command(hide = true)]
     RunDev(check::RetiredArgs),
 
-    /// Check the workspace: its records, descriptions, and agent repo
+    /// Check the workspace: its records and agent repo
     #[command(
         long_about = "Check the workspace, read-only, exiting non-zero on a finding.\n\n\
         `check markdown` a markdown file's links and code spans, `check\n\
-        todo` a todo file's numbering, `check desc` the commit\n\
-        descriptions' trailers, and `check agent` that the agent repo is\n\
-        published. The config's check is `config check`."
+        todo` a todo file's numbering, and `check agent` that the agent\n\
+        repo is published. The config's check is `config check`, and the\n\
+        commit descriptions' is `desc check`."
     )]
     Check(check::CheckArgs),
-
-    /// Fix commit descriptions against the other repo (dry-run by default)
-    #[command(long_about = "Fix commit descriptions against the other repo.\n\n\
-        Default is dry-run; use --no-dry-run to write changes.\n\n\
-        Output columns: STATUS  CHID  TITLE  [DETAILS]\n\n\
-        Status labels:\n  \
-          ok    : every ochid trailer is valid (no change)\n  \
-          fix   : an ochid has issues, shows proposed fix (dry-run)\n  \
-          fixed : each wrong ochid was rewritten (--no-dry-run)\n  \
-          add   : missing ochid, match found, shows proposed addition (dry-run)\n  \
-          added : missing ochid was added (--no-dry-run)\n  \
-          skip  : skipped (no ochid, no match or several, or max-fixes reached)\n  \
-          err   : an ID not found and no --fallback provided, or a URL that\n          \
-                  names another repo. Nothing in the commit is changed\n\n\
-        Exits non-zero when a commit is `err`.")]
-    FixDesc(fix_desc::FixDescArgs),
 
     /// Renumber todo-file entries (dry-run by default)
     #[command(
@@ -958,7 +941,6 @@ fn run() -> ExitCode {
         Commands::Run(_) => retired(retired_task("run", "run")),
         Commands::RunDev(_) => retired(retired_task("run-dev", "run")),
         Commands::Check(args) => args.dispatch(&mut ctx),
-        Commands::FixDesc(args) => args.dispatch(&mut ctx),
         Commands::FixTodo(args) => args.dispatch(&mut ctx),
         Commands::Clone(args) => args.dispatch(&mut ctx),
         Commands::Init(args) => args.dispatch(&mut ctx),

@@ -1194,7 +1194,7 @@ mod tests {
 
     /// `-s b` makes the pair: each commit keeps its working copy's
     /// change id, carries the title and body, and names the other
-    /// in its trailer, so the pair passes check desc in both
+    /// in its trailer, so the pair passes desc check in both
     /// directions with nothing pushed.
     /// A pair's commit after a `-s w` work half commits the agent `@`
     /// the half names, so its agent commit names the half too, oldest
@@ -1271,7 +1271,7 @@ mod tests {
             "true"
         );
 
-        let check = crate::check::desc::CheckDescParams {
+        let check = crate::desc::check::DescCheckParams {
             revision: "@-".to_string(),
             limit: None,
             repos: vec![
@@ -1281,7 +1281,7 @@ mod tests {
             other_repo: None,
             id_len: crate::desc_helpers::DEFAULT_ID_LEN,
         };
-        crate::check::desc::check_desc(&test_ctx(), &check).expect("the pair validates");
+        crate::desc::check::desc_check(&test_ctx(), &check).expect("the pair validates");
 
         // The line's bookmark advanced to the work commit, locally,
         // and origin's is still the commit below the pair.

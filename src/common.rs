@@ -265,7 +265,7 @@ pub fn format_commit_full(commit: &Commit, bookmarks: &str) -> String {
     result
 }
 
-/// The commits `check desc` and `fix-desc` scan, a revset and the most
+/// The commits `desc check` and `desc fix` scan, a revset and the most
 /// taken of it. With no `-r` it is the newest commit below `@`, or the
 /// newest `-n`. The work `@` has no trailers, so it is not scanned
 /// unless `-r` names it.
@@ -884,7 +884,7 @@ pub fn scope_to_repos(
 /// workspace, or `None` when the workspace has no bot side.
 ///
 /// The side-aware prelude for commands that scan whichever repo
-/// they are pointed at (check desc / fix-desc): the workspace
+/// they are pointed at (desc check / desc fix): the workspace
 /// root is found *from* `repo` rather than assumed to be it, the
 /// coherence preflight runs against that root, and the answer is
 /// the far side: the bot repo when `repo` sits on the work side,
@@ -1160,7 +1160,7 @@ fn resolved_repos_pair(
 
 /// Resolve `CommonArgs.repo` + `CommonArgs.scope` into concrete repo paths.
 ///
-/// The four `CommonArgs` consumers (`chid` / `desc` / `list` / `show`)
+/// The four `CommonArgs` consumers (`chid` / `desc show` / `list` / `show`)
 /// call this at the start of their body to translate the clap surface
 /// into the `&[PathBuf]` that `for_each_repo` iterates, and `sync`
 /// calls it for the same pair of flags, so no flags means `.` to all
@@ -1343,7 +1343,7 @@ pub fn scope_or_default_dual(
 }
 
 /// Resolved shared params for the read-only commit-query subcommands
-/// (`chid` / `desc` / `list` / `show`). Built once at the binary edge
+/// (`chid` / `desc show` / `list` / `show`). Built once at the binary edge
 /// from `CommonArgs` via `TryFrom`, and each subcommand's `XxxParams`
 /// embeds this.
 ///
