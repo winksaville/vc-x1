@@ -165,6 +165,8 @@ To use vc-x1:
   with.
 - [Rust](https://rustup.rs), by rustup, 1.97.1 or later, the version jj-lib 0.48 asks for, which
   brings `cargo`.
+- A C compiler, `cc`, `gcc` or `clang` for one, which builds the cryptography that
+  `markdown check --external` asks an `https` site with.
 - [jj](https://jj-vcs.github.io/jj/latest/install-and-setup/), at the version vc-x1's jj-lib is,
   `0.48.0` today: `cargo install --locked --bin jj jj-cli --version 0.48.0`. vc-x1 runs `jj -V`
   before every command and refuses to run without it or beside any other version
@@ -1970,10 +1972,10 @@ span is code and one after a wrapped span is seen. Read-only, it prints each iss
 that opens with their count, and exits non-zero when there is any.
 
 A path is read as GitHub reads it, from the file that holds the link, or from the workspace root when
-it starts with `/`. No network is used:
+it starts with `/`. No network is used without `--external`:
 
 - A URL of the repo's own files, its `origin` and `/blob/HEAD/`, is looked up in the tree.
-- A URL of another site is counted as external, and not checked.
+- A URL of another site is counted as external, and checked only with `--external`.
 - A path out of the workspace, a sibling project's, is checked when it is on this machine, and
   counted when it is not.
 
@@ -2003,6 +2005,9 @@ vc markdown check
 # checked, since the skip does not apply to a path named
 vc markdown check TODO.md notes/chores
 
+# The links to other sites too
+vc markdown check --external
+
 # -v adds per-file counts and each link and code span that spans
 # a line, -vv a line per site (every link with how it resolved,
 # every heading with the slug it produced)
@@ -2015,6 +2020,21 @@ not:
 ```
 markdown check: 0 issue(s) found, 48 files, 940 link(s) checked, 51 external and 0 outside the workspace skipped, 980 heading(s), 60 link(s) and 182 code span(s) span a line
 ```
+
+`--external` asks each site for the pages that the links lead to, several at a time, a page asked for
+once whatever number of links lead to it:
+
+- A page that its site says is not there, 404 or 410, is an issue. A private one looks the same.
+- A site that is down, slow, or refuses a program is reported, and fails nothing, since the file is not
+  at fault.
+- A page that was there is not asked for again for 7 days. The file `~/.cache/vc/links`, or `vc/links`
+  under `$XDG_CACHE_HOME`, keeps them, a line for each, and deleting it asks for all.
+- A URL's `#fragment` is not checked, and a URL that is only text, with no link around it, is not
+  looked at.
+
+| Flag | Description |
+|------|-------------|
+| `--external` | Ask the other sites for the pages that the links lead to [default: they are counted] |
 
 A failing target names the nearest heading in the file when one is close enough to be worth
 naming, so the fix usually does not need the file opened.

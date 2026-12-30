@@ -2,9 +2,11 @@
 //! and its verb. A bare `markdown` is refused, clap listing it.
 //!
 //! - [`check`] checks a file's links, citations, and code spans, the
-//!   links that lead out of it by [`links`].
+//!   links that lead out of it by [`links`], and to other sites by
+//!   [`external`].
 
 pub mod check;
+pub mod external;
 pub mod links;
 
 use std::process::ExitCode;
@@ -33,10 +35,15 @@ pub enum MarkdownCommand {
         slug to one anchor, and no code span is cut off by a line that\n\
         starts a block. A link to another file resolves to that file,\n\
         and to a heading of it, and a URL of this repo's own files,\n\
-        `blob/HEAD/`, to the file here. Other URLs are counted, and no\n\
-        network is used. Read-only, it\n\
-        prints each issue, then a summary opening with their count, and\n\
-        exits non-zero when there is any.\n\n\
+        `blob/HEAD/`, to the file here. Read-only, it prints each issue,\n\
+        then a summary opening with their count, and exits non-zero when\n\
+        there is any.\n\n\
+        The URLs of other sites are counted, and no network is used. With\n\
+        --external each page is asked for. One that its site says is not\n\
+        there, 404 or 410, is an issue, and a site that does not answer is\n\
+        reported and fails nothing. A page that was there is not asked for\n\
+        again for 7 days: the file `~/.cache/vc/links` keeps them, and\n\
+        deleting it asks for all.\n\n\
         With no PATH, checks the work-repo's tracked `.md`, less the\n\
         paths `[check.markdown] skip` names in `.vc-config.md`. A PATH\n\
         named is checked whatever the skip says, a directory walked\n\

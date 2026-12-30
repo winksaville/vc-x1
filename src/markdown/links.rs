@@ -6,7 +6,8 @@
 //!   the link, or from the workspace root when it starts with `/`.
 //! - A URL of the repo's own files, its `origin` and `/blob/HEAD/`, is
 //!   the same path in the tree, so it is resolved with no network.
-//! - Any other URL is another site's, counted and not asked for.
+//! - Any other URL is another site's, counted here, and asked for by
+//!   [`super::external`].
 //! - A path outside the workspace, a sibling project's, is resolved when
 //!   it is there and counted when it is not, since whether it is there is
 //!   the machine's affair and not the file's.
@@ -47,6 +48,8 @@ pub struct Resolver {
     /// The workspace, by the directory of a file.
     homes: HashMap<PathBuf, Home>,
     pub tally: Tally,
+    /// The links to other sites: the URL, the file, and the line.
+    pub urls: Vec<(String, PathBuf, usize)>,
 }
 
 /// Every link in the prose, as its destination and its 1-based line: an
@@ -169,7 +172,12 @@ impl Resolver {
         let dir = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf()); // OK: gone since it was read, so as given
         let home = self.home(&dir);
         for (dest, line) in destinations(&prose_lines(content).0) {
-            let detail = match self.resolve(&dir, &home, &dest) {
+            let before = self.tally.external;
+            let resolved = self.resolve(&dir, &home, &dest);
+            if self.tally.external > before {
+                self.urls.push((dest.clone(), file.to_path_buf(), line));
+            }
+            let detail = match resolved {
                 None => continue,
                 Some(Ok(detail)) => format!("'{dest}' {detail}"),
                 Some(Err(why)) => {
@@ -195,7 +203,7 @@ impl Resolver {
         let own = home.own.as_deref().and_then(|own| dest.strip_prefix(own));
         if own.is_none() && has_scheme(dest) {
             self.tally.external += 1;
-            return Some(Ok("is another site's, not asked for"));
+            return Some(Ok("is another site's"));
         }
         let (path, slug) = match own.unwrap_or(dest).split_once('#') {
             Some((path, slug)) => (path, Some(slug)),
@@ -364,7 +372,7 @@ mod tests {
             "https://github.com/o/r/blob/0123456789ab/gone.md",
             "https://github.com/o/s",
         ] {
-            assert_eq!(of(other), Ok("is another site's, not asked for"));
+            assert_eq!(of(other), Ok("is another site's"));
         }
         assert_eq!(resolver.tally.external, 2);
     }

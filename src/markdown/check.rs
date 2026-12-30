@@ -45,11 +45,17 @@ pub struct MarkdownCheckArgs {
     /// `check.markdown.skip`]
     #[arg(value_name = "PATH")]
     pub paths: Vec<PathBuf>,
+
+    /// Ask the other sites for the pages that the links lead to, those
+    /// found in the last 7 days aside [default: they are counted]
+    #[arg(long)]
+    pub external: bool,
 }
 
 /// Inputs to the markdown check op, flat, owned, clap-free.
 pub struct MarkdownCheckParams {
     pub paths: Vec<PathBuf>,
+    pub external: bool,
 }
 
 impl From<&MarkdownCheckArgs> for MarkdownCheckParams {
@@ -57,6 +63,7 @@ impl From<&MarkdownCheckArgs> for MarkdownCheckParams {
     fn from(a: &MarkdownCheckArgs) -> Self {
         Self {
             paths: a.paths.clone(),
+            external: a.external,
         }
     }
 }
@@ -872,6 +879,15 @@ pub fn markdown_check(
         total.spans_wrapping += c.spans_wrapping;
     }
 
+    let other_sites = match params.external {
+        false => format!("{} external", links.tally.external),
+        true => {
+            let (issues, said) = check_external(&links.urls);
+            findings += issues;
+            said
+        }
+    };
+
     let n = files.len();
     let word = if n == 1 { "file" } else { "files" };
     // The link count is the summary's point: it separates a pass
@@ -881,10 +897,10 @@ pub fn markdown_check(
     // The spanning counts are style, reported and never failed on.
     // The issues lead, so the line says first whether the run passed.
     info!(
-        "markdown check: {findings} issue(s) found, {n} {word}, {checked} link(s) checked, {} \
-         external and {} outside the workspace skipped, {} heading(s), {} link(s) and {} code \
+        "markdown check: {findings} issue(s) found, {n} {word}, {checked} link(s) checked, \
+         {other_sites} and {} outside the workspace skipped, {} heading(s), {} link(s) and {} code \
          span(s) span a line",
-        tally.external, tally.outside, total.headings, total.links_spanning, total.spans_wrapping
+        tally.outside, total.headings, total.links_spanning, total.spans_wrapping
     );
     if findings == 0 {
         debug!("markdown check: exit");
@@ -893,6 +909,44 @@ pub fn markdown_check(
         debug!("markdown check: exit with findings");
         Err(crate::subcommand::Reported.into())
     }
+}
+
+/// Ask for the pages of `urls`, print each link whose page is gone or is
+/// not answered for, and return how many are gone, with what the summary
+/// says of them all.
+fn check_external(urls: &[(String, PathBuf, usize)]) -> (usize, String) {
+    use super::external::{Answer, Asker, ask_all, cache_path, page};
+    let pages = urls
+        .iter()
+        .filter_map(|(url, ..)| page(url).map(String::from));
+    let asker = Asker::new();
+    let answers = ask_all(&pages.collect(), cache_path().as_deref(), |page| {
+        asker.ask(page)
+    });
+    let (mut gone, mut unknown, mut skipped) = (0, 0, 0);
+    for (url, file, line) in urls {
+        let answer = page(url).and_then(|page| answers.by_page.get(page));
+        let at = format!("{}:{line}: '{url}'", file.display());
+        match answer {
+            Some(Answer::There) => {}
+            Some(Answer::Gone(status)) => {
+                gone += 1;
+                warn!("{at} is not there, its site answers {status}, or is private");
+            }
+            Some(Answer::Unknown(why)) => {
+                unknown += 1;
+                info!("{at} {why}, so it is not known");
+            }
+            None => skipped += 1,
+        }
+    }
+    let said = format!(
+        "{} external page(s) checked, {} by the cache, {unknown} link(s) not answered for, {skipped} \
+         external",
+        answers.by_page.len(),
+        answers.cached
+    );
+    (gone, said)
 }
 
 #[cfg(test)]

@@ -201,9 +201,19 @@ passed. A link with no `#`, and a definition whose label is a word, were not eve
 
 ##### feat: markdown check --external asks the other sites
 
-With `--external` each other URL is asked for, and the answers are cached. Without it they are
-counted as skipped, so a check stays offline. It needs an HTTP client, the project having none, so
-the dependency is decided in this rung.
+A link to another site was only counted, and a page that has gone was never found.
+
+* `--external` asks each site, eight pages at a time and 10 s for each. Without it nothing is sent.
+  - 404 and 410 are an issue. Any other failure is reported and fails nothing, since a site that is
+    down is not the file's fault.
+  - The head is asked for first, and then the page, since some sites answer a head wrongly.
+  - A page that was there is kept in `~/.cache/vc/links` for 7 days. One that was not is asked for
+    each time, so a mended link is seen at once.
+* The dependency is `ureq`, a blocking client with no async runtime. It brings `rustls` and
+  `aws-lc-rs`, C code that needs a C compiler to build. `ring` was tried first, and `rustls`
+  deprecates it, for having no post-quantum algorithms.
+* This tree has 50 such pages, all of them there, asked for in 5 s and by the cache in 0.6 s.
+* Left out: a URL's `#fragment`, and a URL that is only text.
 
 ##### feat: check runs every check
 
