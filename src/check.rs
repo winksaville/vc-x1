@@ -6,6 +6,9 @@
 //! - Each runs, whatever another finds, and a line for each ends the run,
 //!   so one result is not lost above the next one's lines.
 //! - A check that does not apply is skipped, and its line says why.
+//! - An option that makes one check look further is a flag of its own,
+//!   passed to that check, `--external` for one. There is no `--all`, since
+//!   further is another thing for each.
 //! - They are the domain's checks, apart from the work's validation, which
 //!   is the project's own (`cargo xtask validate full` here).
 
@@ -39,11 +42,17 @@ pub struct CheckArgs {
         hide_possible_values = true
     )]
     pub scope: Option<RepoScope>,
+
+    /// Have `markdown check` ask the other sites for the pages that the
+    /// links lead to [default: no network is used]
+    #[arg(long)]
+    pub external: bool,
 }
 
 /// Inputs to the check op, flat, owned, clap-free.
 pub struct CheckParams {
     pub scope: Option<RepoScope>,
+    pub external: bool,
 }
 
 impl SubcommandRunner for CheckArgs {
@@ -53,6 +62,7 @@ impl SubcommandRunner for CheckArgs {
     fn to_params(&self) -> Result<Self::Params, String> {
         Ok(CheckParams {
             scope: self.scope.clone(),
+            external: self.external,
         })
     }
 
@@ -131,7 +141,7 @@ pub fn check(ctx: &mut Context, params: &CheckParams) -> Result<(), Box<dyn std:
     };
     let args = MarkdownCheckArgs {
         paths: Vec::new(),
-        external: false,
+        external: params.external,
     };
     let markdown = run_one(ctx, "markdown check", &args);
     let args = CheckConfigArgs {

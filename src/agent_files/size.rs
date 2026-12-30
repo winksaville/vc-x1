@@ -4,9 +4,9 @@
 //! The count is `wc -l` over the set's markdown, `AGENTS.md` and
 //! `agent-data/*.md`, `custom.md` left out, since it is one
 //! workspace's, often untracked, and not the set's. The
-//! `agent-data/agent-files-vX.Y.Z` marker has no `.md` extension, so
-//! it falls out by that rule rather than by a name this module has to
-//! know. The marker is empty, so its lines were never what the rule
+//! set's version file, `agent-data/agent-files.toml`, has no `.md`
+//! extension, so it falls out by that rule rather than by a name this
+//! module has to know. Its lines are not what the rule
 //! was for: what it buys is that the marker takes no row in the table
 //! and no place in the file count.
 //!
@@ -538,7 +538,8 @@ impl SizeArgs {
         match super::versions(dir).first() {
             Some(v) => Ok(v.clone()),
             None => Err(format!(
-                "no agent-data/agent-files-v* file in {}: give --label",
+                "no {} in {}: give --label",
+                super::VERSION_FILE,
                 dir.display()
             )
             .into()),
@@ -990,7 +991,7 @@ mod tests {
             no_dry_run: false,
         };
         let err = args.size().expect_err("no version file").to_string();
-        assert!(err.contains("agent-files-v*"), "{err}");
+        assert!(err.contains(super::super::VERSION_FILE), "{err}");
         assert!(err.contains("--label"), "{err}");
 
         let args = SizeArgs {

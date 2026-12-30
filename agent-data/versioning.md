@@ -181,15 +181,20 @@ leaves the version's line unchanged, and `--same-version` commits it as it is.
 ## Agent-files version
 
 The agent-files set has a version of its own, apart from the artifact's, so which set an adopter
-carries is read from a listing rather than a diff, and an agent-files title has a token that is
+carries is read from one line rather than a diff, and an agent-files title has a token that is
 unique by construction ([The set's own titles](prose.md#the-sets-own-titles),
 [why](rationale.md#agent-files-version)).
 
-- **Record**: an empty file, `agent-data/agent-files-vX.Y.Z{-suffix}`, the version its name. `ls
-  agent-data` shows it without a read, a bump is a rename, and
-  `git log --diff-filter=A -- 'agent-data/agent-files-v*'` lists every version beside the commit
-  that introduced it.
-- **Spelling**: `vX.Y.Z` everywhere the agent-files version is written, the file name, an
+- **Record**: [agent-files.toml](agent-files.toml), two lines. `version` is the set's, and
+  `min-vc-version` the lowest `vc` that has the commands the set names.
+  - Every banner of `vc` prints the version, `vc agent-files version` prints it bare, and
+    `git log -p -- agent-data/agent-files.toml` is the history of the sets that a workspace has
+    used.
+  - A `vc` older than the minimum warns on every command and stops nothing. A cycle that makes the
+    set name a new command, or a new meaning of one, raises the minimum to its own version.
+  - Before `v0.3.5` the record was an empty file named for the version,
+    `agent-data/agent-files-vX.Y.Z`, and `vc` still reads one.
+- **Spelling**: `vX.Y.Z` everywhere the agent-files version is written, the file, an
   agent-files title, and vc-x1's output, so `agent-files v0.1.0` reads the same in all three. The
   `v` is the name-plus-version pair as cargo prints it (`bar v1.0.0`), and a tool's own banner stays
   bare (`vc 0.82.0`), so a `v` number is the set's and a bare one the artifact's.
@@ -197,7 +202,7 @@ unique by construction ([The set's own titles](prose.md#the-sets-own-titles),
   [Advancing X.Y.Z](#advancing-xyz-patch-by-default), and its rungs walk the
   [Suffix scheme](#suffix-scheme) beside the artifact's version, `-0`, `-1`, then bare at the
   close-out, so a set copied from a draft bookmark says on its face that it is unfinished. An
-  adoption copies the source's bare file and bumps nothing.
+  adoption copies the source's file, its version bare, and bumps nothing.
 - **An adoption is a copy and a check**: `vc agent-files copy <src> .` takes the set, and
   `vc agent-files diff <src> .` is the adoption's last act, exiting zero when the two copies
   are the same and printing the differences the acceptance agreed to when they are not.

@@ -52,9 +52,9 @@ the agent-files use for it.
 
 - Dev and release: the dev build is the quick debug one, for trying a change while it is made, and
   the release build is the optimized one installed as `vc`, by its own task after a Land.
-- Validation has three phases, a review's, a rung's, and the closing's, each a list of commands run
-  in its Cargo profiles: `dev` for the first two, and `dev` then `release` at the closing, so the
-  binary installed as `vc` has passed every test optimized.
+- Validation in full is run three times: in `@` before a diff is read, on the commit after it, and at
+  the closing, in `dev`, and at the closing in `release` too, so the binary installed as `vc` has
+  passed every test optimized. The smoke and the fast level are for a check while working.
 - Install builds nothing: it copies the binary the last validation of that profile kept, the file
   the tests ran, and refuses one no validation of the working copy's change kept.
 - The commands are the workspace's own `cargo xtask`, the `xtask/` package, which needs nothing
@@ -65,10 +65,10 @@ the agent-files use for it.
 | Task | What it does | When | Command |
 |---|---|---|---|
 | bump | sets the version in `Cargo.toml`, refreshes `Cargo.lock`, and removes the builds the old version left in `target/`, `X.Y.Z-N` for a cycle's Nth commit and the bare `X.Y.Z` for its last ([Suffix scheme](agent-data/versioning.md#suffix-scheme)) | first, at each commit of a cycle | `cargo xtask bump next`, or `bump X.Y.Z` |
-| format | formats the code, the one task of a rung's that rewrites files | before a diff is read, so validate changes nothing after | `cargo fmt` |
-| validate | runs xtask's full list, formatting the code, running the lints, and running every test, the fixture tests included, in `dev`, keeping the dev binary, `cargo xtask validate list` printing every level's commands | after each commit and each squash, before its test | `cargo xtask validate full` |
-| validate smoke | runs `tests/smoke.rs`, a check that the binary starts and answers in under a second, changing no file, in `dev`, keeping the dev binary | at the end of a run of edits, before the diff is ready for review | `cargo xtask validate smoke` |
-| validate fast | runs the smoke, then the binaries' unit tests, changing no file, in `dev`, keeping the dev binary | before a diff is read, a rung's or a fix's | `cargo xtask validate fast` |
+| format | formats the code, the one task of a rung's that rewrites files | while the work goes on, validate running it too | `cargo fmt` |
+| validate | runs xtask's full list, formatting the code, running the lints, and running every test, the fixture tests included, in `dev`, keeping the dev binary, `cargo xtask validate list` printing every level's commands | before a diff is read, a rung's or a fix's, and after each commit and each squash, before its test | `cargo xtask validate full` |
+| validate smoke | runs `tests/smoke.rs`, a check that the binary starts and answers in under a second, changing no file, in `dev`, keeping the dev binary | at the end of a run of edits | `cargo xtask validate smoke` |
+| validate fast | runs the smoke, then the binaries' unit tests, changing no file, in `dev`, keeping the dev binary | while the work goes on, to see that it still passes | `cargo xtask validate fast` |
 | validate closing | runs validate's list in `dev`, then again in `release`, keeping both binaries | at the closing, before its review | `cargo xtask validate full`, then `cargo xtask validate full --release` |
 | test | builds and runs the tests named | to run one test, or the tests matching a filter | `cargo test [<filter>]` |
 | clippy | runs the lints, a warning failing it | to see the lints alone | `cargo clippy --all-targets -- -D warnings` |
@@ -90,17 +90,17 @@ What an agent working here reads beyond the agent-files, read at acquaint after 
 ([Acquaint](AGENTS.md#acquaint)). It is the project's layer over the agent-files, committed, so
 every clone has it, and a workspace's `custom.md`, local and gitignored, overrides it.
 
-- Agent-files: vc-x1's are `v0.3.5-3`, a draft, whose commands are `vc`, by **feat: the command is
-  named vc** (2026-12-28), and which needs `vc` 0.87.25 or later, by **feat: a command is a noun and
-  its verbs** (2026-12-30). `v0.3.4` is the set proposed by
-  **chore(agent-files): propose v0.3.4**. It needs `vc-x1` 0.87.19 or later, and holds what changed
-  from **fix: what adopting v0.3.3 found** (2026-12-14) on. `v0.3.3` is the set proposed by **agent-files(proposal): v0.3.3** (2026-12-13),
-  a cycle's bookend suffixes in parentheses. `v0.3.2` was bumped by
-  **chore: retirements, help, and code spans** (2026-12-11), whose closing record lists what it
-  changes from `v0.3.1`: the dev build installed before a review, a code span kept on one line, and
-  `check markdown` named for `check anchors`.
-  `v0.3.1` is the set proposed by **agent-files(proposal): v0.3.1** (2026-12-09), its drafts
-  `v0.3.1-0` to `-34` adopted here as they were made, from 2026-11-03.
+- Agent-files: vc-x1's are `v0.3.5-4`, a draft, whose commands are `vc`, by **feat: the command is
+  named vc** (2026-12-28). The version, and the lowest `vc` it needs, are in
+  [agent-files.toml](agent-data/agent-files.toml), by **feat: small changes before the agent-files
+  proposal** (2026-12-30). `v0.3.4` is the set proposed by **chore(agent-files): propose v0.3.4**.
+  It needs `vc-x1` 0.87.19 or later, and holds what changed from **fix: what adopting v0.3.3 found**
+  (2026-12-14) on. `v0.3.3` is the set proposed by **agent-files(proposal): v0.3.3** (2026-12-13), a
+  cycle's bookend suffixes in parentheses. `v0.3.2` was bumped by **chore: retirements, help, and
+  code spans** (2026-12-11), whose closing record lists what it changes from `v0.3.1`: the dev build
+  installed before a review, a code span kept on one line, and `check markdown` named for
+  `check anchors`. `v0.3.1` is the set proposed by **agent-files(proposal): v0.3.1** (2026-12-09),
+  its drafts `v0.3.1-0` to `-34` adopted here as they were made, from 2026-11-03.
 - Messaging: the projects of the family message each other through
   `https://github.com/winksaville/vc-x1-messages`, whose
   [README.md](https://github.com/winksaville/vc-x1-messages/blob/main/README.md) governs, the
@@ -153,13 +153,13 @@ or `cargo xtask <subcommand> --help` for event more detailed help:
 
 ```bash
 cargo xtask validate smoke           # the quickest: tests/smoke.rs, in dev
-cargo xtask validate fast            # a review's: the smoke, then the unit tests, in dev
-cargo xtask validate full            # a rung's: fmt, clippy, and every test, in dev
+cargo xtask validate fast            # while working: the smoke, then the unit tests, in dev
+cargo xtask validate full            # a review's and a commit's: fmt, clippy, and every test, in dev
 cargo xtask validate full --release  # the closing's second: the same, in release
 cargo xtask validate list            # every level's commands as they will run
 cargo xtask install                  # the dev binary the latest validation built, as ~/.cargo/bin/vc-dev
 cargo xtask install --release        # the release binary, the same way, as ~/.cargo/bin/vc
-cargo xtask install --dirty          # the dev binary validated with edits in @, as it is, the same name
+cargo xtask install --yes            # the same, a build that it warns of too, without asking
 cargo xtask install --build          # the dev binary built now, untested, as ~/.cargo/bin/vc-dev
 cargo xtask run st -sb               # build the dev binary, then run `vc st -sb`
 ```
@@ -187,15 +187,14 @@ have the same completion capabilities as `cargo xtask`:
   release one. A validation runs in the profile its `--release` or `--profile` names, and a pass
   keeps the binary its tests ran.
 - Install builds nothing: it copies the binary the latest validation built, so what is installed is
-  what was tested, and refuses one that is not of `@-` with a clean `@`. The installed name is
+  what was tested, and it asks about one that is not of `@-` with a clean `@`. The installed name is
   the binary's for `release` and `<binary>-<profile>` for any other, so a cycle's dev build sits
   beside the landed `vc` and never replaces it, and the copy is renamed into place, so a running
   copy keeps the old code.
-- `install --dirty` installs a build validated with edits in `@`, as it is, its version ending
-  `.dirty`, when `@` still holds the same edits. It is for trying tested edits before they are
-  committed, and a cycle's rungs use the plain `install`. `vc` itself, the release's name in
-  `~/.cargo/bin`, never takes one: a dirty release build goes elsewhere by `--dir` or `--dst-name`,
-  and the refusal prints the copy to make by hand.
+- `install` warns of a kept build that is not of what is here now, one built with edits in `@` or of
+  another commit than `@-`, and asks whether to install it all the same. `--yes` answers. Nothing is
+  installed with no terminal to ask at and no `--yes`, and a kept file that is not there, or whose
+  bytes changed since the tests, is refused.
 - `install --build` builds and installs in one step, for when no validation built one, after a
   `cargo clean` say. The build is untested and the line printed says so, and a cycle's rungs use
   the plain `install`, so what a rung tests is what its validation passed.

@@ -193,7 +193,8 @@ fn cli_validate_bot_old_name_rejected() {
 }
 
 /// The banner and the report carry the workspace's agent-files set
-/// version, read from the name of `agent-data/agent-files-v*`, and
+/// version, read here from the name of an older set's
+/// `agent-data/agent-files-v*`, and
 /// `agent-files version` prints it bare. In a workspace without the
 /// file the banner stays plain and the subcommand says why.
 #[test]
@@ -253,7 +254,7 @@ fn cli_reports_the_agent_files_set_version() {
     );
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("agent-files none: no agent-data/agent-files-v* file"),
+        stderr.contains("agent-files none: no agent-data/agent-files.toml"),
         "expected the none reason, got: {stderr:?}"
     );
 }

@@ -701,9 +701,9 @@ install the jj it names, as above.
 
 Each dual-repo project carries its own copy of the agent-files, and a Rust one its own `xtask/`.
 [Update vc-x1](#updating) first, since a newer set may need a newer vc-x1, the lowest it works with
-defined in `AGENTS.md > Acquaint`, Tools step. Then run the steps below in each project, starting
-from a clean working copy. `vX.Y.Z` is the set's version, which
-`ls ~/src/vc-x1/agent-data/agent-files-v*` shows:
+being `min-vc-version` in `agent-data/agent-files.toml`. Then run the steps below in each project,
+starting from a clean working copy. `vX.Y.Z` is the set's version, the `version` that
+`cat ~/src/vc-x1/agent-data/agent-files.toml` shows:
 
 ```bash
 cd ~/src/myproject
@@ -765,9 +765,24 @@ and one whose manifest does not parse is an error. Each says which list it read.
 
 #### agent-files version
 
-`agent-files version` prints the set version, the name of the `agent-data/agent-files-vX.Y.Z`
-file with its prefix removed, bare, one per line when a bump left several, and fails outside a
-workspace or in one without the file.
+`agent-files version` prints the set version, the `version` in `agent-data/agent-files.toml`, bare,
+and fails outside a workspace or in one without the file. The file has two lines:
+
+```toml
+version = "v0.3.5"
+min-vc-version = "0.87.26"
+```
+
+`min-vc-version` is the lowest `vc` that the set needs. An older one warns on every command, and
+does what it was asked:
+
+```
+warn: the agent-files here, v0.3.5, need vc 0.87.26 or later, and this is vc 0.87.25: install vc 0.87.26 or later
+```
+
+A set from before `v0.3.5` has an empty file named for its version in its place,
+`agent-data/agent-files-vX.Y.Z`. It is read as before, one version per line when a bump left
+several, and needs no `vc`.
 
 #### agent-files diff
 
@@ -1115,14 +1130,19 @@ vc check
 
 # The agent-repo's config and descriptions too
 vc check -s b
+
+# The links to other sites too
+vc check --external
 ```
 
 | Flag | Description |
 |------|-------------|
 | `-s, --scope <SCOPE>` | Which side `config check` and `desc check` look at: `w`, `a`, or `b` [default: each one's own, `w`] |
+| `--external` | Have `markdown check` ask the other sites for the pages that the links lead to |
 
-No network is used. The links to other sites are [`markdown check --external`](#markdown-check)'s. The
-work's validation, its formatter, lints, and tests, is the project's own task ([Build and
+Without `--external` no network is used, so the answer is the same each time, and a page that moved
+fails nothing. What it asks, and what it keeps, is [`markdown check`](#markdown-check)'s. The work's
+validation, its formatter, lints, and tests, is the project's own task ([Build and
 install](CONTRIBUTING.md#build-and-install)).
 
 ### chid
@@ -2365,11 +2385,11 @@ vc repo rename ~/tmp/my-test --remote my-test.work
 `vc rung` runs a rung's acts, beside [`vc cycle`](#cycle)'s stages, each defined by its
 `--help`.
 
-A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit,
-so the build tested names it: a `cargo xtask` build's version carries `@-`'s commit id, which each
-squash rewrites, and `cargo xtask install` refuses a build made with edits in `@` unless `--dirty`
-asks for it. How a review iterates, each fix read as its diff before `rung squash` folds it in, is
-the agent-files' [per-rung flow](AGENTS.md#the-per-rung-flow).
+A rung's diff is read in the working copy, before `rung commit`, and its test is of the commit, so
+the build tested names it: a `cargo xtask` build's version carries `@-`'s commit id, which each
+squash rewrites, and `cargo xtask install` asks before it takes a build made with edits in `@`,
+`--yes` answering. How a review iterates, each fix read as its diff before `rung squash`
+folds it in, is the agent-files' [per-rung flow](AGENTS.md#the-per-rung-flow).
 
 #### rung next
 

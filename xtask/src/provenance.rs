@@ -5,9 +5,9 @@
 //! A commit id changes with every rewrite, a squash's among them, so
 //! each build of a review names the commit it was made from, and the
 //! commit approved is the one tested. A build from a dirty `@` names a
-//! commit that does not hold what was built, so `install` refuses it
-//! unless `--dirty` asks for it, and `@`'s own commit id, which jj
-//! changes with every edit, says which edits it was built with.
+//! commit that does not hold what was built, so `install` warns of it and
+//! asks, and `@`'s own commit id, which jj changes with every edit, says
+//! which edits it was built with.
 //!
 //! A workspace's `build.rs` may read them, to compile
 //! `<version>+<commit>` into a banner, say, `.dirty` after it for a

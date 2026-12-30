@@ -86,6 +86,7 @@ since its note is prose.
 | 2026-12-29 | fix: every ochid trailer is read and repaired | 9 | 2442 | the draft `v0.3.5-1`: `desc fix` for `fix-desc`, and the set needs 0.87.23, each reworded in place, so no line moves |
 | 2026-12-29 | chore(agent-files): the set carries no hooks | 9 | 2434 | the draft `v0.3.5-2`: Acquaint's Hooks step and the Hooks practice go, 8 lines in AGENTS.md; the why 8 lines less in `rationale.md`, out of the total |
 | 2026-12-30 | feat: a command is a noun and its verbs | 9 | 2449 | the draft `v0.3.5-3`: the commands' new names, and the set needs 0.87.25, reworded in place; when a command is a noun or a verb, 12 lines in code.md, and the form `todo check` checks, 3 in notes.md |
+| 2026-12-30 | feat: small changes before the agent-files proposal | 9 | 2457 | the draft `v0.3.5-4`: the set's version and the `vc` it needs in one file, 5 lines in versioning.md, and the full validation before a review, 3 in AGENTS.md; the why 14 lines in `rationale.md`, out of the total |
 
 Per file for three versions of the set, newest on the left, the window sliding at each new version
 so the earlier history is in the commits. A draft takes the column of the draft before it, so beside
@@ -95,16 +96,16 @@ landings before the set was versioned relative to the first version (`- v0.1.0` 
 its own row above. A cell in angle brackets, `<543>`, is a file the total leaves out, shown so a
 reader sees what it costs, and an empty cell is a file that was not in the set that landing.
 
-| File | v0.3.5-3 | v0.3.4 | v0.3.3 |
+| File | v0.3.5-4 | v0.3.4 | v0.3.3 |
 |---|---:|---:|---:|
-| AGENTS.md | 741 | 749 | 701 |
+| AGENTS.md | 744 | 749 | 701 |
 | agent-data/code.md | 166 | 151 | 107 |
 | agent-data/commit-model.md | 64 | 64 | 64 |
 | agent-data/cycle-model.md | 146 | 146 | 146 |
 | agent-data/jj.md | 399 | 399 | 368 |
 | agent-data/notes.md | 198 | 195 | 194 |
 | agent-data/prose.md | 484 | 484 | 415 |
-| agent-data/rationale.md | <1109> | <1113> | <1015> |
+| agent-data/rationale.md | <1123> | <1113> | <1015> |
 | agent-data/session-lock.md | 43 | 43 | 43 |
-| agent-data/versioning.md | 208 | 208 | 208 |
-| total | 2449 | 2439 | 2246 |
+| agent-data/versioning.md | 213 | 208 | 208 |
+| total | 2457 | 2439 | 2246 |

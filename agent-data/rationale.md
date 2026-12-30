@@ -358,10 +358,10 @@ broken link.
 running the validation is how that is verified. **The dev build is installed before the review**
 (wink, 2026-11-09) because a review that runs the previous rung's build tests code that is not the
 diff: installed only after the commit, the reviewer's `vc-x1-dev` was one rung behind, 0.85.21-1
-during the review of 0.85.21-2. The install after the commit stays, so the next rung runs a build
-of the commit rather than of a working copy. **No validation while a review iterates** because a
-formatter mutates files in ways that interact badly with the user's mid-review edits, so it runs
-once, on the settled state, after the last edit.
+during the review of 0.85.21-2. The install after the commit stays, so the next rung runs a build of
+the commit rather than of a working copy. **No validation while the user edits a review's files**
+because a formatter mutates files in ways that interact badly with their edits, so it runs on the
+settled state, after the last edit and before the next read.
 
 **A failure is read before validation runs again** (wink, 2026-10-15) because a pass on the second
 run says nothing of why the first failed, and a failure that comes and goes is a defect the retry
@@ -390,6 +390,12 @@ the test needs and the read does not, so the read comes first, of `@`, and the c
 validation, and the install follow its approval, before the test. The first read and a fix's are
 then one form. The formatter runs before the read because the full validate would otherwise rewrite
 files after it.
+
+**The full validation is before the read too** (wink, 2026-12-30) because `validate fast`, which was
+all that ran, has no lint and no command-line test, so a diff was read, approved, and committed, and
+only then did a lint fail, and its fix was one read more. It costs a minute a read. Lints added to
+`validate fast` were weighed, and find no failure of the other tests. The run after the commit
+stays, since the build that install takes must name the commit.
 
 **A fix is read as its diff before its squash** (wink, 2026-12-07) because a fix squashed at once
 leaves the review commit showing the whole rung, the fix buried in it, and what changed since the
@@ -1065,12 +1071,20 @@ exception is said.
 
 ### Agent-files version
 
-**An empty file named by the version** (wink, 2026-09-01) because a listing then shows the number
-without a read, a bump is a rename git records as one, and the pattern's add-history is the version
-log. A one-line file needs a read and a diff for the same answers. A version in AGENTS.md's H1, or
-a `## Version` section at its top, was rejected because a heading is an anchor and every bump
-would break the links to it. The file is `agent-files-vX.Y.Z` rather than `version-vX.Y.Z` so the
-name says what is versioned and does not stutter.
+**One file for the version and the `vc` it needs** (wink, 2026-12-21) because the lowest `vc` was a
+sentence in `AGENTS.md` that an agent compared by hand, at the start of a session alone, and that no
+tool could read. The version was the name of an empty file from 2026-09-01 on, so that a listing
+showed it without a read and a bump was a rename, and a name cannot hold a second number. The file
+costs a read, which the banner makes, and its one path is the log that the names were.
+
+**An older `vc` warns and is not refused** (wink + agent, 2026-12-30) because it does no harm with a
+newer set: clap refuses a command that it lacks. To refuse only the commands that write would take a
+list of them, and one that grows a write later stays on the wrong side of it unseen. A config that
+needs a later `vc` is refused, since misreading one can do harm.
+
+A version in AGENTS.md's H1, or a `## Version` section at its top, was rejected because a heading is
+an anchor and every bump would break the links to it. The file is `agent-files.toml` rather than
+`version.toml` so the name says what is versioned.
 
 **The `v` spelling** (wink, 2026-09-01) because a bare number after a title's colon could be
 anything, and the `v` says "version" in one character, the marker git tags made familiar. Cargo's
@@ -1078,11 +1092,11 @@ output set the rule that keeps it one spelling: bare for a program's own banner 
 `v` for a name paired with its version in a line (`Compiling bar v1.0.0`), and the agent-files
 version is always the pair.
 
-**The suffix walks in the file name and never in a title** because a rung's title is its ladder
-line, which carries no version
-([Steps are named, not numbered](prose.md#steps-are-named-not-numbered)), so a proposal cycle's
-rungs are told apart by the bookends while the file says at every commit whether the set is
-mid-cycle, which is what a copy taken from a draft bookmark needs to say on its face.
+**The suffix walks in the file and never in a title** because a rung's title is its ladder line,
+which carries no version ([Steps are named, not numbered](prose.md#steps-are-named-not-numbered)),
+so a proposal cycle's rungs are told apart by the bookends while the file says at every commit
+whether the set is mid-cycle, which is what a copy taken from a draft bookmark needs to say on its
+face.
 
 **Proposals bump and adoptions copy** because a proposal is the diff, and the bump is part of it,
 while an adoption takes a text that already has its number: the same title in two repos then reads
@@ -1098,12 +1112,12 @@ printing the differences, because acceptance may differ from the proposal
 **A version names the text as proposed** (wink, 2026-10-18) because a number that named what each
 adopter agreed to would name a different text in each repo once acceptance may differ from the
 proposal. So the number says what was offered, the adopter's diff says what it kept, and the
-version is read from a listing while the differences are read from the diff.
+version is read from the file while the differences are read from the diff.
 
 **Patch by default, with digit limits** (wink, 2026-09-07) because the earlier rule, patch for a
 correction and minor for a rule change, would have moved the minor at nearly every proposal: a set
 change is a rule change more often than not, and each is incompatible in the SemVer sense, since an
 adopter on the old text and one on the new behave differently until the re-sync. A digit that
 moves every time signals nothing, so the agent-files version counts rather than classifies, and the
-one-digit patch and two-digit minor are what keep a counter readable at a glance in a file name
+one-digit patch and two-digit minor are what keep a counter readable at a glance in a banner
 and a title.

@@ -19,4 +19,4 @@ What an agent working here reads beyond the agent-files, read at acquaint after 
 ([Acquaint](AGENTS.md#acquaint)). It is the project's layer over the agent-files, committed, so
 every clone has it, and a workspace's `custom.md`, local and gitignored, overrides it.
 
-- Agent-files: the version this project carries, named by `agent-data/agent-files-v*`.
+- Agent-files: the version this project carries, in `agent-data/agent-files.toml`.
