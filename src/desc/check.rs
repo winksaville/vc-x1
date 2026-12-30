@@ -11,11 +11,16 @@
 //! optional and says where. `-s p` is refused, since a plain repo
 //! has no other repo to check against.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use clap::Args;
+use jj_lib::backend::CommitId;
 use jj_lib::object_id::ObjectId;
-use jj_lib::repo::Repo;
+use jj_lib::repo::{ReadonlyRepo, Repo};
+use jj_lib::revset::RevsetResolutionError;
+use jj_lib::workspace::Workspace;
 
 use log::{debug, info};
 
@@ -23,10 +28,9 @@ use crate::bookmark::BOOKMARK_SCOPE_DEFAULT;
 use crate::common;
 use crate::context::Context;
 use crate::desc_helpers::{
-    DEFAULT_ID_LEN, OchidIssues, TitleMatch, Trailers, extract_bare_id, extract_ochids,
+    DEFAULT_ID_LEN, OchidForms, OchidIssues, TitleMatch, Trailers, extract_bare_id, extract_ochids,
     find_matching_commit, is_change_id_form, ochid_forms_for, repo_url_for, validate_ochid,
 };
-use crate::jj;
 use crate::options_flags::scope::{RepoScope, repo_scope_parser};
 use crate::subcommand::SubcommandRunner;
 
@@ -189,6 +193,66 @@ struct LinkFindings {
     notes: Vec<String>,
 }
 
+/// The other repo as a run checks against it, read once for every commit
+/// of a side. Nothing is snapshotted, so a check writes nothing to it.
+struct Other {
+    workspace: Workspace,
+    repo: Arc<ReadonlyRepo>,
+    /// The forms an `ochid:` naming it may take.
+    forms: OchidForms,
+    /// What an `orepo:` naming it says, `None` when it has no `origin`.
+    url: Option<String>,
+    /// The URLs it had before a rename, which the work config records.
+    formers: Vec<String>,
+    /// Its commits that are pushed, and its `@`, the pending partner,
+    /// both empty unless it is the agent-repo, the only side asked.
+    pushed: HashSet<CommitId>,
+    at: Option<CommitId>,
+}
+
+impl Other {
+    /// Read the repo at `path`, the agent-repo when `work_side`, the side
+    /// that is checked against it.
+    fn load(path: &Path, work_side: bool) -> Result<Self, Box<dyn std::error::Error>> {
+        let (workspace, repo) = common::load_repo(path)?;
+        let formers = match common::find_workspace_root_from(path) {
+            Some(root) => common::configured_formers(&root, work_side)?,
+            None => Vec::new(),
+        };
+        let (pushed, at) = match work_side {
+            true => (
+                common::resolve_revset(&workspace, &repo, "::remote_bookmarks()")?
+                    .into_iter()
+                    .collect(),
+                common::working_copy_id(&workspace, &repo),
+            ),
+            false => (HashSet::new(), None),
+        };
+        Ok(Self {
+            forms: ochid_forms_for(path)?,
+            url: repo_url_for(path)?,
+            formers,
+            pushed,
+            at,
+            workspace,
+            repo,
+        })
+    }
+
+    /// The one commit that `id` names, `None` when it names none, or
+    /// several, an ambiguous prefix or a divergent change.
+    fn one(&self, id: &str) -> Result<Option<CommitId>, Box<dyn std::error::Error>> {
+        match common::resolve_revset(&self.workspace, &self.repo, id) {
+            Ok(ids) => Ok(match ids.as_slice() {
+                [one] => Some(one.clone()),
+                _ => None,
+            }),
+            Err(e) if e.downcast_ref::<RevsetResolutionError>().is_some() => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+
 /// Check a commit's `orepo:` link, offline, from the other repo and what
 /// it knows of its remote. Having none is not wrong, an older or
 /// `--no-url-trailer` commit having none, and an older commit's `ocid:`
@@ -201,22 +265,19 @@ struct LinkFindings {
 /// - On a work commit, agent partners that are not pushed are one note,
 ///   naming the one or counting several.
 fn link_findings(
-    other: &Path,
+    other: &Other,
     desc: &str,
     work_side: bool,
 ) -> Result<LinkFindings, Box<dyn std::error::Error>> {
     let mut found = LinkFindings::default();
     let trailers = Trailers::of(desc);
     if let Some(orepo) = &trailers.orepo
-        && let Some(want) = repo_url_for(other)?
-        && *orepo != want
+        && let Some(want) = &other.url
+        && orepo != want
     {
         // A URL the other repo had before a rename is a former name,
         // recorded in the work config, and the link stands.
-        let former = match common::find_workspace_root_from(other) {
-            Some(root) => common::configured_formers(&root, work_side)?.contains(orepo),
-            None => false,
-        };
+        let former = other.formers.contains(orepo);
         if former {
             found
                 .notes
@@ -232,9 +293,9 @@ fn link_findings(
         for ochid in &trailers.ochids {
             let partner = extract_bare_id(ochid);
             if is_change_id_form(partner)
-                && let Some(full) = jj::one_chid(other, partner)?
-                && jj::chid_of(other, "@")? != full
-                && !jj::matches(other, &format!("{full} & ::remote_bookmarks()"))?
+                && let Some(commit) = other.one(partner)?
+                && other.at.as_ref() != Some(&commit)
+                && !other.pushed.contains(&commit)
                 && !unpushed.contains(&partner)
             {
                 unpushed.push(partner);
@@ -257,12 +318,12 @@ fn link_findings(
 /// 8 or 32 character change id naming exactly one commit in `other`, which
 /// is a note rather than an issue, the agent-repo's history never being
 /// rewritten to the 12.
-fn is_older_id(issues: &OchidIssues, other: &Path) -> Result<bool, Box<dyn std::error::Error>> {
+fn is_older_id(issues: &OchidIssues, other: &Other) -> Result<bool, Box<dyn std::error::Error>> {
     Ok(issues.wrong_prefix.is_none()
         && !issues.not_found
         && issues.wrong_length.is_some()
         && is_change_id_form(&issues.bare_id)
-        && jj::one_chid(other, &issues.bare_id)?.is_some())
+        && other.one(&issues.bare_id)?.is_some())
 }
 
 /// A commit's notes as the end of its line, `  [note: ...]`, and nothing
@@ -301,8 +362,8 @@ fn validate_side(
         },
     };
 
-    let (other_workspace, other_repo) = common::load_repo(&other_repo_path)?;
-    let other_forms = ochid_forms_for(&other_repo_path)?;
+    let work_side = !common::is_bot_dir(repo_path);
+    let other = Other::load(&other_repo_path, work_side)?;
 
     let ids = common::revset_ids(&workspace, &repo, &params.revision, params.limit)?;
     // An empty revset is an answer, not a fault: `main..@-` is empty in
@@ -369,12 +430,12 @@ fn validate_side(
             for value in &named {
                 let issues = validate_ochid(
                     value,
-                    &other_forms,
+                    &other.forms,
                     params.id_len,
-                    &other_workspace,
-                    &other_repo,
+                    &other.workspace,
+                    &other.repo,
                 );
-                if is_older_id(&issues, &other_repo_path)? {
+                if is_older_id(&issues, &other)? {
                     notes.push(format!(
                         "ochid: {value} is an older {}-character id, naming one commit",
                         issues.bare_id.len()
@@ -384,7 +445,7 @@ fn validate_side(
                 }
             }
             if !named.is_empty() {
-                let links = link_findings(&other_repo_path, desc, !common::is_bot_dir(repo_path))?;
+                let links = link_findings(&other, desc, work_side)?;
                 wrong.extend(links.wrong);
                 wrong.dedup();
                 notes.extend(links.notes);
@@ -399,7 +460,7 @@ fn validate_side(
                 CommitStatus::Ok(notes)
             }
         } else {
-            match find_matching_commit(&commit, &other_workspace, &other_repo)? {
+            match find_matching_commit(&commit, &other.workspace, &other.repo)? {
                 TitleMatch::NoTitle => CommitStatus::MissingNoTitle,
                 TitleMatch::One(id) => {
                     let short_id = &id[..id.len().min(params.id_len)];
@@ -535,11 +596,17 @@ mod tests {
         assert_eq!(params.repos[0].0, "agent");
     }
 
+    /// What [`link_findings`] finds in `desc`, the agent-repo read anew.
+    fn findings(fx: &Fixture, desc: &str, work_side: bool) -> LinkFindings {
+        let other = Other::load(&fx.bot, work_side).expect("loaded");
+        link_findings(&other, desc, work_side).expect("checked")
+    }
+
     /// Check the links of a work commit described with `trailers` below a
     /// title and return what is wrong with them.
     fn links(fx: &Fixture, trailers: &str) -> Vec<String> {
         let desc = format!("feat: x\n\n{trailers}\n");
-        link_findings(&fx.bot, &desc, true).expect("checked").wrong
+        findings(fx, &desc, true).wrong
     }
 
     /// `orepo:` is checked against the other repo's `origin`, and an older
@@ -581,7 +648,7 @@ mod tests {
         assert_eq!(links(&fx, &format!("orepo: {old}\nochid: {at}")).len(), 1);
         crate::repo::rename::append_config_list(&fx.work, "remote.agent-former", old)
             .expect("recorded");
-        let found = link_findings(&fx.bot, &desc, true).expect("checked");
+        let found = findings(&fx, &desc, true);
         assert_eq!(found.wrong, Vec::<String>::new());
         assert!(
             found.notes.iter().any(|n| n.contains("a former name")),
@@ -602,7 +669,7 @@ mod tests {
             .expect("url");
         let made = chid(&fx.bot, "@-");
         let desc = format!("feat: x\n\norepo: {agent}\nochid: {made}");
-        let found = link_findings(&fx.bot, &desc, true).expect("checked");
+        let found = findings(&fx, &desc, true);
         assert_eq!(found.wrong, Vec::<String>::new());
         assert_eq!(
             bracketed(&found.notes),
@@ -614,10 +681,10 @@ mod tests {
         fs::write(fx.bot.join("journal.jsonl"), "{}\n{}\n").expect("write");
         jj_ok(&fx.bot, &["commit", "-m", "more journal"]);
         let several = format!("{desc}\nochid: {}", chid(&fx.bot, "@-"));
-        let found = link_findings(&fx.bot, &several, true).expect("checked");
+        let found = findings(&fx, &several, true);
         assert_eq!(found.notes, ["2 agent commits are not pushed"]);
 
-        let agent_side = link_findings(&fx.bot, &desc, false).expect("checked");
+        let agent_side = findings(&fx, &desc, false);
         assert_eq!(agent_side.notes, Vec::<String>::new());
     }
 
@@ -809,5 +876,24 @@ mod tests {
             assert_eq!(repos.len(), 1);
             assert_eq!(repos[0].0, label);
         }
+    }
+
+    /// A check of the work side writes nothing to the agent-repo, though a
+    /// session's file there has changed since its last snapshot.
+    #[test]
+    fn a_check_writes_no_operation() {
+        let fx = Fixture::new("vdesc-no-write");
+        let ctx = Context::load().expect("load user config");
+        let mut a = parse(&["vc", "desc", "check", "-r", "@-"]).expect("parses");
+        a.repo = Some(fx.work.clone());
+        let params = DescCheckParams::try_from(&a).expect("params");
+        fs::write(fx.bot.join("journal.jsonl"), "{}\n").expect("write");
+        let ops = || {
+            let args = ["op", "log", "--no-graph", "-T", "id.short() ++ \"\\n\""];
+            jj_ok(&fx.bot, &[&args[..], &["--ignore-working-copy"]].concat())
+        };
+        let before = ops();
+        desc_check(&ctx, &params).expect("a fresh workspace's trailers are valid");
+        assert_eq!(ops(), before);
     }
 }

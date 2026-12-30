@@ -190,6 +190,29 @@ both, so `check` reports a bad link that `fix` in the same place never sees. Giv
   is.
 - It closes the backlog's **validate-desc / fix-desc: `--scope` flag**.
 
+##### fix: desc check loads the other repo once, and writes nothing
+
+`desc check -s w` is slow, 12.1 s for 200 commits where `-s a` took 0.3 s. For each commit it loads the
+agent-repo from disk three times, to learn whether the partner is pushed. One of the loads snapshots
+the agent's working copy, so a check can write an operation there. Load it once a run, and look each
+commit up in that.
+
+- For 200 commits `-s w` now takes 0.14 s, and the project's 1061 commits take 0.9 s. The output is
+  the same, line for line.
+- What a run needs of the other repo is one value, `Other`: the repo, its URLs, its pushed commits, and
+  its `@`. They are looked up in memory for each commit.
+- The agent's `@` is read as it was last snapshotted. Its change id is all that is asked, and a
+  snapshot does not change that.
+- `desc fix` was read for the same fault, and does not have it. It loads each repo once.
+- A test checks that a run adds no operation to the agent-repo. The build before this rung added one.
+- It was a `## Todo` entry, **fix: check desc -s w loads the agent-repo once, and writes nothing**.
+
+##### fix: desc check lists what is not ok, in the words of its lines
+
+The summary says `valid`, `issues`, and `missing` where the lines say `ok`, `err`, and `miss`, and in a
+long run the few lines that matter are lost among the many. Use the words of the lines, and list those
+that are not `ok` again at the end.
+
 ##### fix: every ochid trailer is read and repaired (closing)
 
 Closing out the cycle.
@@ -771,24 +794,6 @@ wink's go. Found in the cycle `fix: a snapshot failing is reported to the user a
 - The measure: the entry count under `~/.config/jj/repos` is unchanged by a full validation.
 - Until it lands, `jj config gc` removes the entries for repos that are gone, asking first
   ([Garbage collection](https://docs.jj-vcs.dev/latest/design/secure-config/#garbage-collection)).
-
-### fix: check desc -s w loads the agent-repo once, and writes nothing
-
-`check desc -s w -r '::@' -n 10` took 0.475 s where `-s a` took 0.045 s (wink, 2026-12-19), and
-the cause is read from the code, not profiled:
-
-- `link_findings` in `src/check/desc.rs` asks, for each work commit, whether its agent partner is
-  on a remote yet, the `note` line. It makes three calls, `jj::one_chid`, `jj::chid_of(other,
-  "@")`, and `jj::matches`, and each loads the agent-repo from disk again.
-- The middle one snapshots the agent working copy, the session's data, since `repo_for_read`
-  snapshots for any revset naming `@`. So ten commits are about thirty loads and ten snapshots,
-  where `-s a` makes two loads in all.
-- A snapshot records an operation when the session's file has changed, so a check writes to the
-  agent-repo. We think a check should write nothing.
-
-Solution: `validate_side` already loads the other repo once, so `@`'s change id and the commits on
-a remote are found once a run and each commit is looked up in them, with no snapshot. `fix-desc`
-is read for the same fault.
 
 ### chore: the work-repo's commits no bookmark reaches are kept or discarded
 
