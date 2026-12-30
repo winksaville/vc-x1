@@ -18,6 +18,8 @@
     - [agent-files diff](#agent-files-diff)
     - [agent-files copy](#agent-files-copy)
     - [agent-files size](#agent-files-size)
+  - [agent-repo](#agent-repo)
+    - [agent-repo check](#agent-repo-check)
   - [agent-session](#agent-session)
   - [bookmark](#bookmark)
     - [bookmark list](#bookmark-list)
@@ -26,9 +28,6 @@
     - [bookmark rename](#bookmark-rename)
     - [bookmark delete](#bookmark-delete)
   - [check](#check)
-    - [check agent](#check-agent)
-    - [check markdown](#check-markdown)
-    - [check todo](#check-todo)
   - [chid](#chid)
   - [clone](#clone)
   - [config](#config)
@@ -52,13 +51,14 @@
     - [desc check](#desc-check)
     - [desc fix](#desc-fix)
     - [desc show](#desc-show)
-  - [fix-todo](#fix-todo)
   - [init](#init)
     - [The config init writes](#the-config-init-writes)
     - [The file set](#the-file-set)
     - [A directory a Claude Code session was started in](#a-directory-a-claude-code-session-was-started-in)
   - [list](#list)
   - [lookup](#lookup)
+  - [markdown](#markdown)
+    - [markdown check](#markdown-check)
   - [merge](#merge)
   - [push](#push)
   - [repo](#repo)
@@ -74,10 +74,13 @@
     - [rung describe](#rung-describe)
   - [show](#show)
   - [squash](#squash)
-  - [squash-push](#squash-push)
+    - [squash --push](#squash---push)
   - [status](#status)
   - [symlink](#symlink)
+    - [symlink create](#symlink-create)
   - [sync](#sync)
+  - [todo](#todo)
+    - [todo check](#todo-check)
   - [trailers](#trailers)
     - [trailers update](#trailers-update)
   - [version](#version)
@@ -163,6 +166,8 @@ To use vc-x1:
   with.
 - [Rust](https://rustup.rs), by rustup, 1.97.1 or later, the version jj-lib 0.48 asks for, which
   brings `cargo`.
+- A C compiler, `cc`, `gcc` or `clang` for one, which builds the cryptography that
+  `markdown check --external` asks an `https` site with.
 - [jj](https://jj-vcs.github.io/jj/latest/install-and-setup/), at the version vc-x1's jj-lib is,
   `0.48.0` today: `cargo install --locked --bin jj jj-cli --version 0.48.0`. vc-x1 runs `jj -V`
   before every command and refuses to run without it or beside any other version
@@ -858,6 +863,33 @@ total                        682      688
 re-run with --no-dry-run to add column v0.2.6
 ```
 
+### agent-repo
+
+`vc agent-repo` acts on the workspace's agent repo.
+
+#### agent-repo check
+
+Check the agent repo is published: `main` matching `main@origin`, with its remote refs tracked. A
+mismatch means that a commit or a Land was made here and not pushed, or that `origin` moved.
+Read-only and cheap (two `jj` lookups, no build steps), and exits non-zero on any finding and fixes
+nothing. Resolve with `vc squash --push -s a`.
+
+```
+# Check the workspace's agent repo
+vc agent-repo check
+
+# An agent repo by its path
+vc agent-repo check -R path/to/.agent-session
+```
+
+| Flag | Description |
+|------|-------------|
+| `-R, --repo <PATH>` | Path to the agent repo [default: the one `repos.agent-dir` names] |
+
+`vc squash --push` reports the condition and proceeds, since publishing is its job. `vc push` no
+longer checks it: an agent repo that hasn't been squash --pushed yet isn't a broken state, and the
+next push publishes it anyway.
+
 ### agent-session
 
 Display a Claude Code session transcript (`.agent-session/<uuid>.jsonl`) as a readable conversation.
@@ -1059,118 +1091,39 @@ vc bookmark delete old -s p -R ../other --dry-run     # print, delete nothing
 
 ### check
 
-`vc check <agent|markdown|todo>`, each a read-only check of the workspace that exits non-zero on a
-finding: that the agent repo is published, a markdown file's own links, and a todo file's numbering.
-`vc check -h` lists them, and each has its own help. The config's check is [`config
-check`](#config-check), and the commit descriptions' is [`desc check`](#desc-check). The work's validation, its
-formatter, lints, and tests, is the project's own task ([Build and
-install](CONTRIBUTING.md#build-and-install)).
-
-#### check agent
-
-Check the agent repo is published: `main` matching `main@origin`, with its remote refs tracked. A
-mismatch means that a commit or a Land was made here and not pushed, or that `origin` moved.
-Read-only and cheap (two `jj` lookups, no build steps), and exits non-zero on any finding and fixes
-nothing. Resolve with `vc squash-push -s a`.
+Run every check of the workspace, read-only: [`todo check`](#todo-check),
+[`markdown check`](#markdown-check), [`config check`](#config-check), [`desc check`](#desc-check), and
+[`agent-repo check`](#agent-repo-check). Each runs as it does by itself, whatever another finds. It
+prints what they print, and then a line for each, and exits non-zero when any failed:
 
 ```
-# Check the workspace's agent repo
-vc check agent
+  ok       todo check
+  failed   markdown check
+  ok       config check
+  ok       desc check
+  ok       agent-repo check
+check: 1 failed, 4 ok, 0 skipped
+```
 
-# An agent repo by its path
-vc check agent -R path/to/.agent-session
+One that does not apply is skipped, and its line says why: `todo check` with no `TODO.md`, and the last
+two in a plain repo. `agent-repo check` fails while the agent-repo has a commit that is not pushed, as
+between a commit and its push.
+
+```
+# Every check, from anywhere in the workspace
+vc check
+
+# The agent-repo's config and descriptions too
+vc check -s b
 ```
 
 | Flag | Description |
 |------|-------------|
-| `-R, --repo <PATH>` | Path to the agent repo [default: the one `repos.agent-dir` names] |
+| `-s, --scope <SCOPE>` | Which side `config check` and `desc check` look at: `w`, `a`, or `b` [default: each one's own, `w`] |
 
-`vc squash-push` reports the condition and proceeds, since publishing is its job. `vc push` no
-longer checks it: an agent repo that hasn't been squash-pushed yet isn't a broken state, and the
-next push publishes it anyway.
-
-#### check markdown
-
-Check that a markdown record renders and links as written, so a dead anchor or a broken code span
-is found by a command rather than by a reader. It was `check anchors` until 0.87.1. Four checks,
-all within one file:
-
-- every `](#slug)` link and `[N]: #slug` definition resolves to a heading in the same file
-- every `[[N]]` citation has an `[N]:` definition, and every definition is cited, counting the
-  `[text][N]` reference-link form a ladder rung uses for its own subsection
-- no two headings slug to the same anchor, which markdown resolves silently, so every link to it
-  reaches the first heading
-- no code span is cut off by a line that starts a block, a heading or an HTML block such as
-  `<dir`, which renders the span's backtick as text and the rest as something else
-
-Code spans pair as CommonMark pairs them, across a paragraph's lines, so a link or a citation in a
-span is code and one after a wrapped span is seen. Cross-file targets (`](other.md#slug)`) are
-counted but not resolved, since resolving one means slugging another file. Read-only, it prints
-each issue, then a summary that opens with their count, and exits non-zero when there is any.
-
-Beside the checks two style counts, never a failure: a link whose text began on an earlier line, a
-`](` or `][` with no `[` of its own before it, which a search for the link's text misses, and a
-code span whose backticks are on two lines, which a search for its text misses too. The rule they
-count is [Line widths](./agent-data/prose.md#line-widths)', a style to strive for, so the summary
-says how many and `-v` names each.
-
-With no path it checks the work-repo's tracked `.md`, so an ignored file is out, less what the
-workspace's `.vc-config.md` skips, a list of paths, a trailing `/` a directory, where a record
-nothing may fix, frozen history, is named:
-
-```toml
-[check.markdown]
-skip = ["notes/chores/", "notes/done.md"]
-```
-
-Absent, nothing is skipped. A path named on the command line is checked whatever the skip says, a
-directory walked for its `.md`.
-
-```
-# The work-repo's tracked markdown, less the skip
-vc check markdown
-
-# Files and directories, which is also how the frozen history is
-# checked, since the skip does not apply to a path named
-vc check markdown TODO.md notes/chores
-
-# -v adds per-file counts and each link and code span that spans
-# a line, -vv a line per site (every link with how it resolved,
-# every heading with the slug it produced)
-vc -vv check markdown TODO.md
-```
-
-The summary counts links rather than files, so a pass says how much it covered and the cross-file
-tally names what it did not:
-
-```
-check markdown: 0 issue(s) found, 60 files, 335 link(s) checked, 368 cross-file skipped, 866 heading(s), 54 link(s) and 192 code span(s) span a line
-```
-
-A failing target names the nearest heading in the file when one is close enough to be worth
-naming, so the fix usually does not need the file opened.
-
-The slug algorithm is the one [notes.md](./agent-data/notes.md#markdown-anchor-links) documents:
-lowercase, drop every character that is not alphanumeric, a hyphen, or an underscore, and map each
-remaining space to one hyphen. Adjacent spaces are not collapsed, so `a + b` becomes `a--b` while
-`a: b` becomes `a-b`.
-
-#### check todo
-
-Check that the `## Todo` and `## Bugs` sections of a todo file are numbered `1..N` in document
-order, with continuation-line indent matching each entry's number-prefix width. Read-only, and exits
-non-zero if any entry needs fixing.
-
-```
-# Check TODO.md (the default)
-vc check todo
-
-# Check a specific file
-vc check todo --file path/to/todo.md
-```
-
-Each flagged entry prints its corrected first line and a `[line: ...]` tag: the entry's line number
-and what is off (`was N`, `indent A -> B`). Use `fix-todo` to apply the fixes.
+No network is used. The links to other sites are [`markdown check --external`](#markdown-check)'s. The
+work's validation, its formatter, lints, and tests, is the project's own task ([Build and
+install](CONTRIBUTING.md#build-and-install)).
 
 ### chid
 
@@ -1397,14 +1350,14 @@ markdown, in the entries
 [the config init writes](#the-config-init-writes) has, and the user config in TOML. An entry:
 
 ````markdown
-## [squash-push]
+## [squash]
 
-yes: Default for squash-push: act without asking once the precheck found work
+yes: Default for squash --push: act without asking once the precheck found work
   - default: true
-  - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
+  - reference: [squash.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squashyes)
 
 ```toml
-[squash-push]
+[squash]
 yes = true
 ```
 ````
@@ -1741,27 +1694,6 @@ vc desc show -r @-                   # the last commit
 vc desc show -r '::@' -n 3           # the newest three
 ```
 
-### fix-todo
-
-Renumber a todo file's `## Todo` and `## Bugs` sections to `1..N` and normalize each entry's
-continuation-line indent. Dry-run by default, printing each changed entry's corrected line so the
-output is the result, and `--no-dry-run` writes the file in place.
-
-```
-# Dry-run: print the corrected lines
-vc fix-todo
-
-# Renumber the file in place
-vc fix-todo --no-dry-run
-
-# Operate on a specific file
-vc fix-todo --file path/to/todo.md
-```
-
-| Flag | Description |
-|------|-------------|
-| `--no-dry-run` | Write the renumbered file in place [default: dry-run] |
-
 ### init
 
 Create a new project, a dual workspace by default: a work repo with its agent repo nested inside
@@ -1868,14 +1800,14 @@ what [`config default -s work`](#config-default) prints, so it and a new work-re
 the keys `init` sets alone. An entry:
 
 ````markdown
-## [squash-push]
+## [squash]
 
-yes: Default for squash-push: act without asking once the precheck found work
+yes: Default for squash --push: act without asking once the precheck found work
   - default: true
-  - reference: [squash-push.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squash-pushyes)
+  - reference: [squash.yes](https://github.com/winksaville/vc-x1/blob/HEAD/vc-config.md#squashyes)
 
 ```toml
-[squash-push]
+[squash]
 yes = true
 ```
 ````
@@ -2053,6 +1985,102 @@ vc lookup ../proj/TODO.md:53              # a workspace elsewhere
 vc lookup TODO.md:11 -r main-             # the line as of a revision
 ```
 
+### markdown
+
+`vc markdown` acts on markdown files.
+
+#### markdown check
+
+Check that a markdown record renders and links as written, so a dead anchor or a broken code span
+is found by a command rather than by a reader. Five checks:
+
+- every `](#slug)` link and `[N]: #slug` definition resolves to a heading in the same file
+- every `[[N]]` citation has an `[N]:` definition, and every definition is cited, counting the
+  `[text][N]` reference-link form a ladder rung uses for its own subsection
+- no two headings slug to the same anchor, which markdown resolves silently, so every link to it
+  reaches the first heading
+- no code span is cut off by a line that starts a block, a heading or an HTML block such as
+  `<dir`, which renders the span's backtick as text and the rest as something else
+- every link that leads out of the file, `](other.md#slug)`, `](LICENSE)`, or `[label]: other.md`,
+  leads to a file that is there, and to a heading of it when it names one
+
+Code spans pair as CommonMark pairs them, across a paragraph's lines, so a link or a citation in a
+span is code and one after a wrapped span is seen. Read-only, it prints each issue, then a summary
+that opens with their count, and exits non-zero when there is any.
+
+A path is read as GitHub reads it, from the file that holds the link, or from the workspace root when
+it starts with `/`. No network is used without `--external`:
+
+- A URL of the repo's own files, its `origin` and `/blob/HEAD/`, is looked up in the tree.
+- A URL of another site is counted as external, and checked only with `--external`.
+- A path out of the workspace, a sibling project's, is checked when it is on this machine, and
+  counted when it is not.
+
+Beside the checks two style counts, never a failure: a link whose text began on an earlier line, a
+`](` or `][` with no `[` of its own before it, which a search for the link's text misses, and a
+code span whose backticks are on two lines, which a search for its text misses too. The rule they
+count is [Line widths](./agent-data/prose.md#line-widths)', a style to strive for, so the summary
+says how many and `-v` names each.
+
+With no path it checks the work-repo's tracked `.md`, so an ignored file is out, less what the
+workspace's `.vc-config.md` skips, a list of paths, a trailing `/` a directory, where a record
+nothing may fix, frozen history, is named:
+
+```toml
+[markdown.check]
+skip = ["notes/chores/", "notes/done.md"]
+```
+
+Absent, nothing is skipped. A path named on the command line is checked whatever the skip says, a
+directory walked for its `.md`.
+
+```
+# The work-repo's tracked markdown, less the skip
+vc markdown check
+
+# Files and directories, which is also how the frozen history is
+# checked, since the skip does not apply to a path named
+vc markdown check TODO.md notes/chores
+
+# The links to other sites too
+vc markdown check --external
+
+# -v adds per-file counts and each link and code span that spans
+# a line, -vv a line per site (every link with how it resolved,
+# every heading with the slug it produced)
+vc -vv markdown check TODO.md
+```
+
+The summary counts links rather than files, so a pass says how much it covered and how much it did
+not:
+
+```
+markdown check: 0 issue(s) found, 48 files, 940 link(s) checked, 51 external and 0 outside the workspace skipped, 980 heading(s), 60 link(s) and 182 code span(s) span a line
+```
+
+`--external` asks each site for the pages that the links lead to, several at a time, a page asked for
+once whatever number of links lead to it:
+
+- A page that its site says is not there, 404 or 410, is an issue. A private one looks the same.
+- A site that is down, slow, or refuses a program is reported, and fails nothing, since the file is not
+  at fault.
+- A page that was there is not asked for again for 7 days. The file `~/.cache/vc/links`, or `vc/links`
+  under `$XDG_CACHE_HOME`, keeps them, a line for each, and deleting it asks for all.
+- A URL's `#fragment` is not checked, and a URL that is only text, with no link around it, is not
+  looked at.
+
+| Flag | Description |
+|------|-------------|
+| `--external` | Ask the other sites for the pages that the links lead to [default: they are counted] |
+
+A failing target names the nearest heading in the file when one is close enough to be worth
+naming, so the fix usually does not need the file opened.
+
+The slug algorithm is the one [notes.md](./agent-data/notes.md#markdown-anchor-links) documents:
+lowercase, drop every character that is not alphanumeric, a hyphen, or an underscore, and map each
+remaining space to one hyphen. Adjacent spaces are not collapsed, so `a + b` becomes `a--b` while
+`a: b` becomes `a-b`.
+
 ### merge
 
 Add the sources named to one target commit's parents, after the ones it has, keeping the target's
@@ -2086,7 +2114,7 @@ the no-fast-forward shape a closing is, so it is neither refused nor reported.
 Send bookmarks to `origin` from the commits they are on. Push makes no commit and rewrites none, so
 what was in the repos when the push was asked for is what goes out, and neither repo need be clean:
 the agent `@` never is, since a session writes its last lines after the agent's last command, and
-they go into the next agent commit. A stage's `--push` and `squash-push` send through the same code
+they go into the next agent commit. A stage's `--push` and `squash --push` send through the same code
 once their own work is done. A cycle's bookmark takes its `<name>.opening` with it, and a cycle
 whose plan is not committed is refused.
 
@@ -2151,7 +2179,7 @@ Rerunning is safe: a bookmark already where `origin` has it is up to date and se
 | `--step` | Pause between the work-repo's push and the agent-repo's |
 | `-y, --yes` | Answer yes: to a bare push's question, to a move that is not forward, and to `--step` |
 
-[`squash-push`](#squash-push) is the one that folds the agent `@` into its last commit and pushes,
+[`squash --push`](#squash---push) is the one that folds the agent `@` into its last commit and pushes,
 the user's after a session.
 
 ### repo
@@ -2422,7 +2450,7 @@ A work `@-` with no trailer is not a pair's. `--title` with `--body` rewrites th
 keeps each trailer, the one sanctioned re-describe of a trailer-carrying commit, warned or refused
 as a fold is. `--dry-run` prints what it would fold and re-describe, and changes nothing.
 
-### squash-push
+#### squash --push
 
 Squash `@` into `@-` and push the bookmark there, capturing a repo's trailing working-copy writes
 and publishing them in one step. It moves no bookmark, so it never lands work. Folding into a
@@ -2432,7 +2460,7 @@ and the `--yes` flag answers, while a fold into an unpublished commit pushes as 
 The primary use case is folding the agent repo's session tail: session data keeps landing in `@`
 after the last commit (including the record of the push itself), and only the user, acting after the
 agent goes quiet, can capture all of it. After a session in which the agent landed locally, the
-agent repo's last commit is not yet published, so `vc squash-push -s a` folds the tail into it
+agent repo's last commit is not yet published, so `vc squash --push -s a` folds the tail into it
 and pushes a fast-forward, and both repos end clean. After a Land the agent already published, it
 asks, since the push would be forced, and on a no the tail rides the next agent commit, the next
 cycle's opening. Zero ceremony by design:
@@ -2443,9 +2471,9 @@ cycle the cycle's bookmark. With several there, `--bookmark` says which. With no
 nothing and names the ways on:
 
 ```
-error: squash-push: no bookmark is at '@-' in '/w/t1', and squash-push moves none, so nothing is changed
+error: squash --push: no bookmark is at '@-' in '/w/t1', and it moves none, so nothing is changed
   the nearest is 'main', 3 commits below
-  to push the work as a draft: `vc bookmark create <NAME> @-`, then squash-push again
+  to push the work as a draft: `vc bookmark create <NAME> @-`, then `vc squash --push` again
   to land a cycle: `vc cycle close <TARGET>`, then `vc cycle land <TARGET>`
 ```
 
@@ -2456,31 +2484,35 @@ deleted that was `main`, which it moved over commits that had never landed and t
 Every run begins by asking whether it has work, and ends by saying what it left. A run with nothing
 to do prints `<label>: clean` and exits 0 having touched nothing, so the command is safe to call
 when you are unsure, and every other run prints that line again after the push. With work found it
-acts without asking, which is what `squash-push.yes` defaults to, and `--ask` turns a confirmation
+acts without asking, which is what `squash.yes` defaults to, and `--ask` turns a confirmation
 prompt on. The details of each are in the behavior notes below.
 
 ```
 # The agent repo: squash @ -> @-, push main, from anywhere in the workspace
-vc squash-push -s a
+vc squash --push -s a
 
 # Both repos, work first: the fold-and-publish, which asks only before a forced push
-vc squash-push -s b
+vc squash --push -s b
 
 # A plain repo with no pair, the current directory's
-vc squash-push -s p
+vc squash --push -s p
 
 # Name the bookmark explicitly, with a custom squash pair, on the work repo
-vc squash-push -s w --bookmark feature --squash @,@--
+vc squash --push -s w --bookmark feature --into @--
 
-# Confirm before acting, overriding a configured squash-push.yes
-vc squash-push -s a --ask
+# Confirm before acting, overriding a configured squash.yes
+vc squash --push -s a --ask
 
 # Say what it found and what it would do, and change nothing
-vc squash-push -s a --dry-run
+vc squash --push -s a --dry-run
 
 # Amend a work-in-progress bookmark's published commit on purpose, a forced push
-vc squash-push -s w --bookmark feature --yes
+vc squash --push -s w --bookmark feature --yes
 ```
+
+Plain `squash` leaves the journal in `@` when the agent commit is published, since a fold would rewrite
+it, and `--push` asks and folds. `--title`, `--body`, and `--ignore-immutable` are plain `squash`'s and
+are refused with it, and the flags in the table are refused without it.
 
 `-s` and `-R` are optional, as for every write command: `-s` says which repos, `b` by default in a
 dual workspace and `p` elsewhere, `-R` says where, a path anywhere in the workspace for `w|a|b` or the plain repo itself for `p`, and the cwd
@@ -2490,15 +2522,15 @@ A run that folds into an unpublished commit, as after a local Land, pushes a fas
 
 ```
 .agent-session: dirty: @ has changes, bookmark not at origin
-squash-push: squashing @ -> @-...
-squash-push: push 'main' to origin from /home/me/proj/.agent-session
-squash-push: done
+squash --push: squashing @ -> @-...
+squash --push: push 'main' to origin from /home/me/proj/.agent-session
+squash --push: done
 .agent-session: clean
 ```
 
 ```
 # Nothing to do: no squash, no push, nothing touched
-vc squash-push -s a
+vc squash --push -s a
 .agent-session: clean
 ```
 
@@ -2507,9 +2539,9 @@ to do something says what it found first:
 
 ```
 vc: dirty: bookmark not at origin
-squash-push: @ is empty, skipping squash, still pushing
-squash-push: push 'topic' to origin from /home/me/proj
-squash-push: done
+squash --push: @ is empty, skipping squash, still pushing
+squash --push: push 'topic' to origin from /home/me/proj
+squash --push: done
 vc: clean
 ```
 
@@ -2519,9 +2551,10 @@ vc: clean
 | `-R, --repo <PATH>` | Where: a path in the workspace, or the plain repo [default: the cwd] |
 | `-s, --scope <SCOPE>` | `b\|both`, `w\|work`, `a\|agent`, or `p\|por` [default: `b` in either side of a dual workspace, `p` elsewhere] |
 | `--dry-run` | Say what it found and what it would do, and change nothing |
-| `--squash [<SOURCE,TARGET>]` | Squash pair [default: @,@-] |
+| `--from <REV>` | The commit that is squashed [default: @] |
+| `--into <REV>` | The commit it is squashed into, whose bookmark is pushed [default: @-] |
 | `-y, --yes` | Act without asking, once the precheck found work, and confirm a forced push |
-| `--ask` | Ask before acting, overriding a configured `squash-push.yes` |
+| `--ask` | Ask before acting, overriding a configured `squash.yes` |
 
 Behavior notes:
 
@@ -2534,7 +2567,7 @@ Behavior notes:
   looked up. That line is a report only: the agent repo's transcript grows while the push runs, so a
   correct push often reads `dirty: @ has changes` a moment later, and the exit code says whether the
   push completed, not what the after-check found.
-- With work found, it asks before acting when asking is on. `squash-push.yes` sets the default and
+- With work found, it asks before acting when asking is on. `squash.yes` sets the default and
   is `true`, so a bare run still acts without asking as it always has. `--ask` turns the prompt on
   for one run and `-y`/`--yes` turns it off, which is why `--ask` exists rather than a `--no-yes`: a
   boolean flag cannot turn a configured `true` back off. The key is read from the repo `-R` points
@@ -2544,20 +2577,20 @@ Behavior notes:
   reaches the prompt.
 - With an empty `@` but work still to do, it skips the squash and still pushes.
 - If the bookmark doesn't match `<bookmark>@origin` at start (an earlier publish was lost, see
-  [check agent](#check-agent)), it says so and proceeds: publishing is its job.
+  [agent-repo check](#agent-repo-check)), it says so and proceeds: publishing is its job.
 - It asks before a forced push, before changing that repo. With `-s b` the work repo is done first,
   so a question about the agent repo comes after the work repo's push. When the squash would fold
   into a target already in `::<bookmark>@origin`, or `<bookmark>@origin` is not an ancestor of the
-  target, the push would be forced, so it warns "squash-push: the push of '<bm>' is forced, since
+  target, the push would be forced, so it warns "squash --push: the push of '<bm>' is forced, since
   <why>" and asks "rewrite the published '<bm>@origin'? [y/N]". The `--yes` flag answers in advance,
-  a configured `squash-push.yes` never does, and without a tty and `--yes` it is an error that
+  a configured `squash.yes` never does, and without a tty and `--yes` it is an error that
   changes nothing. A bookmark with no remote yet is never asked about.
 - Preflight refuses bad states before rewriting anything: unresolvable squash revsets, an
   ochid-dropping squash (see [Testing the ochid-trailer guard](CONTRIBUTING.md#testing-the-ochid-trailer-guard)),
   conflicts, a missing or untracked bookmark or one that is not at the target, an undescribed push
   target.
 
-See [inline session push + squash-push
+See [inline session push + squash --push
 (0.69.0)](./notes/chores/chores-13.md#feat-inline-session-push--squash-push-0690) for design
 details.
 
@@ -2620,6 +2653,10 @@ status: dirty: work @ has changes
 
 ### symlink
 
+`vc symlink` acts on the symlink that leads Claude Code to the agent-repo.
+
+#### symlink create
+
 Create or verify the Claude Code project symlink. Claude Code stores session data in
 `~/.claude/projects/<encoded-path>/`. This command creates a symlink from that location to the
 workspace's agent-repo directory. The encoded path is the project's absolute path with every
@@ -2629,16 +2666,16 @@ directory alone. A target directory that is not there is made.
 
 ```
 # Create symlink for current project (default target: the directory repos.agent-dir names)
-vc symlink
+vc symlink create
 
 # Specify a different target
-vc symlink --target /path/to/session-dir
+vc symlink create --target /path/to/session-dir
 
 # Replace existing symlink without prompting
-vc symlink -y
+vc symlink create -y
 
 # List contents after creation
-vc symlink -l
+vc symlink create -l
 ```
 
 | Flag | Description |
@@ -2662,7 +2699,7 @@ repo back only where that would tangle local work. A fetch is not a look. jj's `
 
 - moves a tracked bookmark that is behind to the remote's
 - leaves one that diverged conflicted
-- when the remote rewrote a commit the clone has, as `squash-push` does from another clone,
+- when the remote rewrote a commit the clone has, as `squash --push` does from another clone,
   follows the rewrite and rebases `@` onto it, which can leave conflict markers in a file `@`
   had edited
 
@@ -2820,6 +2857,38 @@ workspace root and resolves both repos by absolute path.
 it's a strict ancestor of the incoming remote. Sync reports `behind` all the same, since it
 classifies from where the bookmark was before the fetch, and its own `bookmark set` then covers
 untracked bookmarks and edge configs where auto-advance is disabled.
+
+### todo
+
+`vc todo` acts on a todo file.
+
+#### todo check
+
+Check that a todo file has the form that [Todo format](agent-data/notes.md#todo-format) describes:
+
+- The sections are there, once each and in order: `## Continuation notes`, `## In Progress`,
+  `## Waiting`, `## Todo`, `## Ideas`, `## Bugs`, `## Closed`, and `# References`. `## Bugs` and
+  `# References` may be left out.
+- An entry of `## Todo` or `## Ideas` is a `###` heading with text under it. A numbered entry, `1.`,
+  is an issue.
+- An entry of `## Waiting`, a `###` heading or a bullet, says `Waits on`.
+
+```
+# Check TODO.md (the default)
+vc todo check
+
+# Check the files named
+vc todo check path/to/todo.md ../other/TODO.md
+```
+
+Read-only, it prints each issue with its line, then a summary with the entries it counted, and exits
+non-zero when there is an issue:
+
+```
+todo check: 0 issue(s) found, TODO.md, entries checked: 189 Todo, 6 Waiting, 6 Ideas
+```
+
+Two entries with one title are found by [`markdown check`](#markdown-check).
 
 ### trailers
 
@@ -3133,7 +3202,7 @@ Scopes: `w`=work, `a`=agent, `b`=both, `p`=por.
 
 | Command | Scopes | Why the subset |
 |---|---|---|
-| `sync`, `squash`, `squash-push`, `push`, `status`, `bookmark` | `w a b p` | |
+| `sync`, `squash`, `push`, `status`, `bookmark` | `w a b p` | |
 | `desc check`, `desc fix` | `w a b` | a plain repo has no other repo to check its descriptions against |
 | `rung commit` | `w a b p` | `a` is no rung |
 | `cycle` | `w b p` | not taken by `ladder` and `status`, `w` refused with `squash`, `land`, `ff`, and `push`, which could publish trailers naming agent commits left unpublished |
@@ -3347,7 +3416,7 @@ ochid: xwvlonzwkzpo
   carries no path. A change ID survives a rewrite, where a SHA does not, and it is what the tools
   resolve. An agent commit has one per work commit it covers.
 
-No trailer holds a SHA, so a rebase, a squash, or a squash-push leaves every link valid, and there is
+No trailer holds a SHA, so a rebase, a squash, or a squash --push leaves every link valid, and there is
 no placeholder and nothing for a push or a Land to set.
 
 The URL comes from the repo's `origin`, normalized to https with any user, password, port, and `.git`

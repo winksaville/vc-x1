@@ -1,9 +1,9 @@
-//! The `check markdown` subcommand: check that a markdown record
+//! The `markdown check` subcommand: check that a markdown record
 //! renders and links as written, so a dead anchor or a broken code
 //! span is found by a command rather than by a reader. It was `check
 //! anchors` until 0.87.1, when the code spans made it more than that.
 //!
-//! Four checks, all same-file:
+//! Five checks:
 //!
 //! - every `](#slug)` link and `[N]: #slug` definition resolves to
 //!   a heading in the same file
@@ -14,15 +14,12 @@
 //!   heading
 //! - no code span is cut off by a line that starts a block, which
 //!   renders its backtick as text
+//! - every link that leads out of the file leads somewhere, which is
+//!   [`super::links`]
 //!
 //! Beside them two style counts, never a finding: the links whose text
 //! began on an earlier line, and the code spans whose backticks are on
 //! two lines, which a search for the text misses.
-//!
-//! Cross-file targets (`](other.md#slug)`, `[N]: /notes/x.md#y`)
-//! are recognized and skipped: resolving one means slugging another
-//! file's headings, which is its own step (see the `## Todo` entry
-//! **Reference defs: go file-relative, with anchors**).
 //!
 //! Fenced code and code spans are excluded throughout. A `[[N]]` in
 //! a code span is a quoted identifier rather than a citation, and a
@@ -40,41 +37,48 @@ use log::{debug, info, trace, warn};
 use crate::context::Context;
 use crate::subcommand::SubcommandRunner;
 
-/// Clap-derived args for `check markdown`.
+/// Clap-derived args for `markdown check`.
 #[derive(Args, Debug)]
-pub struct CheckMarkdownArgs {
+pub struct MarkdownCheckArgs {
     /// Markdown files or directories to check, a directory's `.md`
     /// walked [default: the work-repo's tracked `.md`, less
-    /// `check.markdown.skip`]
+    /// `markdown.check.skip`]
     #[arg(value_name = "PATH")]
     pub paths: Vec<PathBuf>,
+
+    /// Ask the other sites for the pages that the links lead to, those
+    /// found in the last 7 days aside [default: they are counted]
+    #[arg(long)]
+    pub external: bool,
 }
 
-/// Inputs to the check markdown op, flat, owned, clap-free.
-pub struct CheckMarkdownParams {
+/// Inputs to the markdown check op, flat, owned, clap-free.
+pub struct MarkdownCheckParams {
     pub paths: Vec<PathBuf>,
+    pub external: bool,
 }
 
-impl From<&CheckMarkdownArgs> for CheckMarkdownParams {
+impl From<&MarkdownCheckArgs> for MarkdownCheckParams {
     /// Convert clap-derived args into the flat params (total).
-    fn from(a: &CheckMarkdownArgs) -> Self {
+    fn from(a: &MarkdownCheckArgs) -> Self {
         Self {
             paths: a.paths.clone(),
+            external: a.external,
         }
     }
 }
 
-impl SubcommandRunner for CheckMarkdownArgs {
-    type Params = CheckMarkdownParams;
+impl SubcommandRunner for MarkdownCheckArgs {
+    type Params = MarkdownCheckParams;
 
-    /// Delegate to the `From<&CheckMarkdownArgs>` impl (total).
+    /// Delegate to the `From<&MarkdownCheckArgs>` impl (total).
     fn to_params(&self) -> Result<Self::Params, String> {
-        Ok(CheckMarkdownParams::from(self))
+        Ok(MarkdownCheckParams::from(self))
     }
 
-    /// Run the `check_markdown` op.
+    /// Run the `markdown_check` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        check_markdown(ctx, params)
+        markdown_check(ctx, params)
     }
 }
 
@@ -322,7 +326,7 @@ fn blank_paragraph(lines: &[&str]) -> (Vec<String>, Vec<usize>, Vec<usize>) {
 /// opening `<dir`, so it is a finding. A span that wraps and is not
 /// cut renders, and its closing line, 1-based, is in the third result,
 /// a style count as a link that spans a line is.
-fn prose_lines(content: &str) -> (Vec<String>, Vec<Finding>, Vec<usize>) {
+pub(super) fn prose_lines(content: &str) -> (Vec<String>, Vec<Finding>, Vec<usize>) {
     let raw: Vec<&str> = content.lines().collect();
     let mut out = Vec::with_capacity(raw.len());
     let mut findings = Vec::new();
@@ -379,7 +383,7 @@ fn prose_lines(content: &str) -> (Vec<String>, Vec<Finding>, Vec<usize>) {
 /// A heading is found in the prose, `lines`, so one inside a fence is
 /// not, and slugged from the file's own text, `raw`, so a code span's
 /// text stays in its slug as GitHub keeps it, the backticks dropped.
-fn headings(lines: &[String], raw: &[&str]) -> Vec<(String, usize)> {
+pub(super) fn headings(lines: &[String], raw: &[&str]) -> Vec<(String, usize)> {
     let mut out = Vec::new();
     for (i, line) in lines.iter().enumerate() {
         let Some(rest) = line.strip_prefix('#') else {
@@ -401,14 +405,14 @@ struct Target {
     line: usize,
     /// The file the target names, `None` when it names this one.
     /// A named file's slug belongs to that file's headings, which
-    /// this check does not resolve.
+    /// [`super::links`] looks up.
     file: Option<String>,
 }
 
 /// Every anchor target naming another file, as `(file, slug, line)`.
 ///
-/// The check itself resolves none of these. A caller that knows the
-/// other file can: `config check` resolves a config's
+/// `markdown check` resolves these by [`super::links`], and this is for
+/// a caller that knows the other file: `config check` resolves a config's
 /// `vc-config.md#<anchor>` links against the schema, since build.rs
 /// derives those anchors from the key paths.
 pub fn cross_file_targets(content: &str) -> Vec<(String, String, usize)> {
@@ -420,10 +424,6 @@ pub fn cross_file_targets(content: &str) -> Vec<(String, String, usize)> {
 
 /// Every anchor target: `](...#slug)` inline links and
 /// `[N]: ...#slug` definitions, same-file and cross-file alike.
-///
-/// Cross-file ones are collected rather than dropped so the report
-/// can say how many links it did not resolve, which is exactly the
-/// coverage this check lacks until the cross-file half lands.
 fn anchor_targets(lines: &[String]) -> Vec<Target> {
     let mut out = Vec::new();
     for (i, line) in lines.iter().enumerate() {
@@ -491,7 +491,10 @@ fn edit_distance(a: &str, b: &str) -> usize {
 /// rename of one word. Nothing is suggested when the nearest is
 /// further than that, since a wrong suggestion costs more than
 /// none.
-fn nearest_slug<'a>(slug: &str, slugs: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+pub(super) fn nearest_slug<'a>(
+    slug: &str,
+    slugs: impl Iterator<Item = &'a str>,
+) -> Option<&'a str> {
     let limit = (slug.len() / 3).max(2);
     slugs
         .map(|s| (edit_distance(slug, s), s))
@@ -602,9 +605,6 @@ pub struct Counts {
     /// Same-file anchor targets resolved against those headings.
     pub anchors_checked: usize,
     pub anchors_failed: usize,
-    /// Targets naming another file, which this check does not
-    /// resolve. The coverage gap, reported rather than hidden.
-    pub anchors_cross_file: usize,
     pub refs_defined: usize,
     pub refs_cited: usize,
     /// Links whose text began on an earlier line, a style count that
@@ -672,11 +672,6 @@ pub fn analyze(content: &str) -> Report {
     for target in anchor_targets(&lines) {
         let Target { slug, line, file } = target;
         if file.is_some() {
-            counts.anchors_cross_file += 1;
-            sites.push(Site {
-                line,
-                detail: format!("'#{slug}' names another file, not resolved"),
-            });
             continue;
         }
         counts.anchors_checked += 1;
@@ -753,7 +748,7 @@ pub fn analyze(content: &str) -> Report {
 }
 
 /// The default set: the work-repo's tracked `.md` files, those the
-/// workspace's `check.markdown.skip` names left out, a path ending `/`
+/// workspace's `markdown.check.skip` names left out, a path ending `/`
 /// skipping a directory and everything under it.
 ///
 /// Tracked, so an ignored file, a fixture or a scratch file, and the
@@ -762,7 +757,7 @@ pub fn analyze(content: &str) -> Report {
 fn default_files(root: &Path) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
     let skip = match crate::config_md::load(root)? {
         Some(cfg) => {
-            crate::toml_simple::toml_get_list(&cfg.map, "check.markdown.skip")?.unwrap_or_default()
+            crate::toml_simple::toml_get_list(&cfg.map, "markdown.check.skip")?.unwrap_or_default()
         }
         None => Vec::new(),
     };
@@ -817,18 +812,18 @@ fn named_files(paths: &[PathBuf]) -> Vec<PathBuf> {
     out
 }
 
-/// Run the `check markdown` subcommand: check each file's own
+/// Run the `markdown check` subcommand: check each file's own
 /// links and code spans and report every finding, then a summary and
 /// the issues' count, failing when any was found.
 ///
 /// `ctx` is unused: the check reads plain files and neither the
 /// user config nor the `--log` path applies. It is present for the
 /// uniform subcommand-layer signature.
-pub fn check_markdown(
+pub fn markdown_check(
     _ctx: &Context,
-    params: &CheckMarkdownParams,
+    params: &MarkdownCheckParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    debug!("check markdown: enter");
+    debug!("markdown check: enter");
     let files = if params.paths.is_empty() {
         let root = crate::common::find_workspace_root()
             .ok_or("not inside a workspace: name the paths to check")?;
@@ -839,10 +834,12 @@ pub fn check_markdown(
 
     let mut total = Counts::default();
     let mut findings = 0usize;
+    let mut links = super::links::Resolver::default();
     for file in &files {
         let content = std::fs::read_to_string(file)
             .map_err(|e| format!("cannot read {}: {e}", file.display()))?;
-        let report = analyze(&content);
+        let mut report = analyze(&content);
+        links.check(file, &content, &mut report);
         for site in &report.sites {
             trace!("{}:{}: {}", file.display(), site.line, site.detail);
         }
@@ -863,13 +860,12 @@ pub fn check_markdown(
         }
         let c = &report.counts;
         debug!(
-            "{}: {} heading(s), {} link(s) checked, {} failed, {} cross-file, {} ref(s) defined, \
-             {} cited",
+            "{}: {} heading(s), {} link(s) in the file checked, {} failed, {} ref(s) defined, {} \
+             cited",
             file.display(),
             c.headings,
             c.anchors_checked,
             c.anchors_failed,
-            c.anchors_cross_file,
             c.refs_defined,
             c.refs_cited
         );
@@ -877,32 +873,80 @@ pub fn check_markdown(
         total.headings += c.headings;
         total.anchors_checked += c.anchors_checked;
         total.anchors_failed += c.anchors_failed;
-        total.anchors_cross_file += c.anchors_cross_file;
         total.refs_defined += c.refs_defined;
         total.refs_cited += c.refs_cited;
         total.links_spanning += c.links_spanning;
         total.spans_wrapping += c.spans_wrapping;
     }
 
+    let other_sites = match params.external {
+        false => format!("{} external", links.tally.external),
+        true => {
+            let (issues, said) = check_external(&links.urls);
+            findings += issues;
+            said
+        }
+    };
+
     let n = files.len();
     let word = if n == 1 { "file" } else { "files" };
     // The link count is the summary's point: it separates a pass
     // that checked something from one that had nothing to check.
-    let checked = total.anchors_checked + total.refs_cited;
+    let tally = &links.tally;
+    let checked = total.anchors_checked + total.refs_cited + tally.checked;
     // The spanning counts are style, reported and never failed on.
     // The issues lead, so the line says first whether the run passed.
     info!(
-        "check markdown: {findings} issue(s) found, {n} {word}, {checked} link(s) checked, {} \
-         cross-file skipped, {} heading(s), {} link(s) and {} code span(s) span a line",
-        total.anchors_cross_file, total.headings, total.links_spanning, total.spans_wrapping
+        "markdown check: {findings} issue(s) found, {n} {word}, {checked} link(s) checked, \
+         {other_sites} and {} outside the workspace skipped, {} heading(s), {} link(s) and {} code \
+         span(s) span a line",
+        tally.outside, total.headings, total.links_spanning, total.spans_wrapping
     );
     if findings == 0 {
-        debug!("check markdown: exit");
+        debug!("markdown check: exit");
         Ok(())
     } else {
-        debug!("check markdown: exit with findings");
+        debug!("markdown check: exit with findings");
         Err(crate::subcommand::Reported.into())
     }
+}
+
+/// Ask for the pages of `urls`, print each link whose page is gone or is
+/// not answered for, and return how many are gone, with what the summary
+/// says of them all.
+fn check_external(urls: &[(String, PathBuf, usize)]) -> (usize, String) {
+    use super::external::{Answer, Asker, ask_all, cache_path, page};
+    let pages = urls
+        .iter()
+        .filter_map(|(url, ..)| page(url).map(String::from));
+    let asker = Asker::new();
+    let answers = ask_all(&pages.collect(), cache_path().as_deref(), |page| {
+        asker.ask(page)
+    });
+    let (mut gone, mut unknown, mut skipped) = (0, 0, 0);
+    for (url, file, line) in urls {
+        let answer = page(url).and_then(|page| answers.by_page.get(page));
+        let at = format!("{}:{line}: '{url}'", file.display());
+        match answer {
+            Some(Answer::There) => {}
+            Some(Answer::Gone(status)) => {
+                gone += 1;
+                warn!("{at} is not there, its site answers {status}, or is private");
+            }
+            Some(Answer::Unknown(why)) => {
+                unknown += 1;
+                info!("{at} {why}, so it is not known");
+            }
+            None => skipped += 1,
+        }
+    }
+    let said = format!(
+        "{} external page(s) checked, {} by the cache, {unknown} link(s) not answered for, {skipped} \
+         external",
+        answers.by_page.len(),
+        answers.cached
+    );
+    (gone, said)
 }
 
 #[cfg(test)]
@@ -988,7 +1032,7 @@ mod tests {
     /// `.git` aside, and a named file is taken as given.
     #[test]
     fn a_named_directory_is_walked_for_its_markdown() {
-        let dir = crate::test_tmp_root::resolve_tmp_root().join("vc_x1_check_markdown_walk");
+        let dir = crate::test_tmp_root::resolve_tmp_root().join("vc_x1_markdown_check_walk");
         let _ = std::fs::remove_dir_all(&dir);
         for f in ["b.md", "a.md", "c.txt", "sub/d.md", ".jj/e.md", ".git/f.md"] {
             let p = dir.join(f);
@@ -1077,16 +1121,6 @@ mod tests {
         assert_eq!(findings(md), vec![]);
     }
 
-    /// Counted rather than dropped, so the summary can say how much
-    /// of the file it did not resolve.
-    #[test]
-    fn cross_file_targets_are_counted() {
-        let md = "# One\n\nSee [it](notes/other.md#whatever) and [[1]].\n\n[1]: other.md#thing\n";
-        let c = analyze(md).counts;
-        assert_eq!(c.anchors_cross_file, 2);
-        assert_eq!(c.anchors_checked, 0);
-    }
-
     /// The counts are what separate a pass that checked something
     /// from one that had nothing to check.
     #[test]
@@ -1166,8 +1200,8 @@ mod tests {
         assert!(f[0].message.contains("duplicate heading anchor"), "{f:?}");
     }
 
-    /// A cross-file target is recognized and left alone: resolving
-    /// it means slugging another file, which this check does not do.
+    /// A cross-file target is left alone here, since resolving it reads
+    /// another file, which [`super::super::links`] does.
     #[test]
     fn cross_file_targets_are_skipped() {
         let md = "# One\n\nSee [it](notes/other.md#whatever) and [[1]].\n\n[1]: other.md#thing\n";

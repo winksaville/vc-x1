@@ -331,19 +331,19 @@ used-by = "xtask copy, xtask diff"
 example = "../vc-x1"
 ```
 
-## check.markdown.skip
+## markdown.check.skip
 
-The paths `vc check markdown` leaves out of its default set, the work-repo's tracked `.md`
+The paths `vc markdown check` leaves out of its default set, the work-repo's tracked `.md`
 files, each relative to the workspace root, a trailing `/` naming a directory and everything under
 it: a record nothing may edit, frozen history, whose finding no commit could fix. A path named on
 the command line is checked whatever this says. Absent, nothing is skipped.
 
 ```toml
-[check.markdown.skip]
+[markdown.check.skip]
 homes = ["workspace-code"]
 kind = "str-list"
-doc = "Paths check markdown leaves out of its default set, a trailing / a directory"
-used-by = "check markdown"
+doc = "Paths markdown check leaves out of its default set, a trailing / a directory"
+used-by = "markdown check"
 example = ["notes/chores/", "notes/done.md"]
 ```
 
@@ -450,7 +450,7 @@ homes = ["user", "workspace-code", "workspace-agent"]
 kind = "str"
 doc = "The lowest vc that reads this file, an older one refusing it: written by init and config merge, not raised by hand"
 used-by = "every command that reads the config"
-example = "0.87.22"
+example = "0.87.25"
 ```
 
 ## config.defaults
@@ -471,20 +471,20 @@ used-by = "init, config default, merge, and show --defaults"
 default = "active"
 ```
 
-## squash-push.yes
+## squash.yes
 
-Whether `vc squash-push` acts without asking once its precheck has found work. True is today's
+Whether `vc squash --push` acts without asking once its precheck has found work. True is today's
 behavior and the default, so the prompt is opt-in: `--ask` turns it on for one run and `--yes`
 turns it off, since a boolean flag cannot turn a configured `true` back off. Owned by both sides,
 read from the repo the command is pointed at, so each side may answer differently. With the prompt
 on, a non-tty run is an error rather than a hang.
 
 ```toml
-[squash-push.yes]
+[squash.yes]
 homes = ["workspace-code", "workspace-agent"]
 kind = "bool"
-doc = "Default for squash-push: act without asking once the precheck found work"
-used-by = "squash-push --yes / --ask"
+doc = "Default for squash --push: act without asking once the precheck found work"
+used-by = "squash --push --yes / --ask"
 default = true
 ```
 
@@ -596,6 +596,10 @@ example = ".fixtures"
 What changed in the config's keys, newest first, by the vc-x1 version that changed it. A key or
 table that `vc config check` reports as unknown may be listed here, with what to use instead.
 
+- 0.87.25
+  - Renamed `squash-push.yes` to `squash.yes`, in both repos' configs, and `check.markdown.skip` to
+    `markdown.check.skip`, in the work-repo's. The values stay the same. The old names are still read,
+    with a warning.
 - 0.87.22
   - Moved the user config from `~/.config/vc-x1/config.toml` to `~/.config/vc/config.toml`. The old
     file is still read when it is the only one, with a warning that names the command that copies it.

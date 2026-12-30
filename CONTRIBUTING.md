@@ -19,7 +19,7 @@ neither file. `## Tasks` and `## Agents` are named by the agent-files and keep t
   - [Preserving fixtures for debugging](#preserving-fixtures-for-debugging)
   - [Debugging: seeing debug! output from a test](#debugging-seeing-debug-output-from-a-test)
   - [A test workspace](#a-test-workspace)
-  - [Testing push + squash-push](#testing-push--squash-push)
+  - [Testing push and squash --push](#testing-push-and-squash---push)
   - [Testing the ochid-trailer guard](#testing-the-ochid-trailer-guard)
 - [Support](#support)
   - [gen-exmpl-1-3.sh](#gen-exmpl-1-3sh)
@@ -90,9 +90,9 @@ What an agent working here reads beyond the agent-files, read at acquaint after 
 ([Acquaint](AGENTS.md#acquaint)). It is the project's layer over the agent-files, committed, so
 every clone has it, and a workspace's `custom.md`, local and gitignored, overrides it.
 
-- Agent-files: vc-x1's are `v0.3.5-2`, a draft, whose commands are `vc`, by **feat: the command is
-  named vc** (2026-12-28), and which needs `vc` 0.87.23 or later, by **feat: desc is a noun with show,
-  check, and fix** (2026-12-29). `v0.3.4` is the set proposed by
+- Agent-files: vc-x1's are `v0.3.5-3`, a draft, whose commands are `vc`, by **feat: the command is
+  named vc** (2026-12-28), and which needs `vc` 0.87.25 or later, by **feat: a command is a noun and
+  its verbs** (2026-12-30). `v0.3.4` is the set proposed by
   **chore(agent-files): propose v0.3.4**. It needs `vc-x1` 0.87.19 or later, and holds what changed
   from **fix: what adopting v0.3.3 found** (2026-12-14) on. `v0.3.3` is the set proposed by **agent-files(proposal): v0.3.3** (2026-12-13),
   a cycle's bookend suffixes in parentheses. `v0.3.2` was bumped by
@@ -532,14 +532,14 @@ the committed docs. A `TODO.md` entry that came from a test there cites the work
 `tv0` in the entries so far, and states its problem in full, so nothing depends on the workspace
 or on the notes kept beside it.
 
-### Testing push + squash-push
+### Testing push and squash --push
 
 Always test against a throwaway fixture, never the live workspace. Scaffold one with `vc init
 <PATH> --local-remotes <DIR>` or `vc init <TARGET> --repo local=<PARENT>` (no
 GitHub, no network), then run the complete flow end-to-end. Several test repos may share one DIR,
 and a second clone
 of one's remote stands in for another person. The
-work repo uses plain `jj git push`, and the bot repo uses `vc squash-push` to squash trailing
+work repo uses plain `jj git push`, and the bot repo uses `vc squash --push` to squash trailing
 writes and push in one shot.
 
 `--repo local=<PARENT>` lays out:
@@ -568,27 +568,27 @@ jj describe @ -R "$work" -m 'feat: add hello.txt'
 jj bookmark set main -r @ -R "$work"
 jj git push -R "$work"
 
-# 2. bot repo: trailing writes -> squash-push (fold into @-, push)
+# 2. bot repo: trailing writes -> squash --push (fold into @-, push)
 echo notes > "$bot/notes.md"
-vc squash-push -s a -R "$bot" --yes
+vc squash --push -s a -R "$bot" --yes
 
 # 3. cleanup when done (init also created a symlink under
 #    ~/.claude/projects/ pointing at the fixture, remove it too)
 rm -rf "$parent"
 ```
 
-**Why `jj git push` for the work repo but `squash-push` for `.claude`?** The work repo's workflow is
+**Why `jj git push` for the work repo but `squash --push` for `.claude`?** The work repo's workflow is
 a plain dev commit on `@-` that we push directly. The bot repo mirrors the bot's runtime pattern:
-session writes land in `@` (above the last committed commit), and squash-push folds those trailing
+session writes land in `@` (above the last committed commit), and squash --push folds those trailing
 writes into that commit just before pushing, so one atomic state goes upstream.
 
 The fixture's bot `main` is already pushed, so folding into it is a forced push and the example
 passes `--yes`. The run is synchronous, no background child, so what you see is the whole flow:
 ```
-$ vc squash-push -s a -R "$bot" --yes
-squash-push: squashing @ -> @-...
-squash-push: pushing 'main' to origin...
-squash-push: done
+$ vc squash --push -s a -R "$bot" --yes
+squash --push: squashing @ -> @-...
+squash --push: pushing 'main' to origin...
+squash --push: done
 ```
 
 Preflight failures (bookmark missing, non-tracking remote, squash revset unresolved, conflicts, push
@@ -597,15 +597,15 @@ anything is rewritten.
 
 ### Testing the ochid-trailer guard
 
-`squash-push` refuses to drop `ochid:` trailers: when the squash source's message carries trailers
+`squash --push` refuses to drop `ochid:` trailers: when the squash source's message carries trailers
 the destination's message lacks, `--use-destination-message` would silently discard them and leave
 the counterpart repo's cross-links dangling (the incident is recorded in [record finalize ochid-loss
 bug (0.65.1)](./notes/chores/chores-13.md#docs-record-finalize-ochid-loss-bug-0651)). The guard runs
 in preflight, before anything is rewritten.
 
-`squash-push` always pushes, and the fixture's `main` is already published, so example 2's push asks
+`squash --push` always pushes, and the fixture's `main` is already published, so example 2's push asks
 first in the current command, `--yes` answering, which the transcripts below predate. The examples run against a
-throwaway init fixture (same shape as [Testing push + squash-push](#testing-push--squash-push))
+throwaway init fixture (same shape as [Testing push and squash --push](#testing-push-and-squash---push))
 using its bot repo:
 
 ```bash
@@ -614,17 +614,17 @@ vc init "$parent/work" --repo local="$parent"
 bot="$parent/work/.claude"
 
 # example 1, refusal: journal described on @ WITH an ochid
-# trailer; squash-push exits 1 naming the trailer
+# trailer; squash --push exits 1 naming the trailer
 echo b >> "$bot/notes.md"
 jj describe -R "$bot" -m 'new journal
 
 ochid: /abc123abc123'
-vc squash-push -s a -R "$bot"
+vc squash --push -s a -R "$bot"
 
 # example 2, normal case: clear the description; the squash
 # proceeds and the run pushes
 jj describe -R "$bot" -m ''
-vc squash-push -s a -R "$bot"
+vc squash --push -s a -R "$bot"
 
 # cleanup (also remove the fixture's ~/.claude/projects symlink)
 rm -rf "$parent"
@@ -635,7 +635,7 @@ Output captured from a real run, and these transcripts are regenerated with
 exit 1:
 
 ```
-$ vc squash-push -s a -R "$bot"
+$ vc squash --push -s a -R "$bot"
 error: refusing squash @ -> @-: the squash would drop ochid: trailers
 the destination's message lacks:
   /abc123abc123
@@ -646,10 +646,10 @@ the source's description, then retry
 Example 2 with the description cleared squashes and pushes, exit 0:
 
 ```
-$ vc squash-push -s a -R "$bot"
-squash-push: squashing @ -> @-...
-squash-push: pushing 'main' to origin...
-squash-push: done
+$ vc squash --push -s a -R "$bot"
+squash --push: squashing @ -> @-...
+squash --push: pushing 'main' to origin...
+squash --push: done
 ```
 
 ## Support

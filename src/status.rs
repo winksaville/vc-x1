@@ -16,7 +16,7 @@
 //! - `repo_verdict(repo, bookmark)` / `RepoVerdict`: one repo's
 //!   verdict, the working-copy status with the named bookmark's
 //!   publish state composed in. `status` asks about the working copy
-//!   alone and `squash-push` asks about both.
+//!   alone and `squash --push` asks about both.
 
 use std::path::{Path, PathBuf};
 
@@ -148,7 +148,7 @@ fn dirt(st: &jj::WcStatus) -> Option<&'static str> {
 /// The two halves are separate questions and a caller may want
 /// either, so both are carried rather than reduced to a boolean
 /// here. `status` asks about the working copy alone, while
-/// `squash-push` needs both, since a repo whose `@` is at rest but
+/// `squash --push` needs both, since a repo whose `@` is at rest but
 /// whose bookmark is unpublished is exactly what that command
 /// exists to publish.
 #[derive(Debug)]

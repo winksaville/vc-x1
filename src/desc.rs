@@ -226,9 +226,12 @@ mod tests {
     /// before 0.87.23, are gone, clap's own error answering.
     #[test]
     fn the_older_names_are_gone() {
-        for args in [&["check", "desc"][..], &["fix-desc"]] {
+        for (args, kind) in [
+            (&["check", "desc"][..], ErrorKind::UnknownArgument),
+            (&["fix-desc"], ErrorKind::InvalidSubcommand),
+        ] {
             let e = Cli::try_parse_from([&["vc"], args].concat()).unwrap_err();
-            assert_eq!(e.kind(), ErrorKind::InvalidSubcommand, "{e}");
+            assert_eq!(e.kind(), kind, "{e}");
         }
         assert!(Cli::try_parse_from(["vc", "desc", "-r", "@-"]).is_err());
     }

@@ -90,10 +90,19 @@ Tests (`#[cfg(test)]`) are exempt, since panicking on setup failure is the corre
 
 ## vc-x1's command shape
 
-How vc-x1's own commands read in their help, kept by the tests over the command tree in
-`src/main.rs`. Started by **chore: retirements, help, and code spans**, the rest of the shape, a
-command as a noun and its verbs, is the Todo **A command is a noun and its verbs**'s to add.
+How vc-x1's own commands are named and read in their help, the help's part kept by the tests over
+the command tree in `src/main.rs`.
 
+- A command is a noun and its verbs, `todo check`, `desc fix`, `symlink create`. A bare noun is
+  refused, clap listing its verbs.
+  - One on the workspace as a whole, or on its commits, is a plain verb: `check`, `clone`, `init`,
+    `sync`, `push`, `list`, `show`, `merge`, `squash`, and `lookup`. Most are names that `git` and
+    `jj` users know.
+  - One that only prints the thing it names is the noun alone: `status`, `version`, `chid`, and
+    `agent-session`.
+  - No name joins two words by a hyphen, except where the noun itself has one, as `agent-repo` does.
+    A verb that does more takes a flag, `squash --push`.
+  - A new check of a noun is its `check`, and a line in `src/check.rs`, so `vc check` runs it.
 - The help lists each command's subcommands and options alphabetically, `help`, `-h`, and `-V`
   last, set once over the whole tree, so a new option takes its place with nothing to declare.
 - A `--scope`'s help names the scopes the command takes, each long and short, `w|work`, and clap's
@@ -103,6 +112,9 @@ command as a noun and its verbs, is the Todo **A command is a noun and its verbs
   no `...` for it.
 - A retired spelling goes outright, a typed one getting clap's own error, the task commands' kept
   refusals aside until the members adopt.
+- An optional value is a flag, `-r REVSET` for one. The files that a `check` reads are the
+  exception, a positional that takes several and has a default: `markdown check [PATH]...`,
+  `todo check [PATH]...`, and `config check [PATH]...`.
 - A value the command cannot run without is a positional, even when a config key or the workspace
   can supply it. clap sees an `Option` when a fallback exists, so it is easy to make it a `--flag`,
   but the user still has to give it whenever the fallback is missing. A fallback is added only when

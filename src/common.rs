@@ -547,7 +547,7 @@ fn resolve<'a>(
 ///
 /// Returns `Err` with the exact `jj bookmark track ...` remediation command if
 /// any non-tracking remote ref is found. Used as a preflight by repo-modifying
-/// commands (sync, push, squash-push) and as a post-condition assertion by setup
+/// commands (sync, push, squash --push) and as a post-condition assertion by setup
 /// commands (init, clone, test-fixture).
 pub fn verify_tracking(repo: &Path, bookmark: &str) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(remote) = crate::jj::non_tracking_remote_of(repo, bookmark)? {
@@ -608,7 +608,7 @@ pub fn confirm_forced_push(
             Ok(())
         }
         ForcedPush::Refuse => Err(format!(
-            "{refused}, so nothing is changed: `{VC} push` and `{VC} squash-push` ask, \
+            "{refused}, so nothing is changed: `{VC} push` and `{VC} squash --push` ask, \
              and their --yes rewrites it"
         )
         .into()),
@@ -675,9 +675,9 @@ pub fn bookmark_publish_state(
 /// Verify the bot repo's `bookmark` is published at origin.
 ///
 /// Error-raising wrapper over [`bookmark_publish_state`], used by
-/// `check agent` and push preflight. Fixes nothing (decided
+/// `agent-repo check` and push preflight. Fixes nothing (decided
 /// 2026-07-15: no automatic fixing): the error names the
-/// `vc squash-push` resolution and the caller stops.
+/// `vc squash --push` resolution and the caller stops.
 pub fn verify_bot_published(
     bot_repo: &Path,
     bookmark: &str,
@@ -687,12 +687,12 @@ pub fn verify_bot_published(
         PublishState::InSync => Ok(()),
         PublishState::NeverPushed => Err(format!(
             "bot repo '{repo_str}': bookmark '{bookmark}' has never been pushed to origin, \
-             publish it with `{VC} squash-push -s a -R {repo_str}`"
+             publish it with `{VC} squash --push -s a -R {repo_str}`"
         )
         .into()),
         PublishState::Mismatch { local, remote } => Err(format!(
             "bot repo '{repo_str}': '{bookmark}' is at {} here and {} on origin, so it is not \
-             published: publish it with `{VC} squash-push -s a -R {repo_str}`, then retry",
+             published: publish it with `{VC} squash --push -s a -R {repo_str}`, then retry",
             &local[..local.len().min(12)],
             &remote[..remote.len().min(12)]
         )

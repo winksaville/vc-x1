@@ -4,7 +4,15 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) chore(agent-files): the set carries no hooks
+- 0 (done) [feat: a command is a noun and its verbs (opening)](TODO.md#feat-a-command-is-a-noun-and-its-verbs-opening)
+- 1 (done) [feat: todo, markdown, and agent-repo are nouns with a check](TODO.md#feat-todo-markdown-and-agent-repo-are-nouns-with-a-check)
+- 2 (done) [fix: todo check reads the heading form](TODO.md#fix-todo-check-reads-the-heading-form)
+- 3 (done) [feat: markdown check resolves links to other files](TODO.md#feat-markdown-check-resolves-links-to-other-files)
+- 4 (done) [feat: markdown check --external asks the other sites](TODO.md#feat-markdown-check---external-asks-the-other-sites)
+- 5 (done) [feat: check runs every check](TODO.md#feat-check-runs-every-check)
+- 6 (done) [feat: squash-push is squash --push](TODO.md#feat-squash-push-is-squash---push)
+- 7 (done) [docs: the agent-files name the new commands](TODO.md#docs-the-agent-files-name-the-new-commands)
+- 8 (done) [feat: a command is a noun and its verbs (closing)](TODO.md#feat-a-command-is-a-noun-and-its-verbs-closing)
 
 ## The TOC
 

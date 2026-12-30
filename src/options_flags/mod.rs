@@ -63,4 +63,3 @@ pub mod provision_bundle;
 pub mod push_retry;
 pub mod repo;
 pub mod scope;
-pub mod squash;

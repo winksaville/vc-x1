@@ -91,15 +91,13 @@ fn cli_version_gate_stops_every_subcommand() {
     run_err(
         fx.cmd()
             .env("PATH", &path)
-            .args(["check", "todo"])
-            .args(["--file", "TODO.md"]),
+            .args(["todo", "check", "TODO.md"]),
     );
     run_ok(
         fx.cmd()
             .env("PATH", &path)
             .arg("--allow-jj-mismatch")
-            .args(["check", "todo"])
-            .args(["--file", "TODO.md"]),
+            .args(["todo", "check", "TODO.md"]),
     );
 
     // The diagnostic still answers, saying why the gate refuses.

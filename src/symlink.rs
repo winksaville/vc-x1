@@ -1,4 +1,4 @@
-//! The `symlink` subcommand: manage the
+//! The `symlink` subcommand, a noun and its verb, `create`: make the
 //! `~/.claude/projects/<encoded-cwd>` symlink that points Claude
 //! Code's per-project session directory at this workspace's
 //! `.claude` repo.
@@ -8,8 +8,9 @@
 //! `vc init` / `clone` reuse for dual-scope runs.
 
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
-use clap::{Args, ValueHint};
+use clap::{Args, Subcommand, ValueHint};
 use log::{debug, info};
 
 use crate::context::Context;
@@ -229,7 +230,7 @@ impl SymLink {
 
 /// `~/.claude/projects/`: the standard Claude Code symlink
 /// directory. Shared default for `install` and the
-/// `vc symlink` subcommand.
+/// `vc symlink create` subcommand.
 pub(crate) fn default_symlink_dir() -> Result<PathBuf, Box<dyn std::error::Error>> {
     let home =
         std::env::var("HOME").map_err(|_| "HOME environment variable not set".to_string())?;
@@ -244,7 +245,7 @@ pub(crate) fn default_symlink_dir() -> Result<PathBuf, Box<dyn std::error::Error
 /// output.
 ///
 /// Shared by `vc clone --scope=work,bot` and `vc init
-/// --scope=work,bot`. The full `vc symlink` subcommand below
+/// --scope=work,bot`. The full `vc symlink create` subcommand below
 /// can't directly call `install`: it has different
 /// responsibilities (`--target` / `--symlink-dir` overrides,
 /// replace prompts, `--list`, and `sl.create(true)` vs `false`),
@@ -303,8 +304,31 @@ fn default_bot_target(project_dir: &Path) -> PathBuf {
 
 // -- Subcommand --
 
+/// Act on the Claude Code project symlink.
 #[derive(Args, Debug)]
 pub struct SymlinkArgs {
+    #[command(subcommand)]
+    pub command: SymlinkCommand,
+}
+
+/// The `symlink` subcommands.
+#[derive(Subcommand, Debug)]
+pub enum SymlinkCommand {
+    /// Create the Claude Code project symlink, or replace it
+    Create(SymlinkCreateArgs),
+}
+
+impl SymlinkArgs {
+    /// Run the `symlink` verb named.
+    pub fn dispatch(&self, ctx: &mut Context) -> ExitCode {
+        match &self.command {
+            SymlinkCommand::Create(args) => args.dispatch(ctx),
+        }
+    }
+}
+
+#[derive(Args, Debug)]
+pub struct SymlinkCreateArgs {
     /// Directory to link to [default: from repos.agent-dir, else .claude]
     #[arg(long, value_name = "PATH", value_hint = ValueHint::DirPath)]
     pub target: Option<String>,
@@ -331,17 +355,17 @@ pub struct SymlinkArgs {
 ///   afterward.
 /// - `yes`: `-y` / `--yes`, replace an existing symlink without
 ///   prompting.
-pub struct SymlinkParams {
+pub struct SymlinkCreateParams {
     pub target: Option<String>,
     pub symlink_dir: Option<PathBuf>,
     pub list: bool,
     pub yes: bool,
 }
 
-impl From<&SymlinkArgs> for SymlinkParams {
-    /// Convert clap-derived `SymlinkArgs` into the flat
-    /// `SymlinkParams` (total: every field copies straight over).
-    fn from(a: &SymlinkArgs) -> Self {
+impl From<&SymlinkCreateArgs> for SymlinkCreateParams {
+    /// Convert clap-derived `SymlinkCreateArgs` into the flat
+    /// `SymlinkCreateParams` (total: every field copies straight over).
+    fn from(a: &SymlinkCreateArgs) -> Self {
         Self {
             target: a.target.clone(),
             symlink_dir: a.symlink_dir.clone(),
@@ -351,30 +375,33 @@ impl From<&SymlinkArgs> for SymlinkParams {
     }
 }
 
-impl SubcommandRunner for SymlinkArgs {
-    type Params = SymlinkParams;
+impl SubcommandRunner for SymlinkCreateArgs {
+    type Params = SymlinkCreateParams;
 
-    /// Delegate to the existing `From<&SymlinkArgs>` impl above
+    /// Delegate to the existing `From<&SymlinkCreateArgs>` impl above
     /// (total: never fails).
     fn to_params(&self) -> Result<Self::Params, String> {
-        Ok(SymlinkParams::from(self))
+        Ok(SymlinkCreateParams::from(self))
     }
 
-    /// Run the existing `symlink` op.
+    /// Run the `symlink_create` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        symlink(ctx, params)
+        symlink_create(ctx, params)
     }
 }
 
-/// Run the `symlink` subcommand: create (or replace, with a
+/// Run the `symlink create` subcommand: create (or replace, with a
 /// prompt unless `--yes`) the `~/.claude/projects/<encoded-cwd>`
 /// symlink for the current directory.
 ///
 /// `ctx` is unused today (symlink reads neither user config nor
 /// the `--log` path). It's present for the uniform subcommand-layer
 /// signature.
-pub fn symlink(_ctx: &Context, params: &SymlinkParams) -> Result<(), Box<dyn std::error::Error>> {
-    debug!("symlink: enter");
+pub fn symlink_create(
+    _ctx: &Context,
+    params: &SymlinkCreateParams,
+) -> Result<(), Box<dyn std::error::Error>> {
+    debug!("symlink create: enter");
     let cwd = std::env::current_dir()?;
 
     let target = match &params.target {
@@ -433,13 +460,28 @@ pub fn symlink(_ctx: &Context, params: &SymlinkParams) -> Result<(), Box<dyn std
         }
     }
 
-    debug!("symlink: exit");
+    debug!("symlink create: exit");
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `symlink create` parses, and a bare `symlink`, which created one
+    /// before 0.87.25, is refused, clap listing its verb.
+    #[test]
+    fn symlink_is_a_noun_and_its_verb() {
+        use crate::Cli;
+        use clap::Parser;
+        use clap::error::ErrorKind;
+        assert!(Cli::try_parse_from(["vc", "symlink", "create", "-y"]).is_ok());
+        let bare = Cli::try_parse_from(["vc", "symlink"]).unwrap_err();
+        assert_eq!(
+            bare.kind(),
+            ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+        );
+    }
 
     #[test]
     fn encode_path_basic() {

@@ -393,7 +393,7 @@ which it does.
 - the entry shrank when it moved: its `repo.category.<cat>` and `account.*` bullets described keys
   that **The vc-config program: finish the surface, then shrink it** deletes
 - a conventions change, so its own small cycle per AGENTS.md's Changing the agent-files, sequenced
-  after **validate-anchors resolves a cross-file link** lands, so the ~145-edit sweep is
+  after **feat: markdown check resolves links to other files** (2026-12-30), so the ~145-edit sweep is
   machine-verified rather than hand-checked
 
 # References

@@ -1,6 +1,6 @@
 [package]
 name = "vc-x1"
-version = "0.87.24"
+version = "0.87.25"
 edition = "2024"
 default-run = "vc"
 
@@ -90,6 +90,10 @@ terminal_size = "0.4"
 # `.cargo/config.toml`, keeping their comments and layout, at the
 # version xtask's own `bump` already brings into the lock file.
 toml_edit = "0.25"
+# `markdown check --external`'s HTTPS client, blocking, with no async
+# runtime. Its `rustls` brings aws-lc-rs, C code built with the
+# platform's C compiler, since rustls deprecates `ring`.
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

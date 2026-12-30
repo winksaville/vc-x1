@@ -618,7 +618,7 @@ fn push_after(
         dry_run: dry,
         suggest_forced_push: None,
     };
-    let nearest = |repo: &Path| crate::squash_push::current_bookmark(repo, "@-");
+    let nearest = |repo: &Path| crate::squash::push::current_bookmark(repo, "@-");
     let work_bookmark = match bookmark {
         Some(b) => b.to_string(),
         None => nearest(repo)?,
@@ -698,7 +698,7 @@ fn commit_agent(
     info!("commit: push what was committed");
     let name = match bookmark {
         Some(name) => name,
-        None => crate::squash_push::current_bookmark(agent, "@-")?,
+        None => crate::squash::push::current_bookmark(agent, "@-")?,
     };
     crate::push::push_bookmarks(
         ctx,
@@ -748,7 +748,7 @@ fn plan_agent_bookmark(
         return Ok(Some(b.clone()));
     }
     Ok(Some(
-        crate::squash_push::current_bookmark(agent, "@")
+        crate::squash::push::current_bookmark(agent, "@")
             .map_err(|e| format!("commit: the agent-repo: {e} with -s a --bookmark <NAME>"))?,
     ))
 }
@@ -893,7 +893,7 @@ fn plan_bookmarks(
             Some(b.clone())
         }
         Advance::Line => Some(
-            crate::squash_push::current_bookmark(repo, "@")
+            crate::squash::push::current_bookmark(repo, "@")
                 .map_err(|e| format!("commit: {e} with --bookmark <NAME>"))?,
         ),
     };

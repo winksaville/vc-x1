@@ -89,7 +89,7 @@ never by the current directory ([.vc-config.md](agent-data/jj.md#vc-configmd),
    path relative to the workspace root or an absolute one, so it may sit anywhere. Written
    `<agent-dir>` wherever a command below needs it, and reached by Claude Code through a symlink
    at `~/.claude/projects/<mangled-project-path>`, which `vc init` creates for a dual
-   workspace and `vc symlink` creates on demand.
+   workspace and `vc symlink create` makes on demand.
 
 ## Rules
 
@@ -187,7 +187,7 @@ in this order ([why](agent-data/rationale.md#acquaint)):
 2. Tools: `vc -V` and `vc-dev -V`, both reported, and a dev build newer than the plain one
    is the one the session runs, strongly recommended and the user's to decline
    ([Dev artifact name](agent-data/versioning.md#dev-artifact-name)). This set needs `vc`
-   0.87.23 or later, `vc-x1` before 0.87.22, and an older one is reported for the user to update
+   0.87.25 or later, `vc-x1` before 0.87.22, and an older one is reported for the user to update
    ([why](agent-data/rationale.md#acquaint)).
 3. Repo check: look at each repo of the workspace for the four findings below, and report what is
    found before anything else. Nothing is opened, pushed, rebased, committed, or discarded until
@@ -474,7 +474,7 @@ published only by a push ([why](agent-data/rationale.md#committing-vs-pushing)).
 - `cycle plan commit`, `rung commit`, `cycle close`, and `cycle land` stay on this
   machine without `--push`. Each takes a scope, `-s`, `b` by default in a dual workspace, `p`
   in a plain repo, and the agent names it anyway: `b` the pair, `w` the work half, `p` a plain repo.
-- `--push` on any of them publishes, exactly like `vc push`, as does `squash-push`. On a commit
+- `--push` on any of them publishes, exactly like `vc push`, as does `squash --push`. On a commit
   it is a draft push, of the cycle's bookmark, the default, and with `--land` it is the publish, of
   the target. A draft push that would be forced, a pushed rung rewritten, is asked about, the
   stage's `--yes` answering, and a Land's is refused.
@@ -504,7 +504,7 @@ taking its own approval ([why](agent-data/rationale.md#a-cycle-is-pushed-by-defa
   `custom.md` a machine, recorded as any bend is ([Rules](#rules)). A local cycle's commits stay on
   this machine until its Land, a draft push then being asked for.
 - A pushed rung rewritten, by `vc squash` or `cycle close --squash`, makes the next draft push a
-  forced one, asked about and answered by the user, as the routine `squash-push -s a` after a
+  forced one, asked about and answered by the user, as the routine `squash --push -s a` after a
   session rewrites the agent's `main`.
 - Any mix of work and agent commits is valid, 1:1, N:1, 1:M, or N:M, and vc-x1 makes the links.
   `rung commit --help` says how each scope links, and `rung link` links commits made already.
@@ -557,7 +557,7 @@ bookmark moves are `cycle land`'s and `bookmark delete`'s.
   a bare `vc push` with `--yes`, which answers a list the user never saw. `push --dry-run` shows
   that list.
 - A push that would be forced, a published commit rewritten, is asked about by `push`,
-  `squash-push`, and a stage's draft push, and refused by a Land's, and the `--yes`
+  `squash --push`, and a stage's draft push, and refused by a Land's, and the `--yes`
   flag answers, so the agent passes it only for a forced push the user approved, a commit's
   approval not covering it.
 - Validation ran, and passed, after the last edit.
@@ -571,16 +571,16 @@ item's tail ([why](agent-data/rationale.md#at-rest)):
 1. The agent publishes: the Land's publish is complete when its command is issued. The agent says
    what is worth saying *before* it, responds with the one word "Published", and does nothing
    further until the user speaks. A draft push stops nothing, so "go" runs on to the next rung.
-2. Clean by squash-push: a Land is published by the agent only with the user's permission. A run of
-   delegated cycles follows each `cycle land --push` with the next cycle's opening, which carries
+2. Clean by `squash --push`: a Land is published by the agent only with the user's permission. A run
+   of delegated cycles follows each `cycle land --push` with the next cycle's opening, which carries
    the session's tail. A Land the agent made locally is published by the user after the session:
-   `vc squash-push -s b` pushes the work target first, the shared repo and so the push likely to
+   `vc squash --push -s b` pushes the work target first, the shared repo and so the push likely to
    be refused, then folds the tail into the Land's agent commit and pushes it, so the work `main`
    moves once, forward.
 
 "Clean" means the work `@` is empty. The agent's `@` is the session's data and no finding, as
 [Acquaint](#acquaint) says, since a session writes its last lines after the agent's last command:
-they go into the next agent commit, or the user's squash-push folds them after the session. A
+they go into the next agent commit, or the user's `squash --push` folds them after the session. A
 late work-repo tweak after a push is a remote rewrite and takes approval like any push
 ([vc rung commit and push][vpush]).
 

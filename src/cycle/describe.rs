@@ -650,7 +650,7 @@ fn renames(d: &Describe, old: &str, new: &str, ends: &record::Bookends) -> Vec<R
 
 /// Refuse a new title whose anchor another heading of the record has.
 fn refuse_clash(todo: &str, renames: &[Rename], label: &str) -> Result<(), String> {
-    let slug_of = crate::check::markdown::anchor_slug;
+    let slug_of = crate::markdown::check::anchor_slug;
     for n in renames {
         let slug = slug_of(&n.new);
         let clash = todo
@@ -681,7 +681,7 @@ fn plan_bookmark(
 ) -> Result<Option<(String, String)>, Box<dyn std::error::Error>> {
     let label = LABEL;
     let work = d.running.work.as_path();
-    let slug_of = crate::check::markdown::anchor_slug;
+    let slug_of = crate::markdown::check::anchor_slug;
     let to = match &d.rename_bookmark {
         Some(to) if !to.is_empty() => to.clone(),
         Some(_) => slug_of(new),

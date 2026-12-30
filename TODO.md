@@ -120,45 +120,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### A command is a noun and its verbs
-
-(wink, 2026-12-14, and the entry it replaces, which made `fix-desc` a command and a flag) Most
-groups are a noun and its verbs, `agent-files`, `bookmark`, `cycle`, `rung`, `repo`, `xtask`, and
-`trailers`, and `check` is a verb and its nouns, so what is done to one thing is spread over
-commands: `check todo` and `fix-todo`. `desc show`, `desc check`, and `desc fix` are done, by **feat:
-desc is a noun with show, check, and fix** (2026-12-29).
-
-- **Solution**, provisional: a command on the workspace as a whole is a plain verb, and any other
-  is a noun and its verbs:
-  - `todo check|fix`, from `check todo` and `fix-todo`
-  - `markdown check`, from `check markdown`
-  - `agent-repo check`, from `check agent`, which checks that the agent-repo is published
-- **Unchanged**: the plain verbs, `commit`, `push`, `sync`, `status`, `list`, `show`, `init`, and
-  `clone` among them, which `git` and `jj` users know, and `agent-files` and `agent-session`, whose
-  hyphen is the noun's own.
-- **Open**:
-  - Whether a bare `vc-x1 check` runs every check, since `check --help` is the one list of them
-    today.
-  - What `squash-push` becomes, its name two verbs.
-  - An optional value's form, `check todo` taking its file as `--file` and `check markdown` its
-    paths as positionals since **fix: check markdown reads the tracked files**.
-- An old name goes outright, a typed one getting clap's error, the rule since **chore:
-  retirements, help, and code spans**.
-- Every doc naming one changes with it, among them `agent-data/cycle-model.md`, `agent-data/jj.md`,
-  and `vc-config.md`, which still names `config --validate`, so the agent-files change too.
-- **code.md** (from **docs: code.md states vc-x1's command shape**, its docs written by
-  the cycles it cited): the cycle adds to `agent-data/code.md`'s **vc-x1's command shape**,
-  started by **chore: retirements, help, and code spans**: a command is a noun and its verbs, no
-  hyphenated name, and a required value is a positional when practical, from **feat: every
-  required argument is a positional**. A command that departs from it is named there with why, and
-  the section says when an optional value is a flag and when a positional.
-- **`config`** is done by **feat: breaking config changes**, as `config
-  current`, `default`, `merge`, `show`, and `check`, a bare `config` refused, their paths positionals.
-- **`--file` elsewhere** (wink, 2026-12-15): `check todo`, `fix-todo`, and `agent-files size` take a
-  file as `--file`, each a positional where practical when its command is renamed.
-- **When**: before `v0.3.5`, since the agent-files name these commands, and each project that adopts
-  them learns the names again.
-
 ### feat: the version of vc that a set needs is in a file
 
 Nothing enforces the lowest `vc` that a set of agent-files needs. It is a sentence in `AGENTS.md`
@@ -195,6 +156,29 @@ them. Make every command follow the rule in `agent-data/code.md > vc-x1's comman
 - **feat: a forced push is asked for by --force, and a protected bookmark refuses it** is a separate
   entry, later still.
 
+### docs: the README suggests Claude Code settings
+
+Another developer has to be able to install `vc`, take the agent-files, and work, with no change to
+`~/.claude`. That is so today, but nothing says it, and nothing says which settings help. Add a short
+section to the README, each part of it optional (wink + agent, 2026-12-29).
+
+- It says first that nothing is needed. Without settings Claude Code asks about each `vc` command, and
+  the user can answer that it need not ask again.
+- It suggests permission rules: `allow` for `Bash(vc *)`, and `ask` for a command that publishes. The
+  agent-files say that each push needs the user's approval, and only the agent's care enforces that. By
+  Claude Code's documents an `ask` rule prompts though an `allow` rule matches too.
+- Test the patterns first, on the 9950x, a machine without the 3900x's setup (wink). Its name on the
+  network is `9950x.local`. Leave `~/.claude/settings.json` there as it is until this is tested.
+  - To try: `Bash(vc push *)`, `Bash(vc cycle push *)`, and `Bash(vc * --push*)`.
+  - Does each prompt with `Bash(vc *)` allowed, in the default mode and in auto mode, and does a
+    `--dry-run` of the same command prompt too?
+  - `squash-push` publishes. `bookmark delete` and `cycle land` can. `sync` moves local bookmarks and
+    publishes nothing. Read each command's help for the full list.
+- The rest is each developer's own, and is named at most: a guard for the exit status, keeping the
+  machine awake, and `autoMode`. It suggests no guard before **The guard's trial is judged**.
+- A user of another agent has other settings. The section says that it is for Claude Code.
+- Open: whether wink takes the `ask` rules too. Each draft push would then prompt.
+
 ### chore(agent-files): propose v0.3.5
 
 The set after `v0.3.4` gives the command its name, `vc`, and no other project has it. Finish the set
@@ -205,12 +189,31 @@ as `v0.3.5` and propose it to the family.
   goes into **feat: repo update takes a project's set from a path or a URL**.
 - io-uring-x1 tries the draft first. It is clean, and its set, `v0.3.3`, is the nearest.
 - The 9950x is a part of the acceptance check (wink, 2026-12-29), since it is a machine without this
-  one's setup. Install `vc` there, make a throwaway workspace with the new set, and run one small cycle
-  to its Land. Its name on the network is `9950x.local`.
+  one's setup. Follow the README there as a new developer would, its suggested settings too: install
+  `vc`, make a throwaway workspace with the new set, and run one small cycle to its Land. Its name on
+  the network is `9950x.local`.
 - The drafts start at `v0.3.5-0`, by **feat: the command is named vc**.
+- Thread `m-20` went to `scripts` on 2026-12-29, about the hooks and the name `vc`. Until `scripts`
+  acts on it, `initialize.sh apps` is not to be run on the 3900x, since it would install over `vc`.
 - A member tries the set before it is proposed. The guides in the README are run against it first.
 - Each project that adopts it stops using `vc-x1`. When the last one has, the old binary and
   `~/.config/vc-x1` are deleted.
+
+### feat: symlink check and symlink remove
+
+(wink, 2026-12-30) `~/.claude/projects` gathers symlinks of projects that are gone, and nothing finds
+them. On the 3900x it held 107 entries: 50 symlinks that are right, 54 whose target is gone, 2 whose
+name is not that of the project they lead to, and 1 real directory.
+
+- `symlink check` looks at every entry and reports each state. A name that is not its project's is
+  one that Claude Code never looks under, `...-fc.x` for one, since it writes a `.` as `-`.
+- `symlink remove [NAME]...` removes the symlinks whose target is gone, or the ones named. It is a dry
+  run without `--no-dry-run`, as `desc fix` is.
+  - A real directory is never removed, since it holds transcripts.
+  - A target may be gone for a while only, on a disk that is not mounted. `symlink create` in the
+    project makes the symlink again.
+- `check` could later ask whether this workspace's own symlink is right, and that alone, since the
+  others are not the workspace's. We think a wrong one sends a session's transcript elsewhere.
 
 ### docs: one part of the agent-files is tried as a skill
 
@@ -765,8 +768,7 @@ misses on GitHub. It must work in Zed (wink, 2026-12-09).
   untested for `---` and for a `--` inside backticks.
 - `cycle plan start`, `rung describe`, and `cycle ladder` warn of, or refuse, a title or rung
   heading that holds `--`, naming the word.
-- `check markdown` skips every cross-file link, the ladder's 8 among them, so a ladder link that
-  misses is never found. It checks them.
+- `markdown check` finds a ladder link that misses on GitHub, by GitHub's anchor, since 2026-12-30.
 - `cycle ladder` and `rung describe` refuse a ladder line whose anchor was edited by hand, "a
   rung's grammar does not fit", and the way on is to put the line back. The refusal says so.
 - Decide whether titles avoiding `--` is enough, a rule in `agent-data/prose.md`, or the anchor's
@@ -2567,8 +2569,8 @@ land = [
   **close, land, and push compose with testing, to re-deliberate**, **feat: land takes @- and the
   work scope by default**, **feat: a push to a release bookmark seals the cycle**, and **fix:
   testing leaves a cycle able to continue**, and the one-command half of **The Land is one command,
-  agent-files v0.3.1-3**, and **A command is a noun and its verbs** names its
-  verbs, `close` for `commit --closing`.
+  agent-files v0.3.1-3**, and **feat: a command is a noun and its verbs** names
+  its verbs, `close` for `commit --closing`.
 
 ### commit works at every scope, and --local keeps it on the machine
 
@@ -2888,6 +2890,22 @@ Found testing in `~/tmp/t17`, where an entry was meant and its heading had to be
 - `--dry-run` names the entry found, and `cycle --open --todo <tab>` completes the headings, read
   from `TODO.md` by the dynamic completion `vc-x1` has.
 - `--open` with neither `--todo` nor `--title` stays an error, no entry taken by default.
+
+### perf: a read command loads each repo once
+
+(wink + agent, 2026-12-30) A command may load a repo from disk many times, since the helpers in
+`src/jj.rs`, `matches`, `chid_of`, and `one_chid` among them, take a path and load the repo at each
+call. `desc check -s w` did so three times a commit, and loading once took 200 commits from 12.1 s
+to 0.14 s (**fix: desc check loads the other repo once, and writes nothing**).
+
+- Profile first, `lookup` and `status -s b`, so the numbers pick the targets. On 2026-12-30
+  `status -s b` took 0.41 s, and `vc -V`, which loads nothing, 0.006 s. `lookup`'s time is in
+  **lookup takes seven seconds for one line**.
+- We think a loaded repo passed by reference, a session type that the helpers take in place of a
+  path, is most of the gain. A write makes a loaded repo stale, so it is for read-only commands first.
+- Explicit lifetimes and borrowed text (wink's question) come after that, and only where a profile
+  shows the copies. We think the large session files that `lookup` reads are the likely place, and
+  that argument structs and errors gain nothing.
 
 ### lookup takes seven seconds for one line
 
@@ -3884,12 +3902,12 @@ a `jj squash`, a `jj describe` with a trailer written by hand, and then the push
 - Approval: it rewrites a published commit, so it takes the approval any push takes and is
   refused on a bookmark that has landed.
 
-### check markdown has two known issues, and no validation runs it
+### check markdown has a known issue, and no validation runs it
 
 (wink + agent, 2026-10-13) `vc-x1 check markdown`, `check anchors` until 0.87.1, over the whole
-work-repo reports a duplicate anchor no link names, and it skips every cross-file link, so it is in
-no validation and a rung's broken link fails nothing. The issues are one entry, each a bullet. Two
-more, a heading's code span slugged without its text and a citation hidden after a wrapped code
+work-repo reports a duplicate anchor no link names, and it is in
+no validation, so a rung's broken link fails nothing. It resolves the links to other files since
+**feat: markdown check resolves links to other files** (2026-12-30). Two more, a heading's code span slugged without its text and a citation hidden after a wrapped code
 span, were fixed by **fix: check anchors pairs a wrapped code span** (2026-12-10).
 
 - **No validation runs it** (wink + agent, 2026-11-18, from **feat: the project's tasks move to
@@ -3910,43 +3928,6 @@ span, were fixed by **fix: check anchors pairs a wrapped code span** (2026-12-10
     block on 2026-10-11.
   - Weighed and left: making a block's item headings bold labels, which have no anchor, and
     which an editor's outline then no longer shows.
-- **validate-anchors resolves a cross-file link.** (iiac-perf, 2026-09-02, widened wink + agent,
-  2026-09-22) A cross-file markdown link is never checked. The command recognizes a
-  `](other.md#slug)` target and a `[N]: path#slug` definition, counts them, and skips them, so a
-  link to a file that is not there, or to a heading that file does not have, passes.
-  - `validate-config` resolves one target, a `vc-config.md#<anchor>` fragment, against the
-    schema, and nothing else does more.
-  - The concrete case: zc-ring-x1's `.vc-config.md` links `vc-config.md` and
-    `vc-config-test.md`, neither in that repo, and `validate-config` (0.82.0) on a copy reports
-    six problems with neither missing file among them.
-  - A fresh adopter sees the gap as the report's tally: uis-x1, 86 links checked and 132
-    cross-file skipped, so most of what its records link is unverified.
-  - The fix resolves the target instead of skipping it. The file half is a path relative to the
-    file holding the link, and the fragment half is a heading in that file, slugged by the rule
-    the same-file check already applies, so it needs no new machinery, only the other file's
-    headings.
-    - File: fail a target whose file does not exist, with the path as the linking file resolved
-      it.
-    - Fragment: fail a target whose file exists and has no heading slugging to the fragment,
-      naming the nearest heading as the same-file check does.
-    - Root-absolute paths, the `/notes/<file>.md` form most of this repo's `[N]:` definitions
-      still carry, resolve against the workspace root, the directory holding `.vc-config.md`,
-      which is how GitHub reads them. A target the check could not place is still counted as
-      skipped, and the summary says so.
-    - A target outside the workspace, `../vc-x1-messages/...` from a sibling, resolves when the
-      file is there and counts as skipped when it is not, since a sibling's presence is the
-      machine's, not the record's.
-    - Only `.md` targets are resolved. A URL, an `.rs` path, or a `.txt` stays skipped.
-    - `validate-config` keeps its schema lookup for `vc-config.md#<anchor>`, since the schema is
-      the authority on those anchors and the file may not be in the adopter's tree.
-    - The report's cross-file tally becomes two numbers, resolved and skipped, so a pass says
-      what it covered.
-  - It unblocks **Reference defs: go file-relative, with anchors** in the backlog rather than
-    waiting on it: the sweep to file-relative paths becomes a change the check verifies, and the
-    backlog entry loses its "after validate-anchors grows the cross-file check" sequencing.
-  - Reported by iiac-perf's message **2026-09-02T17:26:18.543Z Cross-file links go unchecked** in
-    `../vc-x1-messages`, which asks for a reply naming it and linking where this landed, so the
-    reply goes out once this entry's cycle is pushed.
 
 ### TODO.md is renamed zTODO.md
 
@@ -4708,7 +4689,10 @@ it one.
 Today push assumes 1:1 symmetric WC commits with shared title/body. The interop / adoption scenario
 breaks that: the work side is worked single-repo style (commit + `jj git push` / `git push`, no
 `vc-x1 push` in the loop), so no agent pairings exist. One agent commit then records every work
-commit not yet covered by a prior `ochid:`, via a multi-line `ochid:` per the design in [[50]].
+commit not yet covered by a prior `ochid:`, via a multi-line `ochid:` per the design in
+[forks-multi-user.md](notes/forks-multi-user.md).
+- Partly there (2026-12-30): `rung link` joins commits made outside `vc`, N:1 too, but it refuses a work
+  commit that is already published, which is the case here.
 - Out of scope: the trapezoid close-out, handled natively by the in-progress "feat: push merge
   close-out (trapezoid)" cycle, whose N-ochid stamping also covers a cycle held local and published
   all at once. This Todo is only the no-agent-pairings interop case, and the stamping step's
@@ -5207,64 +5191,255 @@ its own directory) are separate traversals over the same three values today, and
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### chore(agent-files): the set carries no hooks
+### feat: a command is a noun and its verbs
 
 #### Problem
 
-The agent-files carry three Claude Code hooks and their installer, and `vc` needs none of them.
-They are one person's machine setup, and they work fully on Linux alone. `~/scripts` installs them
-too, so they have two owners, and the two have different copies today.
+What is done to one thing is spread over commands. Most groups are a noun and its verbs, `cycle`,
+`rung`, `bookmark`, `desc`, and `config` among them, and three commands are not:
 
-- `bash-allow.sh` skips the prompt for `cargo`, `jj`, and `vc`. Claude Code's own permission rules
-  do that, and check each part of a chained command, which the hook does not.
-- `bash-guard.sh` denies a command that hides its exit status.
-- `inhibit-sleep.sh` keeps the machine awake while a session works.
-- `hooks.sh` checks, installs, and tests them, and each acquaint runs the check.
+- `check` is a verb and its nouns, so a todo file is checked by `check todo` and renumbered by
+  `fix-todo`.
+- `fix-todo` is a verb and a noun in one hyphenated name.
+- `squash-push` is two verbs in one, beside a `squash` that has no way to push.
+
+And no command runs every check. `check --help` lists three of them, and names the two that moved,
+`config check` and `desc check`.
 
 #### Solution
 
-Take the four files out of the set, with everything that names them. The rule against a masked exit
-status stays, as a rule alone.
+A command on the workspace as a whole, or on its commits, is a plain verb, and any other is a noun
+and its verbs. `vc check` runs every check, and two of them check what they had passed over.
 
-- `AGENTS.md` loses the acquaint step, the Hooks practice, and the guard's half of the Exit status
-  rule. `rationale.md` and the README lose what goes with them.
-- The guard's trial gets an entry in `## Waiting`, since this record goes at the next opening.
-- The set is the draft `v0.3.5-2`, and still needs `vc` 0.87.23.
+| Before | Now |
+|---|---|
+| `check todo` | `todo check` |
+| `fix-todo` | none, an entry having no number to fix |
+| `check markdown` | `markdown check` |
+| `check agent` | `agent-repo check` |
+| none | `check`, every check |
+| `squash-push` | `squash --push` |
+| `symlink` | `symlink create` |
+
+- `check` runs `todo check`, `markdown check`, `config check`, `desc check`, and `agent-repo check`,
+  each with its defaults. It runs them all, whatever one finds, ends with a line for each, and exits
+  non-zero when any found something. It takes `-s`, `w` by default, and gives it to the two checks
+  that have one, `config check` and `desc check`.
+- `squash --push` does what `squash-push` did. Its `--bookmark`, `--ask`, and `--yes` come
+  with it, each needing `--push`. `--squash SOURCE,TARGET` becomes `--from` and `--into`,
+  `jj squash`'s names.
+- The config keys follow the names: `squash-push.yes` becomes `squash.yes`, and
+  `check.markdown.skip` becomes `markdown.check.skip`. The old names are still read, with a warning.
+- `markdown check` resolves each link to another file and to a heading in it, and with `--external`
+  asks the other sites for their pages.
+- `todo check` checks the form a todo file has now, its sections and its `###` entries. Before, it
+  counted only numbered entries, a form retired on 2026-08-27, so it checked none.
+- An old command name goes outright, and typing one gets clap's error.
+- `agent-data/code.md` states the shape, and the set is the draft `v0.3.5-3`, which needs `vc`
+  0.87.25.
 
 #### Acceptance check
 
-- `git grep -nE 'hooks\.sh|bash-allow|bash-guard|inhibit-sleep'` over `AGENTS.md`,
-  `CONTRIBUTING.md`, `README.md`, `agent-data/`, `scripts/`, and `src/` prints nothing.
-- A workspace made by `vc init --from` this one has none of the four files, and `vc check markdown`
-  over it finds no issue.
-- `AGENTS.md > Acquaint` is numbered without a gap, and each link to one of its steps is right.
+- `vc markdown check`, `vc agent-repo check`, and `vc symlink create` do what the old names did, and
+  `check todo`, `check markdown`, `check agent`, `fix-todo`, `squash-push`, and a bare `symlink` are
+  each refused by clap.
+- `vc todo check` counts the entries of this `TODO.md`, and fails on one with a section missing or
+  out of order, an entry with no text, a numbered entry, or a `## Waiting` entry with no "Waits
+  on:".
+- `vc markdown check` finds a link to a file that is not there, and one to a heading that its file
+  does not have, and makes no network request. With `--external` it finds a URL that is gone.
+- `vc check` on this workspace runs the five checks and exits zero. With a broken link put in a
+  tracked `.md` it still runs all five, names `markdown check`, and exits non-zero.
+- In a throwaway workspace `vc squash --push -s a --yes` folds the session's tail into a published
+  agent commit and pushes it, and a config that sets `squash-push.yes` is read, with a warning.
+- `git grep -nE 'check (todo|markdown|agent)|fix-todo|squash-push'` over `AGENTS.md`,
+  `CONTRIBUTING.md`, `README.md`, `agent-data/`, `scripts/`, `support/`, `src/`, and the config docs
+  prints only the config's History, the renamed key, and the tests that an old name is refused.
+- `cargo xtask rehearse` passes.
 
-Passed on 2026-12-29, the workspace made with local remotes in a directory of its own.
+Passed on 2026-12-30, with the build of the closing. The `squash --push` item was run in its own
+rung, in a throwaway workspace, and the rehearsal with the build of the rung before the last.
 
 #### Deliberation
 
-- The hooks go, and are not replaced by a skill or a plugin (wink, 2026-12-29). A skill is text
-  that an agent may not load, and the guard was for a rule that agents had read and still broke.
-- What the set loses is the guard, for a member that has no copy of its own. From 2026-10-27 to
-  2026-12-29 it denied 300 commands on the 3900x. By a rough count 149 were harmless reads, 105
-  were tests, builds, checks, or writes, and 46 printed the exit status.
-  - The trial says whether the written rule is enough. The cycle does not wait for it, since the
-    set drops the guard either way.
-- A machine that has the hooks keeps them. They run from `~/.claude/hooks/`, and a set that no
-  longer has them removes nothing there.
-- `~/scripts` is their one owner after this. Its copies of `bash-allow.sh` and `bash-guard.sh` are
-  older, and know `vc-x1` and not `vc`.
-  - The change there is wink's or its own agent's. Nothing is lost if it is later, since the four
-    files are in this repo's history, at `5fcba24066e7`, the guard's 19 test cases in `hooks.sh`
-    among them.
-- Two entries of `## Todo` name the hooks.
-  - **fix: bash-guard catches an accidental whole-output command** is deleted. Its finding, that a
-    bare validation is most of what a session logs, goes to **feat: xtask is quiet by default, and
-    -v says more**, which removes the cause.
-  - **vc-x1 runs on Windows and macOS** loses its part on the hooks.
-- The cycle is one commit, with its plan in it (wink, 2026-12-29). The files and what names them go
-  together, since a commit with one and not the other has a rule that points at nothing.
+- Decided (wink, 2026-12-30): `vc check` runs every check at `check`'s default scope, `squash-push`
+  becomes `squash --push`, an optional value is generally a flag, with exceptions, and a required
+  one is generally a positional.
+- The default scope is `w`, since `config check` and `desc check` both have it. The other three have
+  one target each, so `-s` does not reach them, and `agent-repo check` runs at every scope.
+- In a plain repo `check` runs what applies, and says that `desc check` and `agent-repo check` were
+  skipped, there being no other repo.
+- `desc check` checks one commit by default, and `check` keeps that. `desc check -n 10` is for more.
+- An optional value is a flag, `-r REVSET` for one. The files that a `check` reads are the
+  exception, a positional (wink, 2026-12-30): `todo check [PATH]...` is as
+  `markdown check [PATH]...` is, and `agent-files size` keeps `--file`, the table it writes.
+  `code.md` has the rule.
+- `squash` and `squash --push` treat a published agent commit differently, and that stays. `squash`
+  leaves the journal in `@`, since a fold would rewrite the commit. With `--push` it asks, or
+  `--yes` answers, and folds, which is what a session's end needs.
+- `--title`, `--body`, and `--ignore-immutable` are refused with `--push`, since `squash-push` has
+  none of them. `rung squash` gets no `--push`, `cycle push` being the draft push after it.
+- What `--yes` does is unchanged here. **fix: --yes answers a prompt, and --force gets past a
+  refusal** is the next entry.
+- `agent-files`, `agent-session`, and `agent-repo` keep their hyphen, which is the noun's own.
+- The renamed keys raise the `min-vc-version` that a config is written with to 0.87.25, which the
+  plan had left open. An older `vc` passes over `squash.yes`, so one set to false pushes without
+  asking, a misread by the rule in `code.md`. A config already written keeps its own, this
+  workspace's two among them, since the installed `vc` reads them until the Land.
+- `list`, `show`, `merge`, and `squash` act on commits and stay plain verbs (wink + agent,
+  2026-12-30). A noun `commit` was considered: `vc commit` reads as making one, which is
+  `rung commit`'s to do, and the short names are the ones `git` and `jj` users know.
+- `symlink` creates a symlink, and its name did not say so, so it becomes `symlink create`.
+- `lookup` keeps its name. It is about the conversation, `convo lookup` for one, and that name waits
+  for the TUI or GUI over it (wink).
+- `status`, `version`, `chid`, and `agent-session` are nouns with no verb. Each only prints the
+  thing it names.
+- `todo check` said "0 entries checked, all sequential" of a `TODO.md` with about 190 (wink,
+  2026-12-30, testing the first rung). The rung that fixes it comes before `check`, which would
+  otherwise report a pass that looked at nothing.
+  - A title used twice is left to `markdown check`, which fails on two headings with one anchor.
+  - `## Bugs` is optional, and an entry of `## Waiting` is a bullet or a `###` heading.
+- `markdown check` resolves every link (wink, 2026-12-30). A trial over the 61 files checked found
+  465 links to local files, 18 of them broken, all in the skeletons, and took 0.07 s, so the local
+  ones need no option and no cache.
+  - It is in this cycle since the last rung changes headings and links in the agent-files, and since
+    `check` would otherwise pass over links that nothing looked at.
+  - A URL of another site is slow, and fails for reasons that are not the file's, so it is asked for
+    by `--external` alone, and `check` never asks.
+- A bend of the rules (wink, 2026-12-30): "Permission to complete cycle through the last work-rung",
+  given in the rung **feat: markdown check resolves links to other files**.
+  - It covers, for each work rung from that one on, the reviews, the test, the commit, and its draft
+    push.
+  - It does not cover the closing, the Land, a forced push, or an install of the release.
+- The names change before `v0.3.5`, so the projects that adopt it learn them once.
+
+#### Rungs
+
+The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
+
+##### feat: a command is a noun and its verbs (opening)
+
+The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
+Todo entry moved into this block.
+
+##### feat: todo, markdown, and agent-repo are nouns with a check
+
+The three checks move under their nouns, and `fix-todo` becomes `todo fix`. The group `check` goes
+until the next rung gives the name its new meaning.
+
+* What is done to one thing was spread over commands.
+  - `todo check` and `todo fix` are two verbs of one noun, and `markdown check` and
+    `agent-repo check` are each their noun's first verb. What each does is unchanged.
+  - The code follows the names, `src/todo/`, `src/markdown/`, and `src/agent_repo/`, and the
+    config's check moves to `src/config_cmd/check.rs`, so `src/check/` is gone.
+* `symlink` had no verb, though it creates a symlink.
+  - It is `symlink create`, and a bare `symlink` is refused, listing its verb.
+* An old name is refused by clap, and a test of each noun says so.
+* The README has a section for each new name. The agent-files change in their own rung.
+* Found: the config key `check.markdown.skip` is named for the old command. It is renamed with
+  `squash-push.yes`, two rungs on (wink).
+
+##### fix: todo check reads the heading form
+
+`todo check` said "0 entries checked, all sequential" of every `TODO.md` here, since it counted only
+numbered entries, and an entry is a `###` heading since 2026-08-27.
+
+* It checks the form a todo file has now.
+  - The sections are there, once each and in order. `## Bugs` and `# References` may be left out.
+  - An entry of `## Todo` or `## Ideas` is a heading with text, and a numbered one is an issue. An
+    entry of `## Waiting` says `Waits on`, with a colon or not.
+  - A heading in a fenced block is an example, and is skipped.
+  - The summary has the entries counted, so a pass says how much it looked at.
+  - The files are positionals, `TODO.md` by default, and `--file` is gone.
+* `todo fix` is gone, since a heading has no number to fix, and `todo_helpers.rs` with it.
+* `notes/bugs.md` has headings, each with its number, `### Bug 8: ...`. The code and the notes cite
+  a bug by that number, so it is the bug's name and never changes.
+* The one numbered reference of `TODO.md` is a link. Its entry is not done, and says what is left.
+
+##### feat: markdown check resolves links to other files
+
+A link to another file was counted and skipped, so one to a file or a heading that is not there
+passed. A link with no `#`, and a definition whose label is a word, were not even counted.
+
+* Each link that leads out of a file is resolved, always, by `src/markdown/links.rs`.
+  - A path is read as GitHub reads it, and a second heading of one text is `#text-1`.
+  - A URL of the repo's own files, its `origin` and `/blob/HEAD/`, is looked up in the tree.
+  - A path out of the workspace that is not on the machine is counted, and a URL of another site
+    too.
+* The two skeleton directories are in this repo's skip list. All 18 broken links were in them.
+* The whole check takes 0.7 s in the dev build, where it took 0.37 s.
+* The other projects have links that this finds: zc-ring-x1 9, iiac-perf 18, and actor-x1 14.
+  io-uring-x1 and `t1` have none.
+
+##### feat: markdown check --external asks the other sites
+
+A link to another site was only counted, and a page that has gone was never found.
+
+* `--external` asks each site, eight pages at a time and 10 s for each. Without it nothing is sent.
+  - 404 and 410 are an issue. Any other failure is reported and fails nothing, since a site that is
+    down is not the file's fault.
+  - The head is asked for first, and then the page, since some sites answer a head wrongly.
+  - A page that was there is kept in `~/.cache/vc/links` for 7 days. One that was not is asked for
+    each time, so a mended link is seen at once.
+* The dependency is `ureq`, a blocking client with no async runtime. It brings `rustls` and
+  `aws-lc-rs`, C code that needs a C compiler to build. `ring` was tried first, and `rustls`
+  deprecates it, for having no post-quantum algorithms.
+* This tree has 50 such pages, all of them there, asked for in 5 s and by the cache in 0.6 s.
+* Left out: a URL's `#fragment`, and a URL that is only text.
+
+##### feat: check runs every check
+
+No command ran every check, so a broken link or a bad config was found only by who knew which one to
+run.
+
+* `vc check` runs `todo check`, `markdown check`, `config check`, `desc check`, and
+  `agent-repo check`, each as it runs by itself, from anywhere in the workspace.
+  - Each runs whatever another finds, and a line for each ends the run.
+  - `todo check` is skipped with no `TODO.md`, and the last two in a plain repo, each line saying
+    why.
+  - `-s` goes to `config check` and `desc check`. Without it each has its own default, so a
+    `config.check.scope` still counts.
+* `agent-repo check` fails while a commit is not pushed, so `check` does too between a rung's commit
+  and its push. That is true, and it stays a failure.
+* The `TODO.md` that `vc init` writes had no `## Waiting` and no `## Ideas`, so a new workspace
+  failed its first `check`. It has them.
+* The whole takes 0.75 s here.
+
+##### feat: squash-push is squash --push
+
+`squash-push` was two verbs in one name, beside a `squash` that could not push.
+
+* `squash --push` does what `squash-push` did, by the same code, now `src/squash/push.rs`.
+  - `--bookmark`, `--ask`, and `--yes` come with it, and `--squash SOURCE,TARGET` is `--from` and
+    `--into`. Each is refused without `--push`.
+  - `--title`, `--body`, and `--ignore-immutable` are refused with it.
+  - Plain `squash` is unchanged, and leaves the journal in `@` when the agent commit is published.
+* The config keys follow the names, `squash.yes` and `markdown.check.skip`. The old ones are read,
+  with a warning that gives the new name.
+  - A config written from here on needs `vc` 0.87.25.
+* `AGENTS.md`, `agent-data/`, and `CONTRIBUTING.md` name `squash --push` in this rung and not the
+  next, since a test looks up each command that they name.
+* Tried in a throwaway workspace whose config has the old key: with no `--yes` the forced push is
+  refused and nothing changes, and with it the tail is folded and pushed.
+
+##### docs: the agent-files name the new commands
+
+The agent-files named `check markdown` and `vc symlink`, and nothing stated the shape that the
+commands now have.
+
+* `code.md` states it: a noun and its verbs, and a plain verb for the workspace or its commits.
+  - It names the nouns that only print, and the rule for a flag and a positional.
+  - A new check is its noun's `check`, and a line in `src/check.rs`.
+* `notes.md > Todo format` says what `todo check` checks, that `## Bugs` may be left out, and that
+  an entry of `## Waiting` is a bullet or a heading.
+* The set is the draft `v0.3.5-3`, and needs `vc` 0.87.25.
+* `cargo xtask rehearse` passed its 210 checks with the build of the rung before.
+
+##### feat: a command is a noun and its verbs (closing)
+
+* The acceptance check passed, and the record is finalized.
+* Three fallbacks in the new code get the `// OK:` comment that says why each is right.
+* The size of the set is recorded, 15 lines more, all of them the shape in `code.md` and the form of
+  a todo file in `notes.md`.
 
 # References
-
-[50]: /notes/forks-multi-user.md

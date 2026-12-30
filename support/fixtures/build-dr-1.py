@@ -561,10 +561,10 @@ def main():
     clock.tick(10)
     # The amend rewrites the published partner on purpose, the case the
     # fixture models, so the push is forced.
-    jj.run([VC, "squash-push", "-s", "a", "--yes", "-R", str(agent)], work)
+    jj.run([VC, "squash", "--push", "-s", "a", "--yes", "-R", str(agent)], work)
     a.pushes[pC1]["predecessor"] = True
     # The amend's lines are now in the partner's amended diff, so the
-    # window's end moves to the squash-push.
+    # window's end moves to the squash --push.
     for w in a.pushes[pC1]["window"]:
         if w["session"] == S2:
             w["end"] = a.session.n
@@ -572,8 +572,8 @@ def main():
     for w in a.writes + a.discussion:
         if w["push"] is None:
             w["push"] = pC1
-    a.bash("vc squash-push -R .claude", "Fold the session tail into the rung's partner",
-           "squash-push: done")
+    a.bash("vc squash --push -R .claude", "Fold the session tail into the rung's partner",
+           "squash --push: done")
     a.say("Closing.")
     a.edit("TODO.md",
            "## In Progress\n\n### fix: the design note\n\nThe first decision needs revising.\n\n## Todo\n\n### docs: a glossary\n\nThe terms the notes use.\n\n### test: a second fixture\n\nOne work repo with two agent repos.\n\n## Closed\n\n_None._\n",
@@ -609,7 +609,7 @@ def main():
            "The fixture's relationships live only in the build script's\nmemory.\n\n* A reader and a test need them in the tree.\n  - README.md lists them and relationships.json carries them.",
            "single-step")
     a.land_linear("describe-the-fixture")
-    jj.run([VC, "squash-push", "-s", "a", "--yes", "-R", str(agent)], work)
+    jj.run([VC, "squash", "--push", "-s", "a", "--yes", "-R", str(agent)], work)
     (fixtures / ".early.patch").unlink()
     if not local:
         jj.cfg_path.unlink()
@@ -621,7 +621,7 @@ def main():
 def jj_windows(a):
     """Each push's window as jj records it: for every session file the
     agent commit changed, the lines past its parent's count. The build's
-    own counters miss what a later squash-push folds into a partner, so
+    own counters miss what a later squash --push folds into a partner, so
     the committed trees are the record."""
     agent = a.agent
     for p in a.pushes:
@@ -739,7 +739,7 @@ def readme(rel):
         "  rung, so its transcript write is in push 1's window and its commit is push 3's.\n"
         "- Moved: the cycle-record lines move from In Progress to Closed at a closing, so blame gives\n"
         "  the closing and the write is in the opening's window.\n"
-        "- Amended: push 6's rung was squashed into after its push and the partner squash-pushed, so\n"
+        "- Amended: push 6's rung was squashed into after its push and the partner squash --pushed, so\n"
         "  both sides have a predecessor and the amended line's write is in the amended partner.\n"
         "- Restart: push 5's window spans both session files.\n"
         "- No trailer: push 8 is a pair made by hand, so a lookup names candidates by time.\n"

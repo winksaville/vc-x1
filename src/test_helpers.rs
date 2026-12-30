@@ -227,7 +227,7 @@ impl Fixture {
     ///
     /// - `with_pending`: after init, write a small file into each
     ///   repo so `@` has changes (useful for
-    ///   squash-push / push tests).
+    ///   squash --push / push tests).
     pub fn new_opts(tag: &str, with_pending: bool) -> Self {
         let base = unique_base(tag);
         // init refuses to reuse an existing project_dir, so `base`

@@ -348,7 +348,7 @@ work rung, marking it `(current)` while it was deliberated.
 **The work `@` is described from the start** (wink, 2026-12-22) because `jj st` said "(no
 description set)" through a whole rung, so nothing on the change said which rung it was, and the
 title was found in `TODO.md` alone. The agent `@` gets a copy so that the two repos read the same.
-No commit reads the copy, since `squash-push` folds the agent `@` away and the copy with it. The
+No commit reads the copy, since `squash --push` folds the agent `@` away and the copy with it. The
 trailers wait for the commit for the same reason: a trailer that names an `@` folded away is a
 broken link.
 
@@ -456,7 +456,7 @@ decision that makes the cycle permanent.
 
 A reshape still costs little, which was local's argument (2026-11-03): a link names a change id,
 which a reshape keeps, and a pushed rung rewritten is a forced push of a topic bookmark, which the
-stage asks about, or of the agent's `main`, which the routine `squash-push -s a` after a session
+stage asks about, or of the agent's `main`, which the routine `squash --push -s a` after a session
 already rewrites, only the user pushing that journal. Local stays a bend, the user's word or
 `custom.md`, for a session without a connection or a cycle not for others' eyes.
 
@@ -474,7 +474,7 @@ away, and splits a cycle's transcript rung by rung rather than into one large co
 pinned the agent commit's, so an agent commit was never folded into and the order of commits was
 forced, and `pcid:` repeated git's parents and made a describe rewrite every commit above it.
 Neither repo could be left clean. `orepo:` with `ochid:` says where the partner is and survives a
-squash-push. Lost: GitHub's one click to the agent commit, and the transcript pinned by a hash.
+`squash --push`. Lost: GitHub's one click to the agent commit, and the transcript pinned by a hash.
 
 ### Commit description
 
@@ -543,26 +543,25 @@ makes the cycle permanent, and only the Land's publish does.
 
 The agent-repo is a live journal, so everything after a publishing command, its own record included,
 lands after it, and the agent cannot bring its own `@` to a fixed point. So the session's tail is
-folded by the user after the session, the one moment the journal is still, by a squash-push into
+folded by the user after the session, the one moment the journal is still, by a `squash --push` into
 the last agent commit, which keeps the change id the `ochid:`s name (wink, 2026-11-09). An archive
 wants both repos clean. After a Land the agent published, the tail rides the next opening. So
 "clean" at rest is the work `@` alone (wink, 2026-12-02), the agent `@` holding the tail until one
 of the two takes it, and a push needs neither clean, since it sends bookmarks and makes no commit.
 
-A forced push asks rather than refuses. A topic bookmark has few readers or
-none until it is published for merging, and even then a mistake found after the push wants an
-amend, so a rewrite is the user's choice, made each time. Only the `--yes` flag answers in
-advance, since a configured default is set once and then protects nothing. The agent-repo is
-personal but public, observed rather than cloned, so its forced update moves no one's history.
-`push` asks as `squash-push` does, one rule for a forced push, and a Land refuses one, since it is a
-fast-forward and a forced one is a surprise. jj-lib forces
-every push, with a lease, so the bookmark push under them all refuses a forced push its caller did
-not ask about, and none is made silently.
+A forced push asks rather than refuses. A topic bookmark has few readers or none until it is
+published for merging, and even then a mistake found after the push wants an amend, so a rewrite is
+the user's choice, made each time. Only the `--yes` flag answers in advance, since a configured
+default is set once and then protects nothing. The agent-repo is personal but public, observed
+rather than cloned, so its forced update moves no one's history. `push` asks as `squash --push`
+does, one rule for a forced push, and a Land refuses one, since it is a fast-forward and a forced
+one is a surprise. jj-lib forces every push, with a lease, so the bookmark push under them all
+refuses a forced push its caller did not ask about, and none is made silently.
 
 Either order is correct (wink, 2026-11-09). The agent-repo went first while `ocid:` pinned the
 agent commit's SHA, so the work commit naming it was pushed only once that SHA was final. With
 `orepo:` and `ochid:` each side names the other by change id, which neither push changes, so one
-`squash-push -s b` publishes both.
+`squash --push -s b` publishes both.
 
 Work first is preferred (wink, 2026-11-09): the work-repo is the shared one, so its push is the one
 a concurrent push refuses, and refused first it leaves nothing published. The agent-repo, usually
@@ -921,7 +920,7 @@ already marks a definition.
 A link stays on one line (wink, 2026-11-25, a style 2026-11-27) because a wrapped link is found by
 neither a search for its text nor a check reading a line at a time, and a reader cannot tell at a
 glance that `[Working` and `practices](...)` are one link. The early break is ragged in the source
-alone, never rendered, a fair trade. It is a style and not a requirement, so `check markdown` counts
+alone, never rendered, a fair trade. It is a style and not a requirement, so `markdown check` counts
 the links and fails on none, the count keeping the number in view while older text re-wraps as it
 is touched.
 

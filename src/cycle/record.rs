@@ -12,9 +12,9 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::check::markdown::anchor_slug;
 use crate::commit::{NONE_IN_PROGRESS, RECORD, section};
 use crate::logging::VC;
+use crate::markdown::check::anchor_slug;
 
 /// The ladder's file, beside the record.
 pub(crate) const LADDER_FILE: &str = "zTOC.md";
@@ -1011,7 +1011,15 @@ _None._
 
 _No cycle currently in progress._
 
+## Waiting
+
+Important work that cannot start yet. Each entry says what it waits on, `Waits on`.
+
 ## Todo
+
+## Ideas
+
+Items not yet solid enough for `## Todo`.
 
 ## Closed
 ";

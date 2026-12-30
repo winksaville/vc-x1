@@ -1,4 +1,5 @@
 mod agent_files;
+mod agent_repo;
 mod bookmark;
 mod bot_session;
 mod check;
@@ -18,7 +19,6 @@ mod desc;
 mod desc_helpers;
 mod editor;
 mod file_set;
-mod fix_todo;
 #[cfg(test)]
 mod git_head;
 mod init;
@@ -27,6 +27,7 @@ mod land;
 mod list;
 mod logging;
 mod lookup;
+mod markdown;
 mod md_fence;
 mod merge;
 mod min_version;
@@ -39,7 +40,6 @@ mod repo;
 mod repo_utils;
 mod show;
 mod squash;
-mod squash_push;
 mod status;
 mod subcommand;
 mod symlink;
@@ -48,7 +48,7 @@ mod sync;
 mod test_helpers;
 #[cfg(test)]
 mod test_tmp_root;
-mod todo_helpers;
+mod todo;
 mod toml_simple;
 mod trailers;
 mod transcript;
@@ -319,51 +319,56 @@ pub(crate) enum Commands {
 
     /// Retired: `validate`, now `cargo xtask validate full`, refused naming it
     #[command(hide = true)]
-    Validate(check::RetiredArgs),
+    Validate(RetiredArgs),
 
     /// Retired: `build`, now `cargo xtask build`, refused naming it
     #[command(hide = true)]
-    Build(check::RetiredArgs),
+    Build(RetiredArgs),
 
     /// Retired: `build-dev`, now `cargo xtask build`, refused naming it
     #[command(hide = true)]
-    BuildDev(check::RetiredArgs),
+    BuildDev(RetiredArgs),
 
     /// Retired: `install`, now `cargo xtask install`, refused naming it
     #[command(hide = true)]
-    Install(check::RetiredArgs),
+    Install(RetiredArgs),
 
     /// Retired: `install-dev`, now `cargo xtask install`, refused naming it
     #[command(hide = true)]
-    InstallDev(check::RetiredArgs),
+    InstallDev(RetiredArgs),
 
     /// Retired: `run`, now `cargo xtask run`, refused naming it
     #[command(hide = true)]
-    Run(check::RetiredArgs),
+    Run(RetiredArgs),
 
     /// Retired: `run-dev`, now `cargo xtask run`, refused naming it
     #[command(hide = true)]
-    RunDev(check::RetiredArgs),
+    RunDev(RetiredArgs),
 
-    /// Check the workspace: its records and agent repo
-    #[command(
-        long_about = "Check the workspace, read-only, exiting non-zero on a finding.\n\n\
-        `check markdown` a markdown file's links and code spans, `check\n\
-        todo` a todo file's numbering, and `check agent` that the agent\n\
-        repo is published. The config's check is `config check`, and the\n\
-        commit descriptions' is `desc check`."
-    )]
+    /// The workspace's agent repo: check that it is published
+    AgentRepo(agent_repo::AgentRepoArgs),
+
+    /// Run every check of the workspace: todo, markdown, config, desc, agent-repo
+    #[command(long_about = "Run every check of the workspace, read-only.\n\n\
+        Each runs as it does by itself, whatever another finds:\n\n  \
+          - `todo check`: the form of TODO.md\n  \
+          - `markdown check`: the links and code spans of the markdown\n  \
+          - `config check`: the config's keys and values\n  \
+          - `desc check`: the links of the newest commit's description\n  \
+          - `agent-repo check`: the agent repo is pushed\n\n\
+        A line for each ends the run. One that does not apply is skipped,\n\
+        `todo check` with no TODO.md, and the last two in a plain repo. The\n\
+        exit is non-zero when any failed.\n\n\
+        -s is for `config check` and `desc check`, and the others have one\n\
+        thing to look at. No network is used: `markdown check --external`\n\
+        asks the other sites.")]
     Check(check::CheckArgs),
 
-    /// Renumber todo-file entries (dry-run by default)
-    #[command(
-        long_about = "Renumber a todo file's `## Todo` and `## Bugs` sections.\n\n\
-        Renumbers each section 1..N in document order and normalizes\n\
-        continuation-line indent to the number-prefix width. Dry-run\n\
-        by default: prints each changed entry's corrected line; pass\n\
-        --no-dry-run to write the file in place."
-    )]
-    FixTodo(fix_todo::FixTodoArgs),
+    /// Markdown files: check their links, citations, and code spans
+    Markdown(markdown::MarkdownArgs),
+
+    /// A todo file: check its sections and entries
+    Todo(todo::TodoArgs),
 
     /// Clone a project, a dual workspace or a plain repo with -s por
     Clone(clone::CloneArgs),
@@ -371,7 +376,7 @@ pub(crate) enum Commands {
     /// Create a project, a dual workspace or a plain repo with -s por
     Init(init::InitArgs),
 
-    /// Create Claude Code project symlink
+    /// The Claude Code project symlink: create it
     Symlink(symlink::SymlinkArgs),
 
     /// A workspace's repos as a whole: delete, rename, or move them
@@ -425,43 +430,6 @@ pub(crate) enum Commands {
           - --quiet:        only warnings and errors; exit code signals success", sync::UP_TO_DATE_MSG))]
     Sync(sync::SyncArgs),
 
-    /// Squash SOURCE into TARGET, and push the bookmark there
-    #[command(
-        long_about = "Squash SOURCE into TARGET (defaults: SOURCE=@, TARGET=@-),\n\
-        and push the bookmark there.\n\n\
-        Captures a repo's trailing working-copy writes into the last\n\
-        commit and publishes it. Built for the agent repo, the session\n\
-        tail folded into the last agent commit after a session, so both\n\
-        repos are clean: the change id folded into is kept, so the\n\
-        `ochid:` naming it still resolves.\n\n\
-        A push that would be forced, the target already on the\n\
-        bookmark's remote or the remote not below it, asks before\n\
-        that repo is changed, so a published commit is rewritten only by\n\
-        choice. The --yes flag answers in advance, a configured\n\
-        squash-push.yes never does, and without a tty and --yes it is\n\
-        an error.\n\n\
-        Zero-ceremony default: bare `vc squash-push` squashes\n\
-        @ -> @- and pushes the bookmark at @-, in both repos of a\n\
-        dual workspace. With an empty `@` but work still to do, the\n\
-        squash is skipped and the push still runs.\n\n\
-        No bookmark is moved, so a run never lands work: the one it\n\
-        pushes is at TARGET before it starts, and follows the commit\n\
-        that the squash rewrites. With none there it is an error that\n\
-        names the ways on, and with several --bookmark says which.\n\
-        With -s b both repos are checked before either is changed.\n\n\
-        A precheck asks whether the run has work at all: the working\n\
-        copy at rest and the bookmark at its origin. A run with no\n\
-        work prints `<label>: clean` and exits 0, <label>\n\
-        being the repo's directory name. Every other run prints the\n\
-        same line after the push, as a report only: the exit code\n\
-        says whether the push completed, not what that line found.\n\n\
-        With work found, the run acts without asking, the default\n\
-        `squash-push.yes` sets. --ask turns the prompt on for one run\n\
-        and -y/--yes turns it off. With the prompt on, a non-tty run\n\
-        is an error rather than a hang, and declining is an error too."
-    )]
-    SquashPush(squash_push::SquashPushArgs),
-
     /// The config: print it as written, merged, or at its defaults, or check it
     Config(config_cmd::ConfigGroupArgs),
 
@@ -500,9 +468,9 @@ pub(crate) enum Commands {
 
     /// Retired: `commit`, now `rung commit`, refused naming it
     #[command(hide = true)]
-    Commit(check::RetiredArgs),
+    Commit(RetiredArgs),
 
-    /// Fold the working copies into the pair before it is pushed, with -s
+    /// Fold the working copies into the pair, or with --push into what is pushed
     #[command(long_about = "\
         Continue a rung: fold the working copies into the pair\n\
         `rung commit`\n\
@@ -523,7 +491,25 @@ pub(crate) enum Commands {
         `main@origin` among them, is refused without --ignore-immutable,\n\
         as jj refuses it.\n\n\
         --title with --body rewrites the descriptions, keeping each\n\
-        trailer. -R is optional and says where.")]
+        trailer. -R is optional and says where.\n\n\
+        With --push it squashes @ into @- and pushes the bookmark there, in\n\
+        both repos of a dual workspace. It is for the session's tail, folded\n\
+        into the last agent commit after a session, so a published commit\n\
+        is folded into too:\n\n  \
+          - A push that would be forced, the target already on the remote\n    \
+            or the remote not below it, asks before that repo is changed,\n    \
+            and --yes answers. A configured `squash.yes` never does, and\n    \
+            with no tty and no --yes it is an error.\n  \
+          - No bookmark is moved, so a run never lands work: the one it\n    \
+            pushes is at the target before it starts. With none there it is\n    \
+            an error that names the ways on, and with several --bookmark\n    \
+            says which.\n  \
+          - Both repos are checked before either is changed. One with\n    \
+            nothing to do prints `<directory>: clean` and is left as it is,\n    \
+            and the same line after a push is a report and no failure.\n  \
+          - With an empty @ the squash is skipped, and the push still runs.\n  \
+          - It acts without asking, the default `squash.yes` sets, and --ask\n    \
+            asks for one run.")]
     Squash(squash::SquashArgs),
 
     /// Add sources to a target commit's parents, keeping its change, with -s
@@ -752,6 +738,15 @@ where
     asked
 }
 
+/// The arguments of a retired name, swallowed so its fix-it shows for
+/// any invocation.
+#[derive(clap::Args, Debug)]
+#[command(disable_help_flag = true)]
+struct RetiredArgs {
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
+    rest: Vec<String>,
+}
+
 fn main() -> ExitCode {
     let code = run();
     config_renames::report();
@@ -940,14 +935,15 @@ fn run() -> ExitCode {
         Commands::InstallDev(_) => retired(retired_task("install-dev", "install")),
         Commands::Run(_) => retired(retired_task("run", "run")),
         Commands::RunDev(_) => retired(retired_task("run-dev", "run")),
+        Commands::AgentRepo(args) => args.dispatch(&mut ctx),
         Commands::Check(args) => args.dispatch(&mut ctx),
-        Commands::FixTodo(args) => args.dispatch(&mut ctx),
+        Commands::Markdown(args) => args.dispatch(&mut ctx),
+        Commands::Todo(args) => args.dispatch(&mut ctx),
         Commands::Clone(args) => args.dispatch(&mut ctx),
         Commands::Init(args) => args.dispatch(&mut ctx),
         Commands::Symlink(args) => args.dispatch(&mut ctx),
         Commands::Repo(args) => args.dispatch(&mut ctx),
         Commands::Sync(args) => args.dispatch(&mut ctx),
-        Commands::SquashPush(args) => args.dispatch(&mut ctx),
         Commands::Config(args) => args.dispatch(&mut ctx),
         Commands::Push(args) => args.dispatch(&mut ctx),
         Commands::Commit(_) => retired(retired_commit()),
@@ -1257,7 +1253,7 @@ mod tests {
                 let text = std::fs::read_to_string(root.join(file)).unwrap_or_default();
                 let found = text.lines().filter(|l| l.starts_with('#')).any(|l| {
                     let heading = l.trim_start_matches('#').trim();
-                    crate::check::markdown::anchor_slug(heading) == anchor
+                    crate::markdown::check::anchor_slug(heading) == anchor
                 });
                 if text.is_empty() || !(anchor.is_empty() || found) {
                     bad.push(format!("{path:?}: {link}"));

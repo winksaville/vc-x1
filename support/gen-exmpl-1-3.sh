@@ -31,16 +31,16 @@ echo b >> "$bot/notes.md"
 jj describe -R "$bot" -m 'new journal
 
 ochid: /abc123abc123'
-printf '$ vc squash-push -s a -R "%s"\n' "$bot"
+printf '$ vc squash --push -s a -R "%s"\n' "$bot"
 rc=0
-vc squash-push -s a -R "$bot" || rc=$?
+vc squash --push -s a -R "$bot" || rc=$?
 echo "exit=$rc"
 
 hr "example 2 — cleared description squashes and pushes (expect exit 0)"
 jj describe -R "$bot" -m ''
-printf '$ vc squash-push -s a -R "%s"\n' "$bot"
+printf '$ vc squash --push -s a -R "%s"\n' "$bot"
 rc=0
-vc squash-push -s a -R "$bot" || rc=$?
+vc squash --push -s a -R "$bot" || rc=$?
 echo "exit=$rc"
 
 hr "done (fixture removed on exit)"

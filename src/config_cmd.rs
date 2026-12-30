@@ -3,7 +3,7 @@
 //! with every key at its default, `config merge` a config's values over
 //! those defaults, `config show` all three for a three-way diff
 //! ([`show`]), and `config check` checks a config against the schema
-//! ([`crate::check::config`]).
+//! ([`crate::config_cmd::check`]).
 //!
 //! - Read-only. Each prints a whole file, so two of them compare with
 //!   any diff tool, `meld <(vc config current) <(vc config
@@ -41,6 +41,7 @@ use crate::logging::VERBATIM;
 use crate::options_flags::scope::{Scope, Side, parse_scope};
 use crate::subcommand::SubcommandRunner;
 
+pub mod check;
 pub mod current;
 pub mod output;
 
@@ -403,7 +404,7 @@ pub enum ConfigCommand {
         the agent repo, and with agent, both, or all a dual workspace's two\n\
         [repos] registries agree. Read-only;\n\
         exits non-zero when anything is found.")]
-    Check(crate::check::config::CheckConfigArgs),
+    Check(crate::config_cmd::check::CheckConfigArgs),
 }
 
 impl ConfigGroupArgs {

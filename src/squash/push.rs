@@ -1,4 +1,4 @@
-//! The `squash-push` subcommand: squash the working copy into its
+//! `squash --push`: squash the working copy into its
 //! parent, and push the bookmark there: capture a repo's trailing
 //! writes and publish them in one step.
 //!
@@ -14,7 +14,7 @@
 //! - Asks before a push that would be forced, its target already on
 //!   the bookmark's remote or the remote not below it, before changing
 //!   anything, so a published commit is rewritten only by choice. The
-//!   `--yes` flag answers in advance, a configured `squash-push.yes`
+//!   `--yes` flag answers in advance, a configured `squash.yes`
 //!   never does, and without a tty and the flag it is an error
 //!   ([`ForcedPush`]).
 //! - Runs synchronously: preflight validations, of every repo before
@@ -27,7 +27,7 @@
 //!   and stops, and every other run prints the line again after the
 //!   push. The after-check reports only, since the exit code is the
 //!   push's.
-//! - Asks before acting, when asking is on. `squash-push.yes` sets
+//! - Asks before acting, when asking is on. `squash.yes` sets
 //!   the default and is true, so today's behavior is what a bare run
 //!   gets, `--ask` turns the prompt on, and `--yes` turns it off,
 //!   since a boolean flag cannot turn a configured true back off.
@@ -39,7 +39,6 @@
 
 use std::path::{Path, PathBuf};
 
-use clap::Args;
 use log::{debug, info, warn};
 
 use crate::common::ForcedPush;
@@ -47,66 +46,18 @@ use crate::context::Context;
 use crate::desc_helpers::extract_ochids;
 use crate::jj;
 use crate::logging::VC;
-use crate::options_flags::scope::SCOPE_DEFAULT;
-use crate::options_flags::scope::{
-    ALL_REPO_SCOPES, REPO_SCOPE_FORMS, RepoScope, repo_scope_parser,
-};
-use crate::options_flags::squash::{SquashOption, SquashSpec};
+use crate::squash::SquashArgs;
 use crate::status;
-use crate::subcommand::SubcommandRunner;
 
-/// Squash `@` into `@-` and push the bookmark there, in each
-/// scoped repo.
-///
-/// Captures a repo's trailing working-copy writes into the last
-/// commit and publishes it. A push that would be forced, an
-/// already-pushed commit rewritten, asks first, and `--yes` answers.
-/// `-s`, `b` in a dual workspace by default: `squash-push -s a` is the
-/// agent repo's session tail folded and pushed, `-s w` or `-s b`
-/// the fold-and-publish that asks nothing, and `-s p` a plain repo.
-#[derive(Args, Debug)]
-pub struct SquashPushArgs {
-    /// Bookmark to push, one at the squash target, since none is
-    /// moved [default: the one there]
-    #[arg(long, value_name = "NAME")]
-    pub bookmark: Option<String>,
-
-    /// Where: a path in the workspace for `-s w|a|b`, its root or
-    /// either repo, or the repo itself for `-s p` [default: the
-    /// current directory]
-    #[arg(short = 'R', long, value_name = "PATH")]
-    pub repo: Option<PathBuf>,
-
-    /// Which repo(s)
-    #[arg(
-        short = 's',
-        long,
-        value_name = "SCOPE",
-        value_parser = repo_scope_parser(ALL_REPO_SCOPES),
-        help = format!("Which repo(s): {REPO_SCOPE_FORMS} {SCOPE_DEFAULT}")
-    )]
-    pub scope: Option<RepoScope>,
-
-    #[command(flatten)]
-    pub squash: SquashOption,
-
-    /// Act without asking, once the precheck has found work, a forced
-    /// push included
-    #[arg(short = 'y', long = "yes", conflicts_with = "ask")]
-    pub yes: bool,
-
-    /// Ask before acting, overriding a configured squash-push.yes
-    #[arg(long = "ask")]
-    pub ask: bool,
-
-    /// Print what it found and what it would do in each repo, and
-    /// change nothing
-    #[command(flatten)]
-    pub dry_run: crate::options_flags::dry_run::DryRunFlag,
+/// The revisions of a squash.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SquashSpec {
+    pub source: String,
+    pub target: String,
 }
 
-/// Per-invocation squash-push inputs: the clap-free shape the op
-/// works against. Built from `SquashPushArgs` at the binary edge
+/// Per-invocation squash --push inputs: the clap-free shape the op
+/// works against. Built from `SquashArgs` at the binary edge
 /// via `TryFrom` (fallible only on repo-path canonicalization).
 #[derive(Debug)]
 pub struct SquashPushParams {
@@ -116,7 +67,7 @@ pub struct SquashPushParams {
     /// Act without asking once the precheck has found work. True is
     /// today's behavior and the built-in default, so the prompt is
     /// opt-in. Resolved from `--yes`, then `--ask`, then the repo's
-    /// `squash-push.yes`, then the built-in.
+    /// `squash.yes`, then the built-in.
     pub yes: bool,
     /// Print what the precheck found and the steps it would take,
     /// and change nothing.
@@ -142,7 +93,7 @@ pub fn resolve_yes(yes: bool, ask: bool, key_value: Option<bool>, default: bool)
     }
 }
 
-/// The `squash-push.yes` key of the config in `repo`, if any.
+/// The `squash.yes` key of the config in `repo`, if any.
 ///
 /// Read from the repo the command is pointed at rather than from the
 /// workspace, so each side may answer differently and a plain repo
@@ -151,39 +102,42 @@ fn config_yes(repo: &Path) -> Result<Option<bool>, Box<dyn std::error::Error>> {
     let Some(cfg) = crate::config_md::load(repo)? else {
         return Ok(None);
     };
-    match crate::toml_simple::toml_get(&cfg.map, "squash-push.yes").map(String::as_str) {
+    match crate::toml_simple::toml_get(&cfg.map, "squash.yes").map(String::as_str) {
         None => Ok(None),
         Some("true") => Ok(Some(true)),
         Some("false") => Ok(Some(false)),
         Some(other) => Err(format!(
-            "squash-push.yes: invalid bool {other:?}: expected true or false, unquoted"
+            "squash.yes: invalid bool {other:?}: expected true or false, unquoted"
         )
         .into()),
     }
 }
 
-/// The params for one resolved repo: the `--squash` default filled
+/// The params for one resolved repo: `--from` and `--into` defaulted
 /// and `--bookmark` mapped straight over, or read from the repo when
 /// absent. `repo` is already canonical, the resolver's.
-fn params_for(a: &SquashPushArgs, repo: PathBuf) -> Result<SquashPushParams, String> {
+fn params_for(a: &SquashArgs, repo: PathBuf) -> Result<SquashPushParams, String> {
     {
         let yes = resolve_yes(
             a.yes,
             a.ask,
             config_yes(&repo).map_err(|e| e.to_string())?,
-            crate::config_schema::SQUASH_PUSH_YES_DEFAULT,
+            crate::config_schema::SQUASH_YES_DEFAULT,
         );
-        let squash = a.squash.value.clone().unwrap_or_else(|| SquashSpec {
-            source: "@".to_string(),
-            target: "@-".to_string(),
-        }); // OK: --squash absent -> the command's default @,@- pair
+        let or = |given: &Option<String>, default: &str| {
+            given.clone().unwrap_or_else(|| default.to_string()) // OK: absent, so the default
+        };
+        let squash = SquashSpec {
+            source: or(&a.from, "@"),
+            target: or(&a.into, "@-"),
+        };
         let bookmark = match &a.bookmark {
             Some(b) => b.clone(),
             None => bookmark_at(&repo, &squash.target).map_err(|e| e.to_string())?,
         };
         Ok(SquashPushParams {
             repo,
-            squash: squash.clone(),
+            squash,
             bookmark,
             yes,
             dry_run: a.dry_run.value,
@@ -198,8 +152,9 @@ fn params_for(a: &SquashPushArgs, repo: PathBuf) -> Result<SquashPushParams, Str
 
 /// One `SquashPushParams` per repo `-s` and `-R` resolve to, in
 /// scope order, work before agent.
-fn params_for_args(a: &SquashPushArgs) -> Result<Vec<SquashPushParams>, String> {
-    let scope = crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "squash-push");
+pub fn params_for_args(a: &SquashArgs) -> Result<Vec<SquashPushParams>, String> {
+    let scope =
+        crate::common::scope_or_default(a.scope.as_ref(), a.repo.as_deref(), "squash --push");
     crate::common::resolve_scoped_repos(&scope, a.repo.as_deref())
         .map_err(|e| e.to_string())?
         .into_iter()
@@ -207,26 +162,19 @@ fn params_for_args(a: &SquashPushArgs) -> Result<Vec<SquashPushParams>, String> 
         .collect()
 }
 
-impl SubcommandRunner for SquashPushArgs {
-    type Params = Vec<SquashPushParams>;
-
-    /// Resolve the scope into repos and build each repo's params.
-    fn to_params(&self) -> Result<Self::Params, String> {
-        params_for_args(self)
+/// Run the op on each repo, stopping at the first failure. Every repo is
+/// checked first, so one that is refused leaves the other as it was.
+pub fn squash_push_all(
+    ctx: &mut Context,
+    all: &[SquashPushParams],
+) -> Result<(), Box<dyn std::error::Error>> {
+    for params in all {
+        preflight(params)?;
     }
-
-    /// Run the `squash-push` op on each repo, stopping at the first
-    /// failure. Every repo is checked first, so one that is refused
-    /// leaves the other as it was.
-    fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        for p in params {
-            preflight(p)?;
-        }
-        for p in params {
-            squash_push(ctx, p)?;
-        }
-        Ok(())
+    for params in all {
+        squash_push(ctx, params)?;
     }
+    Ok(())
 }
 
 /// Validate inputs before mutating anything.
@@ -255,7 +203,9 @@ fn preflight(params: &SquashPushParams) -> Result<(), Box<dyn std::error::Error>
 
     // Refuse to operate on a repo with conflicts.
     if jj::matches(repo, "conflicts()")? {
-        return Err(format!("repo '{repo_str}' has conflicts: resolve before squash-push").into());
+        return Err(
+            format!("repo '{repo_str}' has conflicts: resolve before squash --push").into(),
+        );
     }
 
     // Bookmark: existence, place, tracking, push-target description.
@@ -367,7 +317,7 @@ fn bookmark_at(repo: &Path, target: &str) -> Result<String, Box<dyn std::error::
         1 => Ok(found.remove(0)), // OK: len() == 1 checked by this arm
         0 => Err(not_there(repo, target, "no bookmark is")?.into()),
         _ => Err(format!(
-            "squash-push: several bookmarks are at '{target}' in '{}': {}, so --bookmark <NAME> \
+            "squash --push: several bookmarks are at '{target}' in '{}': {}, so --bookmark <NAME> \
              says which to push",
             repo.display(),
             found.join(", ")
@@ -382,7 +332,7 @@ fn bookmark_at(repo: &Path, target: &str) -> Result<String, Box<dyn std::error::
 /// a bookmark is made instead, or the cycle is landed.
 fn not_there(repo: &Path, target: &str, what: &str) -> Result<String, Box<dyn std::error::Error>> {
     let mut msg = format!(
-        "squash-push: {what} at '{target}' in '{}', and squash-push moves none, so nothing is \
+        "squash --push: {what} at '{target}' in '{}', and it moves none, so nothing is \
          changed",
         repo.display()
     );
@@ -400,7 +350,7 @@ fn not_there(repo: &Path, target: &str, what: &str) -> Result<String, Box<dyn st
         )),
         _ => msg.push_str(&format!(
             "\n  to push the work as a draft: `{VC} bookmark create <NAME> {target}`, then \
-             squash-push again\n  \
+             `{VC} squash --push` again\n  \
              to land a cycle: `{VC} cycle close <TARGET>`, then `{VC} cycle land <TARGET>`"
         )),
     }
@@ -502,25 +452,25 @@ fn confirm(
     stdin_is_tty: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if params.yes {
-        debug!("squash-push: --yes skips the prompt");
+        debug!("squash --push: --yes skips the prompt");
         return Ok(());
     }
     if !stdin_is_tty {
         return Err(
-            "squash-push: asking requires a tty (stdin is not interactive); add --yes to act \
+            "squash --push: asking requires a tty (stdin is not interactive); add --yes to act \
              without asking"
                 .into(),
         );
     }
-    let answer = crate::common::prompt(&format!("{}. squash-push? [y/N] ", state.line(label)))?;
+    let answer = crate::common::prompt(&format!("{}. squash and push? [y/N] ", state.line(label)))?;
     let normalized = answer.trim().to_ascii_lowercase();
     if normalized != "y" && normalized != "yes" {
-        return Err(format!("squash-push: declined (got {answer:?})").into());
+        return Err(format!("squash --push: declined (got {answer:?})").into());
     }
     Ok(())
 }
 
-/// Run the `squash-push` op: preflight, the precheck, the prompt,
+/// Run the `squash --push` op: preflight, the precheck, the prompt,
 /// then squash (skipped when the source is empty) + push, then the
 /// after-check.
 ///
@@ -547,16 +497,16 @@ pub fn squash_push(
     // and published after the session, so it is reported, not warned.
     let forced = forced_push(&params.repo, sq, bookmark)?;
     if let Some(why) = &forced {
-        warn!("squash-push: the push of '{bookmark}' is forced, since {why}");
+        warn!("squash --push: the push of '{bookmark}' is forced, since {why}");
     } else {
         match crate::common::bookmark_publish_state(&params.repo, bookmark)? {
             crate::common::PublishState::InSync => {}
             crate::common::PublishState::NeverPushed => info!(
-                "squash-push: '{bookmark}' has never been pushed to origin: this run will \
+                "squash --push: '{bookmark}' has never been pushed to origin: this run will \
                  publish it"
             ),
             crate::common::PublishState::Mismatch { local, remote } => info!(
-                "squash-push: '{bookmark}' is at {} here and {} on origin, below the squash \
+                "squash --push: '{bookmark}' is at {} here and {} on origin, below the squash \
                  target: this run will publish it",
                 &local[..local.len().min(12)],
                 &remote[..remote.len().min(12)]
@@ -578,22 +528,22 @@ pub fn squash_push(
     if params.dry_run {
         if jj::is_empty(&params.repo, &sq.source)? {
             info!(
-                "squash-push: [dry-run] {} is empty, would skip the squash",
+                "squash --push: [dry-run] {} is empty, would skip the squash",
                 sq.source
             );
         } else {
             info!(
-                "squash-push: [dry-run] would squash {} -> {}",
+                "squash --push: [dry-run] would squash {} -> {}",
                 sq.source, sq.target
             );
         }
         if forced.is_some() {
             info!(
-                "squash-push: [dry-run] would force-push '{bookmark}' to origin, asking first \
+                "squash --push: [dry-run] would force-push '{bookmark}' to origin, asking first \
                  unless --yes"
             );
         } else {
-            info!("squash-push: [dry-run] would push '{bookmark}' to origin");
+            info!("squash --push: [dry-run] would push '{bookmark}' to origin");
         }
         return Ok(());
     }
@@ -601,10 +551,10 @@ pub fn squash_push(
     // The prompt sits between the precheck and the work, so it is
     // asked only when there is something to decline, and it names
     // what the precheck found. A forced push has its own, which a
-    // configured `squash-push.yes` does not skip.
+    // configured `squash.yes` does not skip.
     match &forced {
         Some(why) => crate::common::confirm_forced_push(
-            "squash-push",
+            "squash --push",
             bookmark,
             why,
             params.forced,
@@ -617,11 +567,11 @@ pub fn squash_push(
     // found work, so the push still runs.
     if jj::is_empty(&params.repo, &sq.source)? {
         info!(
-            "squash-push: {} is empty, skipping squash, still pushing",
+            "squash --push: {} is empty, skipping squash, still pushing",
             sq.source
         );
     } else {
-        info!("squash-push: squashing {} -> {}...", sq.source, sq.target);
+        info!("squash --push: squashing {} -> {}...", sq.source, sq.target);
         ctx.session(&params.repo)?
             .squash_into(&sq.source, &sq.target)?;
     }
@@ -636,7 +586,7 @@ pub fn squash_push(
         ctx,
         &[crate::push::Send::new(&params.repo, bookmark)],
         crate::push::PushOpts {
-            cmd: "squash-push",
+            cmd: "squash --push",
             forced: if forced.is_some() {
                 ForcedPush::Yes
             } else {
@@ -648,7 +598,7 @@ pub fn squash_push(
         },
     )?;
 
-    info!("squash-push: done");
+    info!("squash --push: done");
 
     // The after-check reports and never fails. The agent repo's
     // transcript grows while the push runs, so a correct push often
@@ -663,15 +613,15 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::options_flags::scope::{Scope, Side};
+    use crate::options_flags::scope::{RepoScope, Scope, Side};
     use crate::{Cli, Commands};
     use clap::Parser;
 
-    fn parse(args: &[&str]) -> SquashPushArgs {
+    fn parse(args: &[&str]) -> SquashArgs {
         let cli = Cli::try_parse_from(args).unwrap();
         match cli.command {
-            Some(Commands::SquashPush(a)) => a,
-            _ => panic!("expected SquashPush"),
+            Some(Commands::Squash(a)) => a,
+            _ => panic!("expected Squash"),
         }
     }
 
@@ -691,27 +641,38 @@ mod tests {
     /// no `-R` is the cwd.
     #[test]
     fn no_args_defaults() {
-        let args = parse(&["vc", "squash-push", "-s", "a"]);
+        let args = parse(&["vc", "squash", "--push", "-s", "a"]);
         assert_eq!(args.bookmark, None);
         assert_eq!(args.repo, None);
-        assert!(args.squash.value.is_none());
+        assert_eq!((args.from, args.into), (None, None));
         assert_eq!(args.scope, Some(RepoScope::Sides(Scope(vec![Side::Bot]))));
     }
 
     /// Without `-s` the parse succeeds, the scope left to the default.
     #[test]
     fn without_scope_parses() {
-        assert_eq!(parse(&["vc", "squash-push"]).scope, None);
-        assert_eq!(parse(&["vc", "squash-push", "-R", ".claude"]).scope, None);
+        assert_eq!(parse(&["vc", "squash", "--push"]).scope, None);
+        assert_eq!(
+            parse(&["vc", "squash", "--push", "-R", ".claude"]).scope,
+            None
+        );
     }
 
     /// The bookmark is `--bookmark`, and a positional is an error.
     #[test]
     fn bookmark_flag_and_a_positional_is_an_error() {
-        let args = parse(&["vc", "squash-push", "--bookmark", "dev-0.14.0", "-s", "w"]);
+        let args = parse(&[
+            "vc",
+            "squash",
+            "--push",
+            "--bookmark",
+            "dev-0.14.0",
+            "-s",
+            "w",
+        ]);
         assert_eq!(args.bookmark.as_deref(), Some("dev-0.14.0"));
         assert_eq!(args.repo, None);
-        let err = parse_err(&["vc", "squash-push", "dev-0.14.0", "-s", "w"]);
+        let err = parse_err(&["vc", "squash", "--push", "dev-0.14.0", "-s", "w"]);
         assert!(err.contains("unexpected argument"), "{err}");
     }
 
@@ -721,57 +682,80 @@ mod tests {
             "vc",
             "--log",
             "/tmp/test.log",
-            "squash-push",
+            "squash",
+            "--push",
             "--bookmark",
             "dev-0.14.0",
             "-R",
             ".claude",
             "-s",
             "p",
-            "--squash",
-            "@,@-",
+            "--from",
+            "@",
+            "--into",
+            "@-",
         ])
         .unwrap();
         assert_eq!(cli.log, Some(PathBuf::from("/tmp/test.log")));
-        if let Some(Commands::SquashPush(args)) = cli.command {
+        if let Some(Commands::Squash(args)) = cli.command {
             assert_eq!(args.bookmark.as_deref(), Some("dev-0.14.0"));
             assert_eq!(args.repo, Some(PathBuf::from(".claude")));
             assert_eq!(args.scope, Some(RepoScope::Por));
-            assert_eq!(args.squash.value, Some(squash_at()));
+            assert_eq!(args.from.as_deref(), Some("@"));
+            assert_eq!(args.into.as_deref(), Some("@-"));
         } else {
-            panic!("expected SquashPush");
+            panic!("expected Squash");
         }
     }
 
     #[test]
     fn long_repo_flag() {
-        let args = parse(&["vc", "squash-push", "--repo", ".claude", "-s", "a"]);
+        let args = parse(&["vc", "squash", "--push", "--repo", ".claude", "-s", "a"]);
         assert_eq!(args.repo, Some(PathBuf::from(".claude")));
     }
 
+    /// What only a push takes is refused without `--push`, and what only a
+    /// fold into the pair takes is refused with it.
     #[test]
-    fn bare_squash() {
-        let args = parse(&["vc", "squash-push", "--squash", "-s", "a"]);
-        assert_eq!(args.squash.value, Some(squash_at()));
+    fn push_and_the_fold_each_have_their_own_flags() {
+        for args in [
+            &["--bookmark", "x"][..],
+            &["--from", "@"],
+            &["--into", "@-"],
+            &["--ask"],
+            &["--yes"],
+        ] {
+            let args = [&["vc", "squash"], args].concat();
+            assert!(parse_err(&args).contains("--push"), "{args:?}");
+        }
+        for args in [
+            &["--title", "a", "--body", "b"][..],
+            &["--ignore-immutable"],
+        ] {
+            let args = [&["vc", "squash", "--push"], args].concat();
+            assert!(parse_err(&args).contains("cannot be used with"), "{args:?}");
+        }
     }
 
+    /// `squash-push`, its name before 0.87.25, is gone, clap's own error
+    /// answering.
     #[test]
-    fn bad_squash() {
-        let err = parse_err(&["vc", "squash-push", "--squash", "@", "-s", "a"]);
-        assert!(err.contains("expected SOURCE,TARGET"), "got: {err}");
+    fn the_older_name_is_gone() {
+        let e = Cli::try_parse_from(["vc", "squash-push", "-s", "a"]).unwrap_err();
+        assert_eq!(e.kind(), clap::error::ErrorKind::InvalidSubcommand, "{e}");
     }
 
     #[test]
     fn gone_flags_rejected() {
-        for flag in ["--detach", "--delay", "--exec", "--push"] {
-            let err = parse_err(&["vc", "squash-push", flag, "-s", "a"]);
+        for flag in ["--detach", "--delay", "--exec", "--squash"] {
+            let err = parse_err(&["vc", "squash", "--push", flag, "-s", "a"]);
             assert!(err.contains(flag), "flag {flag}: {err}");
         }
     }
 
     #[test]
     fn unknown_opt() {
-        let err = parse_err(&["vc", "squash-push", "--bogus", "-s", "a"]);
+        let err = parse_err(&["vc", "squash", "--push", "--bogus", "-s", "a"]);
         assert!(err.contains("--bogus"));
     }
 
@@ -780,15 +764,8 @@ mod tests {
         use crate::test_helpers::Fixture;
 
         let fx = Fixture::new("sp-try-from");
-        let args = SquashPushArgs {
-            bookmark: None,
-            repo: Some(fx.work.clone()),
-            scope: Some(RepoScope::Sides(Scope(vec![Side::Bot]))),
-            squash: crate::options_flags::squash::SquashOption { value: None },
-            yes: false,
-            ask: false,
-            dry_run: Default::default(),
-        };
+        let mut args = parse(&["vc", "squash", "--push", "-s", "a"]);
+        args.repo = Some(fx.work.clone());
         let all = params_for_args(&args).expect("params");
         let [params] = all.as_slice() else {
             panic!("-s a is one repo, got {}", all.len());
@@ -806,13 +783,13 @@ mod tests {
 
     /// `-s b` from the work repo is both repos, work first, and
     /// `-s p` on either side is refused naming the side, so a
-    /// squash-push never acts on half a workspace by accident.
+    /// squash --push never acts on half a workspace by accident.
     #[test]
     fn the_scope_resolves_the_pair_and_refuses_por_on_a_side() {
         use crate::test_helpers::Fixture;
 
         let fx = Fixture::new("sp-scope");
-        let mut args = parse(&["vc", "squash-push", "-s", "b"]);
+        let mut args = parse(&["vc", "squash", "--push", "-s", "b"]);
         args.repo = Some(fx.work.clone());
         let repos: Vec<PathBuf> = params_for_args(&args)
             .expect("params")
@@ -882,7 +859,7 @@ mod tests {
     }
 
     /// A lost publish (`main` moved without a push) is healed by a
-    /// bare squash-push run: it reports the mismatch and publishes,
+    /// bare squash --push run: it reports the mismatch and publishes,
     /// leaving `main == main@origin`.
     #[test]
     fn squash_push_publishes_unpushed_bookmark_move() {
@@ -902,7 +879,7 @@ mod tests {
             forced: ForcedPush::Ask,
         };
         squash_push(&mut crate::test_helpers::test_ctx(), &params)
-            .expect("squash-push should publish the lost commit");
+            .expect("squash --push should publish the lost commit");
 
         let cid = |rev: &str| {
             jj_ok(
@@ -957,7 +934,7 @@ mod tests {
         }
         std::fs::write(fx.work.join("tail.txt"), "an edit\n").expect("write");
         let main_before = cid(&fx.work, "main");
-        let mut args = parse(&["vc", "squash-push", "-s", "b"]);
+        let mut args = parse(&["vc", "squash", "--push", "-s", "b"]);
         args.repo = Some(fx.work.clone());
         let err = params_for_args(&args).expect_err("no bookmark at @-");
         for part in [
@@ -972,7 +949,7 @@ mod tests {
         args.bookmark = Some("main".to_string());
         let mut ctx = crate::test_helpers::test_ctx();
         let named = params_for_args(&args).expect("a named bookmark is checked by the run");
-        let err = SquashPushArgs::run(&mut ctx, &named)
+        let err = squash_push_all(&mut ctx, &named)
             .expect_err("main is not at @-")
             .to_string();
         assert!(err.contains("'main' is not at '@-'"), "{err}");
@@ -989,7 +966,7 @@ mod tests {
         args.yes = true;
         let params = params_for_args(&args).expect("draft is at @-");
         assert_eq!(params[0].bookmark, "draft");
-        SquashPushArgs::run(&mut ctx, &params).expect("pushed");
+        squash_push_all(&mut ctx, &params).expect("pushed");
         assert_eq!(cid(&fx.work, "draft"), cid(&fx.work, "@-"));
         assert_eq!(cid(&fx.work, "draft"), cid(&fx.work, "draft@origin"));
         assert_eq!(cid(&fx.work, "main"), main_before, "main did not move");
@@ -1005,7 +982,7 @@ mod tests {
         std::fs::write(fx.bot.join("journal.txt"), "data\n").expect("write");
         jj_ok(&fx.bot, &["commit", "-m", "main has not reached this"]);
         std::fs::write(fx.work.join("tail.txt"), "an edit\n").expect("write");
-        let mut args = parse(&["vc", "squash-push", "-s", "b", "--yes"]);
+        let mut args = parse(&["vc", "squash", "--push", "-s", "b", "--yes"]);
         args.repo = Some(fx.work.clone());
         let err = params_for_args(&args).expect_err("the agent main is behind");
         assert!(
@@ -1014,7 +991,7 @@ mod tests {
         );
         args.bookmark = Some("main".to_string());
         let named = params_for_args(&args).expect("a named bookmark is checked by the run");
-        SquashPushArgs::run(&mut crate::test_helpers::test_ctx(), &named).expect_err("refused");
+        squash_push_all(&mut crate::test_helpers::test_ctx(), &named).expect_err("refused");
         assert!(
             !jj::is_empty(&fx.work, "@").expect("read"),
             "the edit stays"
@@ -1143,10 +1120,10 @@ mod tests {
         assert!(!resolve_yes(false, false, Some(false), true));
         assert!(resolve_yes(false, false, None, true));
         assert!(!resolve_yes(false, false, None, false));
-        assert!(Cli::try_parse_from(["vc", "squash-push", "-y", "--ask", "-s", "a"]).is_err());
-        let a = parse(&["vc", "squash-push", "--yes", "-s", "a"]);
+        assert!(Cli::try_parse_from(["vc", "squash", "--push", "-y", "--ask", "-s", "a"]).is_err());
+        let a = parse(&["vc", "squash", "--push", "--yes", "-s", "a"]);
         assert!(a.yes && !a.ask);
-        let a = parse(&["vc", "squash-push", "--ask", "-s", "a"]);
+        let a = parse(&["vc", "squash", "--push", "--ask", "-s", "a"]);
         assert!(a.ask && !a.yes);
     }
 
@@ -1165,7 +1142,7 @@ mod tests {
         use crate::test_helpers::Fixture;
 
         let fx = Fixture::new("sp-default-yes");
-        let args = parse(&["vc", "squash-push", "-s", "a"]);
+        let args = parse(&["vc", "squash", "--push", "-s", "a"]);
         let params = params_for(&args, fx.bot.canonicalize().expect("canonical")).expect("params");
         assert!(params.yes, "a bare run does not prompt");
     }
@@ -1180,13 +1157,13 @@ mod tests {
         let cfg = fx.bot.join(crate::config_md::VC_CONFIG_MD);
         let base = std::fs::read_to_string(&cfg).unwrap_or_default();
 
-        let with_key = |v: &str| format!("{base}\n```toml\n[squash-push]\nyes = {v}\n```\n");
+        let with_key = |v: &str| format!("{base}\n```toml\n[squash]\nyes = {v}\n```\n");
         std::fs::write(&cfg, with_key("false")).expect("write config");
         assert_eq!(config_yes(&fx.bot).expect("read"), Some(false));
 
         std::fs::write(&cfg, with_key("\"no\"")).expect("write config");
         let err = config_yes(&fx.bot).expect_err("bad bool").to_string();
-        assert!(err.contains("squash-push.yes"), "{err}");
+        assert!(err.contains("squash.yes"), "{err}");
         assert!(err.contains("\"no\""), "{err}");
 
         std::fs::write(&cfg, base).expect("restore config");
@@ -1204,7 +1181,7 @@ mod tests {
         land_locally(&fx);
         std::fs::write(fx.bot.join("tail.txt"), "session tail\n").expect("write");
         let main_before = cid(&fx.bot, "main");
-        let mut args = parse(&["vc", "squash-push", "-s", "a", "--dry-run"]);
+        let mut args = parse(&["vc", "squash", "--push", "-s", "a", "--dry-run"]);
         args.repo = Some(fx.work.clone());
         assert!(args.dry_run.value);
         let all = params_for_args(&args).expect("params");
@@ -1310,7 +1287,7 @@ mod tests {
 
     #[test]
     fn ochids_at_risk_empty_cases() {
-        // Undescribed source (the normal squash-push snapshot) is safe.
+        // Undescribed source (the normal squash --push snapshot) is safe.
         assert!(ochids_at_risk("", "prev\n\nochid: /aaa\n").is_empty());
         // Source trailers all present in the destination are safe.
         let both = "msg\n\nochid: /aaa\n";

@@ -257,7 +257,7 @@ impl Other {
 /// it knows of its remote. Having none is not wrong, an older or
 /// `--no-url-trailer` commit having none, and an older commit's `ocid:`
 /// and `pcid:` are not checked, since they name SHAs a squash or a
-/// squash-push may change, its `ochid:` being the link. A wrong link is
+/// squash --push may change, its `ochid:` being the link. A wrong link is
 /// repaired by `vc trailers --update`.
 ///
 /// - `orepo:` names the other repo's `origin`, or a former URL the

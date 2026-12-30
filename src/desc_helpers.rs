@@ -201,7 +201,7 @@ fn reflow(run: &[&str], first: &str, rest: &str) -> Vec<String> {
 /// The trailers `vc` stamps: `orepo:` the other repo's URL, and after
 /// it `ochid:` the partner's change id there, one per commit an agent
 /// commit covers. Together they say exactly where each partner is, and
-/// neither holds a SHA, so a rebase, a squash, or a squash-push leaves
+/// neither holds a SHA, so a rebase, a squash, or a squash --push leaves
 /// them valid.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Trailers {
