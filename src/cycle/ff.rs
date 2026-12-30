@@ -107,7 +107,7 @@ pub fn check(f: &FfCycle) -> Result<FfPlan, Box<dyn std::error::Error>> {
         .into());
     }
     if let Some(agent) = &f.agent {
-        check_agent_main(work, agent, &tip)?;
+        agent_repo_check_main(work, agent, &tip)?;
     }
     Ok(FfPlan { tip, at, source })
 }
@@ -188,7 +188,7 @@ fn closed_source(f: &FfCycle) -> Result<String, Box<dyn std::error::Error>> {
 /// `ochid:` trailers name, or above it. Every agent commit moves the
 /// agent `main`, so one behind the partner is a fault to put right, and
 /// it is refused, naming the fix, never moved.
-fn check_agent_main(
+fn agent_repo_check_main(
     work: &Path,
     agent: &Path,
     tip: &str,

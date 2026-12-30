@@ -263,7 +263,7 @@ enum Place {
 fn cycles_bookmark(r: &Running) -> Outcome<String> {
     let work = r.work.as_path();
     if known_bookmark(r, LABEL)?.is_none() {
-        let slug = crate::check::markdown::anchor_slug(&running_title(work, LABEL)?);
+        let slug = crate::markdown::check::anchor_slug(&running_title(work, LABEL)?);
         if jj::local_bookmark_exists(work, &slug)? {
             marks::check(work, &slug, LABEL)?;
             return Ok(slug);

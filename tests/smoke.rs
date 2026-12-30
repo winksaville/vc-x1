@@ -91,14 +91,14 @@ fn cli_version_gate_stops_every_subcommand() {
     run_err(
         fx.cmd()
             .env("PATH", &path)
-            .args(["check", "todo"])
+            .args(["todo", "check"])
             .args(["--file", "TODO.md"]),
     );
     run_ok(
         fx.cmd()
             .env("PATH", &path)
             .arg("--allow-jj-mismatch")
-            .args(["check", "todo"])
+            .args(["todo", "check"])
             .args(["--file", "TODO.md"]),
     );
 

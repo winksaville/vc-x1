@@ -12,9 +12,9 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::check::markdown::anchor_slug;
 use crate::commit::{NONE_IN_PROGRESS, RECORD, section};
 use crate::logging::VC;
+use crate::markdown::check::anchor_slug;
 
 /// The ladder's file, beside the record.
 pub(crate) const LADDER_FILE: &str = "zTOC.md";

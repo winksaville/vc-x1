@@ -14,7 +14,7 @@
 //! - a dual workspace's two `[repos]` registries must resolve to the
 //!   same pair
 //! - the file's own `[[N]]` references and `#anchor` links resolve
-//!   ([`crate::check::markdown`]), and a `vc-config.md#<anchor>`
+//!   ([`crate::markdown::check`]), and a `vc-config.md#<anchor>`
 //!   link names a real key section, which is a schema lookup since
 //!   build.rs derives those anchors from key paths
 //! - a side's config carries `repos.work-dir`, the one `required` key
@@ -506,7 +506,7 @@ fn agent_remote_mismatch(
 /// schema documentation.
 ///
 /// The second half is why a config file gets more than
-/// `check markdown` gives any other file. Those links are
+/// `markdown check` gives any other file. Those links are
 /// generated from key paths, so "does this resolve" is a schema
 /// lookup rather than the markdown crawl the cross-file check
 /// deliberately leaves out.
@@ -515,7 +515,7 @@ fn validate_links(path: &Path, label: &str) -> Result<Counts, Box<dyn Error>> {
         .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let mut counts = Counts::default();
 
-    let report = crate::check::markdown::analyze(&text);
+    let report = crate::markdown::check::analyze(&text);
     for site in &report.sites {
         trace!(
             "{label} ({}):{}: {}",
@@ -542,7 +542,7 @@ fn validate_links(path: &Path, label: &str) -> Result<Counts, Box<dyn Error>> {
         .iter()
         .filter_map(|k| k.reference.rsplit_once('#').map(|(_, a)| a))
         .collect();
-    for (file, slug, line) in crate::check::markdown::cross_file_targets(&text) {
+    for (file, slug, line) in crate::markdown::check::cross_file_targets(&text) {
         if !file.ends_with("vc-config.md") {
             continue;
         }

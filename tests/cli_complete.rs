@@ -42,7 +42,7 @@ fn path_arguments_complete() {
     let cases: &[(&[&str], &str)] = &[
         (&["init", "sr"], "src/"),
         (&["clone", "sr"], "src/"),
-        (&["symlink", "--target", "sr"], "src/"),
+        (&["symlink", "create", "--target", "sr"], "src/"),
         (&["lookup", "no"], "notes.md"),
         (&["lookup", "-s", "work", "no"], "notes.md"),
         (&["init", "x", "--config", "no"], "notes.md"),
@@ -51,7 +51,7 @@ fn path_arguments_complete() {
         (&["config", "merge", "no"], "notes.md"),
         (&["config", "check", "no"], "notes.md"),
         // Already a `PathBuf`, so it completed before the hints.
-        (&["check", "markdown", "no"], "notes.md"),
+        (&["markdown", "check", "no"], "notes.md"),
     ];
     for (args, want) in cases {
         let got = complete(&fx, &dir, args);

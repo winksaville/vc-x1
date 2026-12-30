@@ -27,7 +27,7 @@
 //!   one counted, so a version counted twice is one column. No notes
 //!   file, or one with no table, starts the table with one column.
 //! - `SizeArgs`: the clap surface. Dry-run by default and
-//!   `--no-dry-run` applies, the spelling `desc fix` and `fix-todo`
+//!   `--no-dry-run` applies, the spelling `desc fix` and `todo fix`
 //!   already carry.
 
 use std::path::{Path, PathBuf};

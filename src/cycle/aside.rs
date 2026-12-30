@@ -29,7 +29,7 @@ pub(crate) const REVSET: &str = "bookmarks(glob:\"*.aside.*\")";
 
 /// The bookmark for the edits of the rung titled `rung`.
 fn name(cbm: &str, rung: &str) -> String {
-    format!("{cbm}{ASIDE}{}", crate::check::markdown::anchor_slug(rung))
+    format!("{cbm}{ASIDE}{}", crate::markdown::check::anchor_slug(rung))
 }
 
 /// The revset of the bookmark `name`.

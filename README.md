@@ -18,6 +18,8 @@
     - [agent-files diff](#agent-files-diff)
     - [agent-files copy](#agent-files-copy)
     - [agent-files size](#agent-files-size)
+  - [agent-repo](#agent-repo)
+    - [agent-repo check](#agent-repo-check)
   - [agent-session](#agent-session)
   - [bookmark](#bookmark)
     - [bookmark list](#bookmark-list)
@@ -25,10 +27,6 @@
     - [bookmark move](#bookmark-move)
     - [bookmark rename](#bookmark-rename)
     - [bookmark delete](#bookmark-delete)
-  - [check](#check)
-    - [check agent](#check-agent)
-    - [check markdown](#check-markdown)
-    - [check todo](#check-todo)
   - [chid](#chid)
   - [clone](#clone)
   - [config](#config)
@@ -52,13 +50,14 @@
     - [desc check](#desc-check)
     - [desc fix](#desc-fix)
     - [desc show](#desc-show)
-  - [fix-todo](#fix-todo)
   - [init](#init)
     - [The config init writes](#the-config-init-writes)
     - [The file set](#the-file-set)
     - [A directory a Claude Code session was started in](#a-directory-a-claude-code-session-was-started-in)
   - [list](#list)
   - [lookup](#lookup)
+  - [markdown](#markdown)
+    - [markdown check](#markdown-check)
   - [merge](#merge)
   - [push](#push)
   - [repo](#repo)
@@ -77,7 +76,11 @@
   - [squash-push](#squash-push)
   - [status](#status)
   - [symlink](#symlink)
+    - [symlink create](#symlink-create)
   - [sync](#sync)
+  - [todo](#todo)
+    - [todo check](#todo-check)
+    - [todo fix](#todo-fix)
   - [trailers](#trailers)
     - [trailers update](#trailers-update)
   - [version](#version)
@@ -858,6 +861,33 @@ total                        682      688
 re-run with --no-dry-run to add column v0.2.6
 ```
 
+### agent-repo
+
+`vc agent-repo` acts on the workspace's agent repo.
+
+#### agent-repo check
+
+Check the agent repo is published: `main` matching `main@origin`, with its remote refs tracked. A
+mismatch means that a commit or a Land was made here and not pushed, or that `origin` moved.
+Read-only and cheap (two `jj` lookups, no build steps), and exits non-zero on any finding and fixes
+nothing. Resolve with `vc squash-push -s a`.
+
+```
+# Check the workspace's agent repo
+vc agent-repo check
+
+# An agent repo by its path
+vc agent-repo check -R path/to/.agent-session
+```
+
+| Flag | Description |
+|------|-------------|
+| `-R, --repo <PATH>` | Path to the agent repo [default: the one `repos.agent-dir` names] |
+
+`vc squash-push` reports the condition and proceeds, since publishing is its job. `vc push` no
+longer checks it: an agent repo that hasn't been squash-pushed yet isn't a broken state, and the
+next push publishes it anyway.
+
 ### agent-session
 
 Display a Claude Code session transcript (`.agent-session/<uuid>.jsonl`) as a readable conversation.
@@ -1056,121 +1086,6 @@ vc bookmark delete feat-a-cycle               # locally, a published one left on
 vc bookmark delete feat-a-cycle --push        # and on origin
 vc bookmark delete old -s p -R ../other --dry-run     # print, delete nothing
 ```
-
-### check
-
-`vc check <agent|markdown|todo>`, each a read-only check of the workspace that exits non-zero on a
-finding: that the agent repo is published, a markdown file's own links, and a todo file's numbering.
-`vc check -h` lists them, and each has its own help. The config's check is [`config
-check`](#config-check), and the commit descriptions' is [`desc check`](#desc-check). The work's validation, its
-formatter, lints, and tests, is the project's own task ([Build and
-install](CONTRIBUTING.md#build-and-install)).
-
-#### check agent
-
-Check the agent repo is published: `main` matching `main@origin`, with its remote refs tracked. A
-mismatch means that a commit or a Land was made here and not pushed, or that `origin` moved.
-Read-only and cheap (two `jj` lookups, no build steps), and exits non-zero on any finding and fixes
-nothing. Resolve with `vc squash-push -s a`.
-
-```
-# Check the workspace's agent repo
-vc check agent
-
-# An agent repo by its path
-vc check agent -R path/to/.agent-session
-```
-
-| Flag | Description |
-|------|-------------|
-| `-R, --repo <PATH>` | Path to the agent repo [default: the one `repos.agent-dir` names] |
-
-`vc squash-push` reports the condition and proceeds, since publishing is its job. `vc push` no
-longer checks it: an agent repo that hasn't been squash-pushed yet isn't a broken state, and the
-next push publishes it anyway.
-
-#### check markdown
-
-Check that a markdown record renders and links as written, so a dead anchor or a broken code span
-is found by a command rather than by a reader. It was `check anchors` until 0.87.1. Four checks,
-all within one file:
-
-- every `](#slug)` link and `[N]: #slug` definition resolves to a heading in the same file
-- every `[[N]]` citation has an `[N]:` definition, and every definition is cited, counting the
-  `[text][N]` reference-link form a ladder rung uses for its own subsection
-- no two headings slug to the same anchor, which markdown resolves silently, so every link to it
-  reaches the first heading
-- no code span is cut off by a line that starts a block, a heading or an HTML block such as
-  `<dir`, which renders the span's backtick as text and the rest as something else
-
-Code spans pair as CommonMark pairs them, across a paragraph's lines, so a link or a citation in a
-span is code and one after a wrapped span is seen. Cross-file targets (`](other.md#slug)`) are
-counted but not resolved, since resolving one means slugging another file. Read-only, it prints
-each issue, then a summary that opens with their count, and exits non-zero when there is any.
-
-Beside the checks two style counts, never a failure: a link whose text began on an earlier line, a
-`](` or `][` with no `[` of its own before it, which a search for the link's text misses, and a
-code span whose backticks are on two lines, which a search for its text misses too. The rule they
-count is [Line widths](./agent-data/prose.md#line-widths)', a style to strive for, so the summary
-says how many and `-v` names each.
-
-With no path it checks the work-repo's tracked `.md`, so an ignored file is out, less what the
-workspace's `.vc-config.md` skips, a list of paths, a trailing `/` a directory, where a record
-nothing may fix, frozen history, is named:
-
-```toml
-[check.markdown]
-skip = ["notes/chores/", "notes/done.md"]
-```
-
-Absent, nothing is skipped. A path named on the command line is checked whatever the skip says, a
-directory walked for its `.md`.
-
-```
-# The work-repo's tracked markdown, less the skip
-vc check markdown
-
-# Files and directories, which is also how the frozen history is
-# checked, since the skip does not apply to a path named
-vc check markdown TODO.md notes/chores
-
-# -v adds per-file counts and each link and code span that spans
-# a line, -vv a line per site (every link with how it resolved,
-# every heading with the slug it produced)
-vc -vv check markdown TODO.md
-```
-
-The summary counts links rather than files, so a pass says how much it covered and the cross-file
-tally names what it did not:
-
-```
-check markdown: 0 issue(s) found, 60 files, 335 link(s) checked, 368 cross-file skipped, 866 heading(s), 54 link(s) and 192 code span(s) span a line
-```
-
-A failing target names the nearest heading in the file when one is close enough to be worth
-naming, so the fix usually does not need the file opened.
-
-The slug algorithm is the one [notes.md](./agent-data/notes.md#markdown-anchor-links) documents:
-lowercase, drop every character that is not alphanumeric, a hyphen, or an underscore, and map each
-remaining space to one hyphen. Adjacent spaces are not collapsed, so `a + b` becomes `a--b` while
-`a: b` becomes `a-b`.
-
-#### check todo
-
-Check that the `## Todo` and `## Bugs` sections of a todo file are numbered `1..N` in document
-order, with continuation-line indent matching each entry's number-prefix width. Read-only, and exits
-non-zero if any entry needs fixing.
-
-```
-# Check TODO.md (the default)
-vc check todo
-
-# Check a specific file
-vc check todo --file path/to/todo.md
-```
-
-Each flagged entry prints its corrected first line and a `[line: ...]` tag: the entry's line number
-and what is off (`was N`, `indent A -> B`). Use `fix-todo` to apply the fixes.
 
 ### chid
 
@@ -1741,27 +1656,6 @@ vc desc show -r @-                   # the last commit
 vc desc show -r '::@' -n 3           # the newest three
 ```
 
-### fix-todo
-
-Renumber a todo file's `## Todo` and `## Bugs` sections to `1..N` and normalize each entry's
-continuation-line indent. Dry-run by default, printing each changed entry's corrected line so the
-output is the result, and `--no-dry-run` writes the file in place.
-
-```
-# Dry-run: print the corrected lines
-vc fix-todo
-
-# Renumber the file in place
-vc fix-todo --no-dry-run
-
-# Operate on a specific file
-vc fix-todo --file path/to/todo.md
-```
-
-| Flag | Description |
-|------|-------------|
-| `--no-dry-run` | Write the renumbered file in place [default: dry-run] |
-
 ### init
 
 Create a new project, a dual workspace by default: a work repo with its agent repo nested inside
@@ -2052,6 +1946,75 @@ vc lookup -s agent e355f8b2.jsonl:1200 # repo-relative under the agent repo
 vc lookup ../proj/TODO.md:53              # a workspace elsewhere
 vc lookup TODO.md:11 -r main-             # the line as of a revision
 ```
+
+### markdown
+
+`vc markdown` acts on markdown files.
+
+#### markdown check
+
+Check that a markdown record renders and links as written, so a dead anchor or a broken code span
+is found by a command rather than by a reader. Four checks, all within one file:
+
+- every `](#slug)` link and `[N]: #slug` definition resolves to a heading in the same file
+- every `[[N]]` citation has an `[N]:` definition, and every definition is cited, counting the
+  `[text][N]` reference-link form a ladder rung uses for its own subsection
+- no two headings slug to the same anchor, which markdown resolves silently, so every link to it
+  reaches the first heading
+- no code span is cut off by a line that starts a block, a heading or an HTML block such as
+  `<dir`, which renders the span's backtick as text and the rest as something else
+
+Code spans pair as CommonMark pairs them, across a paragraph's lines, so a link or a citation in a
+span is code and one after a wrapped span is seen. Cross-file targets (`](other.md#slug)`) are
+counted but not resolved, since resolving one means slugging another file. Read-only, it prints
+each issue, then a summary that opens with their count, and exits non-zero when there is any.
+
+Beside the checks two style counts, never a failure: a link whose text began on an earlier line, a
+`](` or `][` with no `[` of its own before it, which a search for the link's text misses, and a
+code span whose backticks are on two lines, which a search for its text misses too. The rule they
+count is [Line widths](./agent-data/prose.md#line-widths)', a style to strive for, so the summary
+says how many and `-v` names each.
+
+With no path it checks the work-repo's tracked `.md`, so an ignored file is out, less what the
+workspace's `.vc-config.md` skips, a list of paths, a trailing `/` a directory, where a record
+nothing may fix, frozen history, is named:
+
+```toml
+[check.markdown]
+skip = ["notes/chores/", "notes/done.md"]
+```
+
+Absent, nothing is skipped. A path named on the command line is checked whatever the skip says, a
+directory walked for its `.md`.
+
+```
+# The work-repo's tracked markdown, less the skip
+vc markdown check
+
+# Files and directories, which is also how the frozen history is
+# checked, since the skip does not apply to a path named
+vc markdown check TODO.md notes/chores
+
+# -v adds per-file counts and each link and code span that spans
+# a line, -vv a line per site (every link with how it resolved,
+# every heading with the slug it produced)
+vc -vv markdown check TODO.md
+```
+
+The summary counts links rather than files, so a pass says how much it covered and the cross-file
+tally names what it did not:
+
+```
+markdown check: 0 issue(s) found, 60 files, 335 link(s) checked, 368 cross-file skipped, 866 heading(s), 54 link(s) and 192 code span(s) span a line
+```
+
+A failing target names the nearest heading in the file when one is close enough to be worth
+naming, so the fix usually does not need the file opened.
+
+The slug algorithm is the one [notes.md](./agent-data/notes.md#markdown-anchor-links) documents:
+lowercase, drop every character that is not alphanumeric, a hyphen, or an underscore, and map each
+remaining space to one hyphen. Adjacent spaces are not collapsed, so `a + b` becomes `a--b` while
+`a: b` becomes `a-b`.
 
 ### merge
 
@@ -2544,7 +2507,7 @@ Behavior notes:
   reaches the prompt.
 - With an empty `@` but work still to do, it skips the squash and still pushes.
 - If the bookmark doesn't match `<bookmark>@origin` at start (an earlier publish was lost, see
-  [check agent](#check-agent)), it says so and proceeds: publishing is its job.
+  [agent-repo check](#agent-repo-check)), it says so and proceeds: publishing is its job.
 - It asks before a forced push, before changing that repo. With `-s b` the work repo is done first,
   so a question about the agent repo comes after the work repo's push. When the squash would fold
   into a target already in `::<bookmark>@origin`, or `<bookmark>@origin` is not an ancestor of the
@@ -2620,6 +2583,10 @@ status: dirty: work @ has changes
 
 ### symlink
 
+`vc symlink` acts on the symlink that leads Claude Code to the agent-repo.
+
+#### symlink create
+
 Create or verify the Claude Code project symlink. Claude Code stores session data in
 `~/.claude/projects/<encoded-path>/`. This command creates a symlink from that location to the
 workspace's agent-repo directory. The encoded path is the project's absolute path with every
@@ -2629,16 +2596,16 @@ directory alone. A target directory that is not there is made.
 
 ```
 # Create symlink for current project (default target: the directory repos.agent-dir names)
-vc symlink
+vc symlink create
 
 # Specify a different target
-vc symlink --target /path/to/session-dir
+vc symlink create --target /path/to/session-dir
 
 # Replace existing symlink without prompting
-vc symlink -y
+vc symlink create -y
 
 # List contents after creation
-vc symlink -l
+vc symlink create -l
 ```
 
 | Flag | Description |
@@ -2820,6 +2787,48 @@ workspace root and resolves both repos by absolute path.
 it's a strict ancestor of the incoming remote. Sync reports `behind` all the same, since it
 classifies from where the bookmark was before the fetch, and its own `bookmark set` then covers
 untracked bookmarks and edge configs where auto-advance is disabled.
+
+### todo
+
+`vc todo` acts on a todo file: it checks the numbering of its entries, and fixes it.
+
+#### todo check
+
+Check that the `## Todo` and `## Bugs` sections of a todo file are numbered `1..N` in document
+order, with continuation-line indent matching each entry's number-prefix width. Read-only, and exits
+non-zero if any entry needs fixing.
+
+```
+# Check TODO.md (the default)
+vc todo check
+
+# Check a specific file
+vc todo check --file path/to/todo.md
+```
+
+Each flagged entry prints its corrected first line and a `[line: ...]` tag: the entry's line number
+and what is off (`was N`, `indent A -> B`). Use `todo fix` to apply the fixes.
+
+#### todo fix
+
+Renumber a todo file's `## Todo` and `## Bugs` sections to `1..N` and normalize each entry's
+continuation-line indent. Dry-run by default, printing each changed entry's corrected line so the
+output is the result, and `--no-dry-run` writes the file in place.
+
+```
+# Dry-run: print the corrected lines
+vc todo fix
+
+# Renumber the file in place
+vc todo fix --no-dry-run
+
+# Operate on a specific file
+vc todo fix --file path/to/todo.md
+```
+
+| Flag | Description |
+|------|-------------|
+| `--no-dry-run` | Write the renumbered file in place [default: dry-run] |
 
 ### trailers
 

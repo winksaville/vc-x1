@@ -333,7 +333,7 @@ example = "../vc-x1"
 
 ## check.markdown.skip
 
-The paths `vc check markdown` leaves out of its default set, the work-repo's tracked `.md`
+The paths `vc markdown check` leaves out of its default set, the work-repo's tracked `.md`
 files, each relative to the workspace root, a trailing `/` naming a directory and everything under
 it: a record nothing may edit, frozen history, whose finding no commit could fix. A path named on
 the command line is checked whatever this says. Absent, nothing is skipped.
@@ -342,8 +342,8 @@ the command line is checked whatever this says. Absent, nothing is skipped.
 [check.markdown.skip]
 homes = ["workspace-code"]
 kind = "str-list"
-doc = "Paths check markdown leaves out of its default set, a trailing / a directory"
-used-by = "check markdown"
+doc = "Paths markdown check leaves out of its default set, a trailing / a directory"
+used-by = "markdown check"
 example = ["notes/chores/", "notes/done.md"]
 ```
 

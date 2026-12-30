@@ -1,11 +1,11 @@
-//! The `fix-todo` subcommand: renumber the `## Todo` / `## Bugs`
+//! The `todo fix` subcommand: renumber the `## Todo` / `## Bugs`
 //! sections of a todo file to `1..N` and normalize each entry's
 //! continuation-line indent.
 //!
 //! Dry-run by default: prints each changed entry's corrected
 //! line so the output *is* the result; `--no-dry-run` writes the
-//! file in place. The rewrite half of the `check todo` /
-//! `fix-todo` pair.
+//! file in place. The rewrite half of the `todo check` /
+//! `todo fix` pair.
 
 use std::path::PathBuf;
 
@@ -16,9 +16,9 @@ use crate::context::Context;
 use crate::subcommand::SubcommandRunner;
 use crate::todo_helpers::{self, Section, TODO_FILE};
 
-/// Clap-derived args for `fix-todo`.
+/// Clap-derived args for `todo fix`.
 #[derive(Args, Debug)]
-pub struct FixTodoArgs {
+pub struct TodoFixArgs {
     /// Todo markdown file to renumber
     #[arg(long, value_name = "PATH", default_value = TODO_FILE)]
     pub file: PathBuf,
@@ -28,19 +28,19 @@ pub struct FixTodoArgs {
     pub no_dry_run: bool,
 }
 
-/// Inputs to the fix-todo op, flat, owned, clap-free.
+/// Inputs to the todo fix op, flat, owned, clap-free.
 ///
-/// Mirrors `FixTodoArgs`: the `--file` path and the
+/// Mirrors `TodoFixArgs`: the `--file` path and the
 /// `--no-dry-run` write toggle.
-pub struct FixTodoParams {
+pub struct TodoFixParams {
     pub file: PathBuf,
     pub no_dry_run: bool,
 }
 
-impl From<&FixTodoArgs> for FixTodoParams {
-    /// Convert clap-derived `FixTodoArgs` into the flat
-    /// `FixTodoParams` (total, every field copies straight over).
-    fn from(a: &FixTodoArgs) -> Self {
+impl From<&TodoFixArgs> for TodoFixParams {
+    /// Convert clap-derived `TodoFixArgs` into the flat
+    /// `TodoFixParams` (total, every field copies straight over).
+    fn from(a: &TodoFixArgs) -> Self {
         Self {
             file: a.file.clone(),
             no_dry_run: a.no_dry_run,
@@ -48,35 +48,35 @@ impl From<&FixTodoArgs> for FixTodoParams {
     }
 }
 
-impl SubcommandRunner for FixTodoArgs {
-    type Params = FixTodoParams;
+impl SubcommandRunner for TodoFixArgs {
+    type Params = TodoFixParams;
 
-    /// Delegate to the `From<&FixTodoArgs>` impl (total).
+    /// Delegate to the `From<&TodoFixArgs>` impl (total).
     fn to_params(&self) -> Result<Self::Params, String> {
-        Ok(FixTodoParams::from(self))
+        Ok(TodoFixParams::from(self))
     }
 
-    /// Run the `fix_todo` op.
+    /// Run the `todo_fix` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        fix_todo(ctx, params)
+        todo_fix(ctx, params)
     }
 }
 
-/// Run the `fix-todo` subcommand: renumber the todo file's
+/// Run the `todo fix` subcommand: renumber the todo file's
 /// `## Todo` / `## Bugs` sections and normalize continuation
 /// indent. Dry-run prints the corrected line of each changed
 /// entry; `--no-dry-run` writes the file.
 ///
-/// `ctx` is unused: fix-todo reads and writes a plain file and
+/// `ctx` is unused: todo fix reads and writes a plain file and
 /// neither the user config nor the `--log` path applies; it's
 /// present for the uniform subcommand-layer signature.
-pub fn fix_todo(_ctx: &Context, params: &FixTodoParams) -> Result<(), Box<dyn std::error::Error>> {
-    debug!("fix-todo: enter");
+pub fn todo_fix(_ctx: &Context, params: &TodoFixParams) -> Result<(), Box<dyn std::error::Error>> {
+    debug!("todo fix: enter");
     let content = std::fs::read_to_string(&params.file)
         .map_err(|e| format!("cannot read {}: {e}", params.file.display()))?;
     let analysis = todo_helpers::analyze(&content);
 
-    info!("fix-todo: {}", params.file.display());
+    info!("todo fix: {}", params.file.display());
 
     let total = analysis.todo_count + analysis.bugs_count;
     if analysis.changes.is_empty() {
@@ -86,7 +86,7 @@ pub fn fix_todo(_ctx: &Context, params: &FixTodoParams) -> Result<(), Box<dyn st
             analysis.todo_count,
             analysis.bugs_count
         );
-        debug!("fix-todo: exit");
+        debug!("todo fix: exit");
         return Ok(());
     }
 
@@ -118,6 +118,6 @@ pub fn fix_todo(_ctx: &Context, params: &FixTodoParams) -> Result<(), Box<dyn st
             todo_helpers::entry_word(n)
         );
     }
-    debug!("fix-todo: exit");
+    debug!("todo fix: exit");
     Ok(())
 }

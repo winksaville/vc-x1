@@ -4,8 +4,8 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (current) [feat: a command is a noun and its verbs (opening)](TODO.md#feat-a-command-is-a-noun-and-its-verbs-opening)
-- [feat: todo, markdown, and agent-repo are nouns with a check](TODO.md#feat-todo-markdown-and-agent-repo-are-nouns-with-a-check)
+- 0 (done) [feat: a command is a noun and its verbs (opening)](TODO.md#feat-a-command-is-a-noun-and-its-verbs-opening)
+- 1 (current) [feat: todo, markdown, and agent-repo are nouns with a check](TODO.md#feat-todo-markdown-and-agent-repo-are-nouns-with-a-check)
 - [feat: check runs every check](TODO.md#feat-check-runs-every-check)
 - [feat: squash-push is squash --push](TODO.md#feat-squash-push-is-squash---push)
 - [docs: the agent-files name the new commands](TODO.md#docs-the-agent-files-name-the-new-commands)

@@ -42,8 +42,8 @@ And no command runs every check. `check --help` lists three of them, and names t
 
 #### Solution
 
-Provisional. A command on the workspace as a whole is a plain verb, and any other is a noun and its
-verbs.
+Provisional. A command on the workspace as a whole, or on its commits, is a plain verb, and any
+other is a noun and its verbs.
 
 | Today | After |
 |---|---|
@@ -53,6 +53,7 @@ verbs.
 | `check agent` | `agent-repo check` |
 | none | `check`, every check |
 | `squash-push` | `squash --push` |
+| `symlink` | `symlink create` |
 
 - `check` runs `todo check`, `markdown check`, `config check`, `desc check`, and `agent-repo check`,
   each with its defaults. It runs them all, whatever one finds, ends with a line for each, and exits
@@ -61,16 +62,17 @@ verbs.
 - `squash --push` does what `squash-push` does today. Its `--bookmark`, `--ask`, and `--yes` come
   with it, each needing `--push`. `--squash SOURCE,TARGET` becomes `--from` and `--into`,
   `jj squash`'s names.
-- The config key `squash-push.yes` becomes `squash.yes`. The old name is still read, with a warning.
+- The config keys follow the names: `squash-push.yes` becomes `squash.yes`, and
+  `check.markdown.skip` becomes `markdown.check.skip`. The old names are still read, with a warning.
 - An old command name goes outright, and typing one gets clap's error.
 - `agent-data/code.md` states the shape, and the set is the draft `v0.3.5-3`, which needs `vc`
   0.87.25.
 
 #### Acceptance check
 
-- `vc todo check`, `vc todo fix`, `vc markdown check`, and `vc agent-repo check` do what the old
-  names did, and `check todo`, `check markdown`, `check agent`, `fix-todo`, and `squash-push` are
-  each refused by clap.
+- `vc todo check`, `vc todo fix`, `vc markdown check`, `vc agent-repo check`, and
+  `vc symlink create` do what the old names did, and `check todo`, `check markdown`, `check agent`,
+  `fix-todo`, `squash-push`, and a bare `symlink` are each refused by clap.
 - `vc check` on this workspace runs the five checks and exits zero. With a broken link put in a
   tracked `.md` it still runs all five, names `markdown check`, and exits non-zero.
 - In a throwaway workspace `vc squash --push -s a --yes` folds the session's tail into a published
@@ -104,6 +106,14 @@ verbs.
 - The renamed key does not raise the configs' `min-vc-version`. An older `vc` ignores `squash.yes`
   and uses its default, true, so only a config that sets it false is read wrong, and then `--ask` is
   lost. To confirm at that rung.
+- `list`, `show`, `merge`, and `squash` act on commits and stay plain verbs (wink + agent,
+  2026-12-30). A noun `commit` was considered: `vc commit` reads as making one, which is
+  `rung commit`'s to do, and the short names are the ones `git` and `jj` users know.
+- `symlink` creates a symlink, and its name did not say so, so it becomes `symlink create`.
+- `lookup` keeps its name. It is about the conversation, `convo lookup` for one, and that name waits
+  for the TUI or GUI over it (wink).
+- `status`, `version`, `chid`, and `agent-session` are nouns with no verb. Each only prints the
+  thing it names.
 - The names change before `v0.3.5`, so the projects that adopt it learn them once.
 
 #### Rungs
@@ -118,8 +128,19 @@ Todo entry moved into this block.
 ##### feat: todo, markdown, and agent-repo are nouns with a check
 
 The three checks move under their nouns, and `fix-todo` becomes `todo fix`. The group `check` goes
-until the next rung gives the name its new meaning. The README's sections change with them, as its
-test asks.
+until the next rung gives the name its new meaning.
+
+* What is done to one thing was spread over commands.
+  - `todo check` and `todo fix` are two verbs of one noun, and `markdown check` and
+    `agent-repo check` are each their noun's first verb. What each does is unchanged.
+  - The code follows the names, `src/todo/`, `src/markdown/`, and `src/agent_repo/`, and the
+    config's check moves to `src/config_cmd/check.rs`, so `src/check/` is gone.
+* `symlink` had no verb, though it creates a symlink.
+  - It is `symlink create`, and a bare `symlink` is refused, listing its verb.
+* An old name is refused by clap, and a test of each noun says so.
+* The README has a section for each new name. The agent-files change in their own rung.
+* Found: the config key `check.markdown.skip` is named for the old command. It is renamed with
+  `squash-push.yes`, two rungs on (wink).
 
 ##### feat: check runs every check
 
@@ -127,8 +148,9 @@ A plain `vc check`, over the five checks, with a line for each at the end.
 
 ##### feat: squash-push is squash --push
 
-`squash` takes `--push` and the options it needs, `squash-push` goes, and its config key is renamed.
-The rehearsal, the fixture's builder, and the messages that suggest the command change with it.
+`squash` takes `--push` and the options it needs, and `squash-push` goes. The two config keys are
+renamed, `squash-push.yes` and `check.markdown.skip`. The rehearsal, the fixture's builder, and the
+messages that suggest the command change with it.
 
 ##### docs: the agent-files name the new commands
 

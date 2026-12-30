@@ -1,7 +1,7 @@
 mod agent_files;
+mod agent_repo;
 mod bookmark;
 mod bot_session;
-mod check;
 mod chid;
 mod clone;
 mod commit;
@@ -18,7 +18,6 @@ mod desc;
 mod desc_helpers;
 mod editor;
 mod file_set;
-mod fix_todo;
 #[cfg(test)]
 mod git_head;
 mod init;
@@ -27,6 +26,7 @@ mod land;
 mod list;
 mod logging;
 mod lookup;
+mod markdown;
 mod md_fence;
 mod merge;
 mod min_version;
@@ -48,6 +48,7 @@ mod sync;
 mod test_helpers;
 #[cfg(test)]
 mod test_tmp_root;
+mod todo;
 mod todo_helpers;
 mod toml_simple;
 mod trailers;
@@ -319,51 +320,40 @@ pub(crate) enum Commands {
 
     /// Retired: `validate`, now `cargo xtask validate full`, refused naming it
     #[command(hide = true)]
-    Validate(check::RetiredArgs),
+    Validate(RetiredArgs),
 
     /// Retired: `build`, now `cargo xtask build`, refused naming it
     #[command(hide = true)]
-    Build(check::RetiredArgs),
+    Build(RetiredArgs),
 
     /// Retired: `build-dev`, now `cargo xtask build`, refused naming it
     #[command(hide = true)]
-    BuildDev(check::RetiredArgs),
+    BuildDev(RetiredArgs),
 
     /// Retired: `install`, now `cargo xtask install`, refused naming it
     #[command(hide = true)]
-    Install(check::RetiredArgs),
+    Install(RetiredArgs),
 
     /// Retired: `install-dev`, now `cargo xtask install`, refused naming it
     #[command(hide = true)]
-    InstallDev(check::RetiredArgs),
+    InstallDev(RetiredArgs),
 
     /// Retired: `run`, now `cargo xtask run`, refused naming it
     #[command(hide = true)]
-    Run(check::RetiredArgs),
+    Run(RetiredArgs),
 
     /// Retired: `run-dev`, now `cargo xtask run`, refused naming it
     #[command(hide = true)]
-    RunDev(check::RetiredArgs),
+    RunDev(RetiredArgs),
 
-    /// Check the workspace: its records and agent repo
-    #[command(
-        long_about = "Check the workspace, read-only, exiting non-zero on a finding.\n\n\
-        `check markdown` a markdown file's links and code spans, `check\n\
-        todo` a todo file's numbering, and `check agent` that the agent\n\
-        repo is published. The config's check is `config check`, and the\n\
-        commit descriptions' is `desc check`."
-    )]
-    Check(check::CheckArgs),
+    /// The workspace's agent repo: check that it is published
+    AgentRepo(agent_repo::AgentRepoArgs),
 
-    /// Renumber todo-file entries (dry-run by default)
-    #[command(
-        long_about = "Renumber a todo file's `## Todo` and `## Bugs` sections.\n\n\
-        Renumbers each section 1..N in document order and normalizes\n\
-        continuation-line indent to the number-prefix width. Dry-run\n\
-        by default: prints each changed entry's corrected line; pass\n\
-        --no-dry-run to write the file in place."
-    )]
-    FixTodo(fix_todo::FixTodoArgs),
+    /// Markdown files: check their links, citations, and code spans
+    Markdown(markdown::MarkdownArgs),
+
+    /// A todo file: check its entries' numbering, or fix it
+    Todo(todo::TodoArgs),
 
     /// Clone a project, a dual workspace or a plain repo with -s por
     Clone(clone::CloneArgs),
@@ -371,7 +361,7 @@ pub(crate) enum Commands {
     /// Create a project, a dual workspace or a plain repo with -s por
     Init(init::InitArgs),
 
-    /// Create Claude Code project symlink
+    /// The Claude Code project symlink: create it
     Symlink(symlink::SymlinkArgs),
 
     /// A workspace's repos as a whole: delete, rename, or move them
@@ -500,7 +490,7 @@ pub(crate) enum Commands {
 
     /// Retired: `commit`, now `rung commit`, refused naming it
     #[command(hide = true)]
-    Commit(check::RetiredArgs),
+    Commit(RetiredArgs),
 
     /// Fold the working copies into the pair before it is pushed, with -s
     #[command(long_about = "\
@@ -752,6 +742,15 @@ where
     asked
 }
 
+/// The arguments of a retired name, swallowed so its fix-it shows for
+/// any invocation.
+#[derive(clap::Args, Debug)]
+#[command(disable_help_flag = true)]
+struct RetiredArgs {
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true, num_args = 0..)]
+    rest: Vec<String>,
+}
+
 fn main() -> ExitCode {
     let code = run();
     config_renames::report();
@@ -940,8 +939,9 @@ fn run() -> ExitCode {
         Commands::InstallDev(_) => retired(retired_task("install-dev", "install")),
         Commands::Run(_) => retired(retired_task("run", "run")),
         Commands::RunDev(_) => retired(retired_task("run-dev", "run")),
-        Commands::Check(args) => args.dispatch(&mut ctx),
-        Commands::FixTodo(args) => args.dispatch(&mut ctx),
+        Commands::AgentRepo(args) => args.dispatch(&mut ctx),
+        Commands::Markdown(args) => args.dispatch(&mut ctx),
+        Commands::Todo(args) => args.dispatch(&mut ctx),
         Commands::Clone(args) => args.dispatch(&mut ctx),
         Commands::Init(args) => args.dispatch(&mut ctx),
         Commands::Symlink(args) => args.dispatch(&mut ctx),
@@ -1257,7 +1257,7 @@ mod tests {
                 let text = std::fs::read_to_string(root.join(file)).unwrap_or_default();
                 let found = text.lines().filter(|l| l.starts_with('#')).any(|l| {
                     let heading = l.trim_start_matches('#').trim();
-                    crate::check::markdown::anchor_slug(heading) == anchor
+                    crate::markdown::check::anchor_slug(heading) == anchor
                 });
                 if text.is_empty() || !(anchor.is_empty() || found) {
                     bad.push(format!("{path:?}: {link}"));

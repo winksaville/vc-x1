@@ -1626,7 +1626,7 @@ pub(crate) fn cycle_bookmark(
         marks::refuse_paired(work, &name, label)?;
         return Ok(name);
     }
-    let slug = crate::check::markdown::anchor_slug(&title);
+    let slug = crate::markdown::check::anchor_slug(&title);
     if jj::local_bookmark_exists(work, &slug)? {
         marks::check(work, &slug, label)?;
         marks::refuse_off(work, &slug, label)?;
@@ -1686,7 +1686,7 @@ pub(crate) fn published_by_other(
 fn ladder(r: &Running) -> Result<(), Box<dyn std::error::Error>> {
     let label = "cycle ladder";
     let title = running_title(&r.work, label)?;
-    let slug = crate::check::markdown::anchor_slug(&title);
+    let slug = crate::markdown::check::anchor_slug(&title);
     // The name the refusals give, and whether there is a cycle to read.
     let known = known_bookmark(r, label)?;
     let name = known.as_ref().unwrap_or(&slug); // OK: with no pair, the name `plan start` gives
@@ -2733,7 +2733,7 @@ pub fn push_check(ctx: &Context, p: &PushCycle) -> Result<PushPlan, Box<dyn std:
             remote.get(b.as_str()) != local.as_ref()
         })
         .collect();
-    let slug = crate::check::markdown::anchor_slug(&cycle);
+    let slug = crate::markdown::check::anchor_slug(&cycle);
     let stale = [&slug, &marks::obm(&slug)]
         .iter()
         .any(|b| remote.contains_key(b.as_str()))

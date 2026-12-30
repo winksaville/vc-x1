@@ -1,4 +1,4 @@
-//! The `check markdown` subcommand: check that a markdown record
+//! The `markdown check` subcommand: check that a markdown record
 //! renders and links as written, so a dead anchor or a broken code
 //! span is found by a command rather than by a reader. It was `check
 //! anchors` until 0.87.1, when the code spans made it more than that.
@@ -40,9 +40,9 @@ use log::{debug, info, trace, warn};
 use crate::context::Context;
 use crate::subcommand::SubcommandRunner;
 
-/// Clap-derived args for `check markdown`.
+/// Clap-derived args for `markdown check`.
 #[derive(Args, Debug)]
-pub struct CheckMarkdownArgs {
+pub struct MarkdownCheckArgs {
     /// Markdown files or directories to check, a directory's `.md`
     /// walked [default: the work-repo's tracked `.md`, less
     /// `check.markdown.skip`]
@@ -50,31 +50,31 @@ pub struct CheckMarkdownArgs {
     pub paths: Vec<PathBuf>,
 }
 
-/// Inputs to the check markdown op, flat, owned, clap-free.
-pub struct CheckMarkdownParams {
+/// Inputs to the markdown check op, flat, owned, clap-free.
+pub struct MarkdownCheckParams {
     pub paths: Vec<PathBuf>,
 }
 
-impl From<&CheckMarkdownArgs> for CheckMarkdownParams {
+impl From<&MarkdownCheckArgs> for MarkdownCheckParams {
     /// Convert clap-derived args into the flat params (total).
-    fn from(a: &CheckMarkdownArgs) -> Self {
+    fn from(a: &MarkdownCheckArgs) -> Self {
         Self {
             paths: a.paths.clone(),
         }
     }
 }
 
-impl SubcommandRunner for CheckMarkdownArgs {
-    type Params = CheckMarkdownParams;
+impl SubcommandRunner for MarkdownCheckArgs {
+    type Params = MarkdownCheckParams;
 
-    /// Delegate to the `From<&CheckMarkdownArgs>` impl (total).
+    /// Delegate to the `From<&MarkdownCheckArgs>` impl (total).
     fn to_params(&self) -> Result<Self::Params, String> {
-        Ok(CheckMarkdownParams::from(self))
+        Ok(MarkdownCheckParams::from(self))
     }
 
-    /// Run the `check_markdown` op.
+    /// Run the `markdown_check` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        check_markdown(ctx, params)
+        markdown_check(ctx, params)
     }
 }
 
@@ -817,18 +817,18 @@ fn named_files(paths: &[PathBuf]) -> Vec<PathBuf> {
     out
 }
 
-/// Run the `check markdown` subcommand: check each file's own
+/// Run the `markdown check` subcommand: check each file's own
 /// links and code spans and report every finding, then a summary and
 /// the issues' count, failing when any was found.
 ///
 /// `ctx` is unused: the check reads plain files and neither the
 /// user config nor the `--log` path applies. It is present for the
 /// uniform subcommand-layer signature.
-pub fn check_markdown(
+pub fn markdown_check(
     _ctx: &Context,
-    params: &CheckMarkdownParams,
+    params: &MarkdownCheckParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    debug!("check markdown: enter");
+    debug!("markdown check: enter");
     let files = if params.paths.is_empty() {
         let root = crate::common::find_workspace_root()
             .ok_or("not inside a workspace: name the paths to check")?;
@@ -892,15 +892,15 @@ pub fn check_markdown(
     // The spanning counts are style, reported and never failed on.
     // The issues lead, so the line says first whether the run passed.
     info!(
-        "check markdown: {findings} issue(s) found, {n} {word}, {checked} link(s) checked, {} \
+        "markdown check: {findings} issue(s) found, {n} {word}, {checked} link(s) checked, {} \
          cross-file skipped, {} heading(s), {} link(s) and {} code span(s) span a line",
         total.anchors_cross_file, total.headings, total.links_spanning, total.spans_wrapping
     );
     if findings == 0 {
-        debug!("check markdown: exit");
+        debug!("markdown check: exit");
         Ok(())
     } else {
-        debug!("check markdown: exit with findings");
+        debug!("markdown check: exit with findings");
         Err(crate::subcommand::Reported.into())
     }
 }
@@ -988,7 +988,7 @@ mod tests {
     /// `.git` aside, and a named file is taken as given.
     #[test]
     fn a_named_directory_is_walked_for_its_markdown() {
-        let dir = crate::test_tmp_root::resolve_tmp_root().join("vc_x1_check_markdown_walk");
+        let dir = crate::test_tmp_root::resolve_tmp_root().join("vc_x1_markdown_check_walk");
         let _ = std::fs::remove_dir_all(&dir);
         for f in ["b.md", "a.md", "c.txt", "sub/d.md", ".jj/e.md", ".git/f.md"] {
             let p = dir.join(f);

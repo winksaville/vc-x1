@@ -1,11 +1,11 @@
-//! The `check todo` subcommand: check that the `## Todo` and
+//! The `todo check` subcommand: check that the `## Todo` and
 //! `## Bugs` sections of a todo file are numbered `1..N` in
 //! document order, with continuation-line indent matching each
 //! entry's number-prefix width.
 //!
 //! Read-only diagnostic; exits non-zero if any entry needs
-//! fixing. The check half of the `check todo` / `fix-todo`
-//! pair: `fix-todo` is the rewrite.
+//! fixing. The check half of the `todo check` / `todo fix`
+//! pair: `todo fix` is the rewrite.
 
 use std::path::PathBuf;
 
@@ -17,62 +17,62 @@ use crate::logging::VC;
 use crate::subcommand::SubcommandRunner;
 use crate::todo_helpers::{self, Section, TODO_FILE};
 
-/// Clap-derived args for `check todo`.
+/// Clap-derived args for `todo check`.
 #[derive(Args, Debug)]
-pub struct CheckTodoArgs {
+pub struct TodoCheckArgs {
     /// Todo markdown file to check
     #[arg(long, value_name = "PATH", default_value = TODO_FILE)]
     pub file: PathBuf,
 }
 
-/// Inputs to the check todo op, flat, owned, clap-free.
+/// Inputs to the todo check op, flat, owned, clap-free.
 ///
-/// Mirrors `CheckTodoArgs`: the `--file` path.
-pub struct CheckTodoParams {
+/// Mirrors `TodoCheckArgs`: the `--file` path.
+pub struct TodoCheckParams {
     pub file: PathBuf,
 }
 
-impl From<&CheckTodoArgs> for CheckTodoParams {
-    /// Convert clap-derived `CheckTodoArgs` into the flat
-    /// `CheckTodoParams` (total, the single field copies over).
-    fn from(a: &CheckTodoArgs) -> Self {
+impl From<&TodoCheckArgs> for TodoCheckParams {
+    /// Convert clap-derived `TodoCheckArgs` into the flat
+    /// `TodoCheckParams` (total, the single field copies over).
+    fn from(a: &TodoCheckArgs) -> Self {
         Self {
             file: a.file.clone(),
         }
     }
 }
 
-impl SubcommandRunner for CheckTodoArgs {
-    type Params = CheckTodoParams;
+impl SubcommandRunner for TodoCheckArgs {
+    type Params = TodoCheckParams;
 
-    /// Delegate to the `From<&CheckTodoArgs>` impl (total).
+    /// Delegate to the `From<&TodoCheckArgs>` impl (total).
     fn to_params(&self) -> Result<Self::Params, String> {
-        Ok(CheckTodoParams::from(self))
+        Ok(TodoCheckParams::from(self))
     }
 
-    /// Run the `check_todo` op.
+    /// Run the `todo_check` op.
     fn run(ctx: &mut Context, params: &Self::Params) -> Result<(), Box<dyn std::error::Error>> {
-        check_todo(ctx, params)
+        todo_check(ctx, params)
     }
 }
 
-/// Run the `check todo` subcommand: scan the todo file and
+/// Run the `todo check` subcommand: scan the todo file and
 /// report each `## Todo` / `## Bugs` entry whose number or
 /// continuation indent is off; errors if any are found.
 ///
-/// `ctx` is unused: check todo reads a plain file and neither
+/// `ctx` is unused: todo check reads a plain file and neither
 /// the user config nor the `--log` path applies; it's present for
 /// the uniform subcommand-layer signature.
-pub fn check_todo(
+pub fn todo_check(
     _ctx: &Context,
-    params: &CheckTodoParams,
+    params: &TodoCheckParams,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    debug!("check todo: enter");
+    debug!("todo check: enter");
     let content = std::fs::read_to_string(&params.file)
         .map_err(|e| format!("cannot read {}: {e}", params.file.display()))?;
     let analysis = todo_helpers::analyze(&content);
 
-    info!("check todo: {}", params.file.display());
+    info!("todo check: {}", params.file.display());
 
     let mut last_section: Option<Section> = None;
     for c in &analysis.changes {
@@ -94,7 +94,7 @@ pub fn check_todo(
             analysis.todo_count,
             analysis.bugs_count
         );
-        debug!("check todo: exit");
+        debug!("todo check: exit");
         Ok(())
     } else {
         info!(
@@ -103,9 +103,9 @@ pub fn check_todo(
             analysis.todo_count,
             analysis.bugs_count
         );
-        debug!("check todo: exit with issues");
+        debug!("todo check: exit with issues");
         Err(format!(
-            "{n} todo {} to fix, run `{VC} fix-todo`",
+            "{n} todo {} to fix, run `{VC} todo fix`",
             todo_helpers::entry_word(n)
         )
         .into())
