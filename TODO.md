@@ -17,7 +17,9 @@ The other files are listed in [zTOC.md](zTOC.md).
 Where the agent was, for the agent that comes next. Ephemeral, never a record, read first at
 acquaint, acted on, and reset to `_None._` by the reader.
 
-_None._
+- A guard is live for Bash commands: one with a pipe is denied unless it starts with `set -o
+  pipefail`, a here-document that holds a bar too, and every command is logged. The Waiting entry
+  **The guard's trial is judged** says where its files are.
 
 ## In Progress
 
@@ -82,20 +84,37 @@ and promotes what is met ([Opening](AGENTS.md#opening)).
     them.
   - Place when unblocked: none of its own, it unblocks **Drop the retired task commands**.
 
-- **The guard's trial is judged.** (wink + agent, 2026-12-29, from **chore(agent-files): the set
-  carries no hooks**) `bash-guard.sh` denied a command that hides its exit status. It is unregistered
-  on the 3900x since 2026-12-29, and its file is kept in `~/.claude/hooks/`, to learn whether the
-  written rule is enough.
-  - Search the transcripts since then for commands that it would have denied, and look for a failure
-    that the agent missed. Before the trial it denied 300 commands in two months, about half of them
-    harmless reads.
-  - None missed: delete the file, there and in `~/scripts`. Some missed: register it again from
-    `~/scripts`, for tests, builds, and commands that change something, and not for reads.
-  - The current one and its 19 test cases are in this repo's history, at `5fcba24066e7`, in
-    `agent-data/bash-guard.sh` and `agent-data/hooks.sh`. The copy in `~/scripts` is older.
-  - The first one of the trial: this cycle ran `cargo xtask bump 0.87.24 | head -1`. `head` ended
-    first, the bump failed in its last step, and the command said that it passed.
-  - Waits on: about a week of use, so 2027-01-05.
+- **The guard's trial is judged.** (wink + agent, 2027-01-01, from **chore: a guard refuses a
+  masked exit status**) A guard in this workspace denies a command that has a pipe and does not
+  start with `set -o pipefail`, and logs every Bash command. The trial asks how well the written
+  rule holds, and whether a skill makes it hold better.
+  - The guard, its tests, and `count.sh` are in a repo of their own, `claude-hooks`, cloned
+    beside this one, and the guard as it was first tried is in that cycle's record. `count.sh`
+    prints the figures from `commands.log`: the commands, those with a pipe, those denied, and the
+    run before each denial.
+  - The repo's README says how the guard is registered for the user and where its log is, and
+    holds the trial as this entry does. Once the repo is pushed the trial is judged from there,
+    and this entry goes.
+  - Still to do, each on the user's word: the repo's first commit and push, and the registration
+    in `~/.claude/settings.json`, which replaces the one in this workspace's
+    `.claude/settings.local.json`.
+  - First count: the guard and the rule in `AGENTS.md`, from 2027-01-01.
+  - Second count: a `SKILL.md` that states the requirement is added, and the log is started again.
+    It is a cycle of its own.
+  - Both counts poor: a `doit` program that runs every command is weighed. The user leans towards
+    it, and the decision is made then. We think it is worth writing only if it takes over the Long
+    output rule too.
+  - Read the denied lines before judging. A denial of a here-document or of an odd quote is the
+    guard's fault and not the agent's, and is counted out.
+  - Open, to settle before the first count is read: the rate that is poor, and the length of each
+    count. We think 20 sessions each, and poor as more than one denial in ten commands with a pipe.
+  - Not tested: whether a subagent reads `AGENTS.md` without being told to. The log's agent column
+    says how many denials are a subagent's.
+  - The guard before this one is unregistered on the 3900x since 2026-12-29. Its file is kept in
+    `~/.claude/hooks/`, and it and its 19 test cases are in this repo's history, at `5fcba24066e7`,
+    in `agent-data/bash-guard.sh` and `agent-data/hooks.sh`. The copy in `~/scripts` is older.
+    Delete both when this trial is judged.
+  - Waits on: the first count's sessions, about two weeks, so 2027-01-15.
   - Place when unblocked: first, being small.
 - **The old `vc-x1` and its config are removed.** (wink + agent, 2026-12-28, from **feat: the command
   is named vc**) The installed `vc-x1`, 0.87.21, and `~/.config/vc-x1` stay until the projects below
@@ -120,6 +139,19 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
+### docs: zTOC.md links each section of TODO.md
+
+A reader in `zTOC.md` cannot go to `## In Progress`. The `TODO.md` line of `## The TOC` links the
+todo list alone, so the other five sections are reached by opening `TODO.md` at its top.
+
+- Under the `TODO.md` line, add a link to each of the six sections: Continuation notes, In Progress,
+  Waiting, Todo, Ideas, and Closed.
+- The six are written by hand. They change only when a section is added or renamed.
+- Say so in `agent-data/notes.md > zTOC format`, which is an agent-file.
+- Give the skeleton `zTOC.md` of a new workspace the same six lines.
+- **feat: zTOC.md lists the Todo and Waiting entries** is the larger change, where the tool writes
+  each entry's title. This one is the part that does not change.
+
 ### docs: the README suggests Claude Code settings
 
 Another developer has to be able to install `vc`, take the agent-files, and work, with no change to
@@ -139,7 +171,8 @@ section to the README, each part of it optional (wink + agent, 2026-12-29).
   - `squash-push` publishes. `bookmark delete` and `cycle land` can. `sync` moves local bookmarks and
     publishes nothing. Read each command's help for the full list.
 - The rest is each developer's own, and is named at most: a guard for the exit status, keeping the
-  machine awake, and `autoMode`. It suggests no guard before **The guard's trial is judged**.
+  machine awake, and `autoMode`. It suggests no guard before **The guard's trial is judged**, whose
+  guard is in this workspace alone, in files that git ignores.
 - A user of another agent has other settings. The section says that it is for Claude Code.
 - Open: whether wink takes the `ask` rules too. Each draft push would then prompt.
 
@@ -162,6 +195,34 @@ as `v0.3.5` and propose it to the family.
 - A member tries the set before it is proposed. The guides in the README are run against it first.
 - Each project that adopts it stops using `vc-x1`. When the last one has, the old binary and
   `~/.config/vc-x1` are deleted.
+
+### chore: vc-agent-files holds the set for every adopter
+
+The agent-files of `v0.3.5` are in `vc-x1` alone, so a project that adopts them has to reach into
+this repo for them. Copy the set to a repo of its own, `vc-agent-files`, and have each project adopt
+from there, `scripts` first (wink + agent, 2027-01-01).
+
+- By the rules as they are it is one more adopter, one with no project. `AGENTS.md` does not change.
+- It holds what `file-set.toml` lists, `file-set.toml` itself, and a short README. The set links to
+  `CONTRIBUTING.md`, `TODO.md`, and `zTOC.md`, so it holds a skeleton of each, or its links break.
+- Its first commit is the landed `v0.3.5`, with the tag `v0.3.5`, and each later version is one
+  commit and one tag. It is a plain repo with no agent-repo, written from here on wink's word, since
+  it has no agent of its own.
+- A change goes one way. It is tried in a project's own copy, here most often, since the rules and
+  `vc` change together. It is then proposed to `vc-agent-files`, and the others adopt from there.
+- `vc-x1` keeps its own committed copy, as any adopter may. `agent-files diff` against a clone of
+  `vc-agent-files` says when the two differ.
+- Find out whether `agent-files copy` and `init --from` take a URL. If they take a path alone, a
+  project clones the repo first, until **feat: repo update takes a project's set from a path or a
+  URL**.
+- Read the set for anything private before the first push, if the repo is public.
+- Announce it on the family's messages. Then ask `scripts` to install the guard of **The guard's
+  trial is judged** from its repo, `claude-hooks`, and to register it for the user on each
+  machine.
+- Older repos keep their names, `vc-x1-messages` and the fixtures' two.
+- Open, and not part of this: a project that reads the rules from a clone and commits no copy. We
+  think a rule read from a file holds less well than one in the `AGENTS.md` that every session
+  loads, and a commit would no longer hold the rules it was made under.
 
 ### feat: symlink check and symlink remove
 
@@ -5158,159 +5219,165 @@ its own directory) are separate traversals over the same three values today, and
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### fix: --yes answers a prompt, and --force gets past a refusal
+### chore: a guard refuses a masked exit status
 
 #### Problem
 
-`--yes` and `--force` do two different jobs, and some commands mix them up. `agent-data/code.md >
-vc-x1's command shape` has the rule: `--yes` answers a y/n question, `--force` gets past a refusal,
-and the message of a question or a refusal names its flag. An inventory of `src/` and `xtask/` found
-these that break it:
+The user acts on what the agent reports about a command: "validation passed" decides whether a rung
+is committed. A few shell forms make a failed command report a pass, and nothing shows it when the
+agent uses one by mistake.
 
-- `cycle close --squash` and `cycle squash` refuse to rewrite an agent commit that is on
-  `main@origin`, and ask nothing. `--yes` gets past that refusal.
-- `bookmark move` and `bookmark rename` refuse `-s a` and `-s b`, and ask nothing. `--yes` gets past
-  that refusal too.
-- `cycle push` asks before a forced push, and `--force` answers it.
-- `cycle close --push` asks before a forced push and says that `--yes` answers. With no `--squash`,
-  `cycle close` refuses `--yes`.
-- `symlink create` asks before it replaces a symlink. With no terminal it stops with "aborted", and
-  does not name `--yes`.
-- `squash --push -s b` asks about the agent-repo after it has pushed the work-repo. A no then leaves
-  the job half done.
+- A pipe exits with the status of its last command, so `cargo test | tail` passes when the test
+  fails.
+- An echo of `$?` prints the status, and the command then exits 0.
+- The written rule, `AGENTS.md > Working practices > Exit status`, is followed by care, and care
+  sometimes lapses. On the first day with no guard the agent ran `cargo xtask bump 0.87.24 | head
+  -1`, the bump failed, and the command passed.
+- Claude Code does not set `pipefail` and has no setting for it. The request, issue 13057 of
+  `anthropics/claude-code`, was closed unanswered. Its documents leave a rule that must hold to the
+  user's own hooks.
+- Nothing counts how often the rule is broken, so a change to the rule cannot be judged. The guard
+  before this one denied 300 commands in two months, and no record says how many had a pipe.
 
 #### Solution
 
-Each command follows the rule:
+A rule whose violation is silent got a program that denies the wrong form and counts it. The
+agent then sees the denial and types the right form, and the count says how well the written rule
+holds. The guard was written, tested, and registered in this workspace, and nothing that git tracks
+changed but the record.
 
-- `--force` replaces `--yes` where a command refuses: `cycle close --squash`, `cycle squash`,
-  `bookmark move`, and `bookmark rename`.
-- `--yes` answers every question: `cycle push` takes it in place of `--force`, `cycle close` takes it
-  in every shape, and `symlink create` names it when there is no terminal. `cycle close --push` asks
-  before it makes the closing.
-- `squash --push` asks all its questions before it changes either repo.
-- A `cycle close` that fails undoes both halves, or keeps both when only the push failed.
+- The guard is a Claude Code hook that runs before each Bash command. It denies a command that has
+  a pipe and does not start with `set -o pipefail`. A pipe is one of:
+  - a bar with a space on each side, ` | `
+  - a bar after a space at the end of a line, ` |`
+  - a bar that starts a line, before a space
+- Quoted text is removed before the pipe is looked for, by a regular expression that matches a
+  simple quoted string, `'...'` or `"..."`. A quote with no partner is left in, so its command is
+  searched as it was typed.
+- The guard writes one line to `tmp-durable/bash-guard/commands.log` for every Bash command: the
+  time, the session's id, the agent, the verdict, and the command. The agent is `main` or a
+  subagent's type, and the verdict is `no-pipe`, `passed`, or `denied`.
+  - A `denied` line also holds the run before it, the number of commands since the last denial, or
+    since the log began. The guard counts it from the log, and prints it in its message.
+  - The log is the only store. No counter is kept beside it, since every figure is a count of its
+    lines: the commands, those with a pipe, those denied, and the run before each denial.
+  - For a quick look the guard's directory has a `count.sh`, which prints them from the log.
+  - The command is kept whole, so a denial that was not needed can be found and the expression
+    corrected.
+- A denied command is never run, so it has no exit status and no output of its own. What the agent
+  and the user see is the guard's message, whose first line is always `bash-guard: denied, a pipe
+  with no pipefail`, followed by the prefix to type. A command that ran and failed never shows that
+  line.
+- An `echo` of `$?` is not checked. It stays with the written rule.
+- A second hook, at the start of a session, turns `pipefail` on for every Bash command. It covers a
+  pipe that the guard cannot see, one inside a script or inside quotes.
+- Both are tried in this workspace alone, in `.claude/settings.local.json`, which git ignores. The
+  guard and its tests are in `tmp-durable/bash-guard/`, which git ignores too.
+- The trial goes on after this cycle, and the Waiting entry **The guard's trial is judged** holds
+  it:
+  - First the guard and the written rule, counted.
+  - Then a `SKILL.md` that states the requirement is added, and the count is taken again.
+  - If both counts are poor, a `doit` program that runs every command is weighed. The user leans
+    towards it, and the decision is made then.
+- At the closing the guard's files moved to a repo of their own, `claude-hooks`, beside this
+  one, where the guard serves every project: its log is under `~/.local/state/bash-guard/` and each
+  line names its project. The user's work is moving to other repos, where a guard in one workspace
+  would see no command. This workspace's registration names the new place, until the guard is
+  registered for the user.
 
 #### Acceptance check
 
-- Without `--force`, `cycle close --squash`, `cycle squash`, `bookmark move -s a`, and `bookmark rename
-  -s a` each refuse and name `--force`. With it they do the work, and `--yes` does not get past the
-  refusal.
-- With no terminal, `cycle push` of a rewritten draft names `--yes` and sends nothing. With `--yes` it
-  sends.
-- `cycle close main --push --yes` is accepted with no `--squash`.
-- `symlink create` with no terminal, over a symlink to another target, names `--yes` and changes
-  nothing.
-- `squash --push -s b` with no terminal, when only the agent-repo's push would be forced, changes and
-  pushes nothing in either repo.
-- No text in the agent-files, `README.md`, or the help names the old flag for one of these.
-- `cargo xtask rehearse` passes.
+Passed on 2027-01-01, in the work rung. The guard took effect in the session that registered it,
+so no restart was needed. In this workspace, with both hooks registered:
 
-Passed on 2026-12-30, with the build of the closing. Each command was run by hand in a
-throwaway workspace with a home of its own, with no terminal.
+- `tmp-durable/bash-guard/test.sh` passes every case.
+- The agent runs `ls | wc -l`, and the guard denies it with the text to type.
+- The agent runs `set -o pipefail; ls | wc -l`, and it prints a count.
+- The agent runs `set -o pipefail; cargo xtask no-such-task 2>&1 | tail -3`, and the Bash tool
+  reports a failure.
+- The agent runs `rg 'a | b' TODO.md`, and the guard lets it through.
+- The agent runs `true || true`, and the guard lets it through.
+- A subagent runs `ls | wc -l`, and the guard denies it.
+- `commands.log` holds one line for each of the six commands above: two `denied`, two `passed`,
+  and two `no-pipe`. The second denial's run is the number of commands between it and the first.
+- `shopt -o pipefail` prints `on`.
 
 #### Deliberation
 
-- The old flag goes at once, with no warning period.
-  - It is the rule in `code.md` for a retired spelling. `clap` then gives its own error, which lists
-    the flags that there are.
-- `cycle push` takes `--yes`, provisional.
-  - It asks a question, so the rule gives it `--yes`, as `push` and `squash --push` have it.
-  - **feat: a forced push is asked for by --force, and a protected bookmark refuses it** may change
-    all the forced pushes to `--force` later. It then starts from commands that are all alike.
-- These stay as they are, since they follow the rule:
-  - `--force` of `sync`, `repo delete`, `xtask copy`, and `config -o`, each named by its refusal.
-  - `--yes` of `push`, `squash --push`, `repo delete`, `repo rename`, `repo move`, `rung commit`, `rung
-    link`, and `cargo xtask install`, each the answer to a question.
-  - A flag with a name of its own, such as `--allow-backwards`, `--ignore-immutable`, or
-    `--same-version`. Its refusal names it, and it says more than `--force` does.
-- `cycle close --push` asks before it makes the closing.
-  - A question comes before the work, so a no leaves nothing to undo.
-- A failed close is in this cycle, as a rung added after the first closing.
-  - Its first closing was found to leave the agent-repo's half behind when a push failed. The user
-    asked for the other ways that a close can fail to be fixed here too.
-  - The cycle was opened again by hand, with `jj`, and its closing was made again.
-  - A failed push keeps the closing, and does not undo it, since one repo's half may be on origin.
-- The set becomes the draft `v0.3.5-5` and needs `vc` 0.87.27, since `AGENTS.md` names the new flag.
-- **docs: the README suggests Claude Code settings** is not in this cycle. Its patterns are tested on
-  the 9950x first, which did not answer on the network on 2026-12-30.
-- A bend of the rules: "Permission to complete the 2 remaining todos before 0.3.5", given while the
-  user was away.
-  - The agent reads it as covering this cycle's reviews, tests, commits, draft pushes, and closing.
-  - It does not cover the Land, a forced push, or an install of the release.
-
-#### Rungs
-
-The rung subsections, in the ladder's order. The ladder itself is in `zTOC.md > ## Ladder`.
-
-##### fix: --yes answers a prompt, and --force gets past a refusal (opening)
-
-The cycle's first commit, carrying its plan: the bookmark, the last cycle's record deleted, and the
-Todo entry moved into this block.
-
-##### fix: --force gets past what --yes got past
-
-Four commands refused and asked nothing, and took `--yes` to go on.
-
-* `--force` gets past each refusal, and the refusal names it: `cycle close --squash` and `cycle
-  squash` over an agent commit on `main@origin`, and `bookmark move` and `bookmark rename` in the
-  agent-repo.
-  - `cycle squash` and the two `bookmark` verbs ask nothing, so they have no `--yes` now.
-  - The two messages that print a `bookmark move` to paste print it with `--force`.
-* `cycle close --squash --push` does both, so it takes both flags. `--force` rewrites the agent
-  commit, and `--yes` answers for the forced push. Neither does the other's job, and a test tries
-  `--yes` on the refusal.
-* The set is the draft `v0.3.5-5`, and needs `vc` 0.87.27.
-
-##### fix: --yes answers every question
-
-Three commands ask, and two of them did not take `--yes` as the answer.
-
-* `cycle push` asks before a forced push. `--yes` answers, in place of `--force`.
-* `cycle close --push` takes `--yes` in every shape. Before, it named `--yes` and then refused it with
-  no `--squash`.
-  - It asks before the closing is made. Before, a no came after it: the work-repo was put back, and the
-    agent-repo kept a closing commit with no partner, so the next try made a second one.
-  - Where it asks nothing, with no `--push` or with a `--land`, `--yes` is refused, as `rung commit`
-    refuses it.
-* `symlink create` with no terminal names `--yes`. Before, it said "aborted".
-  - It no longer reads an answer from a pipe, as no other command does.
-
-##### fix: squash --push asks before either repo changes
-
-`squash --push -s b` asked about the agent-repo after it had pushed the work-repo, so a no left the
-job half done.
-
-* A run has two halves. The first checks each repo and asks each question, and changes nothing. The
-  second squashes and pushes.
-  - A no, or no terminal to ask at, leaves both repos as they were.
-  - Both repos' lines, clean or dirty, are printed before the first push.
-* A push that fails is another matter. The work-repo goes first, so the agent-repo's push may fail
-  after it, and the command is then run again.
-
-##### fix: a failed close leaves both repos whole
-
-A `cycle close` that failed partway left the two repos apart, or took back lines of the session's
-transcript. It now either undoes both halves or keeps both.
-
-* A step that fails while the closing is made undoes both halves, the bookmarks' moves included.
-  - Before, a bookmark that could not be moved left the agent-repo's half in place.
-  - The same code makes a rung's commit and the plan's, so they are undone the same way.
-* A push that fails undoes nothing. The closing stays in both repos, and the message names `cycle
-  push`.
-  - The push may have sent one repo's half already, and that cannot be undone here.
-  - `cycle close --squash` and a change of shape kept what they made already, and now say so.
-* Undoing in the agent-repo leaves its files as they are. A session writes its transcript there while
-  the command runs, and `jj op restore` puts back the files too, so it took back the last lines.
-  - Lines that the undone commit held are edits in `@` again, and the next commit has them.
-  - Every command that undoes work in the agent-repo has this, `squash` and `rung link` among them.
-* jj refuses to make the same commit twice in a second, and an undo comes that soon. The undo then
-  gives its commit a time a second later.
-
-##### fix: --yes answers a prompt, and --force gets past a refusal (closing)
-
-* The acceptance check passed, and the record is finalized.
-* An undo of a failed close was checked by hand: the work half made to fail, and then the push.
-* The size of the set is recorded. It is the same number of lines.
+- The guard denies a wrong form, and does not correct it.
+  - A denial and the corrected command are both in the transcript. A correction leaves no trace.
+  - The agent keeps typing the right form, so the habit holds on a machine with no guard.
+  - A denial costs one more command.
+- Every command with a pipe is checked, not `cargo` and `vc` alone.
+  - A list of commands misses every other command that can fail, and each miss is silent.
+  - A ban on every pipe was weighed. A pipe does no harm once its failure shows.
+- The command has to start with `set -o pipefail`.
+  - A check that the text is anywhere in the command passes `echo pipefail | cat`.
+  - Every command with a pipe then reads the same way in the transcript.
+- The pipe is matched by the space before the bar.
+  - ` |` at the end of a line does not match `a ||`, whose last bar follows a bar, so `||` needs no
+    case of its own.
+  - A bar that starts a line is a pipe continued from the line above. We think it is rare, and it
+    is matched so that the form has no way around the guard.
+  - A pipe typed with no spaces, `a|b`, is not caught. The agent types the spaces.
+- Quoted text is removed first, by one expression, `'[^']*'|"([^"\\]|\\.)*"`.
+  - A bar inside a search pattern, a `jq` filter, or a commit's body is then no pipe, so the count
+    holds fewer commands that did no wrong.
+  - A pipe inside `"$(a | b)"` is hidden from the guard. The hook at the start of a session covers
+    it.
+  - A here-document is not quoted text, so a bar with spaces inside one is denied. The prefix does
+    no harm there.
+  - A quote with no partner is left in, so its command is denied when it shows a pipe. A denial
+    that was not needed costs a prefix, and a pipe let through costs a failure that is not seen.
+  - The guard before this one used regular expressions that the user could not read. This one has
+    two, each with a comment that says what it matches.
+- The guard denies one form. The guard before it also denied an `echo` of `$?`, `PIPESTATUS`, and
+  `${?}`, and all three are left out, since one form makes a count that means one thing.
+- The count is of commands, not of failures.
+  - With `pipefail` on from the start of the session, a denied command would have shown its
+    failure anyway. The count says how often the agent broke the rule, which is what the skill is
+    meant to change.
+  - We think a denial teaches the agent for the rest of its session, so that the first denial of a
+    session says the most. It is a guess: a long session may drop the lesson when its context is
+    cut down. The session's id is in each line, so the log says how many denials a session has.
+  - Every command is written, not the denied ones alone, since a count of denials rises and falls
+    with the amount of work. The denials over the commands with a pipe say how well the rule holds,
+    and the run before a denial says how long it held.
+  - The run is counted across sessions. A run inside one session is counted from the session's id.
+  - The log is in `tmp-durable/`, outside what git tracks, so the hook never changes the work `@`.
+    The figures are written into the record when the trial is judged.
+- `pipefail` turned on at the start of a session is kept under the guard, and is not the fix.
+  - A `SessionStart` hook appends `set -o pipefail` to the file `CLAUDE_ENV_FILE` names, and Claude
+    Code runs that file before each Bash command. It was tried on 2026-12-31: it holds in the
+    agent's commands, in a background command, and in a subagent's.
+  - Claude Code's documents describe that file for variables, not for shell options, so an update
+    may stop it. `shopt -o pipefail` says whether it holds.
+  - It leaves no trace in the transcript, and the agent would stop typing the prefix.
+- No program that runs commands for the agent is written in this cycle.
+  - It was weighed as `vc do`, and as `doit`, a program of the user's in `~/scripts` that sets
+    `pipefail`, keeps the output in `tmp/last.log`, shows its tail, and prints the exit status.
+    Running commands is not the work of `vc`.
+  - A command it runs is hidden from the guard and from a permission rule, and how auto mode
+    judges a command inside `doit` is not tested.
+  - We think `doit` is worth writing only if it takes over the Long output rule too.
+  - The guard serves Claude Code alone, and `doit` would serve any agent. That is why the user
+    leans towards it if the counts are poor.
+  - The sequences that repeat are the project's, and can be `xtask` tasks.
+- The skill is not written in this cycle.
+  - The guard has to count alone first, or there is nothing to compare the skill's count with.
+  - The rule is in `AGENTS.md`, which every session loads, and it is still broken. A skill is
+    loaded only when the task calls for it, so we think it changes little for the main agent. It
+    may change more for a subagent, and whether a subagent reads `AGENTS.md` is not tested.
+- The hooks are the user's, not the project's.
+  - A developer needs nothing in `~/.claude` to work here.
+  - `bash-allow.sh` is dropped, since the user's settings allow what it allowed. `inhibit-sleep.sh`
+    stays, in `scripts`.
+- With `pipefail`, two commands fail that passed before, and both are accepted.
+  - `cmd | head -1` exits 141 when `head` ends before `cmd` has written everything.
+  - `grep x f | wc -l` exits 1 when `grep` finds nothing.
+- `AGENTS.md` is not changed. Its rule already says `set -o pipefail` first when a command is
+  piped, and every adopter carries it, with a guard or without.
+- Open: what rate is poor, and how many sessions each count runs for. Both are to be settled
+  before the first count is read, and written into the Waiting entry.
 
 # References
