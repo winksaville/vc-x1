@@ -90,7 +90,7 @@ What an agent working here reads beyond the agent-files, read at acquaint after 
 ([Acquaint](AGENTS.md#acquaint)). It is the project's layer over the agent-files, committed, so
 every clone has it, and a workspace's `custom.md`, local and gitignored, overrides it.
 
-- Agent-files: vc-x1's are `v0.3.5-5`, a draft, whose commands are `vc`, by **feat: the command is
+- Agent-files: vc-x1's are `v0.3.5-6`, a draft, whose commands are `vc`, by **feat: the command is
   named vc** (2026-12-28). The version, and the lowest `vc` it needs, are in
   [agent-files.toml](agent-data/agent-files.toml), by **feat: small changes before the agent-files
   proposal** (2026-12-30). `v0.3.4` is the set proposed by **chore(agent-files): propose v0.3.4**.

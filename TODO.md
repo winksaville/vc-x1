@@ -139,19 +139,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### docs: zTOC.md links each section of TODO.md
-
-A reader in `zTOC.md` cannot go to `## In Progress`. The `TODO.md` line of `## The TOC` links the
-todo list alone, so the other five sections are reached by opening `TODO.md` at its top.
-
-- Under the `TODO.md` line, add a link to each of the six sections: Continuation notes, In Progress,
-  Waiting, Todo, Ideas, and Closed.
-- The six are written by hand. They change only when a section is added or renamed.
-- Say so in `agent-data/notes.md > zTOC format`, which is an agent-file.
-- Give the skeleton `zTOC.md` of a new workspace the same six lines.
-- **feat: zTOC.md lists the Todo and Waiting entries** is the larger change, where the tool writes
-  each entry's title. This one is the part that does not change.
-
 ### docs: the README suggests Claude Code settings
 
 Another developer has to be able to install `vc`, take the agent-files, and work, with no change to
@@ -223,6 +210,144 @@ from there, `scripts` first (wink + agent, 2027-01-01).
 - Open, and not part of this: a project that reads the rules from a clone and commits no copy. We
   think a rule read from a file holds less well than one in the `AGENTS.md` that every session
   loads, and a commit would no longer hold the rules it was made under.
+
+### feat: rung commit commits the plan too, and -r names the commit
+
+(wink + agent, 2027-01-01, from **docs: zTOC.md links each section of TODO.md**) While the plan is
+the work `@`, `rung commit` is refused: "no rung is current". `rung next` is refused too, and only
+`cycle plan commit` or `cycle close --squash` goes on. The user expected `rung commit -s b` to work.
+It comes after `v0.3.5`.
+
+- `rung commit` commits the plan when the work `@` holds it. The title on the work `@` is the
+  opening's heading, so the command knows which rung it is and needs no marker. It does what `cycle
+  plan commit` does, and that command stays as another name for it.
+- `-r <REV>` says where the commit goes, and `@` is the default (wink). With `-r @` the work `@`
+  becomes the commit, on `@-`, as today. With another `REV` the changes in the work `@` become a new
+  commit directly after `REV`, and the commits that were after `REV` are rebased onto it. Their
+  change ids are kept, so every `ochid:` still resolves.
+- `--force` is needed when a commit after `REV` is pushed (wink), since it is rewritten and the next
+  draft push is a forced one. **feat: a forced push is asked for by --force, and a protected
+  bookmark refuses it** has the flag's rule.
+- We think a commit after `REV` that is landed on a target is refused with `--force` too, as a
+  Land's forced push is refused.
+- The ladder's order is the commits' order, and a commit whose title is no rung heading is refused.
+  So the rung's heading is at its place under `#### Rungs` first, or the command puts it there.
+- The rebase of the later commits can conflict. Refuse before anything is written, or stop and name
+  the commit that conflicts.
+- We think the agent commit stays at the agent-repo's tip, and the link alone says which work commit
+  it pairs with.
+- Two entries are near to this one: **feat: add a capability in vc-x1 to insert rung with
+  -sw|a|b|p**, which this may replace, and **feat: an earlier commit is reworked as a pair, by desc
+  and squash**.
+- `AGENTS.md > Committing vs pushing` and the rule **Commit by the tool** name `cycle plan commit`,
+  so the set changes with it.
+- A "pure" single-step cycle is one commit in each repo (wink), and that cycle found a way to make
+  one: `cycle plan start`, `cycle plan commit -s b`, each later edit folded in by `rung squash -s b`,
+  and `cycle close --squash -s b` with only the opening on the branch. A single-step with a work
+  rung leaves the agent-repo a commit for each rung. Say the recipe in `AGENTS.md > Recipes` once
+  the three faults below are fixed.
+  - The close leaves the agent commit with the opening's title and body, "(opening)" and "Opens the
+    cycle", while the work commit gets the bare title and the body given. It says "the agent @ left
+    as it is" and does not say that the pair's descriptions now differ. The close is to re-describe
+    the agent commit too.
+  - The close asks for a version bump that has no place. The opening already has the cycle's bare
+    version, so the closing step changes no version line and is refused without `--same-version`.
+    The check is to look at the one commit that results.
+  - Until both are fixed, the way on is `--same-version` on the close, then `vc squash -s a --title
+    "<title>" --body "..."` with the work commit's text, which re-describes the agent commit alone.
+    A plain `vc squash -s b` keeps each description as it is.
+
+### feat: a pure single-step cycle is started as one, and cycle close knows it
+
+(wink + agent, 2027-01-01, from **docs: zTOC.md links each section of TODO.md**) A pure single-step
+cycle is one commit in each repo, and today it is made by steps that were not meant for it. **feat:
+rung commit commits the plan too, and -r names the commit** lists them and the three faults they
+met.
+
+- `vc cycle single-step` sets the cycle up (wink). We think it does what `cycle plan start` does,
+  with a record that has no bookends: no "(opening)" and no "(closing)" heading, and a ladder of
+  one rung with the bare title. The work `@` has the bare title from the start, and `--ver` takes
+  the cycle's bare version.
+- `vc cycle close` handles the cycle when the opening bookmark and the cycle's bookmark are on the
+  same commit (wink). It finishes that one commit: the record moves to `## Closed`, the agent commit
+  gets the same title and body, and no commit is added. No `--squash` and no `--same-version` is
+  needed.
+- Open: the two bookmarks on one commit is also a ladder that has its opening and no rung yet. A
+  bare `cycle close` there makes a closing commit today. We think the record says which it is: a
+  record with no bookend headings is a pure single-step, so nothing is stored outside it.
+- Open: a command of its own, or `cycle plan start --single-step`. We think the flag, since the
+  rest of `plan start` is the same.
+- A cycle that grows is still free to: a rung heading added under `#### Rungs` makes it a ladder.
+  So the shape is still said at the close, as `AGENTS.md > Cycle shape` has it.
+- The commit between is made by `rung commit`, once it commits the plan, and each later edit is
+  folded in by `rung squash`.
+- It changes the set: `AGENTS.md > Cycle shape` and `Recipes`, and the single-step specimen in
+  `cycle-model.md`.
+
+### feat: desc sync copies a title and body from one commit of a pair to the other
+
+(wink + agent, 2027-01-01, from **docs: zTOC.md links each section of TODO.md**) The two commits of
+a pair can come to have different descriptions, and no command makes them the same again. That
+cycle's close left the agent commit with the opening's text. The way out was `vc squash -s a --title
+--body`, with the work commit's text typed a second time.
+
+- A command copies the title and body of one commit of a pair to its partner, from the work commit
+  to the agent commit or the other way (wink). Each commit keeps its own trailers.
+- Open: how the direction is said. wink's forms are `vc desc sync work-to-agent` and `vc desc sync
+  agent-to-work`, or `--from` and `--to`. We think `--from` and `--to`, for the reason in the
+  bullet on more than one partner.
+- For a one-to-one pair both revisions may be left out: `vc desc sync --from w` means `@-` and its
+  one partner, found by the `ochid:` trailer. A dry run is the default, as `desc fix` has it.
+- `desc fix` repairs trailers and leaves the title and body alone, so this is a new act beside it.
+- `desc check` is to report a pair whose titles or bodies differ. Nothing reported it here.
+- Open: a commit with more than one partner, 1:M or N:1 (wink asked). The texts are meant to differ
+  there, since a squashed ladder keeps an agent commit for each rung. We think:
+  - One commit is named on each side (wink): `vc desc sync --from w:<REV> --to <REV>`, or `--from
+    a:<REV> --to <REV>`. The letter says which repo `--from` is in, and `--to` is in the other. The
+    one commit that `--to` names is rewritten. This is the general form, and it is why `--from` and
+    `--to` are better than one flag.
+  - With no `--to` it is refused. It lists the partners, and says how to choose.
+  - The two commits have to be linked, one naming the other in an `ochid:` trailer. A pair that is
+    not linked is refused, so a mistyped revision copies nothing.
+  - `--from w --all` copies the work commit's text to every partner, for when they are wanted the
+    same.
+  - `desc check` reports texts that differ for a one-to-one pair alone.
+  - Making the work commit's list from the agent commits' titles is a different act, and is nearer
+    to what `cycle close --squash` is to write.
+- Open: a partner that is pushed. We think it needs `--force`, as any rewrite of a pushed commit.
+
+### fix: a snapshot by vc leaves git's refs behind, and jj then makes the change divergent
+
+(agent, 2027-01-01, from **docs: zTOC.md links each section of TODO.md**) A plain `jj log`, run
+while the plan was the work `@`, made the work `@` divergent and both cycle bookmarks conflicted.
+
+- The op log shows `import git refs` in that `jj log`, directly after its snapshot. We think git's
+  refs for the two bookmarks still named an earlier snapshot of `@`, which `vc` had rewritten
+  without moving the refs, so the import brought the earlier commit back beside the later one.
+- `cycle close --squash --dry-run` then failed: "Change ID is divergent".
+- The way out was raw `jj`, a gap: `jj bookmark set <bookmark> -r <commit>` for each of the two
+  bookmarks. The earlier copy stayed visible, with no bookmark on it.
+- To do: reproduce it in a test workspace, `cycle plan start`, an edit, a `vc` command that
+  snapshots, then `jj log`. Then either `vc` exports the refs when it moves a bookmark, or the
+  agent-files say that a read by `jj` in a cycle takes `--ignore-working-copy`.
+- Until then the agent passes `--ignore-working-copy` to every read by `jj`.
+
+### fix: init --from writes the set's starters
+
+(agent, 2027-01-01, from **docs: zTOC.md links each section of TODO.md**) A workspace made by `vc
+init --from <SOURCE>` never gets the set's starter `TODO.md` or `zTOC.md`.
+
+- `init` writes its own skeletons of the two files in its step 2, `TODO_SKELETON` and
+  `LADDER_SKELETON` in `src/cycle/record.rs`. It copies the set in step 3, and a starter is written
+  only where no file is there. So both starters are reported "kept as found".
+- Seen with `vc-dev init <DIR> -s por --from . --repo local=<PARENT>`: the new `zTOC.md` holds `#
+  TOC` and `## Ladder`, and no `## The TOC`.
+- The starters reach a workspace only by `scripts/vc-dr-apply.sh`, which is to retire.
+- To do: with `--from`, copy the set before the skeletons are written, so a skeleton is written
+  only for a file that the set did not bring. A test makes a workspace from a set and reads its
+  `zTOC.md`.
+- Open: whether the tool's own `zTOC.md` skeleton gets a `## The TOC` with the section links too,
+  for a workspace made with no `--from`.
 
 ### feat: symlink check and symlink remove
 
@@ -5219,165 +5344,50 @@ its own directory) are separate traversals over the same three values today, and
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### chore: a guard refuses a masked exit status
+### docs: zTOC.md links each section of TODO.md
 
 #### Problem
 
-The user acts on what the agent reports about a command: "validation passed" decides whether a rung
-is committed. A few shell forms make a failed command report a pass, and nothing shows it when the
-agent uses one by mistake.
+A reader in `zTOC.md` cannot go to `## In Progress`. The `TODO.md` line of `## The TOC` links the
+todo list alone, so the other five sections are reached by opening `TODO.md` at its top.
 
-- A pipe exits with the status of its last command, so `cargo test | tail` passes when the test
-  fails.
-- An echo of `$?` prints the status, and the command then exits 0.
-- The written rule, `AGENTS.md > Working practices > Exit status`, is followed by care, and care
-  sometimes lapses. On the first day with no guard the agent ran `cargo xtask bump 0.87.24 | head
-  -1`, the bump failed, and the command passed.
-- Claude Code does not set `pipefail` and has no setting for it. The request, issue 13057 of
-  `anthropics/claude-code`, was closed unanswered. Its documents leave a rule that must hold to the
-  user's own hooks.
-- Nothing counts how often the rule is broken, so a change to the rule cannot be judged. The guard
-  before this one denied 300 commands in two months, and no record says how many had a pipe.
+- Under the `TODO.md` line, add a link to each of the six sections: Continuation notes, In Progress,
+  Waiting, Todo, Ideas, and Closed.
+- The six are written by hand. They change only when a section is added or renamed.
+- Say so in `agent-data/notes.md > zTOC format`, which is an agent-file.
+- Give the skeleton `zTOC.md` of a new workspace the same six lines.
+- **feat: zTOC.md lists the Todo and Waiting entries** is the larger change, where the tool writes
+  each entry's title. This one is the part that does not change.
 
 #### Solution
 
-A rule whose violation is silent got a program that denies the wrong form and counts it. The
-agent then sees the denial and types the right form, and the count says how well the written rule
-holds. The guard was written, tested, and registered in this workspace, and nothing that git tracks
-changed but the record.
-
-- The guard is a Claude Code hook that runs before each Bash command. It denies a command that has
-  a pipe and does not start with `set -o pipefail`. A pipe is one of:
-  - a bar with a space on each side, ` | `
-  - a bar after a space at the end of a line, ` |`
-  - a bar that starts a line, before a space
-- Quoted text is removed before the pipe is looked for, by a regular expression that matches a
-  simple quoted string, `'...'` or `"..."`. A quote with no partner is left in, so its command is
-  searched as it was typed.
-- The guard writes one line to `tmp-durable/bash-guard/commands.log` for every Bash command: the
-  time, the session's id, the agent, the verdict, and the command. The agent is `main` or a
-  subagent's type, and the verdict is `no-pipe`, `passed`, or `denied`.
-  - A `denied` line also holds the run before it, the number of commands since the last denial, or
-    since the log began. The guard counts it from the log, and prints it in its message.
-  - The log is the only store. No counter is kept beside it, since every figure is a count of its
-    lines: the commands, those with a pipe, those denied, and the run before each denial.
-  - For a quick look the guard's directory has a `count.sh`, which prints them from the log.
-  - The command is kept whole, so a denial that was not needed can be found and the expression
-    corrected.
-- A denied command is never run, so it has no exit status and no output of its own. What the agent
-  and the user see is the guard's message, whose first line is always `bash-guard: denied, a pipe
-  with no pipefail`, followed by the prefix to type. A command that ran and failed never shows that
-  line.
-- An `echo` of `$?` is not checked. It stays with the written rule.
-- A second hook, at the start of a session, turns `pipefail` on for every Bash command. It covers a
-  pipe that the guard cannot see, one inside a script or inside quotes.
-- Both are tried in this workspace alone, in `.claude/settings.local.json`, which git ignores. The
-  guard and its tests are in `tmp-durable/bash-guard/`, which git ignores too.
-- The trial goes on after this cycle, and the Waiting entry **The guard's trial is judged** holds
-  it:
-  - First the guard and the written rule, counted.
-  - Then a `SKILL.md` that states the requirement is added, and the count is taken again.
-  - If both counts are poor, a `doit` program that runs every command is weighed. The user leans
-    towards it, and the decision is made then.
-- At the closing the guard's files moved to a repo of their own, `claude-hooks`, beside this
-  one, where the guard serves every project: its log is under `~/.local/state/bash-guard/` and each
-  line names its project. The user's work is moving to other repos, where a guard in one workspace
-  would see no command. This workspace's registration names the new place, until the guard is
-  registered for the user.
+The `TODO.md` line of `## The TOC` gets one line under it for each `##` section of `TODO.md`, each a
+link to that section. The rule is written in `notes.md > zTOC format`, and the set's starter
+`zTOC.md` gets the same lines. The set becomes `v0.3.5-6`, the draft that `scripts` adopts.
 
 #### Acceptance check
 
-Passed on 2027-01-01, in the work rung. The guard took effect in the session that registered it,
-so no restart was needed. In this workspace, with both hooks registered:
-
-- `tmp-durable/bash-guard/test.sh` passes every case.
-- The agent runs `ls | wc -l`, and the guard denies it with the text to type.
-- The agent runs `set -o pipefail; ls | wc -l`, and it prints a count.
-- The agent runs `set -o pipefail; cargo xtask no-such-task 2>&1 | tail -3`, and the Bash tool
-  reports a failure.
-- The agent runs `rg 'a | b' TODO.md`, and the guard lets it through.
-- The agent runs `true || true`, and the guard lets it through.
-- A subagent runs `ls | wc -l`, and the guard denies it.
-- `commands.log` holds one line for each of the six commands above: two `denied`, two `passed`,
-  and two `no-pipe`. The second denial's run is the number of commands between it and the first.
-- `shopt -o pipefail` prints `on`.
+- Every section link in `zTOC.md` names a `##` heading of `TODO.md`, and every `##` heading of
+  `TODO.md` has a link. The same holds for the starter `zTOC.md` and the starter `TODO.md`.
+- A workspace made by `vc-dev init --from .` was to have the lines in its `zTOC.md`. It does not,
+  and the fault is older than this cycle: `init` writes its own `zTOC.md` before it copies the set,
+  so the starter is never written. **fix: init --from writes the set's starters** has it. The
+  starter file is checked in its place, by the line above.
+- `vc-dev agent-files version` prints `v0.3.5-6`.
+- `cargo xtask validate full` passes.
 
 #### Deliberation
 
-- The guard denies a wrong form, and does not correct it.
-  - A denial and the corrected command are both in the transcript. A correction leaves no trace.
-  - The agent keeps typing the right form, so the habit holds on a machine with no guard.
-  - A denial costs one more command.
-- Every command with a pipe is checked, not `cargo` and `vc` alone.
-  - A list of commands misses every other command that can fail, and each miss is silent.
-  - A ban on every pipe was weighed. A pipe does no harm once its failure shows.
-- The command has to start with `set -o pipefail`.
-  - A check that the text is anywhere in the command passes `echo pipefail | cat`.
-  - Every command with a pipe then reads the same way in the transcript.
-- The pipe is matched by the space before the bar.
-  - ` |` at the end of a line does not match `a ||`, whose last bar follows a bar, so `||` needs no
-    case of its own.
-  - A bar that starts a line is a pipe continued from the line above. We think it is rare, and it
-    is matched so that the form has no way around the guard.
-  - A pipe typed with no spaces, `a|b`, is not caught. The agent types the spaces.
-- Quoted text is removed first, by one expression, `'[^']*'|"([^"\\]|\\.)*"`.
-  - A bar inside a search pattern, a `jq` filter, or a commit's body is then no pipe, so the count
-    holds fewer commands that did no wrong.
-  - A pipe inside `"$(a | b)"` is hidden from the guard. The hook at the start of a session covers
-    it.
-  - A here-document is not quoted text, so a bar with spaces inside one is denied. The prefix does
-    no harm there.
-  - A quote with no partner is left in, so its command is denied when it shows a pipe. A denial
-    that was not needed costs a prefix, and a pipe let through costs a failure that is not seen.
-  - The guard before this one used regular expressions that the user could not read. This one has
-    two, each with a comment that says what it matches.
-- The guard denies one form. The guard before it also denied an `echo` of `$?`, `PIPESTATUS`, and
-  `${?}`, and all three are left out, since one form makes a count that means one thing.
-- The count is of commands, not of failures.
-  - With `pipefail` on from the start of the session, a denied command would have shown its
-    failure anyway. The count says how often the agent broke the rule, which is what the skill is
-    meant to change.
-  - We think a denial teaches the agent for the rest of its session, so that the first denial of a
-    session says the most. It is a guess: a long session may drop the lesson when its context is
-    cut down. The session's id is in each line, so the log says how many denials a session has.
-  - Every command is written, not the denied ones alone, since a count of denials rises and falls
-    with the amount of work. The denials over the commands with a pipe say how well the rule holds,
-    and the run before a denial says how long it held.
-  - The run is counted across sessions. A run inside one session is counted from the session's id.
-  - The log is in `tmp-durable/`, outside what git tracks, so the hook never changes the work `@`.
-    The figures are written into the record when the trial is judged.
-- `pipefail` turned on at the start of a session is kept under the guard, and is not the fix.
-  - A `SessionStart` hook appends `set -o pipefail` to the file `CLAUDE_ENV_FILE` names, and Claude
-    Code runs that file before each Bash command. It was tried on 2026-12-31: it holds in the
-    agent's commands, in a background command, and in a subagent's.
-  - Claude Code's documents describe that file for variables, not for shell options, so an update
-    may stop it. `shopt -o pipefail` says whether it holds.
-  - It leaves no trace in the transcript, and the agent would stop typing the prefix.
-- No program that runs commands for the agent is written in this cycle.
-  - It was weighed as `vc do`, and as `doit`, a program of the user's in `~/scripts` that sets
-    `pipefail`, keeps the output in `tmp/last.log`, shows its tail, and prints the exit status.
-    Running commands is not the work of `vc`.
-  - A command it runs is hidden from the guard and from a permission rule, and how auto mode
-    judges a command inside `doit` is not tested.
-  - We think `doit` is worth writing only if it takes over the Long output rule too.
-  - The guard serves Claude Code alone, and `doit` would serve any agent. That is why the user
-    leans towards it if the counts are poor.
-  - The sequences that repeat are the project's, and can be `xtask` tasks.
-- The skill is not written in this cycle.
-  - The guard has to count alone first, or there is nothing to compare the skill's count with.
-  - The rule is in `AGENTS.md`, which every session loads, and it is still broken. A skill is
-    loaded only when the task calls for it, so we think it changes little for the main agent. It
-    may change more for a subagent, and whether a subagent reads `AGENTS.md` is not tested.
-- The hooks are the user's, not the project's.
-  - A developer needs nothing in `~/.claude` to work here.
-  - `bash-allow.sh` is dropped, since the user's settings allow what it allowed. `inhibit-sleep.sh`
-    stays, in `scripts`.
-- With `pipefail`, two commands fail that passed before, and both are accepted.
-  - `cmd | head -1` exits 141 when `head` ends before `cmd` has written everything.
-  - `grep x f | wc -l` exits 1 when `grep` finds nothing.
-- `AGENTS.md` is not changed. Its rule already says `set -o pipefail` first when a command is
-  piped, and every adopter carries it, with a guard or without.
-- Open: what rate is poor, and how many sessions each count runs for. Both are to be settled
-  before the first count is read, and written into the Waiting entry.
+- The starter has seven lines, not six. The starter `TODO.md` has a `## Bugs` section that this
+  project's `TODO.md` does not have, so "the same six lines" would leave one of its sections out.
+  The rule is a link for each section of the file beside it.
+- The link in the line itself, `[todo list](TODO.md#todo)`, goes. The Todo section is one of the
+  lines under it, so the list would be linked twice.
+- The tool's own skeleton is left as it is. `LADDER_SKELETON` in `src/cycle/record.rs` is what `vc
+  init` writes with no `--from`, and it has a `## Ladder` and no `## The TOC` at all. Giving it one
+  is a change to the code and is not asked for here.
+- The cycle is a one-off, one commit in each repo (wink, 2027-01-01): `plan start`, the work, and
+  `cycle close --squash`, with no opening commit and no rung. With an opening and a rung the
+  agent-repo would keep a commit for each. The plan and the work are read as one diff.
 
 # References

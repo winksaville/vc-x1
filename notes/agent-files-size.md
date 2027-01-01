@@ -97,16 +97,16 @@ landings before the set was versioned relative to the first version (`- v0.1.0` 
 its own row above. A cell in angle brackets, `<543>`, is a file the total leaves out, shown so a
 reader sees what it costs, and an empty cell is a file that was not in the set that landing.
 
-| File | v0.3.5-5 | v0.3.4 | v0.3.3 |
+| File | v0.3.5-6 | v0.3.5-5 | v0.3.4 |
 |---|---:|---:|---:|
-| AGENTS.md | 744 | 749 | 701 |
-| agent-data/code.md | 166 | 151 | 107 |
+| AGENTS.md | 744 | 744 | 749 |
+| agent-data/code.md | 166 | 166 | 151 |
 | agent-data/commit-model.md | 64 | 64 | 64 |
 | agent-data/cycle-model.md | 146 | 146 | 146 |
-| agent-data/jj.md | 399 | 399 | 368 |
-| agent-data/notes.md | 198 | 195 | 194 |
-| agent-data/prose.md | 484 | 484 | 415 |
-| agent-data/rationale.md | <1123> | <1113> | <1015> |
+| agent-data/jj.md | 399 | 399 | 399 |
+| agent-data/notes.md | 200 | 198 | 195 |
+| agent-data/prose.md | 484 | 484 | 484 |
+| agent-data/rationale.md | <1123> | <1123> | <1113> |
 | agent-data/session-lock.md | 43 | 43 | 43 |
-| agent-data/versioning.md | 213 | 208 | 208 |
-| total | 2457 | 2439 | 2246 |
+| agent-data/versioning.md | 213 | 213 | 208 |
+| total | 2459 | 2457 | 2439 |

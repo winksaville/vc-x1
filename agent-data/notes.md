@@ -181,8 +181,10 @@ running ladder and the files worth knowing are found without reading `TODO.md`'s
   tree holds the finished ladder beside its `## Closed`. Its grammar is strict: each rung a
   left-margin `- ` line, and the tool refuses to rewrite a ladder holding any other line but a blank
   one.
-- `## The TOC`: one link per file worth knowing, with what it holds, `TODO.md` first, its line
-  linking the todo list as well, `[todo list](TODO.md#todo)`, so the Todos are one step away.
+- `## The TOC`: one link per file worth knowing, with what it holds, `TODO.md` first. Under its
+  line is a link to each `##` section of `TODO.md`, in the file's order, so the cycle's record and
+  the Todos are one step away. The section links are written by hand, and change only when a
+  section is added or renamed.
 
 Its links are inline, so it has no `# References`.
 

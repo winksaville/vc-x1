@@ -1,4 +1,4 @@
 # The agent-files' version and the lowest vc that has the commands they name: versioning.md >
 # Agent-files version. An older vc warns on every command.
-version = "v0.3.5-5"
+version = "v0.3.5-6"
 min-vc-version = "0.87.27"

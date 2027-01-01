@@ -4,12 +4,18 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) chore: a guard refuses a masked exit status
+- 0 (done) docs: zTOC.md links each section of TODO.md
 
 ## The TOC
 
-- [TODO.md](TODO.md): the [todo list](TODO.md#todo) and the cycle-record, in the [Todo
-  format](agent-data/notes.md#todo-format).
+- [TODO.md](TODO.md): the todo list and the cycle-record, in the [Todo
+  format](agent-data/notes.md#todo-format). Its sections:
+  - [Continuation notes](TODO.md#continuation-notes)
+  - [In Progress](TODO.md#in-progress)
+  - [Waiting](TODO.md#waiting)
+  - [Todo](TODO.md#todo)
+  - [Ideas](TODO.md#ideas)
+  - [Closed](TODO.md#closed)
 - [CONTRIBUTING.md](CONTRIBUTING.md): the project's tasks, and what its agents read.
   - [Upgrading jj and the other crates](CONTRIBUTING.md#upgrading-jj-and-the-other-crates): the
     steps of a jj-lib and `jj` upgrade, and of the other crates after it.
