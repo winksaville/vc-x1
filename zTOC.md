@@ -4,7 +4,7 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) docs: zTOC.md links each section of TODO.md
+- 0 (done) docs: the README suggests Claude Code settings
 
 ## The TOC
 

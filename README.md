@@ -7,6 +7,7 @@
   - [What to install first](#what-to-install-first)
   - [Install vc-x1](#install-vc-x1)
   - [Shell completion](#shell-completion)
+  - [Claude Code settings](#claude-code-settings)
   - [Starting a new dual-repo project](#starting-a-new-dual-repo-project)
   - [A first cycle](#a-first-cycle)
   - [Cycle examples](#cycle-examples)
@@ -250,6 +251,60 @@ source (COMPLETE=fish vc | psub)
 
 Completions are generated dynamically by the binary, so they stay in sync with the installed version
 automatically.
+
+### Claude Code settings
+
+This section is for [Claude Code](https://code.claude.com/docs/en/overview), and every part of it
+is optional. A user of another agent has that agent's settings.
+
+Nothing is needed. With no settings Claude Code asks before it runs each `vc` command, and the
+answer can be that it need not ask again.
+
+To be asked less, and still be asked before anything is published, a settings file can hold these
+rules:
+
+```json
+{
+  "permissions": {
+    "allow": ["Bash(vc *)"],
+    "ask": [
+      "Bash(vc push *)",
+      "Bash(vc cycle push *)",
+      "Bash(vc * --push*)",
+      "Bash(vc init *)",
+      "Bash(vc repo *)"
+    ]
+  }
+}
+```
+
+- `allow` lets every `vc` command run without a question.
+- `ask` names the commands that publish or act on a remote: `push`, `cycle push`, any command
+  given `--push`, `init`, which creates the project's repos, and `repo`, which deletes and renames
+  them. The agent-files say that every push needs the user's approval, and these rules make Claude
+  Code ask for it.
+- The rules go in `~/.claude/settings.json` for every project, in the project's
+  `.claude/settings.json`, which is committed, or in its `.claude/settings.local.json`, which is one
+  developer's. The lists of all three are joined.
+
+The rules are written from Claude Code's
+[permissions](https://code.claude.com/docs/en/permissions) document and have not been tested yet.
+By that document:
+
+- An `ask` rule is applied before an `allow` rule, so a command in both lists is asked about.
+- No rule lets a `--dry-run` through: `Bash(vc push *)` matches `vc push --dry-run main` too, so a
+  dry run of a command that publishes is asked about.
+- A command joined to others by `;`, `&&`, or `|` is matched part by part. `vc ... | tail -25` is
+  asked about unless `tail` is allowed as well.
+- Auto mode keeps the `ask` rules. It may drop an `allow` rule it finds too broad, and the
+  document does not say whether `Bash(vc *)` is one.
+- Whether `Bash(vc * --push*)` matches a `--push` late in a command, `vc cycle land main -s b
+  --push` for one, is not said.
+
+A commit pushes with no `--push` when the config's `[commit] push` is set, and no rule sees that.
+
+The rest is each developer's own: a hook that guards a command's exit status, keeping the machine
+awake, and `autoMode`.
 
 ### Starting a new dual-repo project
 

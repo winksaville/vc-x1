@@ -50,7 +50,7 @@ and promotes what is met ([Opening](AGENTS.md#opening)).
   `src/jj/session.rs` with jj-lib's query, delete the `#[allow]`, and close the entry.
   - Waits on: jj-lib's public API offering that query. None of 0.45.1, 0.46.0, and 0.48.0 has one:
     `rg -i 'ls.remote' src/` in the jj-lib source prints nothing, in 0.48.0 over `jj-core` and
-    `jj-git-backend` too, and its git subprocess layer is `pub(crate)`. An upstream feature request,
+    `jj-git-backend` too, and its git subprocess layer is `pub(crate)`. An upstream feature request313df46e7880d3b4bed1446a627691baab386a9a,
     once filed or found, is named here.
   - Place when unblocked: first, being one function.
 - **lookup matches a line to its write by content.** (wink + agent, 2026-10-26) lookup resolves a
@@ -109,7 +109,7 @@ and promotes what is met ([Opening](AGENTS.md#opening)).
   - Open, to settle before the first count is read: the rate that is poor, and the length of each
     count. We think 20 sessions each, and poor as more than one denial in ten commands with a pipe.
   - Not tested: whether a subagent reads `AGENTS.md` without being told to. The log's agent column
-    says how many denials are a subagent's.
+    says how many denials are a subagent's313df46e7880d3b4bed1446a627691baab386a9a.
   - The guard before this one is unregistered on the 3900x since 2026-12-29. Its file is kept in
     `~/.claude/hooks/`, and it and its 19 test cases are in this repo's history, at `5fcba24066e7`,
     in `agent-data/bash-guard.sh` and `agent-data/hooks.sh`. The copy in `~/scripts` is older.
@@ -139,30 +139,6 @@ Entries are in priority order, the first highest, and reprioritizing is moving a
 [todo-backlog.md](notes/todo-backlog.md). Use the [Prose form](agent-data/prose.md#prose-form).
 Deeper detail goes in a `notes/` design file (link via `[N]` ref).
 
-### docs: the README suggests Claude Code settings
-
-Another developer has to be able to install `vc`, take the agent-files, and work, with no change to
-`~/.claude`. That is so today, but nothing says it, and nothing says which settings help. Add a short
-section to the README, each part of it optional (wink + agent, 2026-12-29).
-
-- It says first that nothing is needed. Without settings Claude Code asks about each `vc` command, and
-  the user can answer that it need not ask again.
-- It suggests permission rules: `allow` for `Bash(vc *)`, and `ask` for a command that publishes. The
-  agent-files say that each push needs the user's approval, and only the agent's care enforces that. By
-  Claude Code's documents an `ask` rule prompts though an `allow` rule matches too.
-- Test the patterns first, on the 9950x, a machine without the 3900x's setup (wink). Its name on the
-  network is `9950x.local`. Leave `~/.claude/settings.json` there as it is until this is tested.
-  - To try: `Bash(vc push *)`, `Bash(vc cycle push *)`, and `Bash(vc * --push*)`.
-  - Does each prompt with `Bash(vc *)` allowed, in the default mode and in auto mode, and does a
-    `--dry-run` of the same command prompt too?
-  - `squash-push` publishes. `bookmark delete` and `cycle land` can. `sync` moves local bookmarks and
-    publishes nothing. Read each command's help for the full list.
-- The rest is each developer's own, and is named at most: a guard for the exit status, keeping the
-  machine awake, and `autoMode`. It suggests no guard before **The guard's trial is judged**, whose
-  guard is in this workspace alone, in files that git ignores.
-- A user of another agent has other settings. The section says that it is for Claude Code.
-- Open: whether wink takes the `ask` rules too. Each draft push would then prompt.
-
 ### chore(agent-files): propose v0.3.5
 
 The set after `v0.3.4` gives the command its name, `vc`, and no other project has it. Finish the set
@@ -177,6 +153,12 @@ as `v0.3.5` and propose it to the family.
   `vc`, make a throwaway workspace with the new set, and run one small cycle to its Land. Its name on
   the network is `9950x.local`.
 - The drafts start at `v0.3.5-0`, by **feat: the command is named vc**.
+- The README's **Claude Code settings** are tested there too (wink + agent, 2027-01-01, from **docs:
+  the README suggests Claude Code settings**, which wrote them from the documents alone). In a
+  throwaway directory with its own `.claude/settings.json`, in the default mode and in auto mode:
+  does each `ask` pattern prompt with `Bash(vc *)` allowed, does `Bash(vc * --push*)` match a
+  `--push` late in a command, does auto mode keep `Bash(vc *)`, and does a `--dry-run` prompt. The
+  section is then revised to say what was seen.
 - Thread `m-20` went to `scripts` on 2026-12-29, about the hooks and the name `vc`. Until `scripts`
   acts on it, `initialize.sh apps` is not to be run on the 3900x, since it would install over `vc`.
 - A member tries the set before it is proposed. The guides in the README are run against it first.
@@ -260,10 +242,50 @@ It comes after `v0.3.5`.
 ### feat: a pure single-step cycle is started as one, and cycle close knows it
 
 (wink + agent, 2027-01-01, from **docs: zTOC.md links each section of TODO.md**) A pure single-step
-cycle is one commit in each repo, and today it is made by steps that were not meant for it. **feat:
-rung commit commits the plan too, and -r names the commit** lists them and the three faults they
-met.
+cycle is 1:1, one work commit and one agent commit. It is the simplest and smallest cycle, and `vc`
+is to make it by a mechanism of its own, so that the agent has less to do (wink). Today it is made
+by steps that were not meant for it.
 
+The initial docs, until a recipe is in `AGENTS.md > Recipes`:
+
+- When a squash is right (wink): in either repo a squash is safe and proper as long as the history
+  stays whole and linear and the links between the two repos stay valid, whatever the mix, 1:1 to
+  N:M. The agent-repo is squashed often: after an `/exit`, `vc squash --push -s b` folds the
+  session's tail into the last agent commit. That keeps the two repos N:N and leaves each commit
+  complete, its `@` empty. A squash of the agent-repo saves little space, since it is linear and
+  every line of it is different by design, so space is not the reason for one.
+- A cycle that made three commits, the opening, the work, and the closing (OWC), and was then
+  squashed by `cycle close --squash` is one work commit and three agent commits, 1:M. That is the
+  single-step of `AGENTS.md > Recipes`. It is valid, and it is not pure. We think squashing its
+  three agent commits into one would make it 1:1 by the rule above, with more steps than a cycle
+  that was made as one commit from the start.
+- The way that is pure today, by `vc` alone, is the one-off: `vc cycle plan start --title "<title>"
+  --ver <X.Y.Z>`, the work, and `vc cycle close --squash -s b --body "..."`. Its dry run made one
+  work commit and one agent commit. A fix after the close is folded in by `vc squash -s b`, and
+  validate closing is run again.
+- The way that cycle took, when a commit is wanted before the close: `cycle plan commit -s b`, each
+  later edit folded in by `rung squash -s b`, then `cycle close --squash -s b --same-version`, then
+  `vc squash -s a --title "<title>" --body "..."`. **feat: rung commit commits the plan too, and -r
+  names the commit** has the faults it met.
+- In the work-repo, three commits are made one by squashing `@` into `@-` twice. wink hopes for one
+  command, `squash --src @-::@ --to @--`, its revisions read before anything moves, since each
+  squash changes what `@-` names. `vc squash` has `--from` and `--into` with `--push` today. We
+  think those take a range and work without `--push`, in place of two new flags.
+
+What is to be built:
+
+- A record with one heading under `#### Rungs` is accepted while the cycle runs. Today `cycle
+  ladder` and `cycle close --squash` refuse it, "a ladder needs an opening and a closing", so a pure
+  single-step's record has the bookends, and its ladder three lines, until the close. Found at
+  **docs: the README suggests Claude Code settings**, where wink asked for a ladder of the work rung
+  alone.
+  - The ladder wanted in `zTOC.md` is that one rung, under a sentence saying it is a pure
+    single-step's (wink). `cycle ladder` refuses the sentence as a line that is no rung's.
+  - The close already makes the shape wanted. `cycle close --squash` there wrote a ladder of one
+    line, `- 0 (done) <cycle title>`, and a closed record with no `#### Rungs` section at all.
+  - So what each rung's subsection said is dropped by the close. The record of that cycle lost the
+    work rung's account and the closing's note of this refusal. We think the close keeps the text,
+    under one heading or in the solution.
 - `vc cycle single-step` sets the cycle up (wink). We think it does what `cycle plan start` does,
   with a record that has no bookends: no "(opening)" and no "(closing)" heading, and a ladder of
   one rung with the bare title. The work `@` has the bare title from the start, and `--ver` takes
@@ -5344,50 +5366,120 @@ its own directory) are separate traversals over the same three values today, and
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### docs: zTOC.md links each section of TODO.md
+### docs: the README suggests Claude Code settings
 
 #### Problem
 
-A reader in `zTOC.md` cannot go to `## In Progress`. The `TODO.md` line of `## The TOC` links the
-todo list alone, so the other five sections are reached by opening `TODO.md` at its top.
+Another developer has to be able to install `vc`, take the agent-files, and work, with no change to
+`~/.claude`. That is so today, but nothing says it, and nothing says which settings help. Add a short
+section to the README, each part of it optional (wink + agent, 2026-12-29).
 
-- Under the `TODO.md` line, add a link to each of the six sections: Continuation notes, In Progress,
-  Waiting, Todo, Ideas, and Closed.
-- The six are written by hand. They change only when a section is added or renamed.
-- Say so in `agent-data/notes.md > zTOC format`, which is an agent-file.
-- Give the skeleton `zTOC.md` of a new workspace the same six lines.
-- **feat: zTOC.md lists the Todo and Waiting entries** is the larger change, where the tool writes
-  each entry's title. This one is the part that does not change.
+- It says first that nothing is needed. Without settings Claude Code asks about each `vc` command, and
+  the user can answer that it need not ask again.
+- It suggests permission rules: `allow` for `Bash(vc *)`, and `ask` for a command that publishes. The
+  agent-files say that each push needs the user's approval, and only the agent's care enforces that. By
+  Claude Code's documents an `ask` rule prompts though an `allow` rule matches too.
+- Test the patterns first, on the 9950x, a machine without the 3900x's setup (wink). Its name on the
+  network is `9950x.local`. Leave `~/.claude/settings.json` there as it is until this is tested.
+  - To try: `Bash(vc push *)`, `Bash(vc cycle push *)`, and `Bash(vc * --push*)`.
+  - Does each prompt with `Bash(vc *)` allowed, in the default mode and in auto mode, and does a
+    `--dry-run` of the same command prompt too?
+  - `squash-push` publishes. `bookmark delete` and `cycle land` can. `sync` moves local bookmarks and
+    publishes nothing. Read each command's help for the full list.
+- The rest is each developer's own, and is named at most: a guard for the exit status, keeping the
+  machine awake, and `autoMode`. It suggests no guard before **The guard's trial is judged**, whose
+  guard is in this workspace alone, in files that git ignores.
+- A user of another agent has other settings. The section says that it is for Claude Code.
+- Open: whether wink takes the `ask` rules too. Each draft push would then prompt.
 
 #### Solution
 
-The `TODO.md` line of `## The TOC` gets one line under it for each `##` section of `TODO.md`, each a
-link to that section. The rule is written in `notes.md > zTOC format`, and the set's starter
-`zTOC.md` gets the same lines. The set becomes `v0.3.5-6`, the draft that `scripts` adopts.
+The 9950x is left out of this cycle (wink, 2027-01-01), so the set can go to `scripts` for its
+first test. The section is written from Claude Code's documents and says that it is not tested.
+
+- A new section, `### Claude Code settings`, in the README's **Getting started**, after **Shell
+  completion**. It is short, and it says that it is for Claude Code and that every part is optional.
+- It says first that nothing is needed, and what happens without settings.
+- It shows one block of `permissions` for a settings file: `allow` for `Bash(vc *)`, and `ask` for
+  the commands that publish. It names the three files the block may go in, the user's, the
+  project's, and the project's local one, and says that the lists of all three are joined.
+- It says that the rules are written from the documents and not tested, and what the documents
+  say: `ask` is applied before `allow`, a `--dry-run` of a command that publishes is asked about
+  too, a joined command is matched part by part, and what auto mode does. It names what the
+  documents leave open.
+- It names the rest in one sentence and suggests none of it: a guard for the exit status, keeping
+  the machine awake, and `autoMode`.
+- The test on the 9950x goes to **chore(agent-files): propose v0.3.5**, whose acceptance check has
+  that machine already. The section is revised from what it finds.
+
+The cycle is a pure single-step, one commit in each repo (wink + agent, 2027-01-01). Nothing is
+committed before the close, so the plan, the work, and the closing are one commit, and nothing is
+draft-pushed until then. Its commands, in order:
+
+1. `vc sync -s b` and `vc cycle plan start --title "docs: the README suggests Claude Code settings"
+   --ver 0.87.30-0`, both done, then the plan written and `vc cycle ladder`.
+2. `cargo xtask validate full`, and the plan read as a diff in the work `@`.
+3. The section written.
+4. `cargo xtask bump 0.87.30`, since the one commit has the cycle's bare version.
+5. The acceptance check, the record finalized, `cargo xtask validate full`, `cargo xtask install
+   --build`, and the whole diff read in the work `@`.
+6. `vc sync -s b`, then `vc cycle close --squash -s b --body "..."`. Its dry run on the plan made
+   one work commit and one agent commit, each with the bare title, with the work rung's heading in
+   the record.
+7. Validate closing, `cargo xtask validate full` and then with `--release`, and `cargo xtask
+   install`. A fix after the close is folded in by `vc squash -s b`, and this step is run again.
+8. On wink's go, `vc sync -s b` and `vc cycle land main -s b --push`.
+
+What the rung subsections said, which the close dropped with the `#### Rungs` section:
+
+- The section `### Claude Code settings` is in **Getting started** after **Shell completion**, and
+  in the table of contents. It holds the block of rules, what each list is for, the three files the
+  block may go in, what the documents say about how the rules are applied, and what they leave open.
+- The commit carries two Todo edits made between cycles: the initial docs in **feat: a pure
+  single-step cycle is started as one, and cycle close knows it**, and when a squash is right.
+- The ladder was to have the work rung alone (wink). `cycle ladder` and `cycle close --squash` both
+  refuse a record with one heading under `#### Rungs`, so the record had the opening, the work rung,
+  and the closing until the close, which made the ladder one line.
 
 #### Acceptance check
 
-- Every section link in `zTOC.md` names a `##` heading of `TODO.md`, and every `##` heading of
-  `TODO.md` has a link. The same holds for the starter `zTOC.md` and the starter `TODO.md`.
-- A workspace made by `vc-dev init --from .` was to have the lines in its `zTOC.md`. It does not,
-  and the fault is older than this cycle: `init` writes its own `zTOC.md` before it copies the set,
-  so the starter is never written. **fix: init --from writes the set's starters** has it. The
-  starter file is checked in its place, by the line above.
-- `vc-dev agent-files version` prints `v0.3.5-6`.
-- `cargo xtask validate full` passes.
+- The README's block is valid JSON, as `python3 -m json.tool` reads it. Passed.
+- Each command that has a `--push` flag in the source, and `push`, `cycle push`, `init`, and `repo`,
+  is matched by a pattern in the `ask` list. Passed by reading, the matching itself not tested:
+  `--push` is a flag of `squash`, `rung commit`, `cycle plan commit`, `cycle close`, `cycle land`,
+  `bookmark delete`, and `bookmark rename`, each of which `Bash(vc * --push*)` is written for.
+- `vc markdown check README.md` passes, and the README's table of contents lists the new section.
+  Passed.
 
 #### Deliberation
 
-- The starter has seven lines, not six. The starter `TODO.md` has a `## Bugs` section that this
-  project's `TODO.md` does not have, so "the same six lines" would leave one of its sections out.
-  The rule is a link for each section of the file beside it.
-- The link in the line itself, `[todo list](TODO.md#todo)`, goes. The Todo section is one of the
-  lines under it, so the list would be linked twice.
-- The tool's own skeleton is left as it is. `LADDER_SKELETON` in `src/cycle/record.rs` is what `vc
-  init` writes with no `--from`, and it has a `## Ladder` and no `## The TOC` at all. Giving it one
-  is a change to the code and is not asked for here.
-- The cycle is a one-off, one commit in each repo (wink, 2027-01-01): `plan start`, the work, and
-  `cycle close --squash`, with no opening commit and no rung. With an opening and a rung the
-  agent-repo would keep a commit for each. The plan and the work are read as one diff.
+- What Claude Code's documents say, read on 2027-01-01 at `code.claude.com/docs/en/permissions`
+  and `.../permission-modes`. None is confirmed by a test yet, and the README says so:
+  - The order is `deny`, then `ask`, then `allow`, and a more exact rule does not change it. So
+    `ask` for `Bash(vc push *)` prompts though `allow` has `Bash(vc *)`.
+  - A `*` may be at the start, in the middle, or at the end, and more than once. No example has
+    the form `Bash(vc * --push*)`, so whether it matches `vc cycle land main -s b --push` is not
+    known.
+  - A command joined by `;`, `&&`, or `|` is matched part by part, and an `ask` on one part prompts
+    for the whole. So the Long output form, `set -o pipefail; vc ... | tee ... | tail`, prompts
+    unless `set`, `tee`, and `tail` are allowed too. We think the section has to say that.
+  - Auto mode keeps `ask` rules. It drops an `allow` rule that is broad enough to run any code,
+    `Bash(python*)` for one. Whether `Bash(vc *)` is dropped is not said.
+  - No `allow` rule gets past an `ask` rule, so a `--dry-run` cannot be let through. `Bash(vc push
+    *)` matches `vc push --dry-run main` too.
+  - A project's `allow` rules wait until the folder is trusted. Its `ask` rules do not.
+- The commands that publish, by the `--push` flags in the source: `push`, `cycle push`, and
+  `--push` on `squash`, `rung commit`, `cycle plan commit`, `cycle close`, `cycle land`, `bookmark
+  delete`, and `bookmark rename`. That is more than the problem lists. The config's `[commit] push`
+  makes a commit push with no flag, which no pattern sees.
+- `init` creates the project's repos on GitHub, and `repo delete` and `repo rename` delete and rename
+  them, so `Bash(vc init *)` and `Bash(vc repo *)` are in the `ask` list. `repo move` is local and is
+  asked about too, which costs one prompt on a rare command. `cycle ff` is local and is not listed.
+- The 9950x test is left out (wink, 2027-01-01). It needs a person at a Claude Code session there,
+  since a prompt is seen only there, and a throwaway directory with its own
+  `.claude/settings.json`, so the user settings there are not touched.
+- `vc-dev` is not in the block. It is the name of vc-x1's own dev build, and a developer of vc-x1
+  adds the same rules under that name.
+- Open, from the problem: whether wink takes the `ask` rules on the 3900x.
 
 # References
