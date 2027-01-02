@@ -4,7 +4,7 @@ The workspace's Table of Contents, in [zTOC format](agent-data/notes.md#ztoc-for
 
 ## Ladder
 
-- 0 (done) docs: the README suggests Claude Code settings
+- 0 (done) chore(agent-files): v0.3.5-6 goes to scripts for a first test
 
 ## The TOC
 

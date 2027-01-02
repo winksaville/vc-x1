@@ -147,7 +147,10 @@ as `v0.3.5` and propose it to the family.
 - It follows the entries above, the ones that change the set (wink + agent, 2026-12-29). A project
   adopts it by the README's **Updating other repos**, since only four have to. What those find by hand
   goes into **feat: repo update takes a project's set from a path or a URL**.
-- io-uring-x1 tries the draft first. It is clean, and its set, `v0.3.3`, is the nearest.
+- `scripts` tries the draft first, at `v0.3.5-6` (wink, 2027-01-01, from **chore(agent-files):
+  v0.3.5-6 goes to scripts for a first test**). It has no agent-files, so it is also the first
+  adoption from nothing. What it finds is a fix cycle here, and the next draft is `v0.3.5-7`.
+- io-uring-x1 tries the draft after that. It is clean, and its set, `v0.3.3`, is the nearest.
 - The 9950x is a part of the acceptance check (wink, 2026-12-29), since it is a machine without this
   one's setup. Follow the README there as a new developer would, its suggested settings too: install
   `vc`, make a throwaway workspace with the new set, and run one small cycle to its Land. Its name on
@@ -353,6 +356,11 @@ while the plan was the work `@`, made the work `@` divergent and both cycle book
   snapshots, then `jj log`. Then either `vc` exports the refs when it moves a bookmark, or the
   agent-files say that a read by `jj` in a cycle takes `--ignore-working-copy`.
 - Until then the agent passes `--ignore-working-copy` to every read by `jj`.
+- `cycle land` is the command it stops. After the two `jj bookmark set`, `cycle close --squash`
+  and `squash` worked, and `cycle land --dry-run` failed on the same divergence. `jj abandon` of
+  the earlier copy, raw `jj` again, cleared it.
+- It does not always happen. In **docs: the README suggests Claude Code settings** a plain `jj diff
+  zTOC.md` was run while the plan was the work `@`, and nothing became divergent.
 
 ### fix: init --from writes the set's starters
 
@@ -5366,120 +5374,87 @@ its own directory) are separate traversals over the same three values today, and
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### docs: the README suggests Claude Code settings
+### chore(agent-files): v0.3.5-6 goes to scripts for a first test
 
 #### Problem
 
-Another developer has to be able to install `vc`, take the agent-files, and work, with no change to
-`~/.claude`. That is so today, but nothing says it, and nothing says which settings help. Add a short
-section to the README, each part of it optional (wink + agent, 2026-12-29).
-
-- It says first that nothing is needed. Without settings Claude Code asks about each `vc` command, and
-  the user can answer that it need not ask again.
-- It suggests permission rules: `allow` for `Bash(vc *)`, and `ask` for a command that publishes. The
-  agent-files say that each push needs the user's approval, and only the agent's care enforces that. By
-  Claude Code's documents an `ask` rule prompts though an `allow` rule matches too.
-- Test the patterns first, on the 9950x, a machine without the 3900x's setup (wink). Its name on the
-  network is `9950x.local`. Leave `~/.claude/settings.json` there as it is until this is tested.
-  - To try: `Bash(vc push *)`, `Bash(vc cycle push *)`, and `Bash(vc * --push*)`.
-  - Does each prompt with `Bash(vc *)` allowed, in the default mode and in auto mode, and does a
-    `--dry-run` of the same command prompt too?
-  - `squash-push` publishes. `bookmark delete` and `cycle land` can. `sync` moves local bookmarks and
-    publishes nothing. Read each command's help for the full list.
-- The rest is each developer's own, and is named at most: a guard for the exit status, keeping the
-  machine awake, and `autoMode`. It suggests no guard before **The guard's trial is judged**, whose
-  guard is in this workspace alone, in files that git ignores.
-- A user of another agent has other settings. The section says that it is for Claude Code.
-- Open: whether wink takes the `ask` rules too. Each draft push would then prompt.
+The draft set, `v0.3.5-6`, has been used by vc-x1 alone. wink wants one project outside vc-x1 to
+take it before the set is finished as `v0.3.5`, and picked `scripts` (wink, 2027-01-01). It is not
+needed for the release, and may help: `scripts` has no agent-files at all, so it is also the first
+adoption from nothing. The Todo **chore(agent-files): propose v0.3.5** says that io-uring-x1 tries
+the draft first, and nothing records what `scripts` has to do differently.
 
 #### Solution
 
-The 9950x is left out of this cycle (wink, 2027-01-01), so the set can go to `scripts` for its
-first test. The section is written from Claude Code's documents and says that it is not tested.
+- The set is not changed. It stays `v0.3.5-6`, and this commit marks the draft that `scripts` is
+  asked to take.
+- `scripts` is looked at from here, reading only, and what differs there from the README's
+  **Updating other repos** is recorded in the deliberation.
+- A message to `scripts` is drafted, `tmp/to-scripts-v0.3.5-6.md`: the ask, the steps, what differs
+  in `scripts`, and the reply wanted. It is sent as a new thread of the family's messages on wink's
+  word, and its links name this cycle's commit.
+- **chore(agent-files): propose v0.3.5** says that `scripts` tries the draft first, and what
+  follows from its findings.
+- **fix: a snapshot by vc leaves git's refs behind, and jj then makes the change divergent** gets
+  the two lines owed to it.
+- `config.min-vc-version` is `0.87.25` in both of this workspace's `.vc-config.md` files (wink),
+  since `scripts` may copy from them.
+- The README's **Claude Code settings** loses a sentence that was wrong, and a comment in
+  `src/commit.rs` that caused it is corrected.
 
-- A new section, `### Claude Code settings`, in the README's **Getting started**, after **Shell
-  completion**. It is short, and it says that it is for Claude Code and that every part is optional.
-- It says first that nothing is needed, and what happens without settings.
-- It shows one block of `permissions` for a settings file: `allow` for `Bash(vc *)`, and `ask` for
-  the commands that publish. It names the three files the block may go in, the user's, the
-  project's, and the project's local one, and says that the lists of all three are joined.
-- It says that the rules are written from the documents and not tested, and what the documents
-  say: `ask` is applied before `allow`, a `--dry-run` of a command that publishes is asked about
-  too, a joined command is matched part by part, and what auto mode does. It names what the
-  documents leave open.
-- It names the rest in one sentence and suggests none of it: a guard for the exit status, keeping
-  the machine awake, and `autoMode`.
-- The test on the 9950x goes to **chore(agent-files): propose v0.3.5**, whose acceptance check has
-  that machine already. The section is revised from what it finds.
-
-The cycle is a pure single-step, one commit in each repo (wink + agent, 2027-01-01). Nothing is
-committed before the close, so the plan, the work, and the closing are one commit, and nothing is
-draft-pushed until then. Its commands, in order:
-
-1. `vc sync -s b` and `vc cycle plan start --title "docs: the README suggests Claude Code settings"
-   --ver 0.87.30-0`, both done, then the plan written and `vc cycle ladder`.
-2. `cargo xtask validate full`, and the plan read as a diff in the work `@`.
-3. The section written.
-4. `cargo xtask bump 0.87.30`, since the one commit has the cycle's bare version.
-5. The acceptance check, the record finalized, `cargo xtask validate full`, `cargo xtask install
-   --build`, and the whole diff read in the work `@`.
-6. `vc sync -s b`, then `vc cycle close --squash -s b --body "..."`. Its dry run on the plan made
-   one work commit and one agent commit, each with the bare title, with the work rung's heading in
-   the record.
-7. Validate closing, `cargo xtask validate full` and then with `--release`, and `cargo xtask
-   install`. A fix after the close is folded in by `vc squash -s b`, and this step is run again.
-8. On wink's go, `vc sync -s b` and `vc cycle land main -s b --push`.
-
-What the rung subsections said, which the close dropped with the `#### Rungs` section:
-
-- The section `### Claude Code settings` is in **Getting started** after **Shell completion**, and
-  in the table of contents. It holds the block of rules, what each list is for, the three files the
-  block may go in, what the documents say about how the rules are applied, and what they leave open.
-- The commit carries two Todo edits made between cycles: the initial docs in **feat: a pure
-  single-step cycle is started as one, and cycle close knows it**, and when a squash is right.
-- The ladder was to have the work rung alone (wink). `cycle ladder` and `cycle close --squash` both
-  refuse a record with one heading under `#### Rungs`, so the record had the opening, the work rung,
-  and the closing until the close, which made the ladder one line.
+The cycle is a pure single-step, one commit in each repo: `vc cycle plan start --title "..." --ver
+0.87.31`, the work, `vc cycle close --squash -s b --body "..."`, validate closing, and the Land on
+wink's go.
 
 #### Acceptance check
 
-- The README's block is valid JSON, as `python3 -m json.tool` reads it. Passed.
-- Each command that has a `--push` flag in the source, and `push`, `cycle push`, `init`, and `repo`,
-  is matched by a pattern in the `ask` list. Passed by reading, the matching itself not tested:
-  `--push` is a flag of `squash`, `rung commit`, `cycle plan commit`, `cycle close`, `cycle land`,
-  `bookmark delete`, and `bookmark rename`, each of which `Bash(vc * --push*)` is written for.
-- `vc markdown check README.md` passes, and the README's table of contents lists the new section.
-  Passed.
+- `vc agent-files version` prints `v0.3.5-6`, and `vc st -s w` lists no agent-file as changed.
+  Passed: the cycle changes `Cargo.toml`, `Cargo.lock`, `TODO.md`, `zTOC.md`, `README.md`,
+  `.vc-config.md`, and `src/commit.rs`.
+- Each thing the draft message says of `scripts` is the output of a command named in the
+  deliberation. Passed by reading the draft against them.
+- `vc todo check` and `vc markdown check` pass. Passed, as `vc check` runs them. `cargo xtask
+  validate full` runs neither: it passed on a record that `markdown check` found four faults in.
 
 #### Deliberation
 
-- What Claude Code's documents say, read on 2027-01-01 at `code.claude.com/docs/en/permissions`
-  and `.../permission-modes`. None is confirmed by a test yet, and the README says so:
-  - The order is `deny`, then `ask`, then `allow`, and a more exact rule does not change it. So
-    `ask` for `Bash(vc push *)` prompts though `allow` has `Bash(vc *)`.
-  - A `*` may be at the start, in the middle, or at the end, and more than once. No example has
-    the form `Bash(vc * --push*)`, so whether it matches `vc cycle land main -s b --push` is not
-    known.
-  - A command joined by `;`, `&&`, or `|` is matched part by part, and an `ask` on one part prompts
-    for the whole. So the Long output form, `set -o pipefail; vc ... | tee ... | tail`, prompts
-    unless `set`, `tee`, and `tail` are allowed too. We think the section has to say that.
-  - Auto mode keeps `ask` rules. It drops an `allow` rule that is broad enough to run any code,
-    `Bash(python*)` for one. Whether `Bash(vc *)` is dropped is not said.
-  - No `allow` rule gets past an `ask` rule, so a `--dry-run` cannot be let through. `Bash(vc push
-    *)` matches `vc push --dry-run main` too.
-  - A project's `allow` rules wait until the folder is trusted. Its `ask` rules do not.
-- The commands that publish, by the `--push` flags in the source: `push`, `cycle push`, and
-  `--push` on `squash`, `rung commit`, `cycle plan commit`, `cycle close`, `cycle land`, `bookmark
-  delete`, and `bookmark rename`. That is more than the problem lists. The config's `[commit] push`
-  makes a commit push with no flag, which no pattern sees.
-- `init` creates the project's repos on GitHub, and `repo delete` and `repo rename` delete and rename
-  them, so `Bash(vc init *)` and `Bash(vc repo *)` are in the `ask` list. `repo move` is local and is
-  asked about too, which costs one prompt on a rare command. `cycle ff` is local and is not listed.
-- The 9950x test is left out (wink, 2027-01-01). It needs a person at a Claude Code session there,
-  since a prompt is seen only there, and a throwaway directory with its own
-  `.claude/settings.json`, so the user settings there are not touched.
-- `vc-dev` is not in the block. It is the name of vc-x1's own dev build, and a developer of vc-x1
-  adds the same rules under that name.
-- Open, from the problem: whether wink takes the `ask` rules on the 3900x.
+- The title is wink's, "something like `chore(agent-files) v0.3.5-6`", given the colon and the
+  words a Conventional Commit needs.
+- What was found in `scripts`, on the 3900x at `/home/wink/scripts`, with `vc` 0.87.30 and nothing
+  changed there:
+  - `vc list -n 4 -s b -R`: the work-repo's bookmark is `master`. The commit above it, "Adopt as a
+    dual-repo workspace", is not on `origin`, and the work `@` above that is not empty. `jj st
+    --ignore-working-copy` lists 18 files in it.
+  - `vc sync -s b --dry-run -R`: "'main' is not on origin" for the work-repo. No cycle has been run
+    in a repo with no `main`. We think `cycle land master` works, since the target is named each
+    time, and that the sync is where it fails.
+  - `vc agent-files diff . /home/wink/scripts`: 11 files, each "only in .", so `scripts` has none.
+  - `vc config check` of its two `.vc-config.md` files: 6 problems. `squash-push.yes` is now
+    `squash.yes`, `[check.markdown]` is now `[markdown.check]`, and neither has
+    `config.min-vc-version`.
+  - `vc todo check /home/wink/scripts/TODO.md`: no `## Waiting` and no `## Ideas`.
+  - It has no `CONTRIBUTING.md`, which the set requires, and it is not a Rust project, so the
+    `xtask` steps and `cargo xtask validate full` do not apply.
+- Gaps met while looking: `vc agent-files copy` has no `--dry-run`, and `vc config check` takes a
+  path and no `-R`. Neither is filed yet.
+- Both `.vc-config.md` files had `min-vc-version = "0.87.22"` and the keys renamed at 0.87.25,
+  `[squash]` and `[markdown.check]`, so a `vc` from 0.87.22 to 0.87.24 would accept a file whose
+  keys it does not know. `vc-config.md` and `vc-config-model.md` have `0.87.25` and need nothing.
+  - The key's own text says it is "written by init and config merge, not raised by hand". It was
+    raised by hand here, both lines of each file, to what `vc config merge -s both -o tmp/merge/`
+    writes. The merged files differ in more, a history section for the agent-repo's, and those
+    are not taken.
+  - `vc config check` reports no problem for a `min-vc-version` lower than the file's keys need.
+    Not filed yet.
+- The README said that a commit pushes with no `--push` when the config's `[commit] push` is set.
+  That is false: `commit.push` was removed at 0.85.18 to 0.85.21, as the config's history says,
+  read in the merged file. The agent took it from a stale comment in `src/commit.rs` and did not
+  check it. The sentence is deleted and the comment corrected. It was published in 0.87.30.
+- `scripts` has an agent of its own, so nothing is written there from this session. The message is
+  the way.
+- The guard's ask, `claude-hooks/to-scripts.md`, is a message of its own, sent once that repo is
+  pushed. This message names it and does not carry it.
+- Open: whether the 18 files in `scripts` are committed first or set aside. It is wink's and that
+  agent's to decide, and the message says so.
 
 # References

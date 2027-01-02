@@ -301,8 +301,6 @@ By that document:
 - Whether `Bash(vc * --push*)` matches a `--push` late in a command, `vc cycle land main -s b
   --push` for one, is not said.
 
-A commit pushes with no `--push` when the config's `[commit] push` is set, and no rule sees that.
-
 The rest is each developer's own: a hook that guards a command's exit status, keeping the machine
 awake, and `autoMode`.
 

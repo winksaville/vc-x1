@@ -60,7 +60,7 @@ pub struct CommitParams {
     pub body: Option<String>,
     /// The local bookmark advanced to the work commit.
     pub advance: Advance,
-    /// Push what was committed: the flag given, else `[commit] push`.
+    /// Push what was committed, as `--push` asks.
     pub push: bool,
     /// Print the descriptions and commit nothing.
     pub dry_run: bool,
