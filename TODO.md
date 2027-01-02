@@ -95,9 +95,11 @@ and promotes what is met ([Opening](AGENTS.md#opening)).
   - The repo's README says how the guard is registered for the user and where its log is, and
     holds the trial as this entry does. Once the repo is pushed the trial is judged from there,
     and this entry goes.
-  - Still to do, each on the user's word: the repo's first commit and push, and the registration
-    in `~/.claude/settings.json`, which replaces the one in this workspace's
-    `.claude/settings.local.json`.
+  - The repo is pushed, `github.com/winksaville/claude-hooks`, and `scripts` is asked to install
+    the guard from it and register it in `~/.claude/settings.json`, at `m-20-1` of the family's
+    messages (2027-01-02).
+  - Still to do: when `scripts` says on `m-20` that it is registered, remove the registration in
+    this workspace's `.claude/settings.local.json`, so no command is checked twice.
   - First count: the guard and the rule in `AGENTS.md`, from 2027-01-01.
   - Second count: a `SKILL.md` that states the requirement is added, and the log is started again.
     It is a cycle of its own.
@@ -164,6 +166,9 @@ as `v0.3.5` and propose it to the family.
   section is then revised to say what was seen.
 - Thread `m-20` went to `scripts` on 2026-12-29, about the hooks and the name `vc`. Until `scripts`
   acts on it, `initialize.sh apps` is not to be run on the 3900x, since it would install over `vc`.
+- Three lines wait on `scripts` (2027-01-02): `m-21-0`, the ask to adopt `v0.3.5-6` and report
+  what it finds; `m-20-1`, the guard; and `m-19-2`, which answers its messages on completion. Its
+  reply on `m-21` is the start of the fix cycle for `v0.3.5-7`.
 - A member tries the set before it is proposed. The guides in the README are run against it first.
 - Each project that adopts it stops using `vc-x1`. When the last one has, the old binary and
   `~/.config/vc-x1` are deleted.
@@ -378,6 +383,42 @@ init --from <SOURCE>` never gets the set's starter `TODO.md` or `zTOC.md`.
   `zTOC.md`.
 - Open: whether the tool's own `zTOC.md` skeleton gets a `## The TOC` with the section links too,
   for a workspace made with no `--from`.
+
+### feat: agent-files copy takes --dry-run
+
+(agent, 2027-01-02, from **chore(agent-files): v0.3.5-6 goes to scripts for a first test**) `vc
+agent-files copy <SRC> <DST>` has no `--dry-run`, so what it would write is not seen before it
+writes. `agent-files diff` shows which files differ and not what the copy does with each.
+
+- `--dry-run` prints each file it would write, replace, or leave, and changes nothing.
+- It was wanted when `scripts` was looked at from vc-x1, where nothing could be written.
+
+### fix: config check reports a min-vc-version that the file's keys are too new for
+
+(agent, 2027-01-02, from **chore(agent-files): v0.3.5-6 goes to scripts for a first test**) Both
+of vc-x1's `.vc-config.md` files had `min-vc-version = "0.87.22"` and the keys renamed at 0.87.25,
+and `vc config check -s b` found no problem. A `vc` from 0.87.22 to 0.87.24 would accept such a
+file and not know its keys.
+
+- The check knows the version each key came in at, from the history in `vc-config.md`. It reports
+  a file whose `min-vc-version` is lower than the newest key it holds.
+- The key's text says it is raised by `init` and `config merge`, never by hand. No step tells a
+  developer to run `config merge` after a rename, so it was raised by hand then. We think the
+  report names `vc config merge` as the fix.
+- `vc config check` takes a path and no `-R`, where `list` and `sync` take `-R`. We think it takes
+  both.
+
+### fix: validate runs the checks of vc check
+
+(agent, 2027-01-02, from **chore(agent-files): v0.3.5-6 goes to scripts for a first test**) `cargo
+xtask validate full` runs `fmt`, `clippy`, the tests, and a build. It passed on a `TODO.md` that
+`vc markdown check` found four faults in, a block an edit had written twice.
+
+- The faults were found only because `vc check` was run by hand for the acceptance check.
+- To decide: validate runs `vc check`, or the per-rung flow names `vc check` as a step beside
+  validate. The first needs a built `vc`, which validate has once its build is done.
+- A project with no `xtask` has the same gap, so we think the step is the agent-files' and the
+  task is each project's.
 
 ### feat: symlink check and symlink remove
 
@@ -5374,87 +5415,39 @@ its own directory) are separate traversals over the same three values today, and
 The last cycle's finished record, moved here whole by its closing commit and deleted by the next
 opening ([Cycle-record](AGENTS.md#cycle-record)).
 
-### chore(agent-files): v0.3.5-6 goes to scripts for a first test
+### chore: the Todos record what the scripts proposal found
 
 #### Problem
 
-The draft set, `v0.3.5-6`, has been used by vc-x1 alone. wink wants one project outside vc-x1 to
-take it before the set is finished as `v0.3.5`, and picked `scripts` (wink, 2027-01-01). It is not
-needed for the release, and may help: `scripts` has no agent-files at all, so it is also the first
-adoption from nothing. The Todo **chore(agent-files): propose v0.3.5** says that io-uring-x1 tries
-the draft first, and nothing records what `scripts` has to do differently.
+The cycle **chore(agent-files): v0.3.5-6 goes to scripts for a first test** met three gaps in
+`vc` and filed none. Three messages went to `scripts` after it, and a repo was pushed, and the
+Todos still say that those are to do.
 
 #### Solution
 
-- The set is not changed. It stays `v0.3.5-6`, and this commit marks the draft that `scripts` is
-  asked to take.
-- `scripts` is looked at from here, reading only, and what differs there from the README's
-  **Updating other repos** is recorded in the deliberation.
-- A message to `scripts` is drafted, `tmp/to-scripts-v0.3.5-6.md`: the ask, the steps, what differs
-  in `scripts`, and the reply wanted. It is sent as a new thread of the family's messages on wink's
-  word, and its links name this cycle's commit.
-- **chore(agent-files): propose v0.3.5** says that `scripts` tries the draft first, and what
-  follows from its findings.
-- **fix: a snapshot by vc leaves git's refs behind, and jj then makes the change divergent** gets
-  the two lines owed to it.
-- `config.min-vc-version` is `0.87.25` in both of this workspace's `.vc-config.md` files (wink),
-  since `scripts` may copy from them.
-- The README's **Claude Code settings** loses a sentence that was wrong, and a comment in
-  `src/commit.rs` that caused it is corrected.
+- Three Todos, one for each gap: `agent-files copy` has no `--dry-run`, `config check` passes a
+  `min-vc-version` that is too low and takes no `-R`, and validate runs no `vc check`.
+- **chore(agent-files): propose v0.3.5** says which lines went to `scripts` and what each waits
+  on.
+- The Waiting entry **The guard's trial is judged** says that `claude-hooks` is pushed, and what
+  is still to do.
 
-The cycle is a pure single-step, one commit in each repo: `vc cycle plan start --title "..." --ver
-0.87.31`, the work, `vc cycle close --squash -s b --body "..."`, validate closing, and the Land on
-wink's go.
+The cycle is a pure single-step, one commit in each repo.
 
 #### Acceptance check
 
-- `vc agent-files version` prints `v0.3.5-6`, and `vc st -s w` lists no agent-file as changed.
-  Passed: the cycle changes `Cargo.toml`, `Cargo.lock`, `TODO.md`, `zTOC.md`, `README.md`,
-  `.vc-config.md`, and `src/commit.rs`.
-- Each thing the draft message says of `scripts` is the output of a command named in the
-  deliberation. Passed by reading the draft against them.
-- `vc todo check` and `vc markdown check` pass. Passed, as `vc check` runs them. `cargo xtask
-  validate full` runs neither: it passed on a record that `markdown check` found four faults in.
+- `vc check -s b` passes. Passed, all five checks.
+- Each of the three new entries is under `## Todo`, as `rg` finds its heading. Passed.
 
 #### Deliberation
 
-- The title is wink's, "something like `chore(agent-files) v0.3.5-6`", given the colon and the
-  words a Conventional Commit needs.
-- What was found in `scripts`, on the 3900x at `/home/wink/scripts`, with `vc` 0.87.30 and nothing
-  changed there:
-  - `vc list -n 4 -s b -R`: the work-repo's bookmark is `master`. The commit above it, "Adopt as a
-    dual-repo workspace", is not on `origin`, and the work `@` above that is not empty. `jj st
-    --ignore-working-copy` lists 18 files in it.
-  - `vc sync -s b --dry-run -R`: "'main' is not on origin" for the work-repo. No cycle has been run
-    in a repo with no `main`. We think `cycle land master` works, since the target is named each
-    time, and that the sync is where it fails.
-  - `vc agent-files diff . /home/wink/scripts`: 11 files, each "only in .", so `scripts` has none.
-  - `vc config check` of its two `.vc-config.md` files: 6 problems. `squash-push.yes` is now
-    `squash.yes`, `[check.markdown]` is now `[markdown.check]`, and neither has
-    `config.min-vc-version`.
-  - `vc todo check /home/wink/scripts/TODO.md`: no `## Waiting` and no `## Ideas`.
-  - It has no `CONTRIBUTING.md`, which the set requires, and it is not a Rust project, so the
-    `xtask` steps and `cargo xtask validate full` do not apply.
-- Gaps met while looking: `vc agent-files copy` has no `--dry-run`, and `vc config check` takes a
-  path and no `-R`. Neither is filed yet.
-- Both `.vc-config.md` files had `min-vc-version = "0.87.22"` and the keys renamed at 0.87.25,
-  `[squash]` and `[markdown.check]`, so a `vc` from 0.87.22 to 0.87.24 would accept a file whose
-  keys it does not know. `vc-config.md` and `vc-config-model.md` have `0.87.25` and need nothing.
-  - The key's own text says it is "written by init and config merge, not raised by hand". It was
-    raised by hand here, both lines of each file, to what `vc config merge -s both -o tmp/merge/`
-    writes. The merged files differ in more, a history section for the agent-repo's, and those
-    are not taken.
-  - `vc config check` reports no problem for a `min-vc-version` lower than the file's keys need.
-    Not filed yet.
-- The README said that a commit pushes with no `--push` when the config's `[commit] push` is set.
-  That is false: `commit.push` was removed at 0.85.18 to 0.85.21, as the config's history says,
-  read in the merged file. The agent took it from a stale comment in `src/commit.rs` and did not
-  check it. The sentence is deleted and the comment corrected. It was published in 0.87.30.
-- `scripts` has an agent of its own, so nothing is written there from this session. The message is
-  the way.
-- The guard's ask, `claude-hooks/to-scripts.md`, is a message of its own, sent once that repo is
-  pushed. This message names it and does not carry it.
-- Open: whether the 18 files in `scripts` are committed first or set aside. It is wink's and that
-  agent's to decide, and the message says so.
+- What went to `scripts` on 2027-01-02, each a line of the family's messages: `m-21-0`, the ask to
+  adopt the draft `v0.3.5-6`; `m-19-2`, the answer to its two messages on completion; and `m-20-1`,
+  the ask to install the guard from `claude-hooks`.
+- `claude-hooks` was changed from this session, on wink's word: its `to-scripts.md` is the ask and
+  no longer a draft of a message, since the repo is the one place that says what the guard is. It
+  was committed by `vc rung commit -s p --bookmark` and landed by `vc cycle land main -s p
+  --push`, at `c35b46f8a9d6`.
+- The plain `vc` on the 3900x is 0.87.31.
 
 # References
